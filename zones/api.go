@@ -1,0 +1,232 @@
+// Package zones shows and changes an account's websites, which Cloudflare calls zones: Client for a program's own use, View for an app's screen, ZoneView for one website, and its pages Caching, SSL and Speed for an app that wants only those.
+package zones
+
+import (
+	"cmp"
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/cache"
+	"github.com/cloudflare/cloudflare-go/v7/ssl"
+	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// What Zone.Status holds.
+const (
+	StatusInitializing = "initializing"
+	// StatusPending waits for the domain's registrar to name Cloudflare's name servers.
+	StatusPending = "pending"
+	StatusActive  = "active"
+	// StatusMoved no longer has Cloudflare's name servers, and is deleted some time after.
+	StatusMoved = "moved"
+)
+
+// Zone is a website on Cloudflare.
+type Zone struct {
+	ID, Name, AccountID string
+	// Status is one of the constants of this package. A zone can be active and paused at once.
+	Status string
+	// Paused zones answer DNS only: requests go straight to the origin.
+	Paused bool
+	// Plan is the plan's name as Cloudflare writes it, such as "Free Website".
+	Plan string
+	// Type is "full" for a zone whose DNS Cloudflare answers, "partial" for one set up by CNAME, "secondary" or "internal".
+	Type string
+	// NameServers are the ones Cloudflare assigned, OriginalNameServers what the domain had before.
+	NameServers, OriginalNameServers []string
+	Created, Activated               time.Time
+}
+
+// Client reads and changes zones.
+type Client struct {
+	session *session.Session
+	zones   *cfzones.ZoneService
+	checks  *cfzones.ActivationCheckService
+	cache   *cache.CacheService
+	packs   *ssl.CertificatePackService
+}
+
+// NewClient returns a client sending its requests as s.
+func NewClient(s *session.Session) *Client {
+	return &Client{session: s, zones: cfzones.NewZoneService(s.Options()...), checks: cfzones.NewActivationCheckService(s.Options()...),
+		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...)}
+}
+
+func zoneOf(z *cfzones.Zone) Zone {
+	return Zone{ID: z.ID, Name: z.Name, AccountID: z.Account.ID, Status: string(z.Status), Paused: z.Paused, Plan: z.Plan.Name, Type: string(z.Type),
+		NameServers: z.NameServers, OriginalNameServers: z.OriginalNameServers, Created: z.CreatedOn, Activated: z.ActivatedOn}
+}
+
+// List returns every zone of the account by name, or of every account the session reaches when accountID is empty.
+func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
+	params := cfzones.ZoneListParams{PerPage: cloudflare.F(50.0), Order: cloudflare.F(cfzones.ZoneListParamsOrderName)}
+	if accountID != "" {
+		params.Account = cloudflare.F(cfzones.ZoneListParamsAccount{ID: cloudflare.F(accountID)})
+	}
+	found, err := session.All(ctx, c.zones.ListAutoPaging(ctx, params))
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Zone, 0, len(found))
+	for _, z := range found {
+		list = append(list, zoneOf(&z))
+	}
+	slices.SortStableFunc(list, func(a, b Zone) int { return strings.Compare(a.Name, b.Name) })
+	return list, nil
+}
+
+// Get returns the zone id.
+func (c *Client) Get(ctx context.Context, id string) (Zone, error) {
+	z, err := c.zones.Get(ctx, cfzones.ZoneGetParams{ZoneID: cloudflare.F(id)})
+	if err != nil {
+		return Zone{}, err
+	}
+	return zoneOf(z), nil
+}
+
+// Create adds the domain name to the account. The zone is pending until the domain's registrar names its NameServers.
+func (c *Client) Create(ctx context.Context, accountID, name string) (Zone, error) {
+	z, err := c.zones.New(ctx, cfzones.ZoneNewParams{Account: cloudflare.F(cfzones.ZoneNewParamsAccount{ID: cloudflare.F(accountID)}),
+		Name: cloudflare.F(name), Type: cloudflare.F(cfzones.TypeFull)}, session.Once())
+	if err != nil {
+		return Zone{}, err
+	}
+	return zoneOf(z), nil
+}
+
+// Delete removes the zone with its DNS records and settings.
+func (c *Client) Delete(ctx context.Context, id string) error {
+	_, err := c.zones.Delete(ctx, cfzones.ZoneDeleteParams{ZoneID: cloudflare.F(id)})
+	return session.Gone(err)
+}
+
+// SetPaused sends the zone's requests straight to its origin while paused, answering its DNS only.
+func (c *Client) SetPaused(ctx context.Context, id string, paused bool) (Zone, error) {
+	z, err := c.zones.Edit(ctx, cfzones.ZoneEditParams{ZoneID: cloudflare.F(id), Paused: cloudflare.F(paused)})
+	if err != nil {
+		return Zone{}, err
+	}
+	return zoneOf(z), nil
+}
+
+// CheckActivation asks Cloudflare to look at a pending zone's name servers again. Cloudflare takes one such request every 5 minutes, or every hour on the free plan, and changes the zone's status some time later.
+func (c *Client) CheckActivation(ctx context.Context, id string) error {
+	_, err := c.checks.Trigger(ctx, cfzones.ActivationCheckTriggerParams{ZoneID: cloudflare.F(id)}, session.Once())
+	return err
+}
+
+// PurgeEverything drops everything cached for the zone.
+func (c *Client) PurgeEverything(ctx context.Context, zoneID string) error {
+	return c.purge(ctx, zoneID, cache.CachePurgeParamsBodyCachePurgeEverything{PurgeEverything: cloudflare.F(true)})
+}
+
+// Purge says what to drop from a zone's cache.
+type Purge struct {
+	// URLs are whole, with their scheme: "https://example.com/app.css".
+	URLs []string
+	// Prefixes are a host and the start of a path, without a scheme: "example.com/blog".
+	Prefixes []string
+	// Hosts are host names: "www.example.com".
+	Hosts []string
+	// Tags are values of the origin's Cache-Tag header.
+	Tags []string
+}
+
+// purgeBatch is how many things of a kind one request may name.
+const purgeBatch = 100
+
+// Purge drops what p names, in requests of up to 100 things of a kind. When one is refused, those before it are done; purging twice does no harm.
+func (c *Client) Purge(ctx context.Context, zoneID string, p Purge) error {
+	kinds := []struct {
+		names []string
+		body  func(names []string) cache.CachePurgeParamsBodyUnion
+	}{
+		{p.URLs, func(n []string) cache.CachePurgeParamsBodyUnion {
+			return cache.CachePurgeParamsBodyCachePurgeSingleFile{Files: cloudflare.F(n)}
+		}},
+		{p.Prefixes, func(n []string) cache.CachePurgeParamsBodyUnion {
+			return cache.CachePurgeParamsBodyCachePurgeFlexPurgeByPrefixes{Prefixes: cloudflare.F(n)}
+		}},
+		{p.Hosts, func(n []string) cache.CachePurgeParamsBodyUnion {
+			return cache.CachePurgeParamsBodyCachePurgeFlexPurgeByHostnames{Hosts: cloudflare.F(n)}
+		}},
+		{p.Tags, func(n []string) cache.CachePurgeParamsBodyUnion {
+			return cache.CachePurgeParamsBodyCachePurgeFlexPurgeByTags{Tags: cloudflare.F(n)}
+		}},
+	}
+	for _, k := range kinds {
+		for names := range slices.Chunk(k.names, purgeBatch) {
+			if err := c.purge(ctx, zoneID, k.body(names)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (c *Client) purge(ctx context.Context, zoneID string, body cache.CachePurgeParamsBodyUnion) error {
+	_, err := c.cache.Purge(ctx, cache.CachePurgeParams{ZoneID: cloudflare.F(zoneID), Body: body})
+	return err
+}
+
+// Certificate is a certificate pack at Cloudflare's edge: one or more certificates for the same hosts.
+type Certificate struct {
+	ID string
+	// Type is "universal", "advanced", "total_tls", "sni_custom", "legacy_custom", "managed_hostname", "mh_custom" or "keyless".
+	Type string
+	// Status is "active" once it answers, or where it is on its way there, such as "pending_validation".
+	Status string
+	Hosts  []string
+	// Authority is who issued it, as Cloudflare names them: "google", "lets_encrypt", "ssl_com", or a custom certificate's issuer.
+	Authority string
+	// Validation is how the authority checks the domain: "txt", "http" or "email".
+	Validation string
+	// Expires is when the first certificate of the pack ends, zero before one is issued.
+	Expires time.Time
+	// Problems are what the authority answered to a failed validation.
+	Problems []string
+}
+
+// Certificates returns the zone's edge certificates of every status, the active ones first.
+func (c *Client) Certificates(ctx context.Context, zoneID string) ([]Certificate, error) {
+	pager := c.packs.ListAutoPaging(ctx, ssl.CertificatePackListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(ssl.CertificatePackListParamsStatusAll)})
+	list := []Certificate{}
+	seen := map[string]bool{}
+	for ctx.Err() == nil && pager.Next() {
+		p := pager.Current()
+		if seen[p.ID] {
+			// The pager stops at an empty page only, and this list came without pages before.
+			break
+		}
+		seen[p.ID] = true
+		one := Certificate{ID: p.ID, Type: string(p.Type), Status: string(p.Status), Hosts: p.Hosts, Authority: string(p.CertificateAuthority), Validation: string(p.ValidationMethod)}
+		for _, cert := range p.Certificates {
+			one.Authority = cmp.Or(one.Authority, cert.Issuer)
+			if !cert.ExpiresOn.IsZero() && (one.Expires.IsZero() || cert.ExpiresOn.Before(one.Expires)) {
+				one.Expires = cert.ExpiresOn
+			}
+		}
+		for _, e := range p.ValidationErrors {
+			if e.Message != "" {
+				one.Problems = append(one.Problems, e.Message)
+			}
+		}
+		list = append(list, one)
+	}
+	if err := pager.Err(); err != nil {
+		return nil, err
+	}
+	rank := func(c Certificate) int {
+		if c.Status == "active" {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(list, func(a, b Certificate) int { return rank(a) - rank(b) })
+	return list, nil
+}
