@@ -1,0 +1,291 @@
+// Package r2 stores objects in Cloudflare R2: Client for a program's own use, View for an app's screen with buckets, their files and their settings.
+package r2
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
+	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
+	"github.com/cloudflare/cloudflare-go/v7/zones"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Storage classes a bucket gives new objects.
+const (
+	Standard         = "Standard"
+	InfrequentAccess = "InfrequentAccess"
+)
+
+// Locations are the hints a new bucket takes for where its objects are kept.
+var Locations = []string{"wnam", "enam", "weur", "eeur", "apac", "oc"}
+
+// Jurisdictions are the regions whose borders a bucket's objects can be held to. A bucket without one has none of these.
+var Jurisdictions = []string{"eu", "us", "fedramp", "fedramp-high"}
+
+// Ref names a bucket of an account. The same name can be used once in each jurisdiction.
+type Ref struct {
+	Name string
+	// Jurisdiction is one of Jurisdictions, empty for a bucket without one.
+	Jurisdiction string
+}
+
+// Bucket is a bucket and how it was made.
+type Bucket struct {
+	Ref
+	// Location is one of Locations, empty when Cloudflare does not say.
+	Location string
+	// StorageClass is what new objects get unless their upload says otherwise.
+	StorageClass string
+	Created      time.Time
+}
+
+// NewBucket is what CreateBucket makes.
+type NewBucket struct {
+	Ref
+	// Location is a hint of Locations, or empty to keep the bucket near whoever makes it. Cloudflare may place the bucket elsewhere.
+	Location string
+	// StorageClass is Standard when empty.
+	StorageClass string
+}
+
+// Usage is what a bucket held when Cloudflare last measured it, which it does a few times an hour.
+type Usage struct {
+	Objects int64
+	// Size is the objects' bytes with their metadata.
+	Size int64
+	// Measured is zero when there is no measure of the last day, as for a new bucket.
+	Measured time.Time
+}
+
+// ErrBucketName is a name CreateBucket refuses: a bucket's has 3 to 63 lowercase letters, digits and hyphens, and starts and ends with a letter or a digit.
+var ErrBucketName = errors.New("a bucket's name has 3 to 63 lowercase letters, digits and hyphens, and starts and ends with a letter or a digit")
+
+// ValidBucketName reports whether a bucket can be called name.
+func ValidBucketName(name string) bool {
+	if len(name) < 3 || len(name) > 63 || name[0] == '-' || name[len(name)-1] == '-' {
+		return false
+	}
+	return strings.IndexFunc(name, func(r rune) bool { return r != '-' && (r < 'a' || r > 'z') && (r < '0' || r > '9') }) < 0
+}
+
+// Client works with the buckets of accounts and what is in them.
+type Client struct {
+	session *session.Session
+	buckets *cfr2.BucketService
+	zones   *zones.ZoneService
+	// pastCatalog leaves out the question of checked.
+	pastCatalog bool
+}
+
+// NewClient returns a client sending its requests as s.
+func NewClient(s *session.Session) *Client {
+	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), zones: zones.NewZoneService(s.Options()...)}
+}
+
+// in adds to opts what every request about a bucket of a jurisdiction needs, without which Cloudflare answers that there is no such bucket.
+func in(jurisdiction string, opts ...option.RequestOption) []option.RequestOption {
+	if jurisdiction == "" {
+		return opts
+	}
+	return append(opts, option.WithHeader("cf-r2-jurisdiction", jurisdiction))
+}
+
+// ErrCatalog is a change to a bucket whose objects Basin Catalog, once R2 Data Catalog, keeps tables in. Nothing was changed; WithoutCatalogCheck makes the change all the same.
+var ErrCatalog = errors.New("Basin Catalog is on for this bucket, and changing it from outside can leave its tables in an invalid state")
+
+// catalogConflict is Cloudflare's code for it.
+const catalogConflict = 10081
+
+// WithoutCatalogCheck returns a client that changes a bucket even where Basin Catalog has tables in it, which c refuses with ErrCatalog.
+func (c *Client) WithoutCatalogCheck() *Client {
+	past := *c
+	past.pastCatalog = true
+	return &past
+}
+
+// checked is in for a request that changes objects, which Cloudflare holds against Basin Catalog only when asked to.
+func (c *Client) checked(jurisdiction string, opts ...option.RequestOption) []option.RequestOption {
+	if c.pastCatalog {
+		return in(jurisdiction, opts...)
+	}
+	return in(jurisdiction, append(opts, option.WithHeader("cf-r2-data-catalog-check", "true"), option.WithMiddleware(func(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+		res, err := next(req)
+		if err == nil && res.StatusCode == http.StatusConflict {
+			// The SDK would ask twice more for the same answer.
+			res.Header.Set("x-should-retry", "false")
+		}
+		return res, err
+	}))...)
+}
+
+// catalogError is err, or ErrCatalog for the refusal checked asks for.
+func catalogError(err error) error {
+	if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == catalogConflict }) {
+		return ErrCatalog
+	}
+	return err
+}
+
+// path is the bucket's name as a segment of a URL, which the SDK does not escape.
+func (r Ref) path() string { return url.PathEscape(r.Name) }
+
+// bucketJSON is a bucket as the API writes it.
+type bucketJSON struct {
+	Name         string    `json:"name"`
+	Created      time.Time `json:"creation_date"`
+	Location     string    `json:"location"`
+	Jurisdiction string    `json:"jurisdiction"`
+	StorageClass string    `json:"storage_class"`
+}
+
+func (b bucketJSON) bucket(jurisdiction string) Bucket {
+	if b.Jurisdiction != "" && b.Jurisdiction != "default" {
+		jurisdiction = b.Jurisdiction
+	}
+	return Bucket{Ref: Ref{Name: b.Name, Jurisdiction: jurisdiction}, Location: strings.ToLower(b.Location), StorageClass: cmp.Or(b.StorageClass, Standard), Created: b.Created}
+}
+
+// Buckets returns the account's buckets of every jurisdiction, by name. A jurisdiction Cloudflare refuses the account, as FedRAMP's for most, counts as having none.
+func (c *Client) Buckets(ctx context.Context, accountID string) ([]Bucket, error) {
+	// The API lists one jurisdiction at a time.
+	all := append([]string{""}, Jurisdictions...)
+	lists, errs := make([][]Bucket, len(all)), make([]error, len(all))
+	var wg sync.WaitGroup
+	for i, j := range all {
+		wg.Go(func() { lists[i], errs[i] = c.bucketsIn(ctx, accountID, j) })
+	}
+	wg.Wait()
+	if errs[0] != nil {
+		return nil, errs[0]
+	}
+	for _, err := range errs[1:] {
+		if err != nil && !refused(err) {
+			return nil, err
+		}
+	}
+	list := append([]Bucket{}, slices.Concat(lists...)...)
+	slices.SortFunc(list, func(a, b Bucket) int {
+		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Jurisdiction, b.Jurisdiction))
+	})
+	return list, nil
+}
+
+// refused reports whether Cloudflare turned the request itself down, rather than failing or being out of reach.
+func refused(err error) bool {
+	e, ok := session.AsAPIError(err)
+	return ok && e.Status < http.StatusInternalServerError && e.Status != http.StatusTooManyRequests
+}
+
+func (c *Client) bucketsIn(ctx context.Context, accountID, jurisdiction string) ([]Bucket, error) {
+	var list []Bucket
+	for cursor := ""; ; {
+		params := cfr2.BucketListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(1000.0)}
+		if cursor != "" {
+			params.Cursor = cloudflare.F(cursor)
+		}
+		// The SDK's own answer leaves out the cursor.
+		var page struct {
+			Result struct {
+				Buckets []bucketJSON `json:"buckets"`
+			} `json:"result"`
+			Info struct {
+				Cursor string `json:"cursor"`
+			} `json:"result_info"`
+		}
+		if _, err := c.buckets.List(ctx, params, in(jurisdiction, option.WithResponseBodyInto(&page))...); err != nil {
+			return nil, err
+		}
+		for _, b := range page.Result.Buckets {
+			list = append(list, b.bucket(jurisdiction))
+		}
+		if page.Info.Cursor == "" || page.Info.Cursor == cursor || len(page.Result.Buckets) == 0 {
+			return list, nil
+		}
+		cursor = page.Info.Cursor
+	}
+}
+
+// CreateBucket makes a bucket and returns it as Cloudflare placed it. It refuses a name ValidBucketName does without asking.
+func (c *Client) CreateBucket(ctx context.Context, accountID string, b NewBucket) (Bucket, error) {
+	if !ValidBucketName(b.Name) {
+		return Bucket{}, ErrBucketName
+	}
+	params := cfr2.BucketNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(b.Name), StorageClass: cloudflare.F(cfr2.BucketNewParamsStorageClass(cmp.Or(b.StorageClass, Standard)))}
+	if b.Location != "" {
+		params.LocationHint = cloudflare.F(cfr2.BucketNewParamsLocationHint(b.Location))
+	}
+	var made struct {
+		Result bucketJSON `json:"result"`
+	}
+	// A name that is taken answers 409, which the SDK would send again.
+	if _, err := c.buckets.New(ctx, params, in(b.Jurisdiction, option.WithResponseBodyInto(&made), session.Once())...); err != nil {
+		return Bucket{}, err
+	}
+	return made.Result.bucket(b.Jurisdiction), nil
+}
+
+// DeleteBucket removes a bucket, which Cloudflare refuses while there are objects or unfinished uploads in it.
+func (c *Client) DeleteBucket(ctx context.Context, accountID string, bucket Ref) error {
+	// A bucket that is not empty answers 409, which the SDK would send again.
+	_, err := c.buckets.Delete(ctx, bucket.path(), cfr2.BucketDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, session.Once())...)
+	return err
+}
+
+// SetStorageClass changes what new objects of the bucket get. Those in it keep theirs.
+func (c *Client) SetStorageClass(ctx context.Context, accountID string, bucket Ref, class string) error {
+	_, err := c.buckets.Edit(ctx, bucket.path(), cfr2.BucketEditParams{AccountID: cloudflare.F(accountID), StorageClass: cloudflare.F(cfr2.BucketEditParamsCfR2StorageClass(class))}, in(bucket.Jurisdiction)...)
+	return err
+}
+
+const usageQuery = `query($account: string!, $bucket: string, $since: Time, $until: Time) {
+  viewer { accounts(filter: {accountTag: $account}) {
+    r2StorageAdaptiveGroups(limit: 1, filter: {bucketName: $bucket, datetime_geq: $since, datetime_leq: $until}, orderBy: [datetime_DESC]) {
+      max { objectCount payloadSize metadataSize } dimensions { datetime }
+    }
+  } }
+}`
+
+// Usage returns how much is in a bucket, from Cloudflare's analytics: the credentials need the Account Analytics permission to read them.
+func (c *Client) Usage(ctx context.Context, accountID string, bucket Ref) (Usage, error) {
+	name, now := bucket.Name, time.Now().UTC()
+	if bucket.Jurisdiction != "" {
+		name = bucket.Jurisdiction + "_" + name
+	}
+	var data struct {
+		Viewer struct {
+			Accounts []struct {
+				Groups []struct {
+					Max struct {
+						Objects  int64 `json:"objectCount"`
+						Payload  int64 `json:"payloadSize"`
+						Metadata int64 `json:"metadataSize"`
+					} `json:"max"`
+					Dimensions struct {
+						Time time.Time `json:"datetime"`
+					} `json:"dimensions"`
+				} `json:"r2StorageAdaptiveGroups"`
+			} `json:"accounts"`
+		} `json:"viewer"`
+	}
+	err := c.session.GraphQL(ctx, usageQuery, map[string]any{"account": accountID, "bucket": name,
+		"since": now.Add(-24 * time.Hour).Format(time.RFC3339), "until": now.Format(time.RFC3339)}, &data)
+	if err != nil {
+		return Usage{}, err
+	}
+	for _, a := range data.Viewer.Accounts {
+		for _, g := range a.Groups {
+			return Usage{Objects: g.Max.Objects, Size: g.Max.Payload + g.Max.Metadata, Measured: g.Dimensions.Time}, nil
+		}
+	}
+	return Usage{}, nil
+}
