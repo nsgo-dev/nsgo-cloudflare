@@ -1,0 +1,353 @@
+package cftest
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+func init() { services = append(services, queuesData) }
+
+// queueMessage is a message in the fake, hidden while a pull's lease on it lasts.
+type queueMessage struct {
+	id, kind, lease string
+	body            []byte
+	sent, hidden    time.Time
+	attempts        int
+}
+
+type queueState struct {
+	id, name         string
+	delay, retention float64
+	paused           bool
+	producers        []map[string]any
+	consumers        []map[string]any
+	messages         []*queueMessage
+	created          time.Time
+}
+
+// spent reports whether m was pulled as often as the queue's consumer lets it, after which it is not delivered again.
+func (q *queueState) spent(m *queueMessage) bool {
+	if len(q.consumers) == 0 {
+		return false
+	}
+	settings, _ := q.consumers[0]["settings"].(map[string]any)
+	most := 3
+	switch n := settings["max_retries"].(type) {
+	case int:
+		most = n
+	case float64:
+		most = int(n)
+	}
+	return m.attempts >= most
+}
+
+// queuesData answers Queues. The first account has queues to start with.
+func queuesData(s *Server) {
+	accounts := map[string][]*queueState{}
+	add := func(account, name string) *queueState {
+		q := &queueState{id: s.ID(), name: name, retention: 345600, created: demoTime}
+		accounts[account] = append(accounts[account], q)
+		return q
+	}
+	send := func(q *queueState, kind, body string, ago time.Duration) {
+		q.messages = append(q.messages, &queueMessage{id: s.ID(), kind: kind, body: []byte(body), sent: time.Now().Add(-ago)})
+	}
+	consumer := func(q *queueState, c map[string]any) {
+		c["consumer_id"], c["queue_name"], c["created_on"] = s.ID(), q.name, demoTime
+		q.consumers = append(q.consumers, c)
+	}
+	worker := func(name string) map[string]any { return map[string]any{"type": "worker", "script": name} }
+
+	orders := add(AccountID, "orders")
+	orders.producers = []map[string]any{worker("checkout-api"), worker("admin")}
+	consumer(orders, map[string]any{"type": "worker", "script_name": "order-worker", "dead_letter_queue": "orders-failed",
+		"settings": map[string]any{"batch_size": 25, "max_retries": 5, "retry_delay": 30, "max_wait_time_ms": 10000, "max_concurrency": nil}})
+	send(orders, "json", `{"order":"A-20417","total":84.5,"items":3}`, 3*time.Second)
+
+	failed := add(AccountID, "orders-failed")
+	failed.retention = 1209600
+	consumer(failed, map[string]any{"type": "http_pull", "dead_letter_queue": "", "settings": map[string]any{"batch_size": 10, "max_retries": 3, "retry_delay": 0, "visibility_timeout_ms": 30000}})
+	send(failed, "json", `{"order":"A-20311","total":129,"items":[{"sku":"AC-1042","quantity":2},{"sku":"AC-2210","quantity":1}],"customer":{"name":"Ines Moreau","country":"FR"},"error":"card_declined"}`, 26*time.Hour)
+	send(failed, "json", `{"order":"A-20342","total":18.9,"error":"address_incomplete"}`, 9*time.Hour)
+	send(failed, "text", "retry after 2026-12-24T18:00:00Z: payment provider timed out", 5*time.Hour)
+	send(failed, "bytes", "\x08\x96\x01\x12\x07A-20398", 40*time.Minute)
+
+	uploads := add(AccountID, "image-uploads")
+	uploads.producers = []map[string]any{{"type": "r2_bucket", "bucket_name": "acme-media"}}
+	uploads.paused, uploads.delay = true, 60
+	consumer(uploads, map[string]any{"type": "worker", "script_name": "thumbnailer", "dead_letter_queue": "", "settings": map[string]any{"batch_size": 10, "max_retries": 3, "retry_delay": 0, "max_wait_time_ms": 5000, "max_concurrency": 4}})
+	for i := range 130 {
+		send(uploads, "json", fmt.Sprintf(`{"action":"PutObject","bucket":"acme-media","object":{"key":"products/%04d.jpg","size":%d}}`, 130-i, 180000+i*977), time.Duration(130-i)*7*time.Minute)
+	}
+
+	add(AccountID, "newsletter")
+
+	describe := func(q *queueState) map[string]any {
+		return map[string]any{"queue_id": q.id, "queue_name": q.name, "created_on": q.created, "modified_on": q.created,
+			"producers": q.producers, "producers_total_count": len(q.producers), "consumers": q.consumers, "consumers_total_count": len(q.consumers),
+			"settings": map[string]any{"delivery_delay": q.delay, "delivery_paused": q.paused, "message_retention_period": q.retention}}
+	}
+	metrics := func(q *queueState) map[string]any {
+		size, oldest := 0, int64(0)
+		for _, m := range q.messages {
+			size += len(m.body)
+			if at := m.sent.UnixMilli(); oldest == 0 || at < oldest {
+				oldest = at
+			}
+		}
+		return map[string]any{"backlog_bytes": size, "backlog_count": len(q.messages), "oldest_message_timestamp_ms": oldest}
+	}
+	type body struct {
+		Name     string `json:"queue_name"`
+		Settings struct {
+			Delay     *float64 `json:"delivery_delay"`
+			Retention *float64 `json:"message_retention_period"`
+			Paused    *bool    `json:"delivery_paused"`
+		} `json:"settings"`
+	}
+	change := func(q *queueState, b body) {
+		if b.Name != "" {
+			q.name = b.Name
+		}
+		if b.Settings.Delay != nil {
+			q.delay = *b.Settings.Delay
+		}
+		if b.Settings.Retention != nil {
+			q.retention = *b.Settings.Retention
+		}
+		if b.Settings.Paused != nil {
+			q.paused = *b.Settings.Paused
+		}
+	}
+	named := func(r *Request, name any) *queueState {
+		for _, q := range accounts[r.PathValue("account")] {
+			if q.name == name {
+				return q
+			}
+		}
+		return nil
+	}
+	taken := Refuse(http.StatusConflict, 11009, "Queue name already taken. Please use another name and try again.")
+	// expire takes the messages whose lease ended after their last attempt out of the account's queues, into the dead letter queue where there is one.
+	expire := func(r *Request) {
+		for _, q := range accounts[r.PathValue("account")] {
+			q.messages = slices.DeleteFunc(q.messages, func(m *queueMessage) bool {
+				if m.lease == "" || m.hidden.After(time.Now()) {
+					return false
+				}
+				m.lease = ""
+				if !q.spent(m) {
+					return false
+				}
+				if to := named(r, q.consumers[0]["dead_letter_queue"]); to != nil && to != q {
+					to.messages = append(to.messages, &queueMessage{id: s.ID(), kind: m.kind, body: m.body, sent: time.Now()})
+				}
+				return true
+			})
+		}
+	}
+	in := func(h func(r *Request, q *queueState) Response) Handler {
+		return func(r *Request) Response {
+			expire(r)
+			for _, q := range accounts[r.PathValue("account")] {
+				if q.id == r.PathValue("queue") {
+					return h(r, q)
+				}
+			}
+			return Refuse(http.StatusNotFound, 11000, "The specified queue does not exist.")
+		}
+	}
+	const base = "/accounts/{account}/queues"
+	s.Handle("GET "+base, func(r *Request) Response {
+		list := []map[string]any{}
+		for _, q := range accounts[r.PathValue("account")] {
+			list = append(list, describe(q))
+		}
+		return Page(r, list)
+	})
+	s.Handle("POST "+base, func(r *Request) Response {
+		var b body
+		r.Decode(&b)
+		if named(r, b.Name) != nil {
+			return taken
+		}
+		q := add(r.PathValue("account"), b.Name)
+		change(q, b)
+		return Result(describe(q))
+	})
+	s.Handle("GET "+base+"/{queue}", in(func(_ *Request, q *queueState) Response { return Result(describe(q)) }))
+	s.Handle("PATCH "+base+"/{queue}", in(func(r *Request, q *queueState) Response {
+		var b body
+		r.Decode(&b)
+		if other := named(r, b.Name); other != nil && other != q {
+			return taken
+		}
+		change(q, b)
+		return Result(describe(q))
+	}))
+	s.Handle("DELETE "+base+"/{queue}", in(func(r *Request, q *queueState) Response {
+		accounts[r.PathValue("account")] = slices.DeleteFunc(accounts[r.PathValue("account")], func(other *queueState) bool { return other == q })
+		return Result(nil)
+	}))
+	s.Handle("GET "+base+"/{queue}/metrics", in(func(_ *Request, q *queueState) Response { return Result(metrics(q)) }))
+	s.Handle("POST "+base+"/{queue}/purge", in(func(r *Request, q *queueState) Response {
+		var b struct {
+			Sure bool `json:"delete_messages_permanently"`
+		}
+		r.Decode(&b)
+		if !b.Sure {
+			return Refuse(http.StatusBadRequest, 11003, "delete_messages_permanently must be true")
+		}
+		q.messages = nil
+		return Result(describe(q))
+	}))
+
+	save := func(r *Request, q *queueState, c map[string]any) Response {
+		clear(c)
+		r.Decode(&c)
+		if to, _ := c["dead_letter_queue"].(string); to != "" && named(r, to) == nil {
+			return Refuse(http.StatusNotFound, 11000, "The specified dead letter queue does not exist.")
+		}
+		return Response{}
+	}
+	s.Handle("POST "+base+"/{queue}/consumers", in(func(r *Request, q *queueState) Response {
+		if len(q.consumers) > 0 {
+			return Refuse(http.StatusBadRequest, 11004, "Queue already has a consumer.")
+		}
+		c := map[string]any{}
+		if refused := save(r, q, c); refused.Status != 0 {
+			return refused
+		}
+		consumer(q, c)
+		return Result(c)
+	}))
+	s.Handle("PUT "+base+"/{queue}/consumers/{consumer}", in(func(r *Request, q *queueState) Response {
+		for i, old := range q.consumers {
+			if old["consumer_id"] != r.PathValue("consumer") {
+				continue
+			}
+			c := map[string]any{}
+			if refused := save(r, q, c); refused.Status != 0 {
+				return refused
+			}
+			c["consumer_id"], c["queue_name"], c["created_on"] = old["consumer_id"], q.name, old["created_on"]
+			q.consumers[i] = c
+			return Result(c)
+		}
+		return Refuse(http.StatusNotFound, 11002, "The specified consumer does not exist.")
+	}))
+	s.Handle("DELETE "+base+"/{queue}/consumers/{consumer}", in(func(r *Request, q *queueState) Response {
+		q.consumers = slices.DeleteFunc(q.consumers, func(c map[string]any) bool { return c["consumer_id"] == r.PathValue("consumer") })
+		return Result(nil)
+	}))
+
+	s.Handle("POST "+base+"/{queue}/messages", in(func(r *Request, q *queueState) Response {
+		var m struct {
+			Body json.RawMessage `json:"body"`
+			Type string          `json:"content_type"`
+		}
+		r.Decode(&m)
+		var text string
+		if m.Type != "json" && json.Unmarshal(m.Body, &text) != nil {
+			return Refuse(http.StatusBadRequest, 11010, "body must be a string for content_type text")
+		}
+		if m.Type == "json" {
+			text = string(m.Body)
+		}
+		// A KB is 1000 bytes, and what the queue notes about the message counts too.
+		if len(text)+100 > 128*1000 {
+			return Refuse(http.StatusRequestEntityTooLarge, 11011, "Message is larger than 128 KB.")
+		}
+		send(q, m.Type, text, 0)
+		return Result(map[string]any{"metadata": map[string]any{"metrics": metrics(q)}})
+	}))
+	write := func(m *queueMessage) map[string]any {
+		text := string(m.body)
+		if m.kind != "text" {
+			text = base64.StdEncoding.EncodeToString(m.body)
+		}
+		return map[string]any{"id": m.id, "body": text, "attempts": m.attempts, "timestamp_ms": m.sent.UnixMilli(), "metadata": map[string]any{"CF-Content-Type": m.kind, "CF-sourceMessageSource": "http"}}
+	}
+	take := func(r *Request, q *queueState, each func(m *queueMessage, visibility time.Duration) map[string]any) []map[string]any {
+		in := struct {
+			Batch      int     `json:"batch_size"`
+			Visibility float64 `json:"visibility_timeout_ms"`
+		}{5, 30000}
+		r.Decode(&in)
+		list := []map[string]any{}
+		for _, m := range q.messages {
+			if len(list) < in.Batch && !m.hidden.After(time.Now()) {
+				list = append(list, each(m, time.Duration(in.Visibility)*time.Millisecond))
+			}
+		}
+		return list
+	}
+	s.Handle("POST "+base+"/{queue}/messages/peek", in(func(r *Request, q *queueState) Response {
+		return Result(map[string]any{"messages": take(r, q, func(m *queueMessage, _ time.Duration) map[string]any {
+			out := write(m)
+			out["ref"] = "ref-" + m.id
+			return out
+		})})
+	}))
+	s.Handle("POST "+base+"/{queue}/messages/pull", in(func(r *Request, q *queueState) Response {
+		if !slices.ContainsFunc(q.consumers, func(c map[string]any) bool { return c["type"] == "http_pull" }) {
+			return Refuse(http.StatusMethodNotAllowed, 10405, "Queue is not enabled for HTTP pull.")
+		}
+		if q.paused {
+			return Refuse(http.StatusConflict, 11012, "queue_delivery_paused")
+		}
+		messages := take(r, q, func(m *queueMessage, visibility time.Duration) map[string]any {
+			m.attempts++
+			m.lease, m.hidden = "lease-"+s.ID(), time.Now().Add(visibility)
+			out := write(m)
+			out["lease_id"] = m.lease
+			return out
+		})
+		return Result(map[string]any{"messages": messages, "message_backlog_count": len(q.messages), "metadata": map[string]any{"metrics": metrics(q)}})
+	}))
+	s.Handle("POST "+base+"/{queue}/messages/ack", in(func(r *Request, q *queueState) Response {
+		type lease struct {
+			ID string `json:"lease_id"`
+		}
+		var in struct{ Acks, Retries []lease }
+		r.Decode(&in)
+		warnings, acked, retried := map[string]string{}, 0, 0
+		held := func(l lease) int {
+			i := slices.IndexFunc(q.messages, func(m *queueMessage) bool { return m.lease == l.ID && m.hidden.After(time.Now()) })
+			if i < 0 {
+				warnings[l.ID] = "The lease has expired."
+			}
+			return i
+		}
+		for _, l := range in.Acks {
+			if i := held(l); i >= 0 {
+				q.messages, acked = slices.Delete(q.messages, i, i+1), acked+1
+			}
+		}
+		for _, l := range in.Retries {
+			if i := held(l); i >= 0 {
+				q.messages[i].hidden, retried = time.Time{}, retried+1
+			}
+		}
+		expire(r)
+		return Result(map[string]any{"ackCount": acked, "retryCount": retried, "warnings": warnings})
+	}))
+	s.Handle("POST "+base+"/{queue}/messages/purge", in(func(r *Request, q *queueState) Response {
+		var in struct{ Refs []struct{ Ref string } }
+		r.Decode(&in)
+		warnings := map[string]string{}
+		for _, ref := range in.Refs {
+			n := len(q.messages)
+			q.messages = slices.DeleteFunc(q.messages, func(m *queueMessage) bool { return m.id == strings.TrimPrefix(ref.Ref, "ref-") })
+			if len(q.messages) == n {
+				warnings[ref.Ref] = "The message is no longer in the queue."
+			}
+		}
+		return Result(map[string]any{"errors": []any{}, "warnings": warnings})
+	}))
+}

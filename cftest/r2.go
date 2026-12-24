@@ -1,0 +1,412 @@
+package cftest
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"image"
+	"image/color"
+	"image/png"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func init() { services = append(services, r2Data) }
+
+type r2Object struct {
+	key, kind, class string
+	size             int64
+	body             []byte
+	modified         time.Time
+}
+
+// content is the object's body, zeros where the demo has only a size.
+func (o r2Object) content() []byte {
+	if o.body != nil {
+		return o.body
+	}
+	return make([]byte, o.size)
+}
+
+type r2Bucket struct {
+	name, location, jurisdiction, class string
+	created                             time.Time
+	objects                             []r2Object
+	devOn                               bool
+	domains                             []map[string]any
+	cors, lifecycle                     []any
+	jobs                                map[string]*r2Job
+	// catalog has Basin Catalog's tables in the bucket.
+	catalog bool
+}
+
+type r2Job struct {
+	prefix, status string
+	deleted        int64
+}
+
+func (j *r2Job) json(id string) map[string]any {
+	return map[string]any{"id": id, "jobType": "prefixDelete", "status": j.status, "startTime": demoTime, "prefixDelete": map[string]any{"prefix": j.prefix, "deletedObjects": j.deleted, "isBucketClear": j.prefix == ""}}
+}
+
+func (b *r2Bucket) put(o r2Object) {
+	i, found := slices.BinarySearchFunc(b.objects, o.key, func(o r2Object, key string) int { return strings.Compare(o.key, key) })
+	if found {
+		b.objects[i] = o
+		return
+	}
+	b.objects = slices.Insert(b.objects, i, o)
+}
+
+func (b *r2Bucket) json() map[string]any {
+	return map[string]any{"name": b.name, "creation_date": b.created, "location": strings.ToUpper(b.location), "jurisdiction": b.jurisdiction, "storage_class": b.class}
+}
+
+// r2Picture is a small landscape, for a preview to show.
+func r2Picture() []byte {
+	const w, h = 320, 200
+	m := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			c := color.RGBA{uint8(250 - y/2), uint8(170 - y/4), uint8(90 + y/2), 255}
+			if dx, dy := x-232, y-56; dx*dx+dy*dy < 26*26 {
+				c = color.RGBA{255, 236, 200, 255}
+			}
+			if y > 130+(x-110)*(x-110)/260 {
+				c = color.RGBA{44, 72, 98, 255}
+			}
+			if y > 150+(x-250)*(x-250)/200 {
+				c = color.RGBA{28, 50, 74, 255}
+			}
+			m.SetRGBA(x, y, c)
+		}
+	}
+	var b bytes.Buffer
+	_ = png.Encode(&b, m)
+	return b.Bytes()
+}
+
+func r2Demo() []*r2Bucket {
+	day := func(n int) time.Time { return demoTime.AddDate(0, 0, -n) }
+	assets := &r2Bucket{name: "acme-assets", location: "weur", jurisdiction: "default", class: "Standard", created: day(412), devOn: true,
+		domains: []map[string]any{{"domain": "cdn.example.com", "enabled": true, "minTLS": "1.2", "zoneId": ZoneID, "zoneName": "example.com", "status": map[string]any{"ownership": "active", "ssl": "active"}}},
+		cors: []any{map[string]any{"id": "web", "allowed": map[string]any{"origins": []string{"https://example.com", "https://www.example.com"}, "methods": []string{"GET", "HEAD"}, "headers": []string{"range"}},
+			"exposeHeaders": []string{"ETag"}, "maxAgeSeconds": 3600}},
+		lifecycle: []any{
+			map[string]any{"id": "Default Multipart Abort Rule", "enabled": true, "conditions": map[string]any{"prefix": ""}, "abortMultipartUploadsTransition": map[string]any{"condition": map[string]any{"type": "Age", "maxAge": 604800}}},
+			map[string]any{"id": "Expire temporary files", "enabled": true, "conditions": map[string]any{"prefix": "tmp/"}, "deleteObjectsTransition": map[string]any{"condition": map[string]any{"type": "Age", "maxAge": 2592000}}},
+		}}
+	add := func(b *r2Bucket, key, kind string, size int64, body string, age int) {
+		o := r2Object{key: key, kind: kind, class: b.class, size: size, modified: day(age)}
+		if body != "" {
+			o.body, o.size = []byte(body), int64(len(body))
+		}
+		b.put(o)
+	}
+	picture := string(r2Picture())
+	add(assets, "index.html", "text/html", 0, "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Acme</title>\n    <link rel=\"stylesheet\" href=\"/css/site.css\">\n  </head>\n  <body>\n    <h1>Everything for the road ahead</h1>\n  </body>\n</html>\n", 3)
+	add(assets, "robots.txt", "text/plain", 0, "User-agent: *\nDisallow: /tmp/\n", 90)
+	add(assets, "catalogue 2026.pdf", "application/pdf", 18_743_296, "", 26)
+	add(assets, "sunrise.png", "image/png", 0, picture, 12)
+	add(assets, "css/site.css", "text/css", 0, "body {\n  margin: 0;\n  font: 16px/1.5 system-ui;\n}\n", 3)
+	add(assets, "css/print.css", "text/css", 0, "nav { display: none }\n", 60)
+	add(assets, "images/hero.png", "image/png", 0, picture, 12)
+	add(assets, "images/logo.svg", "image/svg+xml", 0, "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 32 32\"><circle cx=\"16\" cy=\"16\" r=\"14\" fill=\"#f6821f\"/></svg>\n", 200)
+	add(assets, "images/products/boots.webp", "image/webp", 214_310, "", 40)
+	add(assets, "images/products/tent.webp", "image/webp", 361_772, "", 40)
+	add(assets, "tmp/draft #3 (50%)?.txt", "text/plain", 0, "Not final.\n", 1)
+	add(assets, "tmp/été/日本語 メモ.txt", "text/plain", 0, "Notes from the Kyoto shoot.\n", 1)
+	add(assets, "video/launch-teaser-final-cut-with-subtitles-and-music-1080p-for-the-spring-campaign.mp4", "video/mp4", 48_318_382, "", 9)
+
+	backups := &r2Bucket{name: "acme-backups", location: "enam", jurisdiction: "default", class: "InfrequentAccess", created: day(300)}
+	for i := range 640 {
+		add(backups, "db/"+demoTime.AddDate(0, 0, -i).Format("2006-01-02")+".sql.gz", "application/gzip", 2_100_000+int64(i%17)*31_337, "", i)
+	}
+	records := &r2Bucket{name: "acme-customer-records", location: "eeur", jurisdiction: "eu", class: "Standard", created: day(120)}
+	add(records, "2026/contracts.csv", "text/csv", 0, "id,signed\n1,2026-03-01\n", 30)
+	lake := &r2Bucket{name: "acme-lakehouse", location: "enam", jurisdiction: "default", class: "Standard", created: day(48), catalog: true}
+	add(lake, "__r2_data_catalog/0193f6a2/orders/data/00000-0-4f1c.parquet", "application/octet-stream", 7_340_032, "", 2)
+	add(lake, "__r2_data_catalog/0193f6a2/orders/metadata/00001-9a7e.metadata.json", "application/json", 0, "{\"format-version\": 2, \"table-uuid\": \"0193f6a2-5d7e-7c11-a0f4-6b1f0c2d9e35\"}\n", 2)
+	add(lake, "exports/orders.csv", "text/csv", 0, "id,total\n1,42.50\n", 2)
+	empty := &r2Bucket{name: "staging", location: "wnam", jurisdiction: "default", class: "Standard", created: day(6)}
+	return []*r2Bucket{assets, backups, records, lake, empty}
+}
+
+// r2Data answers the buckets of the account in every jurisdiction, and what is in them.
+func r2Data(s *Server) {
+	buckets := r2Demo()
+	// A request about a bucket finds it only in the jurisdiction its header names, as Cloudflare's do.
+	in := func(r *Request) string { return cmp.Or(r.Header.Get("cf-r2-jurisdiction"), "default") }
+	find := func(r *Request, name string) *r2Bucket {
+		for _, b := range buckets {
+			if b.name == name && b.jurisdiction == in(r) {
+				return b
+			}
+		}
+		return nil
+	}
+	handle := func(method, path string, h func(*Request, *r2Bucket) Response) {
+		s.Handle(method+" /accounts/{account}/r2/buckets/{bucket}"+path, func(r *Request) Response {
+			b := find(r, r.PathValue("bucket"))
+			if b == nil {
+				return Refuse(http.StatusNotFound, 10006, "The specified bucket does not exist.")
+			}
+			return h(r, b)
+		})
+	}
+
+	// guarded refuses a change that asks whether Basin Catalog is on, where it is; one that does not ask goes through.
+	guarded := func(h func(*Request, *r2Bucket) Response) func(*Request, *r2Bucket) Response {
+		return func(r *Request, b *r2Bucket) Response {
+			if b.catalog && r.Header.Get("cf-r2-data-catalog-check") == "true" {
+				return Refuse(http.StatusConflict, 10081, "Data catalog is enabled for this bucket.")
+			}
+			return h(r, b)
+		}
+	}
+
+	s.Handle("GET /accounts/{account}/r2/buckets", func(r *Request) Response {
+		if strings.HasPrefix(in(r), "fedramp") {
+			return Refuse(http.StatusForbidden, 10042, "This jurisdiction is not available to the account.")
+		}
+		list := []map[string]any{}
+		for _, b := range buckets {
+			if b.jurisdiction == in(r) {
+				list = append(list, b.json())
+			}
+		}
+		return Result(map[string]any{"buckets": list})
+	})
+	s.Handle("POST /accounts/{account}/r2/buckets", func(r *Request) Response {
+		var body struct{ Name, LocationHint, StorageClass string }
+		r.Decode(&body)
+		if find(r, body.Name) != nil {
+			return Refuse(http.StatusConflict, 10073, "The bucket you tried to create already exists, and you own it.")
+		}
+		b := &r2Bucket{name: body.Name, location: cmp.Or(body.LocationHint, "weur"), jurisdiction: in(r), class: cmp.Or(body.StorageClass, "Standard"), created: demoTime}
+		buckets = append(buckets, b)
+		return Result(b.json())
+	})
+	handle("PATCH", "", func(r *Request, b *r2Bucket) Response {
+		b.class = cmp.Or(r.Header.Get("cf-r2-storage-class"), b.class)
+		return Result(b.json())
+	})
+	handle("DELETE", "", func(_ *Request, b *r2Bucket) Response {
+		if len(b.objects) > 0 {
+			return Refuse(http.StatusConflict, 10008, "The bucket you tried to delete is not empty.")
+		}
+		buckets = slices.DeleteFunc(buckets, func(o *r2Bucket) bool { return o == b })
+		return Result(map[string]any{})
+	})
+
+	handle("GET", "/objects", r2List)
+	missing := Refuse(http.StatusNotFound, 10007, "The specified key does not exist.")
+	object := func(r *Request, b *r2Bucket) int {
+		return slices.IndexFunc(b.objects, func(o r2Object) bool { return o.key == r.PathValue("key") })
+	}
+	handle("GET", "/objects/{key...}", func(r *Request, b *r2Bucket) Response {
+		i := object(r, b)
+		if i < 0 {
+			return missing
+		}
+		return Raw(b.objects[i].kind, b.objects[i].content())
+	})
+	handle("PUT", "/objects/{key...}", guarded(func(r *Request, b *r2Bucket) Response {
+		if r.ContentLength < 0 {
+			return Refuse(http.StatusLengthRequired, 10033, "You must provide the Content-Length HTTP header.")
+		}
+		o := r2Object{key: r.PathValue("key"), kind: r.Header.Get("Content-Type"), class: cmp.Or(r.Header.Get("cf-r2-storage-class"), b.class), size: int64(len(r.Body)), body: r.Body, modified: demoTime}
+		b.put(o)
+		return Result(map[string]any{"key": o.key, "etag": "9b2cf535f27731c974343645a3985328", "size": strconv.FormatInt(o.size, 10), "storage_class": o.class, "uploaded": o.modified, "version": "7e9b"})
+	}))
+	handle("DELETE", "/objects/{key...}", guarded(func(r *Request, b *r2Bucket) Response {
+		// Deleting what is not there succeeds, as in S3.
+		if i := object(r, b); i >= 0 {
+			b.objects = slices.Delete(b.objects, i, i+1)
+		}
+		return Result(map[string]any{"key": r.PathValue("key")})
+	}))
+
+	handle("POST", "/jobs", guarded(func(r *Request, b *r2Bucket) Response {
+		var body struct{ JobType, Prefix string }
+		r.Decode(&body)
+		if body.Prefix != "" && !strings.HasSuffix(body.Prefix, "/") {
+			return Refuse(http.StatusBadRequest, 10012, "The prefix must end with a slash.")
+		}
+		if b.jobs == nil {
+			b.jobs = map[string]*r2Job{}
+		}
+		id := s.ID()
+		b.jobs[id] = &r2Job{prefix: body.Prefix, status: "ENQUEUED"}
+		return Result(b.jobs[id].json(id))
+	}))
+	handle("GET", "/jobs/{job}", func(r *Request, b *r2Bucket) Response {
+		id := r.PathValue("job")
+		j := b.jobs[id]
+		if j == nil {
+			return Refuse(http.StatusNotFound, 10082, "The specified job does not exist.")
+		}
+		// Each question finds the job a step further on.
+		switch j.status {
+		case "ENQUEUED":
+			j.status = "RUNNING"
+		case "RUNNING":
+			before := len(b.objects)
+			b.objects = slices.DeleteFunc(b.objects, func(o r2Object) bool { return strings.HasPrefix(o.key, j.prefix) })
+			j.status, j.deleted = "COMPLETED", int64(before-len(b.objects))
+		}
+		return Result(j.json(id))
+	})
+
+	r2Settings(s, handle, guarded)
+}
+
+// r2List lists a bucket's keys as Cloudflare does: a page is so many keys and folders together.
+func r2List(r *Request, b *r2Bucket) Response {
+	q := r.URL.Query()
+	prefix, delimiter, after := q.Get("prefix"), q.Get("delimiter"), q.Get("cursor")
+	limit, err := strconv.Atoi(q.Get("per_page"))
+	if err != nil {
+		limit = 20
+	}
+	if limit < 1 || limit > 1000 {
+		return Refuse(http.StatusBadRequest, 10031, "per_page must be between 1 and 1000.")
+	}
+	objects, folders, last, truncated := []map[string]any{}, []string{}, "", false
+	for _, o := range b.objects {
+		rest, ok := strings.CutPrefix(o.key, prefix)
+		if !ok {
+			continue
+		}
+		entry, isFolder := o.key, false
+		if head, _, found := strings.Cut(rest, delimiter); delimiter != "" && found {
+			entry, isFolder = prefix+head+delimiter, true
+		}
+		if entry <= after || entry == last {
+			continue
+		}
+		if len(objects)+len(folders) == limit {
+			truncated = true
+			break
+		}
+		if last = entry; isFolder {
+			folders = append(folders, entry)
+			continue
+		}
+		objects = append(objects, map[string]any{"key": o.key, "size": o.size, "etag": "9b2cf535f27731c974343645a3985328", "last_modified": o.modified, "storage_class": o.class, "http_metadata": map[string]any{"contentType": o.kind}, "custom_metadata": map[string]any{}})
+	}
+	info := map[string]any{"per_page": limit, "delimited": folders, "is_truncated": truncated}
+	if truncated {
+		info["cursor"] = last
+	}
+	return envelope(http.StatusOK, map[string]any{"result": objects, "result_info": info})
+}
+
+// r2Settings answers the domains and rules of a bucket, and how much is in it.
+func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2Bucket) Response), guarded func(func(*Request, *r2Bucket) Response) func(*Request, *r2Bucket) Response) {
+	dev := func(b *r2Bucket) Response {
+		return Result(map[string]any{"bucketId": "0113a9e4549cf9b1ff1bf56e04da0cef", "domain": "pub-0113a9e4549cf9b1ff1bf56e04da0cef.r2.dev", "enabled": b.devOn})
+	}
+	handle("GET", "/domains/managed", func(_ *Request, b *r2Bucket) Response { return dev(b) })
+	handle("PUT", "/domains/managed", func(r *Request, b *r2Bucket) Response {
+		var body struct{ Enabled bool }
+		r.Decode(&body)
+		b.devOn = body.Enabled
+		return dev(b)
+	})
+	domain := func(r *Request, b *r2Bucket) int {
+		return slices.IndexFunc(b.domains, func(d map[string]any) bool { return d["domain"] == r.PathValue("domain") })
+	}
+	noDomain := Refuse(http.StatusNotFound, 10053, "The specified domain is not connected to this bucket.")
+	handle("GET", "/domains/custom", func(_ *Request, b *r2Bucket) Response {
+		return Result(map[string]any{"domains": append([]map[string]any{}, b.domains...)})
+	})
+	handle("POST", "/domains/custom", func(r *Request, b *r2Bucket) Response {
+		var body struct {
+			Domain, ZoneID string
+			Enabled        bool
+		}
+		r.Decode(&body)
+		if slices.ContainsFunc(b.domains, func(d map[string]any) bool { return d["domain"] == body.Domain }) {
+			return Refuse(http.StatusConflict, 10052, "The domain is already connected to a bucket.")
+		}
+		b.domains = append(b.domains, map[string]any{"domain": body.Domain, "enabled": body.Enabled, "minTLS": "1.0", "zoneId": body.ZoneID, "zoneName": "example.com", "status": map[string]any{"ownership": "pending", "ssl": "initializing"}})
+		return Result(map[string]any{"domain": body.Domain, "enabled": body.Enabled})
+	})
+	handle("PUT", "/domains/custom/{domain}", func(r *Request, b *r2Bucket) Response {
+		i := domain(r, b)
+		if i < 0 {
+			return noDomain
+		}
+		r.Decode(&b.domains[i])
+		return Result(map[string]any{"domain": r.PathValue("domain"), "enabled": b.domains[i]["enabled"]})
+	})
+	handle("DELETE", "/domains/custom/{domain}", func(r *Request, b *r2Bucket) Response {
+		i := domain(r, b)
+		if i < 0 {
+			return noDomain
+		}
+		b.domains = slices.Delete(b.domains, i, i+1)
+		return Result(map[string]any{"domain": r.PathValue("domain")})
+	})
+
+	// rules reads the rules of a request, refusing one that lacks a field each must have.
+	rules := func(r *Request, field string) ([]any, bool) {
+		var body struct{ Rules []any }
+		if json.Unmarshal(r.Body, &body) != nil {
+			return nil, false
+		}
+		return body.Rules, !slices.ContainsFunc(body.Rules, func(rule any) bool {
+			m, ok := rule.(map[string]any)
+			return !ok || m[field] == nil
+		})
+	}
+	malformed := Refuse(http.StatusBadRequest, 10040, "The rules you provided did not validate against our published schema.")
+	handle("GET", "/cors", func(_ *Request, b *r2Bucket) Response {
+		if len(b.cors) == 0 {
+			return Refuse(http.StatusNotFound, 10059, "The CORS configuration does not exist.")
+		}
+		return Result(map[string]any{"rules": b.cors})
+	})
+	handle("PUT", "/cors", func(r *Request, b *r2Bucket) Response {
+		list, ok := rules(r, "allowed")
+		if !ok {
+			return malformed
+		}
+		b.cors = list
+		return Result(map[string]any{})
+	})
+	handle("DELETE", "/cors", func(_ *Request, b *r2Bucket) Response {
+		b.cors = nil
+		return Result(map[string]any{})
+	})
+	handle("GET", "/lifecycle", func(_ *Request, b *r2Bucket) Response {
+		return Result(map[string]any{"rules": append([]any{}, b.lifecycle...)})
+	})
+	handle("PUT", "/lifecycle", guarded(func(r *Request, b *r2Bucket) Response {
+		list, ok := rules(r, "id")
+		if !ok {
+			return malformed
+		}
+		b.lifecycle = list
+		return Result(map[string]any{})
+	}))
+
+	s.HandleGraphQL("r2StorageAdaptiveGroups", func(r *Request) Response {
+		var q struct {
+			Variables struct{ Bucket string }
+		}
+		r.Decode(&q)
+		groups := []any{}
+		for name, held := range map[string][2]int64{"acme-assets": {48_213, 91_268_055_040}, "acme-backups": {640, 1_503_238_553}, "acme-lakehouse": {3, 7_340_132}, "eu_acme-customer-records": {1, 25}} {
+			if name == q.Variables.Bucket {
+				groups = append(groups, map[string]any{"max": map[string]any{"objectCount": held[0], "payloadSize": held[1], "metadataSize": held[0] * 180}, "dimensions": map[string]any{"datetime": demoTime}})
+			}
+		}
+		body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{"r2StorageAdaptiveGroups": groups}}}}, "errors": nil})
+		return Raw("application/json", body)
+	})
+}

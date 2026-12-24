@@ -1,0 +1,158 @@
+package cftest
+
+import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"slices"
+	"time"
+)
+
+func init() { services = append(services, tunnelsData) }
+
+// tunnelsData answers the account's tunnels, their connectors and configurations, and the zones their hostnames are in.
+func tunnelsData(s *Server) {
+	type tunnel struct {
+		fields     map[string]any
+		connectors []map[string]any
+		config     json.RawMessage
+		version    int
+		secret     string
+	}
+	uuid := func() string {
+		sum := sha256.Sum256([]byte(s.ID()))
+		id := hex.EncodeToString(sum[:16])
+		return id[:8] + "-" + id[8:12] + "-4" + id[13:16] + "-a" + id[17:20] + "-" + id[20:]
+	}
+	var tunnels []*tunnel
+	add := func(name, status, source string, age time.Duration, config string) *tunnel {
+		t := &tunnel{config: json.RawMessage("null"), secret: "ZGVtby1zZWNyZXQ=", fields: map[string]any{"id": uuid(), "account_tag": AccountID, "name": name, "status": status, "config_src": source,
+			"remote_config": source == "cloudflare", "tun_type": "cfd_tunnel", "connections": []any{}, "created_at": demoTime.Add(-age), "deleted_at": nil, "metadata": map[string]any{}}}
+		if config != "" {
+			t.config, t.version = json.RawMessage(config), 7
+		}
+		tunnels = append(tunnels, t)
+		return t
+	}
+	run := func(t *tunnel, version, arch, ip string, started time.Duration, colos ...string) {
+		id := uuid()
+		var conns []map[string]any
+		for i, colo := range colos {
+			n := uuid()
+			conns = append(conns, map[string]any{"id": n, "uuid": n, "client_id": id, "client_version": version, "colo_name": colo, "origin_ip": ip, "is_pending_reconnect": false, "opened_at": demoTime.Add(-started + time.Duration(i)*time.Second)})
+		}
+		t.connectors = append(t.connectors, map[string]any{"id": id, "version": version, "arch": arch, "run_at": demoTime.Add(-started), "config_version": t.version, "features": []string{"ha-origin"}, "conns": conns})
+	}
+	day := 24 * time.Hour
+	office := add("office-gateway", "healthy", "cloudflare", 420*day, `{"ingress":[
+		{"hostname":"app.example.com","service":"http://localhost:8080","originRequest":{"connectTimeout":10,"httpHostHeader":"app.internal"}},
+		{"hostname":"app.example.com","path":"^/api/","service":"https://localhost:8443","originRequest":{"noTLSVerify":true}},
+		{"hostname":"git.example.com","service":"ssh://localhost:22","originRequest":{}},
+		{"hostname":"*.preview.example.com","service":"http://preview-router.internal.example.net:9000","originRequest":{}},
+		{"service":"http_status:404"}],"warp-routing":{"enabled":false},"originRequest":{"keepAliveTimeout":90}}`)
+	run(office, "2026.11.1", "linux_amd64", "203.0.113.20", 12*day, "fra08", "fra13", "ams01", "ams04")
+	run(office, "2026.11.1", "linux_amd64", "203.0.113.21", 3*day, "fra08", "fra10", "ams01", "ams07")
+	lab := add("home-lab", "degraded", "cloudflare", 96*day, `{"ingress":[{"hostname":"photos.example.com","service":"http://localhost:2283","originRequest":{}},{"service":"http_status:404"}]}`)
+	run(lab, "2026.8.0", "linux_arm64", "198.51.100.7", 9*time.Hour, "nrt05", "kix01")
+	add("staging", "down", "cloudflare", 210*day, `{"ingress":[{"hostname":"staging.example.com","service":"http://localhost:3000","originRequest":{}},{"service":"http_status:404"}]}`)
+	add("ci-runner", "inactive", "cloudflare", 2*day, "")
+	vpn := add("legacy-vpn", "healthy", "local", 900*day, "")
+	run(vpn, "2025.4.2", "darwin_arm64", "192.0.2.201", 41*day, "sjc05", "sjc08", "lax01", "lax09")
+
+	// on answers with what do returns for the tunnel the path names.
+	on := func(pattern string, do func(r *Request, t *tunnel) Response) {
+		s.Handle(pattern, func(r *Request) Response {
+			i := slices.IndexFunc(tunnels, func(t *tunnel) bool { return t.fields["id"] == r.PathValue("tunnel") })
+			if i < 0 || r.PathValue("account") != AccountID {
+				return Refuse(http.StatusNotFound, 1003, "Tunnel not found")
+			}
+			return do(r, tunnels[i])
+		})
+	}
+	taken := func(name any) bool {
+		return slices.ContainsFunc(tunnels, func(t *tunnel) bool { return t.fields["name"] == name })
+	}
+	duplicate := Refuse(http.StatusConflict, 1013, "You already have a tunnel with this name")
+
+	s.Handle("GET /accounts/{account}/cfd_tunnel", func(r *Request) Response {
+		list := []map[string]any{}
+		if r.PathValue("account") == AccountID {
+			for _, t := range tunnels {
+				list = append(list, t.fields)
+			}
+		}
+		return Page(r, list)
+	})
+	s.Handle("POST /accounts/{account}/cfd_tunnel", func(r *Request) Response {
+		var in struct {
+			Name      string `json:"name"`
+			ConfigSrc string `json:"config_src"`
+		}
+		r.Decode(&in)
+		if taken(in.Name) {
+			return duplicate
+		}
+		t := add(in.Name, "inactive", in.ConfigSrc, 0, "")
+		t.fields["created_at"] = time.Now().UTC()
+		return Result(t.fields)
+	})
+	const one = "/accounts/{account}/cfd_tunnel/{tunnel}"
+	on("GET "+one, func(_ *Request, t *tunnel) Response { return Result(t.fields) })
+	on("PATCH "+one, func(r *Request, t *tunnel) Response {
+		var in struct {
+			Name   string `json:"name"`
+			Secret string `json:"tunnel_secret"`
+		}
+		r.Decode(&in)
+		if in.Name != "" && in.Name != t.fields["name"] {
+			if taken(in.Name) {
+				return duplicate
+			}
+			t.fields["name"] = in.Name
+		}
+		if in.Secret != "" {
+			t.secret = in.Secret
+		}
+		return Result(t.fields)
+	})
+	on("DELETE "+one, func(_ *Request, t *tunnel) Response {
+		if len(t.connectors) > 0 {
+			return Refuse(http.StatusBadRequest, 1022, "Cannot delete tunnel because it has active connections")
+		}
+		tunnels = slices.DeleteFunc(tunnels, func(o *tunnel) bool { return o == t })
+		return Result(t.fields)
+	})
+	on("GET "+one+"/token", func(_ *Request, t *tunnel) Response {
+		token, _ := json.Marshal(map[string]any{"a": AccountID, "t": t.fields["id"], "s": t.secret})
+		return Result(base64.StdEncoding.EncodeToString(token))
+	})
+	on("GET "+one+"/connections", func(r *Request, t *tunnel) Response { return Page(r, t.connectors) })
+	on("DELETE "+one+"/connections", func(_ *Request, t *tunnel) Response {
+		if len(t.connectors) > 0 {
+			t.connectors, t.fields["status"] = nil, "down"
+		}
+		return Result(nil)
+	})
+	config := func(t *tunnel) Response {
+		return Result(map[string]any{"tunnel_id": t.fields["id"], "account_id": AccountID, "source": t.fields["config_src"], "version": t.version, "config": t.config, "created_at": demoTime})
+	}
+	on("GET "+one+"/configurations", func(_ *Request, t *tunnel) Response { return config(t) })
+	on("PUT "+one+"/configurations", func(r *Request, t *tunnel) Response {
+		var in struct {
+			Config json.RawMessage `json:"config"`
+		}
+		r.Decode(&in)
+		var rules struct {
+			Ingress []struct{ Hostname, Path string } `json:"ingress"`
+		}
+		_ = json.Unmarshal(in.Config, &rules)
+		if n := len(rules.Ingress); n == 0 || rules.Ingress[n-1].Hostname != "" || rules.Ingress[n-1].Path != "" {
+			return Refuse(http.StatusBadRequest, 1056, "Bad Configuration: The last ingress rule must match all URLs (i.e. it should not have a hostname or path filter)")
+		}
+		t.config, t.version = in.Config, t.version+1
+		return config(t)
+	})
+
+}
