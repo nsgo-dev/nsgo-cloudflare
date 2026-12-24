@@ -134,7 +134,9 @@ func TestEditRow(t *testing.T) {
 		t.Fatalf("the row holds %+v, %v", r.Rows, err)
 	}
 
-	app.Press("text:bruno@example.org")
+	// The dialog holds the address too until it has faded out.
+	app.WaitForGone("id:row-form", wait)
+	app.Press("id:grid >> text:bruno@example.org")
 	app.Press("id:row-delete")
 	app.WaitFor("text:Row 2 of users is deleted for good.", wait)
 	app.Press("id:confirm-action")
