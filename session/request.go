@@ -92,13 +92,22 @@ func (s *Session) GraphQL(ctx context.Context, query string, variables map[strin
 		Data   json.RawMessage `json:"data"`
 		Errors []struct {
 			Message string `json:"message"`
+			Path    []any  `json:"path"`
+			// Extensions.Code is "authz" for a token without the permission as for a zone whose plan lacks the data. Only the latter names the part of the query it refused.
+			Extensions struct {
+				Code string `json:"code"`
+			} `json:"extensions"`
 		} `json:"errors"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	if len(answer.Errors) > 0 {
-		return errors.New(answer.Errors[0].Message)
+		first := answer.Errors[0]
+		if first.Extensions.Code == "authz" && len(first.Path) == 0 {
+			return &APIError{Status: http.StatusForbidden, Problems: []Problem{{Message: first.Message}}}
+		}
+		return errors.New(first.Message)
 	}
 	return json.Unmarshal(answer.Data, out)
 }

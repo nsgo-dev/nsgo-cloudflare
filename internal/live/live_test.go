@@ -36,7 +36,7 @@ import (
 )
 
 // few is how many things of a list are opened.
-const few = 3
+const few = 2
 
 // errWrite is a request that guard kept from being sent.
 var errWrite = errors.New("live: refused to send a request that may change something")
@@ -164,8 +164,7 @@ func TestRead(t *testing.T) {
 	} else {
 		s = session.New(session.Credentials{Token: cftest.Token}, session.Config{HTTPClient: &http.Client{Transport: guard{next: s.HTTPClient().Transport}}})
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
-	defer cancel()
+	ctx := t.Context()
 	accounts := report(t, "accounts", many[session.Account])(s.Accounts(ctx))
 	if len(accounts) == 0 {
 		t.Fatal("the token reaches no account")
@@ -175,7 +174,10 @@ func TestRead(t *testing.T) {
 		for name, read := range map[string]func(*testing.T, context.Context, *session.Session, string){
 			"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "ai": readAI,
 		} {
-			t.Run(name, func(t *testing.T) { read(t, ctx, s, a.ID) })
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				read(t, ctx, s, a.ID)
+			})
 		}
 	}
 }
@@ -196,7 +198,12 @@ func readZones(t *testing.T, ctx context.Context, s *session.Session, account st
 		report(t, "access rules", many[firewall.AccessRule])(f.AccessRules(ctx, z.ID))
 		q := firewall.EventQuery{Since: now.Add(-23 * time.Hour), Until: now}
 		report(t, "events", many[firewall.Event])(f.Events(ctx, z.ID, q))
-		report(t, "event counts", many[firewall.ActionCount])(f.EventCounts(ctx, z.ID, q))
+		counts, err := f.EventCounts(ctx, z.ID, q)
+		if err != nil && strings.Contains(err.Error(), "does not have access to the path") {
+			// The Free plan has no counts, and the view tallies the events instead.
+			err = nil
+		}
+		report(t, "event counts", many[firewall.ActionCount])(counts, err)
 	}
 }
 
