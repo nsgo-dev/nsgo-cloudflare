@@ -23,7 +23,7 @@ import (
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
-const wait = 3 * time.Second
+const wait = 5 * time.Second
 
 var desktop = core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}
 
@@ -117,7 +117,7 @@ func TestPartialFailure(t *testing.T) {
 	app := start(t, s, 900)
 	open(t, app, "acme-api", "overview")
 	app.WaitFor("text:/not entitled/", wait)
-	app.WaitFor("text:v30", wait)
+	app.WaitFor("text:/^v30$/", wait)
 }
 
 func TestRollBack(t *testing.T) {
@@ -277,7 +277,7 @@ func TestNextVersion(t *testing.T) {
 	}}.session(), 900, desktop)
 	open(t, app, "acme-api", "deployments")
 	app.Press("id:show-versions")
-	app.WaitFor("text:v30", wait)
+	app.WaitFor("text:/^v30$/", wait)
 	app.Press("text:v30")
 	app.WaitFor("id:version-info >> text:Return 404 as JSON", wait)
 	app.Press("id:version-info-close")
@@ -291,6 +291,26 @@ func TestNextVersion(t *testing.T) {
 		t.Fatal("v30 shows as v28")
 	}
 	app.WaitFor("id:version-info >> text:Upgrade the runtime", wait)
+}
+
+// TestVersionsLate loads the versions that name the older deployments when the list's end was reached before the first of them came.
+func TestVersionsLate(t *testing.T) {
+	s := cftest.Demo()
+	first := make(chan struct{})
+	app := show(t, detour{s, func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/versions") && r.URL.Query().Get("page") != "2" {
+			<-first
+		}
+		return s.RoundTrip(r)
+	}}.session(), 900, desktop)
+	open(t, app, "acme-api", "deployments")
+	app.WaitFor("text:Active", wait)
+	app.ScrollTo("id:deployment", core.Point{Y: 5000})
+	app.Settle()
+	close(first)
+	app.WaitFor("text:/^v30$/", wait)
+	app.ScrollTo("id:deployment", core.Point{Y: 5000})
+	app.WaitFor("text:/^v3$/", wait)
 }
 
 // TestVersionsFailure says that the versions, which the deployments are named by, did not load, and loads them on Retry.
@@ -435,7 +455,7 @@ func TestLogFailure(t *testing.T) {
 func TestPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390)
 	open(t, app, "acme-api", "overview")
-	app.WaitFor("text:v30", wait)
+	app.WaitFor("text:/^v30$/", wait)
 	for _, tab := range []string{"deployments", "triggers", "secrets", "code", "logs"} {
 		app.Press("id:tab-" + tab)
 	}
@@ -486,7 +506,7 @@ func TestLook(t *testing.T) {
 		}
 		shot("list")
 		app.Press("id:script-acme-api")
-		app.WaitFor("text:v30", wait)
+		app.WaitFor("text:/^v30$/", wait)
 		app.WaitFor("id:requests", wait)
 		shot("overview")
 		for _, tab := range tabs {

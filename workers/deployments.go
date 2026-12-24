@@ -74,10 +74,18 @@ func (h *history) deploymentTable(cx *core.Scope) core.Node {
 		}
 		return strings.Join(parts, " · ")
 	}
+	versions := h.scriptPage.versions
+	loaded := func() chunk[Version] { c, _ := versions.first.Get(); return c }
+	// The deployments' numbers come from the versions, which are about as many, so each further page of the one takes one of the other: wanted is how many. The end can be reached before the versions are there.
+	wanted := core.NewSignal(cx, 1)
+	cx.Effect(func() {
+		if c := loaded(); c.more && c.pages < wanted.Get() && !versions.busy() && versions.failure() == nil {
+			cx.Untrack(versions.more)
+		}
+	})
 	more := func() {
 		h.deployments.more()
-		// Their numbers come from the versions, which are about as many.
-		h.scriptPage.versions.more()
+		wanted.Set(max(core.Untracked(cx, loaded).pages, 1) + 1)
 	}
 	return kit.Async[chunk[Deployment]]{Resource: h.deployments.first, IsEmpty: func(c chunk[Deployment]) bool { return len(c.items) == 0 },
 		Empty: kit.Blank{Icon: lucide.Rocket, Title: locales.NoDeployments(cx), TestID: "no-deployments"},
