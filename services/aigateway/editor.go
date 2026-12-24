@@ -110,7 +110,7 @@ func (e *editor) Render(cx *core.Scope) core.Node {
 					}
 					return span(cx, t, i18n.LongWidth)
 				})}},
-			kit.Field{Label: locales.RateLimit(cx), Invalid: badLimit, Control: core.VStack(core.Style{Gap: 8},
+			kit.Field{Label: locales.RateLimit(cx), Control: core.VStack(core.Style{Gap: 8},
 				core.HStack(core.Style{Gap: 8},
 					core.VStack(half, ui.Input{Label: locales.Requests(cx), Placeholder: locales.NoLimit(cx), Value: e.limit.Get, OnChange: e.limit.Set, KeyboardType: core.KeyboardNumber,
 						Invalid: badLimit, TestID: "gateway-limit"}),

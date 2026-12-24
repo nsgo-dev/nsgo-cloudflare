@@ -368,10 +368,3 @@ func columnLabel(c gridColumn, note string) core.Node {
 	}
 	return core.HStack(core.Style{Gap: 6, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, parts...)
 }
-
-// scrolled holds a dialog's rows, which scroll past the window's height: a table may have a hundred columns.
-func scrolled(cx *core.Scope, children ...core.Node) core.Node {
-	return core.Scroll{TestID: "values", StyleFunc: func() core.Style {
-		return core.Style{MaxHeight: core.Pt(max(160, cx.Env().Window().Height-180)), FlexShrink: core.Shrink(1)}
-	}, Children: []core.Node{core.VStack(core.Style{Gap: 14}, children...)}}
-}

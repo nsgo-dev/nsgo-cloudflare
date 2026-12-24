@@ -83,7 +83,7 @@ func (c *console) render(cx *core.Scope) core.Node {
 	cx.OnKeyWith("mod+enter", core.KeyOptions{When: core.KeyAlways}, c.run)
 	write := core.VStack(ui.FillRest,
 		core.View{Ref: box, Style: ui.FillRest.Merge(core.Style{Padding: core.Edges{Top: 6}}), Children: []core.Node{
-			editor.Editor{Ref: c.editor, Value: c.sql.Get, OnChange: c.write, Highlighter: highlighter, SoftWrap: true, NoFolding: true, ScrollBeyondLastLine: -1, Label: locales.Statement(cx), Placeholder: "SELECT …",
+			editor.Editor{Ref: c.editor, Value: c.sql.Get, OnChange: c.write, Language: "sql", SoftWrap: true, NoFolding: true, ScrollBeyondLastLine: -1, Label: locales.Statement(cx), Placeholder: "SELECT …",
 				Diagnostics: c.marks.Get, OnSelectionChange: func([]baseeditor.Selection) { c.selected.Set(strings.TrimSpace(c.editor.SelectedText()) != "") },
 				Style: ui.FillRest, TestID: "sql"},
 		}},

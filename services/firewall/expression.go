@@ -129,7 +129,7 @@ func expressionEditor(value *core.Signal[string], label, placeholder string) cor
 		FocusWithin: &core.Style{BorderColor: core.ColorAccent}},
 		Children: []core.Node{uieditor.Editor{Ref: ref, Value: value.Get, OnChange: value.Set, Language: "wirefilter", Highlighter: func(string) editor.Highlighter { return highlighter{} },
 			Label: label, Placeholder: placeholder, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 4, MaxRows: 16, ScrollBeyondLastLine: -1, TestID: "expression",
-			Completion: true, CompletionTriggerCharacters: []string{"."}, Styles: editor.Styles{CompletionKind: core.Style{Width: core.Pt(58)}},
+			Completion: true, CompletionTriggerCharacters: []string{"."},
 			OnCompletionRequest: func(r editor.CompletionRequest) {
 				line := utf16.Encode([]rune(ref.Line(r.Position.Line)))
 				before := string(utf16.Decode(line[:min(r.Position.Column, len(line))]))

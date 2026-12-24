@@ -112,10 +112,12 @@ func TestCreate(t *testing.T) {
 	if app.Enabled("id:widget-form-submit") {
 		t.Fatal("a widget without a domain can be created")
 	}
-	app.Type("id:widget-domains", "https://blog.example.com/post,")
-	app.WaitFor("text:blog.example.com", 5*time.Second)
+	// The domain counts before Return or a comma ends it.
+	app.Type("id:widget-domains", "https://blog.example.com/post")
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:widget-form-submit") })
 	app.Press("id:widget-form-submit")
 	app.WaitFor("id:widget-page", 5*time.Second)
+	app.WaitFor("text:blog.example.com", 5*time.Second)
 	app.WaitUntil(5*time.Second, func() bool { return strings.HasPrefix(app.Find("id:secret").Text, "0x4") })
 }
 

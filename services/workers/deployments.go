@@ -186,11 +186,6 @@ func about(rows ...[2]string) core.Group {
 	return out
 }
 
-// scrolled is what a dialog shows of content that may be taller than the window, whose buttons it would push out.
-func scrolled(children ...core.Node) core.Node {
-	return core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.VStack(core.Style{Gap: 16}, children...)}}
-}
-
 // identity is the row of an ID, shortened where it does not fit and copied whole.
 func identity(cx *core.Scope, id string) core.Node {
 	return ui.FormRow{Title: locales.Id(cx), Value: func() string { return id }, Control: kit.CopyButton(cx, func() string { return id })}
@@ -236,7 +231,7 @@ func (h *history) versionDialog(cx *core.Scope) core.Node {
 					if len(v.Bindings) > 0 {
 						sections = append(sections, ui.FormSection{Title: locales.Bindings(cx), Children: []core.Node{bindingRows(cx, v.Bindings, nil)}})
 					}
-					return scrolled(sections...)
+					return core.VStack(core.Style{Gap: 16}, sections...)
 				})
 			}}}}
 	})

@@ -431,5 +431,5 @@ func logDialog(cx *core.Scope, open *core.Signal[bool], e Event) core.Node {
 		children = append(children, ui.FormSection{Title: locales.Exceptions(cx), Children: rows})
 	}
 	title, _, _ := strings.Cut(e.title(cx, true), "?")
-	return kit.Info{Open: open, Title: title, TestID: "event", Children: []core.Node{scrolled(children...)}}
+	return kit.Info{Open: open, Title: title, TestID: "event", Children: []core.Node{core.VStack(core.Style{Gap: 16}, children...)}}
 }
