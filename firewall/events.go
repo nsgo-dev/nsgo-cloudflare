@@ -1,0 +1,284 @@
+package firewall
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/firewall/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+)
+
+// day is the shortest period the events cover.
+const day = 24 * time.Hour
+
+// window is what the events tab asks for.
+type window struct {
+	span   time.Duration
+	action string
+}
+
+// batch is the first events of a window, with the query that found them, which older ones go on from.
+type batch struct {
+	query  EventQuery
+	events []Event
+}
+
+// eventsTab is the security events, the newest first, and how many each action had.
+type eventsTab struct {
+	p      *page
+	span   *core.Signal[string]
+	action *core.Signal[string]
+	first  *core.Resource[batch]
+	counts *core.Resource[[]ActionCount]
+	// older are the events that followed first's; ended is whether there are no more.
+	older *core.Signal[batch]
+	ended *core.Signal[bool]
+	more  *kit.Task
+	// crowded is whether a second had more events than Cloudflare gives at once, some of which are therefore not among older.
+	crowded *core.Signal[bool]
+	// loaded is the events the counts stand for where Cloudflare does not count, 0 where it does.
+	loaded *core.Signal[int]
+	tally  *core.Signal[[]ActionCount]
+
+	open  *core.Signal[bool]
+	shown *core.Signal[Event]
+}
+
+func newEventsTab(p *page) *eventsTab {
+	cx := p.cx
+	e := &eventsTab{p: p, span: core.NewSignal(cx, day.String()), action: core.NewSignal(cx, ""), older: core.NewSignalFunc(cx, batch{}, nil), ended: core.NewSignal(cx, false), crowded: core.NewSignal(cx, false), more: kit.NewTask(cx),
+		loaded: core.NewSignal(cx, 0), tally: core.NewSignalFunc[[]ActionCount](cx, nil, nil), open: core.NewSignal(cx, false), shown: core.NewSignal(cx, Event{})}
+	seen := p.when(tabEvents)
+	span := func() time.Duration { d, _ := time.ParseDuration(e.span.Get()); return d }
+	e.first = core.NewResource(cx, func() (window, bool) { _, ok := seen(); return window{span(), e.action.Get()}, ok }, func(ctx context.Context, w window, _ core.ResourceInfo) (batch, error) {
+		now := time.Now()
+		q := EventQuery{Since: now.Add(-w.span), Until: now, Action: w.action}
+		list, err := p.client.Events(ctx, p.ZoneID, q)
+		return batch{query: q, events: list}, err
+	})
+	e.counts = core.NewResource(cx, func() (window, bool) { _, ok := seen(); return window{span: span()}, ok }, func(ctx context.Context, w window, _ core.ResourceInfo) ([]ActionCount, error) {
+		now := time.Now()
+		return p.client.EventCounts(ctx, p.ZoneID, EventQuery{Since: now.Add(-w.span), Until: now})
+	})
+	cx.Effect(func() {
+		b, _ := e.first.Get()
+		e.older.Set(batch{query: b.query})
+		e.ended.Set(len(b.events) < EventLimit)
+		e.crowded.Set(false)
+	})
+	// Plans without counts, and only those, get the loaded events counted, before a choice of one action narrows them.
+	cx.Effect(func() {
+		if list, ok := e.counts.Get(); ok && e.counts.Err() == nil {
+			e.tally.Set(list)
+			e.loaded.Set(0)
+			return
+		}
+		if b, ok := e.first.Get(); ok && e.counts.Err() != nil && b.query.Action == "" {
+			all := append(slices.Clone(b.events), e.older.Get().events...)
+			e.tally.Set(Tally(all))
+			e.loaded.Set(len(all))
+		}
+	})
+	return e
+}
+
+func (e *eventsTab) refresh() {
+	e.first.Refetch()
+	e.counts.Refetch()
+}
+
+// loadMore adds the events before the last one.
+func (e *eventsTab) loadMore() {
+	b := core.Untracked(e.p.cx, func() batch { b, _ := e.first.Get(); return b })
+	if e.ended.GetUntracked() || core.Untracked(e.p.cx, e.first.Loading) || len(b.events) == 0 {
+		return
+	}
+	older := e.older.GetUntracked()
+	all := append(slices.Clone(b.events), older.events...)
+	seen := map[string]bool{}
+	for _, old := range all {
+		seen[old.Key()] = true
+	}
+	known := func(n Event) bool { return seen[n.Key()] }
+	q := b.query
+	q.Until = all[len(all)-1].Time
+	var next []Event
+	crowded := false
+	e.more.Run(func(ctx context.Context) (err error) {
+		next, err = e.p.client.Events(ctx, e.p.ZoneID, q)
+		if err != nil || len(next) < EventLimit || slices.ContainsFunc(next, func(n Event) bool { return !known(n) }) {
+			return err
+		}
+		// A second full of events answers with the same newest ones each time, so the rest of it is out of reach, and what came before it is not.
+		crowded = true
+		q.Until = q.Until.Truncate(time.Second).Add(-time.Second)
+		if q.Until.Before(q.Since) {
+			next = nil
+			return nil
+		}
+		next, err = e.p.client.Events(ctx, e.p.ZoneID, q)
+		return err
+	}, func() {
+		// Another period or action was chosen meanwhile.
+		if e.older.GetUntracked().query != b.query {
+			return
+		}
+		fresh := slices.DeleteFunc(slices.Clone(next), known)
+		e.ended.Set(len(next) < EventLimit)
+		if crowded {
+			e.crowded.Set(true)
+		}
+		e.older.Set(batch{query: b.query, events: append(slices.Clone(older.events), fresh...)})
+	})
+}
+
+// featureText is what the feature behind an event is called.
+func featureText(cx *core.Scope, source string) string {
+	switch name := strings.ToLower(source); name {
+	case "firewallcustom", "firewallrules":
+		return locales.SourceCustom(cx)
+	case "firewallmanaged", "waf":
+		return locales.SourceManaged(cx)
+	case "ratelimit":
+		return locales.SourceRateLimit(cx)
+	case "ip", "iprange", "country", "asn":
+		return locales.SourceAccess(cx)
+	case "uablock":
+		return locales.SourceUa(cx)
+	case "bic":
+		return locales.Bic(cx)
+	case "hot":
+		return locales.Hot(cx)
+	case "zonelockdown":
+		return locales.ZoneLockdown(cx)
+	case "securitylevel":
+		return locales.SecurityLevel(cx)
+	case "l7ddos":
+		return locales.SourceDdos(cx)
+	case "botfight", "botmanagement":
+		return locales.SourceBots(cx)
+	}
+	return source
+}
+
+func (e *eventsTab) view(cx *core.Scope) core.Node {
+	spans := []ui.Option[string]{{Value: day.String(), Label: locales.LastDay(cx)}, {Value: (7 * day).String(), Label: locales.LastWeek(cx)}, {Value: (30 * day).String(), Label: locales.LastMonth(cx)}}
+	bar := core.HStack(core.Style{Gap: 8, RowGap: 6, Wrap: core.Wrap, Padding: core.Edges{Top: 10, Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}},
+		ui.Select[string]{Options: spans, Value: e.span.Get, OnChange: func(s string) {
+			e.action.Set("")
+			e.span.Set(s)
+		}, Label: locales.Span(cx), Style: core.Style{Width: core.Pt(150)}, TestID: "span"},
+		e.chips(cx),
+		core.Show{When: e.crowded.Get, Then: func(cx *core.Scope) core.Node {
+			return core.Text{Content: locales.Crowded(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "crowded"}
+		}})
+	rows := func(get func() batch) func() []Event {
+		return func() []Event {
+			b, older := get(), e.older.Get()
+			if older.query != b.query {
+				return b.events
+			}
+			return append(slices.Clone(b.events), older.events...)
+		}
+	}
+	name := func(ev Event) string { return strings.TrimSpace(ev.Method + " " + ev.Path) }
+	table := kit.Async[batch]{Resource: e.first, IsEmpty: func(b batch) bool { return len(b.events) == 0 },
+		Empty: kit.Blank{Icon: lucide.ShieldCheck, Title: locales.NoEvents(cx), TestID: "no-events"},
+		Then: func(cx *core.Scope, get func() batch) core.Node {
+			return kit.Table[Event]{TestID: "event", Label: locales.Events(cx), Rows: rows(get), Key: Event.Key, Name: name, OnLoadMore: e.loadMore,
+				OnOpen: func(ev Event) {
+					e.shown.Set(ev)
+					e.open.Set(true)
+				},
+				Columns: []kit.Column[Event]{
+					{Title: locales.Request(cx), Flex: 3, Text: name},
+					{Title: locales.Action(cx), Width: 158, Trailing: true, Cell: func(cx *core.Scope, row func() Event) core.Node {
+						return actionBadge(cx, func() string { return row().Action })
+					}},
+					{Title: locales.Rule(cx), Flex: 2, Wide: true, Text: func(ev Event) string {
+						if ev.Description != "" {
+							return ev.Description
+						}
+						return featureText(cx, ev.Source)
+					}},
+					{Title: locales.Ip(cx), Flex: 2, Mono: true, Text: func(ev Event) string { return ev.IP }},
+					{Title: locales.Country(cx), Width: 52, Text: func(ev Event) string { return ev.Country }},
+					{Title: locales.Time(cx), Width: 88, Text: func(ev Event) string { return kit.Ago(cx, ev.Time) }},
+				}}
+		}}
+	return core.VStack(ui.FillRest, bar, table, e.info(cx))
+}
+
+// chips are the counts by action, each of which leaves only its events.
+func (e *eventsTab) chips(cx *core.Scope) core.Node {
+	chip := func(cx *core.Scope, action string, text func() string) core.Node {
+		on := core.NewMemo(cx, func() bool { return e.action.Get() == action })
+		return core.Dynamic(func(cx *core.Scope) core.Node {
+			variant := ui.ButtonOutline
+			if on.Get() {
+				variant = ui.ButtonTinted
+			}
+			return ui.Button{TextFunc: text, Variant: variant, Size: ui.SizeSmall, OnPress: func() { e.action.Set(action) }, TestID: "count-" + action}
+		})
+	}
+	total := func() string {
+		n := 0
+		for _, c := range e.tally.Get() {
+			n += c.Count
+		}
+		return locales.AllEvents(cx) + " " + kit.Count(cx, float64(n))
+	}
+	return core.Show{When: func() bool { return len(e.tally.Get()) > 0 }, Then: func(cx *core.Scope) core.Node {
+		return core.HStack(core.Style{Gap: 6, RowGap: 6, Wrap: core.Wrap, FlexShrink: core.Shrink(1)},
+			chip(cx, "", total),
+			core.Each(e.tally.Get, func(c ActionCount) string { return c.Action }, func(cx *core.Scope, item func() ActionCount, _ func() int) core.Node {
+				action := core.Untracked(cx, item).Action
+				return chip(cx, action, func() string { return actionText(cx, action) + " " + kit.Count(cx, float64(item().Count)) })
+			}),
+			core.Show{When: func() bool { return e.loaded.Get() > 0 }, Then: func(cx *core.Scope) core.Node {
+				return core.Text{ContentFunc: func() string { return locales.CountedLoaded(cx, e.loaded.Get()) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "counted-loaded"}
+			}})
+	}}
+}
+
+// info shows the whole of an event.
+func (e *eventsTab) info(cx *core.Scope) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		ev := e.shown.Get()
+		var rows []core.Node
+		add := func(title, value string) {
+			if value != "" {
+				rows = append(rows, kit.Value(cx, title, func() string { return value }))
+			}
+		}
+		network := ev.ASN
+		if network != "" {
+			network = "AS" + strings.TrimPrefix(network, "AS")
+		}
+		rows = append(rows, ui.FormRow{Title: locales.Action(cx), Value: func() string { return actionText(cx, ev.Action) }}, ui.FormRow{Title: locales.Feature(cx), Value: func() string { return featureText(cx, ev.Source) }})
+		if ev.Description != "" {
+			rows = append(rows, ui.FormRow{Title: locales.Rule(cx), Detail: ev.Description})
+		}
+		rows = append(rows, ui.FormRow{Title: locales.Time(cx), Value: func() string { return kit.Time(cx, ev.Time) }})
+		if ev.Country != "" {
+			rows = append(rows, ui.FormRow{Title: locales.Country(cx), Value: func() string { return ev.Country }})
+		}
+		add(locales.Ip(cx), ev.IP)
+		add(locales.Network(cx), network)
+		add(locales.Ray(cx), ev.Ray)
+		children := []core.Node{ui.FormSection{Children: rows}}
+		if request := strings.TrimSpace(ev.Method + " " + ev.Host + ev.Path + ev.Query); request != "" {
+			children = append(children, kit.Field{Label: locales.Request(cx), Control: code(request, "event-request")})
+		}
+		if ev.UserAgent != "" {
+			children = append(children, kit.Field{Label: locales.UserAgent(cx), Control: code(ev.UserAgent, "event-agent")})
+		}
+		return kit.Info{Open: e.open, Title: locales.Event(cx), Children: children, TestID: "event-info"}
+	})
+}
