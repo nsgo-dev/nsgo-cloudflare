@@ -1,0 +1,5 @@
+.nsgo/
+/dist/
+*.test
+.DS_Store
+/screenshots/
