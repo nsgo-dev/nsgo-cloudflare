@@ -44,14 +44,17 @@ var errWrite = errors.New("live: refused to send a request that may change somet
 // sqlPath is D1's query endpoint, which takes reads as POST.
 var sqlPath = regexp.MustCompile(`/d1/database/[^/]+/(query|raw)$`)
 
-// reads reports whether each statement of a query to D1 is one that cannot write: a SELECT, or a PRAGMA that sets nothing. It splits at every semicolon, so a name that holds one is refused, which only costs a look at that table.
+// quoted is a name or a text in SQL, whose semicolons end no statement.
+var quoted = regexp.MustCompile(`"[^"]*"|'[^']*'`)
+
+// reads reports whether each statement of a query to D1 is one that cannot write: a SELECT, or a PRAGMA that sets nothing.
 func reads(body []byte) bool {
 	var query struct{ SQL string }
 	if json.Unmarshal(body, &query) != nil {
 		return false
 	}
 	found := false
-	for statement := range strings.SplitSeq(query.SQL, ";") {
+	for statement := range strings.SplitSeq(quoted.ReplaceAllString(query.SQL, "x"), ";") {
 		if statement = strings.ToUpper(strings.TrimSpace(statement)); statement == "" {
 			continue
 		}
@@ -105,6 +108,8 @@ func TestGuard(t *testing.T) {
 		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT * FROM users"}`, true},
 		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"DELETE FROM users"}`, false},
 		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT 1; DROP TABLE users"}`, false},
+		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT '; DROP' FROM \"a;=\"\"b\""}`, true},
+		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT 'it''s'; DROP TABLE users"}`, false},
 		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"PRAGMA user_version = 2"}`, false},
 		{"POST", "/accounts/a/d1/database/b/query", `{"batch":[{"sql":"DELETE FROM users"}]}`, false},
 		{"POST", "/accounts/a/d1/database", `{"name":"x"}`, false},
