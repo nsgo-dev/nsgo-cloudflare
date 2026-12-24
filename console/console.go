@@ -1,0 +1,178 @@
+// Package console is a whole Cloudflare client as one view: an account's services in a sidebar beside the one selected. An app that needs only some of them lists those in View.Services, or shows a service's own View and links nothing else.
+package console
+
+import (
+	"context"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/console/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Service is a destination of the console's sidebar. An app adds its own beside this package's.
+type Service struct {
+	// ID names it in View.Selected.
+	ID string
+	// Section and Title are its group's and its own words, read again as the language changes; services of one section stand together.
+	Section, Title func(cx *core.Scope) string
+	Icon           func() *core.SVG
+	// View shows it for an account, filling the page. An app's own starts with a Page, or with a title bar of its own that shows Back's way out: in a narrow window nothing else leads to the sidebar.
+	View func(s *session.Session, account session.Account) core.Node
+}
+
+// View is the console. It fills what holds it, and shows one column at a time in a narrow window.
+type View struct {
+	Session *session.Session
+	// Services are the sidebar's: Services() when nil, and none when empty.
+	Services []Service
+	// Selected and Account are the service's and the account's IDs, kept by the app when set, as to open where the user left; the console keeps its own otherwise.
+	Selected, Account *core.Signal[string]
+	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
+	Footer []core.Node
+	TestID string
+}
+
+// Hold says that a service's view, whose scope is cx, loses something by going away while lost holds, such as text not saved. The console then asks before it shows another service or account.
+func Hold(cx *core.Scope, lost func() bool) { kit.Hold(cx, lost) }
+
+// compactWidth is the window's width below which the sidebar and the service show one at a time.
+const compactWidth core.Points = 720
+
+// Render implements core.Node.
+func (v View) Render(cx *core.Scope) core.Node {
+	if v.Services == nil {
+		v.Services = Services()
+	}
+	if v.Selected == nil {
+		v.Selected = core.NewSignal(cx, "")
+	}
+	if v.Account == nil {
+		v.Account = core.NewSignal(cx, "")
+	}
+	return kit.Root(cx, v.build)
+}
+
+func (v View) build(cx *core.Scope) core.Node {
+	accounts := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]session.Account, error) {
+		return v.Session.Accounts(ctx)
+	})
+	found := func() bool {
+		l, ok := accounts.Get()
+		return ok && len(l) > 0 && accounts.State() != core.ResourceErrored
+	}
+	return core.VStack(ui.FillRest,
+		kit.Async[[]session.Account]{Resource: accounts, IsEmpty: func(l []session.Account) bool { return len(l) == 0 },
+			Empty: kit.Blank{Icon: lucide.UserX, Title: locales.NoAccount(cx), TestID: "no-account"},
+			Then:  v.split},
+		// The footer has the way to other credentials, which matters most when these reach nothing.
+		core.Show{When: func() bool { return !found() }, Then: func(*core.Scope) core.Node { return v.footer() }})
+}
+
+func (v View) footer() core.Node {
+	if len(v.Footer) == 0 {
+		return nil
+	}
+	return core.HStack(core.Style{Padding: core.All(12), PaddingEnv: core.EnvEdges{Bottom: core.EnvSafeArea}, Gap: 4}, v.Footer...)
+}
+
+func (v View) split(cx *core.Scope, accounts func() []session.Account) core.Node {
+	account := core.NewMemo(cx, func() session.Account {
+		all := accounts()
+		for _, a := range all {
+			if a.ID == v.Account.Get() {
+				return a
+			}
+		}
+		return all[0]
+	})
+	selected := core.NewMemo(cx, func() string {
+		for _, s := range v.Services {
+			if s.ID == v.Selected.Get() {
+				return s.ID
+			}
+		}
+		if len(v.Services) == 0 {
+			return ""
+		}
+		return v.Services[0].ID
+	})
+	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < compactWidth })
+	// In a narrow window the sidebar is the first page, and a service the one after it.
+	detail := core.NewSignal(cx, false)
+	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
+	// What a service holds, such as text not saved, goes with its view: going elsewhere asks first.
+	holds, confirm := &kit.Holds{}, kit.NewConfirm(cx)
+	kit.HoldsKey.Provide(cx, holds)
+	leave := func(work func()) {
+		if !core.Untracked(cx, holds.Any) {
+			work()
+			return
+		}
+		confirm.Ask(locales.LeaveTitle(cx), locales.LeaveText(cx), locales.Leave(cx), func(context.Context) error { return nil }, work)
+	}
+	return core.Group{confirm, ui.SplitView{TestID: v.TestID, CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
+		Visibility: func() base.ColumnVisibility {
+			if compact.Get() && detail.Get() {
+				return base.DetailOnly
+			}
+			return base.AllColumns
+		},
+		OnVisibilityChange: func(c base.ColumnVisibility) { detail.Set(c == base.DetailOnly) },
+		Sidebar: v.sidebar(accounts, account.Get, selected.Get, func(id string) {
+			if id == selected.GetUntracked() {
+				detail.Set(true)
+				return
+			}
+			leave(func() {
+				v.Selected.Set(id)
+				detail.Set(true)
+			})
+		}, func(id string) {
+			if id != account.GetUntracked().ID {
+				leave(func() { v.Account.Set(id) })
+			}
+		}),
+		Detail: core.Dynamic(func(cx *core.Scope) core.Node {
+			a, id := account.Get(), selected.Get()
+			for _, s := range v.Services {
+				if s.ID == id {
+					return core.Untracked(cx, func() core.Node { return s.View(v.Session, a) })
+				}
+			}
+			return nil
+		}),
+	}}
+}
+
+func (v View) sidebar(accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		var sections []ui.SidebarSection
+		for _, s := range v.Services {
+			if title := s.Section(cx); len(sections) == 0 || sections[len(sections)-1].Title != title {
+				sections = append(sections, ui.SidebarSection{Title: title})
+			}
+			last := &sections[len(sections)-1]
+			last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID})
+		}
+		top := core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 12}
+		children := []core.Node{
+			core.View{Style: core.Style{Padding: top, PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}}, Children: []core.Node{
+				ui.Select[string]{Label: locales.Account(cx), TestID: "account", Style: core.Style{Width: core.Pct(100)}, Value: func() string { return account().ID }, OnChange: move,
+					OptionsFunc: func() []ui.Option[string] {
+						var options []ui.Option[string]
+						for _, a := range accounts() {
+							options = append(options, ui.Option[string]{Value: a.ID, Label: a.Name})
+						}
+						return options
+					}},
+			}},
+			core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{TestID: "services", Sections: sections, Selected: selected, OnSelect: pick}}},
+		}
+		return core.VStack(ui.FillRest, append(children, v.footer())...)
+	})
+}

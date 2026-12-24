@@ -1,0 +1,96 @@
+package console_test
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/d1"
+	"github.com/nsgo-dev/nsgo-cloudflare/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/pages"
+	"github.com/nsgo-dev/nsgo-cloudflare/queues"
+	"github.com/nsgo-dev/nsgo-cloudflare/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+	"github.com/nsgo-dev/nsgo-cloudflare/tunnels"
+	"github.com/nsgo-dev/nsgo-cloudflare/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/workers"
+	"github.com/nsgo-dev/nsgo-cloudflare/zones"
+)
+
+// answering returns a session whose every request gets status, and the count of them.
+func answering(t *testing.T, status int) (*session.Session, *atomic.Int32) {
+	var asked atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, `{"success":false,"errors":[{"code":1,"message":"no"}],"messages":[],"result":null}`)
+	}))
+	t.Cleanup(server.Close)
+	return session.New(session.Credentials{Token: "test"}, session.Config{BaseURL: server.URL}), &asked
+}
+
+// TestOnce has no service send a creation again whose answer may have been lost: it would make a second one, or be refused for what the first one made.
+func TestOnce(t *testing.T) {
+	s, asked := answering(t, http.StatusBadGateway)
+	ctx := context.Background()
+	for name, create := range map[string]func() error{
+		"zone":       func() error { _, err := zones.NewClient(s).Create(ctx, "a", "example.com"); return err },
+		"activation": func() error { return zones.NewClient(s).CheckActivation(ctx, "z") },
+		"record": func() error {
+			_, err := dns.NewClient(s).Create(ctx, "z", dns.Record{Type: "A", Name: "www", Content: "192.0.2.1"})
+			return err
+		},
+		"access rule": func() error {
+			return firewall.NewClient(s).AddAccess(ctx, "z", firewall.AccessRule{Mode: "block", Target: "ip", Value: "192.0.2.1"})
+		},
+		"tunnel": func() error { _, err := tunnels.NewClient(s).Create(ctx, "a", "office"); return err },
+		"widget": func() error {
+			_, err := turnstile.NewClient(s).Create(ctx, "a", turnstile.Widget{Name: "form"})
+			return err
+		},
+		"queue":     func() error { _, err := queues.NewClient(s).Create(ctx, "a", "jobs", queues.Settings{}); return err },
+		"namespace": func() error { _, err := kv.NewClient(s).CreateNamespace(ctx, "a", "cache"); return err },
+		"database":  func() error { _, err := d1.NewClient(s).Create(ctx, "a", "shop", d1.Location{}); return err },
+		"bucket": func() error {
+			_, err := r2.NewClient(s).CreateBucket(ctx, "a", r2.NewBucket{Name: "files"})
+			return err
+		},
+	} {
+		asked.Store(0)
+		if err := create(); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		if n := asked.Load(); n != 1 {
+			t.Errorf("%s: sent %d times", name, n)
+		}
+	}
+}
+
+// TestGone has a deletion that finds nothing succeed: the SDK sends one again whose answer was lost.
+func TestGone(t *testing.T) {
+	s, _ := answering(t, http.StatusNotFound)
+	ctx := context.Background()
+	for name, remove := range map[string]func() error{
+		"zone":        func() error { return zones.NewClient(s).Delete(ctx, "z") },
+		"record":      func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },
+		"access rule": func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
+		"tunnel":      func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
+		"widget":      func() error { return turnstile.NewClient(s).Delete(ctx, "a", "w") },
+		"queue":       func() error { return queues.NewClient(s).Delete(ctx, "a", "q") },
+		"namespace":   func() error { return kv.NewClient(s).DeleteNamespace(ctx, "a", "n") },
+		"key":         func() error { return kv.NewClient(s).Delete(ctx, "a", "n", "k") },
+		"database":    func() error { return d1.NewClient(s).Delete(ctx, "a", "d") },
+		"project":     func() error { return pages.NewClient(s).DeleteProject(ctx, "a", "p") },
+		"worker":      func() error { return workers.NewClient(s).Delete(ctx, "a", "w", false) },
+	} {
+		if err := remove(); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

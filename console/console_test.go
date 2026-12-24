@@ -1,0 +1,235 @@
+package console_test
+
+import (
+	"net/http"
+	"strconv"
+	"testing"
+	"time"
+
+	_ "github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/console"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+func TestMain(m *testing.M) {
+	// An app's catalog decides which languages show; this one has both.
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
+
+func words(s string) func(*core.Scope) string { return func(*core.Scope) string { return s } }
+
+// own are services of an app's own: a console shows any view.
+func own() []console.Service {
+	page := func(name string) func(*session.Session, session.Account) core.Node {
+		return func(_ *session.Session, a session.Account) core.Node {
+			return core.Text{Content: name + " of " + a.Name}
+		}
+	}
+	return []console.Service{
+		{ID: "one", Section: words("First"), Title: words("One"), Icon: lucide.Globe, View: page("One")},
+		{ID: "two", Section: words("First"), Title: words("Two"), Icon: lucide.Box, View: page("Two")},
+	}
+}
+
+func start(t *testing.T, width core.Points, v console.View) *nsgotest.App {
+	t.Helper()
+	return nsgotest.Start(t, func(*core.Scope) core.Node { return v }, nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+}
+
+func TestSelect(t *testing.T) {
+	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: own(), TestID: "console"})
+	app.WaitFor("text:One of Acme Labs", time.Second)
+	app.Press("id:service-two")
+	app.WaitFor("text:Two of Acme Labs", time.Second)
+	app.Press("id:account")
+	app.Press("text:Side Projects")
+	app.WaitFor("text:Two of Side Projects", time.Second)
+}
+
+func TestNoAccount(t *testing.T) {
+	s := cftest.New()
+	s.Handle("GET /accounts", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
+	s.Handle("GET /zones", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
+	app := start(t, 1000, console.View{Session: s.Session(), Services: own(), Footer: []core.Node{core.Text{Content: "Sign out"}}})
+	app.WaitFor("id:no-account", time.Second)
+	app.WaitFor("text:Sign out", time.Second)
+}
+
+// TestRefused keeps the footer, a phone's only way out of credentials that no longer work.
+func TestRefused(t *testing.T) {
+	s := cftest.Demo()
+	refuse := true
+	s.Handle("GET /accounts", func(r *cftest.Request) cftest.Response {
+		if refuse {
+			return cftest.Refuse(http.StatusUnauthorized, session.CodeAuthentication, "Authentication error")
+		}
+		return cftest.Page(r, []map[string]any{{"id": cftest.AccountID, "name": "Acme Labs"}})
+	})
+	app := start(t, 390, console.View{Session: s.Session(), Services: own(), Footer: []core.Node{core.Text{Content: "Sign out"}}})
+	app.WaitFor("text:/no longer be valid/", time.Second)
+	app.WaitFor("text:Sign out", time.Second)
+	refuse = false
+	app.Press("id:retry")
+	app.WaitFor("id:services", time.Second)
+	if n := len(app.Query("text:Sign out")); n != 1 {
+		t.Fatalf("the footer shows %d times", n)
+	}
+}
+
+// TestNoServices shows an empty sidebar, as when an app's own filter leaves none.
+func TestNoServices(t *testing.T) {
+	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: []console.Service{}})
+	app.WaitFor("id:account", time.Second)
+}
+
+// TestBack goes to the sidebar from a service's first page in a narrow window, after the pages over it.
+func TestBack(t *testing.T) {
+	services := append(console.Services(), console.Service{ID: "own", Section: words("Own"), Title: words("Own"), Icon: lucide.Box, View: func(*session.Session, session.Account) core.Node {
+		return console.Page{Title: "Own", Body: core.Text{Content: "An app's page"}, TestID: "own-page"}
+	}})
+	app := start(t, 390, console.View{Session: cftest.Demo().Session(), Services: services})
+	app.WaitFor("id:service-own", time.Second)
+	for _, leave := range []func(){app.Back, func() { app.Press("id:leave") }} {
+		app.Press("id:service-own")
+		app.WaitFor("id:own-page", time.Second)
+		leave()
+		app.WaitForGone("id:own-page", time.Second)
+		app.WaitFor("id:service-own", time.Second)
+	}
+	app.Press("id:service-aigateway")
+	app.WaitFor("id:gateway-production", time.Second)
+	app.Press("id:gateway-production")
+	app.WaitFor("id:gateway-page", time.Second)
+	app.Back()
+	app.WaitForGone("id:gateway-page", time.Second)
+	app.WaitFor("id:gateway-production", time.Second)
+	app.Back()
+	app.WaitForGone("id:gateway-production", time.Second)
+	app.WaitFor("id:service-own", time.Second)
+
+	// A view in a page of another's stack is a page over the first one too.
+	app.Press("id:service-zones")
+	app.WaitFor("id:zone-"+cftest.ZoneID, time.Second)
+	app.Press("id:zone-" + cftest.ZoneID)
+	app.WaitFor("id:page-dns", time.Second)
+	app.Press("id:page-dns")
+	app.WaitFor("id:dns", time.Second)
+	app.Back()
+	app.WaitForGone("id:dns", time.Second)
+	if app.Exists("id:service-own") {
+		t.Fatal("back from a page in a page goes to the sidebar")
+	}
+}
+
+// TestServices opens every service, wide and narrow and in both languages: none may fail to load or lack an answer in the demo.
+func TestServices(t *testing.T) {
+	for _, locale := range []string{"en-US", "zh-Hans-CN"} {
+		for _, width := range []core.Points{1000, 390} {
+			t.Run(locale+"/"+strconv.Itoa(int(width)), func(t *testing.T) {
+				app := nsgotest.Start(t, func(*core.Scope) core.Node {
+					return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
+				},
+					nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
+				for _, s := range console.Services() {
+					app.WaitFor("id:service-"+s.ID, time.Second)
+					app.Press("id:service-" + s.ID)
+					app.Advance(time.Second)
+					if app.Exists("id:failure") {
+						t.Errorf("%s fails to load", s.ID)
+					}
+					if width < 720 {
+						app.Press("id:leave")
+						app.Advance(time.Second)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestLook saves each service's first page in the console; only a run on a platform draws.
+func TestLook(t *testing.T) {
+	look := func(name string, width core.Points, locale string, dark bool, only ...string) {
+		t.Run(name, func(t *testing.T) {
+			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+				if dark {
+					cx.SetAppearance(core.AppearanceDark)
+				}
+				return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
+			}, nsgotest.Size(width, 760), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
+			app.WaitFor("id:service-zones", time.Second)
+			if width < 720 {
+				app.Screenshot(name + "-sidebar")
+			}
+			for _, id := range only {
+				app.Press("id:service-" + id)
+				app.Advance(time.Second)
+				app.Screenshot(name + "-" + id)
+				if width < 720 {
+					app.Press("id:leave")
+					app.Advance(time.Second)
+				}
+			}
+		})
+	}
+	look("light", 1180, "en-US", false, "zones", "workers", "pages", "queues", "r2", "d1", "kv", "workersai", "aigateway", "tunnels", "turnstile")
+	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
+	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")
+	look("phone", 390, "en-US", false, "zones", "workers", "tunnels")
+
+	t.Run("own page", func(t *testing.T) {
+		services := append(console.Services()[:2:2], console.Service{ID: "own", Section: words("Own"), Title: words("On call"), Icon: lucide.Phone, View: func(*session.Session, session.Account) core.Node {
+			return console.Page{Title: "On call", Body: core.Text{Content: "An app's page", Style: core.Style{Margin: core.All(16)}}}
+		}})
+		app := start(t, 390, console.View{Session: cftest.Demo().Session(), Services: services})
+		app.WaitFor("id:service-own", time.Second)
+		app.Press("id:service-own")
+		app.Advance(time.Second)
+		app.Screenshot("phone-own")
+	})
+}
+
+// TestHeld asks before a service that would lose something is replaced, by another or for another account.
+func TestHeld(t *testing.T) {
+	var unsaved *core.Signal[bool]
+	services := own()
+	services[0].View = func(_ *session.Session, a session.Account) core.Node {
+		return editing{account: a.Name, unsaved: &unsaved}
+	}
+	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: services})
+	app.WaitFor("text:Editing for Acme Labs", time.Second)
+	app.Press("id:service-two")
+	app.WaitFor("text:Two of Acme Labs", time.Second)
+	app.Press("id:service-one")
+	app.Post(func() { unsaved.Set(true) })
+	app.Press("id:service-two")
+	app.WaitFor("id:confirm", time.Second)
+	app.Press("id:confirm-cancel")
+	app.WaitForGone("id:confirm", time.Second)
+	if app.Exists("text:Two of Acme Labs") {
+		t.Fatal("the service went although the user stayed")
+	}
+	app.Press("id:account")
+	app.Press("text:Side Projects")
+	app.WaitFor("id:confirm", time.Second)
+	app.Press("id:confirm-action")
+	app.WaitFor("text:Editing for Side Projects", time.Second)
+}
+
+type editing struct {
+	account string
+	unsaved **core.Signal[bool]
+}
+
+func (e editing) Render(cx *core.Scope) core.Node {
+	*e.unsaved = core.NewSignal(cx, false)
+	console.Hold(cx, (*e.unsaved).Get)
+	return core.Text{Content: "Editing for " + e.account}
+}
