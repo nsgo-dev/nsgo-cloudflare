@@ -461,6 +461,7 @@ func TestEvents(t *testing.T) {
 	}
 	app.Press("id:count-challenge")
 	app.WaitForGone("text:GET /admin/setup.php", 5*time.Second)
+	app.WaitFor("id:event >> text:GET / >> nth=0", 5*time.Second)
 	app.Press("id:event >> text:GET / >> nth=0")
 	app.WaitFor("id:event-info", 5*time.Second)
 	if got := app.Find("id:event-request").Text; got != "GET example.com/" {

@@ -369,6 +369,7 @@ func TestRenamedElsewhere(t *testing.T) {
 	if err := c.Rename(t.Context(), cftest.AccountID, find(t, c, "office-gateway").ID, "headquarters"); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:tunnel-page >> id:refresh") })
 	app.Press("id:tunnel-page >> id:refresh")
 	app.WaitFor("id:tunnel-page >> text:headquarters", 5*time.Second)
 	app.Press("id:more")

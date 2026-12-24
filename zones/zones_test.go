@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -335,11 +336,19 @@ func (g gate) session() *session.Session {
 // TestLeave sends what was picked last after the page is gone, and says there when Cloudflare refuses it.
 func TestLeave(t *testing.T) {
 	s := cftest.Demo()
-	g := gate{RoundTripper: s, hold: func(r *http.Request) bool { return r.Method == http.MethodPatch }, open: make(chan struct{})}
+	var held atomic.Int32
+	g := gate{RoundTripper: s, hold: func(r *http.Request) bool {
+		if r.Method == http.MethodPatch {
+			held.Add(1)
+		}
+		return r.Method == http.MethodPatch
+	}, open: make(chan struct{})}
 	app := show(t, zones.View{Session: g.session(), AccountID: cftest.AccountID}, 900)
 	open(t, app, "speed")
 	app.WaitFor("id:http3", 5*time.Second)
 	app.Press("id:http3")
+	// Two changes before the first is on its way go as one.
+	app.WaitUntil(5*time.Second, func() bool { return held.Load() == 1 })
 	app.Press("id:http3")
 	app.Press("id:brotli")
 	s.Handle("PATCH /zones/{zone}/settings/brotli", func(*cftest.Request) cftest.Response {

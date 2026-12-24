@@ -813,7 +813,10 @@ func TestCatalogAsks(t *testing.T) {
 		t.Fatal("one answer does not do for both files")
 	}
 
-	app.WaitFor("id:object-exports/orders.csv", 5*time.Second)
+	// The uploads load the list again, which drops what is selected.
+	app.WaitUntil(5*time.Second, func() bool {
+		return app.Exists("id:object-exports/a.txt") && app.Exists("id:object-exports/b.txt") && app.Enabled("id:refresh")
+	})
 	app.Press("id:object-exports/orders.csv >> id:select")
 	app.Press("id:delete-selected")
 	app.Press("id:confirm-action")
