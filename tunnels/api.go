@@ -1,0 +1,385 @@
+// Package tunnels shows and changes an account's Cloudflare Tunnels, which connect servers to Cloudflare through cloudflared: Client for a program's own use, View for an app's screen.
+package tunnels
+
+import (
+	"cmp"
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	"github.com/cloudflare/cloudflare-go/v7/shared"
+	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	"github.com/cloudflare/cloudflare-go/v7/zones"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Status is whether a tunnel carries traffic.
+type Status string
+
+const (
+	// Inactive is a tunnel no connector ever ran.
+	Inactive Status = "inactive"
+	// Healthy is a tunnel with all of its connections, Degraded one with some of them down, Down one with none left.
+	Healthy  Status = "healthy"
+	Degraded Status = "degraded"
+	Down     Status = "down"
+)
+
+// Connected reports whether a tunnel of this status has connectors now.
+func (s Status) Connected() bool { return s == Healthy || s == Degraded }
+
+// Tunnel is a Cloudflare Tunnel.
+type Tunnel struct {
+	ID     string
+	Name   string
+	Status Status
+	// Remote is whether Cloudflare keeps the tunnel's configuration. A tunnel without it reads a file beside its connector, and has no public hostnames here.
+	Remote  bool
+	Created time.Time
+	// Connectors is how many connectors List's answer names. Cloudflare is ending that part of the answer, so a connected tunnel may say 0: Client.Connectors has them.
+	Connectors int
+}
+
+// Connector is a running cloudflared.
+type Connector struct {
+	ID      string
+	Version string
+	// Arch is its system, such as "linux_amd64".
+	Arch        string
+	Started     time.Time
+	Connections []Connection
+}
+
+// Connection is one of the connections, usually four, a connector keeps to Cloudflare.
+type Connection struct {
+	ID string
+	// DataCenter is Cloudflare's end, such as "fra08".
+	DataCenter string
+	// OriginIP is the public address the connector connects from.
+	OriginIP string
+	Opened   time.Time
+}
+
+// Zone is a domain of the account, where a hostname can get its DNS record.
+type Zone struct {
+	ID, Name string
+}
+
+// NotFound is the service that answers visitors with a plain 404, the usual catch-all.
+const NotFound = "http_status:404"
+
+// Host sends a public hostname to a service the connector reaches.
+type Host struct {
+	// Hostname may start with "*." for a level of subdomains; empty takes every hostname.
+	Hostname string
+	// Path is a regular expression the request's path must match, empty for all.
+	Path string
+	// Service is where requests go, such as "http://localhost:8080", "ssh://localhost:22" or "http_status:404".
+	Service string
+	// fields are the rule as Cloudflare keeps it, with what Host does not show.
+	fields map[string]json.RawMessage
+}
+
+// Setting is one of a Host's origin settings, as Cloudflare names it, with its value in JSON.
+type Setting struct {
+	Name, Value string
+}
+
+// Settings returns the host's origin settings, such as noTLSVerify, by name. Changing a Host's fields keeps them.
+func (h Host) Settings() []Setting {
+	var origin map[string]json.RawMessage
+	if json.Unmarshal(h.fields["originRequest"], &origin) != nil {
+		return nil
+	}
+	var list []Setting
+	for _, name := range slices.Sorted(maps.Keys(origin)) {
+		list = append(list, Setting{Name: name, Value: string(origin[name])})
+	}
+	return list
+}
+
+func hostOf(fields map[string]json.RawMessage) Host {
+	h := Host{fields: fields}
+	_ = json.Unmarshal(fields["hostname"], &h.Hostname)
+	_ = json.Unmarshal(fields["path"], &h.Path)
+	_ = json.Unmarshal(fields["service"], &h.Service)
+	return h
+}
+
+// catchesAll reports whether h takes every request, which only the last rule may.
+func (h Host) catchesAll() bool { return (h.Hostname == "" || h.Hostname == "*") && h.Path == "" }
+
+// rule is h as Cloudflare takes it.
+func (h Host) rule() map[string]json.RawMessage {
+	fields := maps.Clone(h.fields)
+	if fields == nil {
+		fields = map[string]json.RawMessage{}
+	}
+	set := func(name, value string) {
+		if value == "" {
+			delete(fields, name)
+			return
+		}
+		fields[name], _ = json.Marshal(value)
+	}
+	set("hostname", h.Hostname)
+	set("path", h.Path)
+	set("service", h.Service)
+	return fields
+}
+
+// Config is the configuration Cloudflare keeps for a tunnel. A request goes to the first of Hosts it matches, and to CatchAll's service when it matches none.
+type Config struct {
+	Version  int
+	Hosts    []Host
+	CatchAll string
+	// fields are the configuration but its rules, last the catch-all rule, as Cloudflare keeps them.
+	fields map[string]json.RawMessage
+	last   map[string]json.RawMessage
+}
+
+// Index returns where h stands in c.Hosts, comparing what Host shows, or -1.
+func (c Config) Index(h Host) int {
+	return slices.IndexFunc(c.Hosts, func(o Host) bool {
+		return o.Hostname == h.Hostname && o.Path == h.Path && o.Service == h.Service
+	})
+}
+
+func configOf(version int, fields map[string]json.RawMessage) Config {
+	c := Config{Version: version, CatchAll: NotFound, fields: fields}
+	var rules []map[string]json.RawMessage
+	_ = json.Unmarshal(fields["ingress"], &rules)
+	for i, r := range rules {
+		h := hostOf(r)
+		if i == len(rules)-1 && h.catchesAll() {
+			c.CatchAll, c.last = h.Service, r
+			break
+		}
+		c.Hosts = append(c.Hosts, h)
+	}
+	return c
+}
+
+func (c Config) body() map[string]any {
+	fields := maps.Clone(c.fields)
+	if fields == nil {
+		fields = map[string]json.RawMessage{}
+	}
+	rules := make([]map[string]json.RawMessage, 0, len(c.Hosts)+1)
+	for _, h := range c.Hosts {
+		rules = append(rules, h.rule())
+	}
+	last := hostOf(c.last)
+	last.Service = cmp.Or(c.CatchAll, NotFound)
+	rules = append(rules, last.rule())
+	fields["ingress"], _ = json.Marshal(rules)
+	return map[string]any{"config": fields}
+}
+
+// Client reads and changes the tunnels of accounts.
+type Client struct {
+	session *session.Session
+	tunnels *zero_trust.TunnelCloudflaredService
+	zones   *zones.ZoneService
+	records *cfdns.RecordService
+}
+
+// NewClient returns a client sending its requests as s.
+func NewClient(s *session.Session) *Client {
+	return &Client{session: s, tunnels: zero_trust.NewTunnelCloudflaredService(s.Options()...), zones: zones.NewZoneService(s.Options()...), records: cfdns.NewRecordService(s.Options()...)}
+}
+
+func tunnelOf(t *shared.CloudflareTunnel) Tunnel {
+	connectors := map[string]bool{}
+	for _, c := range t.Connections {
+		connectors[c.ClientID] = true
+	}
+	return Tunnel{ID: t.ID, Name: t.Name, Status: Status(t.Status), Remote: t.ConfigSrc == shared.CloudflareTunnelConfigSrcCloudflare, Created: t.CreatedAt, Connectors: len(connectors)}
+}
+
+// List returns the account's tunnels by name, without the deleted ones.
+func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
+	found, err := session.All(ctx, c.tunnels.ListAutoPaging(ctx, zero_trust.TunnelCloudflaredListParams{AccountID: cloudflare.F(accountID), IsDeleted: cloudflare.F(false), PerPage: cloudflare.F(100.0)}))
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Tunnel, 0, len(found))
+	for _, t := range found {
+		list = append(list, tunnelOf(&t))
+	}
+	slices.SortStableFunc(list, func(a, b Tunnel) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return list, nil
+}
+
+// Get returns the tunnel id.
+func (c *Client) Get(ctx context.Context, accountID, id string) (Tunnel, error) {
+	t, err := c.tunnels.Get(ctx, id, zero_trust.TunnelCloudflaredGetParams{AccountID: cloudflare.F(accountID)})
+	if err != nil {
+		return Tunnel{}, err
+	}
+	return tunnelOf(t), nil
+}
+
+// Create adds a tunnel whose configuration Cloudflare keeps. It carries nothing until a connector runs with its Token.
+func (c *Client) Create(ctx context.Context, accountID, name string) (Tunnel, error) {
+	t, err := c.tunnels.New(ctx, zero_trust.TunnelCloudflaredNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name),
+		ConfigSrc: cloudflare.F(zero_trust.TunnelCloudflaredNewParamsConfigSrcCloudflare)}, session.Once())
+	if err != nil {
+		return Tunnel{}, err
+	}
+	return tunnelOf(t), nil
+}
+
+// Rename changes the tunnel's name, which only people read.
+func (c *Client) Rename(ctx context.Context, accountID, id, name string) error {
+	_, err := c.tunnels.Edit(ctx, id, zero_trust.TunnelCloudflaredEditParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}, session.Once())
+	return err
+}
+
+// Token returns the secret a connector of the tunnel runs with. Whoever has it can run the tunnel.
+func (c *Client) Token(ctx context.Context, accountID, id string) (string, error) {
+	token, err := c.tunnels.Token.Get(ctx, id, zero_trust.TunnelCloudflaredTokenGetParams{AccountID: cloudflare.F(accountID)})
+	if err != nil {
+		return "", err
+	}
+	if token == nil || *token == "" {
+		return "", errors.New("Cloudflare returned no token")
+	}
+	return *token, nil
+}
+
+// RotateToken replaces the tunnel's token, which Token then returns. Connectors running with the old token stay connected until they stop or Disconnect ends them, and cannot connect again.
+func (c *Client) RotateToken(ctx context.Context, accountID, id string) error {
+	secret := make([]byte, 32)
+	_, _ = rand.Read(secret)
+	_, err := c.tunnels.Edit(ctx, id, zero_trust.TunnelCloudflaredEditParams{AccountID: cloudflare.F(accountID), TunnelSecret: cloudflare.F(base64.StdEncoding.EncodeToString(secret))})
+	return err
+}
+
+// Disconnect ends every connection of the tunnel. A connector whose token still holds connects again by itself.
+func (c *Client) Disconnect(ctx context.Context, accountID, id string) error {
+	_, err := c.tunnels.Connections.Delete(ctx, id, zero_trust.TunnelCloudflaredConnectionDeleteParams{AccountID: cloudflare.F(accountID)})
+	return session.Gone(err)
+}
+
+// Delete removes the tunnel. Cloudflare refuses while it has connections, which Disconnect ends.
+func (c *Client) Delete(ctx context.Context, accountID, id string) error {
+	_, err := c.tunnels.Delete(ctx, id, zero_trust.TunnelCloudflaredDeleteParams{AccountID: cloudflare.F(accountID)})
+	return session.Gone(err)
+}
+
+// Connectors returns the connectors running the tunnel now, the oldest first.
+func (c *Client) Connectors(ctx context.Context, accountID, id string) ([]Connector, error) {
+	found, err := session.All(ctx, c.tunnels.Connections.GetAutoPaging(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: cloudflare.F(accountID)}))
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Connector, 0, len(found))
+	for _, r := range found {
+		one := Connector{ID: r.ID, Version: r.Version, Arch: r.Arch, Started: r.RunAt}
+		for _, n := range r.Conns {
+			one.Connections = append(one.Connections, Connection{ID: cmp.Or(n.ID, n.UUID), DataCenter: n.ColoName, OriginIP: n.OriginIP, Opened: n.OpenedAt})
+		}
+		slices.SortStableFunc(one.Connections, func(a, b Connection) int { return a.Opened.Compare(b.Opened) })
+		list = append(list, one)
+	}
+	slices.SortStableFunc(list, func(a, b Connector) int { return a.Started.Compare(b.Started) })
+	return list, nil
+}
+
+func configPath(accountID, id string) string {
+	return "accounts/" + url.PathEscape(accountID) + "/cfd_tunnel/" + url.PathEscape(id) + "/configurations"
+}
+
+// remote is the answer to reading and to writing a configuration. The SDK's type of it knows only some settings, and would drop the others from what is written back.
+type remote struct {
+	Version int                        `json:"version"`
+	Config  map[string]json.RawMessage `json:"config"`
+}
+
+// Config returns the configuration of a tunnel that is Remote. A new tunnel has no hosts.
+func (c *Client) Config(ctx context.Context, accountID, id string) (Config, error) {
+	var r remote
+	if err := c.session.JSON(ctx, http.MethodGet, configPath(accountID, id), nil, nil, &r); err != nil {
+		return Config{}, err
+	}
+	return configOf(r.Version, r.Config), nil
+}
+
+// Configure reads the tunnel's configuration, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does every setting Config does not show. An error of change saves nothing.
+func (c *Client) Configure(ctx context.Context, accountID, id string, change func(*Config) error) (Config, error) {
+	config, err := c.Config(ctx, accountID, id)
+	if err != nil {
+		return Config{}, err
+	}
+	if err := change(&config); err != nil {
+		return Config{}, err
+	}
+	var r remote
+	if err := c.session.JSON(ctx, http.MethodPut, configPath(accountID, id), nil, config.body(), &r); err != nil {
+		return Config{}, err
+	}
+	return configOf(r.Version, r.Config), nil
+}
+
+// Zones returns the account's domains.
+func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
+	found, err := session.All(ctx, c.zones.ListAutoPaging(ctx, zones.ZoneListParams{Account: cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)}), PerPage: cloudflare.F(50.0)}))
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Zone, 0, len(found))
+	for _, z := range found {
+		list = append(list, Zone{ID: z.ID, Name: z.Name})
+	}
+	return list, nil
+}
+
+// ZoneOf returns the zone of list that holds hostname, the most specific one, and false when none does.
+func ZoneOf(list []Zone, hostname string) (Zone, bool) {
+	hostname = strings.ToLower(strings.TrimPrefix(hostname, "*."))
+	var best Zone
+	for _, z := range list {
+		if (hostname == z.Name || strings.HasSuffix(hostname, "."+z.Name)) && len(z.Name) > len(best.Name) {
+			best = z
+		}
+	}
+	return best, best.ID != ""
+}
+
+// Address is the name a hostname's CNAME record points to for its visitors to reach the tunnel id.
+func Address(id string) string { return id + ".cfargotunnel.com" }
+
+// Route gives hostname a proxied CNAME record to the tunnel id in the zone. A record that already points there is kept, and proxied if it was not; Cloudflare refuses when the hostname has another address.
+func (c *Client) Route(ctx context.Context, zoneID, hostname, id string) error {
+	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Name: cloudflare.F(cfdns.RecordListParamsName{Exact: cloudflare.F(hostname)}),
+		Type: cloudflare.F(cfdns.RecordListParamsTypeCNAME)}))
+	if err != nil {
+		return err
+	}
+	for _, r := range found {
+		if !strings.EqualFold(r.Name, hostname) || !strings.EqualFold(r.Content, Address(id)) {
+			continue
+		}
+		if r.Proxied {
+			return nil
+		}
+		_, err := c.records.Edit(ctx, r.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
+			Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}})
+		return err
+	}
+	_, err = c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
+		Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}}, session.Once())
+	return err
+}

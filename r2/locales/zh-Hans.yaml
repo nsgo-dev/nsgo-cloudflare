@@ -1,0 +1,178 @@
+title: "R2"
+create: "创建存储桶"
+createTitle: "创建存储桶"
+createdBucket:
+  message: "已创建 {name}"
+noBuckets: "没有存储桶"
+noBucketMatch: "没有匹配的存储桶"
+searchBuckets: "搜索存储桶"
+name: "名称"
+nameRule: "3–63 个小写字母、数字或连字符"
+location: "位置"
+jurisdiction: "管辖区"
+noJurisdiction: "无"
+automatic: "自动"
+storageClass: "存储类别"
+storageClassNote: "用于新对象"
+standard: "标准"
+infrequentAccess: "不频繁访问"
+created: "创建时间"
+onlyIn:
+  message: "仅限{place}"
+wnam: "北美西部"
+enam: "北美东部"
+weur: "西欧"
+eeur: "东欧"
+apac: "亚太"
+oc: "大洋洲"
+eu: "欧盟"
+us: "美国"
+
+objects: "对象"
+noObjects: "没有对象"
+noObjectMatch: "没有以此开头的名称"
+startsWith: "名称开头"
+type: "类型"
+folder: "文件夹"
+size: "大小"
+modified: "修改时间"
+key: "键"
+settings: "存储桶设置"
+upload: "上传"
+download: "下载"
+close: "关闭"
+more: "更多"
+select:
+  message: "选择 {name}"
+selectAll: "全选"
+selected:
+  message: "已选择 {n, number} 个"
+deselect: "取消选择"
+loadMore: "加载更多"
+loadedSoFar:
+  message: "已显示前 {n, number} 项"
+goTo: "前往文件夹…"
+goToTitle: "前往文件夹"
+path: "路径"
+open: "打开"
+onlyFiles: "只能上传文件，不能上传文件夹。"
+noPreview: "无法预览"
+previewCut:
+  message: "前 {size}"
+
+deleteOne:
+  message: "删除 {name}？"
+deleteMany:
+  message: "删除 {n, number} 个对象？"
+cannotUndo: "此操作无法撤销。"
+deleted:
+  message: "已删除 {n, number} 个对象"
+deleteFolder: "删除文件夹…"
+deleteFolderTitle:
+  message: "删除文件夹 {name}？"
+deleteFolderText:
+  message: "键以 {prefix} 开头的所有对象都会被删除。此操作无法撤销。"
+deletingFolder:
+  message: "正在删除 {name}"
+deletedSoFar:
+  message: "已删除 {n, number} 个"
+folderDeleted: "对象已删除"
+replace: "替换"
+replaceOne:
+  message: "替换 {name}？"
+replaceMany:
+  message: "替换 {n, number} 个对象？"
+andMore:
+  message: "以及另外 {n, number} 个"
+
+transfers:
+  message: "{n, number} 项传输"
+waiting: "等待中"
+sentOf:
+  message: "{sent} / {total}"
+uploaded:
+  message: "已上传 {n, number} 个文件"
+downloaded:
+  message: "已下载 {name}"
+cancelAll: "全部取消"
+dismiss: "忽略"
+tryAgain: "重试"
+tooLarge:
+  message: "Cloudflare 的 API 单次上传最多 {limit}，更大的文件需要使用 S3 客户端。"
+badKey: "R2 中的文件不能命名为“.”或“..”。"
+jobEnded: "Cloudflare 在删除完成之前结束了任务。"
+catalogOn: "此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。"
+catalogTitle: "更改启用了 Basin Catalog 的存储桶？"
+catalogText:
+  message: "{bucket} 已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。"
+catalogAction: "仍要更改"
+
+settingsOf:
+  message: "{name} 设置"
+notMeasured: "尚未统计"
+saved: "已保存"
+publicAccess: "公开访问"
+devAddress: "r2.dev 地址"
+makePublic: "公开"
+makePublicTitle:
+  message: "公开 {name}？"
+makePublicText: "任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。"
+addDomain: "添加域名"
+add: "添加"
+domain: "域名"
+noZone: "该域名不属于此账户的任何区域。"
+active: "已生效"
+pending: "等待中"
+blocked: "已阻止"
+problem: "错误"
+off: "已关闭"
+remove: "移除"
+removeDomain:
+  message: "移除 {name}"
+removeDomainTitle:
+  message: "移除 {name}？"
+removeDomainText: "存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。"
+cors: "CORS 规则"
+noCors: "没有规则"
+corsHeaders:
+  message: "可发送 {names}"
+corsExposes:
+  message: "可读取 {names}"
+corsCached:
+  message: "缓存 {span}"
+lifecycle: "生命周期规则"
+noLifecycle: "没有规则"
+deleteWhen:
+  message: "{when}删除"
+moveWhen:
+  message: "{when}转为{class}"
+abortWhen:
+  message: "{when}中止未完成的上传"
+after:
+  message: "{span}后"
+onDay:
+  message: "{day} "
+editJson: "以 JSON 编辑"
+addRule: "添加规则"
+badJson:
+  message: "第 {line, number} 行：{error}"
+notRules: "规则应为 JSON 数组。"
+discard: "放弃"
+discardTitle: "放弃更改？"
+rulesChangedTitle: "替换较新的规则？"
+rulesChangedText: "打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。"
+rulesDeleteTitle: "保存会删除对象的规则？"
+rulesDeleteText: "Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。"
+empty: "清空"
+emptyBucket: "清空存储桶…"
+emptyTitle:
+  message: "清空 {name}？"
+emptyText: "存储桶中的所有对象都会被删除。此操作无法撤销。"
+emptying:
+  message: "正在清空 {name}"
+deleteBucket: "删除存储桶…"
+deleteBucketTitle:
+  message: "删除 {name}？"
+deleteBucketText: "只能删除空的存储桶。"
+bucketDeleted:
+  message: "已删除 {name}"

@@ -1,0 +1,211 @@
+package aigateway
+
+import (
+	"context"
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/aigateway/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// View lists an account's gateways and opens each on its logs and its URLs. It fills what holds it.
+type View struct {
+	Session   *session.Session
+	AccountID string
+	// Back, when set, puts a back button before the list's title.
+	Back func()
+}
+
+// Render implements core.Node.
+func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
+
+// route is a page of the stack: the list of gateways, one of them, or one of its logs.
+type route struct {
+	gateway Gateway
+	log     Log
+}
+
+// overview is the list of gateways, which the other pages keep up to date.
+type overview struct {
+	cx       *core.Scope
+	client   *Client
+	gateways *core.Resource[[]Gateway]
+	nav      *base.Nav[route]
+}
+
+func (v View) build(cx *core.Scope) core.Node {
+	o := &overview{cx: cx, client: NewClient(v.Session, v.AccountID), nav: base.NewNav(cx, route{})}
+	o.gateways = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Gateway, error) {
+		return o.client.Gateways(ctx)
+	})
+	return o.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
+		back := func() { o.nav.Pop(1) }
+		switch {
+		case r.log.ID != "":
+			return newLogPage(cx, o.client, r.gateway.ID, r.log).page(cx, back)
+		case r.gateway.ID != "":
+			return newGatewayPage(cx, o, r.gateway).page(cx, back)
+		}
+		if v.Back != nil {
+			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
+		}
+		return o.page(cx)
+	})
+}
+
+func (o *overview) page(cx *core.Scope) base.NavPage {
+	form := newEditor(cx, o.client, func(g Gateway) {
+		kit.Notify(o.cx, locales.Added(o.cx))
+		o.gateways.Refetch()
+		o.nav.Push(route{gateway: g})
+	})
+	add := func(id string) core.Node {
+		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: form.create, TestID: id}
+	}
+	return kit.Page{Title: locales.Title(cx), TestID: "aigateway", Actions: []core.Node{kit.Refresh(cx, o.gateways.Loading, o.gateways.Refetch), add("add")},
+		Body: core.Group{kit.Async[[]Gateway]{Resource: o.gateways, IsEmpty: func(l []Gateway) bool { return len(l) == 0 },
+			Empty: kit.Blank{Icon: lucide.Waypoints, Title: locales.None(cx), TestID: "empty"}, Then: o.table}, form},
+	}.Screen(cx)
+}
+
+func (o *overview) table(cx *core.Scope, get func() []Gateway) core.Node {
+	return kit.Table[Gateway]{TestID: "gateway", Label: locales.Title(cx), Rows: get, Key: func(g Gateway) string { return g.ID }, OnOpen: func(g Gateway) { o.nav.Push(route{gateway: g}) },
+		Columns: []kit.Column[Gateway]{
+			{Title: locales.Name(cx), Flex: 2, Text: func(g Gateway) string { return g.ID }},
+			{Title: locales.Logs(cx), Width: 72, Wide: true, Text: func(g Gateway) string { return onOff(cx, g.CollectLogs) }},
+			{Title: locales.Cache(cx), Width: 88, Wide: true, Text: func(g Gateway) string { return cacheText(cx, g.CacheTTL) }},
+			{Title: locales.RateLimit(cx), Width: 180, Wide: true, Text: func(g Gateway) string { return rateText(cx, g.Settings) }},
+			{Title: locales.Changed(cx), Width: 96, Text: func(g Gateway) string { return kit.Ago(cx, g.Modified) }},
+			{Title: locales.Access(cx), Width: 130, Trailing: true, Cell: func(cx *core.Scope, row func() Gateway) core.Node {
+				return ui.Badge{TextFunc: func() string {
+					if row().Authentication {
+						return locales.TokenRequired(cx)
+					}
+					return locales.OpenToAll(cx)
+				}, VariantFunc: func() ui.BadgeVariant {
+					if row().Authentication {
+						return ui.BadgeNeutral
+					}
+					return ui.BadgeWarn
+				}}
+			}},
+		}}
+}
+
+// logsMoved is the day from which a new account's requests are logged in Workers Logs rather than here.
+var logsMoved = time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC)
+
+// logsElsewhere reports whether the account's requests may be in Workers Logs: its first gateway is as new as that.
+func (o *overview) logsElsewhere() bool {
+	list, _ := o.gateways.Get()
+	for _, g := range list {
+		if g.Created.Before(logsMoved) {
+			return false
+		}
+	}
+	return len(list) > 0
+}
+
+func onOff(cx *core.Scope, on bool) string {
+	if on {
+		return locales.On(cx)
+	}
+	return locales.Off(cx)
+}
+
+// span writes a number of seconds in the largest unit that has it whole: "5 min".
+func span(cx *core.Scope, seconds int, w i18n.Width) string {
+	unit := "second"
+	for _, u := range []struct {
+		size int
+		name string
+	}{{60, "minute"}, {60, "hour"}, {24, "day"}} {
+		if seconds%u.size != 0 {
+			break
+		}
+		seconds, unit = seconds/u.size, u.name
+	}
+	return i18n.FormatUnit(cx.Env().Language(), float64(seconds), unit, w)
+}
+
+func cacheText(cx *core.Scope, ttl int) string {
+	if ttl <= 0 {
+		return locales.Off(cx)
+	}
+	return span(cx, ttl, i18n.ShortWidth)
+}
+
+func intervalText(cx *core.Scope, seconds int) string {
+	switch seconds {
+	case 60:
+		return locales.PerMinute(cx)
+	case 60 * 60:
+		return locales.PerHour(cx)
+	case 24 * 60 * 60:
+		return locales.PerDay(cx)
+	}
+	return locales.PerSpan(cx, span(cx, seconds, i18n.ShortWidth))
+}
+
+func rateText(cx *core.Scope, s Settings) string {
+	if s.RateLimit <= 0 || s.RateInterval <= 0 {
+		return locales.Off(cx)
+	}
+	return locales.Rate(cx, kit.Count(cx, float64(s.RateLimit)), intervalText(cx, s.RateInterval))
+}
+
+// costText writes dollars with the digits a request's small cost needs, and nothing for none.
+func costText(cost float64) string {
+	const least = 0.000001
+	switch {
+	case cost <= 0:
+		return ""
+	case cost < least:
+		return "<$0.000001"
+	case cost >= 1:
+		return "$" + strconv.FormatFloat(cost, 'f', 2, 64)
+	}
+	return "$" + strings.TrimRight(strconv.FormatFloat(cost, 'f', 6, 64), "0")
+}
+
+func durationText(cx *core.Scope, d time.Duration) string {
+	if d < time.Second {
+		return i18n.FormatUnit(cx.Env().Language(), float64(d.Milliseconds()), "millisecond", i18n.ShortWidth)
+	}
+	return i18n.FormatUnit(cx.Env().Language(), math.Round(d.Seconds()*10)/10, "second", i18n.ShortWidth)
+}
+
+// statusBadge is how a request ended.
+func statusBadge(cx *core.Scope, log func() Log) core.Node {
+	return ui.Badge{TextFunc: func() string { return statusText(cx, log()) }, VariantFunc: func() ui.BadgeVariant {
+		switch l := log(); {
+		case !l.Success:
+			return ui.BadgeDanger
+		case l.Cached:
+			return ui.BadgeAccent
+		}
+		return ui.BadgeSuccess
+	}, TestID: "status"}
+}
+
+func statusText(cx *core.Scope, l Log) string {
+	switch {
+	case !l.Success && l.Status > 0:
+		return strconv.Itoa(l.Status)
+	case !l.Success:
+		return locales.Failed(cx)
+	case l.Cached:
+		return locales.Cached(cx)
+	}
+	return locales.Succeeded(cx)
+}

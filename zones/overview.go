@@ -1,0 +1,185 @@
+package zones
+
+import (
+	"context"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/zones/locales"
+)
+
+// overview is a zone's first page.
+type overview struct {
+	*site
+	cx      *core.Scope
+	id      string
+	zone    *core.Resource[Zone]
+	quick   *settings
+	confirm *kit.Confirm
+	task    *kit.Task
+	// level is the security level to go back to when Under Attack mode ends.
+	level string
+}
+
+// overview is the first page of the zone first, which holds only its ID when nothing more is known yet.
+func (s *site) overview(cx *core.Scope, first Zone, back func()) kit.Page {
+	o := &overview{site: s, cx: cx, id: first.ID, confirm: kit.NewConfirm(cx), task: kit.NewTask(cx), level: DefaultSecurityLevel,
+		quick: newSettings(cx, s.client, first.ID, DevelopmentMode, SecurityLevel)}
+	load := func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Zone, error) {
+		return s.client.Get(ctx, first.ID)
+	}
+	if first.Name == "" {
+		o.zone = core.NewResource(cx, nil, load)
+	} else {
+		o.zone = core.NewResourceWithValue(cx, first, nil, load)
+	}
+	t := newTraffic(cx, s.client, first.ID, func() bool { z, _ := o.zone.Get(); return z.Status == StatusActive })
+	refresh := kit.Refresh(cx, func() bool { return o.zone.Loading() || o.quick.busy() }, func() {
+		o.zone.Refetch()
+		o.quick.resource.Refetch()
+		t.data.Refetch()
+	})
+	return kit.Page{TitleFunc: func() string { z, _ := o.zone.Get(); return z.Name }, TestID: "zone-page", Back: back, Actions: []core.Node{refresh, o.menu(cx)},
+		Body: core.Group{o.confirm, kit.Async[Zone]{Resource: o.zone, Then: func(cx *core.Scope, get func() Zone) core.Node {
+			waiting := func() bool { s := get().Status; return s != StatusActive && len(get().NameServers) > 0 }
+			return kit.Scroll(
+				core.HStack(core.Style{Gap: 8}, zoneBadge(cx, get),
+					core.Text{ContentFunc: func() string { return plan(get()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})}),
+				core.Show{When: waiting, Then: func(cx *core.Scope) core.Node { return o.setup(cx, get) }},
+				o.tiles(cx, get),
+				core.Show{When: func() bool { return get().Status == StatusActive }, Then: t.section},
+				o.actions(cx, get),
+				o.details(cx, get, waiting),
+			)
+		}}}}
+}
+
+// servers is a row for each name server, to copy.
+func servers(cx *core.Scope, get func() Zone) core.Node {
+	list := func() []string { return get().NameServers }
+	return core.Each(list, func(s string) string { return s }, func(cx *core.Scope, item func() string, _ func() int) core.Node {
+		return ui.FormRow{Title: item(), Control: kit.CopyButton(cx, item), TestID: "server-" + item()}
+	})
+}
+
+// setup is what is left to do before Cloudflare answers for the zone.
+func (o *overview) setup(cx *core.Scope, get func() Zone) core.Node {
+	return ui.FormSection{Title: locales.SetServers(cx), TestID: "setup", Children: []core.Node{
+		servers(cx, get),
+		ui.FormRow{TitleFunc: func() string {
+			// What the registrar has now, to find the place to change.
+			if old := get().OriginalNameServers; len(old) > 0 {
+				return locales.Replacing(cx, i18n.FormatList(cx.Env().Language(), old, i18n.Conjunction, i18n.ShortWidth))
+			}
+			return locales.AtRegistrar(cx)
+		}, TitleStyle: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}),
+			Control: ui.Button{Text: locales.CheckNow(cx), Variant: ui.ButtonSecondary, Busy: o.task.Busy, TestID: "check", OnPress: func() {
+				o.task.Run(func(ctx context.Context) error { return o.client.CheckActivation(ctx, o.id) }, func() {
+					kit.Notify(o.cx, locales.Checking(o.cx))
+					o.zone.Refetch()
+				})
+			}}},
+	}}
+}
+
+// tiles open the zone's pages.
+func (o *overview) tiles(cx *core.Scope, get func() Zone) core.Node {
+	var tiles []core.Node
+	for _, p := range o.pages {
+		tiles = append(tiles, base.Button{Label: p.Title(cx), TestID: "page-" + p.ID, OnPress: func(core.PressEvent) { o.nav.Push(route{zone: core.Untracked(cx, get), page: p.ID}) },
+			Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 10, MinHeight: core.Pt(48), MinWidth: core.Pt(0), Padding: core.Symmetric(0, 12), CornerRadius: ui.RadiusCard, BorderCurve: core.BorderCurveContinuous,
+				BorderWidth: 1, BorderColor: ui.ColorLine, Active: &core.Style{Background: core.ColorSurfaceHover}, FocusVisible: ui.FocusRing(2)},
+			Children: []core.Node{
+				core.Icon{SVGFunc: p.Icon, Style: core.Style{Width: core.Pt(18), Height: core.Pt(18), FlexShrink: core.NoShrink, Color: core.ColorAccent}},
+				core.Text{Content: p.Title(cx), MaxLines: 2, Style: ui.TypeLabel.Merge(core.Style{Color: core.ColorText, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+			}})
+	}
+	return core.View{Style: core.Style{Display: core.DisplayGrid, GridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", Gap: 8}, Children: tiles}
+}
+
+func (o *overview) actions(cx *core.Scope, get func() Zone) core.Node {
+	q := o.quick
+	q.cx.Effect(func() {
+		if v, ok := q.setting(SecurityLevel); ok && v.Value != "" && v.Value != UnderAttack {
+			o.level = v.Value
+		}
+	})
+	until := func() string {
+		if v, _ := q.setting(DevelopmentMode); q.value(DevelopmentMode) == On && !v.Until.IsZero() {
+			return locales.Until(cx, i18n.FormatDate(cx.Env().Language(), v.Until.Local(), i18n.DateOptions{Skeleton: "jm"}))
+		}
+		return q.reason(DevelopmentMode)
+	}
+	return ui.FormSection{Title: locales.QuickActions(cx), Children: []core.Node{
+		purgeRow(o.cx, o.client, o.id, o.confirm, locales.PurgeCache(cx), locales.PurgeEverything(cx)),
+		ui.FormRow{Title: locales.DevelopmentMode(cx), DetailFunc: until, Control: ui.Switch{Label: locales.DevelopmentMode(cx), Checked: func() bool { return q.value(DevelopmentMode) == On },
+			Disabled: func() bool { return q.locked(DevelopmentMode) }, TestID: DevelopmentMode, OnChange: func(on bool) {
+				if on {
+					q.change(DevelopmentMode, On)
+				} else {
+					q.change(DevelopmentMode, Off)
+				}
+			}}},
+		q.switchRow(locales.UnderAttack(cx), SecurityLevel, func() bool { return q.value(SecurityLevel) == UnderAttack }, func(on bool) {
+			if on {
+				q.change(SecurityLevel, UnderAttack)
+			} else {
+				q.change(SecurityLevel, o.level)
+			}
+		}),
+		ui.FormRow{Title: locales.PauseCloudflare(cx), Control: ui.Switch{Label: locales.PauseCloudflare(cx), Checked: func() bool { return get().Paused }, Disabled: o.task.Busy, TestID: "pause", OnChange: o.pause}},
+	}}
+}
+
+// pause asks before the site loses Cloudflare's protection, not before it gets it back.
+func (o *overview) pause(on bool) {
+	var changed Zone
+	work := func(ctx context.Context) (err error) {
+		changed, err = o.client.SetPaused(ctx, o.id, on)
+		return err
+	}
+	done := func() {
+		o.zone.Mutate(changed)
+		o.changed()
+	}
+	if !on {
+		o.task.Run(work, done)
+		return
+	}
+	o.confirm.Ask(locales.PauseTitle(o.cx), locales.PauseText(o.cx), locales.Pause(o.cx), work, done)
+}
+
+func (o *overview) details(cx *core.Scope, get func() Zone, waiting func() bool) core.Node {
+	return core.Group{
+		core.Show{When: func() bool { return !waiting() && len(get().NameServers) > 0 }, Then: func(cx *core.Scope) core.Node {
+			return ui.FormSection{Title: locales.NameServers(cx), Children: []core.Node{servers(cx, get)}}
+		}},
+		ui.FormSection{Title: locales.Details(cx), Children: []core.Node{
+			kit.Value(cx, locales.ZoneId(cx), func() string { return get().ID }),
+			ui.FormRow{Title: locales.Added(cx), Value: func() string { return date(cx, get().Created) }},
+		}},
+	}
+}
+
+func (o *overview) menu(cx *core.Scope) core.Node {
+	return kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete",
+		Disabled: func() bool { _, ok := o.zone.Get(); return !ok }, OnSelect: func() {
+			z, _ := o.zone.Get()
+			o.confirm.AskTyped(z.Name, locales.DeleteTitle(o.cx, z.Name), locales.DeleteText(o.cx), kit.DeleteLabel(o.cx),
+				func(ctx context.Context) error { return o.client.Delete(ctx, o.id) },
+				func() {
+					kit.Notify(o.cx, locales.Deleted(o.cx))
+					o.changed()
+					if o.gone != nil {
+						o.gone()
+					} else {
+						o.zone.Refetch()
+					}
+				})
+		}})
+}

@@ -1,0 +1,178 @@
+title: "R2"
+create: "Create bucket"
+createTitle: "Create bucket"
+createdBucket:
+  message: "{name} created"
+noBuckets: "No buckets"
+noBucketMatch: "No buckets match"
+searchBuckets: "Search buckets"
+name: "Name"
+nameRule: "3–63 lowercase letters, digits and hyphens"
+location: "Location"
+jurisdiction: "Jurisdiction"
+noJurisdiction: "None"
+automatic: "Automatic"
+storageClass: "Storage class"
+storageClassNote: "For new objects"
+standard: "Standard"
+infrequentAccess: "Infrequent Access"
+created: "Created"
+onlyIn:
+  message: "{place} only"
+wnam: "Western North America"
+enam: "Eastern North America"
+weur: "Western Europe"
+eeur: "Eastern Europe"
+apac: "Asia-Pacific"
+oc: "Oceania"
+eu: "European Union"
+us: "United States"
+
+objects: "Objects"
+noObjects: "No objects"
+noObjectMatch: "No names start with this"
+startsWith: "Name starts with"
+type: "Type"
+folder: "Folder"
+size: "Size"
+modified: "Modified"
+key: "Key"
+settings: "Bucket settings"
+upload: "Upload"
+download: "Download"
+close: "Close"
+more: "More"
+select:
+  message: "Select {name}"
+selectAll: "Select all"
+selected:
+  message: "{n, number} selected"
+deselect: "Deselect"
+loadMore: "Load more"
+loadedSoFar:
+  message: "First {n, number} shown"
+goTo: "Go to folder…"
+goToTitle: "Go to folder"
+path: "Path"
+open: "Open"
+onlyFiles: "Only files can be uploaded, not folders."
+noPreview: "No preview"
+previewCut:
+  message: "First {size}"
+
+deleteOne:
+  message: "Delete {name}?"
+deleteMany:
+  message: "Delete {n, plural, one {# object} other {# objects}}?"
+cannotUndo: "This cannot be undone."
+deleted:
+  message: "{n, plural, one {# object deleted} other {# objects deleted}}"
+deleteFolder: "Delete folder…"
+deleteFolderTitle:
+  message: "Delete the folder {name}?"
+deleteFolderText:
+  message: "Every object whose key starts with {prefix} is deleted. This cannot be undone."
+deletingFolder:
+  message: "Deleting {name}"
+deletedSoFar:
+  message: "{n, number} deleted"
+folderDeleted: "Objects deleted"
+replace: "Replace"
+replaceOne:
+  message: "Replace {name}?"
+replaceMany:
+  message: "Replace {n, plural, one {# object} other {# objects}}?"
+andMore:
+  message: "and {n, number} more"
+
+transfers:
+  message: "{n, plural, one {# transfer} other {# transfers}}"
+waiting: "Waiting"
+sentOf:
+  message: "{sent} of {total}"
+uploaded:
+  message: "{n, plural, one {# file uploaded} other {# files uploaded}}"
+downloaded:
+  message: "{name} downloaded"
+cancelAll: "Cancel all"
+dismiss: "Dismiss"
+tryAgain: "Try again"
+tooLarge:
+  message: "Cloudflare's API takes at most {limit} in one upload. Larger files need an S3 client."
+badKey: "A file cannot be called “.” or “..” in R2."
+jobEnded: "Cloudflare ended the deletion before it was done."
+catalogOn: "Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state."
+catalogTitle: "Change a Basin Catalog bucket?"
+catalogText:
+  message: "Basin Catalog is on for {bucket}. Changing it from outside can leave its tables in an invalid state."
+catalogAction: "Change anyway"
+
+settingsOf:
+  message: "{name} settings"
+notMeasured: "Not measured yet"
+saved: "Saved"
+publicAccess: "Public access"
+devAddress: "r2.dev address"
+makePublic: "Make public"
+makePublicTitle:
+  message: "Make {name} public?"
+makePublicText: "Anyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development."
+addDomain: "Add domain"
+add: "Add"
+domain: "Domain"
+noZone: "The domain is in no zone of this account."
+active: "Active"
+pending: "Pending"
+blocked: "Blocked"
+problem: "Error"
+off: "Off"
+remove: "Remove"
+removeDomain:
+  message: "Remove {name}"
+removeDomainTitle:
+  message: "Remove {name}?"
+removeDomainText: "The bucket stops answering at this address. What Cloudflare has cached stays until it expires."
+cors: "CORS rules"
+noCors: "No rules"
+corsHeaders:
+  message: "sends {names}"
+corsExposes:
+  message: "reads {names}"
+corsCached:
+  message: "cached {span}"
+lifecycle: "Lifecycle rules"
+noLifecycle: "No rules"
+deleteWhen:
+  message: "Delete {when}"
+moveWhen:
+  message: "Move to {class} {when}"
+abortWhen:
+  message: "Abort unfinished uploads {when}"
+after:
+  message: "after {span}"
+onDay:
+  message: "on {day}"
+editJson: "Edit as JSON"
+addRule: "Add rule"
+badJson:
+  message: "Line {line, number}: {error}"
+notRules: "The rules are a JSON array."
+discard: "Discard"
+discardTitle: "Discard your changes?"
+rulesChangedTitle: "Replace newer rules?"
+rulesChangedText: "The bucket's rules have changed since this page opened. Saving replaces all of them."
+rulesDeleteTitle: "Save rules that delete objects?"
+rulesDeleteText: "Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone."
+empty: "Empty"
+emptyBucket: "Empty bucket…"
+emptyTitle:
+  message: "Empty {name}?"
+emptyText: "Every object in the bucket is deleted. This cannot be undone."
+emptying:
+  message: "Emptying {name}"
+deleteBucket: "Delete bucket…"
+deleteBucketTitle:
+  message: "Delete {name}?"
+deleteBucketText: "Only an empty bucket can be deleted."
+bucketDeleted:
+  message: "{name} deleted"

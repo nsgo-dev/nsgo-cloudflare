@@ -1,0 +1,85 @@
+package cftest
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+)
+
+func init() { services = append(services, turnstileData) }
+
+// turnstileData answers the account's Turnstile widgets. Listing them leaves their secrets out, as Cloudflare does.
+func turnstileData(s *Server) {
+	var widgets []map[string]any
+	key := func(prefix string) string { return prefix + strings.ToUpper(s.ID()[24:]) }
+	add := func(name, mode, clearance, region string, domains ...string) map[string]any {
+		w := map[string]any{"sitekey": key("0x4AAAAAAADn"), "secret": key("0x4AAAAAAADnPIDROrmt1Wwj") + "k3y", "name": name, "mode": mode, "domains": domains, "clearance_level": clearance, "region": region,
+			"bot_fight_mode": false, "ephemeral_id": false, "offlabel": false, "created_on": demoTime.Add(-90 * 24 * time.Hour), "modified_on": demoTime}
+		widgets = append(widgets, w)
+		return w
+	}
+	add("Sign in", "managed", "no_clearance", "world", "example.com")["offlabel"] = true
+	add("Newsletter", "invisible", "no_clearance", "world", "example.com", "blog.example.net", "news.example.net", "events.example.net")
+	add("Checkout", "non-interactive", "managed", "world", "shop.example.com")
+	public := func(w map[string]any) map[string]any {
+		shown := map[string]any{}
+		for k, v := range w {
+			if k != "secret" {
+				shown[k] = v
+			}
+		}
+		return shown
+	}
+	on := func(pattern string, do func(r *Request, w map[string]any) Response) {
+		s.Handle(pattern, func(r *Request) Response {
+			i := slices.IndexFunc(widgets, func(w map[string]any) bool { return w["sitekey"] == r.PathValue("sitekey") })
+			if i < 0 || r.PathValue("account") != AccountID {
+				return Refuse(http.StatusNotFound, 10404, "Widget not found")
+			}
+			return do(r, widgets[i])
+		})
+	}
+	s.Handle("GET /accounts/{account}/challenges/widgets", func(r *Request) Response {
+		list := []map[string]any{}
+		if r.PathValue("account") == AccountID {
+			for _, w := range widgets {
+				list = append(list, public(w))
+			}
+		}
+		return Page(r, list)
+	})
+	s.Handle("POST /accounts/{account}/challenges/widgets", func(r *Request) Response {
+		var in struct {
+			Name, Mode, Region string
+			Clearance          string `json:"clearance_level"`
+			Domains            []string
+		}
+		r.Decode(&in)
+		if slices.ContainsFunc(in.Domains, func(d string) bool { return strings.ContainsAny(d, "/:*") }) || len(in.Domains) == 0 {
+			return Refuse(http.StatusBadRequest, 10400, "Invalid domain")
+		}
+		if in.Region == "" {
+			in.Region = "world"
+		}
+		w := add(in.Name, in.Mode, in.Clearance, in.Region, in.Domains...)
+		w["created_on"], w["modified_on"] = time.Now().UTC(), time.Now().UTC()
+		return Result(w)
+	})
+	const one = "/accounts/{account}/challenges/widgets/{sitekey}"
+	on("GET "+one, func(_ *Request, w map[string]any) Response { return Result(w) })
+	on("PUT "+one, func(r *Request, w map[string]any) Response {
+		w["bot_fight_mode"], w["ephemeral_id"], w["offlabel"], w["clearance_level"] = false, false, false, "no_clearance"
+		r.Decode(&w)
+		w["modified_on"] = time.Now().UTC()
+		return Result(w)
+	})
+	on("DELETE "+one, func(_ *Request, w map[string]any) Response {
+		widgets = slices.DeleteFunc(widgets, func(o map[string]any) bool { return o["sitekey"] == w["sitekey"] })
+		return Result(w)
+	})
+	on("POST "+one+"/rotate_secret", func(_ *Request, w map[string]any) Response {
+		w["secret"] = key("0x4AAAAAAADnPIDROrmt1Wwj") + "k3y"
+		return Result(w)
+	})
+}

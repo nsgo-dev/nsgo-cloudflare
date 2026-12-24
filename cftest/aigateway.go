@@ -1,0 +1,171 @@
+package cftest
+
+import (
+	"fmt"
+	"maps"
+	"net/http"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+func init() { services = append(services, aiGatewayData) }
+
+// gatewayName is what the API reference says of a gateway's id.
+var gatewayName = regexp.MustCompile(`^[a-z0-9_]+(?:-[a-z0-9_]+)*$`)
+
+// gatewayLogs makes count logs, the newest first, one every few minutes before demoTime.
+func gatewayLogs(s *Server, count int) []map[string]any {
+	kinds := []struct {
+		provider, model, path string
+		in, out               int
+		cost                  float64
+	}{
+		{"openai", "gpt-5-mini", "chat/completions", 1204, 386, 0.001073},
+		{"anthropic", "claude-sonnet-4-5", "v1/messages", 8931, 1240, 0.045393},
+		{"workers-ai", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", 640, 212, 0.000665},
+		{"google-ai-studio", "gemini-2.5-flash", "v1beta/models/gemini-2.5-flash:generateContent", 2210, 95, 0.000901},
+		{"openai", "text-embedding-3-small", "embeddings", 48, 0, 0.00000096},
+	}
+	logs := make([]map[string]any, count)
+	for i := range logs {
+		k := kinds[i*7%len(kinds)]
+		l := map[string]any{"id": "01KBCD" + strings.ToUpper(s.ID()[12:]), "created_at": demoTime.Add(-time.Duration(i*i*3+i*41) * time.Second), "provider": k.provider, "model": k.model, "path": k.path, "success": true, "cached": false,
+			"status_code": 200, "duration": 380 + i*977%4200, "tokens_in": k.in + i*13, "tokens_out": k.out + i*k.out%97, "cost": k.cost, "metadata": "{}", "model_type": "", "request_content_type": "application/json",
+			"response_content_type": "application/json", "request_type": "", "step": 0, "custom_cost": false, "collect_log_payload": true}
+		switch {
+		case i%9 == 4:
+			maps.Copy(l, map[string]any{"success": false, "status_code": 429, "tokens_in": nil, "tokens_out": nil, "cost": 0, "duration": 112})
+		case i%6 == 3:
+			maps.Copy(l, map[string]any{"cached": true, "duration": 14, "cost": 0})
+		case i%11 == 7:
+			l["collect_log_payload"] = false
+		case i == 0:
+			l["metadata"] = `{"team":"checkout","user":4821}`
+		}
+		logs[i] = l
+	}
+	return logs
+}
+
+func aiGatewayData(s *Server) {
+	gateway := func(id string, fields map[string]any) map[string]any {
+		g := map[string]any{"id": id, "internal_id": s.ID(), "is_default": false, "created_at": demoTime.AddDate(0, -8, 0), "modified_at": demoTime, "cache_invalidate_on_update": false, "cache_ttl": 0, "collect_logs": true,
+			"rate_limiting_interval": 0, "rate_limiting_limit": 0, "rate_limiting_technique": "fixed", "authentication": true, "guardrails": nil, "logpush": false, "retry_max_attempts": nil, "store_id": ""}
+		maps.Copy(g, fields)
+		return g
+	}
+	list := []map[string]any{
+		gateway("default", map[string]any{"is_default": true, "modified_at": demoTime.AddDate(0, -8, 0)}),
+		gateway("production", map[string]any{"cache_ttl": 3600, "rate_limiting_limit": 1000, "rate_limiting_interval": 60, "rate_limiting_technique": "sliding", "retry_max_attempts": 3}),
+		gateway("support-bot", map[string]any{"cache_ttl": 300, "authentication": false, "modified_at": demoTime.AddDate(0, -2, 0)}),
+		gateway("experiments", map[string]any{"collect_logs": false, "rate_limiting_limit": 50, "rate_limiting_interval": 600, "modified_at": demoTime.AddDate(0, -1, 0)}),
+	}
+	logs := map[string][]map[string]any{"production": gatewayLogs(s, 130), "support-bot": gatewayLogs(s, 12)}
+	find := func(id string) int {
+		return slices.IndexFunc(list, func(g map[string]any) bool { return g["id"] == id })
+	}
+	missing := Refuse(http.StatusNotFound, 7002, "Not Found")
+	// Both writes need these, and new gateways always have authentication.
+	incomplete := func(body map[string]any) bool {
+		for _, name := range []string{"cache_invalidate_on_update", "cache_ttl", "collect_logs", "rate_limiting_interval", "rate_limiting_limit"} {
+			if _, ok := body[name]; !ok {
+				return true
+			}
+		}
+		return false
+	}
+
+	s.Handle("GET /accounts/{account}/ai-gateway/gateways", func(r *Request) Response { return Page(r, list) })
+	s.Handle("POST /accounts/{account}/ai-gateway/gateways", func(r *Request) Response {
+		body := map[string]any{}
+		r.Decode(&body)
+		id, _ := body["id"].(string)
+		switch {
+		case !gatewayName.MatchString(id) || len(id) > 64 || incomplete(body):
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		case body["authentication"] == false:
+			return Refuse(http.StatusBadRequest, 7001, "New gateways must have authentication enabled")
+		case find(id) >= 0:
+			return Refuse(http.StatusConflict, 7003, "A gateway with this ID already exists")
+		}
+		body["authentication"], body["created_at"], body["modified_at"] = true, demoTime, demoTime
+		list = append(list, gateway(id, body))
+		return Result(list[len(list)-1])
+	})
+	s.Handle("GET /accounts/{account}/ai-gateway/gateways/{id}", func(r *Request) Response {
+		if i := find(r.PathValue("id")); i >= 0 {
+			return Result(list[i])
+		}
+		return missing
+	})
+	s.Handle("PUT /accounts/{account}/ai-gateway/gateways/{id}", func(r *Request) Response {
+		i := find(r.PathValue("id"))
+		if i < 0 {
+			return missing
+		}
+		body := map[string]any{}
+		r.Decode(&body)
+		old := list[i]
+		if incomplete(body) || old["authentication"] == true && body["authentication"] == false {
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		}
+		if _, ok := body["authentication"]; !ok {
+			body["authentication"] = old["authentication"]
+		}
+		maps.Copy(body, map[string]any{"internal_id": old["internal_id"], "is_default": old["is_default"], "created_at": old["created_at"], "modified_at": demoTime})
+		// What a request leaves out goes back to its default.
+		list[i] = gateway(r.PathValue("id"), body)
+		return Result(list[i])
+	})
+	s.Handle("DELETE /accounts/{account}/ai-gateway/gateways/{id}", func(r *Request) Response {
+		i := find(r.PathValue("id"))
+		if i < 0 {
+			return missing
+		}
+		gone := list[i]
+		list = slices.Delete(list, i, i+1)
+		delete(logs, r.PathValue("id"))
+		return Result(gone)
+	})
+
+	s.Handle("GET /accounts/{account}/ai-gateway/gateways/{id}/logs", func(r *Request) Response {
+		if find(r.PathValue("id")) < 0 {
+			return missing
+		}
+		q := r.URL.Query()
+		var found []map[string]any
+		for _, l := range logs[r.PathValue("id")] {
+			keep := (q.Get("provider") == "" || l["provider"] == q.Get("provider")) && (q.Get("model") == "" || l["model"] == q.Get("model"))
+			for _, name := range []string{"success", "cached"} {
+				if q.Has(name) && strconv.FormatBool(l[name].(bool)) != q.Get(name) {
+					keep = false
+				}
+			}
+			if keep {
+				found = append(found, l)
+			}
+		}
+		return Page(r, found)
+	})
+	body := func(which string) Handler {
+		return func(r *Request) Response {
+			i := slices.IndexFunc(logs[r.PathValue("id")], func(l map[string]any) bool { return l["id"] == r.PathValue("log") })
+			if i < 0 || logs[r.PathValue("id")][i]["collect_log_payload"] == false {
+				return missing
+			}
+			l := logs[r.PathValue("id")][i]
+			switch {
+			case which == "request":
+				return Raw("application/json", fmt.Appendf(nil, `{"model":%q,"messages":[{"role":"system","content":"You answer questions about orders. Be brief."},{"role":"user","content":"Where is order 1042? It should have been here on Tuesday."}],"temperature":0.2,"max_tokens":1024}`, l["model"]))
+			case l["success"] == false:
+				return Raw("application/json", []byte(`{"error":{"message":"Rate limit reached for requests per minute","type":"requests","code":"rate_limit_exceeded"}}`))
+			}
+			return Raw("application/json", fmt.Appendf(nil, `{"id":"chatcmpl-8Zq1","object":"chat.completion","model":%q,"choices":[{"index":0,"message":{"role":"assistant","content":"Order 1042 left the warehouse on Monday and is out for delivery today."},"finish_reason":"stop"}],"usage":{"prompt_tokens":%v,"completion_tokens":%v}}`, l["model"], l["tokens_in"], l["tokens_out"]))
+		}
+	}
+	s.Handle("GET /accounts/{account}/ai-gateway/gateways/{id}/logs/{log}/request", body("request"))
+	s.Handle("GET /accounts/{account}/ai-gateway/gateways/{id}/logs/{log}/response", body("response"))
+}
