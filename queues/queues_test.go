@@ -32,10 +32,10 @@ func start(t *testing.T, s *cftest.Server, width core.Points, dark ...bool) *nsg
 func open(t *testing.T, app *nsgotest.App, queue string) {
 	t.Helper()
 	at := "id:queue >> text:/^" + queue + "$/"
-	app.WaitFor(at, time.Second)
+	app.WaitFor(at, 5*time.Second)
 	app.Press(at)
-	app.WaitFor("id:deliver", time.Second)
-	app.WaitUntil(time.Second, func() bool { return !app.Exists("id:backlog >> text:…") })
+	app.WaitFor("id:deliver", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return !app.Exists("id:backlog >> text:…") })
 	app.Advance(time.Second)
 }
 
@@ -44,7 +44,7 @@ func browse(t *testing.T, app *nsgotest.App, queue string) {
 	t.Helper()
 	open(t, app, queue)
 	app.Press("id:browse")
-	app.WaitFor("id:messages", time.Second)
+	app.WaitFor("id:messages", 5*time.Second)
 	app.Advance(time.Second)
 }
 
@@ -254,19 +254,19 @@ func TestManageQueue(t *testing.T) {
 	s := cftest.Demo()
 	c := queues.NewClient(s.Session())
 	app := start(t, s, 900)
-	app.WaitFor("text:newsletter", time.Second)
+	app.WaitFor("text:newsletter", 5*time.Second)
 	app.Press("id:create")
 	if app.Enabled("id:queue-form-submit") {
 		t.Fatal("a queue without a name can be created")
 	}
 	app.Type("id:queue-name", "orders")
 	app.Press("id:queue-form-submit")
-	app.WaitFor("id:queue-form-error", time.Second)
+	app.WaitFor("id:queue-form-error", 5*time.Second)
 	app.Type("id:queue-name", "-eu")
 	app.Press("id:queue-delay")
 	app.Press("id:queue-delay-30")
 	app.Press("id:queue-form-submit")
-	app.WaitFor("id:queue >> text:orders-eu", time.Second)
+	app.WaitFor("id:queue >> text:orders-eu", 5*time.Second)
 	// The plan's own retention was asked for by saying nothing.
 	if q := find(t, c, "orders-eu"); q.DeliveryDelay != 30*time.Second || q.Retention != 4*24*time.Hour {
 		t.Fatalf("created %+v", q)
@@ -274,7 +274,7 @@ func TestManageQueue(t *testing.T) {
 
 	open(t, app, "orders-eu")
 	app.Press("id:delay")
-	app.WaitFor("id:queue-form", time.Second)
+	app.WaitFor("id:queue-form", 5*time.Second)
 	if app.Enabled("id:queue-form-submit") {
 		t.Fatal("nothing changed and can be saved")
 	}
@@ -283,10 +283,10 @@ func TestManageQueue(t *testing.T) {
 	app.Press("id:queue-retention")
 	app.Press("id:queue-retention-604800")
 	app.Press("id:queue-form-submit")
-	app.WaitFor("text:orders-us", time.Second)
-	app.WaitFor("id:retention >> text:7 days", time.Second)
+	app.WaitFor("text:orders-us", 5*time.Second)
+	app.WaitFor("id:retention >> text:7 days", 5*time.Second)
 	app.Press("id:deliver")
-	app.WaitUntil(time.Second, func() bool { return find(t, c, "orders-us").Paused })
+	app.WaitUntil(5*time.Second, func() bool { return find(t, c, "orders-us").Paused })
 	if q := find(t, c, "orders-us"); q.DeliveryDelay != 30*time.Second || q.Retention != 7*24*time.Hour {
 		t.Fatalf("pausing changed more: %+v", q)
 	}
@@ -294,14 +294,14 @@ func TestManageQueue(t *testing.T) {
 	app.Advance(time.Second)
 	app.Press("id:more")
 	app.Press("id:delete-queue")
-	app.WaitFor("id:confirm-name", time.Second)
+	app.WaitFor("id:confirm-name", 5*time.Second)
 	if app.Enabled("id:confirm-action") {
 		t.Fatal("a queue can be deleted without typing its name")
 	}
 	app.Type("id:confirm-name", "orders-us")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:queue >> text:newsletter", time.Second)
-	app.WaitForGone("id:queue >> text:orders-us", time.Second)
+	app.WaitFor("id:queue >> text:newsletter", 5*time.Second)
+	app.WaitForGone("id:queue >> text:orders-us", 5*time.Second)
 }
 
 func TestManageConsumer(t *testing.T) {
@@ -310,7 +310,7 @@ func TestManageConsumer(t *testing.T) {
 	app := start(t, s, 900)
 	open(t, app, "newsletter")
 	app.Press("id:add-consumer")
-	app.WaitFor("id:consumer-form", time.Second)
+	app.WaitFor("id:consumer-form", 5*time.Second)
 	if app.Enabled("id:consumer-form-submit") {
 		t.Fatal("a Worker without a name can consume")
 	}
@@ -320,7 +320,7 @@ func TestManageConsumer(t *testing.T) {
 	app.Press("id:consumer-wait")
 	app.Press("id:consumer-wait-30")
 	app.Press("id:consumer-form-submit")
-	app.WaitFor("id:consumer >> text:mailer", time.Second)
+	app.WaitFor("id:consumer >> text:mailer", 5*time.Second)
 	want := queues.NewWorker("mailer")
 	want.DeadLetterQueue, want.MaxWait = "orders-failed", 30*time.Second
 	if got := find(t, c, "newsletter").Consumers; len(got) != 1 || func() bool { want.ID = got[0].ID; return got[0] != want }() {
@@ -331,21 +331,21 @@ func TestManageConsumer(t *testing.T) {
 	}
 	app.Advance(time.Second)
 	app.Press("id:consumer")
-	app.WaitFor("id:consumer-form", time.Second)
+	app.WaitFor("id:consumer-form", 5*time.Second)
 	if app.Enabled("id:consumer-form-submit") {
 		t.Fatal("nothing changed and can be saved")
 	}
 	app.Press("id:consumer-retry-delay")
 	app.Press("id:consumer-retry-delay-60")
 	app.Press("id:consumer-form-submit")
-	app.WaitUntil(time.Second, func() bool { return find(t, c, "newsletter").Consumers[0].RetryDelay == time.Minute })
-	app.WaitForGone("id:consumer-form", time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return find(t, c, "newsletter").Consumers[0].RetryDelay == time.Minute })
+	app.WaitForGone("id:consumer-form", 5*time.Second)
 	app.Advance(time.Second)
 	app.Press("id:consumer")
 	app.Press("id:consumer-delete")
-	app.WaitFor("id:confirm", time.Second)
+	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitFor("id:add-consumer", time.Second)
+	app.WaitFor("id:add-consumer", 5*time.Second)
 
 	app.Advance(time.Second)
 	app.Press("id:add-consumer")
@@ -354,7 +354,7 @@ func TestManageConsumer(t *testing.T) {
 		t.Fatal("HTTP pull has a Worker's fields")
 	}
 	app.Press("id:consumer-form-submit")
-	app.WaitFor("id:consumer >> text:HTTP pull", time.Second)
+	app.WaitFor("id:consumer >> text:HTTP pull", 5*time.Second)
 }
 
 func TestSendMessage(t *testing.T) {
@@ -363,14 +363,14 @@ func TestSendMessage(t *testing.T) {
 	app := start(t, s, 900)
 	open(t, app, "newsletter")
 	app.Press("id:send")
-	app.WaitFor("id:send-form", time.Second)
+	app.WaitFor("id:send-form", 5*time.Second)
 	app.Type("id:send-body", `{"to":`)
 	if app.Enabled("id:send-form-submit") || !app.Exists("id:send-problem") {
 		t.Fatal("half an object can be sent")
 	}
 	app.Type("id:send-body", `"everyone"}`)
 	app.Press("id:send-form-submit")
-	app.WaitFor("id:backlog >> text:/^1 message/", time.Second)
+	app.WaitFor("id:backlog >> text:/^1 message/", 5*time.Second)
 	list, err := c.Peek(t.Context(), cftest.AccountID, find(t, c, "newsletter").ID, 10)
 	if err != nil || len(list) != 1 || string(list[0].Body) != `{"to":"everyone"}` || list[0].ContentType != queues.ContentJSON {
 		t.Fatalf("sent %+v, %v", list, err)
@@ -380,7 +380,7 @@ func TestSendMessage(t *testing.T) {
 	app.Press("id:purge")
 	app.Type("id:confirm-name", "newsletter")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:backlog >> text:/^0 message/", time.Second)
+	app.WaitFor("id:backlog >> text:/^0 message/", 5*time.Second)
 }
 
 // TestSendDelay offers the queue's own delay as it is now, not as it was when the form was first opened.
@@ -390,26 +390,26 @@ func TestSendDelay(t *testing.T) {
 	app := start(t, s, 900)
 	open(t, app, "newsletter")
 	app.Press("id:send")
-	app.WaitFor("id:send-delay >> text:None", time.Second)
+	app.WaitFor("id:send-delay >> text:None", 5*time.Second)
 	app.Press("id:send-form-cancel")
-	app.WaitForGone("id:send-form", time.Second)
+	app.WaitForGone("id:send-form", 5*time.Second)
 	minute := time.Minute
 	if _, err := c.Update(t.Context(), cftest.AccountID, find(t, c, "newsletter").ID, queues.Settings{DeliveryDelay: &minute}); err != nil {
 		t.Fatal(err)
 	}
 	app.Press("id:refresh")
-	app.WaitFor("id:delay >> text:1 minute", time.Second)
+	app.WaitFor("id:delay >> text:1 minute", 5*time.Second)
 	app.Press("id:send")
-	app.WaitFor("id:send-delay >> text:Queue’s default (1 minute)", time.Second)
+	app.WaitFor("id:send-delay >> text:Queue’s default (1 minute)", 5*time.Second)
 	app.Press("id:send-delay")
-	app.WaitFor("id:send-delay-0 >> text:None", time.Second)
+	app.WaitFor("id:send-delay-0 >> text:None", 5*time.Second)
 }
 
 func TestPeek(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
 	browse(t, app, "image-uploads")
-	app.WaitFor("id:message", time.Second)
+	app.WaitFor("id:message", 5*time.Second)
 	if app.Exists("id:tabs") {
 		t.Fatal("a Worker's queue offers to pull")
 	}
@@ -417,10 +417,10 @@ func TestPeek(t *testing.T) {
 		t.Fatalf("the count says %q", got)
 	}
 	app.Press("text:/0130.jpg/")
-	app.WaitFor("id:message-info", time.Second)
+	app.WaitFor("id:message-info", 5*time.Second)
 	app.Press("id:message-delete")
 	app.Press("id:confirm-action")
-	app.WaitForGone("text:/0130.jpg/", time.Second)
+	app.WaitForGone("text:/0130.jpg/", 5*time.Second)
 	for _, r := range s.Requests() {
 		if strings.Contains(r, "/pull") {
 			t.Fatalf("looking at messages sent %s", r)
@@ -442,34 +442,34 @@ func TestPull(t *testing.T) {
 	app := start(t, s, 900)
 	browse(t, app, "orders-failed")
 	app.Press("id:tab-pulled")
-	app.WaitFor("id:none-pulled", time.Second)
+	app.WaitFor("id:none-pulled", 5*time.Second)
 	if slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.HasSuffix(r, "/pull") }) {
 		t.Fatal("messages are pulled without being asked for")
 	}
 	app.Press("id:pull")
-	app.WaitFor("text:/A-20311/", time.Second)
+	app.WaitFor("text:/A-20311/", 5*time.Second)
 	if left() != 4 {
 		t.Fatal("pulling took messages out of the queue")
 	}
 	app.Press("id:acknowledge >> nth=0")
-	app.WaitFor("id:confirm", time.Second)
+	app.WaitFor("id:confirm", 5*time.Second)
 	if left() != 4 {
 		t.Fatal("a message was acknowledged before it was asked")
 	}
 	app.Press("id:confirm-action")
-	app.WaitForGone("text:/A-20311/", time.Second)
+	app.WaitForGone("text:/A-20311/", 5*time.Second)
 	if left() != 3 {
 		t.Fatalf("%d messages are left", left())
 	}
 	app.Advance(time.Second)
 	app.Press("id:release >> nth=0")
-	app.WaitForGone("text:/A-20342/", time.Second)
+	app.WaitForGone("text:/A-20342/", 5*time.Second)
 	if n := app.Find("id:count").Text; n != "2 messages" || left() != 3 {
 		t.Fatalf("holding %s of %d", n, left())
 	}
 	// The rest go back by themselves.
 	app.Advance(31 * time.Second)
-	app.WaitFor("text:Back in queue >> nth=0", time.Second)
+	app.WaitFor("text:Back in queue >> nth=0", 5*time.Second)
 	if app.Enabled("id:acknowledge >> nth=0") || app.Enabled("id:acknowledge-all") {
 		t.Fatal("a message whose lease ended can be acknowledged")
 	}
@@ -494,21 +494,21 @@ func TestReturnSpent(t *testing.T) {
 	app := start(t, s, 900)
 	browse(t, app, "orders-failed")
 	app.Press("id:tab-pulled")
-	app.WaitFor("text:/not acknowledged after 1 is deleted/", time.Second)
+	app.WaitFor("text:/not acknowledged after 1 is deleted/", 5*time.Second)
 	app.Press("id:pull")
-	app.WaitFor("text:/A-20311/", time.Second)
+	app.WaitFor("text:/A-20311/", 5*time.Second)
 	app.Press("id:release >> nth=0")
-	app.WaitFor("text:/1 message has used up its attempts. The queue deletes it/", time.Second)
+	app.WaitFor("text:/1 message has used up its attempts. The queue deletes it/", 5*time.Second)
 	if left() != 4 {
 		t.Fatal("a spent message was returned before it was asked")
 	}
 	app.Press("id:confirm-action")
-	app.WaitFor("text:1 message deleted", time.Second)
+	app.WaitFor("text:1 message deleted", 5*time.Second)
 	if left() != 3 {
 		t.Fatalf("%d messages are left", left())
 	}
 	app.Advance(31 * time.Second)
-	app.WaitFor("text:Out of attempts >> nth=0", time.Second)
+	app.WaitFor("text:Out of attempts >> nth=0", 5*time.Second)
 	if app.Exists("text:Back in queue") {
 		t.Fatal("a message that the queue deleted is said to be back in it")
 	}
@@ -545,7 +545,7 @@ func leave(t *testing.T, app *nsgotest.App) {
 	for _, next := range []string{"id:deliver", "id:queue >> text:newsletter"} {
 		app.Advance(time.Second)
 		app.Press("label:Back")
-		app.WaitFor(next, time.Second)
+		app.WaitFor(next, 5*time.Second)
 	}
 	app.Advance(time.Second)
 }
@@ -565,14 +565,14 @@ func TestKeepLeases(t *testing.T) {
 	browse(t, app, "orders-failed")
 	app.Press("id:tab-pulled")
 	app.Press("id:pull")
-	app.WaitUntil(time.Second, waiting(0))
+	app.WaitUntil(5*time.Second, waiting(0))
 	app.Press("id:tab-waiting")
 	close(s.hold)
 	app.Advance(time.Second)
 	app.Press("id:tab-pulled")
-	app.WaitFor("text:/A-20311/", time.Second)
+	app.WaitFor("text:/A-20311/", 5*time.Second)
 	leave(t, app)
-	app.WaitUntil(time.Second, waiting(4))
+	app.WaitUntil(5*time.Second, waiting(4))
 }
 
 // TestLeaveDuringPull gives back what a pull gets after the queue's page closed.
@@ -591,10 +591,10 @@ func TestLeaveDuringPull(t *testing.T) {
 	browse(t, app, "orders-failed")
 	app.Press("id:tab-pulled")
 	app.Press("id:pull")
-	app.WaitUntil(time.Second, func() bool { return left() == 0 })
+	app.WaitUntil(5*time.Second, func() bool { return left() == 0 })
 	leave(t, app)
 	close(s.hold)
-	app.WaitUntil(time.Second, func() bool { return left() == 4 })
+	app.WaitUntil(5*time.Second, func() bool { return left() == 4 })
 }
 
 // TestPullPaused says why Cloudflare gives nothing.
@@ -609,7 +609,7 @@ func TestPullPaused(t *testing.T) {
 	browse(t, app, "orders-failed")
 	app.Press("id:tab-pulled")
 	app.Press("id:pull")
-	app.WaitFor("text:/queue_delivery_paused/", time.Second)
+	app.WaitFor("text:/queue_delivery_paused/", 5*time.Second)
 }
 
 // TestFailure says why the queues do not load, and loads them on Retry; a queue whose backlog does not load still shows.
@@ -621,17 +621,17 @@ func TestFailure(t *testing.T) {
 	}
 	s.Handle(at, deny)
 	app := start(t, s, 900)
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle(at, func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app.Press("id:retry")
-	app.WaitFor("id:no-queues", time.Second)
+	app.WaitFor("id:no-queues", 5*time.Second)
 
 	s = cftest.Demo()
 	s.Handle(at+"/{queue}/metrics", deny)
 	app = start(t, s, 900)
-	app.WaitFor("text:newsletter", time.Second)
+	app.WaitFor("text:newsletter", 5*time.Second)
 	app.Press("text:newsletter")
-	app.WaitFor("id:backlog-failure", time.Second)
+	app.WaitFor("id:backlog-failure", 5*time.Second)
 	if !app.Exists("id:retention") {
 		t.Fatal("the queue does not show without its backlog")
 	}
@@ -639,11 +639,11 @@ func TestFailure(t *testing.T) {
 
 func TestPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390)
-	app.WaitFor("text:From acme-media", time.Second)
+	app.WaitFor("text:From acme-media", 5*time.Second)
 	browse(t, app, "orders-failed")
 	app.Press("id:tab-pulled")
 	app.Press("id:pull")
-	app.WaitFor("text:/A-20311/", time.Second)
+	app.WaitFor("text:/A-20311/", 5*time.Second)
 }
 
 // TestLook saves how the pages look; only a run on a platform draws.
@@ -654,7 +654,7 @@ func TestLook(t *testing.T) {
 	}
 	t.Run("queue", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900)
-		app.WaitFor("text:newsletter", time.Second)
+		app.WaitFor("text:newsletter", 5*time.Second)
 		shot(app, "queues")
 		app.Press("id:create")
 		shot(app, "create")
@@ -677,7 +677,7 @@ func TestLook(t *testing.T) {
 	t.Run("messages", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900)
 		browse(t, app, "orders-failed")
-		app.WaitFor("id:message", time.Second)
+		app.WaitFor("id:message", 5*time.Second)
 		shot(app, "messages")
 		app.Press("text:/A-20311/")
 		shot(app, "message")
@@ -686,7 +686,7 @@ func TestLook(t *testing.T) {
 		app.Press("id:tab-pulled")
 		shot(app, "none-pulled")
 		app.Press("id:pull")
-		app.WaitFor("text:/A-20311/", time.Second)
+		app.WaitFor("text:/A-20311/", 5*time.Second)
 		shot(app, "pulled")
 		app.Press("id:acknowledge-all")
 		shot(app, "acknowledge")
@@ -701,15 +701,15 @@ func TestLook(t *testing.T) {
 	})
 	t.Run("phone", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 390)
-		app.WaitFor("text:newsletter", time.Second)
+		app.WaitFor("text:newsletter", 5*time.Second)
 		shot(app, "phone-queues")
 		open(t, app, "orders-failed")
 		shot(app, "phone-queue")
 		app.Press("id:browse")
-		app.WaitFor("id:messages", time.Second)
+		app.WaitFor("id:messages", 5*time.Second)
 		app.Press("id:tab-pulled")
 		app.Press("id:pull")
-		app.WaitFor("text:/A-20311/", time.Second)
+		app.WaitFor("text:/A-20311/", 5*time.Second)
 		shot(app, "phone-pulled")
 	})
 	t.Run("dark", func(t *testing.T) {

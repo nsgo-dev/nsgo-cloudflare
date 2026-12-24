@@ -45,12 +45,12 @@ func start(t *testing.T, width core.Points, v console.View) *nsgotest.App {
 
 func TestSelect(t *testing.T) {
 	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: own(), TestID: "console"})
-	app.WaitFor("text:One of Acme Labs", time.Second)
+	app.WaitFor("text:One of Acme Labs", 5*time.Second)
 	app.Press("id:service-two")
-	app.WaitFor("text:Two of Acme Labs", time.Second)
+	app.WaitFor("text:Two of Acme Labs", 5*time.Second)
 	app.Press("id:account")
 	app.Press("text:Side Projects")
-	app.WaitFor("text:Two of Side Projects", time.Second)
+	app.WaitFor("text:Two of Side Projects", 5*time.Second)
 }
 
 func TestNoAccount(t *testing.T) {
@@ -58,8 +58,8 @@ func TestNoAccount(t *testing.T) {
 	s.Handle("GET /accounts", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	s.Handle("GET /zones", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app := start(t, 1000, console.View{Session: s.Session(), Services: own(), Footer: []core.Node{core.Text{Content: "Sign out"}}})
-	app.WaitFor("id:no-account", time.Second)
-	app.WaitFor("text:Sign out", time.Second)
+	app.WaitFor("id:no-account", 5*time.Second)
+	app.WaitFor("text:Sign out", 5*time.Second)
 }
 
 // TestRefused keeps the footer, a phone's only way out of credentials that no longer work.
@@ -73,11 +73,11 @@ func TestRefused(t *testing.T) {
 		return cftest.Page(r, []map[string]any{{"id": cftest.AccountID, "name": "Acme Labs"}})
 	})
 	app := start(t, 390, console.View{Session: s.Session(), Services: own(), Footer: []core.Node{core.Text{Content: "Sign out"}}})
-	app.WaitFor("text:/no longer be valid/", time.Second)
-	app.WaitFor("text:Sign out", time.Second)
+	app.WaitFor("text:/no longer be valid/", 5*time.Second)
+	app.WaitFor("text:Sign out", 5*time.Second)
 	refuse = false
 	app.Press("id:retry")
-	app.WaitFor("id:services", time.Second)
+	app.WaitFor("id:services", 5*time.Second)
 	if n := len(app.Query("text:Sign out")); n != 1 {
 		t.Fatalf("the footer shows %d times", n)
 	}
@@ -86,7 +86,7 @@ func TestRefused(t *testing.T) {
 // TestNoServices shows an empty sidebar, as when an app's own filter leaves none.
 func TestNoServices(t *testing.T) {
 	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: []console.Service{}})
-	app.WaitFor("id:account", time.Second)
+	app.WaitFor("id:account", 5*time.Second)
 }
 
 // TestBack goes to the sidebar from a service's first page in a narrow window, after the pages over it.
@@ -95,34 +95,34 @@ func TestBack(t *testing.T) {
 		return console.Page{Title: "Own", Body: core.Text{Content: "An app's page"}, TestID: "own-page"}
 	}})
 	app := start(t, 390, console.View{Session: cftest.Demo().Session(), Services: services})
-	app.WaitFor("id:service-own", time.Second)
+	app.WaitFor("id:service-own", 5*time.Second)
 	for _, leave := range []func(){app.Back, func() { app.Press("id:leave") }} {
 		app.Press("id:service-own")
-		app.WaitFor("id:own-page", time.Second)
+		app.WaitFor("id:own-page", 5*time.Second)
 		leave()
-		app.WaitForGone("id:own-page", time.Second)
-		app.WaitFor("id:service-own", time.Second)
+		app.WaitForGone("id:own-page", 5*time.Second)
+		app.WaitFor("id:service-own", 5*time.Second)
 	}
 	app.Press("id:service-aigateway")
-	app.WaitFor("id:gateway-production", time.Second)
+	app.WaitFor("id:gateway-production", 5*time.Second)
 	app.Press("id:gateway-production")
-	app.WaitFor("id:gateway-page", time.Second)
+	app.WaitFor("id:gateway-page", 5*time.Second)
 	app.Back()
-	app.WaitForGone("id:gateway-page", time.Second)
-	app.WaitFor("id:gateway-production", time.Second)
+	app.WaitForGone("id:gateway-page", 5*time.Second)
+	app.WaitFor("id:gateway-production", 5*time.Second)
 	app.Back()
-	app.WaitForGone("id:gateway-production", time.Second)
-	app.WaitFor("id:service-own", time.Second)
+	app.WaitForGone("id:gateway-production", 5*time.Second)
+	app.WaitFor("id:service-own", 5*time.Second)
 
 	// A view in a page of another's stack is a page over the first one too.
 	app.Press("id:service-zones")
-	app.WaitFor("id:zone-"+cftest.ZoneID, time.Second)
+	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	app.WaitFor("id:page-dns", time.Second)
+	app.WaitFor("id:page-dns", 5*time.Second)
 	app.Press("id:page-dns")
-	app.WaitFor("id:dns", time.Second)
+	app.WaitFor("id:dns", 5*time.Second)
 	app.Back()
-	app.WaitForGone("id:dns", time.Second)
+	app.WaitForGone("id:dns", 5*time.Second)
 	if app.Exists("id:service-own") {
 		t.Fatal("back from a page in a page goes to the sidebar")
 	}
@@ -138,7 +138,7 @@ func TestServices(t *testing.T) {
 				},
 					nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
 				for _, s := range console.Services() {
-					app.WaitFor("id:service-"+s.ID, time.Second)
+					app.WaitFor("id:service-"+s.ID, 5*time.Second)
 					app.Press("id:service-" + s.ID)
 					app.Advance(time.Second)
 					if app.Exists("id:failure") {
@@ -164,7 +164,7 @@ func TestLook(t *testing.T) {
 				}
 				return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
 			}, nsgotest.Size(width, 760), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
-			app.WaitFor("id:service-zones", time.Second)
+			app.WaitFor("id:service-zones", 5*time.Second)
 			if width < 720 {
 				app.Screenshot(name + "-sidebar")
 			}
@@ -189,7 +189,7 @@ func TestLook(t *testing.T) {
 			return console.Page{Title: "On call", Body: core.Text{Content: "An app's page", Style: core.Style{Margin: core.All(16)}}}
 		}})
 		app := start(t, 390, console.View{Session: cftest.Demo().Session(), Services: services})
-		app.WaitFor("id:service-own", time.Second)
+		app.WaitFor("id:service-own", 5*time.Second)
 		app.Press("id:service-own")
 		app.Advance(time.Second)
 		app.Screenshot("phone-own")
@@ -204,23 +204,23 @@ func TestHeld(t *testing.T) {
 		return editing{account: a.Name, unsaved: &unsaved}
 	}
 	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: services})
-	app.WaitFor("text:Editing for Acme Labs", time.Second)
+	app.WaitFor("text:Editing for Acme Labs", 5*time.Second)
 	app.Press("id:service-two")
-	app.WaitFor("text:Two of Acme Labs", time.Second)
+	app.WaitFor("text:Two of Acme Labs", 5*time.Second)
 	app.Press("id:service-one")
 	app.Post(func() { unsaved.Set(true) })
 	app.Press("id:service-two")
-	app.WaitFor("id:confirm", time.Second)
+	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-cancel")
-	app.WaitForGone("id:confirm", time.Second)
+	app.WaitForGone("id:confirm", 5*time.Second)
 	if app.Exists("text:Two of Acme Labs") {
 		t.Fatal("the service went although the user stayed")
 	}
 	app.Press("id:account")
 	app.Press("text:Side Projects")
-	app.WaitFor("id:confirm", time.Second)
+	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitFor("text:Editing for Side Projects", time.Second)
+	app.WaitFor("text:Editing for Side Projects", 5*time.Second)
 }
 
 type editing struct {

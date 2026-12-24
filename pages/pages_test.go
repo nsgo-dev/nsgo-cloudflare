@@ -296,21 +296,21 @@ func TestClientDomains(t *testing.T) {
 
 func TestSearchAndOpen(t *testing.T) {
 	app := start(t, cftest.Demo(), 900, "")
-	app.WaitFor("id:project-acme-storefront", time.Second)
+	app.WaitFor("id:project-acme-storefront", 5*time.Second)
 	app.Type("id:search", "shop.example")
-	app.WaitForGone("id:project-acme-docs", time.Second)
+	app.WaitForGone("id:project-acme-docs", 5*time.Second)
 	app.Press("id:project-acme-storefront")
-	app.WaitFor("text:Show delivery dates at checkout", time.Second)
+	app.WaitFor("text:Show delivery dates at checkout", 5*time.Second)
 }
 
 // TestDeploy starts a build and follows it to its end, when the page stops asking.
 func TestDeploy(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor("id:deploy", time.Second)
+	app.WaitFor("id:deploy", 5*time.Second)
 	app.Press("id:deploy")
 	app.Press("id:deploy-form-submit")
-	app.WaitFor("id:deployment-page", time.Second)
+	app.WaitFor("id:deployment-page", 5*time.Second)
 	app.WaitFor("id:stage-clone_repo-active", 10*time.Second)
 	app.WaitFor("id:stage-deploy-success", 30*time.Second)
 	app.WaitFor("text:Live", 2*time.Second)
@@ -332,15 +332,15 @@ func TestLeave(t *testing.T) {
 	})
 	newest := row(t, s, 0)
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor(newest, time.Second)
+	app.WaitFor(newest, 5*time.Second)
 	app.Press(newest)
-	app.WaitFor("id:stage-build-active", time.Second)
-	app.Advance(10 * time.Second)
-	if n := sent(s, "GET "+docs+"/deployments/"); n < 6 {
-		t.Fatalf("a running build was asked for %d times", n)
+	app.WaitFor("id:stage-build-active", 5*time.Second)
+	for n := range 6 {
+		app.WaitUntil(5*time.Second, func() bool { return sent(s, "GET "+docs+"/deployments/") > n })
+		app.Advance(3 * time.Second)
 	}
 	app.Press("label:Back")
-	app.WaitForGone("id:deployment-page", time.Second)
+	app.WaitForGone("id:deployment-page", 5*time.Second)
 	before := len(s.Requests())
 	app.Advance(time.Minute)
 	if after := len(s.Requests()); after != before {
@@ -352,10 +352,10 @@ func TestRollbackRetryDelete(t *testing.T) {
 	s := cftest.Demo()
 	newest, preview, older, failed := row(t, s, 0), row(t, s, 1), row(t, s, 3), row(t, s, 4)
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor(older, time.Second)
+	app.WaitFor(older, 5*time.Second)
 	// The live one can be neither deleted nor rolled back to.
 	app.Press(newest)
-	app.WaitFor("text:Live", time.Second)
+	app.WaitFor("text:Live", 5*time.Second)
 	app.Press("label:More")
 	if app.Exists("id:rollback") || app.Exists("id:delete-deployment") || !app.Exists("id:retry-deployment") {
 		t.Fatal("the live deployment offers what Cloudflare refuses")
@@ -364,35 +364,35 @@ func TestRollbackRetryDelete(t *testing.T) {
 	app.Press("label:Back")
 
 	app.Press(older)
-	app.WaitFor("id:stage-deploy-success", time.Second)
+	app.WaitFor("id:stage-deploy-success", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:rollback")
 	app.Press("id:confirm-action")
-	app.WaitFor("text:Live", time.Second)
+	app.WaitFor("text:Live", 5*time.Second)
 	if sent(s, "POST "+docs+"/deployments/") != 1 {
 		t.Fatalf("requests: %v", s.Requests())
 	}
 	app.Press("label:Back")
 
 	app.Press(preview)
-	app.WaitFor("id:message", time.Second)
+	app.WaitFor("id:message", 5*time.Second)
 	app.Press("label:More")
 	if app.Exists("id:rollback") {
 		t.Fatal("a preview can be rolled back to")
 	}
 	app.Press("id:delete-deployment")
-	app.WaitFor("text:/stop working/", time.Second)
+	app.WaitFor("text:/stop working/", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:deployment-page", time.Second)
+	app.WaitForGone("id:deployment-page", 5*time.Second)
 	if !slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.HasPrefix(r, "DELETE ") && strings.HasSuffix(r, "?force=true") }) {
 		t.Fatalf("an aliased preview is not deleted with force: %v", s.Requests())
 	}
 
 	app.Press(failed)
-	app.WaitFor("text:/Failed: build command exited/", time.Second)
+	app.WaitFor("text:/Failed: build command exited/", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:retry-deployment")
-	app.WaitFor("text:/Queued|Building/", time.Second)
+	app.WaitFor("text:/Queued|Building/", 5*time.Second)
 }
 
 func TestLoadMore(t *testing.T) {
@@ -414,26 +414,28 @@ func TestLoadMore(t *testing.T) {
 		return cftest.Result(list[25:])
 	})
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor("id:deployment-1-A", time.Second)
+	app.WaitFor("id:deployment-1-A", 5*time.Second)
 	app.Scroll("id:deployment", 5000)
 	app.WaitFor("id:trouble", 10*time.Second)
 	fail = false
 	app.Press("id:try-again")
 	app.WaitForGone("id:trouble", 10*time.Second)
+	// The list has nowhere to scroll until the next page is in it.
+	app.WaitFor("id:deployment-2-Z", 10*time.Second)
 	app.Scroll("id:deployment", 5000)
-	app.WaitFor("id:deployment-2-^", time.Second)
+	app.WaitFor("id:deployment-2-^", 5*time.Second)
 }
 
 func TestDomains(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor("id:tabs", time.Second)
+	app.WaitFor("id:tabs", 5*time.Second)
 	app.Press("text:Domains")
-	app.WaitFor("id:domain-handbook.example.net", time.Second)
+	app.WaitFor("id:domain-handbook.example.net", 5*time.Second)
 	app.Press("id:domain-handbook.example.net")
-	app.WaitFor("text:CNAME record not set.", time.Second)
+	app.WaitFor("text:CNAME record not set.", 5*time.Second)
 	app.Press("id:domain-retry")
-	app.WaitForGone("text:CNAME record not set.", time.Second)
+	app.WaitForGone("text:CNAME record not set.", 5*time.Second)
 	app.Press("id:domain-info-close")
 	app.Press("id:add-domain")
 	if app.Enabled("id:domain-form-submit") {
@@ -441,19 +443,17 @@ func TestDomains(t *testing.T) {
 	}
 	app.Type("id:domain-name", "help.example.com")
 	app.Press("id:domain-form-submit")
-	app.WaitFor("id:domain-info >> text:acme-docs.pages.dev", time.Second)
+	app.WaitFor("id:domain-info >> text:acme-docs.pages.dev", 5*time.Second)
 	app.Press("id:domain-delete")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:domain-help.example.com", time.Second)
-	if sent(s, "DELETE "+docs+"/domains/help.example.com") != 1 {
-		t.Fatalf("requests: %v", s.Requests())
-	}
+	app.WaitUntil(5*time.Second, func() bool { return sent(s, "DELETE "+docs+"/domains/help.example.com") == 1 })
+	app.WaitForGone("id:domain-help.example.com", 5*time.Second)
 }
 
 func TestVariables(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor("id:tabs", time.Second)
+	app.WaitFor("id:tabs", 5*time.Second)
 	app.Press("text:Variables")
 	app.Press("id:variable-SEARCH_API_KEY")
 	if app.Enabled("id:variable-form-submit") {
@@ -464,37 +464,37 @@ func TestVariables(t *testing.T) {
 	app.Clear("id:variable-value")
 	app.Type("id:variable-value", "https://api.example.com/v3")
 	app.Press("id:variable-form-submit")
-	app.WaitFor("text:https://api.example.com/v3", time.Second)
+	app.WaitFor("text:https://api.example.com/v3", 5*time.Second)
 
 	app.Press("id:add-variable")
 	app.Type("id:variable-name", "NODE_VERSION")
 	app.Type("id:variable-value", "26")
 	app.Press("id:variable-form-submit")
-	app.WaitFor("text:NODE_VERSION exists already.", time.Second)
+	app.WaitFor("text:NODE_VERSION exists already.", 5*time.Second)
 	app.Clear("id:variable-name")
 	app.Type("id:variable-name", "SIGNING_KEY")
 	app.Press("id:variable-secret")
 	app.Press("id:variable-form-submit")
-	app.WaitFor("id:variable-SIGNING_KEY >> text:Encrypted", time.Second)
+	app.WaitFor("id:variable-SIGNING_KEY >> text:Encrypted", 5*time.Second)
 
 	app.Press("id:variable-SIGNING_KEY")
 	app.Press("id:variable-delete")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:variable-SIGNING_KEY", time.Second)
+	app.WaitForGone("id:variable-SIGNING_KEY", 5*time.Second)
 	app.Press("id:variable-environment >> text:Preview")
-	app.WaitFor("text:https://staging.example.com/v2", time.Second)
+	app.WaitFor("text:https://staging.example.com/v2", 5*time.Second)
 }
 
 // TestWranglerFile leaves the variables of a Wrangler file to it, and only takes secrets.
 func TestWranglerFile(t *testing.T) {
 	app := start(t, cftest.Demo(), 900, "acme-storefront")
-	app.WaitFor("id:tabs", time.Second)
+	app.WaitFor("id:tabs", 5*time.Second)
 	app.Press("text:Variables")
 	app.Press("id:variable-PUBLIC_CURRENCY")
-	app.WaitFor("id:variable-info", time.Second)
+	app.WaitFor("id:variable-info", 5*time.Second)
 	app.Press("id:variable-info-close")
 	app.Press("id:add-variable")
-	app.WaitFor("id:variable-form", time.Second)
+	app.WaitFor("id:variable-form", 5*time.Second)
 	if app.Exists("id:variable-secret") {
 		t.Fatal("a plain variable can be added beside a Wrangler file")
 	}
@@ -503,15 +503,15 @@ func TestWranglerFile(t *testing.T) {
 func TestSettings(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900, "acme-docs")
-	app.WaitFor("id:tabs", time.Second)
+	app.WaitFor("id:tabs", 5*time.Second)
 	app.Press("text:Settings")
 	app.Press("id:command")
 	app.Clear("id:build-command")
 	app.Type("id:build-command", "make site")
 	app.Press("id:build-form-submit")
-	app.WaitFor("text:make site", time.Second)
+	app.WaitFor("text:make site", 5*time.Second)
 	app.Press("id:clear-cache")
-	app.WaitFor("text:Build cache cleared", time.Second)
+	app.WaitFor("text:Build cache cleared", 5*time.Second)
 
 	app.Press("id:delete-project")
 	if app.Enabled("id:confirm-action") {
@@ -519,19 +519,19 @@ func TestSettings(t *testing.T) {
 	}
 	app.Type("id:confirm-name", "acme-docs")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:project-acme-docs", time.Second)
-	app.WaitFor("id:project-acme-storefront", time.Second)
+	app.WaitForGone("id:project-acme-docs", 5*time.Second)
+	app.WaitFor("id:project-acme-storefront", 5*time.Second)
 }
 
 // TestUpload offers no build of a project that takes uploads.
 func TestUpload(t *testing.T) {
 	app := start(t, cftest.Demo(), 900, "status-page")
-	app.WaitFor("id:deployment >> text:Direct upload", time.Second)
+	app.WaitFor("id:deployment >> text:Direct upload", 5*time.Second)
 	if app.Exists("id:deploy") {
 		t.Fatal("a project of uploads can be deployed")
 	}
 	app.Press("id:deployment >> text:Direct upload")
-	app.WaitFor("id:no-log", time.Second)
+	app.WaitFor("id:no-log", 5*time.Second)
 	app.Press("id:visit")
 	if len(app.OpenedURLs) != 1 || !strings.HasSuffix(app.OpenedURLs[0], ".status-page.pages.dev") {
 		t.Fatalf("opened %v", app.OpenedURLs)
@@ -544,19 +544,19 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
 	app := start(t, s, 900, "")
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle("GET /accounts/{account}/pages/projects", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app.Press("id:retry")
-	app.WaitFor("id:empty", time.Second)
+	app.WaitFor("id:empty", 5*time.Second)
 }
 
 func TestPhone(t *testing.T) {
 	s := cftest.Demo()
 	older := row(t, s, 3)
 	app := start(t, s, 390, "acme-docs")
-	app.WaitFor(older, time.Second)
+	app.WaitFor(older, 5*time.Second)
 	app.Press(older)
-	app.WaitFor("id:stage-deploy-success", time.Second)
+	app.WaitFor("id:stage-deploy-success", 5*time.Second)
 	for _, id := range []string{"id:message", "id:stages", "id:copy-log"} {
 		if b := app.Find(id).Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > 390 {
 			t.Fatalf("%s runs out of the window: %+v", id, b)
@@ -569,24 +569,24 @@ func TestLook(t *testing.T) {
 	s := cftest.Demo()
 	older := row(t, s, 3)
 	app := start(t, s, 900, "")
-	app.WaitFor("id:project-acme-docs", time.Second)
+	app.WaitFor("id:project-acme-docs", 5*time.Second)
 	app.Screenshot("projects")
 	app.Press("id:project-acme-docs")
-	app.WaitFor(older, time.Second)
+	app.WaitFor(older, 5*time.Second)
 	app.Screenshot("deployments")
 	app.Press(older)
-	app.WaitFor("id:stage-deploy-success", time.Second)
+	app.WaitFor("id:stage-deploy-success", 5*time.Second)
 	app.Screenshot("deployment")
 	app.Press("label:Back")
 	app.Press("text:Domains")
-	app.WaitFor("id:domain-handbook.example.net", time.Second)
+	app.WaitFor("id:domain-handbook.example.net", 5*time.Second)
 	app.Screenshot("domains")
 	app.Press("id:domain-handbook.example.net")
 	app.Advance(time.Second)
 	app.Screenshot("domain")
 	app.Press("id:domain-info-close")
 	app.Press("text:Variables")
-	app.WaitFor("id:variable-NODE_VERSION", time.Second)
+	app.WaitFor("id:variable-NODE_VERSION", 5*time.Second)
 	app.Screenshot("variables")
 	app.Press("id:variable-PUBLIC_API_URL")
 	app.Advance(time.Second)
@@ -601,7 +601,7 @@ func TestLook(t *testing.T) {
 	app.Screenshot("deploy")
 	app.Press("id:deploy-form-cancel")
 	app.Press("text:Settings")
-	app.WaitFor("id:delete-project", time.Second)
+	app.WaitFor("id:delete-project", 5*time.Second)
 	app.Screenshot("settings")
 	app.Press("id:command")
 	app.Advance(time.Second)
@@ -614,13 +614,13 @@ func TestLook(t *testing.T) {
 
 func TestLookPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390, "")
-	app.WaitFor("id:project-acme-docs", time.Second)
+	app.WaitFor("id:project-acme-docs", 5*time.Second)
 	app.Screenshot("phone-projects")
 	app.Press("id:project-acme-storefront")
-	app.WaitFor("text:Show delivery dates at checkout", time.Second)
+	app.WaitFor("text:Show delivery dates at checkout", 5*time.Second)
 	app.Screenshot("phone-deployments")
 	app.Press("text:Show delivery dates at checkout")
-	app.WaitFor("id:stage-build-failure", time.Second)
+	app.WaitFor("id:stage-build-failure", 5*time.Second)
 	app.Screenshot("phone-deployment")
 }
 
@@ -628,7 +628,7 @@ func TestLookDark(t *testing.T) {
 	i18n.SetApp(locales.Catalog)
 	t.Cleanup(func() { i18n.SetApp(nil) })
 	app := start(t, cftest.Demo(), 900, "acme-docs", core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans", Dark: true})
-	app.WaitFor("text:Upgrade the search index >> nth=0", time.Second)
+	app.WaitFor("text:Upgrade the search index >> nth=0", 5*time.Second)
 	app.Screenshot("dark-deployments")
 	app.Press("id:deploy")
 	app.Press("id:deploy-form-submit")

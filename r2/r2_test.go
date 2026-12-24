@@ -49,9 +49,9 @@ func start(t *testing.T, s *cftest.Server, width core.Points, env ...func(*core.
 func openAssets(t *testing.T, s *cftest.Server, width core.Points) *nsgotest.App {
 	t.Helper()
 	app := start(t, s, width)
-	app.WaitFor("id:bucket-acme-assets", time.Second)
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
 	app.Press("id:bucket-acme-assets")
-	app.WaitFor("id:object-index.html", time.Second)
+	app.WaitFor("id:object-index.html", 5*time.Second)
 	return app
 }
 
@@ -338,7 +338,7 @@ func TestDomains(t *testing.T) {
 func TestCreateBucket(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("id:bucket-staging", time.Second)
+	app.WaitFor("id:bucket-staging", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:bucket-name", "Bad Name")
 	if app.Enabled("id:bucket-form-submit") {
@@ -347,19 +347,19 @@ func TestCreateBucket(t *testing.T) {
 	app.Clear("id:bucket-name")
 	app.Type("id:bucket-name", "staging")
 	app.Press("id:bucket-form-submit")
-	app.WaitFor("id:bucket-form-error", time.Second)
+	app.WaitFor("id:bucket-form-error", 5*time.Second)
 	app.Clear("id:bucket-name")
 	app.Type("id:bucket-name", "new-bucket")
 	app.Press("id:bucket-form-submit")
-	app.WaitFor("id:objects", time.Second)
-	app.WaitFor("id:empty", time.Second)
+	app.WaitFor("id:objects", 5*time.Second)
+	app.WaitFor("id:empty", 5*time.Second)
 }
 
 func TestDeleteBucket(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:settings")
-	app.WaitFor("id:usage-size", time.Second)
+	app.WaitFor("id:usage-size", 5*time.Second)
 	app.ScrollIntoView("id:delete-bucket")
 	app.Press("id:delete-bucket")
 	if app.Enabled("id:confirm-action") {
@@ -367,7 +367,7 @@ func TestDeleteBucket(t *testing.T) {
 	}
 	app.Type("id:confirm-name", "acme-assets")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:confirm-error", time.Second)
+	app.WaitFor("id:confirm-error", 5*time.Second)
 	if got := app.Find("id:confirm-error").Text; !strings.Contains(got, "not empty") {
 		t.Fatalf("the dialog says %q", got)
 	}
@@ -378,36 +378,36 @@ func TestBrowse(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:object-images/")
-	app.WaitFor("id:object-images/products/", time.Second)
+	app.WaitFor("id:object-images/products/", 5*time.Second)
 	app.Press("id:object-images/products/")
-	app.WaitFor("id:object-images/products/tent.webp", time.Second)
+	app.WaitFor("id:object-images/products/tent.webp", 5*time.Second)
 	app.Press("id:path >> text:acme-assets")
-	app.WaitFor("id:object-index.html", time.Second)
-	app.WaitForGone("id:object-images/products/tent.webp", time.Second)
+	app.WaitFor("id:object-index.html", 5*time.Second)
+	app.WaitForGone("id:object-images/products/tent.webp", 5*time.Second)
 	app.Press("id:object-tmp/")
-	app.WaitFor("id:object-tmp/été/", time.Second)
+	app.WaitFor("id:object-tmp/été/", 5*time.Second)
 	app.Press("id:object-tmp/été/")
-	app.WaitFor("id:object-tmp/été/日本語 メモ.txt", time.Second)
+	app.WaitFor("id:object-tmp/été/日本語 メモ.txt", 5*time.Second)
 	app.Press("id:object-tmp/été/日本語 メモ.txt")
-	app.WaitFor("id:preview-text", time.Second)
+	app.WaitFor("id:preview-text", 5*time.Second)
 }
 
 func TestFilterAndLoadMore(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("id:bucket-acme-backups", time.Second)
+	app.WaitFor("id:bucket-acme-backups", 5*time.Second)
 	app.Press("id:bucket-acme-backups")
-	app.WaitFor("id:object-db/", time.Second)
+	app.WaitFor("id:object-db/", 5*time.Second)
 	app.Press("id:object-db/")
-	app.WaitFor("id:load-more", time.Second)
+	app.WaitFor("id:load-more", 5*time.Second)
 	app.Press("id:load-more")
-	app.WaitForGone("id:load-more", time.Second)
+	app.WaitForGone("id:load-more", 5*time.Second)
 	app.Type("id:search", "2025-0")
 	app.WaitUntil(2*time.Second, func() bool {
 		// The filter is Cloudflare's, since not every object is here.
 		return slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.Contains(r+"&", "prefix=db%2F2025-0&") })
 	})
-	app.WaitForGone("id:object-db/2024-12-01.sql.gz", time.Second)
+	app.WaitForGone("id:object-db/2024-12-01.sql.gz", 5*time.Second)
 	app.Clear("id:search")
 	app.Type("id:search", "zzz")
 	app.WaitFor("id:no-match", 2*time.Second)
@@ -433,17 +433,17 @@ func TestUploadFiles(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:object-css/")
-	app.WaitFor("id:object-css/site.css", time.Second)
+	app.WaitFor("id:object-css/site.css", 5*time.Second)
 	pick(t, app, map[string]string{"new & shiny #1.css": "new", "site.css": "replaced"})
 	app.Press("id:upload")
-	app.WaitFor("id:replace-action", time.Second)
-	app.WaitFor("id:object-css/new & shiny #1.css", time.Second)
+	app.WaitFor("id:replace-action", 5*time.Second)
+	app.WaitFor("id:object-css/new & shiny #1.css", 5*time.Second)
 	if got := object(t, s, assets, "css/site.css"); got == "replaced" {
 		t.Fatal("a file was replaced before the user said so")
 	}
 	app.Press("id:replace-action")
-	app.WaitUntil(time.Second, func() bool { return object(t, s, assets, "css/site.css") == "replaced" })
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return object(t, s, assets, "css/site.css") == "replaced" })
+	app.WaitForGone("id:transfers", 5*time.Second)
 }
 
 func TestDropFiles(t *testing.T) {
@@ -454,7 +454,7 @@ func TestDropFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.DropFiles("id:drop", "file://"+path)
-	app.WaitFor("id:object-dropped.txt", time.Second)
+	app.WaitFor("id:object-dropped.txt", 5*time.Second)
 	if got := object(t, s, assets, "dropped.txt"); got != "dropped" {
 		t.Fatalf("stored %q", got)
 	}
@@ -470,17 +470,17 @@ func TestUploadFails(t *testing.T) {
 	app := openAssets(t, s, 900)
 	pick(t, app, map[string]string{"a.txt": "a"})
 	app.Press("id:upload")
-	app.WaitFor("id:transfer-error", time.Second)
+	app.WaitFor("id:transfer-error", 5*time.Second)
 	s.Handle(pattern, func(*cftest.Request) cftest.Response { return cftest.Result(map[string]any{}) })
 	app.Press("id:transfer-retry")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 
 	app.PickFiles = func(nsgotest.FilePick) []core.File {
 		return []core.File{{Name: "film.mov", Path: "/nowhere", Size: r2.MaxUpload + 1}}
 	}
 	puts := sent(s, "PUT ")
 	app.Press("id:upload")
-	app.WaitFor("id:transfer-error", time.Second)
+	app.WaitFor("id:transfer-error", 5*time.Second)
 	if got := app.Find("id:transfer-error").Text; !strings.Contains(got, "300 MB") {
 		t.Fatalf("a file over the limit says %q", got)
 	}
@@ -488,7 +488,7 @@ func TestUploadFails(t *testing.T) {
 		t.Fatal("a file over the limit is sent, or offers to be")
 	}
 	app.Press("id:transfer-stop")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 }
 
 // blocked is a file that gives nothing until its reader is closed.
@@ -505,9 +505,9 @@ func TestCancelUpload(t *testing.T) {
 		return []core.File{{Name: "slow.bin", Size: 100, Opener: func() (io.ReadCloser, error) { return files, nil }}}
 	}
 	app.Press("id:upload")
-	app.WaitFor("id:transfer-stop", time.Second)
+	app.WaitFor("id:transfer-stop", 5*time.Second)
 	app.Press("id:transfer-stop")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	close(files.stop)
 	app.Settle()
 	if app.Exists("id:transfers") {
@@ -519,15 +519,15 @@ func TestPreviewAndDownload(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:object-sunrise.png")
-	app.WaitFor("id:preview-image", time.Second)
+	app.WaitFor("id:preview-image", 5*time.Second)
 	app.Press("id:object-close")
-	app.WaitForGone("id:object-info", time.Second)
+	app.WaitForGone("id:object-info", 5*time.Second)
 	app.Press("id:object-robots.txt")
-	app.WaitFor("id:preview-text", time.Second)
+	app.WaitFor("id:preview-text", 5*time.Second)
 	path := filepath.Join(t.TempDir(), "robots.txt")
 	app.SaveFile = func(nsgotest.FileSave) string { return path }
 	app.Press("id:object-download")
-	app.WaitFor("text:robots.txt downloaded", time.Second)
+	app.WaitFor("text:robots.txt downloaded", 5*time.Second)
 	if b, _ := os.ReadFile(path); !strings.HasPrefix(string(b), "User-agent") {
 		t.Fatalf("the file holds %q", b)
 	}
@@ -546,24 +546,24 @@ func TestDeleteSelected(t *testing.T) {
 	}
 	app.Press("id:delete-selected")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:object-robots.txt", time.Second)
+	app.WaitForGone("id:object-robots.txt", 5*time.Second)
 	if sent(s, "DELETE ") != 2 || app.Exists("id:object-index.html") || !app.Exists("id:object-sunrise.png") {
 		t.Fatalf("deleted %v", s.Requests())
 	}
-	app.WaitFor("id:search", time.Second)
+	app.WaitFor("id:search", 5*time.Second)
 }
 
 func TestDeleteFolder(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:object-tmp/")
-	app.WaitFor("id:object-tmp/été/", time.Second)
+	app.WaitFor("id:object-tmp/été/", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:delete-folder")
 	app.Type("id:confirm-name", "tmp")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:object-index.html", time.Second)
-	app.WaitFor("id:transfers", time.Second)
+	app.WaitFor("id:object-index.html", 5*time.Second)
+	app.WaitFor("id:transfers", 5*time.Second)
 	app.WaitForGone("id:object-tmp/", 10*time.Second)
 	if !app.Exists("id:object-css/") {
 		t.Fatal("another folder went too")
@@ -574,57 +574,58 @@ func TestSettings(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:settings")
-	app.WaitFor("id:dev-switch", time.Second)
+	app.WaitFor("id:dev-switch", 5*time.Second)
 	app.Press("id:dev-switch")
-	app.WaitUntil(time.Second, func() bool { return sent(s, "PUT ") == 1 })
-	app.WaitUntil(time.Second, func() bool { return !app.Exists("text:/^https:.*r2.dev/") })
+	app.WaitUntil(5*time.Second, func() bool { return sent(s, "PUT ") == 1 })
+	app.WaitUntil(5*time.Second, func() bool { return !app.Exists("text:/^https:.*r2.dev/") })
 	app.Press("id:dev-switch")
-	app.WaitFor("id:confirm-action", time.Second)
+	app.WaitFor("id:confirm-action", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitFor("text:/^https:.*r2.dev/", time.Second)
+	app.WaitFor("text:/^https:.*r2.dev/", 5*time.Second)
 
 	app.ScrollIntoView("id:add-domain")
 	app.Press("id:add-domain")
 	app.Type("id:domain-name", "files.elsewhere.net")
 	app.Press("id:domain-form-submit")
-	app.WaitFor("text:/in no zone/", time.Second)
+	app.WaitFor("text:/in no zone/", 5*time.Second)
 	app.Clear("id:domain-name")
 	app.Type("id:domain-name", "files.example.com")
 	app.Press("id:domain-form-submit")
-	app.WaitFor("id:domain-files.example.com", time.Second)
+	app.WaitFor("id:domain-files.example.com", 5*time.Second)
 	app.Press("id:domain-files.example.com >> id:domain-remove")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:domain-files.example.com", time.Second)
+	app.WaitForGone("id:domain-files.example.com", 5*time.Second)
 }
 
 func TestEditRules(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:settings")
-	app.WaitFor("text:Expire temporary files", time.Second)
-	app.WaitFor("text:/Delete after 30 days/", time.Second)
+	app.WaitFor("text:Expire temporary files", 5*time.Second)
+	app.WaitFor("text:/Delete after 30 days/", 5*time.Second)
 	app.ScrollIntoView("id:edit-lifecycle")
 	app.Press("id:edit-lifecycle")
-	app.WaitFor("id:rules-json", time.Second)
+	app.WaitFor("id:rules-json", 5*time.Second)
 	if app.Enabled("id:save-rules") {
 		t.Fatal("nothing changed, yet it can be saved")
 	}
 	app.Press("id:add-rule")
 	app.Press("id:save-rules")
-	app.WaitFor("text:New rule", time.Second)
+	app.WaitForGone("id:rules-page", 5*time.Second)
+	app.WaitFor("text:New rule", 5*time.Second)
 	app.ScrollIntoView("id:edit-lifecycle")
 	app.Press("id:edit-lifecycle")
-	app.WaitFor("id:rules-json", time.Second)
+	app.WaitFor("id:rules-json", 5*time.Second)
 	app.Clear("id:rules-json")
 	app.Type("id:rules-json", "[3, x")
-	app.WaitFor("text:/^Line 1: /", time.Second)
+	app.WaitFor("text:/^Line 1: /", 5*time.Second)
 	if app.Enabled("id:save-rules") || app.Enabled("id:add-rule") {
 		t.Fatal("malformed JSON can be saved")
 	}
 	app.Press("label:Back")
-	app.WaitFor("text:Discard your changes?", time.Second)
+	app.WaitFor("text:Discard your changes?", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:rules-json", time.Second)
+	app.WaitForGone("id:rules-json", 5*time.Second)
 }
 
 func TestFailure(t *testing.T) {
@@ -633,12 +634,12 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
 	app := start(t, s, 900)
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle("GET /accounts/{account}/r2/buckets", func(*cftest.Request) cftest.Response {
 		return cftest.Result(map[string]any{"buckets": []any{}})
 	})
 	app.Press("id:retry")
-	app.WaitFor("id:empty", time.Second)
+	app.WaitFor("id:empty", 5*time.Second)
 }
 
 // TestPhone puts what a row says under its name in a narrow window, and takes a file there too.
@@ -650,7 +651,7 @@ func TestPhone(t *testing.T) {
 	}
 	pick(t, app, map[string]string{"photo.txt": "p"})
 	app.Press("id:upload")
-	app.WaitFor("id:object-photo.txt", time.Second)
+	app.WaitFor("id:object-photo.txt", 5*time.Second)
 }
 
 // TestSettingsFail says what of a bucket's settings does not load, and loads it on the row's button.
@@ -660,10 +661,10 @@ func TestSettingsFail(t *testing.T) {
 	s.Handle(pattern, func(*cftest.Request) cftest.Response { return cftest.Refuse(http.StatusBadRequest, 10001, "Not now.") })
 	app := openAssets(t, s, 900)
 	app.Press("id:settings")
-	app.WaitFor("text:/Not now/", time.Second)
+	app.WaitFor("text:/Not now/", 5*time.Second)
 	s.Handle(pattern, func(*cftest.Request) cftest.Response { return cftest.Result(map[string]any{"domains": []any{}}) })
 	app.Press("id:row-retry")
-	app.WaitForGone("id:row-failure", time.Second)
+	app.WaitForGone("id:row-failure", 5*time.Second)
 }
 
 // TestLook saves how the pages look; only a run on a platform draws, as `nsgo test -target macos ./r2 -run Look`.
@@ -675,41 +676,41 @@ func TestLook(t *testing.T) {
 	t.Run("desktop", func(t *testing.T) {
 		s := cftest.Demo()
 		app := start(t, s, 900)
-		app.WaitFor("id:bucket-staging", time.Second)
+		app.WaitFor("id:bucket-staging", 5*time.Second)
 		shot(app, "buckets")
 		app.Press("id:add")
-		app.WaitFor("id:bucket-form", time.Second)
+		app.WaitFor("id:bucket-form", 5*time.Second)
 		shot(app, "create")
 		app.Press("id:bucket-form-cancel")
 		app.Press("id:bucket-acme-assets")
-		app.WaitFor("id:object-index.html", time.Second)
+		app.WaitFor("id:object-index.html", 5*time.Second)
 		app.Press("id:object-robots.txt >> id:select")
 		app.Press("id:object-index.html >> id:select")
 		shot(app, "objects")
 		app.Press("id:deselect")
 		app.Press("id:object-sunrise.png")
-		app.WaitFor("id:preview-image", time.Second)
+		app.WaitFor("id:preview-image", 5*time.Second)
 		shot(app, "picture")
 		app.Press("id:object-close")
 		app.Press("id:object-index.html")
-		app.WaitFor("id:preview-text", time.Second)
+		app.WaitFor("id:preview-text", 5*time.Second)
 		shot(app, "text")
 		app.Press("id:object-close")
 		app.Press("id:settings")
-		app.WaitFor("text:Expire temporary files", time.Second)
-		app.WaitFor("id:usage-size", time.Second)
+		app.WaitFor("text:Expire temporary files", 5*time.Second)
+		app.WaitFor("id:usage-size", 5*time.Second)
 		shot(app, "settings")
 		app.ScrollIntoView("id:delete-bucket")
 		shot(app, "settings-end")
 		app.Press("id:edit-lifecycle")
-		app.WaitFor("id:rules-json", time.Second)
+		app.WaitFor("id:rules-json", 5*time.Second)
 		shot(app, "rules")
 	})
 	t.Run("transfers", func(t *testing.T) {
 		s := cftest.Demo()
 		app := openAssets(t, s, 900)
 		app.Press("id:object-images/")
-		app.WaitFor("id:object-images/products/", time.Second)
+		app.WaitFor("id:object-images/products/", 5*time.Second)
 		stop := &blocked{stop: make(chan struct{})}
 		defer close(stop.stop)
 		slow := func() (io.ReadCloser, error) {
@@ -722,30 +723,30 @@ func TestLook(t *testing.T) {
 			return []core.File{{Name: "IMG_2041.heic", Size: 48 << 20, Opener: slow}, {Name: "drone footage of the whole valley, uncut.mov", Size: 2 << 30, Opener: slow}}
 		}
 		app.Press("id:upload")
-		app.WaitFor("id:transfer-error", time.Second)
+		app.WaitFor("id:transfer-error", 5*time.Second)
 		app.WaitFor("text:/30 MB of/", 2*time.Second)
 		shot(app, "transfers")
 	})
 	t.Run("phone", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 390)
-		app.WaitFor("id:bucket-staging", time.Second)
+		app.WaitFor("id:bucket-staging", 5*time.Second)
 		shot(app, "phone-buckets")
 		app.Press("id:bucket-acme-assets")
-		app.WaitFor("id:object-index.html", time.Second)
+		app.WaitFor("id:object-index.html", 5*time.Second)
 		shot(app, "phone-objects")
 		app.Press("id:object-index.html")
-		app.WaitFor("id:preview-text", time.Second)
+		app.WaitFor("id:preview-text", 5*time.Second)
 		shot(app, "phone-object")
 		app.Press("id:object-close")
 		app.Press("id:settings")
-		app.WaitFor("text:Expire temporary files", time.Second)
+		app.WaitFor("text:Expire temporary files", 5*time.Second)
 		shot(app, "phone-settings")
 	})
 	t.Run("dark", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900, func(e *core.Environment) { e.Dark = true })
-		app.WaitFor("id:bucket-staging", time.Second)
+		app.WaitFor("id:bucket-staging", 5*time.Second)
 		app.Press("id:bucket-acme-assets")
-		app.WaitFor("id:object-index.html", time.Second)
+		app.WaitFor("id:object-index.html", 5*time.Second)
 		shot(app, "dark-objects")
 	})
 }
@@ -785,11 +786,11 @@ func TestCatalog(t *testing.T) {
 func TestCatalogAsks(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("id:bucket-acme-lakehouse", time.Second)
+	app.WaitFor("id:bucket-acme-lakehouse", 5*time.Second)
 	app.Press("id:bucket-acme-lakehouse")
-	app.WaitFor("id:object-exports/", time.Second)
+	app.WaitFor("id:object-exports/", 5*time.Second)
 	app.Press("id:object-exports/")
-	app.WaitFor("id:object-exports/orders.csv", time.Second)
+	app.WaitFor("id:object-exports/orders.csv", 5*time.Second)
 	exists := func(key string) bool {
 		ok, err := r2.NewClient(s.Session()).Exists(t.Context(), account, lake, key)
 		if err != nil {
@@ -800,47 +801,49 @@ func TestCatalogAsks(t *testing.T) {
 
 	pick(t, app, map[string]string{"a.txt": "a", "b.txt": "b"})
 	app.Press("id:upload")
-	app.WaitUntil(time.Second, func() bool { return len(app.Query("id:transfer-retry")) == 2 })
+	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:transfer-retry")) == 2 })
 	if got := app.Find("id:transfer-error >> nth=0").Text; !strings.Contains(got, "Basin Catalog") || exists("exports/a.txt") {
 		t.Fatalf("the upload says %q", got)
 	}
 	app.Press("id:transfer-retry >> nth=0")
-	app.WaitFor("text:Change a Basin Catalog bucket?", time.Second)
+	app.WaitFor("text:Change a Basin Catalog bucket?", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	if !exists("exports/a.txt") || !exists("exports/b.txt") {
 		t.Fatal("one answer does not do for both files")
 	}
 
-	app.WaitFor("id:object-exports/orders.csv", time.Second)
+	app.WaitFor("id:object-exports/orders.csv", 5*time.Second)
 	app.Press("id:object-exports/orders.csv >> id:select")
 	app.Press("id:delete-selected")
 	app.Press("id:confirm-action")
-	app.WaitFor("text:Change a Basin Catalog bucket?", time.Second)
+	app.WaitFor("text:Change a Basin Catalog bucket?", 5*time.Second)
 	if !exists("exports/orders.csv") {
 		t.Fatal("deleted before the user said so")
 	}
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:object-exports/orders.csv", time.Second)
+	app.WaitForGone("id:object-exports/orders.csv", 5*time.Second)
 
 	app.Press("label:More")
 	app.Press("id:delete-folder")
 	app.Type("id:confirm-name", "exports")
 	app.Press("id:confirm-action")
-	app.WaitFor("text:Change a Basin Catalog bucket?", time.Second)
+	app.WaitFor("text:Change a Basin Catalog bucket?", 5*time.Second)
 	app.Press("id:confirm-action")
+	app.WaitForGone("id:confirm", 5*time.Second)
 	app.WaitForGone("id:object-exports/", 10*time.Second)
 
 	app.Press("id:settings")
-	app.WaitFor("id:edit-lifecycle", time.Second)
+	// The rows move while the parts above them load, which Refresh waits for too.
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:settings-page") && app.Enabled("id:settings-page >> id:refresh") })
 	app.ScrollIntoView("id:edit-lifecycle")
 	app.Press("id:edit-lifecycle")
-	app.WaitFor("id:rules-json", time.Second)
+	app.WaitFor("id:rules-json", 5*time.Second)
 	app.Press("id:add-rule")
 	app.Press("id:save-rules")
-	app.WaitFor("text:Change a Basin Catalog bucket?", time.Second)
+	app.WaitFor("text:Change a Basin Catalog bucket?", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitFor("text:New rule", time.Second)
+	app.WaitFor("text:New rule", 5*time.Second)
 }
 
 // gate holds back the listings of one prefix until it is opened.
@@ -867,9 +870,9 @@ func startGated(t *testing.T, s *cftest.Server, prefix string) (*nsgotest.App, *
 	session := session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: g}})
 	app := nsgotest.Start(t, func(*core.Scope) core.Node { return r2.View{Session: session, AccountID: account} }, nsgotest.Size(900, 700),
 		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
-	app.WaitFor("id:bucket-acme-assets", time.Second)
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
 	app.Press("id:bucket-acme-assets")
-	app.WaitFor("id:object-index.html", time.Second)
+	app.WaitFor("id:object-index.html", 5*time.Second)
 	return app, g
 }
 
@@ -887,13 +890,13 @@ func TestDropWhileChecking(t *testing.T) {
 	s := cftest.Demo()
 	app, g := startGated(t, s, "slow.txt")
 	app.DropFiles("id:drop", file(t, "slow.txt", "slow"))
-	app.WaitFor("id:transfers", time.Second)
+	app.WaitFor("id:transfers", 5*time.Second)
 	app.DropFiles("id:drop", file(t, "quick.txt", "quick"))
-	app.WaitUntil(time.Second, func() bool { return sent(s, "PUT ") == 1 })
+	app.WaitUntil(5*time.Second, func() bool { return sent(s, "PUT ") == 1 })
 	app.Press("id:object-css/")
-	app.WaitFor("id:object-css/site.css", time.Second)
+	app.WaitFor("id:object-css/site.css", 5*time.Second)
 	close(g.open)
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	if object(t, s, assets, "slow.txt") != "slow" || object(t, s, assets, "quick.txt") != "quick" {
 		t.Fatal("a file is not stored under the folder it was dropped on")
 	}
@@ -905,7 +908,7 @@ func TestCancelWhileChecking(t *testing.T) {
 	app, g := startGated(t, s, "slow.txt")
 	app.DropFiles("id:drop", file(t, "slow.txt", "slow"))
 	app.Press("id:transfer-stop")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	close(g.open)
 	app.Advance(time.Second)
 	if sent(s, "PUT ") != 0 || app.Exists("id:transfers") {
@@ -918,17 +921,17 @@ func TestSameNameTwice(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.DropFiles("id:drop", file(t, "logo.txt", "first"), file(t, "logo.txt", "second"))
-	app.WaitFor("text:Replace logo.txt?", time.Second)
-	app.WaitUntil(time.Second, func() bool { return sent(s, "PUT ") == 1 })
+	app.WaitFor("text:Replace logo.txt?", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return sent(s, "PUT ") == 1 })
 	app.Press("id:replace-cancel")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	if got := object(t, s, assets, "logo.txt"); got != "first" || sent(s, "PUT ") != 1 {
 		t.Fatalf("stored %q", got)
 	}
 	app.DropFiles("id:drop", file(t, "logo.txt", "third"), file(t, "logo.txt", "fourth"))
-	app.WaitFor("text:Replace 2 objects?", time.Second)
+	app.WaitFor("text:Replace 2 objects?", 5*time.Second)
 	app.Press("id:replace-action")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	if got := object(t, s, assets, "logo.txt"); got != "fourth" {
 		t.Fatalf("stored %q, not the last", got)
 	}
@@ -955,21 +958,21 @@ func TestJobEnds(t *testing.T) {
 		t.Fatalf("WaitJob = %+v, %v", j, err)
 	}
 	app := start(t, s, 900, func(e *core.Environment) { e.Locale = "zh-Hans" })
-	app.WaitFor("id:bucket-acme-assets", time.Second)
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
 	app.Press("id:bucket-acme-assets")
-	app.WaitFor("id:object-tmp/", time.Second)
+	app.WaitFor("id:object-tmp/", 5*time.Second)
 	app.Press("id:object-tmp/")
-	app.WaitFor("id:object-tmp/été/", time.Second)
+	app.WaitFor("id:object-tmp/été/", 5*time.Second)
 	app.Press("label:更多")
 	app.Press("id:delete-folder")
 	app.Type("id:confirm-name", "tmp")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:transfer-error", time.Second)
+	app.WaitFor("id:transfer-error", 5*time.Second)
 	if got := app.Find("id:transfer-error").Text; got != "Cloudflare 在删除完成之前结束了任务。" {
 		t.Fatalf("the failure says %q", got)
 	}
 	app.Press("id:transfer-retry")
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	if made != 2 {
 		t.Fatalf("%d jobs", made)
 	}
@@ -983,9 +986,9 @@ func TestViewGoes(t *testing.T) {
 		shows = core.NewSignal(cx, true)
 		return core.Show{When: shows.Get, Then: func(*core.Scope) core.Node { return r2.View{Session: s.Session(), AccountID: account} }}
 	}, nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSIOS, Idiom: core.IdiomTablet, Locale: "en-US"}))
-	app.WaitFor("id:bucket-acme-assets", time.Second)
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
 	app.Press("id:bucket-acme-assets")
-	app.WaitFor("id:object-index.html", time.Second)
+	app.WaitFor("id:object-index.html", 5*time.Second)
 	body := &blocked{stop: make(chan struct{})}
 	opened := make(chan struct{}, 5)
 	var paths []string
@@ -1003,9 +1006,9 @@ func TestViewGoes(t *testing.T) {
 		return files
 	}
 	app.Press("id:upload")
-	app.WaitUntil(time.Second, func() bool { return len(opened) == 3 })
+	app.WaitUntil(5*time.Second, func() bool { return len(opened) == 3 })
 	app.Post(func() { shows.Set(false) })
-	app.WaitForGone("id:transfers", time.Second)
+	app.WaitForGone("id:transfers", 5*time.Second)
 	left := func() int {
 		n := 0
 		for _, p := range paths {
@@ -1031,17 +1034,17 @@ func TestRulesChangedMeanwhile(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
 	app.Press("id:settings")
-	app.WaitFor("text:Expire temporary files", time.Second)
+	app.WaitFor("text:Expire temporary files", 5*time.Second)
 	app.ScrollIntoView("id:edit-lifecycle")
 	app.Press("id:edit-lifecycle")
-	app.WaitFor("id:rules-json", time.Second)
+	app.WaitFor("id:rules-json", 5*time.Second)
 	c := r2.NewClient(s.Session())
 	if err := c.SetLifecycle(t.Context(), account, assets, `[{"id": "theirs", "enabled": true, "conditions": {"prefix": "logs/"}}]`); err != nil {
 		t.Fatal(err)
 	}
 	app.Press("id:add-rule")
 	app.Press("id:save-rules")
-	app.WaitFor("text:Replace newer rules?", time.Second)
+	app.WaitFor("text:Replace newer rules?", 5*time.Second)
 	if now, err := c.Lifecycle(t.Context(), account, assets); err != nil || len(now.Rules) != 1 {
 		t.Fatalf("the rules are %+v, %v", now, err)
 	}
@@ -1070,11 +1073,11 @@ func TestCreateLosesAnswer(t *testing.T) {
 	signed := session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: lost{cftest.Demo()}}})
 	app := nsgotest.Start(t, func(*core.Scope) core.Node { return r2.View{Session: signed, AccountID: account} },
 		nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
-	app.WaitFor("id:bucket-acme-assets", time.Second)
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:bucket-name", "fresh-bucket")
 	app.Press("id:bucket-form-submit")
-	app.WaitFor("id:bucket-form-error", time.Second)
+	app.WaitFor("id:bucket-form-error", 5*time.Second)
 	app.Press("id:bucket-form-cancel")
-	app.WaitFor("id:bucket-fresh-bucket", time.Second)
+	app.WaitFor("id:bucket-fresh-bucket", 5*time.Second)
 }

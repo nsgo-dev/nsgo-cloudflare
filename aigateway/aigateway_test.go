@@ -284,6 +284,8 @@ func TestMoreLogs(t *testing.T) {
 	failing = false
 	app.Press("id:try-again")
 	app.WaitForGone("id:trouble", wait)
+	// The list has nowhere to scroll until the next page is in it.
+	app.WaitFor("text:model-50", wait)
 	app.Scroll("id:log", 5000)
 	app.WaitFor("text:model-98", wait)
 }
@@ -385,7 +387,7 @@ func TestEditKeepsNewer(t *testing.T) {
 		t.Fatal(err)
 	}
 	app.Press("id:refresh")
-	app.Advance(time.Second)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:edit")
 	if got := app.Find("id:gateway-limit").Text; got != "7" {
 		t.Fatalf("after Refresh the limit is %q", got)

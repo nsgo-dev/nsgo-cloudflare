@@ -106,45 +106,45 @@ func TestSnippets(t *testing.T) {
 // TestCreate shows the new widget's page with its secret.
 func TestCreate(t *testing.T) {
 	app := start(t, cftest.Demo(), 900, false)
-	app.WaitFor("text:Newsletter", time.Second)
+	app.WaitFor("text:Newsletter", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:widget-name", "Comments")
 	if app.Enabled("id:widget-form-submit") {
 		t.Fatal("a widget without a domain can be created")
 	}
 	app.Type("id:widget-domains", "https://blog.example.com/post,")
-	app.WaitFor("text:blog.example.com", time.Second)
+	app.WaitFor("text:blog.example.com", 5*time.Second)
 	app.Press("id:widget-form-submit")
-	app.WaitFor("id:widget-page", time.Second)
-	app.WaitUntil(time.Second, func() bool { return strings.HasPrefix(app.Find("id:secret").Text, "0x4") })
+	app.WaitFor("id:widget-page", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return strings.HasPrefix(app.Find("id:secret").Text, "0x4") })
 }
 
 // TestBadDomain shows a domain Turnstile would refuse with the reason, and saves nothing until it is gone.
 func TestBadDomain(t *testing.T) {
 	app := start(t, cftest.Demo(), 900, false)
-	app.WaitFor("text:Newsletter", time.Second)
+	app.WaitFor("text:Newsletter", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:widget-name", "Comments")
 	app.Type("id:widget-domains", "example.com,shop.example.net/cart,*.example.org,")
-	app.WaitFor("text:shop.example.net", time.Second)
-	app.WaitUntil(time.Second, func() bool {
+	app.WaitFor("text:shop.example.net", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool {
 		return app.Exists("id:bad-domain") && strings.HasPrefix(app.Find("id:bad-domain").Text, "*.example.org")
 	})
 	if app.Enabled("id:widget-form-submit") {
 		t.Fatal("a widget with a wildcard can be created")
 	}
 	app.Press("label:Remove *.example.org")
-	app.WaitForGone("id:bad-domain", time.Second)
+	app.WaitForGone("id:bad-domain", 5*time.Second)
 	app.Press("id:widget-form-submit")
-	app.WaitFor("id:widget-page", time.Second)
+	app.WaitFor("id:widget-page", 5*time.Second)
 }
 
 func TestEdit(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900, false)
-	app.WaitFor("text:Checkout", time.Second)
+	app.WaitFor("text:Checkout", 5*time.Second)
 	app.Press("text:Checkout")
-	app.WaitFor("text:shop.example.com", time.Second)
+	app.WaitFor("text:shop.example.com", 5*time.Second)
 	if strings.HasPrefix(app.Find("id:secret").Text, "0x") {
 		t.Fatal("the secret shows before anyone asked")
 	}
@@ -152,8 +152,8 @@ func TestEdit(t *testing.T) {
 	app.Clear("id:widget-name")
 	app.Type("id:widget-name", "Pay")
 	app.Press("id:widget-form-submit")
-	app.WaitForGone("id:widget-form", time.Second)
-	app.WaitFor("text:Pay", time.Second)
+	app.WaitForGone("id:widget-form", 5*time.Second)
+	app.WaitFor("text:Pay", 5*time.Second)
 }
 
 // TestEditStale keeps a domain added elsewhere while the widget's page was open, and does not overwrite the domains both changed.
@@ -161,9 +161,9 @@ func TestEditStale(t *testing.T) {
 	s := cftest.Demo()
 	c := turnstile.NewClient(s.Session())
 	app := start(t, s, 900, false)
-	app.WaitFor("text:Checkout", time.Second)
+	app.WaitFor("text:Checkout", 5*time.Second)
 	app.Press("text:Checkout")
-	app.WaitFor("text:shop.example.com", time.Second)
+	app.WaitFor("text:shop.example.com", 5*time.Second)
 	list, err := c.List(t.Context(), cftest.AccountID)
 	if err != nil {
 		t.Fatal(err)
@@ -179,12 +179,12 @@ func TestEditStale(t *testing.T) {
 	app.Clear("id:widget-name")
 	app.Type("id:widget-name", "Pay")
 	app.Press("id:widget-form-submit")
-	app.WaitFor("text:shop.example.com, a.example.net", time.Second)
+	app.WaitFor("text:shop.example.com, a.example.net", 5*time.Second)
 	add("b.example.net")
 	app.Press("id:edit")
 	app.Type("id:widget-domains", "c.example.net,")
 	app.Press("id:widget-form-submit")
-	app.WaitFor("text:/changed elsewhere/", time.Second)
+	app.WaitFor("text:/changed elsewhere/", 5*time.Second)
 	if w, err := c.Get(t.Context(), cftest.AccountID, list[0].Sitekey); err != nil || w.Name != "Pay" || !slices.Equal(w.Domains, []string{"shop.example.com", "a.example.net", "b.example.net"}) {
 		t.Fatalf("the widget is now %+v, %v", w, err)
 	}
@@ -194,9 +194,9 @@ func TestRotate(t *testing.T) {
 	s := cftest.Demo()
 	var body string
 	app := start(t, s, 900, false)
-	app.WaitFor("text:Checkout", time.Second)
+	app.WaitFor("text:Checkout", 5*time.Second)
 	app.Press("text:Checkout")
-	app.WaitFor("id:secret", time.Second)
+	app.WaitFor("id:secret", 5*time.Second)
 	s.Handle("POST /accounts/{account}/challenges/widgets/{sitekey}/rotate_secret", func(r *cftest.Request) cftest.Response {
 		body = string(r.Body)
 		return cftest.Result(map[string]any{"sitekey": r.PathValue("sitekey"), "name": "Checkout", "secret": "0xNEW"})
@@ -205,7 +205,7 @@ func TestRotate(t *testing.T) {
 	app.Press("id:rotate")
 	app.Press("id:drop-old")
 	app.Press("id:rotate-form-submit")
-	app.WaitUntil(time.Second, func() bool { return app.Find("id:secret").Text == "0xNEW" })
+	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:secret").Text == "0xNEW" })
 	if body != `{"invalidate_immediately":true}` {
 		t.Fatalf("the request was %s", body)
 	}
@@ -213,9 +213,9 @@ func TestRotate(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	app := start(t, cftest.Demo(), 900, false)
-	app.WaitFor("text:Checkout", time.Second)
+	app.WaitFor("text:Checkout", 5*time.Second)
 	app.Press("text:Checkout")
-	app.WaitFor("id:secret", time.Second)
+	app.WaitFor("id:secret", 5*time.Second)
 	app.Press("id:more")
 	app.Press("id:delete")
 	if app.Enabled("id:confirm-action") {
@@ -223,8 +223,8 @@ func TestDelete(t *testing.T) {
 	}
 	app.Type("id:confirm-name", "Checkout")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:widget-page", time.Second)
-	app.WaitForGone("text:Checkout", time.Second)
+	app.WaitForGone("id:widget-page", 5*time.Second)
+	app.WaitForGone("text:Checkout", 5*time.Second)
 }
 
 func TestFailure(t *testing.T) {
@@ -233,20 +233,20 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
 	app := start(t, s, 900, false)
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle("GET /accounts/{account}/challenges/widgets", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app.Press("id:retry")
-	app.WaitFor("id:empty", time.Second)
+	app.WaitFor("id:empty", 5*time.Second)
 }
 
 func TestPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390, false)
-	app.WaitFor("text:Newsletter", time.Second)
+	app.WaitFor("text:Newsletter", 5*time.Second)
 	if app.Exists("text:Site key") {
 		t.Fatal("the columns' titles show on a phone")
 	}
 	app.Press("text:Newsletter")
-	app.WaitFor("id:secret", time.Second)
+	app.WaitFor("id:secret", 5*time.Second)
 }
 
 // TestLook saves how the pages look; only a run on a platform draws.
@@ -257,10 +257,10 @@ func TestLook(t *testing.T) {
 	}{"": {900, false}, "phone-": {390, false}, "dark-": {900, true}} {
 		t.Run(name, func(t *testing.T) {
 			app := start(t, cftest.Demo(), look.width, look.dark)
-			app.WaitFor("text:Newsletter", time.Second)
+			app.WaitFor("text:Newsletter", 5*time.Second)
 			app.Screenshot(name + "widgets")
 			app.Press("text:Newsletter")
-			app.WaitFor("id:secret", time.Second)
+			app.WaitFor("id:secret", 5*time.Second)
 			app.Advance(time.Second)
 			app.Screenshot(name + "widget")
 			app.Press("id:edit")

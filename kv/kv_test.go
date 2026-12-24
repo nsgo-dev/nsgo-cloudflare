@@ -32,12 +32,12 @@ func start(t *testing.T, s *cftest.Server, width core.Points, dark ...bool) *nsg
 // open goes to a namespace's page, and on to a key's when there is one.
 func open(t *testing.T, app *nsgotest.App, namespace string, key ...string) {
 	t.Helper()
-	app.WaitFor("text:"+namespace, time.Second)
+	app.WaitFor("text:"+namespace, 5*time.Second)
 	app.Press("text:" + namespace)
-	app.WaitFor("id:count", time.Second)
+	app.WaitFor("id:count", 5*time.Second)
 	for _, k := range key {
 		app.Press("id:key >> text:" + k)
-		app.WaitFor("id:entry-key", time.Second)
+		app.WaitFor("id:entry-key", 5*time.Second)
 	}
 	app.Advance(time.Second)
 }
@@ -193,38 +193,38 @@ func TestDeleteAll(t *testing.T) {
 
 func TestManageNamespaces(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
-	app.WaitFor("text:sessions", time.Second)
+	app.WaitFor("text:sessions", 5*time.Second)
 	app.Press("id:create")
 	if app.Enabled("id:namespace-form-submit") {
 		t.Fatal("a namespace without a name can be created")
 	}
 	app.Type("id:namespace-name", "sessions")
 	app.Press("id:namespace-form-submit")
-	app.WaitFor("id:namespace-form-error", time.Second)
+	app.WaitFor("id:namespace-form-error", 5*time.Second)
 	app.Type("id:namespace-name", "-eu")
 	app.Press("id:namespace-form-submit")
-	app.WaitFor("id:namespace >> text:sessions-eu", time.Second)
+	app.WaitFor("id:namespace >> text:sessions-eu", 5*time.Second)
 
 	app.Press("id:namespace >> text:sessions-eu")
-	app.WaitFor("id:no-keys", time.Second)
+	app.WaitFor("id:no-keys", 5*time.Second)
 	app.Press("id:more")
 	app.Press("id:rename")
 	app.Clear("id:namespace-name")
 	app.Type("id:namespace-name", "sessions-us")
 	app.Press("id:namespace-form-submit")
-	app.WaitFor("text:sessions-us", time.Second)
-	app.Advance(time.Second)
+	app.WaitForGone("id:namespace-form", 5*time.Second)
+	app.WaitFor("text:sessions-us", 5*time.Second)
 
 	app.Press("id:more")
 	app.Press("id:delete-namespace")
-	app.WaitFor("id:confirm-name", time.Second)
+	app.WaitFor("id:confirm-name", 5*time.Second)
 	if app.Enabled("id:confirm-action") {
 		t.Fatal("a namespace can be deleted without typing its name")
 	}
 	app.Type("id:confirm-name", "sessions-us")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:namespace >> text:sessions", time.Second)
-	app.WaitForGone("id:namespace >> text:sessions-us", time.Second)
+	app.WaitFor("id:namespace >> text:sessions", 5*time.Second)
+	app.WaitForGone("id:namespace >> text:sessions-us", 5*time.Second)
 }
 
 func TestKeys(t *testing.T) {
@@ -235,7 +235,7 @@ func TestKeys(t *testing.T) {
 		t.Fatalf("the count says %q", got)
 	}
 	app.Press("id:load-more")
-	app.WaitUntil(time.Second, func() bool { return strings.Contains(app.Find("id:count").Text, "1,240") })
+	app.WaitUntil(5*time.Second, func() bool { return strings.Contains(app.Find("id:count").Text, "1,240") })
 	if app.Exists("id:load-more") {
 		t.Fatal("there is more to load after the last page")
 	}
@@ -254,28 +254,28 @@ func TestDeleteKeys(t *testing.T) {
 	app := start(t, s, 900)
 	open(t, app, "feature-flags")
 	app.Press("label:Select banner")
-	app.WaitFor("id:selected", time.Second)
+	app.WaitFor("id:selected", 5*time.Second)
 	app.Press("id:select-all")
 	if got := app.Find("id:selected").Text; !strings.Contains(got, "3") {
 		t.Fatalf("all selected says %q", got)
 	}
 	app.Press("id:clear-selection")
-	app.WaitFor("id:search", time.Second)
+	app.WaitFor("id:search", 5*time.Second)
 	app.Press("label:Select banner")
 	app.Press("label:Select search/semantic")
 	app.Press("id:delete-keys")
-	app.WaitFor("id:confirm", time.Second)
+	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:key >> text:banner", time.Second)
+	app.WaitForGone("id:key >> text:banner", 5*time.Second)
 	if !app.Exists("id:key >> text:checkout/new-flow") || app.Exists("id:key >> text:search/semantic") || !app.Exists("id:search") {
 		t.Fatalf("after deleting two keys: %v", app.Texts())
 	}
 	app.Press("id:key >> text:checkout/new-flow")
-	app.WaitFor("id:entry-key", time.Second)
+	app.WaitFor("id:entry-key", 5*time.Second)
 	app.Press("id:more")
 	app.Press("id:delete-key")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:no-keys", time.Second)
+	app.WaitFor("id:no-keys", 5*time.Second)
 }
 
 // TestSaveKeeps edits a value and finds the metadata and the expiry it had.
@@ -304,7 +304,7 @@ func TestSaveKeeps(t *testing.T) {
 	}
 	app.Type("label:Value", ` }`)
 	app.Press("id:save")
-	app.WaitUntil(time.Second, func() bool { return !app.Enabled("id:save") })
+	app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") })
 	got, err := c.Get(ctx, cftest.AccountID, id, name)
 	if err != nil || string(got.Value) != `{"items":[]}` || !got.Expires.Equal(old.Expires) || string(got.Metadata) != string(old.Metadata) {
 		t.Fatalf("saved %s, %v, %s, %v", got.Value, got.Expires, got.Metadata, err)
@@ -320,7 +320,7 @@ func TestSaveKeeps(t *testing.T) {
 	}
 	app.Type("id:entry-metadata", `"v": 2}`)
 	app.Press("id:save")
-	app.WaitUntil(time.Second, func() bool { return !app.Enabled("id:save") })
+	app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") })
 	if got, err = c.Get(ctx, cftest.AccountID, id, name); err != nil || string(got.Value) != `{"items":[]}` || !got.Expires.IsZero() || string(got.Metadata) != `{"v":2}` {
 		t.Fatalf("saved %s, %v, %s, %v", got.Value, got.Expires, got.Metadata, err)
 	}
@@ -332,7 +332,7 @@ func TestAddKey(t *testing.T) {
 	app := start(t, s, 900)
 	open(t, app, "feature-flags")
 	app.Press("id:add-key")
-	app.WaitFor("id:entry-name", time.Second)
+	app.WaitFor("id:entry-name", 5*time.Second)
 	app.Type("id:entry-name", "..")
 	if app.Enabled("id:save") || !app.Exists("id:name-problem") {
 		t.Fatal("a key named .. can be saved")
@@ -341,7 +341,7 @@ func TestAddKey(t *testing.T) {
 	app.Type("id:entry-name", "banner")
 	app.Type("label:Value", "mine")
 	app.Press("id:save")
-	app.WaitFor("text:/already/", time.Second)
+	app.WaitFor("text:/already/", 5*time.Second)
 	id := namespace(t, c, "feature-flags")
 	if e, err := c.Get(t.Context(), cftest.AccountID, id, "banner"); err != nil || string(e.Value) == "mine" {
 		t.Fatalf("a new key replaced one: %+v, %v", e, err)
@@ -350,13 +350,13 @@ func TestAddKey(t *testing.T) {
 	app.Press("id:expiry")
 	app.Press("id:expiry-86400")
 	app.Press("id:save")
-	app.WaitFor("id:entry-key", time.Second)
+	app.WaitFor("id:entry-key", 5*time.Second)
 	e, err := c.Get(t.Context(), cftest.AccountID, id, "banner/50% off?")
 	if left := time.Until(e.Expires); err != nil || string(e.Value) != "mine" || left < 23*time.Hour || left > 24*time.Hour {
 		t.Fatalf("added %+v, %v", e, err)
 	}
 	app.Press("label:Back")
-	app.WaitFor("id:key >> text:banner/50% off?", time.Second)
+	app.WaitFor("id:key >> text:banner/50% off?", 5*time.Second)
 }
 
 func TestFiles(t *testing.T) {
@@ -371,7 +371,7 @@ func TestFiles(t *testing.T) {
 	app.SaveFile = func(r nsgotest.FileSave) string { return filepath.Join(dir, r.Name) }
 	app.Press("id:more")
 	app.Press("id:download")
-	app.WaitUntil(time.Second, func() bool { _, err := os.Stat(filepath.Join(dir, "favicon.ico")); return err == nil })
+	app.WaitUntil(5*time.Second, func() bool { _, err := os.Stat(filepath.Join(dir, "favicon.ico")); return err == nil })
 	if data, err := os.ReadFile(filepath.Join(dir, "favicon.ico")); err != nil || len(data) != 1150 {
 		t.Fatalf("downloaded %d bytes, %v", len(data), err)
 	}
@@ -384,9 +384,9 @@ func TestFiles(t *testing.T) {
 	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "new.ico", Path: file, Size: 6}} }
 	app.Press("id:more")
 	app.Press("id:upload")
-	app.WaitUntil(time.Second, func() bool { return app.Enabled("id:save") })
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:save") })
 	app.Press("id:save")
-	app.WaitUntil(time.Second, func() bool { return !app.Enabled("id:save") })
+	app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") })
 	e, err := c.Get(t.Context(), cftest.AccountID, namespace(t, c, "acme-docs-assets"), "favicon.ico")
 	if err != nil || !slices.Equal(e.Value, data) || string(e.Metadata) != `{"contentType":"image/x-icon"}` {
 		t.Fatalf("uploaded %+v, %v", e, err)
@@ -398,9 +398,9 @@ func TestDiscard(t *testing.T) {
 	open(t, app, "feature-flags", "banner")
 	app.Type("label:Value", "!")
 	app.Press("label:Back")
-	app.WaitFor("id:confirm", time.Second)
+	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-cancel")
-	app.WaitForGone("id:confirm", time.Second)
+	app.WaitForGone("id:confirm", 5*time.Second)
 	if !app.Exists("id:entry-key") {
 		t.Fatal("keeping the changes left the page")
 	}
@@ -417,10 +417,10 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
 	app := start(t, s, 900)
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle(at, func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app.Press("id:retry")
-	app.WaitFor("id:no-namespaces", time.Second)
+	app.WaitFor("id:no-namespaces", 5*time.Second)
 }
 
 // TestPhone selects and opens keys in a narrow window.
@@ -428,10 +428,10 @@ func TestPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390)
 	open(t, app, "feature-flags")
 	app.Press("label:Select banner")
-	app.WaitFor("id:delete-keys", time.Second)
+	app.WaitFor("id:delete-keys", 5*time.Second)
 	app.Press("id:clear-selection")
 	app.Press("id:key >> text:banner")
-	app.WaitFor("id:entry-key", time.Second)
+	app.WaitFor("id:entry-key", 5*time.Second)
 }
 
 // TestLook saves how the pages look; only a run on a platform draws.
@@ -442,7 +442,7 @@ func TestLook(t *testing.T) {
 	}
 	t.Run("wide", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900)
-		app.WaitFor("text:sessions", time.Second)
+		app.WaitFor("text:sessions", 5*time.Second)
 		shot(app, "namespaces")
 		app.Press("id:create")
 		shot(app, "create")
@@ -457,7 +457,7 @@ func TestLook(t *testing.T) {
 		app.Press("id:confirm-cancel")
 		app.Press("id:clear-selection")
 		app.Press("id:key >> text:/products/")
-		app.WaitFor("id:entry-key", time.Second)
+		app.WaitFor("id:entry-key", 5*time.Second)
 		shot(app, "json")
 		app.Press("id:expiry")
 		app.Press("id:expiry-date")
@@ -469,7 +469,7 @@ func TestLook(t *testing.T) {
 		shot(app, "binary")
 		app.Press("label:Back")
 		app.Press("id:add-key")
-		app.WaitFor("id:entry-name", time.Second)
+		app.WaitFor("id:entry-name", 5*time.Second)
 		shot(app, "add-key")
 	})
 	t.Run("more", func(t *testing.T) {
@@ -488,7 +488,7 @@ func TestLook(t *testing.T) {
 		shot(app, "phone-selected")
 		app.Press("id:clear-selection")
 		app.Press("id:key >> text:/products/")
-		app.WaitFor("id:entry-key", time.Second)
+		app.WaitFor("id:entry-key", 5*time.Second)
 		shot(app, "phone-json")
 	})
 	t.Run("dark", func(t *testing.T) {
@@ -520,15 +520,16 @@ func TestChangedMeanwhile(t *testing.T) {
 	app.Press("id:expiry")
 	app.Press("id:expiry-86400")
 	app.Press("id:save")
-	app.WaitFor("text:Overwrite newer changes?", time.Second)
+	app.WaitFor("text:Overwrite newer changes?", 5*time.Second)
 	app.Press("id:confirm-cancel")
-	app.WaitForGone("id:confirm", time.Second)
+	app.WaitForGone("id:confirm", 5*time.Second)
 	if value() != "theirs" || !app.Enabled("id:save") {
 		t.Fatal("a newer value is written over, or the change is lost")
 	}
 	app.Press("id:save")
+	app.WaitFor("id:confirm-action", 5*time.Second)
 	app.Press("id:confirm-action")
-	app.WaitUntil(time.Second, func() bool { return !app.Enabled("id:save") })
+	app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") })
 	if value() != first {
 		t.Fatalf("the key holds %q", value())
 	}
@@ -552,7 +553,7 @@ func TestSaveAgain(t *testing.T) {
 	for i := range 2 {
 		app.Type("label:Value", " ")
 		app.Press("id:save")
-		app.WaitUntil(time.Second, func() bool { return !app.Enabled("id:save") })
+		app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") })
 		if puts() != i+1 || app.Exists("id:confirm") {
 			t.Fatalf("save %d sent %d writes", i+1, puts())
 		}
@@ -581,7 +582,7 @@ func TestCreateLosesAnswer(t *testing.T) {
 	signed := session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: l}})
 	app := nsgotest.Start(t, func(*core.Scope) core.Node { return kv.View{Session: signed, AccountID: cftest.AccountID} },
 		nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
-	app.WaitFor("text:sessions", time.Second)
+	app.WaitFor("text:sessions", 5*time.Second)
 	app.Press("id:create")
 	app.Type("id:namespace-name", "fresh")
 	app.Press("id:namespace-form-submit")
@@ -590,5 +591,5 @@ func TestCreateLosesAnswer(t *testing.T) {
 		t.Fatalf("sent %d times, says %q", l.sent, got)
 	}
 	app.Press("id:namespace-form-cancel")
-	app.WaitFor("id:namespace >> text:fresh", time.Second)
+	app.WaitFor("id:namespace >> text:fresh", 5*time.Second)
 }

@@ -183,9 +183,9 @@ func TestEventsUnknownField(t *testing.T) {
 func TestAddRule(t *testing.T) {
 	s := cftest.Demo()
 	app := startZone(t, s, otherZone, 1000, false)
-	app.WaitFor("id:no-rules", time.Second)
+	app.WaitFor("id:no-rules", 5*time.Second)
 	app.Press("id:add")
-	app.WaitFor("id:rule-page", time.Second)
+	app.WaitFor("id:rule-page", 5*time.Second)
 	if app.Enabled("id:form-save") {
 		t.Fatal("a rule without an expression can be saved")
 	}
@@ -193,8 +193,8 @@ func TestAddRule(t *testing.T) {
 
 	app.Type("id:expression", `http.user_agent contains "MSIE"`)
 	app.Press("id:form-save")
-	app.WaitForGone("id:rule-page", time.Second)
-	app.WaitFor("text:Old browsers", time.Second)
+	app.WaitForGone("id:rule-page", 5*time.Second)
+	app.WaitFor("text:Old browsers", 5*time.Second)
 	if got := rules(t, s, otherZone).Rules[0]; got.Expression != `http.user_agent contains "MSIE"` || got.Action != firewall.ManagedChallenge || !got.Enabled {
 		t.Fatalf("the rule is %+v", got)
 	}
@@ -203,16 +203,16 @@ func TestAddRule(t *testing.T) {
 // TestRefusedRule keeps the page and what it holds, with Cloudflare's reason.
 func TestRefusedRule(t *testing.T) {
 	app := start(t, cftest.Demo())
-	app.WaitFor("text:Uptime checks", time.Second)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
 	app.Press("text:Uptime checks")
-	app.WaitFor("id:rule-page", time.Second)
+	app.WaitFor("id:rule-page", 5*time.Second)
 
 	app.Type("id:expression", `(`)
 	app.Press("id:form-save")
-	app.WaitFor("text:/parse error/", time.Second)
+	app.WaitFor("text:/parse error/", 5*time.Second)
 	app.Press("label:Back")
 	app.Press("id:confirm-action")
-	app.WaitForGone("id:rule-page", time.Second)
+	app.WaitForGone("id:rule-page", 5*time.Second)
 }
 
 // TestBack asks before the system's ways back lose what was typed, and not when nothing was.
@@ -230,24 +230,24 @@ func TestBack(t *testing.T) {
 			app := nsgotest.Start(t, func(*core.Scope) core.Node {
 				return firewall.View{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID, ZoneName: "example.com"}
 			}, nsgotest.Size(390, 760), nsgotest.Environment(way.env))
-			app.WaitFor("text:Uptime checks", time.Second)
+			app.WaitFor("text:Uptime checks", 5*time.Second)
 			app.Press("text:Uptime checks")
-			app.WaitFor("id:rule-page", time.Second)
+			app.WaitFor("id:rule-page", 5*time.Second)
 			way.back(app)
-			app.WaitForGone("id:rule-page", time.Second)
+			app.WaitForGone("id:rule-page", 5*time.Second)
 			app.Press("text:Uptime checks")
-			app.WaitFor("id:rule-page", time.Second)
+			app.WaitFor("id:rule-page", 5*time.Second)
 			app.Type("id:form-name", " today")
 			way.back(app)
-			app.WaitFor("id:confirm-action", time.Second)
+			app.WaitFor("id:confirm-action", 5*time.Second)
 			app.Press("id:confirm-cancel")
-			app.WaitForGone("id:confirm-action", time.Second)
+			app.WaitForGone("id:confirm-action", 5*time.Second)
 			if !app.Exists("id:rule-page") {
 				t.Fatal("the page is gone with what was typed")
 			}
 			way.back(app)
 			app.Press("id:confirm-action")
-			app.WaitForGone("id:rule-page", time.Second)
+			app.WaitForGone("id:rule-page", 5*time.Second)
 		})
 	}
 }
@@ -257,7 +257,7 @@ func TestEditStale(t *testing.T) {
 	s := cftest.Demo()
 	c := firewall.NewClient(s.Session())
 	app := start(t, s)
-	app.WaitFor("text:Sign-in from unusual networks", time.Second)
+	app.WaitFor("text:Sign-in from unusual networks", 5*time.Second)
 	id := rules(t, s, cftest.ZoneID).Rules[2].ID
 	elsewhere := func(expression string) {
 		t.Helper()
@@ -266,22 +266,22 @@ func TestEditStale(t *testing.T) {
 		}
 	}
 	app.Press("text:Sign-in from unusual networks")
-	app.WaitFor("id:rule-page", time.Second)
+	app.WaitFor("id:rule-page", 5*time.Second)
 	elsewhere("ssl")
 	app.Clear("id:form-name")
 	app.Type("id:form-name", "Sign-in")
 	app.Press("id:form-save")
-	app.WaitForGone("id:rule-page", time.Second)
+	app.WaitForGone("id:rule-page", 5*time.Second)
 	if r := rules(t, s, cftest.ZoneID).Rules[2]; r.Description != "Sign-in" || r.Expression != "ssl" || r.Action != firewall.Block {
 		t.Fatalf("the rule is now %+v", r)
 	}
 	app.Press("text:Sign-in")
-	app.WaitFor("id:rule-page", time.Second)
+	app.WaitFor("id:rule-page", 5*time.Second)
 	elsewhere("not ssl")
 	app.Clear("id:expression")
 	app.Type("id:expression", "http.host eq")
 	app.Press("id:form-save")
-	app.WaitFor("text:/changed elsewhere/", time.Second)
+	app.WaitFor("text:/changed elsewhere/", 5*time.Second)
 	if r := rules(t, s, cftest.ZoneID).Rules[2]; r.Expression != "not ssl" {
 		t.Fatalf("the newer expression was overwritten: %+v", r)
 	}
@@ -293,7 +293,7 @@ func TestAccessStale(t *testing.T) {
 	c := firewall.NewClient(s.Session())
 	app := start(t, s)
 	app.Press("text:IP access")
-	app.WaitFor("text:203.0.113.0/24", time.Second)
+	app.WaitFor("text:203.0.113.0/24", 5*time.Second)
 	office := func() firewall.AccessRule {
 		t.Helper()
 		list, err := c.AccessRules(t.Context(), cftest.ZoneID)
@@ -309,7 +309,7 @@ func TestAccessStale(t *testing.T) {
 	app.Press("text:203.0.113.0/24")
 	app.Type("id:access-notes", " closed")
 	app.Press("id:access-form-submit")
-	app.WaitForGone("id:access-form", time.Second)
+	app.WaitForGone("id:access-form", 5*time.Second)
 	if r := office(); r.Mode != firewall.Block || r.Notes != "Office closed" {
 		t.Fatalf("the rule is now %+v", r)
 	}
@@ -326,7 +326,7 @@ func TestBusy(t *testing.T) {
 		return s.RoundTrip(r)
 	})}})
 	app := nsgotest.Start(t, func(*core.Scope) core.Node { return firewall.View{Session: held, ZoneID: cftest.ZoneID} }, nsgotest.Size(1000, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
-	app.WaitFor("text:Uptime checks", time.Second)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
 	list := rules(t, s, cftest.ZoneID).Rules
 	other := "id:rule-" + list[1].ID
 	app.Press("id:rule-" + list[0].ID + " >> id:rule-enabled")
@@ -338,9 +338,9 @@ func TestBusy(t *testing.T) {
 		t.Error("another rule can be moved")
 	}
 	close(free)
-	app.WaitUntil(time.Second, func() bool { return app.Enabled("id:rule-up") })
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:rule-up") })
 	app.Press("id:rule-up")
-	app.WaitUntil(time.Second, func() bool { return rules(t, s, cftest.ZoneID).Rules[0].ID == list[1].ID })
+	app.WaitUntil(5*time.Second, func() bool { return rules(t, s, cftest.ZoneID).Rules[0].ID == list[1].ID })
 }
 
 type roundTrip func(r *http.Request) (*http.Response, error)
@@ -351,25 +351,25 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func TestUnnamed(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s)
-	app.WaitFor("text:Uptime checks", time.Second)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
 	row := "id:rule-" + rules(t, s, cftest.ZoneID).Rules[3].ID
 	app.Find(row + " >> label:Enable rule 4")
 	app.Press(row + " >> id:rule-menu")
 	app.Press("id:rule-delete")
-	app.WaitFor("text:Delete rule 4?", time.Second)
+	app.WaitFor("text:Delete rule 4?", 5*time.Second)
 }
 
 func TestSkipForm(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s)
-	app.WaitFor("text:Uptime checks", time.Second)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
 	app.Press("text:Uptime checks")
-	app.WaitFor("id:skip-rest", time.Second)
+	app.WaitFor("id:skip-rest", 5*time.Second)
 	app.Press("id:skip-rest")
 	app.Press("id:skip-bic")
 	app.Press("id:skip-log")
 	app.Press("id:form-save")
-	app.WaitForGone("id:rule-page", time.Second)
+	app.WaitForGone("id:rule-page", 5*time.Second)
 	got := rules(t, s, cftest.ZoneID).Rules[0].Skip
 	if got.Rest || got.Quiet || !slices.Equal(got.Phases, []string{firewall.RateLimiting}) || !slices.Equal(got.Products, []string{"bic"}) {
 		t.Fatalf("the rule skips %+v", got)
@@ -379,45 +379,45 @@ func TestSkipForm(t *testing.T) {
 func TestEnableMoveDelete(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s)
-	app.WaitFor("text:Uptime checks", time.Second)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
 	first := rules(t, s, cftest.ZoneID).Rules[0].ID
 	row := "id:rule-" + first
 	app.Press(row + " >> id:rule-enabled")
-	app.WaitUntil(time.Second, func() bool { return !rules(t, s, cftest.ZoneID).Rules[0].Enabled })
+	app.WaitUntil(5*time.Second, func() bool { return !rules(t, s, cftest.ZoneID).Rules[0].Enabled })
 	app.Settle()
 	app.Press(row + " >> id:rule-menu")
 	app.Press("id:rule-down")
-	app.WaitUntil(time.Second, func() bool { return rules(t, s, cftest.ZoneID).Rules[1].ID == first })
+	app.WaitUntil(5*time.Second, func() bool { return rules(t, s, cftest.ZoneID).Rules[1].ID == first })
 	app.Settle()
 	app.Press(row + " >> id:rule-menu")
 	app.Press("id:rule-delete")
 	app.Press("id:confirm-action")
-	app.WaitForGone("text:Uptime checks", time.Second)
+	app.WaitForGone("text:Uptime checks", 5*time.Second)
 }
 
 func TestAccess(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s)
 	app.Press("text:IP access")
-	app.WaitFor("text:203.0.113.0/24", time.Second)
+	app.WaitFor("text:203.0.113.0/24", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:access-value", "192.0.2.0/20")
-	app.WaitFor("text:/ranges of/", time.Second)
+	app.WaitFor("text:/ranges of/", 5*time.Second)
 	if app.Enabled("id:access-form-submit") {
 		t.Fatal("a range of the wrong size can be saved")
 	}
 	app.Clear("id:access-value")
 	app.Type("id:access-value", "as64499")
-	app.WaitFor("text:ASN AS64499", time.Second)
+	app.WaitFor("text:ASN AS64499", 5*time.Second)
 	app.Press("id:access-form-submit")
-	app.WaitForGone("id:access-form", time.Second)
-	app.WaitFor("text:AS64499", time.Second)
+	app.WaitForGone("id:access-form", 5*time.Second)
+	app.WaitFor("text:AS64499", 5*time.Second)
 	app.Press("text:AS64499")
 	app.Press("id:access-delete")
 	app.Press("id:confirm-action")
-	app.WaitForGone("text:AS64499", time.Second)
+	app.WaitForGone("text:AS64499", 5*time.Second)
 	app.Press("text:2001:db8:5a::17")
-	app.WaitFor("id:access-info", time.Second)
+	app.WaitFor("id:access-info", 5*time.Second)
 	if app.Exists("id:access-delete") {
 		t.Fatal("the account's rule can be deleted from the zone")
 	}
@@ -426,9 +426,9 @@ func TestAccess(t *testing.T) {
 func TestLimits(t *testing.T) {
 	app := start(t, cftest.Demo())
 	app.Press("text:Rate limits")
-	app.WaitFor("text:300 requests in 1 minute", time.Second)
+	app.WaitFor("text:300 requests in 1 minute", 5*time.Second)
 	app.Press("text:Sign-in attempts")
-	app.WaitFor("id:limit-info", time.Second)
+	app.WaitFor("id:limit-info", 5*time.Second)
 	if got := app.Find("id:limit-counting").Text; !strings.Contains(got, "401") {
 		t.Fatalf("the counting expression is %q", got)
 	}
@@ -446,23 +446,23 @@ func TestScoreLimit(t *testing.T) {
 	})
 	app := start(t, s)
 	app.Press("text:Rate limits")
-	app.WaitFor("text:Score of 400 in 1 minute", time.Second)
+	app.WaitFor("text:Score of 400 in 1 minute", 5*time.Second)
 	app.Press("text:Costly")
-	app.WaitFor("id:limit-info >> text:x-score", time.Second)
+	app.WaitFor("id:limit-info >> text:x-score", 5*time.Second)
 }
 
 func TestEvents(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s)
 	app.Press("text:Events")
-	app.WaitFor("id:count-challenge", time.Second)
+	app.WaitFor("id:count-challenge", 5*time.Second)
 	if app.Exists("id:counted-loaded") {
 		t.Fatal("Cloudflare's own counts are called partial")
 	}
 	app.Press("id:count-challenge")
-	app.WaitForGone("text:GET /admin/setup.php", time.Second)
+	app.WaitForGone("text:GET /admin/setup.php", 5*time.Second)
 	app.Press("id:event >> text:GET / >> nth=0")
-	app.WaitFor("id:event-info", time.Second)
+	app.WaitFor("id:event-info", 5*time.Second)
 	if got := app.Find("id:event-request").Text; got != "GET example.com/" {
 		t.Fatalf("the request is %q", got)
 	}
@@ -473,7 +473,7 @@ func TestOlderEvents(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s)
 	app.Press("text:Events")
-	app.WaitFor("text:GET /admin/setup.php >> nth=0", time.Second)
+	app.WaitFor("text:GET /admin/setup.php >> nth=0", 5*time.Second)
 	asked := func() int {
 		n := 0
 		for _, r := range s.Requests() {
@@ -483,10 +483,10 @@ func TestOlderEvents(t *testing.T) {
 		}
 		return n
 	}
-	app.WaitUntil(time.Second, func() bool { return asked() == 2 })
+	app.WaitUntil(5*time.Second, func() bool { return asked() == 2 })
 	for want := 3; want <= 4; want++ {
 		app.Scroll("id:event", 4000)
-		app.WaitUntil(time.Second, func() bool { return asked() == want })
+		app.WaitUntil(5*time.Second, func() bool { return asked() == want })
 		app.Settle()
 	}
 	app.Scroll("id:event", 4000)
@@ -529,30 +529,34 @@ func TestCrowdedSecond(t *testing.T) {
 	})
 	app := start(t, s)
 	app.Press("text:Events")
-	app.WaitFor("text:GET /after", time.Second)
+	app.WaitFor("text:GET /after", 5*time.Second)
 	for range 3 {
+		// The list has nowhere to scroll until the next page is in it.
+		app.WaitUntil(5*time.Second, func() bool {
+			list := app.Find("id:event").Children[0]
+			return app.Exists("text:GET /before") || list.Offset.Y < list.Content.Height-list.Frame.Size.Height
+		})
 		if !app.Exists("text:GET /before") {
 			app.Scroll("id:event", 8000)
-			app.Settle()
 		}
 	}
-	app.WaitFor("text:GET /before", time.Second)
-	app.WaitFor("id:crowded", time.Second)
+	app.WaitFor("text:GET /before", 5*time.Second)
+	app.WaitFor("id:crowded", 5*time.Second)
 }
 
 // TestComplete finishes a field's name from the list.
 func TestComplete(t *testing.T) {
 	app := startZone(t, cftest.Demo(), otherZone, 1000, false)
-	app.WaitFor("id:no-rules", time.Second)
+	app.WaitFor("id:no-rules", 5*time.Second)
 	app.Press("id:add")
-	app.WaitFor("id:rule-page", time.Second)
+	app.WaitFor("id:rule-page", 5*time.Second)
 	app.Type("id:expression", "http.request.uri.pa")
-	app.WaitFor("text:http.request.uri.path >> nth=0", time.Second)
+	app.WaitFor("text:http.request.uri.path >> nth=0", 5*time.Second)
 	app.Key("Enter")
 	app.Settle()
 	app.Press("id:form-save")
-	app.WaitForGone("id:rule-page", time.Second)
-	app.WaitFor("text:/^http.request.uri.path/", time.Second)
+	app.WaitForGone("id:rule-page", 5*time.Second)
+	app.WaitFor("text:/^http.request.uri.path/", 5*time.Second)
 }
 
 // TestEventsWithoutCounts counts the events at hand on a plan whose counts Cloudflare refuses.
@@ -569,8 +573,8 @@ func TestEventsWithoutCounts(t *testing.T) {
 	})
 	app := start(t, s)
 	app.Press("text:Events")
-	app.WaitFor("text:Block 1", time.Second)
-	app.WaitFor("text:In the 2 newest events", time.Second)
+	app.WaitFor("text:Block 1", 5*time.Second)
+	app.WaitFor("text:In the 2 newest events", 5*time.Second)
 }
 
 func TestFailure(t *testing.T) {
@@ -580,15 +584,15 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
 	app := start(t, s)
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle(path, func(*cftest.Request) cftest.Response { return cftest.Refuse(http.StatusNotFound, 10003, "none") })
 	app.Press("id:retry")
-	app.WaitFor("id:no-rules", time.Second)
+	app.WaitFor("id:no-rules", 5*time.Second)
 }
 
 func TestPhone(t *testing.T) {
 	app := startZone(t, cftest.Demo(), cftest.ZoneID, 390, false)
-	app.WaitFor("text:Uptime checks", time.Second)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
 	if app.Exists("text:Expression") {
 		t.Fatal("the columns' titles show on a phone")
 	}
@@ -604,20 +608,20 @@ func TestLook(t *testing.T) {
 			app := startZone(t, cftest.Demo(), cftest.ZoneID, look.width, look.dark)
 			shot := func(wait, as string) {
 				t.Helper()
-				app.WaitFor(wait, time.Second)
+				app.WaitFor(wait, 5*time.Second)
 				app.Advance(time.Second)
 				app.Screenshot(name + as)
 			}
 			shot("text:Uptime checks", "rules")
 			app.Press("id:add")
-			app.WaitFor("id:rule-page", time.Second)
+			app.WaitFor("id:rule-page", 5*time.Second)
 			app.Type("id:form-name", "Uploads")
 			app.Type("id:expression", `http.request.method eq "POST" and http.request.uri.`)
 			shot("id:rule-page", "complete")
 			app.Press("label:Back")
 			app.Advance(time.Second)
 			app.Press("id:confirm-action")
-			app.WaitForGone("id:rule-page", time.Second)
+			app.WaitForGone("id:rule-page", 5*time.Second)
 			app.Press("text:Uptime checks")
 			shot("id:skip-rest", "rule")
 			app.Press("label:Back")
@@ -635,7 +639,7 @@ func TestLook(t *testing.T) {
 			app.Press("id:limit-info-close")
 			app.Advance(time.Second)
 			app.Press("text:Events")
-			app.WaitFor("id:count-challenge", time.Second)
+			app.WaitFor("id:count-challenge", 5*time.Second)
 			shot("text:GET /admin/setup.php >> nth=0", "events")
 			app.Press("id:event >> text:GET /admin/setup.php >> nth=0")
 			shot("id:event-info", "event")

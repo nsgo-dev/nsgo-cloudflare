@@ -400,6 +400,8 @@ func TestLook(t *testing.T) {
 		app.Press("id:row-info-close")
 		fill(app, "id:sql", "SELECT id, kind FROM events LIMIT 3")
 		app.Press("id:run")
+		// The last result shows, rounded too, until this one's three rows are here.
+		app.WaitUntil(wait, func() bool { return strings.HasPrefix(app.Find("id:usage").Text, "3 ") })
 		app.WaitFor("id:rounded", wait)
 		shot("rounded")
 		fill(app, "id:sql", "SELEC * FROM users")

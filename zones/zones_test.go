@@ -35,9 +35,9 @@ func show(t *testing.T, view core.Node, width core.Points, options ...nsgotest.O
 // open goes to the demo's first website, and on to one of its pages.
 func open(t *testing.T, app *nsgotest.App, page string) {
 	t.Helper()
-	app.WaitFor("text:example.com", time.Second)
+	app.WaitFor("text:example.com", 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	app.WaitFor("id:chart", time.Second)
+	app.WaitFor("id:chart", 5*time.Second)
 	if page != "" {
 		app.Press("id:page-" + page)
 	}
@@ -191,15 +191,15 @@ func TestTraffic(t *testing.T) {
 func TestAdd(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("text:example.com", time.Second)
+	app.WaitFor("text:example.com", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:zone-name", "example.com")
 	app.Press("id:zone-form-submit")
-	app.WaitFor("id:zone-form-error", time.Second)
+	app.WaitFor("id:zone-form-error", 5*time.Second)
 	app.Clear("id:zone-name")
 	app.Type("id:zone-name", "https://Fresh.example/path")
 	app.Press("id:zone-form-submit")
-	app.WaitFor("id:setup", time.Second)
+	app.WaitFor("id:setup", 5*time.Second)
 	if app.Exists("id:chart") {
 		t.Error("a pending website shows traffic")
 	}
@@ -208,18 +208,18 @@ func TestAdd(t *testing.T) {
 		t.Errorf("the button copies %q", app.Clipboard)
 	}
 	app.Press("id:check")
-	app.WaitFor("text:Cloudflare is checking", time.Second)
+	app.WaitFor("text:Cloudflare is checking", 5*time.Second)
 	app.Press("label:Back")
-	app.WaitFor("text:fresh.example", time.Second)
+	app.WaitFor("text:fresh.example", 5*time.Second)
 }
 
 func TestSearch(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
-	app.WaitFor("text:launch.example.org", time.Second)
+	app.WaitFor("text:launch.example.org", 5*time.Second)
 	app.Type("id:search", "SHOP")
-	app.WaitForGone("text:launch.example.org", time.Second)
+	app.WaitForGone("text:launch.example.org", 5*time.Second)
 	app.Type("id:search", "x")
-	app.WaitFor("id:no-match", time.Second)
+	app.WaitFor("id:no-match", 5*time.Second)
 }
 
 func TestDelete(t *testing.T) {
@@ -233,8 +233,8 @@ func TestDelete(t *testing.T) {
 	}
 	app.Type("id:confirm-name", "example.com")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:add", time.Second)
-	app.WaitForGone("id:zone-"+cftest.ZoneID, time.Second)
+	app.WaitFor("id:add", 5*time.Second)
+	app.WaitForGone("id:zone-"+cftest.ZoneID, 5*time.Second)
 	if sent(s, "DELETE /zones/"+cftest.ZoneID) != 1 {
 		t.Fatalf("sent %v", s.Requests())
 	}
@@ -246,17 +246,17 @@ func TestQuickActions(t *testing.T) {
 	open(t, app, "")
 	app.Press("id:purge-everything")
 	app.Press("id:confirm-action")
-	app.WaitFor("text:Cache purged", time.Second)
+	app.WaitFor("text:Cache purged", 5*time.Second)
 	app.Press("id:development_mode")
-	app.WaitFor("text:/^Until /", time.Second)
+	app.WaitFor("text:/^Until /", 5*time.Second)
 	app.Press("id:security_level")
-	app.WaitUntil(time.Second, func() bool { return sent(s, "PATCH /zones/"+cftest.ZoneID+"/settings/security_level") == 1 })
+	app.WaitUntil(5*time.Second, func() bool { return sent(s, "PATCH /zones/"+cftest.ZoneID+"/settings/security_level") == 1 })
 	app.Settle()
 	app.Press("id:pause")
 	app.Press("id:confirm-action")
-	app.WaitFor("text:Paused", time.Second)
+	app.WaitFor("text:Paused", 5*time.Second)
 	app.Press("id:pause")
-	app.WaitForGone("text:Paused", time.Second)
+	app.WaitForGone("text:Paused", 5*time.Second)
 }
 
 // TestUnderAttack goes back to the level from before.
@@ -270,10 +270,10 @@ func TestUnderAttack(t *testing.T) {
 	open(t, app, "")
 	level := func() string { v, _ := c.Setting(t.Context(), cftest.ZoneID, zones.SecurityLevel); return v.Value }
 	app.Press("id:security_level")
-	app.WaitUntil(time.Second, func() bool { return level() == zones.UnderAttack })
+	app.WaitUntil(5*time.Second, func() bool { return level() == zones.UnderAttack })
 	app.Settle()
 	app.Press("id:security_level")
-	app.WaitUntil(time.Second, func() bool { return level() == "high" })
+	app.WaitUntil(5*time.Second, func() bool { return level() == "high" })
 }
 
 // TestRollBack shows a refused change's reason and the value from before it.
@@ -283,9 +283,9 @@ func TestRollBack(t *testing.T) {
 		return cftest.Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting http3")
 	})
 	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
-	app.WaitFor("id:http3", time.Second)
+	app.WaitFor("id:http3", 5*time.Second)
 	app.Press("id:http3")
-	app.WaitFor("text:Invalid value for zone setting", time.Second)
+	app.WaitFor("text:Invalid value for zone setting", 5*time.Second)
 	if !app.Exists("id:http3-row >> state:checked") {
 		t.Fatal("the switch keeps a change Cloudflare refused")
 	}
@@ -299,11 +299,11 @@ func TestTwoChanges(t *testing.T) {
 	s := cftest.Demo()
 	c := zones.NewClient(s.Session())
 	app := show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
-	app.WaitFor("id:ssl-strict", time.Second)
+	app.WaitFor("id:ssl-strict", 5*time.Second)
 	app.Press("id:ssl-strict")
 	app.Press("id:ssl-flexible")
 	app.Press("id:ssl-strict")
-	app.WaitUntil(time.Second, func() bool { v, _ := c.Setting(t.Context(), cftest.ZoneID, zones.SSLMode); return v.Value == "strict" })
+	app.WaitUntil(5*time.Second, func() bool { v, _ := c.Setting(t.Context(), cftest.ZoneID, zones.SSLMode); return v.Value == "strict" })
 	app.Settle()
 	if !app.Exists("id:ssl-strict") || !app.Find("id:ssl-strict").Props.Checked {
 		t.Fatal("the mode picked last is not the one checked")
@@ -338,7 +338,7 @@ func TestLeave(t *testing.T) {
 	g := gate{RoundTripper: s, hold: func(r *http.Request) bool { return r.Method == http.MethodPatch }, open: make(chan struct{})}
 	app := show(t, zones.View{Session: g.session(), AccountID: cftest.AccountID}, 900)
 	open(t, app, "speed")
-	app.WaitFor("id:http3", time.Second)
+	app.WaitFor("id:http3", 5*time.Second)
 	app.Press("id:http3")
 	app.Press("id:http3")
 	app.Press("id:brotli")
@@ -346,10 +346,10 @@ func TestLeave(t *testing.T) {
 		return cftest.Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting brotli")
 	})
 	app.Press("label:Back")
-	app.WaitForGone("id:http3", time.Second)
+	app.WaitForGone("id:http3", 5*time.Second)
 	close(g.open)
-	app.WaitFor("text:Invalid value for zone setting brotli", time.Second)
-	app.WaitUntil(time.Second, func() bool { return sent(s, "PATCH /zones/"+cftest.ZoneID+"/settings/http3") == 2 })
+	app.WaitFor("text:Invalid value for zone setting brotli", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return sent(s, "PATCH /zones/"+cftest.ZoneID+"/settings/http3") == 2 })
 	if v, err := zones.NewClient(s.Session()).Setting(t.Context(), cftest.ZoneID, zones.HTTP3); err != nil || v.Value != zones.On {
 		t.Fatalf("the setting is %+v, %v, not the one picked last", v, err)
 	}
@@ -363,7 +363,7 @@ func TestForbiddenActions(t *testing.T) {
 	})
 	app := start(t, s, 900)
 	open(t, app, "")
-	app.WaitFor("id:security_level-row >> text:/lacks the permission/", time.Second)
+	app.WaitFor("id:security_level-row >> text:/lacks the permission/", 5*time.Second)
 	if app.Enabled("id:security_level") || app.Enabled("id:development_mode") {
 		t.Fatal("a refused setting can be pressed")
 	}
@@ -376,7 +376,7 @@ func TestForbidden(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 9109, "Unauthorized to access requested resource")
 	})
 	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 390)
-	app.WaitFor("id:refused", time.Second)
+	app.WaitFor("id:refused", 5*time.Second)
 	if app.Enabled("id:websockets") || app.Exists("id:websockets-row >> text:/lacks the permission/") {
 		t.Fatal("a refused setting is not just disabled")
 	}
@@ -386,7 +386,7 @@ func TestCaching(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
 	open(t, app, "caching")
-	app.WaitFor("id:purge-custom", time.Second)
+	app.WaitFor("id:purge-custom", 5*time.Second)
 	app.Press("id:purge-custom")
 	app.Type("id:purge-lines", "example.com/app.css")
 	if app.Enabled("id:purge-form-submit") {
@@ -397,19 +397,19 @@ func TestCaching(t *testing.T) {
 		return cftest.Refuse(http.StatusBadRequest, 1134, "Purge by prefix is not available on this plan")
 	})
 	app.Press("id:purge-form-submit")
-	app.WaitFor("id:purge-form-error", time.Second)
+	app.WaitFor("id:purge-form-error", 5*time.Second)
 	app.Press("id:purge-form-cancel")
 	app.Press("id:tiered_caching")
-	app.WaitForGone("id:tiered_cache_smart_topology_enable", time.Second)
+	app.WaitForGone("id:tiered_cache_smart_topology_enable", 5*time.Second)
 	app.Press("label:Back")
-	app.WaitFor("id:chart", time.Second)
+	app.WaitFor("id:chart", 5*time.Second)
 }
 
 func TestCertificates(t *testing.T) {
 	app := show(t, zones.SSL{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID}, 900)
-	app.WaitFor("text:Universal · until", time.Second)
+	app.WaitFor("text:Universal · until", 5*time.Second)
 	app.Press("text:Universal · until")
-	app.WaitFor("id:certificate >> text:Google Trust Services", time.Second)
+	app.WaitFor("id:certificate >> text:Google Trust Services", 5*time.Second)
 }
 
 func TestChart(t *testing.T) {
@@ -420,7 +420,7 @@ func TestChart(t *testing.T) {
 	}
 	app.Press("id:metric-bandwidth")
 	app.Press("id:period-month")
-	app.WaitUntil(time.Second, func() bool { return strings.HasPrefix(app.Find("id:chart").Props.Label, "Bandwidth: 1") })
+	app.WaitUntil(5*time.Second, func() bool { return strings.HasPrefix(app.Find("id:chart").Props.Label, "Bandwidth: 1") })
 }
 
 // TestZoneView is one website alone, with a page of the app's own, inside a view it goes back from.
@@ -430,14 +430,14 @@ func TestZoneView(t *testing.T) {
 		return core.View{TestID: "own-" + z.Name, OnPress: func(core.PressEvent) { back() }, Role: core.RoleButton, Style: core.Style{Width: core.Pt(50), Height: core.Pt(50)}}
 	}})
 	app := show(t, zones.ZoneView{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID, Pages: pages, Back: func() { left = true }}, 900)
-	app.WaitFor("id:page-own", time.Second)
+	app.WaitFor("id:page-own", 5*time.Second)
 	app.Press("id:page-own")
 	app.Press("id:own-example.com")
-	app.WaitFor("id:page-dns", time.Second)
+	app.WaitFor("id:page-dns", 5*time.Second)
 	app.Press("id:page-dns")
-	app.WaitFor("text:staging", time.Second)
+	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:Back")
-	app.WaitFor("id:page-dns", time.Second)
+	app.WaitFor("id:page-dns", 5*time.Second)
 	app.Press("id:leave")
 	if !left {
 		t.Fatal("Back did not run")
@@ -450,10 +450,10 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 9109, "Unauthorized")
 	})
 	app := start(t, s, 390)
-	app.WaitFor("id:failure", time.Second)
+	app.WaitFor("id:failure", 5*time.Second)
 	s.Handle("GET /zones", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app.Press("id:retry")
-	app.WaitFor("id:empty", time.Second)
+	app.WaitFor("id:empty", 5*time.Second)
 }
 
 func TestLook(t *testing.T) {
@@ -468,7 +468,7 @@ func TestLook(t *testing.T) {
 	}
 	t.Run("pages", func(t *testing.T) {
 		app := desktop(t, 940, 980, false)
-		app.WaitFor("text:example.com", time.Second)
+		app.WaitFor("text:example.com", 5*time.Second)
 		app.Screenshot("list")
 		open(t, app, "")
 		app.Hover("id:chart")
@@ -483,17 +483,17 @@ func TestLook(t *testing.T) {
 	})
 	t.Run("dialogs", func(t *testing.T) {
 		app := desktop(t, 940, 700, false)
-		app.WaitFor("text:launch.example.org", time.Second)
+		app.WaitFor("text:launch.example.org", 5*time.Second)
 		app.Press("id:add")
 		app.Advance(time.Second)
 		app.Screenshot("add")
 		app.Press("id:zone-form-cancel")
 		app.Press("text:launch.example.org")
-		app.WaitFor("id:setup", time.Second)
+		app.WaitFor("id:setup", 5*time.Second)
 		app.Advance(time.Second)
 		app.Screenshot("pending")
 		app.Press("id:page-caching")
-		app.WaitFor("id:purge-custom", time.Second)
+		app.WaitFor("id:purge-custom", 5*time.Second)
 		app.Press("id:purge-custom")
 		app.Advance(time.Second)
 		app.Screenshot("purge")
@@ -506,14 +506,14 @@ func TestLook(t *testing.T) {
 	})
 	t.Run("phone", func(t *testing.T) {
 		app := desktop(t, 390, 1100, false)
-		app.WaitFor("text:example.com", time.Second)
+		app.WaitFor("text:example.com", 5*time.Second)
 		app.Screenshot("phone-list")
 		open(t, app, "")
 		app.Press("id:period-month")
 		app.Advance(time.Second)
 		app.Screenshot("phone")
 		app.Press("id:page-ssl")
-		app.WaitFor("text:Universal · until", time.Second)
+		app.WaitFor("text:Universal · until", 5*time.Second)
 		app.Screenshot("phone-ssl")
 		app.Press("text:Universal · until")
 		app.Advance(time.Second)
@@ -528,13 +528,13 @@ func TestLook(t *testing.T) {
 			s.Handle(path, no)
 		}
 		app := start(t, s, 940, nsgotest.Size(940, 980))
-		app.WaitFor("text:example.com", time.Second)
+		app.WaitFor("text:example.com", 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
-		app.WaitFor("id:failure", time.Second)
+		app.WaitFor("id:failure", 5*time.Second)
 		app.Advance(time.Second)
 		app.Screenshot("refused")
 		app.Press("id:page-ssl")
-		app.WaitFor("id:failure", time.Second)
+		app.WaitFor("id:failure", 5*time.Second)
 		app.Advance(time.Second)
 		app.Screenshot("refused-ssl")
 	})

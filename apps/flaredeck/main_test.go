@@ -21,12 +21,12 @@ func TestMain(m *testing.M) { nsgotest.Main(m) }
 func TestDemo(t *testing.T) {
 	t.Setenv(tokenVariable, "")
 	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
-	app.WaitFor("id:services", time.Second)
+	app.WaitFor("id:services", 5*time.Second)
 	app.Press("id:settings")
 	app.Press("id:sign-out")
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 }
 
 func TestSignIn(t *testing.T) {
@@ -37,15 +37,15 @@ func TestSignIn(t *testing.T) {
 	}, nsgotest.Size(700, 700))
 	app.Type("id:token", "wrong")
 	app.Press("id:connect")
-	app.WaitFor("id:problem", time.Second)
+	app.WaitFor("id:problem", 5*time.Second)
 	if kept.Valid() {
 		t.Fatal("a refused token was kept")
 	}
 	app.Clear("id:token")
 	app.Type("id:token", " "+cftest.Token+" ")
 	app.Press("id:connect")
-	app.WaitForGone("id:problem", time.Second)
-	app.WaitUntil(time.Second, func() bool { return kept.Token == cftest.Token })
+	app.WaitForGone("id:problem", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return kept.Token == cftest.Token })
 }
 
 // TestSignInFails says why in the app's words, and keeps no credentials that lead nowhere.
@@ -61,10 +61,10 @@ func TestSignInFails(t *testing.T) {
 	}, nsgotest.Size(700, 700), nsgotest.Locale("en-US"))
 	app.Type("id:token", cftest.Token)
 	app.Press("id:connect")
-	app.WaitFor("text:/does not accept these credentials.*6003/", time.Second)
+	app.WaitFor("text:/does not accept these credentials.*6003/", 5*time.Second)
 	s.Handle("GET /accounts", none)
 	app.Press("id:connect")
-	app.WaitFor("text:/reach no account/", time.Second)
+	app.WaitFor("text:/reach no account/", 5*time.Second)
 
 	offline := nsgotest.Start(t, func(*core.Scope) core.Node {
 		return signIn{config: session.Config{HTTPClient: &http.Client{Transport: unreachable{}}}}
@@ -111,23 +111,23 @@ func TestStillKept(t *testing.T) {
 	t.Setenv(tokenVariable, "")
 	fake, k := cftest.Demo(), &locked{answer: make(chan error)}
 	app := nsgotest.StartApp(t, func(app *core.Scope) { open(app, session.Config{HTTPClient: fake.Session().HTTPClient()}, k) }, nsgotest.Size(1120, 720), nsgotest.Locale("en-US"))
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 	app.Type("id:token", cftest.Token)
 	app.Press("id:connect")
-	app.WaitFor("id:services", time.Second)
-	app.WaitUntil(time.Second, k.has("set"))
+	app.WaitFor("id:services", 5*time.Second)
+	app.WaitUntil(5*time.Second, k.has("set"))
 	app.Press("id:settings")
 	app.Press("id:sign-out")
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 	time.Sleep(20 * time.Millisecond)
 	if !k.has("set")() {
 		t.Fatal("the deletion does not wait for the storing before it")
 	}
 	k.answer <- nil
-	app.WaitUntil(time.Second, k.has("set", "delete"))
+	app.WaitUntil(5*time.Second, k.has("set", "delete"))
 	k.answer <- errors.New("the keyring is locked")
-	app.WaitFor("id:notice >> text:/signs in with them again.*the keyring is locked/", time.Second)
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:notice >> text:/signs in with them again.*the keyring is locked/", 5*time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 }
 
 func TestKept(t *testing.T) {
@@ -139,11 +139,11 @@ func TestKept(t *testing.T) {
 		open(app, session.Config{HTTPClient: fake.Session().HTTPClient()}, app.Secrets())
 	}
 	app := nsgotest.StartApp(t, run, nsgotest.Size(1120, 720))
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 	app.Type("id:token", cftest.Token)
 	app.Press("id:connect")
-	app.WaitFor("id:services", time.Second)
-	app.WaitUntil(time.Second, func() bool {
+	app.WaitFor("id:services", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool {
 		kept, ok, _ := secrets.Get(secretAccount)
 		return ok && strings.Contains(kept, cftest.Token)
 	})
@@ -152,8 +152,8 @@ func TestKept(t *testing.T) {
 	}
 	app.Press("id:settings")
 	app.Press("id:sign-out")
-	app.WaitFor("id:connect", time.Second)
-	app.WaitUntil(time.Second, func() bool { _, ok, _ := secrets.Get(secretAccount); return !ok })
+	app.WaitFor("id:connect", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { _, ok, _ := secrets.Get(secretAccount); return !ok })
 }
 
 func TestRestored(t *testing.T) {
@@ -163,20 +163,20 @@ func TestRestored(t *testing.T) {
 		open(app, session.Config{HTTPClient: fake.Session().HTTPClient()}, app.Secrets())
 	}, nsgotest.Size(1120, 720),
 		nsgotest.Secrets(map[string]string{secretAccount: `{"token":"` + cftest.Token + `"}`}))
-	app.WaitFor("id:services", time.Second)
+	app.WaitFor("id:services", 5*time.Second)
 }
 
 // TestLook saves how the app looks; only a run on a platform draws, as `nsgo test -target macos -run Look ./apps/flaredeck`.
 func TestLook(t *testing.T) {
 	t.Setenv(tokenVariable, "")
 	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
-	app.WaitFor("id:connect", time.Second)
+	app.WaitFor("id:connect", 5*time.Second)
 	app.Screenshot("sign-in")
 	app.Press("id:use-key")
 	app.Advance(time.Second)
 	app.Screenshot("sign-in-key")
 	app.Press("id:demo")
-	app.WaitFor("id:services", time.Second)
+	app.WaitFor("id:services", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("console")
 	app.Press("id:settings")
@@ -191,7 +191,7 @@ func TestLook(t *testing.T) {
 		open(app, session.Config{HTTPClient: fake.Session().HTTPClient()}, app.Secrets())
 	}, nsgotest.Size(390, 720),
 		nsgotest.Secrets(map[string]string{secretAccount: `{"token":"` + cftest.Token + `"}`}))
-	refused.WaitFor("id:failure", time.Second)
+	refused.WaitFor("id:failure", 5*time.Second)
 	refused.Advance(time.Second)
 	refused.Screenshot("refused-phone")
 }

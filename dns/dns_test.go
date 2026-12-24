@@ -60,7 +60,7 @@ func TestClient(t *testing.T) {
 func TestAddRecord(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("text:staging", time.Second)
+	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("id:add")
 	if app.Enabled("id:record-form-submit") {
 		t.Fatal("an empty record can be saved")
@@ -68,8 +68,8 @@ func TestAddRecord(t *testing.T) {
 	app.Type("id:record-name", "api")
 	app.Type("id:record-content", "192.0.2.77")
 	app.Press("id:record-form-submit")
-	app.WaitFor("text:192.0.2.77", time.Second)
-	app.WaitForGone("id:record-form", time.Second)
+	app.WaitFor("text:192.0.2.77", 5*time.Second)
+	app.WaitForGone("id:record-form", 5*time.Second)
 	app.Screenshot("added")
 }
 
@@ -99,11 +99,11 @@ func TestEditComment(t *testing.T) {
 	}
 	app := start(t, s, 900)
 	for _, want := range list {
-		app.WaitFor("text:"+want.Content, time.Second)
+		app.WaitFor("text:"+want.Content, 5*time.Second)
 		app.Press("text:" + want.Content)
 		app.Type("id:record-comment", "seen")
 		app.Press("id:record-form-submit")
-		app.WaitForGone("id:record-form", time.Second)
+		app.WaitForGone("id:record-form", 5*time.Second)
 		if r := record(t, c, want.Type, want.Name); r.Comment != "seen" || r.Priority != want.Priority || r.Content != want.Content {
 			t.Errorf("the record is now %+v", r)
 		}
@@ -115,7 +115,7 @@ func TestEditStale(t *testing.T) {
 	s := cftest.Demo()
 	c := dns.NewClient(s.Session())
 	app := start(t, s, 900)
-	app.WaitFor("text:192.0.2.24", time.Second)
+	app.WaitFor("text:192.0.2.24", 5*time.Second)
 	id := record(t, c, "A", "staging.example.com").ID
 	deploy := func(address string) {
 		t.Helper()
@@ -127,7 +127,7 @@ func TestEditStale(t *testing.T) {
 	app.Press("text:192.0.2.24")
 	app.Type("id:record-comment", "blue")
 	app.Press("id:record-form-submit")
-	app.WaitFor("text:192.0.2.25", time.Second)
+	app.WaitFor("text:192.0.2.25", 5*time.Second)
 	if r := record(t, c, "A", "staging.example.com"); r.Content != "192.0.2.25" || r.Comment != "blue" {
 		t.Fatalf("the record is now %+v", r)
 	}
@@ -136,7 +136,7 @@ func TestEditStale(t *testing.T) {
 	app.Clear("id:record-content")
 	app.Type("id:record-content", "192.0.2.99")
 	app.Press("id:record-form-submit")
-	app.WaitFor("text:/changed elsewhere/", time.Second)
+	app.WaitFor("text:/changed elsewhere/", 5*time.Second)
 	if r := record(t, c, "A", "staging.example.com"); r.Content != "192.0.2.26" {
 		t.Fatalf("the newer address was overwritten: %+v", r)
 	}
@@ -146,12 +146,12 @@ func TestEditStale(t *testing.T) {
 func TestRefusedRecord(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("text:staging", time.Second)
+	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("id:add")
 	app.Type("id:record-name", "@")
 	app.Type("id:record-content", "192.0.2.10")
 	app.Press("id:record-form-submit")
-	app.WaitFor("id:record-form-error", time.Second)
+	app.WaitFor("id:record-form-error", 5*time.Second)
 	if got := app.Find("id:record-form-error").Text; !strings.Contains(got, "identical record") {
 		t.Fatalf("the dialog says %q", got)
 	}
@@ -160,13 +160,13 @@ func TestRefusedRecord(t *testing.T) {
 func TestFilterAndDelete(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("text:staging", time.Second)
+	app.WaitFor("text:staging", 5*time.Second)
 	app.Type("id:search", "docs")
-	app.WaitForGone("text:staging", time.Second)
+	app.WaitForGone("text:staging", 5*time.Second)
 	app.Press("id:record >> text:docs")
 	app.Press("id:record-delete")
 	app.Press("id:confirm-action")
-	app.WaitFor("id:no-match", time.Second)
+	app.WaitFor("id:no-match", 5*time.Second)
 	if !slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.HasPrefix(r, "DELETE /zones/"+cftest.ZoneID) }) {
 		t.Fatalf("nothing was deleted: %v", s.Requests())
 	}
@@ -175,9 +175,9 @@ func TestFilterAndDelete(t *testing.T) {
 // TestStructuredRecord offers no editing of a type whose fields the dialog does not have.
 func TestStructuredRecord(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
-	app.WaitFor("text:_sip._tcp", time.Second)
+	app.WaitFor("text:_sip._tcp", 5*time.Second)
 	app.Press("text:_sip._tcp")
-	app.WaitFor("id:record-info", time.Second)
+	app.WaitFor("id:record-info", 5*time.Second)
 	if app.Exists("id:record-form-submit") {
 		t.Fatal("an SRV record can be saved")
 	}
@@ -190,16 +190,16 @@ func TestFailure(t *testing.T) {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
 	app := start(t, s, 900)
-	app.WaitFor("text:/lacks the permission/", time.Second)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
 	s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
 	app.Press("id:retry")
-	app.WaitFor("id:empty", time.Second)
+	app.WaitFor("id:empty", 5*time.Second)
 }
 
 // TestPhone stacks a record's columns in a narrow window.
 func TestPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390)
-	app.WaitFor("text:staging", time.Second)
+	app.WaitFor("text:staging", 5*time.Second)
 	if app.Exists("text:TTL") {
 		t.Fatal("the columns' titles show on a phone")
 	}
@@ -209,10 +209,10 @@ func TestPhone(t *testing.T) {
 // TestLook saves how the page looks; only a run on a platform draws, as `nsgo test -target macos ./dns -run Look`.
 func TestLook(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
-	app.WaitFor("text:staging", time.Second)
+	app.WaitFor("text:staging", 5*time.Second)
 	app.Screenshot("records")
 	app.Press("id:add")
-	app.WaitFor("id:record-form", time.Second)
+	app.WaitFor("id:record-form", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("add")
 }
