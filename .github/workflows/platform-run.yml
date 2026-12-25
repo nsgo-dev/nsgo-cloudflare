@@ -1,0 +1,37 @@
+name: Platform run
+on:
+  push:
+    branches: [tmp/platform-run]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache-dependency-path: go.sum}
+      - run: go tool nsgo test -target ios_simulator -v -timeout 10m -run '^TestWalk$' -screenshots screenshots/walk ./apps/flaredeck
+      - if: always()
+        run: go tool nsgo test -target ios_simulator -v -timeout 10m -run '^Test([^W]|W[^a])' -screenshots screenshots/app ./apps/flaredeck
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: ios, path: screenshots, if-no-files-found: ignore}
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache-dependency-path: go.sum}
+      - run: go tool nsgo test ./...
+      - if: always()
+        run: go tool nsgo test -target windows -v -timeout 10m -screenshots screenshots/app ./apps/flaredeck
+      - if: always()
+        run: go tool nsgo test -target windows -v -timeout 10m -screenshots screenshots/console ./console
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: windows, path: screenshots, if-no-files-found: ignore}
