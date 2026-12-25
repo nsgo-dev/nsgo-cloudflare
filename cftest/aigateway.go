@@ -51,17 +51,19 @@ func gatewayLogs(s *Server, count int) []map[string]any {
 }
 
 func aiGatewayData(s *Server) {
+	// Gateways have their times in another form than everything else.
+	at := func(t time.Time) string { return t.UTC().Format(time.DateTime) }
 	gateway := func(id string, fields map[string]any) map[string]any {
-		g := map[string]any{"id": id, "internal_id": s.ID(), "is_default": false, "created_at": demoTime.AddDate(0, -8, 0), "modified_at": demoTime, "cache_invalidate_on_update": false, "cache_ttl": 0, "collect_logs": true,
+		g := map[string]any{"id": id, "internal_id": s.ID(), "is_default": false, "created_at": at(demoTime.AddDate(0, -8, 0)), "modified_at": at(demoTime), "cache_invalidate_on_update": false, "cache_ttl": 0, "collect_logs": true,
 			"rate_limiting_interval": 0, "rate_limiting_limit": 0, "rate_limiting_technique": "fixed", "authentication": true, "guardrails": nil, "logpush": false, "retry_max_attempts": nil, "store_id": ""}
 		maps.Copy(g, fields)
 		return g
 	}
 	list := []map[string]any{
-		gateway("default", map[string]any{"is_default": true, "modified_at": demoTime.AddDate(0, -8, 0)}),
+		gateway("default", map[string]any{"is_default": true, "modified_at": at(demoTime.AddDate(0, -8, 0))}),
 		gateway("production", map[string]any{"cache_ttl": 3600, "rate_limiting_limit": 1000, "rate_limiting_interval": 60, "rate_limiting_technique": "sliding", "retry_max_attempts": 3}),
-		gateway("support-bot", map[string]any{"cache_ttl": 300, "authentication": false, "modified_at": demoTime.AddDate(0, -2, 0)}),
-		gateway("experiments", map[string]any{"collect_logs": false, "rate_limiting_limit": 50, "rate_limiting_interval": 600, "modified_at": demoTime.AddDate(0, -1, 0)}),
+		gateway("support-bot", map[string]any{"cache_ttl": 300, "authentication": false, "modified_at": at(demoTime.AddDate(0, -2, 0))}),
+		gateway("experiments", map[string]any{"collect_logs": false, "rate_limiting_limit": 50, "rate_limiting_interval": 600, "modified_at": at(demoTime.AddDate(0, -1, 0))}),
 	}
 	logs := map[string][]map[string]any{"production": gatewayLogs(s, 130), "support-bot": gatewayLogs(s, 12)}
 	find := func(id string) int {
@@ -91,7 +93,7 @@ func aiGatewayData(s *Server) {
 		case find(id) >= 0:
 			return Refuse(http.StatusConflict, 7003, "A gateway with this ID already exists")
 		}
-		body["authentication"], body["created_at"], body["modified_at"] = true, demoTime, demoTime
+		body["authentication"], body["created_at"], body["modified_at"] = true, at(demoTime), at(demoTime)
 		list = append(list, gateway(id, body))
 		return Result(list[len(list)-1])
 	})
@@ -115,7 +117,7 @@ func aiGatewayData(s *Server) {
 		if _, ok := body["authentication"]; !ok {
 			body["authentication"] = old["authentication"]
 		}
-		maps.Copy(body, map[string]any{"internal_id": old["internal_id"], "is_default": old["is_default"], "created_at": old["created_at"], "modified_at": demoTime})
+		maps.Copy(body, map[string]any{"internal_id": old["internal_id"], "is_default": old["is_default"], "created_at": old["created_at"], "modified_at": at(demoTime)})
 		// What a request leaves out goes back to its default.
 		list[i] = gateway(r.PathValue("id"), body)
 		return Result(list[i])

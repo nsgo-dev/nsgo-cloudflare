@@ -187,13 +187,19 @@ func tokensData(s *Server) {
 		}
 		on("GET "+at+"/{token}", func(_ *Request, i int) Response { return Result((*list)[i]) })
 		on("PUT "+at+"/{token}", func(r *Request, i int) Response {
+			if (*list)[i]["status"] == "expired" {
+				return Refuse(http.StatusNotFound, 1003, "Token not found")
+			}
 			next := map[string]any{}
 			r.Decode(&next)
 			if no := check(prefix, next); no != nil {
 				return *no
 			}
-			// What the request leaves out goes, but for what no request sets.
-			for _, k := range []string{"id", "issued_on", "last_used_on", "token_prefix", "token_suffix", "creator_email_at_creation"} {
+			// What the request leaves out stays.
+			for _, k := range []string{"not_before", "expires_on", "condition", "id", "issued_on", "last_used_on", "token_prefix", "token_suffix", "creator_email_at_creation"} {
+				if _, given := next[k]; given && !slices.Contains([]string{"id", "issued_on"}, k) {
+					continue
+				}
 				if v, ok := (*list)[i][k]; ok {
 					next[k] = v
 				}

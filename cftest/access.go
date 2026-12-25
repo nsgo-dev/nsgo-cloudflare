@@ -408,7 +408,7 @@ func accessData(s *Server) {
 		if !slices.ContainsFunc(append(slices.Clone(policies), groups...), func(p object) bool { return uses(p, id(o)) }) {
 			return nil
 		}
-		r := Refuse(http.StatusConflict, 12133, "access.api.error.group_in_use")
+		r := Refuse(http.StatusBadRequest, 11022, "access.api.error.group_in_use")
 		return &r
 	})
 
@@ -494,7 +494,7 @@ func accessData(s *Server) {
 		if !slices.ContainsFunc(policies, func(p object) bool { return uses(p, id(o)) }) {
 			return nil
 		}
-		r := Refuse(http.StatusConflict, 12139, "access.api.error.service_token_in_use")
+		r := Refuse(http.StatusBadRequest, 12139, "access.api.error.service_token_in_use: cannot delete service token because it is used by a policy, group, or app SCIM configuration. remove all references to it and try again, or rotate the service token")
 		return &r
 	})
 

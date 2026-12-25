@@ -429,18 +429,24 @@ func IsTaken(err error) bool {
 
 // Start starts an instance with JSON parameters, none when empty, and returns it. Cloudflare makes up its ID when that is empty.
 func (c *Client) Start(ctx context.Context, account, workflow, id, params string) (Instance, error) {
-	in := cfworkflows.InstanceNewParams{AccountID: cloudflare.F(account)}
+	in := map[string]any{}
 	if id != "" {
-		in.InstanceID = cloudflare.F(id)
+		in["instance_id"] = id
 	}
 	if strings.TrimSpace(params) != "" {
-		in.Params = cloudflare.F(params)
+		// The SDK sends them as a string, which is then what the Worker gets.
+		in["params"] = json.RawMessage(params)
 	}
-	made, err := cfworkflows.NewInstanceService(c.session.Options()...).New(ctx, workflow, in, session.Once())
-	if err != nil {
+	var made struct {
+		ID      string `json:"id"`
+		Status  Status `json:"status"`
+		Version string `json:"version_id"`
+		Source  string `json:"trigger_source"`
+	}
+	if err := c.session.JSON(ctx, http.MethodPost, at(account, workflow, "instances"), nil, in, &made); err != nil {
 		return Instance{}, err
 	}
-	return Instance{ID: made.ID, Status: Status(made.Status), Version: made.VersionID, Source: string(made.TriggerSource)}, nil
+	return Instance{ID: made.ID, Status: made.Status, Version: made.Version, Source: made.Source}, nil
 }
 
 // words is a value's text: a string as it is, null as nothing, and anything else as its JSON.

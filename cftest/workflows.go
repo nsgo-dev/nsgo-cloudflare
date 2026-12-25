@@ -453,8 +453,9 @@ func workflowsData(s *Server) {
 	})
 	on("POST /instances", func(r *Request, f *flow) Response {
 		var b struct {
-			ID     *string `json:"instance_id"`
-			Params *string `json:"params"`
+			ID *string `json:"instance_id"`
+			// Params are what the Worker gets: a string when a string is sent, whatever it holds.
+			Params json.RawMessage `json:"params"`
 		}
 		if json.Unmarshal(r.Body, &b) != nil {
 			return bad
@@ -473,7 +474,7 @@ func workflowsData(s *Server) {
 			return Refuse(http.StatusNotFound, 10200, "workflows.api.error.script.not_found")
 		}
 		var params any = map[string]any{}
-		if b.Params != nil && json.Unmarshal([]byte(*b.Params), &params) != nil {
+		if b.Params != nil && json.Unmarshal(b.Params, &params) != nil {
 			return bad
 		}
 		in := &flowInstance{id: id, status: "queued", source: "api", version: f.versions[0]["id"].(string), created: time.Now(), params: params, full: map[string]any{}, streams: map[string][]byte{}, live: true}

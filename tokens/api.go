@@ -2,7 +2,6 @@
 package tokens
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -246,26 +245,37 @@ func (p Policy) MarshalJSON() ([]byte, error) {
 	return json.Marshal(out)
 }
 
-// samePolicies reports whether a and b grant the same in the same order.
+// samePolicies reports whether a and b grant the same. Their order says nothing: Cloudflare gives a token's policies, and the groups of each, in another one from answer to answer.
 func samePolicies(a, b []Policy) bool {
-	return slices.EqualFunc(a, b, func(a, b Policy) bool {
-		x, errX := json.Marshal(a)
-		y, errY := json.Marshal(b)
-		return errX == nil && errY == nil && bytes.Equal(x, y)
-	})
+	written := func(policies []Policy) ([]string, bool) {
+		list := make([]string, len(policies))
+		for i, p := range policies {
+			p.Groups = slices.SortedFunc(slices.Values(p.Groups), func(a, b Group) int { return strings.Compare(a.ID, b.ID) })
+			data, err := json.Marshal(p)
+			if err != nil {
+				return nil, false
+			}
+			list[i] = string(data)
+		}
+		slices.Sort(list)
+		return list, true
+	}
+	x, okX := written(a)
+	y, okY := written(b)
+	return okX && okY && slices.Equal(x, y)
 }
 
-// body is t as a request that replaces it.
+// body is t as a request that replaces it. Cloudflare keeps what an update leaves out, so what t does not have is said.
 func (t Token) body() map[string]any {
 	out := map[string]any{"name": t.Name, "policies": t.Policies}
 	if t.Policies == nil {
 		out["policies"] = []Policy{}
 	}
-	if !t.NotBefore.IsZero() {
-		out["not_before"] = t.NotBefore.UTC().Truncate(time.Second)
-	}
-	if !t.Expires.IsZero() {
-		out["expires_on"] = t.Expires.UTC().Truncate(time.Second)
+	for name, at := range map[string]time.Time{"not_before": t.NotBefore, "expires_on": t.Expires} {
+		out[name] = nil
+		if !at.IsZero() {
+			out[name] = at.UTC().Truncate(time.Second)
+		}
 	}
 	condition, key := map[string]any{}, ipKeys[0]
 	for k, v := range t.condition {
@@ -278,9 +288,7 @@ func (t Token) body() map[string]any {
 	if len(t.Allow)+len(t.Deny) > 0 {
 		condition[key] = ranges{In: t.Allow, NotIn: t.Deny}
 	}
-	if len(condition) > 0 || len(t.condition) > 0 {
-		out["condition"] = condition
-	}
+	out["condition"] = condition
 	return out
 }
 
@@ -346,7 +354,7 @@ func (c *Client) Create(ctx context.Context, owner Owner, t Token) (Token, strin
 	return made, w.Value, err
 }
 
-// Update reads the token id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Token does not hold. An error of change saves nothing. Setting Status to Active or Disabled turns the token on or off.
+// Update reads the token id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Token does not hold. An error of change saves nothing. Setting Status to Active or Disabled turns the token on or off. Cloudflare answers for an expired token as if it did not exist.
 func (c *Client) Update(ctx context.Context, owner Owner, id string, change func(*Token) error) (Token, error) {
 	t, err := c.Get(ctx, owner, id)
 	if err != nil {
@@ -356,7 +364,7 @@ func (c *Client) Update(ctx context.Context, owner Owner, id string, change func
 		return Token{}, err
 	}
 	body := t.body()
-	// Expired follows from the time, and is no status to ask for: a token given a later time is to work again.
+	// Expired follows from the time, and is no status to ask for.
 	body["status"] = Active
 	if t.Status == Disabled {
 		body["status"] = Disabled

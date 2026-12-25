@@ -112,6 +112,21 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+// TestNoContent takes an answer of nothing for done, as some deletions give, unless something was to be read from it.
+func TestNoContent(t *testing.T) {
+	s, _ := answering(session.Credentials{Token: "hush"}, 204, "")
+	if err := s.JSON(t.Context(), "DELETE", "zones/z1/rulesets/r1", nil, nil, nil); err != nil {
+		t.Error(err)
+	}
+	var out map[string]any
+	if err := s.JSON(t.Context(), "GET", "zones/z1", nil, nil, &out); err == nil {
+		t.Error("nothing was taken for an answer")
+	}
+	if s, _ = answering(session.Credentials{Token: "hush"}, 200, `{"success":`); s.JSON(t.Context(), "DELETE", "zones/z1/rulesets/r1", nil, nil, nil) == nil {
+		t.Error("half an answer was taken for one")
+	}
+}
+
 func TestGraphQL(t *testing.T) {
 	s, _ := answering(session.Credentials{Token: "t"}, 200, `{"data":{"n":3},"errors":null}`)
 	var out struct{ N int }

@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 	"github.com/nsgo-dev/nsgo-cloudflare/tokens"
 )
 
@@ -179,10 +180,85 @@ func TestUpdateKeeps(t *testing.T) {
 	if _, err := tokens.NewClient(s.Session()).Update(t.Context(), tokens.User, "t1", func(k *tokens.Token) error { k.Name = "Mixed 2"; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"condition":{"other":{"a":1},"request.ip":{"in":["192.0.2.0/24"]}},"name":"Mixed 2","not_before":"2026-01-02T03:04:05Z","policies":[{"effect":"deny","note":"x","permission_groups":[{"id":"g1"}],"resources":{"com.cloudflare.api.account.a1":{"com.cloudflare.api.account.zone.*":"*"},"com.cloudflare.api.account.zone.z1":"*","com.example":{"deep":{"er":"*"}}}}],"status":"active"}`
+	want := `{"condition":{"other":{"a":1},"request.ip":{"in":["192.0.2.0/24"]}},"expires_on":null,"name":"Mixed 2","not_before":"2026-01-02T03:04:05Z","policies":[{"effect":"deny","note":"x","permission_groups":[{"id":"g1"}],"resources":{"com.cloudflare.api.account.a1":{"com.cloudflare.api.account.zone.*":"*"},"com.cloudflare.api.account.zone.z1":"*","com.example":{"deep":{"er":"*"}}}}],"status":"active"}`
 	if body != want {
 		t.Fatalf("the request was\n%s\nnot\n%s", body, want)
 	}
+}
+
+// TestExpired offers to delete an expired token and nothing else, as Cloudflare saves no change to one.
+func TestExpired(t *testing.T) {
+	s := cftest.Demo()
+	c := tokens.NewClient(s.Session())
+	id := named(t, c, tokens.User, "Contractor").ID
+	if _, err := c.Update(t.Context(), tokens.User, id, func(k *tokens.Token) error { k.Expires = time.Now().Add(time.Hour); return nil }); session.KindOf(err) != session.KindNotFound {
+		t.Fatalf("giving it a later end gives %v", err)
+	}
+	app := start(t, s, look{})
+	open(t, app, "Contractor")
+	app.WaitFor("id:token-page >> text:Expired", wait)
+	app.Advance(time.Second)
+	if app.Exists("id:edit") {
+		t.Fatal("an expired token can be edited")
+	}
+	app.Press("id:more")
+	app.WaitFor("id:delete", wait)
+	if app.Exists("id:roll") || app.Exists("id:disable") || app.Exists("id:enable") {
+		t.Fatal("an expired token can be rolled or turned on or off")
+	}
+	app.Press("id:delete")
+	app.WaitFor("id:confirm-action", wait)
+	app.Press("id:confirm-action")
+	app.WaitForGone("text:Contractor", wait)
+}
+
+// TestClearLimits says that a token has no end and takes requests from anywhere, as Cloudflare keeps what an update leaves out.
+func TestClearLimits(t *testing.T) {
+	s := cftest.Demo()
+	c := tokens.NewClient(s.Session())
+	made, _, err := c.Create(t.Context(), account, tokens.Token{Name: "Limited", Allow: []string{"192.0.2.0/24"}, Expires: time.Now().Add(time.Hour), NotBefore: time.Now().Add(-time.Hour),
+		Policies: []tokens.Policy{{Groups: groups(t, c, account, "DNS Read"), Resources: []tokens.Resource{{Name: "com.cloudflare.api.account.zone." + cftest.ZoneID, Access: "*"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Update(t.Context(), account, made.ID, func(k *tokens.Token) error {
+		k.Allow, k.Expires, k.NotBefore = nil, time.Time{}, time.Time{}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.Get(t.Context(), account, made.ID); err != nil || len(got.Allow) > 0 || !got.Expires.IsZero() || !got.NotBefore.IsZero() {
+		t.Fatalf("it still has allow %v, expiry %v, start %v, %v", got.Allow, got.Expires, got.NotBefore, err)
+	}
+}
+
+// TestAnyOrder saves other permissions though the policies come in another order than before, which is no change made elsewhere.
+func TestAnyOrder(t *testing.T) {
+	s := cftest.Demo()
+	id := named(t, tokens.NewClient(s.Session()), tokens.User, "Backup to R2").ID
+	var token map[string]any
+	if err := s.Session().JSON(t.Context(), "GET", "user/tokens/"+id, nil, nil, &token); err != nil {
+		t.Fatal(err)
+	}
+	s.Handle("GET /user/tokens/{token}", func(*cftest.Request) cftest.Response {
+		policies := token["policies"].([]any)
+		slices.Reverse(policies)
+		for _, p := range policies {
+			slices.Reverse(p.(map[string]any)["permission_groups"].([]any))
+		}
+		return cftest.Result(token)
+	})
+	app := start(t, s, look{})
+	open(t, app, "Backup to R2")
+	app.Press("id:edit")
+	app.WaitFor("id:kept", wait)
+	app.Press("id:choose.account")
+	app.WaitFor("label:Queues Read", wait)
+	app.Press("label:Queues Read")
+	app.Press("id:permissions-done")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:form-save") })
+	app.Press("id:form-save")
+	app.WaitForGone("id:token-form", wait)
 }
 
 // TestOwn tells a session without a token from one Cloudflare did not answer about.

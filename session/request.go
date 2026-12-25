@@ -65,7 +65,8 @@ func (s *Session) JSON(ctx context.Context, method, path string, query url.Value
 		Errors  []Problem       `json:"errors"`
 		Result  json.RawMessage `json:"result"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
+	// Some deletions answer with nothing at all.
+	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil && (err != io.EOF || out != nil) {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	if envelope.Success != nil && !*envelope.Success {
