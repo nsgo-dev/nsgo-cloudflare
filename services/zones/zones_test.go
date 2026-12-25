@@ -297,6 +297,27 @@ func TestTLS13(t *testing.T) {
 	}
 }
 
+// TestPartial asks for the record that proves a domain whose DNS stays elsewhere, not for other name servers.
+func TestPartial(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /zones/{zone}", func(r *cftest.Request) cftest.Response {
+		return cftest.Result(map[string]any{"id": r.PathValue("zone"), "name": "example.com", "status": "pending", "type": "partial", "verification_key": "966215192-518620144",
+			"name_servers": []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"}, "original_name_servers": []string{"ns1.example.net", "ns2.example.net"}, "plan": map[string]any{"name": "Business Website"}})
+	})
+	app := show(t, zones.ZoneView{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
+	app.WaitFor("id:setup", 5*time.Second)
+	if app.Exists("text:ada.ns.cloudflare.com") || app.Exists("text:registrar") {
+		t.Error("a CNAME setup is told to change its name servers")
+	}
+	for _, text := range []string{"cloudflare-verify.example.com", "966215192-518620144"} {
+		if !app.Exists("id:setup >> text:" + text) {
+			t.Errorf("the setup does not show %s", text)
+		}
+	}
+	app.Press("id:check")
+	app.WaitFor("text:Cloudflare is checking", 5*time.Second)
+}
+
 // TestRollBack shows a refused change's reason and the value from before it.
 func TestRollBack(t *testing.T) {
 	s := cftest.Demo()

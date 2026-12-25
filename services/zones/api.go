@@ -39,8 +39,16 @@ type Zone struct {
 	Type string
 	// NameServers are the ones Cloudflare assigned, OriginalNameServers what the domain had before.
 	NameServers, OriginalNameServers []string
-	Created, Activated               time.Time
+	// VerificationKey is what a "partial" zone's owner proves the domain with, as the text of a TXT record called VerificationName.
+	VerificationKey    string
+	Created, Activated time.Time
 }
+
+// VerificationName is where the DNS provider of a "partial" zone has to serve VerificationKey.
+func (z Zone) VerificationName() string { return "cloudflare-verify." + z.Name }
+
+// partial reports whether the zone's DNS stays with another provider, whose name servers the registrar goes on naming.
+func (z Zone) partial() bool { return z.Type == "partial" }
 
 // Client reads and changes zones.
 type Client struct {
@@ -59,7 +67,7 @@ func NewClient(s *session.Session) *Client {
 
 func zoneOf(z *cfzones.Zone) Zone {
 	return Zone{ID: z.ID, Name: z.Name, AccountID: z.Account.ID, Status: string(z.Status), Paused: z.Paused, Plan: z.Plan.Name, Type: string(z.Type),
-		NameServers: z.NameServers, OriginalNameServers: z.OriginalNameServers, Created: z.CreatedOn, Activated: z.ActivatedOn}
+		NameServers: z.NameServers, OriginalNameServers: z.OriginalNameServers, VerificationKey: z.VerificationKey, Created: z.CreatedOn, Activated: z.ActivatedOn}
 }
 
 // List returns every zone of the account by name, or of every account the session reaches when accountID is empty.
