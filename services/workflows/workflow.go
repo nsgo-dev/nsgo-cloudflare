@@ -1,0 +1,525 @@
+package workflows
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows/locales"
+)
+
+// tab is a part of a workflow's page.
+type tab uint8
+
+const (
+	tabInstances tab = iota
+	tabVersions
+	tabDetails
+)
+
+// chunk is the pages of a workflow's instances so far.
+type chunk struct {
+	status Status
+	items  []Instance
+	pages  int
+	// next asks for the page after them, empty after the last.
+	next string
+}
+
+// workflowPage is the state of a workflow's page, which the pages of its instances share.
+type workflowPage struct {
+	*page
+	cx      *core.Scope
+	name    string
+	tab     *core.Signal[tab]
+	confirm *kit.Confirm
+
+	workflow  *core.Resource[Workflow]
+	versions  *core.Resource[[]Version]
+	account   *core.Resource[Retention]
+	status    *core.Signal[Status]
+	query     *core.Signal[string]
+	instances *core.Resource[chunk]
+	next      *kit.Task
+	poll      *poll
+
+	starting   *core.Signal[bool]
+	id, params *core.Signal[string]
+	version    *core.Signal[Version]
+	showing    *core.Signal[bool]
+}
+
+func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPage {
+	w := &workflowPage{page: p, cx: cx, name: name, tab: core.NewSignal(cx, tabInstances), confirm: kit.NewConfirm(cx), status: core.NewSignal(cx, Status("")), query: core.NewSignal(cx, ""), next: kit.NewTask(cx),
+		starting: core.NewSignal(cx, false), id: core.NewSignal(cx, ""), params: core.NewSignal(cx, ""), version: core.NewSignal(cx, Version{}), showing: core.NewSignal(cx, false)}
+	w.workflow = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Workflow, error) {
+		return p.client.Get(ctx, p.AccountID, name)
+	})
+	w.versions = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Version, error) {
+		return p.client.Versions(ctx, p.AccountID, name)
+	})
+	w.account = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Retention, error) {
+		return p.client.Retention(ctx, p.AccountID)
+	})
+	w.instances = core.NewResource(cx, func() (Status, bool) { return w.status.Get(), true }, func(ctx context.Context, status Status, _ core.ResourceInfo) (chunk, error) {
+		return w.fetch(ctx, status, 1)
+	})
+	w.poll = newPoll(cx, func() time.Duration {
+		if !top() || w.tab.Get() != tabInstances || w.next.Busy() {
+			return 0
+		}
+		return w.pace()
+	}, w.instances.Loading, func() { w.workflow.Refetch(); w.instances.Refetch() }, func() { w.instances.Get() }, w.ask)
+	cx.Effect(func() {
+		// Why a page did not load is of no use to a list that starts over.
+		if w.instances.Loading() {
+			w.next.Reset()
+		}
+	})
+
+	refetch := func() {
+		w.workflow.Refetch()
+		if w.tab.GetUntracked() == tabInstances {
+			w.instances.Refetch()
+			return
+		}
+		w.versions.Refetch()
+		w.account.Refetch()
+	}
+	loading := func() bool {
+		if w.tab.Get() == tabInstances {
+			return w.instances.Loading()
+		}
+		return w.versions.Loading() || w.workflow.Loading()
+	}
+	orphan := func() bool { now, _ := w.workflow.Get(); return now.ScriptDeleted }
+	return kit.Page{Title: name, Back: p.back, TestID: "workflow-page",
+		Actions: []core.Node{
+			kit.Refresh(cx, loading, refetch),
+			kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-workflow", OnSelect: w.remove}),
+			ui.Button{Text: locales.StartAction(cx), Label: locales.Start(cx), Icon: lucide.Play, Disabled: orphan, TestID: "start", OnPress: func() {
+				w.id.Set("")
+				w.starting.Set(true)
+			}},
+		},
+		Body: core.Group{
+			tabs(name, w.tab, ui.Option[tab]{Value: tabInstances, Label: locales.Instances(cx), TestID: "tab-instances"},
+				ui.Option[tab]{Value: tabVersions, Label: locales.Versions(cx), TestID: "tab-versions"},
+				ui.Option[tab]{Value: tabDetails, Label: locales.Details(cx), TestID: "tab-details"}),
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				switch w.tab.Get() {
+				case tabVersions:
+					return w.versionList(cx)
+				case tabDetails:
+					return w.details(cx)
+				}
+				return w.instanceList(cx)
+			}),
+			w.startForm(cx), core.Dynamic(w.versionDialog), w.confirm,
+		}}.Screen(cx)
+}
+
+// tabs are the parts of a page, over them.
+func tabs[T comparable](label string, value *core.Signal[T], options ...ui.Option[T]) core.Node {
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(0, 2), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
+		ui.Tabs[T]{Variant: ui.TabsUnderline, Label: label, TestID: "tabs", Value: value.Get, OnChange: value.Set, Options: options},
+	}}
+}
+
+// fetch loads as many pages of the instances as there are to show.
+func (w *workflowPage) fetch(ctx context.Context, status Status, pages int) (chunk, error) {
+	c := chunk{status: status}
+	for c.pages < pages && (c.pages == 0 || c.next != "") {
+		items, next, err := w.client.Instances(ctx, w.AccountID, w.name, status, c.next)
+		if err != nil {
+			return chunk{}, err
+		}
+		c = c.with(items, next)
+	}
+	return c, nil
+}
+
+// with is c with another page, without what is in both, as after new instances moved the pages.
+func (c chunk) with(items []Instance, next string) chunk {
+	all := slices.Clone(c.items)
+	for _, item := range items {
+		if !slices.ContainsFunc(c.items, func(old Instance) bool { return old.ID == item.ID }) {
+			all = append(all, item)
+		}
+	}
+	return chunk{status: c.status, items: all, pages: c.pages + 1, next: next}
+}
+
+// loaded are the instances of the chosen status, unless they are still those of the one before.
+func (w *workflowPage) loaded() (chunk, bool) {
+	c, ok := w.instances.Get()
+	return c, ok && c.status == w.status.Get()
+}
+
+// pace is how often to look whether the instances changed: seldom when they only wait, and less often the more pages that takes.
+func (w *workflowPage) pace() time.Duration {
+	c, _ := w.loaded()
+	pace := time.Duration(0)
+	for _, one := range c.items {
+		if one.Status.moving() {
+			return time.Duration(max(c.pages, 1)) * 5 * time.Second
+		}
+		if one.Status == Waiting {
+			pace = longestWait
+		}
+	}
+	return pace
+}
+
+func (w *workflowPage) ask() (func(context.Context) error, func()) {
+	status := w.status.GetUntracked()
+	c := core.Untracked(w.cx, func() chunk { c, _ := w.loaded(); return c })
+	var fresh chunk
+	var now Workflow
+	var counted error
+	return func(ctx context.Context) (err error) {
+			if fresh, err = w.fetch(ctx, status, max(c.pages, 1)); err == nil {
+				now, counted = w.client.Get(ctx, w.AccountID, w.name)
+			}
+			return err
+		}, func() {
+			w.instances.Mutate(fresh)
+			if counted == nil {
+				w.workflow.Mutate(now)
+			}
+		}
+}
+
+// scrolled loads the next page as the end of the list comes near, which that of a search is not.
+func (w *workflowPage) scrolled() {
+	if w.query.GetUntracked() == "" {
+		w.more()
+	}
+}
+
+// more loads the next page, if there is one.
+func (w *workflowPage) more() {
+	c := core.Untracked(w.cx, func() chunk { c, _ := w.loaded(); return c })
+	if c.next == "" || w.instances.Err() != nil {
+		return
+	}
+	// A poll that is out would not have the page this one adds.
+	w.poll.task.Stop()
+	shown := w.poll.shown
+	var items []Instance
+	var next string
+	w.next.RunQuiet(func(ctx context.Context) (err error) {
+		items, next, err = w.client.Instances(ctx, w.AccountID, w.name, c.status, c.next)
+		return err
+	}, func() {
+		// A refresh or another status meanwhile started the list over.
+		if w.poll.shown == shown {
+			w.instances.Mutate(c.with(items, next))
+		}
+	})
+}
+
+func (w *workflowPage) open(id string) { w.nav.Push(route{of: w, instance: id}) }
+
+func (w *workflowPage) instanceList(cx *core.Scope) core.Node {
+	filter := ui.Select[Status]{Label: locales.Status(cx), Value: w.status.Get, OnChange: w.status.Set, TestID: "status", Style: core.Style{Width: core.Pt(170), FlexShrink: core.NoShrink},
+		OptionsFunc: func() []ui.Option[Status] {
+			options := []ui.Option[Status]{{Label: locales.AllStatuses(cx), TestID: "status-all"}}
+			now, _ := w.workflow.Get()
+			for _, s := range Statuses() {
+				label := statusName(cx, s)
+				if n := now.Instances[s]; n > 0 {
+					label = locales.Count(cx, label, n)
+				}
+				options = append(options, ui.Option[Status]{Value: s, Label: label, TestID: "status-" + string(s)})
+			}
+			return options
+		}}
+	stale := core.NewMemo(cx, func() bool {
+		_, ok := w.loaded()
+		return !ok && w.instances.Err() == nil
+	})
+	return core.VStack(ui.FillRest,
+		kit.Bar(kit.Search(cx, w.query, locales.FindInstance(cx)), filter),
+		core.Show{When: stale.Get,
+			Then: func(cx *core.Scope) core.Node {
+				return core.VStack(core.Style{Padding: core.All(kit.Gutter), FlexGrow: 1}, ui.Skeleton{Lines: 5, Label: locales.Loading(cx), TestID: "loading"})
+			},
+			Else: func(cx *core.Scope) core.Node {
+				return kit.Async[chunk]{Resource: w.instances, Then: w.instanceTable}
+			}})
+}
+
+func (w *workflowPage) instanceTable(cx *core.Scope, get func() chunk) core.Node {
+	rows := func() []Instance {
+		q := w.query.Get()
+		return slices.DeleteFunc(slices.Clone(get().items), func(one Instance) bool { return !kit.Matches(q, one.ID, one.Event) })
+	}
+	return core.VStack(ui.FillRest,
+		kit.Trouble(cx, w.poll.failed.Get, w.instances.Refetch),
+		kit.Table[Instance]{TestID: "instance", Label: locales.Instances(cx), Rows: rows, Key: func(one Instance) string { return one.ID }, OnOpen: func(one Instance) { w.open(one.ID) }, OnLoadMore: w.scrolled,
+			Empty: core.Dynamic(func(cx *core.Scope) core.Node { return w.noInstances(cx, len(get().items)) }),
+			Columns: []kit.Column[Instance]{
+				{Title: locales.Id(cx), Flex: 2, Text: func(one Instance) string { return one.ID }},
+				{Title: locales.StartedBy(cx), Wide: true, Text: func(one Instance) string { return sourceName(cx, one.Source, one.Event) }},
+				{Title: locales.Created(cx), Width: 96, Text: func(one Instance) string { return kit.Ago(cx, one.Created) }},
+				{Title: locales.Duration(cx), Width: 96, Text: func(one Instance) string {
+					if one.Ended.IsZero() {
+						return ""
+					}
+					return between(cx, one.Started, one.Ended)
+				}},
+				{Title: locales.Status(cx), Width: 100, Trailing: true, Cell: func(cx *core.Scope, row func() Instance) core.Node {
+					return statusBadge(cx, "", func() Status { return row().Status })
+				}},
+			}},
+		core.Show{When: func() bool { return w.elsewhere(get()) }, Then: func(cx *core.Scope) core.Node {
+			return core.HStack(core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(8, kit.Gutter)}, w.openTyped(cx))
+		}},
+		kit.Trouble(cx, w.next.Err, w.more),
+		foot(func() string {
+			kept, known := w.kept()
+			switch {
+			case !known:
+				return ""
+			case kept == Retention{}:
+				return locales.KeptByPlan(cx)
+			case kept.Success == kept.Error:
+				return locales.KeptSame(cx, kit.Length(cx, kept.Success))
+			}
+			return locales.Kept(cx, orElse(cx, kept.Success, locales.ThePlans(cx)), orElse(cx, kept.Error, locales.ThePlans(cx)))
+		}, core.Show{When: w.next.Busy, Then: func(cx *core.Scope) core.Node { return ui.Spinner{Label: locales.Loading(cx)} }}))
+}
+
+// noInstances shows where the table has no rows: loaded is how many there are but for the search.
+func (w *workflowPage) noInstances(cx *core.Scope, loaded int) core.Node {
+	if w.typed() == "" {
+		return kit.Blank{Icon: lucide.Workflow, Title: locales.NoInstances(cx), TestID: "no-instances"}
+	}
+	return kit.Blank{Icon: lucide.SearchX, Title: locales.NoneFound(cx, loaded), Action: w.openTyped(cx), TestID: "none-found"}
+}
+
+// typed is what the search holds, which may be the ID of an instance that is not loaded.
+func (w *workflowPage) typed() string { return strings.TrimSpace(w.query.Get()) }
+
+// elsewhere reports whether what the search holds is in the list only as a part of other IDs, while there are instances the list does not have.
+func (w *workflowPage) elsewhere(c chunk) bool {
+	id := w.typed()
+	return id != "" && (c.next != "" || c.status != "") && !slices.ContainsFunc(c.items, func(one Instance) bool { return one.ID == id }) &&
+		slices.ContainsFunc(c.items, func(one Instance) bool { return kit.Matches(id, one.ID, one.Event) })
+}
+
+// openTyped opens the instance with the ID that was typed, nil for what is too long to be one.
+func (w *workflowPage) openTyped(cx *core.Scope) core.Node {
+	// The IDs of a schedule's instances have other characters too, and are longer.
+	if len(w.typed()) > 271 {
+		return nil
+	}
+	return ui.Button{TextFunc: func() string { return locales.OpenId(cx, oneLine(w.typed())) }, Variant: ui.ButtonSecondary, OnPress: func() { w.open(core.Untracked(cx, w.typed)) }, TestID: "open-id"}
+}
+
+// kept is how long the workflow's instances are kept, by its newest version or else the account, once both are known.
+func (w *workflowPage) kept() (Retention, bool) {
+	versions, ok := w.versions.Get()
+	var own Retention
+	if len(versions) > 0 {
+		own = versions[0].Retention
+	}
+	account, set := w.account.Get()
+	return own.Or(account), ok && (set || own.Success > 0 && own.Error > 0)
+}
+
+func (w *workflowPage) remove() {
+	cx := w.page.cx
+	w.confirm.AskTyped(w.name, locales.DeleteTitle(cx), locales.DeleteText(cx, w.name), locales.Delete(cx),
+		func(ctx context.Context) error { return w.client.Delete(ctx, w.AccountID, w.name) },
+		func() {
+			kit.Notify(cx, locales.Deleted(cx))
+			w.nav.PopToRoot()
+			w.list.Refetch()
+		})
+}
+
+func (w *workflowPage) startForm(cx *core.Scope) core.Node {
+	var made Instance
+	taken := errors.New(locales.IdTaken(cx))
+	return kit.Form{Open: w.starting, Title: locales.Start(cx), Action: locales.StartAction(cx), TestID: "start-form",
+		Fields: []core.Node{
+			nameField(locales.InstanceId(cx), "start-id", locales.Automatic(cx), locales.BadId(cx), w.id),
+			jsonField(cx, locales.Params(cx), "start-params", w.params),
+		},
+		Valid: func() bool { return (w.id.Get() == "" || ValidID(w.id.Get())) && jsonProblem(cx, w.params.Get()) == "" },
+		Submit: func() func(ctx context.Context) error {
+			id, params := w.id.GetUntracked(), w.params.GetUntracked()
+			return func(ctx context.Context) (err error) {
+				if made, err = w.client.Start(ctx, w.AccountID, w.name, id, params); IsTaken(err) {
+					return taken
+				}
+				return err
+			}
+		},
+		Done: func() {
+			kit.Notify(w.page.cx, locales.Started(w.page.cx))
+			w.instances.Refetch()
+			w.workflow.Refetch()
+			w.list.Refetch()
+			w.open(made.ID)
+		}}
+}
+
+func languageName(cx *core.Scope, v Version) string {
+	switch v.Language {
+	case "javascript":
+		return locales.Javascript(cx)
+	case "python":
+		return locales.Python(cx)
+	}
+	return v.Language
+}
+
+// short is the start of a UUID, enough to tell versions apart.
+func short(id string) string {
+	head, _, _ := strings.Cut(id, "-")
+	return head
+}
+
+func (w *workflowPage) versionList(cx *core.Scope) core.Node {
+	return kit.Async[[]Version]{Resource: w.versions, IsEmpty: func(l []Version) bool { return len(l) == 0 },
+		Empty: kit.Blank{Icon: lucide.Layers, Title: locales.NoVersions(cx), TestID: "no-versions"},
+		Then: func(cx *core.Scope, get func() []Version) core.Node {
+			return kit.Table[Version]{TestID: "version", Label: locales.Versions(cx), Rows: get, Key: func(v Version) string { return v.ID },
+				OnOpen: func(v Version) {
+					w.version.Set(v)
+					w.showing.Set(true)
+				},
+				Columns: []kit.Column[Version]{
+					{Title: locales.Version(cx), Mono: true, Text: func(v Version) string { return short(v.ID) }},
+					{Title: locales.Class(cx), Text: func(v Version) string { return v.Class }},
+					{Title: locales.Language(cx), Wide: true, Text: func(v Version) string { return languageName(cx, v) }},
+					{Title: locales.Created(cx), Width: 120, Text: func(v Version) string { return kit.Ago(cx, v.Created) }},
+					{Width: 80, Trailing: true, Cell: func(cx *core.Scope, row func() Version) core.Node {
+						return core.Show{When: func() bool { l := get(); return len(l) > 0 && l[0].ID == row().ID }, Then: func(cx *core.Scope) core.Node {
+							return ui.Badge{Text: locales.Current(cx), Variant: ui.BadgeSuccess}
+						}}
+					}},
+				}}
+		}}
+}
+
+// orElse is d's length, or other for the default.
+func orElse(cx *core.Scope, d time.Duration, other string) string {
+	if d == 0 {
+		return other
+	}
+	return kit.Length(cx, d)
+}
+
+func (w *workflowPage) versionDialog(cx *core.Scope) core.Node {
+	v := w.version.Get()
+	if v.ID == "" {
+		return nil
+	}
+	account, set := w.account.Get()
+	other := locales.PlanDefault(cx)
+	if !set {
+		other = locales.NoNext(cx)
+	}
+	return kit.Info{Open: w.showing, Title: locales.Version(cx), TestID: "version-info", Children: []core.Node{
+		ui.FormSection{Children: []core.Node{
+			kit.Value(cx, locales.Id(cx), func() string { return v.ID }),
+			row(locales.Class(cx), v.Class),
+			row(locales.Language(cx), languageName(cx, v)),
+			row(locales.Created(cx), kit.Time(cx, v.Created)),
+		}},
+		ui.FormSection{Title: locales.Retention(cx), Children: retentionRows(cx, v.Retention.Or(account), other)},
+		ui.FormSection{Title: locales.Limits(cx), Children: limitRows(cx, v)},
+	}}
+}
+
+// retentionRows says how long instances are kept, and other for what is left to the default.
+func retentionRows(cx *core.Scope, kept Retention, other string) []core.Node {
+	return []core.Node{
+		row(locales.CompleteOrTerminated(cx), orElse(cx, kept.Success, other)),
+		row(locales.Errored(cx), orElse(cx, kept.Error, other)),
+	}
+}
+
+func limitRows(cx *core.Scope, v Version) []core.Node {
+	number := func(n int, other string) string {
+		if n == 0 {
+			return other
+		}
+		return kit.Count(cx, float64(n))
+	}
+	return []core.Node{
+		row(locales.Concurrency(cx), number(v.Concurrency, locales.AccountLimit(cx))),
+		row(locales.MaxSteps(cx), number(v.Steps, locales.StepsByPlan(cx))),
+		row(locales.MaxOutput(cx), kit.Bytes(cx, MaxStepOutput)),
+	}
+}
+
+func (w *workflowPage) details(cx *core.Scope) core.Node {
+	failure := func() error { return cmp.Or(w.versions.Err(), w.account.Err()) }
+	return kit.Async[Workflow]{Resource: w.workflow, Then: func(cx *core.Scope, get func() Workflow) core.Node {
+		return kit.Scroll(
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				now := get()
+				worker := row(locales.Worker(cx), now.Script)
+				if now.ScriptDeleted {
+					worker = ui.FormRow{Title: locales.Worker(cx), Value: func() string { return now.Script }, Control: ui.Badge{Text: locales.WorkerDeleted(cx), Variant: ui.BadgeWarn}}
+				}
+				rows := []core.Node{worker, row(locales.Class(cx), now.Class)}
+				if now.Jurisdiction != "" {
+					rows = append(rows, row(locales.Jurisdiction(cx), strings.ToUpper(now.Jurisdiction)))
+				}
+				last := kit.Time(cx, now.Triggered)
+				if last == "" {
+					last = locales.Never(cx)
+				}
+				return ui.FormSection{TestID: "about", Children: append(rows, row(locales.Created(cx), kit.Time(cx, now.Created)), row(locales.LastRun(cx), last), kit.Value(cx, locales.Id(cx), func() string { return now.ID }))}
+			}),
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				var rows []core.Node
+				for _, s := range get().Schedules {
+					next := locales.NoNext(cx)
+					if !s.Next.IsZero() {
+						next = locales.Next(cx, kit.Time(cx, s.Next))
+					}
+					rows = append(rows, ui.FormRow{Title: s.Cron, TitleStyle: core.Style{FontFamily: ui.Mono, FontSize: 12}, Detail: next, TestID: "schedule"})
+				}
+				if len(rows) == 0 {
+					return nil
+				}
+				return ui.FormSection{Title: locales.Schedules(cx), Children: rows}
+			}),
+			core.Show{When: func() bool { return failure() != nil },
+				Then: func(cx *core.Scope) core.Node {
+					return kit.Trouble(cx, failure, func() { w.versions.Refetch(); w.account.Refetch() })
+				},
+				Else: func(cx *core.Scope) core.Node {
+					return core.Dynamic(func(cx *core.Scope) core.Node {
+						kept, known := w.kept()
+						if !known {
+							return ui.Skeleton{Lines: 4, Label: locales.Loading(cx)}
+						}
+						versions, _ := w.versions.Get()
+						var v Version
+						if len(versions) > 0 {
+							v = versions[0]
+						}
+						return core.VStack(core.Style{Gap: 20},
+							ui.FormSection{Title: locales.Retention(cx), Footer: locales.RetentionNote(cx), Children: retentionRows(cx, kept, locales.PlanDefault(cx)), TestID: "retention"},
+							ui.FormSection{Title: locales.Limits(cx), Children: limitRows(cx, v), TestID: "limits"})
+					})
+				}})
+	}}
+}

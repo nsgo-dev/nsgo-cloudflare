@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 

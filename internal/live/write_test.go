@@ -14,17 +14,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
-	"github.com/nsgo-dev/nsgo-cloudflare/d1"
-	"github.com/nsgo-dev/nsgo-cloudflare/firewall"
-	"github.com/nsgo-dev/nsgo-cloudflare/kv"
-	"github.com/nsgo-dev/nsgo-cloudflare/queues"
-	"github.com/nsgo-dev/nsgo-cloudflare/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/tunnels"
-	"github.com/nsgo-dev/nsgo-cloudflare/turnstile"
-	"github.com/nsgo-dev/nsgo-cloudflare/workers"
 )
 
 // prefix starts the name of everything the write check makes, which is also all it may change.

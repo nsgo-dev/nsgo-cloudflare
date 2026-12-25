@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>English</strong> |
-  <a href="docs/readme/README.zh-CN.md">简体中文</a>
+  <a href="docs/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -14,6 +14,8 @@
 </p>
 
 ## What it covers
+
+Each service is a package under `services/`, with a `Client` and a `View`:
 
 | Package | Service |
 | --- | --- |
@@ -60,7 +62,7 @@ Sign in with an [API token](https://dash.cloudflare.com/profile/api-tokens), or 
 go get github.com/nsgo-dev/nsgo-cloudflare
 ```
 
-One service as a page:
+One service as a page, `github.com/nsgo-dev/nsgo-cloudflare/services/dns` here:
 
 ```go
 s := session.New(session.Credentials{Token: token}, session.Config{})
@@ -81,7 +83,7 @@ The views follow your app's theme, show English or Simplified Chinese where your
 
 ## Without a UI
 
-Every package has a `Client` with plain types, on Cloudflare's official Go SDK:
+Every service has a `Client` with plain types, on Cloudflare's official Go SDK:
 
 ```go
 records, err := dns.NewClient(s).List(ctx, zoneID)
@@ -107,7 +109,7 @@ Cloudflare's API does not answer pages in a browser (it sends no CORS headers), 
 
 ## Contributing
 
-[AGENTS.md](AGENTS.md) has the rules and the shape of a service, [ARCHITECTURE.md](ARCHITECTURE.md) how the parts fit, [DESIGN.md](DESIGN.md) how they look.
+[AGENTS.md](AGENTS.md) has the rules and the shape of a service, [ARCHITECTURE.md](docs/ARCHITECTURE.md) how the parts fit, [DESIGN.md](DESIGN.md) how they look.
 
 ## License
 

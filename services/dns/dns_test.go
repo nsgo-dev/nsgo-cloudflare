@@ -1,0 +1,218 @@
+package dns_test
+
+import (
+	"errors"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	_ "github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
+)
+
+func TestMain(m *testing.M) { nsgotest.Main(m) }
+
+// start shows the records of the demo's zone in a window of width points, 900 for a desktop's.
+func start(t *testing.T, s *cftest.Server, width core.Points) *nsgotest.App {
+	t.Helper()
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return dns.View{Session: s.Session(), ZoneID: cftest.ZoneID, ZoneName: "example.com"}
+	}, nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	return app
+}
+
+func TestClient(t *testing.T) {
+	c := dns.NewClient(cftest.Demo().Session())
+	ctx := t.Context()
+	made, err := c.Create(ctx, cftest.ZoneID, dns.Record{Type: "MX", Name: "example.com", Content: "mx2.example.com", Priority: 0})
+	if err != nil || made.ID == "" || made.TTL != dns.Automatic {
+		t.Fatalf("Create = %+v, %v", made, err)
+	}
+	if changed, err := c.Update(ctx, cftest.ZoneID, made.ID, func(r *dns.Record) error { r.Content = "mx3.example.com"; return nil }); err != nil || changed.Content != "mx3.example.com" || changed.ID != made.ID || changed.Priority != 0 {
+		t.Fatalf("Update = %+v, %v", changed, err)
+	}
+	no := errors.New("no")
+	if _, err := c.Update(ctx, cftest.ZoneID, made.ID, func(r *dns.Record) error { r.Content = "mx4.example.com"; return no }); err != no {
+		t.Fatalf("Update answers %v, not the error of change", err)
+	}
+	if err := c.Delete(ctx, cftest.ZoneID, made.ID); err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.List(ctx, cftest.ZoneID)
+	if err != nil || slices.ContainsFunc(list, func(r dns.Record) bool { return r.ID == made.ID }) {
+		t.Fatalf("List after Delete = %+v, %v", list, err)
+	}
+	text, err := c.Export(ctx, cftest.ZoneID)
+	if err != nil || !strings.Contains(text, "www.example.com") {
+		t.Fatalf("Export = %q, %v", text, err)
+	}
+	if n, err := c.Import(ctx, cftest.ZoneID, "new.example.com.\t1\tIN\tA\t192.0.2.99\n", false); err != nil || n != 1 {
+		t.Fatalf("Import = %d, %v", n, err)
+	}
+}
+
+func TestAddRecord(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("id:add")
+	if app.Enabled("id:record-form-submit") {
+		t.Fatal("an empty record can be saved")
+	}
+	app.Type("id:record-name", "api")
+	app.Type("id:record-content", "192.0.2.77")
+	app.Press("id:record-form-submit")
+	app.WaitFor("text:192.0.2.77", 5*time.Second)
+	app.WaitForGone("id:record-form", 5*time.Second)
+	app.Screenshot("added")
+}
+
+// record returns the zone's record of the type and name.
+func record(t *testing.T, c *dns.Client, typ, name string) dns.Record {
+	t.Helper()
+	list, err := c.List(t.Context(), cftest.ZoneID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(list, func(r dns.Record) bool { return r.Type == typ && r.Name == name })
+	if i < 0 {
+		t.Fatalf("no %s record of %s in %+v", typ, name, list)
+	}
+	return list[i]
+}
+
+// TestEditComment changes only the comment: neither a priority nor a name that ends in the zone's twice becomes another.
+func TestEditComment(t *testing.T) {
+	s := cftest.Demo()
+	c := dns.NewClient(s.Session())
+	list := []dns.Record{{Type: "MX", Name: "first.example.com", Content: "mx0.example.com"}, {Type: "MX", Name: "second.example.com", Content: "mx20.example.com", Priority: 20}, {Type: "A", Name: "double.example.com.example.com", Content: "192.0.2.7"}}
+	for _, r := range list {
+		if made, err := c.Create(t.Context(), cftest.ZoneID, r); err != nil || made.Priority != r.Priority {
+			t.Fatalf("Create = %+v, %v", made, err)
+		}
+	}
+	app := start(t, s, 900)
+	for _, want := range list {
+		app.WaitFor("text:"+want.Content, 5*time.Second)
+		app.Press("text:" + want.Content)
+		app.Type("id:record-comment", "seen")
+		app.Press("id:record-form-submit")
+		app.WaitForGone("id:record-form", 5*time.Second)
+		if r := record(t, c, want.Type, want.Name); r.Comment != "seen" || r.Priority != want.Priority || r.Content != want.Content {
+			t.Errorf("the record is now %+v", r)
+		}
+	}
+}
+
+// TestEditStale saves from a list read before a change made elsewhere: what the user left alone keeps that change, and what both changed is not overwritten.
+func TestEditStale(t *testing.T) {
+	s := cftest.Demo()
+	c := dns.NewClient(s.Session())
+	app := start(t, s, 900)
+	app.WaitFor("text:192.0.2.24", 5*time.Second)
+	id := record(t, c, "A", "staging.example.com").ID
+	deploy := func(address string) {
+		t.Helper()
+		if _, err := c.Update(t.Context(), cftest.ZoneID, id, func(r *dns.Record) error { r.Content = address; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deploy("192.0.2.25")
+	app.Press("text:192.0.2.24")
+	app.Type("id:record-comment", "blue")
+	app.Press("id:record-form-submit")
+	app.WaitFor("text:192.0.2.25", 5*time.Second)
+	if r := record(t, c, "A", "staging.example.com"); r.Content != "192.0.2.25" || r.Comment != "blue" {
+		t.Fatalf("the record is now %+v", r)
+	}
+	deploy("192.0.2.26")
+	app.Press("text:192.0.2.25")
+	app.Clear("id:record-content")
+	app.Type("id:record-content", "192.0.2.99")
+	app.Press("id:record-form-submit")
+	app.WaitFor("text:/changed elsewhere/", 5*time.Second)
+	if r := record(t, c, "A", "staging.example.com"); r.Content != "192.0.2.26" {
+		t.Fatalf("the newer address was overwritten: %+v", r)
+	}
+}
+
+// TestRefusedRecord keeps the dialog and what it holds, with Cloudflare's reason.
+func TestRefusedRecord(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("id:add")
+	app.Type("id:record-name", "@")
+	app.Type("id:record-content", "192.0.2.10")
+	app.Press("id:record-form-submit")
+	app.WaitFor("id:record-form-error", 5*time.Second)
+	if got := app.Find("id:record-form-error").Text; !strings.Contains(got, "identical record") {
+		t.Fatalf("the dialog says %q", got)
+	}
+}
+
+func TestFilterAndDelete(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Type("id:search", "docs")
+	app.WaitForGone("text:staging", 5*time.Second)
+	app.Press("id:record >> text:docs")
+	app.Press("id:record-delete")
+	app.Press("id:confirm-action")
+	app.WaitFor("id:no-match", 5*time.Second)
+	if !slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.HasPrefix(r, "DELETE /zones/"+cftest.ZoneID) }) {
+		t.Fatalf("nothing was deleted: %v", s.Requests())
+	}
+}
+
+// TestStructuredRecord offers no editing of a type whose fields the dialog does not have.
+func TestStructuredRecord(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:_sip._tcp", 5*time.Second)
+	app.Press("text:_sip._tcp")
+	app.WaitFor("id:record-info", 5*time.Second)
+	if app.Exists("id:record-form-submit") {
+		t.Fatal("an SRV record can be saved")
+	}
+}
+
+// TestFailure says why the records do not load, and loads them on Retry.
+func TestFailure(t *testing.T) {
+	s := cftest.New()
+	s.Handle("GET /zones/{zone}/dns_records", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+	})
+	app := start(t, s, 900)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
+	s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
+	app.Press("id:retry")
+	app.WaitFor("id:empty", 5*time.Second)
+}
+
+// TestPhone stacks a record's columns in a narrow window.
+func TestPhone(t *testing.T) {
+	app := start(t, cftest.Demo(), 390)
+	app.WaitFor("text:staging", 5*time.Second)
+	if app.Exists("text:TTL") {
+		t.Fatal("the columns' titles show on a phone")
+	}
+	app.Screenshot("phone")
+}
+
+// TestLook saves how the page looks; only a run on a platform draws, as `nsgo test -target macos ./dns -run Look`.
+func TestLook(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Screenshot("records")
+	app.Press("id:add")
+	app.WaitFor("id:record-form", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("add")
+}

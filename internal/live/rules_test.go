@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/zones"
 )
 
 func init() { reads["rules"] = readRules }

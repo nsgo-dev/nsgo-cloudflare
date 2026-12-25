@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/workflows"
 )
 
 func init() { reads["workflows"] = readWorkflows }

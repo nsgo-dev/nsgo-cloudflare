@@ -1,0 +1,514 @@
+package tunnels_test
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	_ "github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+func TestMain(m *testing.M) { nsgotest.Main(m) }
+
+func start(t *testing.T, s *cftest.Server, width core.Points, options ...nsgotest.Option) *nsgotest.App {
+	t.Helper()
+	options = append([]nsgotest.Option{nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"})}, options...)
+	return nsgotest.Start(t, func(*core.Scope) core.Node { return tunnels.View{Session: s.Session(), AccountID: cftest.AccountID} }, options...)
+}
+
+func sent(s *cftest.Server, prefix string) bool {
+	return slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.HasPrefix(r, prefix) })
+}
+
+// find returns the demo's tunnel called name.
+func find(t *testing.T, c *tunnels.Client, name string) tunnels.Tunnel {
+	t.Helper()
+	list, err := c.List(t.Context(), cftest.AccountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(list, func(t tunnels.Tunnel) bool { return t.Name == name })
+	if i < 0 {
+		t.Fatalf("no tunnel %q in %+v", name, list)
+	}
+	return list[i]
+}
+
+func TestClient(t *testing.T) {
+	c := tunnels.NewClient(cftest.Demo().Session())
+	ctx := t.Context()
+	made, err := c.Create(ctx, cftest.AccountID, "new")
+	if err != nil || made.ID == "" || !made.Remote || made.Status != tunnels.Inactive {
+		t.Fatalf("Create = %+v, %v", made, err)
+	}
+	if err := c.Rename(ctx, cftest.AccountID, made.ID, "newer"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.Get(ctx, cftest.AccountID, made.ID); err != nil || got.Name != "newer" {
+		t.Fatalf("Get = %+v, %v", got, err)
+	}
+	before, err := c.Token(ctx, cftest.AccountID, made.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RotateToken(ctx, cftest.AccountID, made.ID); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := c.Token(ctx, cftest.AccountID, made.ID); err != nil || after == before {
+		t.Fatalf("RotateToken kept the token, %v", err)
+	}
+	if err := c.Delete(ctx, cftest.AccountID, made.ID); err != nil {
+		t.Fatal(err)
+	}
+	office := find(t, c, "office-gateway")
+	connectors, err := c.Connectors(ctx, cftest.AccountID, office.ID)
+	if err != nil || len(connectors) != 2 || len(connectors[0].Connections) != 4 || connectors[0].Connections[0].DataCenter != "fra08" {
+		t.Fatalf("Connectors = %+v, %v", connectors, err)
+	}
+	if err := c.Delete(ctx, cftest.AccountID, office.ID); err == nil {
+		t.Fatal("a tunnel with connections was deleted")
+	}
+	if err := c.Disconnect(ctx, cftest.AccountID, office.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Delete(ctx, cftest.AccountID, office.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestConfigure keeps the order, the catch-all and every setting a Host does not show.
+func TestConfigure(t *testing.T) {
+	s := cftest.Demo()
+	var put string
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	config, err := c.Config(t.Context(), cftest.AccountID, id)
+	if err != nil || len(config.Hosts) != 4 || config.CatchAll != tunnels.NotFound {
+		t.Fatalf("Config = %+v, %v", config, err)
+	}
+	if got := config.Hosts[1].Settings(); len(got) != 1 || got[0] != (tunnels.Setting{Name: "noTLSVerify", Value: "true"}) {
+		t.Fatalf("Settings = %+v", got)
+	}
+	changed, err := c.Configure(t.Context(), cftest.AccountID, id, func(c *tunnels.Config) error {
+		c.Hosts[0].Service = "http://localhost:9090"
+		c.Hosts[1].Path = ""
+		c.Hosts = append(c.Hosts, tunnels.Host{Hostname: "new.example.com", Service: "http://localhost:1"})
+		return nil
+	})
+	if err != nil || len(changed.Hosts) != 5 || changed.Version != config.Version+1 {
+		t.Fatalf("Configure = %+v, %v", changed, err)
+	}
+	s.Handle("PUT /accounts/{account}/cfd_tunnel/{tunnel}/configurations", func(r *cftest.Request) cftest.Response {
+		put = string(r.Body)
+		return cftest.Result(map[string]any{"version": 9})
+	})
+	if _, err := c.Configure(t.Context(), cftest.AccountID, id, func(*tunnels.Config) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"httpHostHeader":"app.internal"`, `"keepAliveTimeout":90`, `"warp-routing":{"enabled":false}`, `"noTLSVerify":true`, `{"service":"http_status:404"}]`, `"service":"http://localhost:9090"`} {
+		if !strings.Contains(put, want) {
+			t.Errorf("the saved configuration lacks %s: %s", want, put)
+		}
+	}
+	if strings.Contains(put, `"path"`) {
+		t.Errorf("an emptied path is still sent: %s", put)
+	}
+}
+
+func TestZoneOf(t *testing.T) {
+	list := []tunnels.Zone{{ID: "1", Name: "example.com"}, {ID: "2", Name: "dev.example.com"}}
+	for hostname, want := range map[string]string{"example.com": "1", "a.example.com": "1", "a.dev.example.com": "2", "*.dev.example.com": "2", "notexample.com": "", "": ""} {
+		if z, ok := tunnels.ZoneOf(list, hostname); z.ID != want || ok != (want != "") {
+			t.Errorf("ZoneOf(%q) = %+v, %v", hostname, z, ok)
+		}
+	}
+}
+
+// TestRoute makes a record once, however often it is asked for.
+func TestRoute(t *testing.T) {
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	for range 2 {
+		if err := c.Route(t.Context(), cftest.ZoneID, "new.example.com", "some-tunnel"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made := 0
+	for _, r := range s.Requests() {
+		if strings.HasPrefix(r, "POST /zones/"+cftest.ZoneID+"/dns_records") {
+			made++
+		}
+	}
+	if made != 1 {
+		t.Fatalf("%d records were made", made)
+	}
+}
+
+func TestCreate(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("id:add")
+	if app.Enabled("id:create-form-submit") {
+		t.Fatal("a tunnel without a name can be created")
+	}
+	app.Type("id:create-name", "warehouse")
+	app.Press("id:create-form-submit")
+	app.WaitFor("id:install-command", 5*time.Second)
+	if got := app.Find("id:install-command").Text; !strings.HasPrefix(got, "sudo cloudflared service install ey") {
+		t.Fatalf("the command is %q", got)
+	}
+	app.Press("text:Docker")
+	app.WaitFor("text:/docker run cloudflare/", 5*time.Second)
+	app.Press("id:install-done")
+	app.WaitForGone("id:install-command", 5*time.Second)
+	app.WaitFor("id:no-hostnames", 5*time.Second)
+}
+
+// TestCreateRefused keeps the dialog with Cloudflare's reason.
+func TestCreateRefused(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("id:add")
+	app.Type("id:create-name", "staging")
+	app.Press("id:create-form-submit")
+	app.WaitFor("text:/already have a tunnel/", 5*time.Second)
+}
+
+func TestSearch(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Type("id:search", "lab")
+	app.WaitForGone("text:office-gateway", 5*time.Second)
+	app.Find("text:home-lab")
+	app.Type("id:search", "none of them")
+	app.WaitFor("id:no-match", 5*time.Second)
+}
+
+// TestAddHostname adds a hostname under the others and its DNS record.
+func TestAddHostname(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Press("id:add-hostname")
+	app.Type("id:host-name", "shop.example.com")
+	app.Type("id:host-address", "https://localhost:9443")
+	app.WaitFor("id:host-dns", 5*time.Second)
+	app.Press("id:host-form-submit")
+	app.WaitForGone("id:host-form", 5*time.Second)
+	app.WaitFor("id:hostname-shop.example.com >> text:https://localhost:9443", 5*time.Second)
+	if !sent(s, "POST /zones/"+cftest.ZoneID+"/dns_records") {
+		t.Fatalf("no DNS record was made: %v", s.Requests())
+	}
+	id := find(t, tunnels.NewClient(s.Session()), "office-gateway").ID
+	config, err := tunnels.NewClient(s.Session()).Config(t.Context(), cftest.AccountID, id)
+	if err != nil || config.Hosts[4].Hostname != "shop.example.com" || config.CatchAll != tunnels.NotFound {
+		t.Fatalf("Config = %+v, %v", config, err)
+	}
+}
+
+// TestEditHostname leaves the DNS alone when the hostname stays, and keeps the settings the dialog only shows.
+func TestEditHostname(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:https://localhost:8443", 5*time.Second)
+	app.Press("text:https://localhost:8443")
+	app.WaitFor("id:host-settings", 5*time.Second)
+	app.Find("text:noTLSVerify")
+	app.Clear("id:host-address")
+	if app.Enabled("id:host-form-submit") {
+		t.Fatal("a hostname without a service can be saved")
+	}
+	app.Type("id:host-address", "localhost:8444")
+	app.Press("id:host-form-submit")
+	app.WaitFor("text:https://localhost:8444", 5*time.Second)
+	if sent(s, "POST /zones/") {
+		t.Fatal("a DNS record was made for a hostname that did not change")
+	}
+}
+
+func TestOrderAndRemove(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	app.Press("id:hostname-up")
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	hosts := func() []string {
+		config, err := c.Config(t.Context(), cftest.AccountID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, h := range config.Hosts {
+			names = append(names, h.Hostname+h.Path)
+		}
+		return names
+	}
+	app.WaitUntil(5*time.Second, func() bool { return hosts()[1] == "git.example.com" })
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	app.Press("id:hostname-delete")
+	app.Press("id:confirm-action")
+	app.WaitForGone("text:git.example.com", 5*time.Second)
+	if got := hosts(); len(got) != 3 || got[0] != "app.example.com" || got[1] != "app.example.com^/api/" {
+		t.Fatalf("the hostnames are %v", got)
+	}
+}
+
+func TestRotate(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:2 connectors", 5*time.Second)
+	app.Press("id:more")
+	app.Press("id:rotate")
+	app.Press("id:rotate-now")
+	app.Press("id:rotate-form-submit")
+	app.WaitFor("id:install-command", 5*time.Second)
+	app.WaitFor("text:0 connectors", 5*time.Second)
+	if !sent(s, "PATCH /accounts/") {
+		t.Fatal("the token was not rotated")
+	}
+}
+
+// gate holds the requests that hold matches until open closes, and answers the rest as the server does.
+type gate struct {
+	http.RoundTripper
+	hold func(r *http.Request) bool
+	open chan struct{}
+}
+
+func (g gate) RoundTrip(r *http.Request) (*http.Response, error) {
+	if g.hold(r) {
+		select {
+		case <-g.open:
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		}
+	}
+	return g.RoundTripper.RoundTrip(r)
+}
+
+func (g gate) session() *session.Session {
+	return session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: g}})
+}
+
+// TestInstallAnother asks for the second tunnel's token while the first one's is on its way.
+func TestInstallAnother(t *testing.T) {
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	first, second := find(t, c, "office-gateway"), find(t, c, "home-lab")
+	g := gate{RoundTripper: s, hold: func(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, first.ID+"/token") }, open: make(chan struct{})}
+	defer close(g.open)
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return tunnels.View{Session: g.session(), AccountID: cftest.AccountID} }, nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	install := func(name string) {
+		app.WaitFor("text:"+name, 5*time.Second)
+		app.Press("text:" + name)
+		app.WaitFor("id:more", 5*time.Second)
+		app.Press("id:more")
+		app.Press("id:show-install")
+	}
+	install("office-gateway")
+	app.WaitFor("id:install-loading", 5*time.Second)
+	app.Press("id:install-done")
+	app.WaitForGone("id:install-loading", 5*time.Second)
+	app.Press("label:Back")
+	app.WaitForGone("id:tunnel-page", 5*time.Second)
+	install("home-lab")
+	app.WaitFor("id:install-command", 5*time.Second)
+	token, err := c.Token(t.Context(), cftest.AccountID, second.ID)
+	if err != nil || !strings.Contains(app.Find("id:install-command").Text, token) {
+		t.Fatalf("the command is not home-lab's, %v", err)
+	}
+}
+
+// TestRotateStillConnected goes on with the new token when only ending the connections failed, instead of offering to rotate again.
+func TestRotateStillConnected(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("DELETE /accounts/{account}/cfd_tunnel/{tunnel}/connections", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+	})
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:2 connectors", 5*time.Second)
+	app.Press("id:more")
+	app.Press("id:rotate")
+	app.Press("id:rotate-now")
+	app.Press("id:rotate-form-submit")
+	app.WaitFor("id:install-command", 5*time.Second)
+	app.WaitFor("text:/connectors are still connected/", 5*time.Second)
+	// The dialog that asked fades out; it must not offer to rotate again.
+	app.WaitForGone("id:rotate-form", 5*time.Second)
+}
+
+// TestRenamedElsewhere shows the name Refresh read.
+func TestRenamedElsewhere(t *testing.T) {
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	if err := c.Rename(t.Context(), cftest.AccountID, find(t, c, "office-gateway").ID, "headquarters"); err != nil {
+		t.Fatal(err)
+	}
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:tunnel-page >> id:refresh") })
+	app.Press("id:tunnel-page >> id:refresh")
+	app.WaitFor("id:tunnel-page >> text:headquarters", 5*time.Second)
+	app.Press("id:more")
+	app.Press("id:delete")
+	app.WaitFor("text:/headquarters/ >> nth=0", 5*time.Second)
+	app.Type("id:delete-name", "headquarters")
+	if !app.Enabled("id:delete-action") {
+		t.Error("the tunnel's name of now does not confirm deleting it")
+	}
+}
+
+// TestMoveBusy holds the moves while one is on its way, which would do nothing.
+func TestMoveBusy(t *testing.T) {
+	s := cftest.Demo()
+	g := gate{RoundTripper: s, hold: func(r *http.Request) bool { return r.Method == http.MethodPut }, open: make(chan struct{})}
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return tunnels.View{Session: g.session(), AccountID: cftest.AccountID} }, nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	app.Press("id:hostname-up")
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	if app.Enabled("id:hostname-up") {
+		t.Error("a hostname can be moved while a move is on its way")
+	}
+	close(g.open)
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:hostname-up") })
+}
+
+func TestDelete(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:home-lab", 5*time.Second)
+	app.Press("text:home-lab")
+	app.WaitFor("text:1 connector", 5*time.Second)
+	app.Press("id:more")
+	app.Press("id:delete")
+	if app.Enabled("id:delete-action") {
+		t.Fatal("a tunnel is deleted without its name")
+	}
+	app.Type("id:delete-name", "home-lab")
+	app.Press("id:delete-action")
+	app.WaitFor("text:/active connections/", 5*time.Second)
+	app.Press("id:delete-first")
+	app.Press("id:delete-action")
+	app.WaitForGone("id:tunnel-page", 5*time.Second)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.WaitForGone("text:home-lab", 5*time.Second)
+}
+
+// TestLocal offers no hostnames for a tunnel configured by a file, only its connectors.
+func TestLocal(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:legacy-vpn", 5*time.Second)
+	app.Press("text:legacy-vpn")
+	app.WaitFor("text:sjc05", 5*time.Second)
+	if app.Exists("id:add-hostname") {
+		t.Fatal("a hostname can be added to a local configuration")
+	}
+	app.Press("text:sjc05")
+	app.WaitFor("id:connection-info", 5*time.Second)
+	app.Find("text:darwin_arm64")
+}
+
+func TestFailure(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /accounts/{account}/cfd_tunnel", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+	})
+	app := start(t, s, 900)
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
+	s.Handle("GET /accounts/{account}/cfd_tunnel", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
+	app.Press("id:retry")
+	app.WaitFor("id:empty", 5*time.Second)
+}
+
+func TestPhone(t *testing.T) {
+	app := start(t, cftest.Demo(), 390)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	if app.Exists("text:Created") {
+		t.Fatal("the columns' titles show on a phone")
+	}
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+}
+
+// TestLook saves how the pages look; only a run on a platform draws.
+func TestLook(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("tunnels")
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("hostnames")
+	app.Press("text:https://localhost:8443")
+	app.WaitFor("id:host-dns", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("hostname")
+	app.Press("id:host-form-cancel")
+	app.Advance(time.Second)
+	app.Press("text:Connectors")
+	app.WaitFor("text:fra13", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("connectors")
+	app.Press("id:more")
+	app.Press("id:show-install")
+	app.WaitFor("id:install-command", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("install")
+	app.Press("id:install-done")
+	app.Advance(time.Second)
+	app.Press("id:more")
+	app.Press("id:delete")
+	app.Type("id:delete-name", "office-gateway")
+	app.Advance(time.Second)
+	app.Screenshot("delete")
+}
+
+func TestLookPhone(t *testing.T) {
+	app := start(t, cftest.Demo(), 390)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Screenshot("phone-tunnels")
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("phone-hostnames")
+	app.Press("id:more")
+	app.Press("id:show-install")
+	app.WaitFor("id:install-command", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("phone-install")
+}
+
+func TestLookDark(t *testing.T) {
+	app := start(t, cftest.Demo(), 900, nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US", Dark: true}))
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("dark-hostnames")
+}
