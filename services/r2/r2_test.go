@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -476,7 +477,7 @@ func TestDropFiles(t *testing.T) {
 	if err := os.WriteFile(path, []byte("dropped"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	app.DropFiles("id:drop", "file://"+path)
+	app.DropFiles("id:drop", fileURL(path))
 	app.WaitFor("id:object-dropped.txt", 5*time.Second)
 	if got := object(t, s, assets, "dropped.txt"); got != "dropped" {
 		t.Fatalf("stored %q", got)
@@ -908,7 +909,16 @@ func file(t *testing.T, name, body string) string {
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return "file://" + path
+	return fileURL(path)
+}
+
+// fileURL is path's URL as a drop brings it, /C:/ for a Windows drive.
+func fileURL(path string) string {
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
 // TestDropWhileChecking takes files while the names of others are being asked about, and stores all of them though the user goes to another folder.
