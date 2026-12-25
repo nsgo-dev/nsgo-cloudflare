@@ -156,6 +156,7 @@ registerText: "账号的所有 Worker 共用它，例如 api.acme.workers.dev。
 customDomains: "自定义域名"
 hostname: "主机名"
 addDomain: "添加自定义域名"
+previewsOnly: "仅用于预览"
 noZone: "这个账号没有包含该主机名的区域。"
 detachTitle: "删除 {hostname}？"
 detachText: "它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。"

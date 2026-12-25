@@ -74,6 +74,22 @@ func TestPlacement(t *testing.T) {
 	}
 }
 
+// TestPreviewDomains tells a domain that leads to the Worker from one that takes its previews alone.
+func TestPreviewDomains(t *testing.T) {
+	s := cftest.Demo()
+	c, ctx := workers.NewClient(s.Session()), t.Context()
+	if err := s.Session().JSON(ctx, http.MethodPut, "accounts/"+account+"/workers/domains", nil, map[string]any{"hostname": "previews.example.com", "service": "acme-api", "zone_id": cftest.ZoneID, "zone_name": "example.com", "enabled": false, "previews_enabled": true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.Domains(ctx, account, "acme-api")
+	if err != nil || len(list) != 2 || !list[0].Enabled || list[0].Previews || list[1].Enabled || !list[1].Previews {
+		t.Fatalf("Domains = %+v, %v", list, err)
+	}
+	if d, err := c.AttachDomain(ctx, account, "acme-api", "app.example.com"); err != nil || !d.Enabled || d.Previews {
+		t.Fatalf("AttachDomain = %+v, %v", d, err)
+	}
+}
+
 func TestCreate(t *testing.T) {
 	c, ctx := workers.NewClient(cftest.Demo().Session()), t.Context()
 	up := workers.Upload{Name: "hello", File: "hello.mjs", Source: []byte("export default { fetch: () => new Response('hi') }"), CompatibilityDate: "2026-12-01"}

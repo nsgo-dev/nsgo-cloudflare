@@ -172,6 +172,7 @@ registerText: "Every Worker of the account shares it, as in api.acme.workers.dev
 customDomains: "Custom domains"
 hostname: "Hostname"
 addDomain: "Add custom domain"
+previewsOnly: "Previews only"
 noZone: "No zone of this account holds this hostname."
 detachTitle:
   message: "Delete {hostname}?"
