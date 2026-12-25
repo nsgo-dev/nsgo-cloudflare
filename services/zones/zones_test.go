@@ -198,7 +198,7 @@ func TestAdd(t *testing.T) {
 	app.Press("id:zone-form-submit")
 	app.WaitFor("id:zone-form-error", 5*time.Second)
 	app.Clear("id:zone-name")
-	app.Type("id:zone-name", "https://Fresh.example/path")
+	app.Type("id:zone-name", "https://Fresh.example:8443/path")
 	app.Press("id:zone-form-submit")
 	app.WaitFor("id:setup", 5*time.Second)
 	if app.Exists("id:chart") {

@@ -196,7 +196,9 @@ func domainOf(text string) string {
 	if _, rest, found := strings.Cut(text, "://"); found {
 		text = rest
 	}
-	text, _, _ = strings.Cut(text, "/")
+	if end := strings.IndexAny(text, "/:?#"); end >= 0 {
+		text = text[:end]
+	}
 	return strings.Trim(text, ".")
 }
 
