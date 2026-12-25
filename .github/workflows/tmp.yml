@@ -22,7 +22,9 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
+      - run: go vet ./console
       - run: |
-          for i in $(seq 1 25); do
-            xvfb-run -a go tool nsgo test -target linux -run '^TestLeaver$' ./console 2>&1 | grep -E "try|TestLeaver|passed|_test.go" || true
+          for i in 1 2; do
+            xvfb-run -a go tool nsgo test -target linux -run '^TestZZ' ./console > zz.log 2>&1 || true
+            grep -E "RESULT|TestZZ|passed,|nsgotest:" zz.log || tail -40 zz.log
           done
