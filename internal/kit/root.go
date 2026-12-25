@@ -3,6 +3,7 @@ package kit
 
 import (
 	"slices"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -12,6 +13,23 @@ import (
 )
 
 var toasterKey = core.NewKey[*ui.Toaster]("nsgo-cloudflare toaster", nil)
+
+// minutesKey has the count of minutes a view has shown, whose change writes its relative times anew.
+var minutesKey = core.NewKey[*core.Signal[int]]("nsgo-cloudflare minutes", nil)
+
+// minutes counts for as long as cx lives.
+func minutes(cx *core.Scope) *core.Signal[int] {
+	n := core.NewSignal(cx, 0)
+	var next func()
+	next = func() {
+		cx.AfterFunc(time.Minute, func() {
+			n.Set(n.GetUntracked() + 1)
+			next()
+		})
+	}
+	next()
+	return n
+}
 
 // Root is what every exported view renders through. It shows toasts over build's content unless a view above already does, so a view works alone in an app and nested in the console alike, and builds again when the language changes, since pages read their words as they are built.
 func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
@@ -25,6 +43,7 @@ func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
 	}
 	toaster := ui.NewToaster(cx)
 	toasterKey.Provide(cx, toaster)
+	minutesKey.Provide(cx, minutes(cx))
 	return core.View{Style: ui.FillRest, Children: []core.Node{content, ui.Toasts{Toaster: toaster, CloseLabel: locales.Close(cx)}}}
 }
 
@@ -58,6 +77,9 @@ func Explain(cx *core.Scope, err error) string {
 	case session.KindForbidden:
 		return locales.Forbidden(cx, detail)
 	case session.KindOffline:
+		if lost(err) {
+			return locales.Unanswered(cx, detail)
+		}
 		return locales.Offline(cx, detail)
 	case session.KindRateLimited:
 		// There are limits by the day and by the account too, which waiting a moment does not help.

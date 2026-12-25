@@ -278,7 +278,7 @@ func (w *workflowPage) instanceTable(cx *core.Scope, get func() chunk) core.Node
 					}
 					return between(cx, one.Started, one.Ended)
 				}},
-				{Title: locales.Status(cx), Width: 100, Trailing: true, Cell: func(cx *core.Scope, row func() Instance) core.Node {
+				{Title: locales.Status(cx), Width: 100, Trailing: true, Text: func(one Instance) string { return statusName(cx, one.Status) }, Cell: func(cx *core.Scope, row func() Instance) core.Node {
 					return statusBadge(cx, "", func() Status { return row().Status })
 				}},
 			}},
@@ -353,6 +353,7 @@ func (w *workflowPage) startForm(cx *core.Scope) core.Node {
 	var made Instance
 	taken := errors.New(locales.IdTaken(cx))
 	return kit.Form{Open: w.starting, Title: locales.Start(cx), Action: locales.StartAction(cx), TestID: "start-form",
+		Reload: w.instances.Refetch,
 		Fields: []core.Node{
 			nameField(locales.InstanceId(cx), "start-id", locales.Automatic(cx), locales.BadId(cx), w.id),
 			jsonField(cx, locales.Params(cx), "start-params", w.params),
@@ -396,6 +397,12 @@ func (w *workflowPage) versionList(cx *core.Scope) core.Node {
 	return kit.Async[[]Version]{Resource: w.versions, IsEmpty: func(l []Version) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Layers, Title: locales.NoVersions(cx), TestID: "no-versions"},
 		Then: func(cx *core.Scope, get func() []Version) core.Node {
+			current := func(v Version) string {
+				if l := get(); len(l) > 0 && l[0].ID == v.ID {
+					return locales.Current(cx)
+				}
+				return ""
+			}
 			return kit.Table[Version]{TestID: "version", Label: locales.Versions(cx), Rows: get, Key: func(v Version) string { return v.ID },
 				OnOpen: func(v Version) {
 					w.version.Set(v)
@@ -406,8 +413,8 @@ func (w *workflowPage) versionList(cx *core.Scope) core.Node {
 					{Title: locales.Class(cx), Text: func(v Version) string { return v.Class }},
 					{Title: locales.Language(cx), Wide: true, Text: func(v Version) string { return languageName(cx, v) }},
 					{Title: locales.Created(cx), Width: 120, Text: func(v Version) string { return kit.Ago(cx, v.Created) }},
-					{Width: 80, Trailing: true, Cell: func(cx *core.Scope, row func() Version) core.Node {
-						return core.Show{When: func() bool { l := get(); return len(l) > 0 && l[0].ID == row().ID }, Then: func(cx *core.Scope) core.Node {
+					{Width: 80, Trailing: true, Text: current, Cell: func(cx *core.Scope, row func() Version) core.Node {
+						return core.Show{When: func() bool { return current(row()) != "" }, Then: func(cx *core.Scope) core.Node {
 							return ui.Badge{Text: locales.Current(cx), Variant: ui.BadgeSuccess}
 						}}
 					}},

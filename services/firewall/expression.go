@@ -9,6 +9,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 	uieditor "github.com/nsgo-dev/nsgo/ui/editor"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall/locales"
 )
 
 // fields are what an expression of a custom rule usually asks about; the language has more.
@@ -117,13 +119,22 @@ func completions(before, query string) []editor.CompletionItem {
 	add("field", fields)
 	if path == "" {
 		add("function", functions)
-		add("keyword", operators)
+		add("operator", operators)
+	}
+	return items
+}
+
+// named is items with their kinds in the user's language: the editor shows them as they are.
+func named(cx *core.Scope, items []editor.CompletionItem) []editor.CompletionItem {
+	names := map[editor.CompletionKind]string{"field": locales.KindField(cx), "function": locales.KindFunction(cx), "operator": locales.KindOperator(cx)}
+	for i := range items {
+		items[i].Kind = editor.CompletionKind(names[items[i].Kind])
 	}
 	return items
 }
 
 // expressionEditor edits an expression, kept in value.
-func expressionEditor(value *core.Signal[string], label, placeholder string) core.Node {
+func expressionEditor(cx *core.Scope, value *core.Signal[string], label, placeholder string) core.Node {
 	ref := &editor.Ref{}
 	return core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorFieldBorder, Background: ui.ColorField, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(6, 4), Overflow: core.Hidden,
 		FocusWithin: &core.Style{BorderColor: core.ColorAccent}},
@@ -133,6 +144,6 @@ func expressionEditor(value *core.Signal[string], label, placeholder string) cor
 			OnCompletionRequest: func(r editor.CompletionRequest) {
 				line := utf16.Encode([]rune(ref.Line(r.Position.Line)))
 				before := string(utf16.Decode(line[:min(r.Position.Column, len(line))]))
-				ref.PresentCompletions(r.ID, completions(before, r.Query), false)
+				ref.PresentCompletions(r.ID, named(cx, completions(before, r.Query)), false)
 			}}}}
 }

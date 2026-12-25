@@ -282,7 +282,7 @@ func (c *console) results(cx *core.Scope) core.Node {
 					kit.Notify(cx, locales.Copied(cx))
 				}, TestID: "copy-csv"},
 				ui.IconButton{Icon: lucide.Download, Label: locales.SaveCsv(cx), OnPress: func() {
-					cx.SaveFile(core.SaveOptions{Name: c.page.db.Name + ".csv", Data: []byte(c.csv())}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
+					cx.SaveFile(core.SaveOptions{Name: kit.FileName(c.page.db.Name, "database") + ".csv", Data: []byte(c.csv())}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
 				}, TestID: "save-csv"})
 		}})
 	return core.VStack(ui.FillRest,

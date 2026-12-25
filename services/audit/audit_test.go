@@ -297,8 +297,8 @@ func TestMore(t *testing.T) {
 	app.Press("id:period")
 	app.WaitFor("text:Last 30 days", wait)
 	app.Press("text:Last 30 days")
-	app.WaitUntil(wait, func() bool { return len(asked(s, "/logs/audit")) == 2 })
-	app.WaitFor(newest, wait)
+	// The week's list shows, and scrolls no further than its own end, until the month's comes.
+	app.WaitUntil(wait, func() bool { return len(asked(s, "/logs/audit")) == 2 && app.Enabled("id:refresh") })
 	c := audit.NewClient(cftest.Demo().Session())
 	page, err := c.List(t.Context(), cftest.AccountID, audit.Filter{}, audit.Cursor{})
 	if err == nil {

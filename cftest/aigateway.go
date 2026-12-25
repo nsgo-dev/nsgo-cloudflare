@@ -157,6 +157,9 @@ func aiGatewayData(s *Server) {
 					keep = false
 				}
 			}
+			if until, err := time.Parse(time.RFC3339, q.Get("end_date")); err == nil && l["created_at"].(time.Time).After(until) {
+				keep = false
+			}
 			if keep {
 				found = append(found, l)
 			}

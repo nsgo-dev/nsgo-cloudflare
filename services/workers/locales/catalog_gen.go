@@ -278,6 +278,7 @@ const (
 	textDownload
 	textBinary
 	textNoCode
+	textUrl
 	numTexts
 )
 
@@ -447,10 +448,11 @@ var keyOfText = [numTexts]string{
 	"download",
 	"binary",
 	"noCode",
+	"url",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no code",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
 	[]uint16{
 		7, 14, 10, 15, 4, 8, 11, 8, 8, 7, 7, 4, 7, 10, 6, 6,
 		18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7, 4, 13,
@@ -462,11 +464,11 @@ var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameH
 		12, 20, 4, 7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11,
 		13, 12, 32, 9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13,
 		16, 17, 15, 55, 25, 16, 14, 10, 10, 4, 5, 13, 15, 25, 42, 14,
-		12, 24, 23,
+		12, 24, 23, 3,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账号的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账号没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
 	[]uint16{
 		7, 13, 13, 21, 6, 12, 12, 12, 6, 6, 6, 6, 12, 13, 6, 6,
 		17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6, 6, 16,
@@ -478,7 +480,7 @@ var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配�
 		9, 12, 6, 6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11,
 		12, 12, 28, 9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15,
 		21, 21, 14, 50, 30, 18, 12, 12, 12, 6, 3, 6, 15, 24, 52, 15,
-		15, 27, 26,
+		15, 27, 26, 3,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2826,3 +2828,10 @@ func NoCode(cx *core.Scope) string { return textFor(cx, textNoCode) }
 
 // NoCode is the package's NoCode in the language of msgs.
 func (msgs Messages) NoCode() string { return msgs.text(textNoCode) }
+
+// Url says "URL"
+// in the language the app shows under cx.
+func Url(cx *core.Scope) string { return textFor(cx, textUrl) }
+
+// Url is the package's Url in the language of msgs.
+func (msgs Messages) Url() string { return msgs.text(textUrl) }

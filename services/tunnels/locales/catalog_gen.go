@@ -65,6 +65,7 @@ var Parameters = map[string][]string{
 	"ZonesFailed":     {"detail"},
 	"RemoveTitle":     {"hostname"},
 	"RemoveText":      {"service"},
+	"MoreFor":         {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -83,6 +84,7 @@ type Translation struct {
 	ZonesFailed     func(detail string) string
 	RemoveTitle     func(hostname string) string
 	RemoveText      func(service string) string
+	MoreFor         func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -161,6 +163,7 @@ const (
 	textStarted
 	textConnection
 	textDone
+	textId
 	numTexts
 )
 
@@ -237,26 +240,27 @@ var keyOfText = [numTexts]string{
 	"started",
 	"connection",
 	"done",
+	"id",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDone",
+var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDoneTunnel ID",
 	[]uint16{
 		7, 10, 19, 14, 13, 6, 4, 6, 7, 8, 4, 8, 10, 7, 4, 6,
 		14, 20, 15, 99, 8, 6, 15, 12, 10, 6, 12, 94, 19, 13, 21, 27,
 		23, 13, 92, 31, 14, 16, 12, 13, 19, 34, 8, 12, 25, 7, 12, 7,
 		11, 5, 15, 15, 43, 14, 13, 16, 7, 9, 4, 72, 13, 11, 9, 7,
-		6, 14, 9, 7, 10, 4,
+		6, 14, 9, 7, 10, 4, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成",
+var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成隧道 ID",
 	[]uint16{
 		6, 12, 21, 12, 12, 6, 6, 6, 6, 6, 9, 9, 9, 12, 6, 9,
 		18, 18, 15, 105, 6, 6, 18, 12, 12, 9, 12, 87, 18, 15, 15, 24,
 		18, 12, 96, 24, 15, 15, 15, 15, 21, 30, 9, 15, 27, 6, 12, 6,
 		9, 6, 18, 12, 45, 18, 15, 18, 6, 6, 6, 63, 15, 12, 9, 6,
-		6, 12, 12, 12, 6, 6,
+		6, 12, 12, 12, 6, 6, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -339,6 +343,7 @@ func init() {
 		i18n.MessageSpec{Key: "zonesFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeTitle", Params: []i18n.Param{{Name: "hostname", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeText", Params: []i18n.Param{{Name: "service", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -401,6 +406,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RemoveText != nil {
 		s.RemoveText = t.RemoveText
+	}
+	if t.MoreFor != nil {
+		s.MoreFor = t.MoreFor
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1358,3 +1366,55 @@ func Done(cx *core.Scope) string { return textFor(cx, textDone) }
 
 // Done is the package's Done in the language of msgs.
 func (msgs Messages) Done() string { return msgs.text(textDone) }
+
+// Id says "Tunnel ID"
+// in the language the app shows under cx.
+func Id(cx *core.Scope) string { return textFor(cx, textId) }
+
+// Id is the package's Id in the language of msgs.
+func (msgs Messages) Id() string { return msgs.text(textId) }
+
+// MoreFor says "More for {name}"
+// in the language the app shows under cx.
+//
+// Names the menu of one row of a table; name is the row's.
+func MoreFor(cx *core.Scope, name string) string { return For(cx).MoreFor(name) }
+
+// MoreFor is the package's MoreFor in the language of msgs.
+func (msgs Messages) MoreFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreFor(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "More for " + msgs.arg(name)
+		case "zh-Hans":
+			return name + " 的更多操作"
+		}
+	}
+}

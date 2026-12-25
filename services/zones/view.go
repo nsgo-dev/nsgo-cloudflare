@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones/locales"
@@ -161,12 +162,11 @@ func (l *list) table(cx *core.Scope, get func() []Zone) core.Node {
 		kit.Bar(kit.Search(cx, l.query, locales.Filter(cx))),
 		kit.Table[Zone]{TestID: "zone", Label: locales.Title(cx), Rows: shown, Key: func(z Zone) string { return z.ID },
 			OnOpen: func(z Zone) { l.nav.Push(route{zone: z}) },
-			Name:   func(z Zone) string { text, _ := status(cx, z); return z.Name + ", " + text },
 			Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Zone]{
 				{Title: locales.Domain(cx), Flex: 3, Text: func(z Zone) string { return z.Name }},
 				{Title: locales.Plan(cx), Flex: 1, Text: plan},
-				{Title: locales.Status(cx), Width: 110, Trailing: true, Cell: zoneBadge},
+				{Title: locales.Status(cx), Width: 110, Trailing: true, Text: func(z Zone) string { text, _ := status(cx, z); return text }, Cell: zoneBadge},
 			}},
 	)
 }
@@ -175,7 +175,8 @@ func (l *list) table(cx *core.Scope, get func() []Zone) core.Node {
 func (l *list) form(cx *core.Scope) core.Node {
 	var made Zone
 	return kit.Form{Open: l.open, Title: locales.Add(cx), Action: locales.AddShort(cx), TestID: "zone-form",
-		Valid: func() bool { return strings.Contains(domainOf(l.name.Get()), ".") },
+		Reload: l.changed,
+		Valid:  func() bool { return strings.Contains(domainOf(l.name.Get()), ".") },
 		Submit: func() func(ctx context.Context) error {
 			name := domainOf(l.name.GetUntracked())
 			return func(ctx context.Context) (err error) {
@@ -187,19 +188,12 @@ func (l *list) form(cx *core.Scope) core.Node {
 			l.changed()
 			l.nav.Push(route{zone: made})
 		},
-		Fields: []core.Node{kit.TextField(locales.Domain(cx), l.name, ui.Input{Placeholder: "example.com", TestID: "zone-name"})}}
+		Fields: []core.Node{kit.TextField(locales.Domain(cx), l.name, ui.Input{Placeholder: "example.com", AutoFocus: true, TestID: "zone-name"})}}
 }
 
 // domainOf is the domain in text, which may be an address copied from a browser.
 func domainOf(text string) string {
-	text = strings.ToLower(strings.TrimSpace(text))
-	if _, rest, found := strings.Cut(text, "://"); found {
-		text = rest
-	}
-	if end := strings.IndexAny(text, "/:?#"); end >= 0 {
-		text = text[:end]
-	}
-	return strings.Trim(text, ".")
+	return strings.Trim(input.Host(text), ".")
 }
 
 // plan is the plan's name without the word every one ends in.

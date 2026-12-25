@@ -207,7 +207,18 @@ func (p *folder) table(cx *core.Scope) core.Node {
 			return kit.Bar(kit.Search(cx, p.filter, locales.StartsWith(cx)))
 		}),
 		core.Show{When: func() bool { return len(p.selected.Get()) > 0 }, Then: p.selectionBar},
-		kit.Table[entry]{TestID: "object", Label: locales.Objects(cx), Rows: rows, Key: func(e entry) string { return e.Key }, Name: func(e entry) string { return displayName(e.Key) },
+		kit.Table[entry]{TestID: "object", Label: locales.Objects(cx), Rows: rows, Key: func(e entry) string { return e.Key }, Name: func(e entry) string {
+			if narrow.Get() && !e.Folder {
+				return displayName(e.Key) + ", " + sizeText(cx, e) + ", " + kit.Ago(cx, e.Modified)
+			}
+			return displayName(e.Key)
+		},
+			Acts: func(e entry) []kit.Act {
+				if e.Folder {
+					return nil
+				}
+				return []kit.Act{kit.Picking(cx, p.selected.Get()[e.Key], func(on bool) { p.pickRow(e.Key, on) })}
+			},
 			OnOpen: func(e entry) {
 				if e.Folder {
 					p.nav.Push(route{Page: pageObjects, Bucket: p.bucket, Prefix: e.Key})

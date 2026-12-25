@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -68,7 +70,7 @@ const (
 	KindOther Kind = iota
 	// KindCanceled was given up by the app, and is nothing to show.
 	KindCanceled
-	// KindOffline never got an answer.
+	// KindOffline never got an answer, or not all of it.
 	KindOffline
 	// KindSignedOut has credentials Cloudflare does not know or no longer takes. With CodeAuthentication among its problems they may be good, and only lack the permission: some of the API answers that with 401 rather than 403.
 	KindSignedOut
@@ -111,7 +113,8 @@ func KindOf(err error) Kind {
 	if _, ok := errors.AsType[*url.Error](err); ok {
 		return KindOffline
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	if _, ok := errors.AsType[*net.OpError](err); ok || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, io.ErrUnexpectedEOF) {
+		// The answer can stop in its middle, too.
 		return KindOffline
 	}
 	return KindOther

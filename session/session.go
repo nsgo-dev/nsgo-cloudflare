@@ -4,6 +4,9 @@ package session
 import (
 	"cmp"
 	"context"
+	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,7 +20,7 @@ import (
 // DefaultBaseURL is Cloudflare's API.
 const DefaultBaseURL = "https://api.cloudflare.com/client/v4/"
 
-// Credentials sign requests: an API token, or the older global API key with the email of its user. A token wins when both are set.
+// Credentials sign requests: an API token, or the older global API key with the email of its user. A token wins when both are set. Printing or logging them says which, not what they are. What holds them does not always: encoding as JSON keeps the secret, as a JSON log of a struct with them does, and fmt prints it from an unexported field. Do not log such a struct.
 type Credentials struct {
 	Token string `json:"token,omitempty"`
 	Email string `json:"email,omitempty"`
@@ -32,21 +35,39 @@ func (c Credentials) Trimmed() Credentials {
 	return Credentials{Token: strings.TrimSpace(c.Token), Email: strings.TrimSpace(c.Email), Key: strings.TrimSpace(c.Key)}
 }
 
-// apply signs req, as the SDK's options do for its own requests.
-func (c Credentials) apply(req *http.Request) {
-	if c.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.Token)
-		return
+// String names the kind of credentials c are.
+func (c Credentials) String() string {
+	switch {
+	case c.Token != "":
+		return "API token"
+	case c.Valid():
+		return "global API key"
 	}
-	req.Header.Set("X-Auth-Email", c.Email)
-	req.Header.Set("X-Auth-Key", c.Key)
+	return "no credentials"
 }
 
-// Config changes how a Session sends requests. The zero value talks to Cloudflare over http.DefaultClient.
+// Format implements fmt.Formatter: %+v and %#v would print the fields of a type that has only String.
+func (c Credentials) Format(f fmt.State, _ rune) { _, _ = io.WriteString(f, c.String()) }
+
+// LogValue implements slog.LogValuer: a JSON log would hold the fields otherwise.
+func (c Credentials) LogValue() slog.Value { return slog.StringValue(c.String()) }
+
+// apply signs req, as the SDK's options do for its own requests.
+func (c Credentials) apply(req *http.Request) {
+	switch {
+	case c.Token != "":
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+	case c.Key != "":
+		req.Header.Set("X-Auth-Email", c.Email)
+		req.Header.Set("X-Auth-Key", c.Key)
+	}
+}
+
+// Config changes how a Session sends requests. The zero value talks to Cloudflare itself.
 type Config struct {
 	// BaseURL replaces DefaultBaseURL, as for a proxy that adds the credentials itself.
 	BaseURL string
-	// HTTPClient sends the requests, http.DefaultClient when nil. cftest's answers them in the process.
+	// HTTPClient sends the requests. When nil, one with http.DefaultTransport's settings does, which also notices a connection that went dead. cftest's answers them in the process.
 	HTTPClient *http.Client
 	// Options are added to every SDK request after the session's own.
 	Options []option.RequestOption
@@ -54,23 +75,26 @@ type Config struct {
 
 // Session is one signed-in user. It never changes once made, so any goroutine may use it; signing in as someone else makes another Session.
 type Session struct {
-	credentials Credentials
-	baseURL     string
-	http        *http.Client
-	options     []option.RequestOption
+	// sign adds the credentials to a request. They are kept nowhere else, since a struct's printing reaches its fields: a View holds a Session, and logs hold views.
+	sign    func(*http.Request)
+	baseURL string
+	http    *http.Client
+	guarded *http.Client
+	options []option.RequestOption
 }
 
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{credentials: c, baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient}
+	s := &Session{sign: c.apply, baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}
 	if s.http == nil {
-		s.http = http.DefaultClient
+		s.http = ownClient()
 	}
-	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.http)}
+	s.guarded = guarded(s.http)
+	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.guarded), option.WithMiddleware(impatient, checked)}
 	if c.Token != "" {
 		s.options = append(s.options, option.WithAPIToken(c.Token))
 	} else if c.Key != "" {

@@ -168,10 +168,6 @@ func (c *Client) current(ctx context.Context, accountID, script string) (map[str
 	if session.KindOf(err) == session.KindNotFound {
 		return nil, nil
 	}
-	if err == nil && now == nil {
-		// The script is there, whatever its settings.
-		now = map[string]json.RawMessage{}
-	}
 	return now, err
 }
 
@@ -223,7 +219,7 @@ func (c *Client) upload(ctx context.Context, accountID string, u Upload, now map
 	if err != nil {
 		return err
 	}
-	return resp.Body.Close()
+	return session.Read(resp, nil)
 }
 
 // kept are the settings of a script's code that an upload has to repeat to keep.
@@ -434,8 +430,15 @@ func (c *Client) PutSecret(ctx context.Context, accountID, script, name, value s
 	return err
 }
 
+// errSecretName is a name the API's paths cannot carry.
+var errSecretName = errors.New("a secret's name cannot be empty, \".\" or \"..\"")
+
 // DeleteSecret removes the secret name, and deploys the script without it. One that is not there counts as deleted.
 func (c *Client) DeleteSecret(ctx context.Context, accountID, script, name string) error {
+	// "secrets/.." is the script, and a DELETE there would take all of it.
+	if name == "" || name == "." || name == ".." {
+		return errSecretName
+	}
 	params := cfworkers.ScriptSecretDeleteParams{AccountID: cloudflare.F(accountID)}
 	escaped := url.PathEscape(name)
 	if escaped != name {
@@ -454,15 +457,14 @@ func (c *Client) page(ctx context.Context, path string, n int, result any) (coun
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
 	var envelope struct {
 		Result json.RawMessage `json:"result"`
 		Info   struct {
 			TotalPages *int `json:"total_pages"`
 		} `json:"result_info"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-		return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)
+	if err := session.Read(resp, &envelope); err != nil {
+		return nil, err
 	}
 	if err := json.Unmarshal(envelope.Result, result); err != nil {
 		return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)

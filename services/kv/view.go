@@ -118,7 +118,7 @@ func (p *page) form(*core.Scope) core.Node {
 			heading, done = locales.Rename(cx), locales.Renamed(cx)
 		}
 		return kit.Form{Open: p.open, Title: heading, TestID: "namespace-form",
-			Fields: []core.Node{kit.TextField(locales.Name(cx), p.title, ui.Input{TestID: "namespace-name", MaxLength: 512})},
+			Fields: []core.Node{kit.TextField(locales.Name(cx), p.title, ui.Input{AutoFocus: true, TestID: "namespace-name", MaxLength: 512})},
 			Valid:  func() bool { t := strings.TrimSpace(p.title.Get()); return t != "" && t != n.Title },
 			Submit: func() func(ctx context.Context) error {
 				title := strings.TrimSpace(p.title.GetUntracked())
@@ -229,11 +229,11 @@ func (k *keysPage) table(cx *core.Scope, get func() Page, narrow bool) core.Node
 			case narrow && k.Expires.IsZero():
 				return locales.NeverExpires(cx)
 			case narrow:
-				return locales.ExpiresIn(cx, kit.Ago(cx, k.Expires))
+				return locales.ExpiresIn(cx, kit.FromNow(cx, k.Expires))
 			case k.Expires.IsZero():
 				return locales.Never(cx)
 			}
-			return kit.Ago(cx, k.Expires)
+			return kit.FromNow(cx, k.Expires)
 		}},
 	}
 	if narrow {
@@ -246,7 +246,11 @@ func (k *keysPage) table(cx *core.Scope, get func() Page, narrow bool) core.Node
 		columns = append([]kit.Column[Key]{check}, columns...)
 	}
 	return kit.Table[Key]{TestID: "key", Label: locales.Keys(cx), Rows: func() []Key { return get().Keys }, Key: func(k Key) string { return k.Name },
-		Name: func(k Key) string { return k.Name }, OnOpen: func(key Key) { k.nav.Push(route{ns: &k.ns, keys: k, name: key.Name}) }, Columns: columns}
+		Name: func(k Key) string { return k.Name },
+		Acts: func(key Key) []kit.Act {
+			return []kit.Act{kit.Picking(cx, k.selected.Get()[key.Name], func(on bool) { k.choose(on, key.Name) })}
+		},
+		OnOpen: func(key Key) { k.nav.Push(route{ns: &k.ns, keys: k, name: key.Name}) }, Columns: columns}
 }
 
 func (k *keysPage) choose(on bool, names ...string) {

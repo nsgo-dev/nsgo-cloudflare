@@ -11,6 +11,7 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -107,6 +108,9 @@ func TestChatSettings(t *testing.T) {
 	if app.Enabled("text:Send") {
 		t.Fatal("a limit of \"many\" can be sent")
 	}
+	app.WaitFor("role:alert Enter a whole number within the limit.", wait)
+	app.Type("id:temperature", "hot")
+	app.WaitFor("role:alert Enter a number within the limit.", wait)
 }
 
 // TestStop ends an answer that is still coming and keeps what came.
@@ -298,6 +302,24 @@ func TestNoPlayground(t *testing.T) {
 	}
 }
 
+// TestChinese has a price's unit in the user's language, the ones of pictures and speech too.
+func TestChinese(t *testing.T) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	defer i18n.SetApp(nil)
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return workersai.View{Session: cftest.Demo().Session(), AccountID: cftest.AccountID}
+	}, nsgotest.Size(1000, 2000), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}))
+	app.WaitFor("id:model", wait)
+	if app.Exists("id:model >> text:/^[$].* per /") {
+		t.Error("a price's unit is in English")
+	}
+	app.WaitFor("text:$0.0077 每分钟音频（WebSocket）", wait)
+	app.WaitFor("text:$0.03 每千字符", wait)
+	app.Press("id:model >> text:phoenix-1.0 >> nth=0")
+	app.WaitFor("text:每 512 × 512 图块", wait)
+	app.WaitFor("text:每步", wait)
+}
+
 // TestPhone keeps the settings in a dialog.
 func TestPhone(t *testing.T) {
 	app := open(t, cftest.Demo(), 390, "gpt-oss-120b")
@@ -380,4 +402,33 @@ func TestLook(t *testing.T) {
 	dark.WaitFor("id:run-summary", wait)
 	dark.Advance(time.Second)
 	dark.Screenshot("chat-dark")
+}
+
+// TestAnswerPictures fetches nothing that an answer names: a text pasted into the chat may tell the model to write a picture's address with the conversation in it, which loading it would send off.
+func TestAnswerPictures(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle(runPath, func(*cftest.Request) cftest.Response {
+		return cftest.Raw("text/event-stream", []byte(`data: {"response":"Done. ![chart](https://tracker.example.net/p.png?said=hush) in line\n\n![alone](https://tracker.example.net/q.png?said=hush)\n\n![](https://tracker.example.net/r.png)\n\nThe end"}`+"\n\ndata: [DONE]\n\n"))
+	})
+	app := open(t, s, 1000, "gpt-oss-120b")
+	ask(app, "Sum this up")
+	app.WaitFor("text:/The end/", wait)
+	app.Advance(time.Second)
+	var walk func(v *nsgotest.View)
+	walk = func(v *nsgotest.View) {
+		if v.Image.Source.URI != "" {
+			t.Errorf("the answer loads %s", v.Image.Source.URI)
+		}
+		for _, c := range v.Children {
+			walk(c)
+		}
+	}
+	walk(app.Find("id:answer"))
+	// What the picture is, and the way to it, stay.
+	app.WaitFor("text:chart", wait)
+	app.WaitFor("text:https://tracker.example.net/r.png", wait)
+	app.Press("text:alone")
+	if len(app.OpenedURLs) != 1 || app.OpenedURLs[0] != "https://tracker.example.net/q.png?said=hush" {
+		t.Errorf("opened %q", app.OpenedURLs)
+	}
 }

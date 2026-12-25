@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -316,5 +317,23 @@ func TestTasks(t *testing.T) {
 	}
 	if got, err := c.Transcribe(ctx, "@cf/deepgram/nova-3", []byte("RIFF"), "audio/wav", ""); err != nil || !strings.HasPrefix(got.Text, "Welcome") {
 		t.Errorf("Transcribe in Deepgram's form: %+v, %v", got, err)
+	}
+}
+
+// TestRefusedWithOK takes an answer for the refusal or the web page it is, though its status is that of a success, rather than for an empty one to ask for again.
+func TestRefusedWithOK(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	for want, answer := range map[string]faulty.Fault{
+		"Not today (10013)": faulty.Refused(http.StatusOK, 10013, "Not today"),
+		"Cloudflare's answer cannot be read: it is a web page": faulty.Answer(http.StatusOK, "text/html; charset=utf-8", "<html><body>Sign in to the hotel's network</body></html>"),
+	} {
+		rule := s.Fail(faulty.Writes, answer)
+		var got error
+		for _, err := range workersai.NewClient(s.Session(), cftest.AccountID).Chat(t.Context(), llama, workersai.ChatRequest{Messages: []workersai.Message{{Role: "user", Content: "hi"}}}) {
+			got = err
+		}
+		if got == nil || session.Message(got) != want || rule.Hits() != 1 {
+			t.Errorf("Chat = %v after %d requests, want %s", got, rule.Hits(), want)
+		}
 	}
 }

@@ -98,9 +98,11 @@ const (
 	textMore
 	textDelete
 	textDeleteText
+	textDeletePartialText
 	textDeleted
 	textSetServers
 	textAtRegistrar
+	textOthersStay
 	textCheckNow
 	textChecking
 	textSetRecord
@@ -227,9 +229,11 @@ var keyOfText = [numTexts]string{
 	"more",
 	"delete",
 	"deleteText",
+	"deletePartialText",
 	"deleted",
 	"setServers",
 	"atRegistrar",
+	"othersStay",
 	"checkNow",
 	"checking",
 	"setRecord",
@@ -337,29 +341,29 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Website deletedName servers to set at your registrarNo others may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered cacheTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesCertificateTypeAuthorityValidationExpiresHostsUniversalAdvancedCustomCustom hostnameActivePendingExpiredInactiveBackupSpeed & networkCompressionBrotliProtocolsNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibility",
+var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedName servers to set at your registrarNo others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered cacheTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesCertificateTypeAuthorityValidationExpiresHostsUniversalAdvancedCustomCustom hostnameActivePendingExpiredInactiveBackupSpeed & networkCompressionBrotliProtocolsNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibility",
 	[]uint16{
 		8, 15, 11, 3, 11, 17, 6, 4, 6, 6, 7, 6, 5, 4, 17, 107,
-		15, 37, 18, 9, 39, 38, 4, 7, 20, 33, 12, 7, 7, 5, 13, 16,
-		17, 16, 33, 89, 5, 17, 7, 6, 8, 6, 7, 25, 8, 9, 15, 7,
-		6, 11, 7, 11, 5, 9, 10, 16, 29, 17, 62, 12, 8, 6, 4, 3,
-		18, 22, 19, 24, 8, 13, 8, 19, 15, 17, 22, 13, 12, 12, 14, 7,
-		15, 3, 26, 8, 44, 4, 52, 13, 58, 29, 41, 11, 16, 24, 7, 19,
-		17, 20, 11, 4, 9, 10, 7, 5, 9, 8, 6, 15, 6, 7, 7, 8,
-		6, 15, 11, 6, 9, 7, 13, 16, 11, 10, 18,
+		82, 15, 37, 18, 41, 9, 39, 38, 4, 7, 20, 33, 12, 7, 7, 5,
+		13, 16, 17, 16, 33, 89, 5, 17, 7, 6, 8, 6, 7, 25, 8, 9,
+		15, 7, 6, 11, 7, 11, 5, 9, 10, 16, 29, 17, 62, 12, 8, 6,
+		4, 3, 18, 22, 19, 24, 8, 13, 8, 19, 15, 17, 22, 13, 12, 12,
+		14, 7, 15, 3, 26, 8, 44, 4, 52, 13, 58, 29, 41, 11, 16, 24,
+		7, 19, 17, 20, 11, 4, 9, 10, 7, 5, 9, 8, 6, 15, 6, 7,
+		7, 8, 6, 15, 11, 6, 9, 7, 13, 16, 11, 10, 18,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。网站已删除在注册商处设置这些名称服务器不要保留其他名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存启用分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写TLS 1.3最低 TLS 版本边缘证书没有边缘证书证书类型颁发机构验证方式到期主机名通用高级自定义自定义主机名有效待处理已过期未启用备用速度与网络压缩Brotli协议网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容",
+var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除在注册商处设置这些名称服务器不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存启用分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写TLS 1.3最低 TLS 版本边缘证书没有边缘证书证书类型颁发机构验证方式到期主机名通用高级自定义自定义主机名有效待处理已过期未启用备用速度与网络压缩Brotli协议网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容",
 	[]uint16{
 		6, 12, 12, 6, 12, 21, 6, 6, 6, 9, 9, 9, 9, 6, 15, 118,
-		15, 42, 33, 12, 38, 43, 6, 6, 24, 35, 15, 6, 9, 12, 12, 12,
-		19, 17, 38, 93, 6, 15, 6, 12, 9, 5, 6, 24, 6, 6, 12, 6,
-		6, 6, 6, 12, 6, 9, 12, 12, 34, 21, 69, 15, 12, 6, 6, 6,
-		18, 21, 24, 27, 6, 12, 6, 21, 21, 19, 18, 13, 12, 18, 12, 7,
-		12, 6, 24, 6, 56, 6, 42, 18, 48, 26, 30, 6, 18, 19, 7, 17,
-		12, 18, 6, 6, 12, 12, 6, 9, 6, 6, 9, 18, 6, 9, 9, 9,
-		6, 15, 6, 6, 6, 6, 13, 12, 11, 10, 11,
+		72, 15, 42, 33, 53, 12, 38, 43, 6, 6, 24, 35, 15, 6, 9, 12,
+		12, 12, 19, 17, 38, 93, 6, 15, 6, 12, 9, 5, 6, 24, 6, 6,
+		12, 6, 6, 6, 6, 12, 6, 9, 12, 12, 34, 21, 69, 15, 12, 6,
+		6, 6, 18, 21, 24, 27, 6, 12, 6, 21, 21, 19, 18, 13, 12, 18,
+		12, 7, 12, 6, 24, 6, 56, 6, 42, 18, 48, 26, 30, 6, 18, 19,
+		7, 17, 12, 18, 6, 6, 12, 12, 6, 9, 6, 6, 9, 18, 6, 9,
+		9, 9, 6, 15, 6, 6, 6, 6, 13, 12, 11, 10, 11,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -658,6 +662,13 @@ func DeleteText(cx *core.Scope) string { return textFor(cx, textDeleteText) }
 // DeleteText is the package's DeleteText in the language of msgs.
 func (msgs Messages) DeleteText() string { return msgs.text(textDeleteText) }
 
+// DeletePartialText says "Its settings go with it, and the host names that point at Cloudflare stop working."
+// in the language the app shows under cx.
+func DeletePartialText(cx *core.Scope) string { return textFor(cx, textDeletePartialText) }
+
+// DeletePartialText is the package's DeletePartialText in the language of msgs.
+func (msgs Messages) DeletePartialText() string { return msgs.text(textDeletePartialText) }
+
 // Deleted says "Website deleted"
 // in the language the app shows under cx.
 func Deleted(cx *core.Scope) string { return textFor(cx, textDeleted) }
@@ -723,6 +734,13 @@ func AtRegistrar(cx *core.Scope) string { return textFor(cx, textAtRegistrar) }
 
 // AtRegistrar is the package's AtRegistrar in the language of msgs.
 func (msgs Messages) AtRegistrar() string { return msgs.text(textAtRegistrar) }
+
+// OthersStay says "Those of your other DNS provider may stay"
+// in the language the app shows under cx.
+func OthersStay(cx *core.Scope) string { return textFor(cx, textOthersStay) }
+
+// OthersStay is the package's OthersStay in the language of msgs.
+func (msgs Messages) OthersStay() string { return msgs.text(textOthersStay) }
 
 // CheckNow says "Check now"
 // in the language the app shows under cx.

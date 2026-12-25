@@ -100,7 +100,7 @@ func (s signIn) Render(cx *core.Scope) core.Node {
 		}()
 	}
 	input := func(label string, value *core.Signal[string], masked bool, id string) core.Node {
-		return ui.Input{Label: label, Value: value.Get, OnChange: value.Set, OnSubmit: func(string) { connect() }, Masked: masked, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: id}
+		return ui.Input{Label: label, Value: value.Get, OnChange: value.Set, OnSubmit: func(string) { connect() }, SubmitBehavior: core.SubmitBehaviorSubmit, Masked: masked, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: id}
 	}
 	field := func(label string, value *core.Signal[string], masked bool, id string) core.Node {
 		return core.VStack(core.Style{Gap: 6}, core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}, input(label, value, masked, id))

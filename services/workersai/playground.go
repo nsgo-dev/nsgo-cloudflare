@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/ui/chat"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -285,12 +286,11 @@ func (p *playground) languages(cx *core.Scope, schema Schema) core.Node {
 
 // whole reads a setting that is a whole number, 0 when left empty.
 func whole(text string) (int, bool) {
-	text = strings.TrimSpace(text)
-	if text == "" {
+	if strings.TrimSpace(text) == "" {
 		return 0, true
 	}
-	n, err := strconv.Atoi(text)
-	return n, err == nil && n > 0
+	n, ok := input.Number(text)
+	return n, ok && n > 0
 }
 
 // decimal reads a setting that may have a fraction, nil when left empty.
@@ -299,7 +299,7 @@ func decimal(text string) (*float64, bool) {
 	if text == "" {
 		return nil, true
 	}
-	n, err := strconv.ParseFloat(strings.Replace(text, ",", ".", 1), 64)
+	n, err := strconv.ParseFloat(strings.Replace(input.Narrow(text), ",", ".", 1), 64)
 	return &n, err == nil && n >= 0
 }
 

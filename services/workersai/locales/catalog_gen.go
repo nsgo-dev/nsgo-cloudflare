@@ -99,6 +99,12 @@ const (
 	textUnitInput
 	textUnitOutput
 	textUnitMinute
+	textUnitCached
+	textUnitMinuteStream
+	textUnitCharacters
+	textUnitTile
+	textUnitStep
+	textUnitRequest
 	textTaskText
 	textTaskImage
 	textTaskEmbed
@@ -168,6 +174,8 @@ const (
 	textLanguages
 	textInfo
 	textTerms
+	textWholeRule
+	textNumberRule
 	numTexts
 )
 
@@ -186,6 +194,12 @@ var keyOfText = [numTexts]string{
 	"unitInput",
 	"unitOutput",
 	"unitMinute",
+	"unitCached",
+	"unitMinuteStream",
+	"unitCharacters",
+	"unitTile",
+	"unitStep",
+	"unitRequest",
 	"taskText",
 	"taskImage",
 	"taskEmbed",
@@ -255,28 +269,30 @@ var keyOfText = [numTexts]string{
 	"languages",
 	"info",
 	"terms",
+	"wholeRule",
+	"numberRule",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Workers AISearch modelsNo modelsNo models matchModelTaskAll tasksContextPriceper million tokens inper million tokens outper audio minuteText generationText to imageText embeddingsMultimodal embeddingsTranslationText classificationSummarizationSpeech to textText to speechImage to textImage classificationObject detectionFunction callingReasoningVisionBatchLoRARealtimePaid plan onlyClearClear the transcript?Its requests and answers are kept nowhere else.Check the settingsSettings and detailsThis model only answers over a WebSocketChoose audio file…AudioJump to latestStart a conversationDescribe a pictureTurn text into a vectorTranslate textTranscribe a recordingClassify textRank documents by a querySummarize textMessageSendStopPromptGenerateTextRunTranslateQueryDocuments, one per lineFromToSystem promptTemperatureMax tokensNegative promptWidthHeightStepsSeedLanguage codeAutomaticStoppedCut off at the token limitThe connection closed before the answer beganThe model's answer has a form this playground does not knowDimensionsSave pictureCopyAddedLanguagesModel cardTerms",
+var textsEn = i18n.NewTexts("Workers AISearch modelsNo modelsNo models matchModelTaskAll tasksContextPriceper million tokens inper million tokens outper audio minuteper million cached tokens inper audio minute (websocket)per 1k charactersper 512 by 512 tileper stepper inference requestText generationText to imageText embeddingsMultimodal embeddingsTranslationText classificationSummarizationSpeech to textText to speechImage to textImage classificationObject detectionFunction callingReasoningVisionBatchLoRARealtimePaid plan onlyClearClear the transcript?Its requests and answers are kept nowhere else.Check the settingsSettings and detailsThis model only answers over a WebSocketChoose audio file…AudioJump to latestStart a conversationDescribe a pictureTurn text into a vectorTranslate textTranscribe a recordingClassify textRank documents by a querySummarize textMessageSendStopPromptGenerateTextRunTranslateQueryDocuments, one per lineFromToSystem promptTemperatureMax tokensNegative promptWidthHeightStepsSeedLanguage codeAutomaticStoppedCut off at the token limitThe connection closed before the answer beganThe model's answer has a form this playground does not knowDimensionsSave pictureCopyAddedLanguagesModel cardTermsEnter a whole number within the limit.Enter a number within the limit.",
 	[]uint16{
-		10, 13, 9, 15, 5, 4, 9, 7, 5, 21, 22, 16, 15, 13, 15, 21,
-		11, 19, 13, 14, 14, 13, 20, 16, 16, 9, 6, 5, 4, 8, 14, 5,
-		21, 47, 18, 20, 40, 20, 5, 14, 20, 18, 23, 14, 22, 13, 25, 14,
-		7, 4, 4, 6, 8, 4, 3, 9, 5, 23, 4, 2, 13, 11, 10, 15,
-		5, 6, 5, 4, 13, 9, 7, 26, 45, 59, 10, 12, 4, 5, 9, 10,
-		5,
+		10, 13, 9, 15, 5, 4, 9, 7, 5, 21, 22, 16, 28, 28, 17, 19,
+		8, 21, 15, 13, 15, 21, 11, 19, 13, 14, 14, 13, 20, 16, 16, 9,
+		6, 5, 4, 8, 14, 5, 21, 47, 18, 20, 40, 20, 5, 14, 20, 18,
+		23, 14, 22, 13, 25, 14, 7, 4, 4, 6, 8, 4, 3, 9, 5, 23,
+		4, 2, 13, 11, 10, 15, 5, 6, 5, 4, 13, 9, 7, 26, 45, 59,
+		10, 12, 4, 5, 9, 10, 5, 38, 32,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers AI搜索模型没有模型没有匹配的模型模型任务全部任务上下文价格每百万输入 token每百万输出 token每分钟音频文本生成文生图文本嵌入多模态嵌入翻译文本分类摘要语音转文字文字转语音图像理解图像分类目标检测函数调用推理视觉批处理LoRA实时仅限付费方案清空清空对话记录？其中的请求和回答没有保存在别处。请检查设置设置与详情此模型只通过 WebSocket 应答选择音频文件…音频跳到最新开始对话描述一幅画面把文字变成向量翻译文字转写录音给文字分类按查询给文档排序总结文字消息发送停止提示词生成文字运行翻译查询文档，每行一篇源语言目标语言系统提示词温度最大 token 数反向提示词宽高步数种子语言代码自动已停止达到 token 上限，回答被截断回答还没开始，连接就断开了无法识别模型回答的格式维度保存图片复制加入时间语言模型卡条款",
+var textsZhHans = i18n.NewTexts("Workers AI搜索模型没有模型没有匹配的模型模型任务全部任务上下文价格每百万输入 token每百万输出 token每分钟音频每百万缓存输入 token每分钟音频（WebSocket）每千字符每 512 × 512 图块每步每次推理请求文本生成文生图文本嵌入多模态嵌入翻译文本分类摘要语音转文字文字转语音图像理解图像分类目标检测函数调用推理视觉批处理LoRA实时仅限付费方案清空清空对话记录？其中的请求和回答没有保存在别处。请检查设置设置与详情此模型只通过 WebSocket 应答选择音频文件…音频跳到最新开始对话描述一幅画面把文字变成向量翻译文字转写录音给文字分类按查询给文档排序总结文字消息发送停止提示词生成文字运行翻译查询文档，每行一篇源语言目标语言系统提示词温度最大 token 数反向提示词宽高步数种子语言代码自动已停止达到 token 上限，回答被截断回答还没开始，连接就断开了无法识别模型回答的格式维度保存图片复制加入时间语言模型卡条款请输入不超过上限的整数。请输入不超过上限的数字。",
 	[]uint16{
-		10, 12, 12, 21, 6, 6, 12, 9, 6, 21, 21, 15, 12, 9, 12, 15,
-		6, 12, 6, 15, 15, 12, 12, 12, 12, 6, 6, 9, 4, 6, 18, 6,
-		21, 48, 15, 15, 35, 21, 6, 12, 12, 18, 21, 12, 12, 15, 24, 12,
-		6, 6, 6, 9, 6, 6, 6, 6, 6, 21, 9, 12, 15, 6, 16, 15,
-		3, 3, 6, 6, 12, 6, 9, 37, 39, 33, 6, 12, 6, 12, 6, 9,
-		6,
+		10, 12, 12, 21, 6, 6, 12, 9, 6, 21, 21, 15, 27, 30, 12, 21,
+		6, 18, 12, 9, 12, 15, 6, 12, 6, 15, 15, 12, 12, 12, 12, 6,
+		6, 9, 4, 6, 18, 6, 21, 48, 15, 15, 35, 21, 6, 12, 12, 18,
+		21, 12, 12, 15, 24, 12, 6, 6, 6, 9, 6, 6, 6, 6, 6, 21,
+		9, 12, 15, 6, 16, 15, 3, 3, 6, 6, 12, 6, 9, 37, 39, 33,
+		6, 12, 6, 12, 6, 9, 6, 36, 36,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -599,6 +615,48 @@ func UnitMinute(cx *core.Scope) string { return textFor(cx, textUnitMinute) }
 
 // UnitMinute is the package's UnitMinute in the language of msgs.
 func (msgs Messages) UnitMinute() string { return msgs.text(textUnitMinute) }
+
+// UnitCached says "per million cached tokens in"
+// in the language the app shows under cx.
+func UnitCached(cx *core.Scope) string { return textFor(cx, textUnitCached) }
+
+// UnitCached is the package's UnitCached in the language of msgs.
+func (msgs Messages) UnitCached() string { return msgs.text(textUnitCached) }
+
+// UnitMinuteStream says "per audio minute (websocket)"
+// in the language the app shows under cx.
+func UnitMinuteStream(cx *core.Scope) string { return textFor(cx, textUnitMinuteStream) }
+
+// UnitMinuteStream is the package's UnitMinuteStream in the language of msgs.
+func (msgs Messages) UnitMinuteStream() string { return msgs.text(textUnitMinuteStream) }
+
+// UnitCharacters says "per 1k characters"
+// in the language the app shows under cx.
+func UnitCharacters(cx *core.Scope) string { return textFor(cx, textUnitCharacters) }
+
+// UnitCharacters is the package's UnitCharacters in the language of msgs.
+func (msgs Messages) UnitCharacters() string { return msgs.text(textUnitCharacters) }
+
+// UnitTile says "per 512 by 512 tile"
+// in the language the app shows under cx.
+func UnitTile(cx *core.Scope) string { return textFor(cx, textUnitTile) }
+
+// UnitTile is the package's UnitTile in the language of msgs.
+func (msgs Messages) UnitTile() string { return msgs.text(textUnitTile) }
+
+// UnitStep says "per step"
+// in the language the app shows under cx.
+func UnitStep(cx *core.Scope) string { return textFor(cx, textUnitStep) }
+
+// UnitStep is the package's UnitStep in the language of msgs.
+func (msgs Messages) UnitStep() string { return msgs.text(textUnitStep) }
+
+// UnitRequest says "per inference request"
+// in the language the app shows under cx.
+func UnitRequest(cx *core.Scope) string { return textFor(cx, textUnitRequest) }
+
+// UnitRequest is the package's UnitRequest in the language of msgs.
+func (msgs Messages) UnitRequest() string { return msgs.text(textUnitRequest) }
 
 // TaskText says "Text generation"
 // in the language the app shows under cx.
@@ -1358,3 +1416,17 @@ func Terms(cx *core.Scope) string { return textFor(cx, textTerms) }
 
 // Terms is the package's Terms in the language of msgs.
 func (msgs Messages) Terms() string { return msgs.text(textTerms) }
+
+// WholeRule says "Enter a whole number within the limit."
+// in the language the app shows under cx.
+func WholeRule(cx *core.Scope) string { return textFor(cx, textWholeRule) }
+
+// WholeRule is the package's WholeRule in the language of msgs.
+func (msgs Messages) WholeRule() string { return msgs.text(textWholeRule) }
+
+// NumberRule says "Enter a number within the limit."
+// in the language the app shows under cx.
+func NumberRule(cx *core.Scope) string { return textFor(cx, textNumberRule) }
+
+// NumberRule is the package's NumberRule in the language of msgs.
+func (msgs Messages) NumberRule() string { return msgs.text(textNumberRule) }

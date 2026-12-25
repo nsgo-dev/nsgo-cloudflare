@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/ui/editor"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2/locales"
 )
@@ -56,8 +57,8 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 	accent := func(text, id string, press func()) core.Node {
 		return ui.FormRow{Title: text, Variant: ui.FormRowAccent, OnPress: press, TestID: id}
 	}
-	edit := func(page string) core.Node {
-		return accent(locales.EditJson(cx), "edit-"+page, func() { v.nav.Push(route{Page: page, Bucket: b}) })
+	edit := func(what, page string) core.Node {
+		return ui.FormRow{Title: locales.EditJson(cx), Label: what + ": " + locales.EditJson(cx), Variant: ui.FormRowAccent, OnPress: func() { v.nav.Push(route{Page: page, Bucket: b}) }, TestID: "edit-" + page}
 	}
 	body := kit.Scroll(
 		p.general(cx, usage),
@@ -74,7 +75,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 					return ui.FormRow{Title: strings.Join(r.Allowed.Origins, ", "), Detail: corsText(cx, r)}
 				})
 			}),
-			edit(pageCORS),
+			edit(locales.Cors(cx), pageCORS),
 		}},
 		ui.FormSection{Title: locales.Lifecycle(cx), TestID: "lifecycle", Children: []core.Node{
 			rows(cx, lifecycle, func(cx *core.Scope, get func() Rules[LifecycleRule]) core.Node {
@@ -86,7 +87,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 					return row
 				})
 			}),
-			edit(pageLifecycle),
+			edit(locales.Lifecycle(cx), pageLifecycle),
 		}},
 		ui.FormSection{TestID: "danger", Children: []core.Node{
 			ui.FormRow{Title: locales.EmptyBucket(cx), Variant: ui.FormRowDanger, OnPress: p.empty, TestID: "empty-bucket"},
@@ -216,7 +217,7 @@ func (p *settings) devRow(cx *core.Scope, get func() DevDomain) core.Node {
 		return ""
 	}, Control: core.HStack(core.Style{Gap: 8, FlexShrink: core.NoShrink},
 		core.Show{When: func() bool { return get().Enabled }, Then: func(cx *core.Scope) core.Node {
-			return kit.CopyButton(cx, func() string { return "https://" + get().Domain })
+			return kit.CopyButton(cx, locales.DevAddress(cx), func() string { return "https://" + get().Domain })
 		}},
 		ui.Switch{Label: locales.DevAddress(cx), Checked: func() bool { return get().Enabled }, Disabled: p.task.Busy, TestID: "dev-switch", OnChange: func(on bool) {
 			if !on {
@@ -265,9 +266,10 @@ func (p *settings) domainForm(cx *core.Scope, open *core.Signal[bool]) core.Node
 		}
 	})
 	return kit.Form{Open: open, Title: locales.AddDomain(cx), Action: locales.Add(cx), TestID: "domain-form",
+		Reload: p.domains.Refetch,
 		Valid: func() bool {
-			d := strings.TrimSpace(domain.Get())
-			return strings.Contains(strings.Trim(d, "."), ".") && !strings.ContainsAny(d, " /:")
+			d := input.Host(domain.Get())
+			return strings.Contains(strings.Trim(d, "."), ".") && !strings.ContainsAny(d, " :")
 		},
 		Submit: func() func(ctx context.Context) error {
 			name, noZone := domain.GetUntracked(), locales.NoZone(cx)
@@ -280,7 +282,7 @@ func (p *settings) domainForm(cx *core.Scope, open *core.Signal[bool]) core.Node
 			}
 		},
 		Done:   p.domains.Refetch,
-		Fields: []core.Node{kit.TextField(locales.Domain(cx), domain, ui.Input{Placeholder: "files.example.com", KeyboardType: core.KeyboardURL, TestID: "domain-name"})}}
+		Fields: []core.Node{kit.TextField(locales.Domain(cx), domain, ui.Input{Placeholder: "files.example.com", KeyboardType: core.KeyboardURL, AutoFocus: true, TestID: "domain-name"})}}
 }
 
 // empty has Cloudflare delete everything in the bucket.
@@ -334,6 +336,9 @@ func lifecycleText(cx *core.Scope, r LifecycleRule) string {
 func when(cx *core.Scope, c Condition) string {
 	if c.Type == "Date" {
 		day, _, _ := strings.Cut(c.Date, "T")
+		if t, err := time.Parse(time.DateOnly, day); err == nil {
+			day = kit.Date(cx, t, "yMMMd")
+		}
 		return locales.OnDay(cx, day)
 	}
 	return locales.After(cx, span(cx, c.Age()))
@@ -465,9 +470,9 @@ func (v *view) rulesPage(cx *core.Scope, r route) base.NavPage {
 	}
 	isList := core.NewMemo(cx, func() bool { return problem.Get().text == "" && strings.HasPrefix(strings.TrimSpace(text.Get()), "[") })
 	out := func() {
-		saving := core.Untracked(cx, task.Busy)
+		unsure := task.Unsure()
 		v.back()
-		if saving {
+		if unsure {
 			// Cloudflare may have saved them all the same.
 			bump(v.rules)
 		}

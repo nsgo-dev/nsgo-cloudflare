@@ -279,7 +279,7 @@ func nameField(label, id, hint, wrong string, value *core.Signal[string]) core.N
 		return ""
 	}
 	return kit.Field{Label: label, Control: core.VStack(core.Style{Gap: 4},
-		ui.Input{Label: label, Value: value.Get, OnChange: value.Set, Placeholder: hint, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, Invalid: func() bool { return problem() != "" }, TestID: id},
+		kit.Entry{Input: ui.Input{Label: label, Value: value.Get, OnChange: value.Set, Placeholder: hint, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, Invalid: func() bool { return problem() != "" }, TestID: id}},
 		note(problem, id+"-problem"))}
 }
 

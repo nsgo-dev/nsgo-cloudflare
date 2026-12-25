@@ -163,7 +163,11 @@ func (c *Client) List(ctx context.Context, accountID, namespaceID string, q Quer
 			}
 			page.Keys = append(page.Keys, key)
 		}
-		page.Cursor = r.ResultInfo.Cursor
+		last := page.Cursor
+		if page.Cursor = r.ResultInfo.Cursor; page.Cursor == last {
+			// The same place again leads nowhere.
+			page.Cursor = ""
+		}
 		// Keys that were deleted or expired leave pages with none in them before the last one.
 		if len(page.Keys) > 0 || page.Cursor == "" {
 			return page, nil
@@ -263,7 +267,7 @@ func (c *Client) Put(ctx context.Context, accountID, namespaceID string, e Entry
 	if err != nil {
 		return err
 	}
-	return resp.Body.Close()
+	return session.Read(resp, nil)
 }
 
 // SetValue changes a key's value and leaves its expiry and metadata as they are, which a write to KV drops otherwise. A key that is not there is an error of session.KindNotFound.

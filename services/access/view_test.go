@@ -52,7 +52,7 @@ func TestAddApp(t *testing.T) {
 	if ui.Enabled("id:form-save") {
 		t.Fatal("an application without a hostname can be saved")
 	}
-	ui.Type("id:app-hosts", "https://Wiki.example.com/Docs/,wiki.example.com:8443,")
+	ui.Type("id:app-hosts", "https://Wiki。example.com/Docs/,wiki.example.com:8443,")
 	text(ui, "id:bad-host", "wiki.example.com:8443")
 	if ui.Enabled("id:form-save") {
 		t.Fatal("an application with a port can be saved")
@@ -279,8 +279,11 @@ func TestDeletePolicy(t *testing.T) {
 func TestPolicyOfApp(t *testing.T) {
 	ui := desktop(t, cftest.Demo())
 	ui.Press("text:Grafana")
-	ui.WaitFor("label:Health checks", wait)
-	ui.Press("label:Health checks")
+	// It can be pressed once it is known to be one of the account's, and says what it does before anyone opens it.
+	ui.WaitUntil(wait, func() bool {
+		return strings.HasPrefix(ui.Find("id:app-policy >> nth=0").Props.Label, "1 Health checks, Bypass, Include ")
+	})
+	ui.Press("id:app-policy >> nth=0")
 	ui.WaitFor("id:policy-form", wait)
 	ui.Type("id:include-values", "192.0.2.11,")
 	ui.Press("id:form-save")
@@ -590,7 +593,9 @@ func TestNewPolicyElsewhere(t *testing.T) {
 	}
 	ui.WaitUntil(wait, func() bool { return ui.Enabled("id:app-page >> id:refresh") })
 	ui.Press("id:app-page >> id:refresh")
-	ui.WaitFor("label:Fresh", wait)
+	ui.WaitUntil(wait, func() bool {
+		return ui.Exists("id:app-policy") && strings.HasPrefix(ui.Find("id:app-policy").Props.Label, "1 Fresh, Allow")
+	})
 	if ui.Exists("id:own-policy") {
 		t.Fatal("a reusable policy is said to be the application's own")
 	}

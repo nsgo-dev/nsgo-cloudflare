@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access/locales"
 )
@@ -28,6 +29,8 @@ type form struct {
 	save func() (work func(ctx context.Context) error, done func())
 	// remove, when set, asks to delete what the form edits.
 	remove func()
+	// reload loads the list of what the form edits.
+	reload func()
 	saving *kit.Task
 	testID string
 	// gone is set once the page is.
@@ -41,8 +44,13 @@ func (f *form) leave() {
 	}
 	f.confirm.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, func() {
 		// A save that was under way may have closed the page while the question stood.
-		if !f.gone {
-			f.nav.Pop(1)
+		if f.gone {
+			return
+		}
+		unsure := f.saving.Unsure()
+		f.nav.Pop(1)
+		if unsure {
+			f.reload()
 		}
 	})
 }
@@ -128,7 +136,7 @@ func publicHosts(a App) []string {
 func newAppForm(p *page, cx *core.Scope, a App, saved func(App)) *appForm {
 	p.want(tabPolicies, tabGroups, tabTokens, methods)
 	list := func(of []string) *core.Signal[[]string] { return core.NewSignalFunc(cx, of, slices.Equal[[]string]) }
-	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form"}, old: a, saved: saved, name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), hosts: list(publicHosts(a)),
+	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form", reload: p.apps.Refetch}, old: a, saved: saved, name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), hosts: list(publicHosts(a)),
 		anyMethod: core.NewSignal(cx, len(a.LoginMethods) == 0), chosen: list(a.LoginMethods), redirect: core.NewSignal(cx, a.AutoRedirect), launcher: core.NewSignal(cx, a.Launcher), policies: core.NewSignalFunc(cx, a.Policies, nil)}
 	if a.ID != "" {
 		f.title = locales.EditApp(cx)
@@ -149,7 +157,7 @@ func cleanAddress(text string) string {
 		text = rest
 	}
 	host, path, _ := strings.Cut(text, "/")
-	return strings.TrimSuffix(strings.ToLower(host)+"/"+path, "/")
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSuffix(input.ASCII(input.Narrow(host)), "."))+"/"+path, "/")
 }
 
 // cleaned is tags with clean applied to those that were not there before: rewriting one that was would make it another item, without its settings.

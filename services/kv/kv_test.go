@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -195,6 +196,7 @@ func TestManageNamespaces(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
 	app.WaitFor("text:sessions", 5*time.Second)
 	app.Press("id:create")
+	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:namespace-name").Focused })
 	if app.Enabled("id:namespace-form-submit") {
 		t.Fatal("a namespace without a name can be created")
 	}
@@ -592,4 +594,58 @@ func TestCreateLosesAnswer(t *testing.T) {
 	}
 	app.Press("id:namespace-form-cancel")
 	app.WaitFor("id:namespace >> text:fresh", 5*time.Second)
+}
+
+// TestListRepeats ends where the cursor of an empty page leads back to it.
+func TestListRepeats(t *testing.T) {
+	s, asked := cftest.New(), 0
+	s.Handle("GET /accounts/{account}/storage/kv/namespaces/{ns}/keys", func(*cftest.Request) cftest.Response {
+		if asked++; asked > 20 {
+			return cftest.Refuse(http.StatusBadRequest, 10000, "asked for ever")
+		}
+		return cftest.Raw("application/json", []byte(`{"success":true,"result":[],"result_info":{"cursor":"again"}}`))
+	})
+	page, err := kv.NewClient(s.Session()).List(t.Context(), cftest.AccountID, "ns", kv.Query{})
+	if err != nil || len(page.Keys) != 0 || page.Cursor != "" {
+		t.Fatalf("List = %+v, %v after %d requests", page, err, asked)
+	}
+}
+
+// TestSaveLosesAnswer saves again after the answer was lost, which is no change of somebody else's to ask about.
+func TestSaveLosesAnswer(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return kv.View{Session: s.Session(), AccountID: cftest.AccountID} },
+		nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	open(t, app, "feature-flags", "banner")
+	app.Type("label:Value", "!")
+	lost := s.FailNext(faulty.Writes, faulty.Lost)
+	app.Press("id:save")
+	app.WaitUntil(5*time.Second, func() bool { return lost.Hits() == 1 && app.Enabled("id:save") })
+	app.Press("id:save")
+	app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") || app.Exists("id:confirm") })
+	if app.Exists("id:confirm") {
+		t.Fatalf("asks about the user's own change: %q", app.Texts())
+	}
+}
+
+// TestRefusedWithOK takes an answer for the refusal it says it is, though its status is that of a success.
+func TestRefusedWithOK(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	c := kv.NewClient(s.Session())
+	id := namespace(t, c, "sessions")
+	s.Fail(faulty.At(http.MethodPut, "/values/k"), faulty.Answer(http.StatusOK, "application/json", `{"success":false,"errors":[{"code":10013,"message":"Not today"}],"messages":[],"result":null}`))
+	if err := c.Put(t.Context(), cftest.AccountID, id, kv.Entry{Key: kv.Key{Name: "k"}, Value: []byte("v")}); session.Message(err) != "Not today (10013)" {
+		t.Fatalf("Put = %v", err)
+	}
+}
+
+// TestSelectAction selects a key from its row, inside which VoiceOver on a phone does not reach the checkbox.
+func TestSelectAction(t *testing.T) {
+	app := start(t, cftest.Demo(), 390)
+	open(t, app, "feature-flags")
+	app.WaitFor("id:key-banner", 5*time.Second)
+	app.AccessibilityAction("id:key-banner", "Select")
+	app.WaitFor("text:1 selected", 5*time.Second)
+	app.AccessibilityAction("id:key-banner", "Deselect")
+	app.WaitForGone("text:1 selected", 5*time.Second)
 }

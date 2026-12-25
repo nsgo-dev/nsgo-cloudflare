@@ -29,6 +29,68 @@ func TestDemo(t *testing.T) {
 	app.WaitFor("id:connect", 5*time.Second)
 }
 
+// TestLeaveUnsaved asks before signing out takes away what a page of the console holds.
+func TestLeaveUnsaved(t *testing.T) {
+	t.Setenv(tokenVariable, "")
+	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app.WaitFor("id:connect", 5*time.Second)
+	app.Press("id:demo")
+	app.WaitFor("id:service-tokens", 5*time.Second)
+	app.Press("id:service-tokens")
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:add") && app.Enabled("id:add") })
+	app.Press("id:add")
+	app.WaitFor("id:form-name", 5*time.Second)
+	app.Type("id:form-name", "Deploys")
+	leave := func() {
+		app.Press("id:settings")
+		app.WaitFor("id:sign-out", 5*time.Second)
+		app.Press("id:sign-out")
+		app.WaitFor("id:confirm", 5*time.Second)
+	}
+	leave()
+	app.Press("id:confirm-cancel")
+	app.WaitForGone("id:confirm", 5*time.Second)
+	if !app.Exists("id:form-name") {
+		t.Fatal("the form went although the user stayed")
+	}
+	leave()
+	app.Press("id:confirm-action")
+	app.WaitFor("id:connect", 5*time.Second)
+}
+
+// TestQuitUnsaved asks before quitting takes away what is not saved, unless the system ends the session.
+func TestQuitUnsaved(t *testing.T) {
+	t.Setenv(tokenVariable, "")
+	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app.WaitFor("id:connect", 5*time.Second)
+	app.Press("id:demo")
+	app.WaitFor("id:service-tokens", 5*time.Second)
+	app.RequestQuit(false)
+	if app.Quits != 1 || app.Exists("id:confirm") {
+		t.Fatalf("with nothing to lose it quit %d times", app.Quits)
+	}
+	app.Press("id:service-tokens")
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:add") && app.Enabled("id:add") })
+	app.Press("id:add")
+	app.WaitFor("id:form-name", 5*time.Second)
+	app.Type("id:form-name", "Deploys")
+	app.RequestQuit(false)
+	app.WaitFor("id:confirm", 5*time.Second)
+	app.Press("id:confirm-cancel")
+	app.WaitForGone("id:confirm", 5*time.Second)
+	if app.Quits != 1 || !app.Exists("id:form-name") {
+		t.Fatalf("it quit %d times although the user stayed", app.Quits)
+	}
+	app.RequestQuit(true)
+	if app.Quits != 2 || app.Exists("id:confirm") {
+		t.Fatalf("the end of the session waited: %d quits", app.Quits)
+	}
+	app.RequestQuit(false)
+	app.WaitFor("id:confirm", 5*time.Second)
+	app.Press("id:confirm-action")
+	app.WaitUntil(5*time.Second, func() bool { return app.Quits == 3 })
+}
+
 func TestSignIn(t *testing.T) {
 	s := cftest.Demo()
 	var kept session.Credentials
@@ -194,4 +256,38 @@ func TestLook(t *testing.T) {
 	refused.WaitFor("id:failure", 5*time.Second)
 	refused.Advance(time.Second)
 	refused.Screenshot("refused-phone")
+}
+
+// refusing is a keychain that does not let the app at what it keeps.
+type refusing struct{ err error }
+
+func (k refusing) Get(string) (string, bool, error) { return "", false, k.err }
+func (k refusing) Set(string, string) error         { return k.err }
+func (k refusing) Delete(string) error              { return k.err }
+
+// TestNotRead says why the user has to sign in again when the keychain keeps the credentials to itself, and nothing where there is no keychain.
+func TestNotRead(t *testing.T) {
+	t.Setenv(tokenVariable, "")
+	show := func(err error) *nsgotest.App {
+		app := nsgotest.StartApp(t, func(app *core.Scope) { open(app, session.Config{}, refusing{err}) }, nsgotest.Size(1120, 720), nsgotest.Locale("en-US"))
+		app.WaitFor("id:connect", 5*time.Second)
+		return app
+	}
+	if show(core.ErrSecretsUnavailable).Exists("id:notice") {
+		t.Error("a system without a keychain is told of one")
+	}
+	show(errors.New("User interaction is not allowed")).WaitFor("id:notice >> text:/User interaction is not allowed/", 5*time.Second)
+}
+
+// TestReturnKeepsFocus signs in by Return, which leaves the focus in the field while the token is refused.
+func TestReturnKeepsFocus(t *testing.T) {
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return signIn{config: session.Config{HTTPClient: cftest.Demo().Session().HTTPClient()}}
+	}, nsgotest.Size(700, 700), nsgotest.Locale("en-US"))
+	app.Type("id:token", "wrong")
+	app.Submit("id:token")
+	app.WaitFor("id:problem", 5*time.Second)
+	if !app.Find("id:token").Focused {
+		t.Error("the focus left the field")
+	}
 }

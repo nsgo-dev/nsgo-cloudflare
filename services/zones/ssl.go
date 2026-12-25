@@ -50,14 +50,14 @@ func (v SSL) build(cx *core.Scope) core.Node {
 func modes(cx *core.Scope, s *settings) core.Node {
 	mode := func(value, title, detail string) core.Node {
 		checked := func() bool { return s.value(SSLMode) == value }
-		return ui.FormRow{Title: title, Detail: detail, Role: core.RoleRadio, Checked: checked, Label: title, TestID: "ssl-" + value,
+		return kit.Row(ui.FormRow{Title: title, Detail: detail, Role: core.RoleRadio, Checked: checked, TestID: "ssl-" + value,
 			OnPress: func() { s.change(SSLMode, value) }, Disabled: func() bool { return s.locked(SSLMode) },
 			Control: core.Icon{SVGFunc: lucide.Check, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorAccent}, StyleFunc: func() core.Style {
 				if checked() {
 					return core.Style{Opacity: core.Alpha(1)}
 				}
 				return core.Style{Opacity: core.Alpha(0)}
-			}}}
+			}}})
 	}
 	return ui.RadioGroup{Label: locales.Encryption(cx), Style: core.Style{Gap: 0}, Children: []core.Node{
 		ui.FormSection{Title: locales.Encryption(cx), FooterFunc: func() string { return s.reason(SSLMode) }, Children: []core.Node{
@@ -76,7 +76,8 @@ func modes(cx *core.Scope, s *settings) core.Node {
 func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate]) core.Node {
 	open, shown := core.NewSignal(cx, false), core.NewSignalFunc(cx, Certificate{}, nil)
 	row := func(cx *core.Scope, item func() Certificate, _ func() int) core.Node {
-		return ui.FormRow{TitleFunc: func() string { return strings.Join(item().Hosts, ", ") }, TitleMaxLines: 1,
+		status := func() string { return certificateStatus(cx, item().Status) }
+		return kit.Row(ui.FormRow{TitleFunc: func() string { return strings.Join(item().Hosts, ", ") }, TitleMaxLines: 1,
 			DetailFunc: func() string {
 				c := item()
 				if c.Expires.IsZero() {
@@ -84,7 +85,7 @@ func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate])
 				}
 				return locales.TypeUntil(cx, certificateType(cx, c.Type), date(cx, c.Expires))
 			},
-			Control: ui.Badge{TextFunc: func() string { return certificateStatus(cx, item().Status) }, VariantFunc: func() ui.BadgeVariant {
+			Control: ui.Badge{TextFunc: status, VariantFunc: func() ui.BadgeVariant {
 				switch s := item().Status; {
 				case s == "active":
 					return ui.BadgeSuccess
@@ -95,7 +96,7 @@ func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate])
 				}
 				return ui.BadgeNeutral
 			}},
-			OnPress: func() { shown.Set(item()); open.Set(true) }, TestID: "certificate-" + item().ID}
+			OnPress: func() { shown.Set(item()); open.Set(true) }, TestID: "certificate-" + item().ID}, status)
 	}
 	return core.Group{
 		ui.FormSection{Title: locales.Certificates(cx), Children: []core.Node{

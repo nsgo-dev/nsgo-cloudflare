@@ -67,7 +67,7 @@ func TestRefusals(t *testing.T) {
 	}{
 		{"a D1 name with a space", http.MethodPost, "/d1/database", map[string]any{"name": "my reports"}},
 		{"an unknown D1 jurisdiction", http.MethodPost, "/d1/database", map[string]any{"name": "reports", "jurisdiction": "uk"}},
-		{"an unknown D1 location", http.MethodPost, "/d1/database", map[string]any{"name": "reports", "primary_location_hint": "sam"}},
+		{"an unknown D1 location", http.MethodPost, "/d1/database", map[string]any{"name": "archive", "primary_location_hint": "sam"}},
 		{"a Pages name with capitals", http.MethodPost, "/pages/projects", map[string]any{"name": "Acme", "production_branch": "main"}},
 		{"a Pages domain without a dot", http.MethodPost, "/pages/projects/acme-docs/domains", map[string]any{"name": "localhost"}},
 		{"a page of 26 Pages domains", http.MethodGet, "/pages/projects/acme-docs/domains?per_page=26", nil},

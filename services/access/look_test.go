@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
@@ -107,4 +108,27 @@ func TestLookDark(t *testing.T) {
 
 func TestLookChinese(t *testing.T) {
 	look(t, start(t, cftest.Demo(), 940, core.Environment{Locale: "zh-Hans"}), "zh-")
+}
+
+// TestSecretSheet shows a new secret as an app that takes a phone's forms does: a sheet, whose copy buttons a phone reaches.
+func TestSecretSheet(t *testing.T) {
+	s := cftest.Demo()
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchOn, Compact: ui.CompactAuto})
+		return access.View{Session: s.Session(), AccountID: cftest.AccountID}
+	}, nsgotest.Size(390, 780), nsgotest.Environment(core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone, Locale: "en-US"}))
+	app.WaitFor("text:Grafana", wait)
+	open(app, "tokens", "notebook", "token-page")
+	app.WaitFor("id:rotate-now", wait)
+	app.Press("id:rotate-now")
+	app.WaitFor("id:rotate-form", wait)
+	app.Press("id:rotate-form-submit")
+	app.WaitFor("id:client-secret", wait)
+	app.Advance(time.Second)
+	for _, id := range []string{"copy-client-id", "copy-client-secret", "secret-done"} {
+		if f := app.Find("id:" + id).Bounds(); f.Origin.X < 0 || f.Origin.X+f.Size.Width > 390 {
+			t.Errorf("%s stands at %v, past a window 390 points wide", id, f)
+		}
+	}
+	app.Screenshot("phone-secret-sheet")
 }

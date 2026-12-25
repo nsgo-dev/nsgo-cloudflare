@@ -54,10 +54,12 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
+	"Copy":               {"name"},
 	"TypeName":           {"name"},
 	"Refused":            {"detail"},
 	"Forbidden":          {"detail"},
 	"Offline":            {"detail"},
+	"Unanswered":         {"detail"},
 	"RateLimitedBecause": {"detail"},
 }
 
@@ -67,10 +69,12 @@ var Parameters = map[string][]string{
 // catalog.
 type Translation struct {
 	Texts              map[string]string
+	Copy               func(name string) string
 	TypeName           func(name string) string
 	Refused            func(detail string) string
 	Forbidden          func(detail string) string
 	Offline            func(detail string) string
+	Unanswered         func(detail string) string
 	RateLimitedBecause func(detail string) string
 }
 
@@ -87,7 +91,6 @@ const (
 	textDelete
 	textSave
 	textBack
-	textCopy
 	textCopied
 	textLoading
 	textLoadMore
@@ -98,6 +101,12 @@ const (
 	textStopped
 	textDiscardTitle
 	textDiscard
+	textOn
+	textOff
+	textTurnOn
+	textTurnOff
+	textSelect
+	textDeselect
 	numTexts
 )
 
@@ -111,7 +120,6 @@ var keyOfText = [numTexts]string{
 	"delete",
 	"save",
 	"back",
-	"copy",
 	"copied",
 	"loading",
 	"loadMore",
@@ -122,20 +130,26 @@ var keyOfText = [numTexts]string{
 	"stopped",
 	"discardTitle",
 	"discard",
+	"on",
+	"off",
+	"turnOn",
+	"turnOff",
+	"select",
+	"deselect",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RetryRefreshCancelCloseDeleteSaveBackCopyCopiedLoadingLoad moreSearchCloudflare did not accept these credentials. Sign in again.Too many requests. Wait a moment, then try again.Something went wrongStopped waiting. Cloudflare may have done it already.Discard changes?Discard",
+var textsEn = i18n.NewTexts("RetryRefreshCancelCloseDeleteSaveBackCopiedLoadingLoad moreSearchCloudflare did not accept these credentials. Sign in again.Too many requests. Wait a moment, then try again.Something went wrongStopped waiting. Cloudflare may have done it already.Discard changes?DiscardOnOffTurn onTurn offSelectDeselect",
 	[]uint16{
-		5, 7, 6, 5, 6, 4, 4, 4, 6, 7, 9, 6, 59, 49, 20, 53,
-		16, 7,
+		5, 7, 6, 5, 6, 4, 4, 6, 7, 9, 6, 59, 49, 20, 53, 16,
+		7, 2, 3, 7, 8, 6, 8,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("重试刷新取消关闭删除保存返回复制已复制正在加载加载更多搜索Cloudflare 不接受当前凭据，请重新登录。请求过于频繁，请稍后再试。操作失败已停止等待，但 Cloudflare 可能已经执行。放弃更改？放弃",
+var textsZhHans = i18n.NewTexts("重试刷新取消关闭删除保存返回已复制正在加载加载更多搜索Cloudflare 不接受当前凭据，请重新登录。请求过于频繁，请稍后再试。操作失败已停止等待，但 Cloudflare 可能已经执行。放弃更改？放弃开启关闭开启关闭选择取消选择",
 	[]uint16{
-		6, 6, 6, 6, 6, 6, 6, 6, 9, 12, 12, 6, 53, 39, 12, 54,
-		15, 6,
+		6, 6, 6, 6, 6, 6, 6, 9, 12, 12, 6, 53, 39, 12, 54, 15,
+		6, 6, 6, 6, 6, 6, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -208,10 +222,12 @@ func textFor(cx *core.Scope, i int) string {
 // Register the catalog's message schema for runtime partial merges.
 func init() {
 	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "copy", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "refused", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forbidden", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "offline", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "unanswered", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rateLimitedBecause", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 	)
 }
@@ -246,6 +262,9 @@ func Supply(lang string, t Translation) {
 		maps.Copy(next, *old)
 	}
 	s := next[lang]
+	if t.Copy != nil {
+		s.Copy = t.Copy
+	}
 	if t.TypeName != nil {
 		s.TypeName = t.TypeName
 	}
@@ -257,6 +276,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Offline != nil {
 		s.Offline = t.Offline
+	}
+	if t.Unanswered != nil {
+		s.Unanswered = t.Unanswered
 	}
 	if t.RateLimitedBecause != nil {
 		s.RateLimitedBecause = t.RateLimitedBecause
@@ -324,12 +346,50 @@ func Back(cx *core.Scope) string { return textFor(cx, textBack) }
 // Back is the package's Back in the language of msgs.
 func (msgs Messages) Back() string { return msgs.text(textBack) }
 
-// Copy says "Copy"
+// Copy says "Copy {name}"
 // in the language the app shows under cx.
-func Copy(cx *core.Scope) string { return textFor(cx, textCopy) }
+//
+// Names a button that copies a value; name is the value's title, such as Account ID.
+func Copy(cx *core.Scope, name string) string { return For(cx).Copy(name) }
 
 // Copy is the package's Copy in the language of msgs.
-func (msgs Messages) Copy() string { return msgs.text(textCopy) }
+func (msgs Messages) Copy(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Copy(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "copy", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Copy; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "copy", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Copy; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Copy " + msgs.arg(name)
+		case "zh-Hans":
+			return "复制 " + name
+		}
+	}
+}
 
 // Copied says "Copied"
 // in the language the app shows under cx.
@@ -546,6 +606,51 @@ func (msgs Messages) Offline(detail string) string {
 	}
 }
 
+// Unanswered says "The connection broke before Cloudflare answered. It may have been done all the same. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the network error, in English.
+func Unanswered(cx *core.Scope, detail string) string { return For(cx).Unanswered(detail) }
+
+// Unanswered is the package's Unanswered in the language of msgs.
+func (msgs Messages) Unanswered(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Unanswered(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "unanswered", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Unanswered; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "unanswered", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Unanswered; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The connection broke before Cloudflare answered. It may have been done all the same. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "Cloudflare 答复之前连接断开，操作可能已经生效。" + detail
+		}
+	}
+}
+
 // RateLimited says "Too many requests. Wait a moment, then try again."
 // in the language the app shows under cx.
 func RateLimited(cx *core.Scope) string { return textFor(cx, textRateLimited) }
@@ -627,3 +732,45 @@ func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
 
 // Discard is the package's Discard in the language of msgs.
 func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// On says "On"
+// in the language the app shows under cx.
+func On(cx *core.Scope) string { return textFor(cx, textOn) }
+
+// On is the package's On in the language of msgs.
+func (msgs Messages) On() string { return msgs.text(textOn) }
+
+// Off says "Off"
+// in the language the app shows under cx.
+func Off(cx *core.Scope) string { return textFor(cx, textOff) }
+
+// Off is the package's Off in the language of msgs.
+func (msgs Messages) Off() string { return msgs.text(textOff) }
+
+// TurnOn says "Turn on"
+// in the language the app shows under cx.
+func TurnOn(cx *core.Scope) string { return textFor(cx, textTurnOn) }
+
+// TurnOn is the package's TurnOn in the language of msgs.
+func (msgs Messages) TurnOn() string { return msgs.text(textTurnOn) }
+
+// TurnOff says "Turn off"
+// in the language the app shows under cx.
+func TurnOff(cx *core.Scope) string { return textFor(cx, textTurnOff) }
+
+// TurnOff is the package's TurnOff in the language of msgs.
+func (msgs Messages) TurnOff() string { return msgs.text(textTurnOff) }
+
+// Select says "Select"
+// in the language the app shows under cx.
+func Select(cx *core.Scope) string { return textFor(cx, textSelect) }
+
+// Select is the package's Select in the language of msgs.
+func (msgs Messages) Select() string { return msgs.text(textSelect) }
+
+// Deselect says "Deselect"
+// in the language the app shows under cx.
+func Deselect(cx *core.Scope) string { return textFor(cx, textDeselect) }
+
+// Deselect is the package's Deselect in the language of msgs.
+func (msgs Messages) Deselect() string { return msgs.text(textDeselect) }

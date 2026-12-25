@@ -570,10 +570,16 @@ func (c *Client) rulesets(ctx context.Context, method, zoneID, path string, in a
 	return set, nil
 }
 
+// noneYet reports whether err says that the zone has no rules of a phase yet, and not that the request led nowhere, as with a zone's ID that is empty or malformed.
+func noneYet(err error) bool {
+	e, ok := session.AsAPIError(err)
+	return ok && e.Status == http.StatusNotFound && !slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == 7000 || p.Code == 7003 })
+}
+
 // Rules returns the zone's own rules of a phase in the order they run, none when it never had any.
 func (c *Client) Rules(ctx context.Context, zoneID string, phase Phase) (Ruleset, error) {
 	set, err := c.rulesets(ctx, http.MethodGet, zoneID, "/phases/"+url.PathEscape(string(phase))+"/entrypoint", nil)
-	if session.KindOf(err) == session.KindNotFound {
+	if noneYet(err) {
 		return Ruleset{}, nil
 	}
 	return set, err

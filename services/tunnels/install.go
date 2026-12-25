@@ -78,7 +78,7 @@ func (i *install) Render(cx *core.Scope) core.Node {
 		}, Else: func(*core.Scope) core.Node { return ui.Skeleton{Lines: 4, TestID: "install-loading"} }}
 	}}
 	waits := func() bool { return !ready() }
-	return ui.Dialog{Open: func() bool { return i.id.Get() != "" }, Title: locales.InstallTitle(cx), Description: locales.InstallText(cx), TestID: "install", Style: core.Style{Width: core.Pt(560)},
+	return ui.Dialog{Open: func() bool { return i.id.Get() != "" }, Title: locales.InstallTitle(cx), Description: locales.InstallText(cx), TestID: "install", StyleFunc: kit.DialogWidth(cx, 560),
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open {
 				i.close()

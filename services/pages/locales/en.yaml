@@ -101,6 +101,7 @@ cname: "CNAME target"
 txtName: "TXT name"
 txtValue: "TXT value"
 checkAgain: "Check again"
+removeDomain: "Remove"
 removeDomainTitle: "Remove this domain?"
 removeDomainText:
   message: "{name} no longer shows the project. Its DNS record stays."

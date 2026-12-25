@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit/locales"
 )
 
@@ -32,29 +33,41 @@ func Bar(children ...core.Node) core.Node {
 
 // Matches reports whether any of fields holds query, whatever its case; an empty query matches all.
 func Matches(query string, fields ...string) bool {
-	query = strings.ToLower(strings.TrimSpace(query))
+	query = strings.ToLower(strings.TrimSpace(input.Narrow(query)))
 	if query == "" {
 		return true
 	}
 	for _, f := range fields {
-		if strings.Contains(strings.ToLower(f), query) {
+		if strings.Contains(strings.ToLower(input.Narrow(f)), query) {
 			return true
 		}
 	}
 	return false
 }
 
-// CopyButton copies what text returns now, and says so.
-func CopyButton(cx *core.Scope, text func() string) core.Node {
-	return ui.IconButton{Icon: copyIcon, Label: locales.Copy(cx), OnPress: func() {
-		cx.SetClipboard(core.Untracked(cx, text))
-		Notify(cx, locales.Copied(cx))
-	}}
+// CopyButton copies what text returns now, and says so. name is what it copies, to tell it from the others of its page.
+func CopyButton(cx *core.Scope, name string, text func() string) core.Node {
+	return CopyCell(cx, func() string { return name }, text)
+}
+
+// CopyCell is a CopyButton in a table's row, which follows its cell to other items.
+func CopyCell(cx *core.Scope, name, text func() string) core.Node {
+	return ui.IconButton{Icon: copyIcon, LabelFunc: func() string { return locales.Copy(cx, name()) }, OnPress: func() { copyText(cx, core.Untracked(cx, text)) }}
+}
+
+func copyText(cx *core.Scope, text string) {
+	cx.SetClipboard(text)
+	Notify(cx, locales.Copied(cx))
 }
 
 // Value is a FormSection's row of something to read and copy, such as an ID.
 func Value(cx *core.Scope, title string, text func() string) core.Node {
-	return ui.FormRow{Title: title, Value: text, Control: CopyButton(cx, text)}
+	return ui.FormRow{Title: title, Value: text, Control: CopyButton(cx, title, text)}
+}
+
+// Aside is a FormRow's Control that says a word or a number, such as a share: beside a long Detail the row's own Value is cut to nothing.
+func Aside(text func() string) core.Node {
+	return core.Text{ContentFunc: text, MaxLines: 1, Style: core.Style{FontSize: 13, Color: core.ColorTextMuted}}
 }
 
 // DeleteLabel, SaveLabel and CancelLabel are the words of actions the views draw themselves.
@@ -68,4 +81,27 @@ func CancelLabel(cx *core.Scope) string { return locales.Cancel(cx) }
 func More(open *core.Signal[bool], label string, items ...core.Node) core.Node {
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: label, TestID: "more",
 		Trigger: ui.Button{Icon: moreIcon, Label: label, Variant: ui.ButtonGhost}, Placement: core.PlaceBottom, Align: core.AlignEnd, Children: items}
+}
+
+// Row is a row that opens something, called by all it shows, with more for what its Control says: ui.FormRow is called by its title alone.
+func Row(r ui.FormRow, more ...func() string) ui.FormRow {
+	r.LabelFunc = func() string {
+		var said []string
+		add := func(text string, now func() string) {
+			if now != nil {
+				text = now()
+			}
+			if text != "" {
+				said = append(said, text)
+			}
+		}
+		add(r.Title, r.TitleFunc)
+		add(r.Detail, r.DetailFunc)
+		add("", r.Value)
+		for _, now := range more {
+			add("", now)
+		}
+		return strings.Join(said, ", ")
+	}
+	return r
 }

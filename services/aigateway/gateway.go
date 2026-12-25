@@ -5,10 +5,10 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -82,7 +82,7 @@ func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
 		p.gateway.Set(g)
 		kit.Notify(o.cx, locales.Saved(o.cx))
 		o.gateways.Refetch()
-	})
+	}, o.gateways.Refetch)
 	p.first = core.NewResource(cx, func() (filters, bool) { return p.filters(), true }, func(ctx context.Context, f filters, _ core.ResourceInfo) (firstPage, error) {
 		page, err := o.client.Logs(ctx, g.ID, f.query(1))
 		return firstPage{page, f != filters{}}, err
@@ -144,6 +144,10 @@ func (p *gatewayPage) more() {
 	p.loading.Set(true)
 	p.failed.Set(nil)
 	generation, query := p.generation, core.Untracked(p.cx, p.filters).query(page)
+	// The pages go on from the logs that are here: those that came since would push them out of reach.
+	if rows := p.rows.GetUntracked(); len(rows) > 0 && !rows[0].Time.IsZero() {
+		query.Until = rows[0].Time.Truncate(time.Second).Add(time.Second)
+	}
 	var ctx context.Context
 	p.cx.Run(func() { ctx = p.cx.Context() })
 	id := p.gateway.GetUntracked().ID
@@ -256,9 +260,6 @@ func (p *gatewayPage) logs(cx *core.Scope) core.Node {
 
 func (p *gatewayPage) table(cx *core.Scope) core.Node {
 	return kit.Table[Log]{TestID: "log", Label: locales.Logs(cx), Rows: p.rows.Get, Key: func(l Log) string { return l.ID }, OnOpen: func(l Log) { p.nav.Push(route{gateway: p.gateway.GetUntracked(), log: l}) },
-		Name: func(l Log) string {
-			return strings.Join([]string{ProviderName(l.Provider), modelText(l), statusText(cx, l), kit.Time(cx, l.Time)}, ", ")
-		},
 		// The end of the rows comes near again with every scroll, which is no reason to repeat what failed.
 		OnLoadMore: func() {
 			if p.failed.GetUntracked() == nil {
@@ -270,7 +271,7 @@ func (p *gatewayPage) table(cx *core.Scope) core.Node {
 			{Title: locales.Model(cx), Flex: 1, Text: modelText},
 			{Title: locales.Provider(cx), Width: 124, Text: func(l Log) string { return ProviderName(l.Provider) }},
 			{Title: locales.Time(cx), Width: 132, Text: func(l Log) string {
-				return i18n.FormatDate(cx.Env().Language(), l.Time.Local(), i18n.DateOptions{Skeleton: "MMMdjms"})
+				return kit.Date(cx, l.Time.Local(), "MMMdjms")
 			}},
 			{Title: locales.Tokens(cx), Width: 104, End: true, Wide: true, Text: func(l Log) string {
 				if l.TokensIn == 0 && l.TokensOut == 0 {
@@ -280,7 +281,7 @@ func (p *gatewayPage) table(cx *core.Scope) core.Node {
 			}},
 			{Title: locales.Cost(cx), Width: 76, End: true, Text: func(l Log) string { return costText(l.Cost) }},
 			{Title: locales.Duration(cx), Width: 68, End: true, Wide: true, Text: func(l Log) string { return durationText(cx, l.Duration) }},
-			{Title: locales.Status(cx), Width: 92, Trailing: true, Cell: statusBadge},
+			{Title: locales.Status(cx), Width: 92, Trailing: true, Text: func(l Log) string { return statusText(cx, l) }, Cell: statusBadge},
 		}}
 }
 
@@ -310,7 +311,7 @@ func (p *gatewayPage) empty(cx *core.Scope) core.Node {
 func (p *gatewayPage) endpoints(cx *core.Scope) core.Node {
 	id := p.gateway.GetUntracked().ID
 	row := func(title, value, key string) core.Node {
-		return ui.FormRow{Title: title, Detail: value, DetailStyle: ui.TypeCode, Control: kit.CopyButton(cx, func() string { return value }), TestID: "url-" + key}
+		return ui.FormRow{Title: title, Detail: value, DetailStyle: ui.TypeCode, Control: kit.CopyButton(cx, title, func() string { return value }), TestID: "url-" + key}
 	}
 	var urls []core.Node
 	if p.gateway.Get().Authentication {

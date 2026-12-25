@@ -74,7 +74,7 @@ func (p *logPage) facts(cx *core.Scope) core.Node {
 	// Long values go under their names, whole, since they are there to be copied.
 	long := func(title, text string) {
 		if text != "" {
-			rows = append(rows, ui.FormRow{Title: title, Detail: text, DetailStyle: ui.TypeCode, Control: kit.CopyButton(cx, func() string { return text })})
+			rows = append(rows, ui.FormRow{Title: title, Detail: text, DetailStyle: ui.TypeCode, Control: kit.CopyButton(cx, title, func() string { return text })})
 		}
 	}
 	long(locales.Model(cx), l.Model)
@@ -98,9 +98,9 @@ func (p *logPage) body(cx *core.Scope, title, name string, r *core.Resource[Body
 				return core.HStack(core.Style{Gap: 4},
 					core.Text{ContentFunc: func() string { return kit.Bytes(cx, float64(len(loaded().Data))) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
 					core.Show{When: func() bool { return utf8.Valid(loaded().Data) }, Then: func(cx *core.Scope) core.Node {
-						return kit.CopyButton(cx, func() string { return pretty(loaded().Data) })
+						return kit.CopyButton(cx, title, func() string { return pretty(loaded().Data) })
 					}},
-					ui.IconButton{Icon: lucide.Download, Label: locales.Save(cx), TestID: "save-" + name, OnPress: func() {
+					ui.IconButton{Icon: lucide.Download, Label: locales.SaveNamed(cx, title), TestID: "save-" + name, OnPress: func() {
 						b := core.Untracked(p.cx, loaded)
 						p.cx.SaveFile(core.SaveOptions{Name: name + "-" + p.log.ID + extension(b), MIME: b.ContentType, Data: b.Data}, func(_ bool, _ string, err error) { kit.Fail(p.cx, err) })
 					}})

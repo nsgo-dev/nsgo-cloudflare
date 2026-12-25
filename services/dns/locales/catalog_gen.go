@@ -101,6 +101,7 @@ const (
 	textMore
 	textExport
 	textImport
+	textImportLong
 	textSaved
 	textDeleted
 	textChanged
@@ -132,23 +133,24 @@ var keyOfText = [numTexts]string{
 	"more",
 	"export",
 	"import",
+	"importLong",
 	"saved",
 	"deleted",
 	"changed",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.",
+var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.",
 	[]uint16{
 		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
-		6, 9, 19, 4, 19, 19, 12, 14, 59,
+		6, 9, 19, 4, 19, 19, 43, 12, 14, 59,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…记录已保存记录已删除此记录已在别处更改。请刷新后重试。",
+var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。",
 	[]uint16{
 		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
-		6, 12, 21, 6, 21, 21, 15, 15, 51,
+		6, 12, 21, 6, 21, 21, 42, 15, 15, 51,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -599,6 +601,13 @@ func (msgs Messages) Imported(n int) string {
 		}
 	}
 }
+
+// ImportLong says "The file is over 32 MB. Import it in parts."
+// in the language the app shows under cx.
+func ImportLong(cx *core.Scope) string { return textFor(cx, textImportLong) }
+
+// ImportLong is the package's ImportLong in the language of msgs.
+func (msgs Messages) ImportLong() string { return msgs.text(textImportLong) }
 
 // Saved says "Record saved"
 // in the language the app shows under cx.

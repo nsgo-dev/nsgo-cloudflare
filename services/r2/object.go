@@ -115,14 +115,14 @@ func (p *folder) dialog(cx *core.Scope) core.Node {
 			core.HStack(core.Style{Gap: 12},
 				core.Text{Content: locales.Key(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(96), FlexShrink: core.NoShrink})},
 				core.Text{Content: o.Key, Selectable: core.SelectableOn, TestID: "object-key", Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-				kit.CopyButton(cx, func() string { return o.Key })),
+				kit.CopyButton(cx, locales.Key(cx), func() string { return o.Key })),
 			meta(locales.Size(cx), kit.Bytes(cx, float64(o.Size))),
 			meta(locales.Type(cx), o.ContentType),
 			meta(locales.Modified(cx), kit.Time(cx, o.Modified)),
 			meta(locales.StorageClass(cx), className(cx, o.StorageClass)),
 			meta("ETag", o.ETag),
 		))
-		return ui.Dialog{Open: p.open.Get, OnOpenChange: func(open bool, _ base.Reason) { p.open.Set(open) }, Title: displayName(o.Key), TestID: "object-info", Style: core.Style{Width: core.Pt(600)}, Children: children,
+		return ui.Dialog{Open: p.open.Get, OnOpenChange: func(open bool, _ base.Reason) { p.open.Set(open) }, Title: displayName(o.Key), TestID: "object-info", StyleFunc: kit.DialogWidth(cx, 600), Children: children,
 			Footer: []core.Node{
 				ui.Button{Text: kit.DeleteLabel(cx), Variant: ui.ButtonDanger, TestID: "object-delete", OnPress: func() {
 					p.open.Set(false)

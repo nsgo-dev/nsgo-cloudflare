@@ -306,7 +306,8 @@ func (c *Client) List(ctx context.Context, accountID, index, cursor string) (Pag
 	for i, v := range r.Vectors {
 		page.IDs[i] = v.ID
 	}
-	if r.IsTruncated {
+	// A cursor that leads to where it was asked from would do so for ever.
+	if r.IsTruncated && r.NextCursor != cursor {
 		page.Cursor, page.Expires = r.NextCursor, r.CursorExpirationTimestamp
 	}
 	return page, nil

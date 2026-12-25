@@ -266,17 +266,22 @@ const projectsPerPage = 10
 
 // Projects returns every project of the account, by name.
 func (c *Client) Projects(ctx context.Context, accountID string) ([]Project, error) {
-	list := []Project{}
+	list, listed := []Project{}, map[string]bool{}
 	// The SDK's own pager drops ctx after the first page.
 	for page := int64(1); ; page++ {
 		got, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(projectsPerPage))})
 		if err != nil {
 			return nil, err
 		}
+		before := len(list)
 		for i := range got.Result {
-			list = append(list, projectOf(&got.Result[i]))
+			if name := got.Result[i].Name; !listed[name] {
+				listed[name] = true
+				list = append(list, projectOf(&got.Result[i]))
+			}
 		}
-		if len(got.Result) < projectsPerPage {
+		// A page with nothing new is one that came before, and would come for ever.
+		if len(got.Result) < projectsPerPage || len(list) == before {
 			break
 		}
 	}

@@ -319,7 +319,7 @@ func (w valueView) Render(cx *core.Scope) core.Node {
 			text += " …"
 		}
 		actions = append(actions, ui.IconButton{Icon: lucide.Download, Label: locales.SaveFile(cx), TestID: "save-blob", OnPress: func() {
-			cx.SaveFile(core.SaveOptions{Name: w.column.name, MIME: "application/octet-stream", Data: v.Bytes}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
+			cx.SaveFile(core.SaveOptions{Name: kit.FileName(w.column.name, "value"), MIME: "application/octet-stream", Data: v.Bytes}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
 		}})
 	case Text:
 		if len(text) > longText {
@@ -329,12 +329,12 @@ func (w valueView) Render(cx *core.Scope) core.Node {
 			}
 			text = text[:end] + "…"
 		}
-		actions = append(actions, kit.CopyButton(cx, func() string { return v.Text }))
+		actions = append(actions, kit.CopyButton(cx, w.column.name, func() string { return v.Text }))
 	default:
 		if v.Rounded {
 			note = locales.Rounded(cx)
 		}
-		actions = append(actions, kit.CopyButton(cx, func() string { return v.Text }))
+		actions = append(actions, kit.CopyButton(cx, w.column.name, func() string { return v.Text }))
 	}
 	head := append([]core.Node{columnLabel(w.column, note), core.Spacer()}, actions...)
 	return core.VStack(core.Style{},

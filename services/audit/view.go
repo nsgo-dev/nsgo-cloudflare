@@ -9,7 +9,6 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -233,13 +232,10 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 			return append(slices.Clone(b.page.Entries), older.page.Entries...)
 		}
 		return kit.Table[Entry]{TestID: "entry", Label: locales.Title(cx), Rows: rows, Key: func(e Entry) string { return e.ID }, OnOpen: func(e Entry) { p.nav.Push(e) }, OnLoadMore: p.loadMore,
-			Name: func(e Entry) string {
-				return strings.Join([]string{whatText(cx, e), actorText(cx, e.Actor), shortTime(cx, e.Time)}, ", ")
-			},
 			Empty: kit.Blank{Icon: lucide.ScrollText, Title: locales.None(cx), TestID: "empty"},
 			Columns: []kit.Column[Entry]{
 				{Title: locales.Action(cx), Flex: 3, Text: func(e Entry) string { return whatText(cx, e) }},
-				{Title: locales.Result(cx), Width: 88, Trailing: true, Cell: func(cx *core.Scope, row func() Entry) core.Node {
+				{Title: locales.Result(cx), Width: 88, Trailing: true, Text: func(e Entry) string { return resultText(cx, e.Failed) }, Cell: func(cx *core.Scope, row func() Entry) core.Node {
 					return resultBadge(cx, func() bool { return row().Failed })
 				}},
 				{Title: locales.Resource(cx), Flex: 2, Wide: true, Text: func(e Entry) string { return onText(e) }},
@@ -265,14 +261,17 @@ func lockedNote(cx *core.Scope) core.Node {
 	}}
 }
 
+// resultText is the word for how an action went.
+func resultText(cx *core.Scope, failed bool) string {
+	if failed {
+		return locales.Failed(cx)
+	}
+	return locales.Succeeded(cx)
+}
+
 func resultBadge(cx *core.Scope, failed func() bool) core.Node {
 	// In a view of its own the badge stands in the middle of its row, which it does not by itself.
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{ui.Badge{TestID: "result", TextFunc: func() string {
-		if failed() {
-			return locales.Failed(cx)
-		}
-		return locales.Succeeded(cx)
-	}, VariantFunc: func() ui.BadgeVariant {
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{ui.Badge{TestID: "result", TextFunc: func() string { return resultText(cx, failed()) }, VariantFunc: func() ui.BadgeVariant {
 		if failed() {
 			return ui.BadgeDanger
 		}
@@ -356,5 +355,5 @@ func shortTime(cx *core.Scope, t time.Time) string {
 	if t = t.Local(); t.Year() != time.Now().Year() {
 		skeleton = "yMMMdjm"
 	}
-	return i18n.FormatDate(cx.Env().Language(), t, i18n.DateOptions{Skeleton: skeleton})
+	return kit.Date(cx, t, skeleton)
 }

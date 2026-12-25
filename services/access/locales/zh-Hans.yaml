@@ -180,7 +180,7 @@ enable: "启用"
 disable: "停用服务令牌"
 disableTitle:
   message: "停用 {name}？"
-disableText: "使用它登录的程序将无法进入，直到您重新启用。"
+disableText: "使用它登录的程序将无法进入，直到你重新启用。"
 disableShort: "停用"
 lifetime: "有效期"
 usedIn: "用于"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -84,6 +86,9 @@ func TestPreviewDomains(t *testing.T) {
 	list, err := c.Domains(ctx, account, "acme-api")
 	if err != nil || len(list) != 2 || !list[0].Enabled || list[0].Previews || list[1].Enabled || !list[1].Previews {
 		t.Fatalf("Domains = %+v, %v", list, err)
+	}
+	if d, err := c.AttachDomain(ctx, account, "acme-api", "previews.example.com"); err != nil || !d.Enabled || !d.Previews {
+		t.Errorf("a domain for previews leads to the Worker as %+v, %v", d, err)
 	}
 	if d, err := c.AttachDomain(ctx, account, "acme-api", "app.example.com"); err != nil || !d.Enabled || d.Previews {
 		t.Fatalf("AttachDomain = %+v, %v", d, err)
@@ -182,7 +187,7 @@ func TestTriggers(t *testing.T) {
 		t.Fatalf("WorkersDev after a change = %+v", dev)
 	}
 
-	d, err := c.AttachDomain(ctx, account, "acme-api", " V2.api.Example.com ")
+	d, err := c.AttachDomain(ctx, account, "acme-api", " https://V2.api.Example.com./ ")
 	if err != nil || d.Hostname != "v2.api.example.com" || d.Zone != "example.com" {
 		t.Fatalf("AttachDomain = %+v, %v", d, err)
 	}
@@ -441,6 +446,29 @@ func TestTail(t *testing.T) {
 	}
 }
 
+// TestTailAddress keeps a tail's address, which is all it takes to listen, out of the error of a connection that failed.
+func TestTailAddress(t *testing.T) {
+	s := cftest.Demo()
+	var address string
+	client := &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		if r.Header.Get("Upgrade") != "" {
+			address = r.URL.Host + r.URL.Path
+			return nil, errors.New("no route to host")
+		}
+		return s.RoundTrip(r)
+	})}
+	c := workers.NewClient(session.New(session.Credentials{Token: cftest.Token}, session.Config{HTTPClient: client}))
+	for _, err := range c.Tail(t.Context(), account, "acme-api", nil) {
+		if address == "" || strings.Contains(err.Error(), address) || session.KindOf(err) != session.KindOffline || session.Message(err) != "no route to host" {
+			t.Errorf("connecting to %q: kind %d, %v", address, session.KindOf(err), err)
+		}
+	}
+}
+
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 func TestTailGivesUp(t *testing.T) {
 	s := cftest.Demo()
 	c := workers.NewClient(s.Session()).Hurry()
@@ -493,5 +521,41 @@ func TestTailCanceled(t *testing.T) {
 	}
 	if n == 0 || len(sent(s, "DELETE "+tails)) != 1 {
 		t.Errorf("%d events, requests %v", n, s.Requests())
+	}
+}
+
+// TestSecretDots deletes no script for the name of a secret: "secrets/.." is the script itself.
+func TestSecretDots(t *testing.T) {
+	var asked []string
+	s := session.New(session.Credentials{Token: "t"}, session.Config{HTTPClient: &http.Client{Transport: recorded{&asked}}})
+	for _, name := range []string{"..", "."} {
+		if err := workers.NewClient(s).DeleteSecret(t.Context(), account, "acme-api", name); err == nil {
+			t.Errorf("the secret %q is deleted", name)
+		}
+	}
+	if len(asked) > 0 {
+		t.Errorf("sent %q", asked)
+	}
+}
+
+type recorded struct{ asked *[]string }
+
+func (r recorded) RoundTrip(req *http.Request) (*http.Response, error) {
+	*r.asked = append(*r.asked, req.Method+" "+req.URL.EscapedPath())
+	return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(`{"success":true,"result":null}`)), Request: req}, nil
+}
+
+// TestRefusedWithOK takes an answer for the refusal it says it is, though its status is that of a success.
+func TestRefusedWithOK(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	c, ctx := workers.NewClient(s.Session()), t.Context()
+	no := faulty.Answer(http.StatusOK, "application/json", `{"success":false,"errors":[{"code":10013,"message":"Not today"}],"messages":[],"result":null}`)
+	s.Fail(faulty.At(http.MethodPut, "/scripts/hello"), no)
+	if err := c.Create(ctx, account, workers.Upload{Name: "hello", File: "hello.mjs", Source: []byte("export default {}")}); session.Message(err) != "Not today (10013)" {
+		t.Errorf("Create = %v", err)
+	}
+	s.Fail(faulty.At(http.MethodGet, "/versions"), no)
+	if list, _, err := c.Versions(ctx, account, "acme-api", 1); session.Message(err) != "Not today (10013)" {
+		t.Errorf("Versions = %v, %v", list, err)
 	}
 }

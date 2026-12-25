@@ -34,7 +34,7 @@ func (d *databasePage) settings(cx *core.Scope) core.Node {
 		kit.Value(cx, locales.Id(cx), func() string { return d.db.ID }),
 		value(locales.Size(cx), func(db Database) string { return kit.Bytes(cx, float64(db.Size)) }),
 		value(locales.Created(cx), func(db Database) string { return kit.Time(cx, db.Created) }),
-		value(locales.Version(cx), func(db Database) string { return db.Version }),
+		value(locales.Version(cx), func(db Database) string { return versionName(cx, db.Version) }),
 		core.Show{When: func() bool { return about().Jurisdiction != "" }, Then: func(cx *core.Scope) core.Node {
 			return value(locales.Jurisdiction(cx), func(db Database) string { return jurisdictionName(cx, db.Jurisdiction) })
 		}},
@@ -47,6 +47,19 @@ func (d *databasePage) settings(cx *core.Scope) core.Node {
 			ui.FormRow{Title: locales.Delete(cx), Control: ui.Button{Text: kit.DeleteLabel(cx), Label: locales.Delete(cx), Variant: ui.ButtonDanger, OnPress: d.delete, TestID: "delete"}},
 		}},
 	)
+}
+
+// versionName is the storage behind a database in words: alpha is what Cloudflare no longer runs queries on.
+func versionName(cx *core.Scope, version string) string {
+	switch version {
+	case "production":
+		return locales.VersionProduction(cx)
+	case "beta":
+		return locales.VersionBeta(cx)
+	case "alpha":
+		return locales.VersionAlpha(cx)
+	}
+	return version
 }
 
 func (d *databasePage) delete() {
@@ -70,7 +83,7 @@ func (d *databasePage) export() {
 	what := d.exportWhat.GetUntracked()
 	o := ExportOptions{NoData: what == exportSchema, NoSchema: what == exportData, Progress: func(message string) { d.cx.Post(func() { d.progress.Set(message) }) }}
 	d.progress.Set("")
-	file := core.SaveOptions{Name: d.db.Name + ".sql"}
+	file := core.SaveOptions{Name: kit.FileName(d.db.Name, "database") + ".sql"}
 	dir := d.cx.CacheDir()
 	stopped, unfetched := errors.New(locales.ExportStopped(d.cx)), errors.New(locales.ExportDownload(d.cx))
 	// explained is err in the user's language where it is this package's own.
@@ -154,8 +167,8 @@ const kept = 30 * 24 * time.Hour
 // timeTravel puts the database back to what it was.
 func (d *databasePage) timeTravel(cx *core.Scope) core.Node {
 	at, bookmark := core.NewSignal(cx, base.DateValue{}), core.NewSignal(cx, "")
-	button := func(text, id string, disabled func() bool, press func()) core.Node {
-		return ui.Button{Text: text, Variant: ui.ButtonSecondary, Disabled: disabled, OnPress: press, TestID: id}
+	button := func(what, text, id string, disabled func() bool, press func()) core.Node {
+		return ui.Button{Text: text, Label: what + ": " + text, Variant: ui.ButtonSecondary, Disabled: disabled, OnPress: press, TestID: id}
 	}
 	under := core.Style{Padding: core.Edges{Top: 4, Bottom: 2}}
 	// now is empty while there is no bookmark to go by: one read before a failure is of an older state.
@@ -167,7 +180,7 @@ func (d *databasePage) timeTravel(cx *core.Scope) core.Node {
 		return b
 	}
 	copyNow := core.Show{When: func() bool { return now() != "" }, Then: func(cx *core.Scope) core.Node {
-		return core.View{TestID: "copy-bookmark", Children: []core.Node{kit.CopyButton(cx, now)}}
+		return core.View{TestID: "copy-bookmark", Children: []core.Node{kit.CopyButton(cx, locales.Bookmark(cx), now)}}
 	}}
 	return ui.FormSection{Title: locales.TimeTravel(cx), Children: []core.Node{
 		ui.FormRow{Title: locales.Bookmark(cx), Control: copyNow, Below: core.Text{ContentFunc: func() string {
@@ -182,7 +195,7 @@ func (d *databasePage) timeTravel(cx *core.Scope) core.Node {
 					day, today := localTime(day), cx.Now()
 					return day.After(today) || day.Before(today.Add(-kept-24*time.Hour))
 				}}),
-			Control: button(locales.Restore(cx), "restore-to-time", func() bool { return at.Get().Start.IsZero() || localTime(at.Get().Start).After(cx.Now()) }, func() {
+			Control: button(locales.ToTime(cx), locales.Restore(cx), "restore-to-time", func() bool { return at.Get().Start.IsZero() || localTime(at.Get().Start).After(cx.Now()) }, func() {
 				when := localTime(at.GetUntracked().Start)
 				d.restore(locales.RestoreTimeText(d.cx, kit.Time(d.cx, when)), func(ctx context.Context) (string, error) {
 					return d.client.Bookmark(ctx, d.AccountID, d.db.ID, when)
@@ -190,10 +203,15 @@ func (d *databasePage) timeTravel(cx *core.Scope) core.Node {
 			})},
 		ui.FormRow{Title: locales.ToBookmark(cx), Below: core.HStack(under,
 			ui.Input{Value: bookmark.Get, OnChange: bookmark.Set, Label: locales.ToBookmark(cx), NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "restore-bookmark",
+				OnSubmit: func(text string) {
+					if text = strings.TrimSpace(text); text != "" {
+						d.restoreTo(text)
+					}
+				}, SubmitBehavior: core.SubmitBehaviorSubmit,
 				Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(320), FontFamily: ui.Mono, FontSize: 12}}),
-			Control: button(locales.Restore(cx), "restore-to-bookmark", func() bool { return strings.TrimSpace(bookmark.Get()) == "" }, func() { d.restoreTo(strings.TrimSpace(bookmark.GetUntracked())) })},
+			Control: button(locales.ToBookmark(cx), locales.Restore(cx), "restore-to-bookmark", func() bool { return strings.TrimSpace(bookmark.Get()) == "" }, func() { d.restoreTo(strings.TrimSpace(bookmark.GetUntracked())) })},
 		core.Show{When: func() bool { return d.previous.Get() != "" }, Then: func(cx *core.Scope) core.Node {
-			return ui.FormRow{Title: locales.BeforeRestore(cx), Control: button(locales.Undo(cx), "restore-undo", nil, func() { d.restoreTo(d.previous.GetUntracked()) })}
+			return ui.FormRow{Title: locales.BeforeRestore(cx), Control: button(locales.BeforeRestore(cx), locales.Undo(cx), "restore-undo", nil, func() { d.restoreTo(d.previous.GetUntracked()) })}
 		}},
 	}}
 }

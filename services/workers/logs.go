@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -125,14 +124,15 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 	s.follow(cx)
 	query, status := core.NewSignal(cx, ""), core.NewSignal(cx, "")
 	open, chosen := core.NewSignal(cx, false), core.NewSignalFunc(cx, entry{}, nil)
-	shown := func() []entry {
+	// The list asks for the key of every row, and each row for its entry: one filtering serves them all.
+	shown := core.NewMemoFunc(cx, func() []entry {
 		q, want := query.Get(), status.Get()
 		all := l.entries.Get()
 		if q == "" && want == "" {
 			return all
 		}
 		return slices.DeleteFunc(slices.Clone(all), func(e entry) bool { return !e.matches(q, want) })
-	}
+	}, nil).Get
 	blank := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch {
 		case len(l.entries.Get()) > 0:
@@ -262,7 +262,16 @@ func logRow(cx *core.Scope, get func() entry, show func(entry)) core.Node {
 		}
 		return all
 	}
-	return core.View{Role: core.RoleButton, TestID: "log-row", LabelFunc: func() string { return get().title(cx, false) + " " + get().result(cx) }, OnPress: func(core.PressEvent) { show(get()) },
+	// A reader takes the row as one thing, so its name is all that shows in it.
+	spoken := func() string {
+		e := get()
+		parts := []string{clockTime(cx, e.Time), e.result(cx), e.title(cx, false)}
+		for _, line := range lines() {
+			parts = append(parts, line.text)
+		}
+		return strings.Join(parts, ", ")
+	}
+	return core.View{Role: core.RoleButton, TestID: "log-row", LabelFunc: spoken, OnPress: func(core.PressEvent) { show(get()) },
 		Style: core.Style{FlexGrow: 1, MinWidth: core.Pt(0), Gap: 2, Padding: core.Symmetric(7, kit.Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine,
 			Active: &core.Style{Background: ui.Alpha(core.ColorText, 0.05)}, FocusVisible: &core.Style{OutlineWidth: 2, OutlineColor: core.ColorFocus, OutlineOffset: -2}},
 		Children: []core.Node{
@@ -384,7 +393,7 @@ func clockTime(cx *core.Scope, t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return i18n.FormatDate(cx.Env().Language(), t.Local(), i18n.DateOptions{Skeleton: "jms"})
+	return kit.Date(cx, t.Local(), "jms")
 }
 
 // logDialog is all of an event.
@@ -403,7 +412,7 @@ func logDialog(cx *core.Scope, open *core.Signal[bool], e Event) core.Node {
 	children := []core.Node{}
 	if e.URL != "" {
 		children = append(children, core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter},
-			core.Text{Content: e.URL, Selectable: core.SelectableOn, Style: mono.Merge(core.Style{FlexGrow: 1})}, kit.CopyButton(cx, func() string { return e.URL })))
+			core.Text{Content: e.URL, Selectable: core.SelectableOn, Style: mono.Merge(core.Style{FlexGrow: 1})}, kit.CopyButton(cx, locales.Url(cx), func() string { return e.URL })))
 	}
 	outcome := e.Outcome
 	if outcome != "" {

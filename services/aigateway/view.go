@@ -68,7 +68,7 @@ func (o *overview) page(cx *core.Scope) base.NavPage {
 		kit.Notify(o.cx, locales.Added(o.cx))
 		o.gateways.Refetch()
 		o.nav.Push(route{gateway: g})
-	})
+	}, o.gateways.Refetch)
 	add := func(id string) core.Node {
 		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: form.create, TestID: id}
 	}
@@ -86,13 +86,8 @@ func (o *overview) table(cx *core.Scope, get func() []Gateway) core.Node {
 			{Title: locales.Cache(cx), Width: 88, Wide: true, Text: func(g Gateway) string { return cacheText(cx, g.CacheTTL) }},
 			{Title: locales.RateLimit(cx), Width: 180, Wide: true, Text: func(g Gateway) string { return rateText(cx, g.Settings) }},
 			{Title: locales.Changed(cx), Width: 96, Text: func(g Gateway) string { return kit.Ago(cx, g.Modified) }},
-			{Title: locales.Access(cx), Width: 130, Trailing: true, Cell: func(cx *core.Scope, row func() Gateway) core.Node {
-				return ui.Badge{TextFunc: func() string {
-					if row().Authentication {
-						return locales.TokenRequired(cx)
-					}
-					return locales.OpenToAll(cx)
-				}, VariantFunc: func() ui.BadgeVariant {
+			{Title: locales.Access(cx), Width: 130, Trailing: true, Text: func(g Gateway) string { return accessText(cx, g) }, Cell: func(cx *core.Scope, row func() Gateway) core.Node {
+				return ui.Badge{TextFunc: func() string { return accessText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
 					if row().Authentication {
 						return ui.BadgeNeutral
 					}
@@ -100,6 +95,14 @@ func (o *overview) table(cx *core.Scope, get func() []Gateway) core.Node {
 				}}
 			}},
 		}}
+}
+
+// accessText is who may send requests through g.
+func accessText(cx *core.Scope, g Gateway) string {
+	if g.Authentication {
+		return locales.TokenRequired(cx)
+	}
+	return locales.OpenToAll(cx)
 }
 
 // logsMoved is the day from which a new account's requests are logged in Workers Logs rather than here.

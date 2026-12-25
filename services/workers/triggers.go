@@ -10,6 +10,7 @@ import (
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -94,13 +95,19 @@ func (c *Client) Domains(ctx context.Context, accountID, script string) ([]Domai
 
 // AttachDomain leads hostname to the script. It fails with ErrNoZone when no zone of the account holds hostname.
 func (c *Client) AttachDomain(ctx context.Context, accountID, script, hostname string) (Domain, error) {
-	hostname = strings.ToLower(strings.TrimSpace(hostname))
+	hostname = input.Host(hostname)
 	z, err := c.zoneOf(ctx, accountID, hostname)
 	if err != nil {
 		return Domain{}, err
 	}
+	// One that serves the script's previews already goes on serving them.
+	now, err := c.Domains(ctx, accountID, script)
+	if err != nil {
+		return Domain{}, err
+	}
+	previews := slices.ContainsFunc(now, func(d Domain) bool { return d.Hostname == hostname && d.Previews })
 	d, err := c.domains.Update(ctx, cfworkers.DomainUpdateParams{AccountID: cloudflare.F(accountID), Hostname: cloudflare.F(hostname), Service: cloudflare.F(script),
-		Enabled: cloudflare.F(true), PreviewsEnabled: cloudflare.F(false), ZoneID: cloudflare.F(z.ID), ZoneName: cloudflare.F(z.Name)})
+		Enabled: cloudflare.F(true), PreviewsEnabled: cloudflare.F(previews), ZoneID: cloudflare.F(z.ID), ZoneName: cloudflare.F(z.Name)})
 	if err != nil {
 		return Domain{}, err
 	}
@@ -182,7 +189,7 @@ func (c *Client) zoneOf(ctx context.Context, accountID, host string) (zone, erro
 			return zone{}, err
 		}
 		for _, z := range page.Result {
-			if z.Name == name {
+			if input.Host(z.Name) == name {
 				return zone{ID: z.ID, Name: z.Name}, nil
 			}
 		}

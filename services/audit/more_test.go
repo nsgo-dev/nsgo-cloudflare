@@ -110,6 +110,8 @@ func TestMoreFails(t *testing.T) {
 		if time.Now().After(end) {
 			t.Fatal("the rest of the list did not come")
 		}
+		// At the end of the rows there is nowhere to scroll, which fails the test, so go back a little first.
+		app.Scroll("id:entry", -20)
 		app.Scroll("id:entry", 1900)
 		app.Advance(50 * time.Millisecond)
 	}

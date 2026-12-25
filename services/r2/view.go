@@ -196,9 +196,9 @@ func (v *view) createForm(cx *core.Scope, open *core.Signal[bool]) core.Node {
 	}
 	var made Bucket
 	return kit.Form{Open: open, Title: locales.CreateTitle(cx), Action: locales.Create(cx), TestID: "bucket-form",
-		Valid: func() bool { return ValidBucketName(name.Get()) },
+		Valid: func() bool { return ValidBucketName(strings.TrimSpace(name.Get())) },
 		Submit: func() func(ctx context.Context) error {
-			b := NewBucket{Ref: Ref{Name: name.GetUntracked(), Jurisdiction: jurisdiction.GetUntracked()}, Location: location.GetUntracked(), StorageClass: class.GetUntracked()}
+			b := NewBucket{Ref: Ref{Name: strings.TrimSpace(name.GetUntracked()), Jurisdiction: jurisdiction.GetUntracked()}, Location: location.GetUntracked(), StorageClass: class.GetUntracked()}
 			if b.Jurisdiction != "" {
 				b.Location = ""
 			}
@@ -216,10 +216,10 @@ func (v *view) createForm(cx *core.Scope, open *core.Signal[bool]) core.Node {
 			v.open(made, "")
 		},
 		Fields: []core.Node{
-			core.VStack(core.Style{Gap: 6}, kit.TextField(locales.Name(cx), name, ui.Input{Placeholder: "my-bucket", TestID: "bucket-name"}),
+			core.VStack(core.Style{Gap: 6}, kit.TextField(locales.Name(cx), name, ui.Input{Placeholder: "my-bucket", AutoFocus: true, TestID: "bucket-name"}),
 				core.Text{Content: locales.NameRule(cx), TestID: "bucket-name-rule", StyleFunc: func() core.Style {
 					color := core.ColorTextMuted
-					if n := name.Get(); n != "" && !ValidBucketName(n) {
+					if n := strings.TrimSpace(name.Get()); n != "" && !ValidBucketName(n) {
 						color = core.ColorDanger
 					}
 					return ui.TypeCaption.Merge(core.Style{Color: color})

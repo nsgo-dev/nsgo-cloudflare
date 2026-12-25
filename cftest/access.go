@@ -513,10 +513,14 @@ func accessData(s *Server) {
 		}
 		before, err := time.Parse(time.RFC3339Nano, q.Get("until"))
 		person := func(email string) bool {
-			if q.Get("emailOp") == "eq" {
-				return email == q.Get("email")
+			switch want := q.Get("email"); q.Get("emailOp") {
+			case "contains":
+				return strings.Contains(email, want)
+			case "neq":
+				return email != want
+			default:
+				return want == "" || email == want
 			}
-			return strings.Contains(email, q.Get("email"))
 		}
 		list := []object{}
 		for _, l := range mine(r, log) {

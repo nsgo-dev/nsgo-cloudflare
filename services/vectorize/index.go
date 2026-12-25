@@ -181,7 +181,7 @@ func (x *indexPage) overview(cx *core.Scope, adding *core.Signal[bool]) core.Nod
 			}},
 			core.Show{When: func() bool { return get().Mutation != "" }, Then: func(cx *core.Scope) core.Node {
 				return ui.FormRow{Title: locales.Mutation(cx), TestID: "mutation", Detail: "", DetailFunc: func() string { return get().Mutation }, DetailStyle: core.Style{FontFamily: ui.Mono, FontSize: 12},
-					Control: kit.CopyButton(cx, func() string { return get().Mutation })}
+					Control: kit.CopyButton(cx, locales.Mutation(cx), func() string { return get().Mutation })}
 			}},
 		}
 		about := []core.Node{
@@ -263,7 +263,8 @@ func (x *indexPage) propertyForm(cx *core.Scope, open *core.Signal[bool]) core.N
 	}
 	mutation, added := "", ""
 	return kit.Form{Open: open, Title: locales.AddMetadataIndex(cx), Action: locales.AddMetadataIndex(cx), TestID: "property-form",
-		Valid: func() bool { return strings.TrimSpace(name.Get()) != "" && wrong() == "" },
+		Reload: x.properties.Refetch,
+		Valid:  func() bool { return strings.TrimSpace(name.Get()) != "" && wrong() == "" },
 		Submit: func() func(ctx context.Context) error {
 			m := MetadataIndex{Property: strings.TrimSpace(name.GetUntracked()), Type: kind.GetUntracked()}
 			added = m.Property

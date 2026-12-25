@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive/locales"
 )
@@ -83,8 +84,8 @@ func (f *form) fresh() bool { return f.old.ID == "" }
 
 // whole reads a whole number of at least low, and at most high when that is above low.
 func whole(s string, low, high int) (int, bool) {
-	n, err := strconv.Atoi(strings.TrimSpace(s))
-	return n, err == nil && n >= low && (high <= low || n <= high)
+	n, ok := input.Number(s)
+	return n, ok && n >= low && (high <= low || n <= high)
 }
 
 // filled is the configuration the fields say, with the secrets typed.
@@ -246,7 +247,13 @@ func (f *form) leave() {
 		f.nav.Pop(1)
 		return
 	}
-	f.confirm.Ask(locales.DiscardTitle(f.cx), "", locales.Discard(f.cx), func(context.Context) error { return nil }, func() { f.nav.Pop(1) })
+	f.confirm.Ask(locales.DiscardTitle(f.cx), "", locales.Discard(f.cx), func(context.Context) error { return nil }, func() {
+		unsure := f.saving.Unsure()
+		f.nav.Pop(1)
+		if unsure {
+			f.configs.Refetch()
+		}
+	})
 }
 
 func (f *form) screen(cx *core.Scope) base.NavPage {

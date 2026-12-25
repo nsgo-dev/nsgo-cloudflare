@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access/locales"
 )
@@ -167,7 +168,7 @@ func (e *rulesEditor) Render(cx *core.Scope) core.Node {
 func (e *rulesEditor) part(cx *core.Scope, p *rulesPart, title string) core.Node {
 	return kit.Field{Label: title, Control: core.VStack(core.Style{Gap: 8},
 		core.Show{When: func() bool { return len(p.rows.Get()) > 0 }, Then: func(cx *core.Scope) core.Node {
-			return core.VStack(core.Style{Gap: 8}, core.Each(p.rows.Get, func(r ruleRow) int { return r.key }, func(cx *core.Scope, item func() ruleRow, _ func() int) core.Node { return e.row(cx, p, item) }))
+			return core.VStack(core.Style{Gap: 8}, core.Each(p.rows.Get, func(r ruleRow) int { return r.key }, func(cx *core.Scope, item func() ruleRow, _ func() int) core.Node { return e.row(cx, p, title, item) }))
 		}},
 		ui.Button{Text: locales.AddRule(cx), Label: locales.AddRuleTo(cx, title), Icon: lucide.Plus, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, TestID: p.name + "-add", Style: core.Style{AlignSelf: core.AlignStart}, OnPress: func() {
 			rows := p.rows.GetUntracked()
@@ -183,10 +184,10 @@ func (e *rulesEditor) part(cx *core.Scope, p *rulesPart, title string) core.Node
 		}})}
 }
 
-func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, item func() ruleRow) core.Node {
+func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, title string, item func() ruleRow) core.Node {
 	first := core.Untracked(cx, item)
 	key := first.key
-	remove := ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return locales.Remove(cx, kindText(cx, item().kind)) }, TestID: p.name + "-remove", OnPress: func() {
+	remove := ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return title + ": " + locales.Remove(cx, kindText(cx, item().kind)) }, TestID: p.name + "-remove", OnPress: func() {
 		p.rows.Set(slices.DeleteFunc(slices.Clone(p.rows.GetUntracked()), func(r ruleRow) bool { return r.key == key }))
 	}}
 	box := core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.All(10), Gap: 8}
@@ -204,7 +205,7 @@ func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, item func() ruleRow) cor
 	kind := core.NewMemo(cx, func() string { return item().kind })
 	return core.View{TestID: p.name + "-rule", Style: box, Children: []core.Node{
 		core.HStack(core.Style{Gap: 8, JustifyContent: core.JustifySpaceBetween},
-			ui.Select[string]{Options: options, Value: kind.Get, Label: locales.RuleKind(cx), Style: core.Style{Width: core.Pt(220), FlexShrink: core.Shrink(1)}, TestID: p.name + "-kind",
+			ui.Select[string]{Options: options, Value: kind.Get, Label: title + ": " + locales.RuleKind(cx), Style: core.Style{Width: core.Pt(220), FlexShrink: core.Shrink(1)}, TestID: p.name + "-kind",
 				OnChange: func(k string) { p.change(key, func(r *ruleRow) { r.kind, r.values = k, nil }) }},
 			remove),
 		core.Dynamic(func(cx *core.Scope) core.Node {
@@ -212,15 +213,15 @@ func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, item func() ruleRow) cor
 			case Everyone, AnyToken:
 				return core.Group{}
 			case InGroup:
-				return e.picker(cx, p, key, k, item, e.p.groups.Err, func() []string {
+				return e.picker(cx, p, title, key, k, item, e.p.groups.Err, func() []string {
 					return ids(e.p.groups, func(g Group) string { return g.ID }, e.self)
 				})
 			case WithToken:
-				return e.picker(cx, p, key, k, item, e.p.tokens.Err, func() []string { return ids(e.p.tokens, func(t ServiceToken) string { return t.ID }, "") })
+				return e.picker(cx, p, title, key, k, item, e.p.tokens.Err, func() []string { return ids(e.p.tokens, func(t ServiceToken) string { return t.ID }, "") })
 			case LoggedInWith:
-				return e.picker(cx, p, key, k, item, e.p.methods.Err, func() []string { return ids(e.p.methods, func(m LoginMethod) string { return m.ID }, "") })
+				return e.picker(cx, p, title, key, k, item, e.p.methods.Err, func() []string { return ids(e.p.methods, func(m LoginMethod) string { return m.ID }, "") })
 			default:
-				return e.words(cx, p, key, k, item)
+				return e.words(cx, p, title, key, k, item)
 			}
 		}),
 	}}
@@ -239,12 +240,12 @@ func ids[T any](r *core.Resource[[]T], id func(T) string, but string) []string {
 
 // cleanValue is a value as typed or pasted, as Cloudflare writes it.
 func cleanValue(kind, text string) string {
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(input.Narrow(text))
 	switch kind {
 	case Email:
 		return strings.ToLower(text)
 	case EmailDomain:
-		return strings.ToLower(strings.TrimPrefix(text, "@"))
+		return input.Host(strings.TrimPrefix(text, "@"))
 	case Country:
 		return strings.ToUpper(text)
 	}
@@ -252,10 +253,10 @@ func cleanValue(kind, text string) string {
 }
 
 // words is the field of a kind whose values are typed.
-func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, key int, kind string, item func() ruleRow) core.Node {
+func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, title string, key int, kind string, item func() ruleRow) core.Node {
 	hints := map[string]string{Email: "ana@example.com", EmailDomain: "example.com", IP: "203.0.113.0/24", Country: "DE, FR"}
 	return core.VStack(core.Style{Gap: 6},
-		ui.TagInput{Tags: func() []string { return item().values }, Placeholder: hints[kind], Label: kindText(cx, kind), Style: core.Style{Width: core.Pct(100)}, TestID: p.name + "-values", RemoveLabel: func(v string) string { return locales.Remove(cx, v) },
+		ui.TagInput{Tags: func() []string { return item().values }, Placeholder: hints[kind], Label: title + ": " + kindText(cx, kind), Style: core.Style{Width: core.Pct(100)}, TestID: p.name + "-values", RemoveLabel: func(v string) string { return locales.Remove(cx, v) },
 			OnChange: func(tags []string) {
 				p.change(key, func(r *ruleRow) {
 					r.values = cleaned(tags, r.values, func(v string) string { return cleanValue(kind, v) })
@@ -278,7 +279,7 @@ func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, key int, kind string, 
 }
 
 // picker is the field of a kind whose values are other things of the account, by name.
-func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, key int, kind string, item func() ruleRow, failed func() error, all func() []string) core.Node {
+func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, title string, key int, kind string, item func() ruleRow, failed func() error, all func() []string) core.Node {
 	name := func(id string) string { return e.p.nameOf(cx, kind, id) }
 	options := func() []ui.Option[string] {
 		var list []ui.Option[string]
@@ -304,7 +305,7 @@ func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, key int, kind string,
 			return core.HStack(core.Style{Gap: 6, Wrap: core.Wrap}, core.Each(func() []string { return item().values }, func(id string) string { return id }, chip))
 		}},
 		core.Show{When: func() bool { return len(options()) > 0 }, Then: func(cx *core.Scope) core.Node {
-			return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.Pick(cx), Label: locales.Choose(cx, kindText(cx, kind)), Style: core.Style{Width: core.Pt(220)}, TestID: p.name + "-pick",
+			return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.Pick(cx), Label: title + ": " + locales.Choose(cx, kindText(cx, kind)), Style: core.Style{Width: core.Pt(220)}, TestID: p.name + "-pick",
 				OnChange: func(id string) { p.change(key, func(r *ruleRow) { r.values = append(slices.Clone(r.values), id) }) }}
 		}},
 		core.Show{When: func() bool { return failed() != nil }, Then: func(cx *core.Scope) core.Node {

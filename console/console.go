@@ -18,10 +18,11 @@ import (
 type Service struct {
 	// ID names it in View.Selected.
 	ID string
-	// Section and Title are its group's and its own words, read again as the language changes; services of one section stand together.
+	// Section and Title are its group's and its own words, read again as the language changes. Neighbours with the same section share its heading, and services without one have none.
 	Section, Title func(cx *core.Scope) string
-	Icon           func() *core.SVG
-	// View shows it for an account, filling the page. An app's own starts with a Page, or with a title bar of its own that shows Back's way out: in a narrow window nothing else leads to the sidebar.
+	// Icon stands before the title, nothing when nil.
+	Icon func() *core.SVG
+	// View shows it for an account, filling the page; it and Title are required. An app's own starts with a Page, or with a title bar of its own that shows Back's way out: in a narrow window nothing else leads to the sidebar.
 	View func(s *session.Session, account session.Account) core.Node
 }
 
@@ -107,6 +108,8 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account) core.Node
 	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
 	// What a service holds, such as text not saved, goes with its view: going elsewhere asks first.
 	holds, confirm := &kit.Holds{}, kit.NewConfirm(cx)
+	// It goes with the console too, which the app may replace, as by signing out.
+	kit.Hold(cx, holds.Any)
 	kit.HoldsKey.Provide(cx, holds)
 	leave := func(work func()) {
 		if !core.Untracked(cx, holds.Any) {
@@ -153,7 +156,11 @@ func (v View) sidebar(accounts func() []session.Account, account func() session.
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		var sections []ui.SidebarSection
 		for _, s := range v.Services {
-			if title := s.Section(cx); len(sections) == 0 || sections[len(sections)-1].Title != title {
+			title := ""
+			if s.Section != nil {
+				title = s.Section(cx)
+			}
+			if len(sections) == 0 || sections[len(sections)-1].Title != title {
 				sections = append(sections, ui.SidebarSection{Title: title})
 			}
 			last := &sections[len(sections)-1]

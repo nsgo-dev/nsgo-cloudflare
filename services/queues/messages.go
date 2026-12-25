@@ -12,7 +12,6 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/ui/editor"
@@ -216,6 +215,12 @@ func (q *queuePage) pulledList(cx *core.Scope) core.Node {
 func (q *queuePage) heldTable(cx *core.Scope, narrow bool) core.Node {
 	return kit.Table[heldMessage]{TestID: "held", Label: locales.Pulled(cx), Rows: q.held.Get, Key: func(m heldMessage) string { return m.Lease }, Name: func(m heldMessage) string { return preview(cx, m.Message) },
 		OnOpen: func(m heldMessage) { q.shown.show(q, m, true) },
+		Acts: func(m heldMessage) []kit.Act {
+			if m.returned || q.settling.Busy() {
+				return nil
+			}
+			return []kit.Act{{Label: locales.Release(cx), Do: func() { q.release(m) }}, {Label: locales.Acknowledge(cx), Do: func() { q.acknowledge(m) }}}
+		},
 		Columns: []kit.Column[heldMessage]{
 			{Title: locales.Message(cx), Text: func(m heldMessage) string { return preview(cx, m.Message) }},
 			{Title: locales.Attempts(cx), Width: 64, End: true, Wide: true, Text: func(m heldMessage) string { return kit.Count(cx, float64(m.Attempts)) }},
@@ -226,7 +231,7 @@ func (q *queuePage) heldTable(cx *core.Scope, narrow bool) core.Node {
 				if m.returned {
 					return locales.Returned(cx)
 				}
-				until := i18n.FormatDate(cx.Env().Language(), m.until, i18n.DateOptions{Skeleton: "jms"})
+				until := kit.Date(cx, m.until, "jms")
 				if narrow {
 					return locales.HiddenUntilTime(cx, until)
 				}
@@ -236,8 +241,8 @@ func (q *queuePage) heldTable(cx *core.Scope, narrow bool) core.Node {
 				off := func() bool { return row().returned || q.settling.Busy() }
 				one := func(do func(...heldMessage)) func() { return func() { do(core.Untracked(cx, row)) } }
 				return core.HStack(core.Style{Gap: 4},
-					ui.IconButton{Icon: lucide.Undo2, Label: locales.Release(cx), Disabled: off, OnPress: one(q.release), TestID: "release"},
-					ui.IconButton{Icon: lucide.Check, Label: locales.Acknowledge(cx), Disabled: off, OnPress: one(q.acknowledge), TestID: "acknowledge"})
+					ui.IconButton{Icon: lucide.Undo2, LabelFunc: func() string { return locales.ReleaseNamed(cx, preview(cx, row().Message)) }, Disabled: off, OnPress: one(q.release), TestID: "release"},
+					ui.IconButton{Icon: lucide.Check, LabelFunc: func() string { return locales.AcknowledgeNamed(cx, preview(cx, row().Message)) }, Disabled: off, OnPress: one(q.acknowledge), TestID: "acknowledge"})
 			}},
 		}}
 }
@@ -435,7 +440,7 @@ func (p *page) messageDialog(cx *core.Scope) core.Node {
 			language, text = "json", wide.String()
 		}
 		body = core.VStack(core.Style{Gap: 4},
-			core.HStack(core.Style{}, core.Text{Content: locales.Body(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1})}, kit.CopyButton(cx, func() string { return string(m.Body) })),
+			core.HStack(core.Style{}, core.Text{Content: locales.Body(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1})}, kit.CopyButton(cx, locales.Body(cx), func() string { return string(m.Body) })),
 			core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorLine, CornerRadius: 8, Overflow: core.Hidden}, Children: []core.Node{
 				editor.Editor{Label: locales.Body(cx), DefaultValue: text, Language: language, ReadOnly: true, NoLineNumbers: true, SoftWrap: true, ScrollBeyondLastLine: -1, MinRows: 3, MaxRows: 14, TestID: "message-body"}}})
 	}

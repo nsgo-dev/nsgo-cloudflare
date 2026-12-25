@@ -106,7 +106,9 @@ type Blank struct {
 }
 
 // Render implements core.Node.
-func (b Blank) Render(*core.Scope) core.Node {
+func (b Blank) Render(cx *core.Scope) core.Node {
+	// It takes the place of rows after a search or an answer, while the focus is elsewhere.
+	cx.Announce(b.Title)
 	children := []core.Node{
 		core.Icon{SVGFunc: b.Icon, Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: ui.ColorFaint}},
 		core.Text{Content: b.Title, Style: ui.TypeTitle.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter})},

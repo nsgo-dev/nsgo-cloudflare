@@ -85,6 +85,9 @@ thenTo:
   message: "then to {queue}"
   description: "Follows the number of retries: the dead letter queue that gets a message after them."
 thenDeleted: "then deleted"
+retriesThen:
+  message: "{retries}, {then}"
+  description: "The number of retries and what happens after them, such as: 5 retries, then deleted."
 send: "Send message"
 sendAction: "Send"
 sent: "Message sent"
@@ -148,3 +151,5 @@ spentMoved:
   message: "{n, plural, one {# message moved to {queue}} other {# messages moved to {queue}}}"
 released:
   message: "{n, plural, one {# message returned} other {# messages returned}}"
+releaseNamed: "Return {name} to queue"
+acknowledgeNamed: "Acknowledge {name}"

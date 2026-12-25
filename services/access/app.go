@@ -154,12 +154,12 @@ func place(cx *core.Scope, kind, address string) core.Node {
 	if address == "" {
 		return ui.FormRow{Title: kind}
 	}
-	return ui.FormRow{Title: address, Detail: kind, Control: kit.CopyButton(cx, func() string { return address })}
+	return ui.FormRow{Title: address, Detail: kind, Control: kit.CopyButton(cx, address, func() string { return address })}
 }
 
 // long is the row of a value that has no room beside its title on a phone.
 func long(cx *core.Scope, title, value string) core.Node {
-	return ui.FormRow{Title: title, Detail: value, DetailStyle: core.Style{FontFamily: ui.Mono}, Control: kit.CopyButton(cx, func() string { return value })}
+	return ui.FormRow{Title: title, Detail: value, DetailStyle: core.Style{FontFamily: ui.Mono}, Control: kit.CopyButton(cx, title, func() string { return value })}
 }
 
 // kept is a box of the settings that show but are edited elsewhere.
@@ -201,12 +201,12 @@ func (d *appPage) policyRow(cx *core.Scope, i int, o Policy) core.Node {
 			return core.Group{}
 		}
 		return core.HStack(core.Style{Gap: 8, AlignItems: core.AlignStart},
-			core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: ui.ColorFaint, Width: core.Pt(56), FlexShrink: core.NoShrink})},
+			core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(56), FlexShrink: core.NoShrink})},
 			core.Text{ContentFunc: func() string { return d.rulesText(cx, rules) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})})
 	}
 	v := core.View{TestID: "app-policy", Style: core.Style{Padding: core.Symmetric(10, 12), Gap: 4}, Children: []core.Node{
 		core.HStack(core.Style{Gap: 8},
-			core.Text{Content: strconv.Itoa(i + 1), Style: ui.TypeBody.Merge(core.Style{Color: ui.ColorFaint, MinWidth: core.Pt(14)})},
+			core.Text{Content: strconv.Itoa(i + 1), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, MinWidth: core.Pt(14)})},
 			core.Text{Content: name, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 			actionBadge(cx, func() string { return o.Action })),
 		core.VStack(core.Style{Gap: 2, Padding: core.Edges{Left: 22}},
@@ -216,7 +216,7 @@ func (d *appPage) policyRow(cx *core.Scope, i int, o Policy) core.Node {
 				_, ok := reusable()
 				return known && !ok
 			}, Then: func(cx *core.Scope) core.Node {
-				return core.Text{Content: locales.OwnPolicy(cx), Style: ui.TypeCaption.Merge(core.Style{Color: ui.ColorFaint}), TestID: "own-policy"}
+				return core.Text{Content: locales.OwnPolicy(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "own-policy"}
 			}}),
 	}}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -225,7 +225,18 @@ func (d *appPage) policyRow(cx *core.Scope, i int, o Policy) core.Node {
 			return v
 		}
 		pressed := v
-		pressed.Role, pressed.Label = core.RoleButton, name
+		pressed.Role, pressed.LabelFunc = core.RoleButton, func() string {
+			said := []string{strconv.Itoa(i+1) + " " + name, actionText(cx, o.Action)}
+			for _, part := range []struct {
+				label string
+				rules []Rule
+			}{{locales.Include(cx), o.Include}, {locales.Require(cx), o.Require}, {locales.Exclude(cx), o.Exclude}} {
+				if len(part.rules) > 0 {
+					said = append(said, part.label+" "+d.rulesText(cx, part.rules))
+				}
+			}
+			return strings.Join(said, ", ")
+		}
 		pressed.OnPress = func(core.PressEvent) { d.nav.Push(route{policy: &r}) }
 		pressed.Style.Active = &core.Style{Background: ui.Alpha(core.ColorText, 0.05)}
 		pressed.Style.FocusVisible = &core.Style{OutlineWidth: 2, OutlineColor: core.ColorFocus, OutlineOffset: -2}

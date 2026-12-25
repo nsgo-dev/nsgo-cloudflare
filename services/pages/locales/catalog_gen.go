@@ -170,6 +170,7 @@ const (
 	textTxtName
 	textTxtValue
 	textCheckAgain
+	textRemoveDomain
 	textRemoveDomainTitle
 	textAddVariable
 	textAddSecret
@@ -285,6 +286,7 @@ var keyOfText = [numTexts]string{
 	"txtName",
 	"txtValue",
 	"checkAgain",
+	"removeDomain",
 	"removeDomainTitle",
 	"addVariable",
 	"addSecret",
@@ -319,27 +321,27 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deleted",
+var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deleted",
 	[]uint16{
 		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
 		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
 		4, 6, 8, 7, 5, 10, 5, 5, 6, 6, 34, 27, 30, 23, 26, 28,
 		25, 3, 5, 9, 12, 14, 6, 17, 21, 9, 22, 23, 18, 10, 11, 17,
-		16, 12, 14, 6, 7, 10, 11, 7, 5, 7, 12, 8, 9, 11, 19, 12,
-		10, 4, 5, 9, 7, 9, 12, 29, 35, 39, 70, 34, 7, 4, 17, 5,
-		14, 7, 16, 14, 11, 2, 3, 4, 24, 17, 19, 14, 15,
+		16, 12, 14, 6, 7, 10, 11, 7, 5, 7, 12, 8, 9, 11, 6, 19,
+		12, 10, 4, 5, 9, 7, 9, 12, 29, 35, 39, 70, 34, 7, 4, 17,
+		5, 14, 7, 16, 14, 11, 2, 3, 4, 24, 17, 19, 14, 15,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除",
+var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除",
 	[]uint16{
 		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
 		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
 		6, 6, 9, 9, 6, 9, 6, 6, 6, 6, 24, 21, 21, 27, 18, 26,
 		27, 6, 6, 12, 18, 18, 9, 18, 21, 6, 21, 18, 15, 12, 6, 21,
-		21, 15, 15, 6, 9, 12, 9, 9, 6, 6, 12, 10, 7, 12, 18, 12,
-		12, 6, 3, 6, 6, 9, 12, 30, 30, 36, 60, 34, 6, 6, 12, 6,
-		12, 6, 12, 9, 12, 6, 6, 3, 30, 18, 21, 12, 15,
+		21, 15, 15, 6, 9, 12, 9, 9, 6, 6, 12, 10, 7, 12, 6, 18,
+		12, 12, 6, 3, 6, 6, 9, 12, 30, 30, 36, 60, 34, 6, 6, 12,
+		6, 12, 6, 12, 9, 12, 6, 6, 3, 30, 18, 21, 12, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1316,6 +1318,13 @@ func CheckAgain(cx *core.Scope) string { return textFor(cx, textCheckAgain) }
 
 // CheckAgain is the package's CheckAgain in the language of msgs.
 func (msgs Messages) CheckAgain() string { return msgs.text(textCheckAgain) }
+
+// RemoveDomain says "Remove"
+// in the language the app shows under cx.
+func RemoveDomain(cx *core.Scope) string { return textFor(cx, textRemoveDomain) }
+
+// RemoveDomain is the package's RemoveDomain in the language of msgs.
+func (msgs Messages) RemoveDomain() string { return msgs.text(textRemoveDomain) }
 
 // RemoveDomainTitle says "Remove this domain?"
 // in the language the app shows under cx.

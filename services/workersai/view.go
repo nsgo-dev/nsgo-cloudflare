@@ -98,10 +98,9 @@ func (c *catalogue) table(cx *core.Scope, get func() []Model) core.Node {
 		kit.Bar(kit.Search(cx, c.query, locales.Filter(cx)),
 			ui.Select[string]{OptionsFunc: tasks, Value: c.task.Get, OnChange: c.task.Set, Label: locales.Task(cx), Style: core.Style{Width: core.Pt(170)}, TestID: "task-filter"}),
 		kit.Table[Model]{TestID: "model", Label: locales.Title(cx), Rows: shown, Key: func(m Model) string { return m.ID }, OnOpen: c.open,
-			Name:  func(m Model) string { return m.Short() + ", " + taskName(cx, m.Task) },
 			Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Model]{
-				{Title: locales.Model(cx), Flex: 3, Text: Model.Short, Cell: func(_ *core.Scope, row func() Model) core.Node {
+				{Title: locales.Model(cx), Flex: 3, Text: func(m Model) string { return strings.Trim(m.Short()+", "+m.Description, ", ") }, Cell: func(_ *core.Scope, row func() Model) core.Node {
 					return core.VStack(core.Style{Gap: 1, MinWidth: core.Pt(0)},
 						core.Text{ContentFunc: func() string { return row().Short() }, MaxLines: 1, Style: ui.TypeLabel},
 						core.Text{ContentFunc: func() string { return row().Description }, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})})
@@ -179,11 +178,17 @@ func amount(p Price) string {
 	return text + " " + p.Currency
 }
 
-// The units most prices have.
+// The units the catalogue's prices have.
 const (
-	unitInput  = "per M input tokens"
-	unitOutput = "per M output tokens"
-	unitMinute = "per audio minute"
+	unitInput        = "per M input tokens"
+	unitOutput       = "per M output tokens"
+	unitCached       = "per M cached input tokens"
+	unitMinute       = "per audio minute"
+	unitMinuteStream = "per audio minute (websocket)"
+	unitCharacters   = "per 1k characters"
+	unitTile         = "per 512 by 512 tile"
+	unitStep         = "per step"
+	unitRequest      = "per inference request"
 )
 
 // unitName is a price's unit in the user's language, and the catalogue's own words where it is not known here.
@@ -193,8 +198,20 @@ func unitName(cx *core.Scope, unit string) string {
 		return locales.UnitInput(cx)
 	case unitOutput:
 		return locales.UnitOutput(cx)
+	case unitCached:
+		return locales.UnitCached(cx)
 	case unitMinute:
 		return locales.UnitMinute(cx)
+	case unitMinuteStream:
+		return locales.UnitMinuteStream(cx)
+	case unitCharacters:
+		return locales.UnitCharacters(cx)
+	case unitTile:
+		return locales.UnitTile(cx)
+	case unitStep:
+		return locales.UnitStep(cx)
+	case unitRequest:
+		return locales.UnitRequest(cx)
 	}
 	return unit
 }

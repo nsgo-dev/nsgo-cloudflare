@@ -119,7 +119,7 @@ func (d *detail) summary(cx *core.Scope) core.Node {
 		core.Text{ContentFunc: func() string { return locales.CreatedAgo(cx, kit.Ago(cx, d.now().Created)) }, Style: muted},
 		core.HStack(core.Style{Gap: 2, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			core.Text{Content: d.id, MaxLines: 1, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-			kit.CopyButton(cx, func() string { return d.id })),
+			kit.CopyButton(cx, locales.Id(cx), func() string { return d.id })),
 	)
 }
 
@@ -217,7 +217,7 @@ func (d *detail) rotateForm(cx *core.Scope) core.Node {
 func (d *detail) deleteDialog(cx *core.Scope) core.Node {
 	task := kit.NewTask(cx)
 	task.Follow(d.deleting)
-	matches := func() bool { return d.typed.Get() == d.name() }
+	matches := func() bool { return strings.TrimSpace(d.typed.Get()) == strings.TrimSpace(d.name()) }
 	run := func() {
 		if !core.Untracked(cx, matches) {
 			return
@@ -243,7 +243,7 @@ func (d *detail) deleteDialog(cx *core.Scope) core.Node {
 		Children: []core.Node{
 			core.VStack(core.Style{Gap: 6},
 				core.Text{ContentFunc: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
-				ui.Input{LabelFunc: label, Value: d.typed.Get, OnChange: d.typed.Set, OnSubmit: func(string) { run() }, AutoFocus: true, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "delete-name"}),
+				ui.Input{LabelFunc: label, Value: d.typed.Get, OnChange: d.typed.Set, OnSubmit: func(string) { run() }, SubmitBehavior: core.SubmitBehaviorSubmit, AutoFocus: true, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "delete-name"}),
 			core.Show{When: d.connected, Then: func(cx *core.Scope) core.Node {
 				return ui.Checkbox{Text: locales.DeleteFirst(cx), Checked: d.also.Get, OnChange: d.also.Set, TestID: "delete-first"}
 			}},
@@ -354,34 +354,48 @@ func (d *detail) hostnames(cx *core.Scope) core.Node {
 		Then: func(cx *core.Scope, get func() Config) core.Node {
 			return kit.Table[rule]{TestID: "hostname", Label: locales.Hostnames(cx), Rows: func() []rule { return rulesOf(get()) }, Key: func(r rule) string { return r.key }, OnOpen: open,
 				Name: func(r rule) string { return name(r) + r.Path },
+				Acts: func(r rule) []kit.Act {
+					if r.last {
+						return nil
+					}
+					return kit.Acts(d.hostItems(cx, func() rule { return r }, get)...)
+				},
 				Columns: []kit.Column[rule]{
-					{Title: locales.Hostname(cx), Flex: 1, Cell: func(cx *core.Scope, row func() rule) core.Node {
+					{Title: locales.Hostname(cx), Flex: 1, Text: name, Cell: func(cx *core.Scope, row func() rule) core.Node {
 						return core.HStack(core.Style{Gap: 8, MinWidth: core.Pt(0)},
 							core.Text{ContentFunc: func() string { return name(row()) }, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 							core.Text{ContentFunc: func() string { return row().Path }, MaxLines: 1, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})})
 					}},
 					{Title: locales.Service(cx), Flex: 1, Mono: true, Text: func(r rule) string { return r.Service }},
-					{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() rule) core.Node { return d.hostMenu(cx, row, get) }},
+					{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() rule) core.Node {
+						return d.hostMenu(cx, row, get, func() string { return name(row()) + row().Path })
+					}},
 				}}
 		}}
 }
 
 // hostMenu is a hostname's menu; the catch-all has none, since it neither moves nor goes.
-func (d *detail) hostMenu(cx *core.Scope, row func() rule, config func() Config) core.Node {
+func (d *detail) hostMenu(cx *core.Scope, row func() rule, config func() Config, name func() string) core.Node {
 	return core.Show{When: func() bool { return !row().last }, Then: func(cx *core.Scope) core.Node {
 		open := core.NewSignal(cx, false)
-		index := func() int { return config().Index(row().Host) }
-		host := func() Host { return core.Untracked(cx, row).Host }
-		return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.More(cx), TestID: "hostname-menu",
-			Trigger: ui.Button{Icon: lucide.Ellipsis, Label: locales.More(cx), Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
-			Children: []core.Node{
-				ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { d.host.edit(host()) }, TestID: "hostname-edit"},
-				ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: func() bool { return index() <= 0 || d.task.Busy() }, OnSelect: func() { d.move(host(), -1) }, TestID: "hostname-up"},
-				ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: func() bool { return index() >= len(config().Hosts)-1 || d.task.Busy() }, OnSelect: func() { d.move(host(), 1) }, TestID: "hostname-down"},
-				ui.MenuSeparator{},
-				ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { d.remove(host()) }, TestID: "hostname-delete"},
-			}}
+		label := func() string { return locales.MoreFor(cx, name()) }
+		return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, LabelFunc: label, TestID: "hostname-menu",
+			Trigger: ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
+			Children: d.hostItems(cx, row, config)}
 	}}
+}
+
+// hostItems is what the menu of row does.
+func (d *detail) hostItems(cx *core.Scope, row func() rule, config func() Config) []core.Node {
+	index := func() int { return config().Index(row().Host) }
+	host := func() Host { return core.Untracked(cx, row).Host }
+	return []core.Node{
+		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { d.host.edit(host()) }, TestID: "hostname-edit"},
+		ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: func() bool { return index() <= 0 || d.task.Busy() }, OnSelect: func() { d.move(host(), -1) }, TestID: "hostname-up"},
+		ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: func() bool { return index() >= len(config().Hosts)-1 || d.task.Busy() }, OnSelect: func() { d.move(host(), 1) }, TestID: "hostname-down"},
+		ui.MenuSeparator{},
+		ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { d.remove(host()) }, TestID: "hostname-delete"},
+	}
 }
 
 // errGone is a change of a hostname that is no longer in the configuration as the page showed it.

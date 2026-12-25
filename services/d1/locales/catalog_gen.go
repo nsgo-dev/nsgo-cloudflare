@@ -114,6 +114,9 @@ const (
 	textSize
 	textCreated
 	textVersion
+	textVersionProduction
+	textVersionBeta
+	textVersionAlpha
 	textLocation
 	textAutomatic
 	textWnam
@@ -205,6 +208,9 @@ var keyOfText = [numTexts]string{
 	"size",
 	"created",
 	"version",
+	"versionProduction",
+	"versionBeta",
+	"versionAlpha",
 	"location",
 	"automatic",
 	"wnam",
@@ -284,25 +290,25 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…Time travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
+var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…Time travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
 	[]uint16{
-		12, 16, 12, 18, 15, 4, 4, 7, 7, 8, 9, 21, 21, 14, 14, 12,
-		7, 9, 13, 14, 13, 20, 16, 6, 7, 8, 7, 13, 9, 15, 4, 7,
-		5, 4, 13, 12, 9, 9, 7, 4, 10, 16, 8, 21, 9, 11, 68, 16,
-		14, 3, 13, 17, 6, 14, 11, 11, 6, 7, 2, 12, 6, 8, 64, 53,
-		35, 15, 11, 9, 9, 11, 16, 9, 13, 4, 10, 7, 72, 17, 23, 7,
-		11, 15, 79, 16, 12,
+		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
+		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 8, 7, 13, 9,
+		15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 4, 10, 16, 8, 21, 9,
+		11, 68, 16, 14, 3, 13, 17, 6, 14, 11, 11, 6, 7, 2, 12, 6,
+		8, 64, 53, 35, 15, 11, 9, 9, 11, 16, 9, 13, 4, 10, 7, 72,
+		17, 23, 7, 11, 15, 79, 16, 12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
+var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
 	[]uint16{
-		12, 15, 15, 24, 15, 6, 6, 12, 6, 6, 6, 12, 12, 6, 6, 6,
-		9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 9, 9, 18, 6, 3,
-		3, 6, 9, 9, 6, 12, 12, 6, 6, 21, 12, 33, 12, 12, 66, 18,
-		10, 6, 12, 15, 6, 15, 13, 13, 9, 9, 2, 9, 6, 10, 57, 50,
-		30, 15, 9, 9, 9, 12, 12, 18, 18, 6, 9, 6, 66, 18, 18, 9,
-		12, 15, 77, 18, 15,
+		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
+		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 9, 9,
+		18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 6, 6, 21, 12, 33, 12,
+		12, 66, 18, 10, 6, 12, 15, 6, 15, 13, 13, 9, 9, 2, 9, 6,
+		10, 57, 50, 30, 15, 9, 9, 9, 12, 12, 18, 18, 6, 9, 6, 66,
+		18, 18, 9, 12, 15, 77, 18, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -552,6 +558,27 @@ func Version(cx *core.Scope) string { return textFor(cx, textVersion) }
 
 // Version is the package's Version in the language of msgs.
 func (msgs Messages) Version() string { return msgs.text(textVersion) }
+
+// VersionProduction says "Production"
+// in the language the app shows under cx.
+func VersionProduction(cx *core.Scope) string { return textFor(cx, textVersionProduction) }
+
+// VersionProduction is the package's VersionProduction in the language of msgs.
+func (msgs Messages) VersionProduction() string { return msgs.text(textVersionProduction) }
+
+// VersionBeta says "Beta"
+// in the language the app shows under cx.
+func VersionBeta(cx *core.Scope) string { return textFor(cx, textVersionBeta) }
+
+// VersionBeta is the package's VersionBeta in the language of msgs.
+func (msgs Messages) VersionBeta() string { return msgs.text(textVersionBeta) }
+
+// VersionAlpha says "Alpha"
+// in the language the app shows under cx.
+func VersionAlpha(cx *core.Scope) string { return textFor(cx, textVersionAlpha) }
+
+// VersionAlpha is the package's VersionAlpha in the language of msgs.
+func (msgs Messages) VersionAlpha() string { return msgs.text(textVersionAlpha) }
 
 // Location says "Location"
 // in the language the app shows under cx.
@@ -1433,9 +1460,14 @@ func (msgs Messages) RiskTitle(n int) string {
 			return b.String()
 		case "zh-Hans":
 			var b strings.Builder
-			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			switch {
+			case n == 1:
+				b.WriteString("运行这条语句？")
 			default:
-				b.WriteString("运行这些语句？")
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString("运行这些语句？")
+				}
 			}
 			return b.String()
 		}

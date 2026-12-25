@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 )
 
 // maxText is the longest value the editor takes, past which typing would lag.
@@ -13,12 +15,12 @@ const maxText = 1 << 20
 // value is a key's value as the page shows it.
 type value struct {
 	raw []byte
-	// text is what the editor starts with: raw, or its JSON indented when raw is JSON without a space in it.
+	// text is what the editor starts with: raw with "\n" for its line breaks, or its JSON indented when raw is JSON without a space in it.
 	text string
 	// binary has no text, and large more than the editor takes.
 	binary, large bool
-	// compact and crlf say how raw differs from text, for bytes to write an edit the same way.
-	compact, crlf bool
+	// compact is whether text is the indented JSON, for bytes to write an edit without spaces again.
+	compact bool
 }
 
 func valueOf(raw []byte) value {
@@ -26,11 +28,7 @@ func valueOf(raw []byte) value {
 	if v.binary || v.large {
 		return v
 	}
-	v.text = string(raw)
-	if n := strings.Count(v.text, "\r\n"); n > 0 && n == strings.Count(v.text, "\n") {
-		v.crlf = true
-		v.text = strings.ReplaceAll(v.text, "\r\n", "\n")
-	}
+	v.text = kit.Lines(string(raw))
 	var wide bytes.Buffer
 	if bytes.Equal(compact(raw), raw) && json.Indent(&wide, raw, "", "  ") == nil && !bytes.Equal(wide.Bytes(), raw) {
 		v.compact, v.text = true, wide.String()
@@ -53,10 +51,7 @@ func (v value) bytes(text string) []byte {
 			return small
 		}
 	}
-	if v.crlf {
-		text = strings.ReplaceAll(text, "\n", "\r\n")
-	}
-	return []byte(text)
+	return []byte(kit.Breaks(string(v.raw), text))
 }
 
 // compact is JSON without the spaces between its parts, nil for what is not JSON.
@@ -84,8 +79,5 @@ func fileName(key string) string {
 		}
 		return r
 	}, key), ". ")
-	if key == "" {
-		return "value"
-	}
-	return key
+	return kit.FileName(key, "value")
 }

@@ -144,6 +144,41 @@ func TestEditRow(t *testing.T) {
 	app.WaitFor("text:First 99 rows", wait)
 }
 
+// TestLineBreaks changes a word of a text without changing how its other lines end.
+func TestLineBreaks(t *testing.T) {
+	s := cftest.Demo()
+	c := d1.NewClient(s.Session())
+	users := table(t, c, prod, "users")
+	set := func(value string) {
+		t.Helper()
+		rows, err := c.Rows(t.Context(), account, prod, users, d1.RowsOptions{Limit: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.UpdateRow(t.Context(), account, prod, users, rows[1], map[string]d1.Value{"name": {Kind: d1.Text, Text: value}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("one\r\ntwo\r\nthree")
+	app := start(t, s.Session(), 900, core.Environment{})
+	open(t, app, "acme-prod", "users")
+	app.WaitFor("text:bruno2@example.com", wait)
+	app.Press("text:bruno2@example.com")
+	app.WaitFor("id:row-form", wait)
+	// The systems' text fields hand back plain line breaks.
+	fill(app, "id:field-name", "one\ntwo\nthree")
+	if app.Enabled("id:row-form-submit") {
+		t.Error("a row nobody changed can be saved")
+	}
+	fill(app, "id:field-name", "one\ntwo\nfour")
+	app.Press("id:row-form-submit")
+	app.WaitForGone("id:row-form", wait)
+	r, err := c.Query(t.Context(), account, prod, "SELECT id, email, name FROM users LIMIT 2")
+	if err != nil || r.Rows[1][2].Text != "one\r\ntwo\r\nfour" {
+		t.Fatalf("the row holds %+v, %v", r.Rows, err)
+	}
+}
+
 // TestRowChangedMeanwhile keeps what another program wrote to a row since it was read.
 func TestRowChangedMeanwhile(t *testing.T) {
 	s := cftest.Demo()
@@ -346,6 +381,27 @@ func TestPhone(t *testing.T) {
 	app := start(t, cftest.Demo().Session(), 390, core.Environment{Locale: "zh-Hans"})
 	open(t, app, "acme-prod", "users")
 	app.WaitFor("text:前 100 行", wait)
+}
+
+// TestChinese says what one statement does and what the database runs on in Chinese.
+func TestChinese(t *testing.T) {
+	app := start(t, cftest.Demo().Session(), 900, core.Environment{Locale: "zh-Hans"})
+	app.WaitFor("text:acme-prod", wait)
+	if app.Exists("text:production") || !app.Exists("text:正式版") {
+		t.Error("the list's version is what the API calls it")
+	}
+	open(t, app, "acme-prod", "")
+	app.Press("id:tab-settings")
+	if app.Exists("text:production") || !app.Exists("text:正式版") {
+		t.Error("the settings' version is what the API calls it")
+	}
+	app.Press("id:tab-console")
+	fill(app, "id:sql", "DELETE FROM order_items")
+	app.Press("id:run")
+	app.WaitFor("id:confirm", wait)
+	if !app.Exists("text:运行这条语句？") {
+		t.Error("one statement is asked about as several")
+	}
 }
 
 // TestLook saves how the pages look; only a run on a platform draws.

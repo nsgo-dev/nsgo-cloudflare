@@ -91,6 +91,7 @@ cname: "CNAME 目标"
 txtName: "TXT 名称"
 txtValue: "TXT 值"
 checkAgain: "重新验证"
+removeDomain: "移除"
 removeDomainTitle: "移除此域名？"
 removeDomainText: "{name} 将不再显示此项目，其 DNS 记录会保留。"
 

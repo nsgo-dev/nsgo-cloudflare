@@ -401,7 +401,14 @@ func (f *form) leave() {
 		f.close()
 		return
 	}
-	f.confirm.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, f.close)
+	f.confirm.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, func() {
+		// The token may be there although its value never came.
+		unsure := f.saving.Unsure()
+		f.close()
+		if unsure {
+			f.refetch(f.owner)
+		}
+	})
 }
 
 func (f *form) screen(cx *core.Scope) base.NavPage {
@@ -546,7 +553,7 @@ func (f *form) reachField(cx *core.Scope, g *grant) core.Node {
 				return ui.FormSection{Children: rows}
 			})
 			return core.VStack(core.Style{Gap: 8}, chosen,
-				ui.Combobox[string]{Multiple: true, Value: ids.Get, OnChange: ids.Set, Placeholder: placeholder, Empty: none, Loading: places.Loading, Label: label, Style: full, TestID: "places" + short, OptionsFunc: options},
+				ui.Combobox[string]{Multiple: true, Value: ids.Get, OnChange: ids.Set, Placeholder: placeholder, Empty: none, Loading: places.Loading, Label: placeholder, Style: full, TestID: "places" + short, OptionsFunc: options},
 				core.Show{When: func() bool { return places.Err() != nil }, Then: func(cx *core.Scope) core.Node { return kit.Trouble(cx, places.Err, places.Refetch) }})
 		}))}
 }

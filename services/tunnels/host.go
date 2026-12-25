@@ -2,12 +2,12 @@ package tunnels
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels/locales"
 )
@@ -106,8 +106,16 @@ func (f *hostForm) typed(text string) {
 // result is the hostname the fields describe.
 func (f *hostForm) result() Host {
 	h := f.old.Get()
-	h.Hostname, h.Path = strings.ToLower(strings.TrimSpace(f.hostname.Get())), strings.TrimSpace(f.path.Get())
-	h.Service = f.scheme.Get() + strings.TrimSpace(f.address.Get())
+	// Left alone, the name stays as the configuration has it, in whatever case.
+	if name := f.hostname.Get(); name != h.Hostname {
+		h.Hostname = input.Host(name)
+	}
+	h.Path = strings.TrimSpace(f.path.Get())
+	address := strings.TrimSpace(f.address.Get())
+	if f.scheme.Get() == codeScheme {
+		address = input.Narrow(address)
+	}
+	h.Service = f.scheme.Get() + address
 	return h
 }
 
@@ -116,14 +124,24 @@ func (f *hostForm) valid() bool {
 	if address == "" || strings.ContainsAny(address, " \t") {
 		return false
 	}
-	if code, err := strconv.Atoi(address); f.scheme.Get() == codeScheme && (err != nil || code < 100 || code > 999) {
+	if code, ok := input.Number(address); f.scheme.Get() == codeScheme && (!ok || code < 100 || code > 999) {
 		return false
 	}
 	if f.catchAll.Get() {
 		return true
 	}
 	h := f.result()
-	return !h.catchesAll() && !strings.ContainsAny(h.Hostname, " /:")
+	return !h.catchesAll() && !strings.ContainsAny(h.Hostname, " /:") && !hasPath(f.hostname.Get())
+}
+
+// hasPath reports whether what was typed as a hostname goes on after its host, which the path's field is for: without it the hostname would give out the whole service.
+func hasPath(name string) bool {
+	name = strings.TrimSpace(input.Narrow(name))
+	if _, rest, ok := strings.Cut(name, "://"); ok {
+		name = rest
+	}
+	_, path, _ := strings.Cut(name, "/")
+	return path != ""
 }
 
 // zone is where the hostname's DNS record goes, false when the account has no such zone.
@@ -151,11 +169,15 @@ func (f *hostForm) submit() func(ctx context.Context) error {
 	}
 	old, next := f.old.GetUntracked(), core.Untracked(d.cx, f.result)
 	configure := d.configure(func(c *Config) error {
+		i := c.Index(old)
+		if i < 0 && c.Index(next) >= 0 {
+			// An earlier try saved it and lost the answer.
+			return nil
+		}
 		if old.Service == "" {
 			c.Hosts = append(c.Hosts, next)
 			return nil
 		}
-		i := c.Index(old)
 		if i < 0 {
 			return errGone
 		}
@@ -182,7 +204,7 @@ func (f *hostForm) Render(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		d := f.d
 		old := f.old.Get()
-		form := kit.Form{Open: f.open, TestID: "host-form", Valid: f.valid, Submit: f.submit}
+		form := kit.Form{Open: f.open, TestID: "host-form", Valid: f.valid, Submit: f.submit, Reload: d.config.Refetch}
 		if f.catchAll.Get() {
 			form.Title = locales.CatchAll(cx)
 			form.Fields = []core.Node{f.service(cx)}
@@ -201,7 +223,7 @@ func (f *hostForm) Render(cx *core.Scope) core.Node {
 			}}
 		}
 		form.Fields = []core.Node{
-			kit.TextField(locales.Hostname(cx), f.hostname, ui.Input{Placeholder: "app.example.com", TestID: "host-name"}),
+			kit.TextField(locales.Hostname(cx), f.hostname, ui.Input{Placeholder: "app.example.com", AutoFocus: old.Service == "", TestID: "host-name"}),
 			kit.TextField(locales.PathHint(cx), f.path, ui.Input{Placeholder: "^/api/", TestID: "host-path"}),
 			f.service(cx), f.settings(cx, old), f.dns(cx),
 		}
@@ -226,7 +248,7 @@ func (f *hostForm) service(cx *core.Scope) core.Node {
 	options = append(options, ui.Option[string]{Label: locales.Other(cx)})
 	return kit.Field{Label: locales.Service(cx), Control: core.HStack(core.Style{Gap: 8},
 		ui.Select[string]{Options: options, Value: f.scheme.Get, OnChange: f.scheme.Set, Label: locales.ServiceType(cx), Style: core.Style{Width: core.Pt(128), FlexShrink: core.NoShrink}, TestID: "host-scheme"},
-		ui.Input{Value: f.address.Get, OnChange: f.typed, Label: locales.Address(cx), NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "host-address",
+		kit.Entry{Input: ui.Input{Value: f.address.Get, OnChange: f.typed, Label: locales.Address(cx), NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "host-address",
 			Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
 			PlaceholderFunc: func() string {
 				for _, s := range schemes {
@@ -235,7 +257,7 @@ func (f *hostForm) service(cx *core.Scope) core.Node {
 					}
 				}
 				return "bastion"
-			}})}
+			}}})}
 }
 
 // settings are the origin settings the dialog keeps but does not edit.

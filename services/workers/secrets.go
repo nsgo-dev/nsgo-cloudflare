@@ -81,7 +81,7 @@ func (s *scriptPage) secretList(cx *core.Scope) core.Node {
 
 func (s *scriptPage) secretDialog(cx *core.Scope, f *secretForm) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		title, name := locales.AddSecret(cx), core.Node(kit.TextField(locales.Name(cx), f.name, ui.Input{Placeholder: "API_TOKEN", TestID: "secret-name"}))
+		title, name := locales.AddSecret(cx), core.Node(kit.TextField(locales.Name(cx), f.name, ui.Input{Placeholder: "API_TOKEN", AutoFocus: true, TestID: "secret-name"}))
 		if old := f.old.Get(); old != "" {
 			title, name = locales.ReplaceNamed(cx, old), nil
 		}
@@ -98,7 +98,8 @@ func (s *scriptPage) secretDialog(cx *core.Scope, f *secretForm) core.Node {
 			fields = append([]core.Node{name}, fields...)
 		}
 		return kit.Form{Open: f.open, Title: title, Action: locales.SaveAndDeploy(cx), Fields: fields, TestID: "secret-form",
-			Valid: func() bool { return strings.TrimSpace(f.name.Get()) != "" && f.value.Get() != "" },
+			Reload: s.changed,
+			Valid:  func() bool { return strings.TrimSpace(f.name.Get()) != "" && f.value.Get() != "" },
 			Submit: func() func(ctx context.Context) error {
 				name, value := strings.TrimSpace(f.name.GetUntracked()), f.value.GetUntracked()
 				if f.old.GetUntracked() != "" {

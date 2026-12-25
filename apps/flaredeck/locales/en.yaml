@@ -7,6 +7,7 @@ connect: "Connect"
 createToken: "Create a token"
 demo: "Look around with sample data"
 signOut: "Sign out"
+quit: "Quit"
 leaveDemo: "Leave the demo"
 appearance: "Appearance"
 system: "System"
@@ -19,6 +20,9 @@ window: "Window"
 keptOnlyNow:
   message: "The keychain did not save the credentials, so you stay signed in until you quit. {detail}"
   description: "detail is the system's error."
+notRead:
+  message: "The keychain did not give back the saved credentials. {detail}"
+  description: "detail is the system's error."
 stillKept:
   message: "The keychain did not delete the credentials, so the app signs in with them again when it next opens. {detail}"
   description: "detail is the system's error."
@@ -28,3 +32,5 @@ notAccepted:
 noAccount: "These credentials reach no account. Check the permissions of the token."
 settings: "Settings"
 close: "Close"
+leaveTitle: "Leave without saving?"
+leaveText: "Files on their way stop, and what is not saved is lost."

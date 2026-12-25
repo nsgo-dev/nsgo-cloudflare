@@ -102,7 +102,7 @@ func (x *indexPage) table(cx *core.Scope, rows func() []string, narrow bool) cor
 		return ui.Checkbox{LabelFunc: func() string { return locales.Select(cx, row()) }, Checked: func() bool { return x.selected.Get()[row()] },
 			OnChange: func(on bool) { x.choose(on, core.Untracked(cx, row)) }}
 	}}
-	id := kit.Column[string]{Title: locales.Id(cx), Cell: func(_ *core.Scope, row func() string) core.Node {
+	id := kit.Column[string]{Title: locales.Id(cx), Text: func(id string) string { return id }, Cell: func(_ *core.Scope, row func() string) core.Node {
 		return core.Text{ContentFunc: row, MaxLines: 1, Style: ui.TypeLabel}
 	}}
 	columns := []kit.Column[string]{check, id}
@@ -110,6 +110,9 @@ func (x *indexPage) table(cx *core.Scope, rows func() []string, narrow bool) cor
 		columns = []kit.Column[string]{id, check}
 	}
 	return kit.Table[string]{TestID: "vector", Label: locales.Vectors(cx), Rows: rows, Key: func(id string) string { return id }, Name: func(id string) string { return id },
+		Acts: func(id string) []kit.Act {
+			return []kit.Act{kit.Picking(cx, x.selected.Get()[id], func(on bool) { x.choose(on, id) })}
+		},
 		OnOpen: x.openVector, Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoIdMatch(cx), TestID: "no-id-match"}, Columns: columns}
 }
 
@@ -261,7 +264,7 @@ func (x *indexPage) vectorPage(cx *core.Scope, id string) base.NavPage {
 // block is a labelled box of something long, with a button that copies all of it.
 func block(cx *core.Scope, label string, whole func() string, content core.Node) core.Node {
 	return core.VStack(core.Style{Gap: 6},
-		core.HStack(core.Style{MinHeight: core.Pt(28)}, core.Text{Content: label, Style: ui.TypeLabel.Merge(core.Style{FlexGrow: 1})}, kit.CopyButton(cx, whole)),
+		core.HStack(core.Style{MinHeight: core.Pt(28)}, core.Text{Content: label, Style: ui.TypeLabel.Merge(core.Style{FlexGrow: 1})}, kit.CopyButton(cx, label, whole)),
 		core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorLine, CornerRadius: 8, Overflow: core.Hidden}, Children: []core.Node{content}})
 }
 
@@ -283,7 +286,7 @@ func (x *indexPage) vector(cx *core.Scope, v Vector) core.Node {
 	}
 	return kit.Scroll(
 		ui.FormSection{Children: []core.Node{
-			ui.FormRow{Title: locales.Id(cx), Detail: v.ID, DetailStyle: core.Style{FontFamily: ui.Mono, FontSize: 12}, Control: kit.CopyButton(cx, func() string { return v.ID }), TestID: "vector-id"},
+			ui.FormRow{Title: locales.Id(cx), Detail: v.ID, DetailStyle: core.Style{FontFamily: ui.Mono, FontSize: 12}, Control: kit.CopyButton(cx, locales.Id(cx), func() string { return v.ID }), TestID: "vector-id"},
 			ui.FormRow{Title: locales.Namespace(cx), Value: namespace, TestID: "vector-namespace"},
 		}},
 		metadata,

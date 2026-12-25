@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -33,10 +34,10 @@ type previous struct {
 
 // detail is all there is to an entry.
 func (p *page) detail(cx *core.Scope, e Entry) base.NavPage {
-	what, on, who, how := &section{cx: cx}, &section{cx: cx}, &section{cx: cx}, &section{cx: cx}
+	what, on, who, how := &section{cx: cx}, &section{cx: cx, title: locales.Resource(cx)}, &section{cx: cx, title: locales.Actor(cx)}, &section{cx: cx, title: locales.Request(cx)}
 	what.rows = append(what.rows, ui.FormRow{Title: locales.Result(cx), Control: resultBadge(cx, func() bool { return e.Failed })})
 	what.add(locales.Action(cx), actionText(cx, e.Action))
-	what.rows = append(what.rows, ui.FormRow{Title: locales.Time(cx), Value: func() string { return kit.Time(cx, e.Time) }, Control: kit.CopyButton(cx, func() string { return e.Time.UTC().Format(time.RFC3339) })})
+	what.rows = append(what.rows, ui.FormRow{Title: locales.Time(cx), Value: func() string { return kit.Time(cx, e.Time) }, Control: kit.CopyButton(cx, locales.Time(cx), func() string { return e.Time.UTC().Format(time.RFC3339) })})
 	what.add(locales.Id(cx), e.ID)
 
 	who.add(locales.Email(cx), e.Actor.Email)
@@ -62,7 +63,7 @@ func (p *page) detail(cx *core.Scope, e Entry) base.NavPage {
 	how.add(locales.Ray(cx), e.Request.Ray)
 	how.add(locales.Agent(cx), e.Request.Agent)
 
-	parts := []core.Node{what.node("")}
+	parts := []core.Node{what.node()}
 	if e.Legacy {
 		if list := Changes(e.Old, e.New); len(list) > 0 {
 			parts = append(parts, changes(cx, locales.Changes(cx), list))
@@ -70,7 +71,7 @@ func (p *page) detail(cx *core.Scope, e Entry) base.NavPage {
 	} else if !e.Failed && (e.Action == Updated || e.Action == Deleted) {
 		parts = append(parts, p.compared(cx, e))
 	}
-	parts = append(parts, who.node(locales.Actor(cx)), on.node(locales.Resource(cx)), how.node(locales.Request(cx)),
+	parts = append(parts, who.node(), on.node(), how.node(),
 		body(cx, locales.RequestBody(cx), e.Request.Body, "request-body"), body(cx, locales.Answer(cx), e.Request.Answer, "answer"), body(cx, locales.Metadata(cx), e.Metadata, "metadata"))
 	raw := ui.Button{Text: locales.CopyJson(cx), Variant: ui.ButtonSecondary, TestID: "copy-json", OnPress: func() {
 		cx.SetClipboard(e.Raw)
@@ -81,8 +82,9 @@ func (p *page) detail(cx *core.Scope, e Entry) base.NavPage {
 
 // section gathers the rows there is something to say in.
 type section struct {
-	cx   *core.Scope
-	rows []core.Node
+	cx    *core.Scope
+	title string
+	rows  []core.Node
 }
 
 func (s *section) add(title, text string) {
@@ -90,18 +92,20 @@ func (s *section) add(title, text string) {
 		return
 	}
 	value := func() string { return text }
+	// The actor and the resource both have a type and an ID.
+	name := strings.TrimSpace(s.title + " " + title)
 	if utf8.RuneCountInString(text) <= shortValue {
-		s.rows = append(s.rows, kit.Value(s.cx, title, value))
+		s.rows = append(s.rows, ui.FormRow{Title: title, Value: value, Control: kit.CopyButton(s.cx, name, value)})
 		return
 	}
-	s.rows = append(s.rows, ui.FormRow{Title: title, Detail: clip(text, longValue), Control: kit.CopyButton(s.cx, value)})
+	s.rows = append(s.rows, ui.FormRow{Title: title, Detail: clip(text, longValue), Control: kit.CopyButton(s.cx, name, value)})
 }
 
-func (s *section) node(title string) core.Node {
+func (s *section) node() core.Node {
 	if len(s.rows) == 0 {
 		return core.Group{}
 	}
-	return ui.FormSection{Title: title, Children: s.rows}
+	return ui.FormSection{Title: s.title, Children: s.rows}
 }
 
 func clip(s string, most int) string {
@@ -118,7 +122,7 @@ func body(cx *core.Scope, title, text, testID string) core.Node {
 	}
 	return core.VStack(core.Style{Gap: 6},
 		core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween, Padding: core.Symmetric(0, kit.Gutter)},
-			core.Text{Content: title, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), Role: core.RoleHeader}, kit.CopyButton(cx, func() string { return text })),
+			core.Text{Content: title, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), Role: core.RoleHeader}, kit.CopyButton(cx, title, func() string { return text })),
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(8, kit.Gutter)}, Children: []core.Node{
 			core.Text{Content: clip(text, longBody), Label: title, Selectable: core.SelectableOn, Style: ui.TypeCode, TestID: testID}}})
 }
@@ -155,7 +159,7 @@ func (p *page) compared(cx *core.Scope, e Entry) core.Node {
 
 // changes are old values with the new ones that took their place.
 func changes(cx *core.Scope, title string, list []Change) core.Node {
-	value := func(name, text string, faint bool) core.Node {
+	value := func(path, name, text string, faint bool) core.Node {
 		style := ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 		if faint {
 			style.Color = core.ColorTextMuted
@@ -164,7 +168,7 @@ func changes(cx *core.Scope, title string, list []Change) core.Node {
 		if text == "" {
 			line = append(line, core.Text{Content: "—", Label: locales.Nothing(cx), Style: style})
 		} else {
-			line = append(line, core.Text{Content: clip(text, longValue), Selectable: core.SelectableOn, Style: style}, kit.CopyButton(cx, func() string { return text }))
+			line = append(line, core.Text{Content: clip(text, longValue), Selectable: core.SelectableOn, Style: style}, kit.CopyButton(cx, path+", "+name, func() string { return text }))
 		}
 		return core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, MinHeight: core.Pt(28)}, line...)
 	}
@@ -174,7 +178,7 @@ func changes(cx *core.Scope, title string, list []Change) core.Node {
 			rows = append(rows, ui.FormRow{Title: locales.MoreChanges(cx, len(list)-i), TitleStyle: core.Style{Color: core.ColorTextMuted}})
 			break
 		}
-		both := core.VStack(core.Style{Gap: 0, Width: core.Pct(100)}, value(locales.Old(cx), c.Old, true), value(locales.New(cx), c.New, false))
+		both := core.VStack(core.Style{Gap: 0, Width: core.Pct(100)}, value(c.Path, locales.Old(cx), c.Old, true), value(c.Path, locales.New(cx), c.New, false))
 		rows = append(rows, ui.FormRow{Title: c.Path, Below: both, TestID: "change"})
 	}
 	return ui.FormSection{Title: title, Children: rows}

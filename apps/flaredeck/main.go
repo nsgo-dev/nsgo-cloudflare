@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/apps/flaredeck/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -38,6 +40,9 @@ type state struct {
 	loading *core.Signal[bool]
 	// notice is what the app says once about the keychain, such as that it refused the credentials.
 	notice *core.Signal[string]
+	// holds is what the console would lose by going away, which confirm asks about before the user signs out.
+	holds   *kit.Holds
+	confirm *kit.Confirm
 
 	selected, account *core.Signal[string]
 	appearance        *core.Signal[string]
@@ -60,7 +65,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	selected := core.NewPersisted(app, "console.service", "", core.PersistOptions{})
 	account := core.NewPersisted(app, "console.account", "", core.PersistOptions{})
 	appearance := core.NewPersisted(app, "appearance", "", core.PersistOptions{})
-	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""),
+	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), holds: &kit.Holds{}, confirm: kit.NewConfirm(app),
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
 		appearance: core.NewSignal(app, appearance.GetUntracked()), appearanceStored: appearance}
 	// Losing a preference to a full disk costs the user a click at the next launch, so a failed save stays quiet.
@@ -73,6 +78,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	})
 	app.Effect(func() { app.SetAppearance(appearances[s.appearance.Get()]) })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
+	desktop.OnQuitRequest(app, s.quit)
 	s.restore()
 	nsgo.SetMainView(app, s.root)
 }
@@ -87,7 +93,8 @@ const tokenVariable = "CLOUDFLARE_API_TOKEN"
 func (s *state) restore() {
 	go func() {
 		c := session.Credentials{}
-		if text, ok, err := s.secrets.Get(secretAccount); err == nil && ok {
+		text, ok, unread := s.secrets.Get(secretAccount)
+		if unread == nil && ok {
 			_ = json.Unmarshal([]byte(text), &c)
 		}
 		if !c.Valid() {
@@ -96,6 +103,8 @@ func (s *state) restore() {
 		s.app.Post(func() {
 			if c.Valid() {
 				s.session.Set(session.New(c, s.config))
+			} else if unread != nil && !errors.Is(unread, core.ErrSecretsUnavailable) {
+				s.notice.Set(locales.NotRead(s.app, session.Message(unread)))
 			}
 			s.loading.Set(false)
 		})
@@ -139,6 +148,24 @@ func (s *state) showDemo() {
 	s.session.Set(cftest.Demo().Session())
 }
 
+// leave signs out, once the user agrees to lose what is not saved.
+func (s *state) leave() {
+	if !core.Untracked(s.app, s.holds.Any) {
+		s.signOut()
+		return
+	}
+	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), core.Untracked(s.app, func() string { return s.leaveLabel(s.app) }), func(context.Context) error { return nil }, s.signOut)
+}
+
+// quit asks before the app ends with what is not saved, by its menu or its last window. A system that ends the session does not wait for an answer.
+func (s *state) quit(q *desktop.QuitRequest) {
+	if q.Forced() || !core.Untracked(s.app, s.holds.Any) {
+		return
+	}
+	q.Cancel()
+	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), locales.Quit(s.app), func(context.Context) error { return nil }, s.app.Quit)
+}
+
 func (s *state) signOut() {
 	demo := s.demo.GetUntracked()
 	s.session.Set(nil)
@@ -169,7 +196,9 @@ func (s *state) setAppearance(a string) {
 // root is the main window: the sign-in page or the console.
 func (s *state) root(cx *core.Scope) core.Node {
 	ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})
+	kit.HoldsKey.Provide(cx, s.holds)
 	return core.View{Style: core.Style{FlexGrow: 1, Background: core.ColorBackground, Color: core.ColorText}, Children: []core.Node{
+		s.confirm,
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if s.loading.Get() {
 				return nil
@@ -200,7 +229,7 @@ func (s *state) settings(cx *core.Scope) core.Node {
 	for _, a := range s.appearanceChoices(cx) {
 		items = append(items, ui.MenuItem{Text: a.label, Checked: func() bool { return s.appearance.Get() == a.value }, OnSelect: func() { s.setAppearance(a.value) }})
 	}
-	items = append(items, ui.MenuSeparator{}, ui.MenuItem{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, OnSelect: s.signOut, TestID: "sign-out"})
+	items = append(items, ui.MenuSeparator{}, ui.MenuItem{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, OnSelect: s.leave, TestID: "sign-out"})
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.Settings(cx), TestID: "settings", Placement: core.PlaceTop, Align: core.AlignStart,
 		Trigger: ui.Button{Icon: lucide.Settings, Label: locales.Settings(cx), Variant: ui.ButtonGhost}, Children: items}
 }
@@ -226,7 +255,7 @@ func (s *state) menu() []desktop.MenuItem {
 	}
 	return []desktop.MenuItem{
 		{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
-		{Label: locales.File(s.app), Items: []desktop.MenuItem{{Label: s.leaveLabel(s.app), Disabled: s.session.Get() == nil, OnSelect: s.signOut}, {Separator: true}, {Role: desktop.MenuClose}}},
+		{Label: locales.File(s.app), Items: []desktop.MenuItem{{Label: s.leaveLabel(s.app), Disabled: s.session.Get() == nil, OnSelect: s.leave}, {Separator: true}, {Role: desktop.MenuClose}}},
 		{Label: locales.Edit(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true}, {Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}}},
 		{Label: locales.View(s.app), Items: []desktop.MenuItem{{Label: locales.Appearance(s.app), Items: looks}}},
 		{Label: locales.Window(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen}}},

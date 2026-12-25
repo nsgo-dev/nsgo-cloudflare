@@ -168,6 +168,6 @@ func recordRow(cx *core.Scope, r Record) core.Node {
 	if state != "" {
 		control = append(control, badge("record-state", func() string { return state }, func() ui.BadgeVariant { return variant }))
 	}
-	control = append(control, kit.CopyButton(cx, func() string { return r.Content }))
+	control = append(control, kit.CopyButton(cx, recordTitle(cx, r), func() string { return r.Content }))
 	return ui.FormRow{Title: recordTitle(cx, r), Below: core.VStack(core.Style{Gap: 4}, below...), Control: core.HStack(core.Style{Gap: 8}, control...), TestID: "record"}
 }

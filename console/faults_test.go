@@ -1,0 +1,286 @@
+package console_test
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/cloudflare/cloudflare-go/v7/option"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/console"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+const (
+	wait = 5 * time.Second
+	zone = "id:zone-" + cftest.ZoneID
+)
+
+// startService starts the view of the service with that ID alone on s, whose requests are sent once.
+func startService(t *testing.T, s *faulty.Server, id string) *nsgotest.App {
+	t.Helper()
+	for _, service := range console.Services() {
+		if service.ID == id {
+			return nsgotest.Start(t, func(*core.Scope) core.Node {
+				return service.View(s.Session(option.WithMaxRetries(0)), session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
+			}, nsgotest.Size(1100, 900), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+		}
+	}
+	t.Fatalf("no service %q", id)
+	return nil
+}
+
+// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first.
+func walk(app *nsgotest.App, steps ...string) {
+	for _, step := range steps {
+		step, below := strings.CutPrefix(step, "below ")
+		selector, text, typing := strings.Cut(step, " <- ")
+		app.WaitFor(selector, wait)
+		if typing {
+			app.Type(selector, text)
+			continue
+		}
+		app.WaitUntil(wait, func() bool { return len(app.Query(selector)) == 1 && app.Enabled(selector) })
+		if below {
+			app.ScrollIntoView(selector)
+		}
+		app.Press(selector)
+	}
+}
+
+// TestLostCreation makes a thing whose answer is lost: the form says that something went wrong and keeps what was typed, and once it is given up the list has the thing, or the user would make another.
+func TestLostCreation(t *testing.T) {
+	for _, c := range []struct {
+		service, name string
+		steps         []string
+		submit, field string
+		leave         []string
+		made          string
+	}{
+		{"zones", "website", []string{"id:add", "id:zone-name <- fresh.example"}, "id:zone-form-submit", "id:zone-name", []string{"id:zone-form-cancel"}, "text:fresh.example"},
+		{"zones", "DNS record", []string{zone, "id:page-dns", "id:add", "id:record-name <- api", "id:record-content <- 192.0.2.77"}, "id:record-form-submit", "id:record-content", []string{"id:record-form-cancel"}, "text:192.0.2.77"},
+		{"zones", "email address", []string{zone, "id:page-email", "id:tab-destinations", "id:add", "id:address-email <- ops@example.net"}, "id:address-form-submit", "id:address-email", []string{"id:address-form-cancel"}, "text:ops@example.net"},
+		{"zones", "firewall rule", []string{zone, "id:page-firewall", "id:add", "id:form-name <- Old browsers", "id:expression <- ssl"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Old browsers"},
+		{"zones", "IP access rule", []string{zone, "id:page-firewall", "text:IP access", "id:add", "id:access-value <- 192.0.2.0/24"}, "id:access-form-submit", "id:access-value", []string{"id:access-form-cancel"}, "text:192.0.2.0/24"},
+		{"zones", "redirect", []string{zone, "id:page-rules", "id:add", "id:form-name <- First", "id:expression <- ssl", "id:form-target <- https://example.com/new"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:First"},
+		{"pages", "domain", []string{"id:project-acme-docs", "text:Domains", "id:add-domain", "id:domain-name <- help.example.com"}, "id:domain-form-submit", "id:domain-name", []string{"id:domain-form-cancel"}, "text:help.example.com"},
+		{"pages", "variable", []string{"id:project-acme-docs", "text:Variables", "id:add-variable", "id:variable-name <- GO_VERSION", "id:variable-value <- 1.27"}, "id:variable-form-submit", "id:variable-value", []string{"id:variable-form-cancel"}, "text:GO_VERSION"},
+		{"queues", "queue", []string{"id:create", "id:queue-name <- jobs"}, "id:queue-form-submit", "id:queue-name", []string{"id:queue-form-cancel"}, "text:jobs"},
+		{"r2", "domain", []string{"id:bucket-acme-assets", "id:settings", "id:add-domain", "id:domain-name <- files.example.com"}, "id:domain-form-submit", "id:domain-name", []string{"id:domain-form-cancel"}, "text:files.example.com"},
+		{"aigateway", "gateway", []string{"id:add", "id:gateway-name <- checkout"}, "id:gateway-form-submit", "id:gateway-name", []string{"id:gateway-form-cancel"}, "id:gateway-checkout"},
+		{"tunnels", "tunnel", []string{"id:add", "id:create-name <- warehouse"}, "id:create-form-submit", "id:create-name", []string{"id:create-form-cancel"}, "text:warehouse"},
+		{"tunnels", "hostname", []string{"text:office-gateway", "id:add-hostname", "id:host-name <- shop.example.test", "id:host-address <- localhost:9443"}, "id:host-form-submit", "id:host-name", []string{"id:host-form-cancel"}, "id:hostname-shop.example.test"},
+		{"turnstile", "widget", []string{"id:add", "id:widget-name <- Comments", "id:widget-domains <- example.com,"}, "id:widget-form-submit", "id:widget-name", []string{"id:widget-form-cancel"}, "text:Comments"},
+		{"hyperdrive", "configuration", []string{"id:add", "id:form-name <- acme-new", "id:form-url <- mysql://worker:pw@new.db.example.com:3307/app"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:acme-new"},
+		{"tokens", "token", []string{"id:add", "id:form-name <- Night shift", "id:choose", "label:D1 Read", "id:permissions-done"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Night shift"},
+		{"access", "policy", []string{"id:tab-policies", "id:add", "id:policy-name <- Partners", "id:include-add", "id:include-values <- lee@example.net,"}, "id:form-save", "id:policy-name", []string{"label:Back", "id:confirm-action"}, "text:Partners"},
+		{"kv", "key", []string{"text:feature-flags", "id:add-key", "id:entry-name <- alpha", "label:Value <- 1"}, "id:save", "id:entry-name", []string{"label:Back", "id:confirm-action"}, "id:key >> text:alpha"},
+		{"r2", "lifecycle rule", []string{"id:bucket-acme-assets", "id:settings", "below id:edit-lifecycle", "id:add-rule"}, "id:save-rules", "id:rules-json", []string{"label:Back", "id:confirm-action"}, "text:New rule"},
+	} {
+		t.Run(c.service+" "+c.name, func(t *testing.T) {
+			s := faulty.New(cftest.Demo())
+			app := startService(t, s, c.service)
+			walk(app, c.steps...)
+			typed := app.Find(c.field).Text
+			lost := s.Fail(faulty.Writes, faulty.Lost)
+			walk(app, c.submit)
+			app.WaitUntil(wait, func() bool { return app.Exists("text:/It may have been done all the same/") && app.Enabled(c.submit) })
+			if now := app.Find(c.field).Text; now != typed || lost.Hits() != 1 {
+				t.Errorf("after %d requests the form has %q for %q", lost.Hits(), now, typed)
+			}
+			walk(app, c.leave...)
+			app.WaitForGone(c.submit, wait)
+			app.WaitFor(c.made, wait)
+		})
+	}
+}
+
+// TestLostImport imports a zone file whose answer is lost: the list has its records, or the user would import it again.
+func TestLostImport(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "zone.txt")
+	if err := os.WriteFile(file, []byte("last.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := faulty.New(cftest.Demo())
+	app := startService(t, s, "zones")
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "zone.txt", Path: file}} }
+	walk(app, zone, "id:page-dns")
+	app.WaitFor("text:staging", wait)
+	s.FailNext(faulty.Writes, faulty.Lost)
+	walk(app, "label:More", "id:import")
+	app.WaitFor("text:/It may have been done all the same/", wait)
+	app.WaitFor("text:192.0.2.99", wait)
+}
+
+// TestHostnameAgain saves a hostname again after the answer was lost, which leaves it once.
+func TestHostnameAgain(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	app := startService(t, s, "tunnels")
+	walk(app, "text:office-gateway", "id:add-hostname", "id:host-name <- shop.example.test", "id:host-address <- localhost:9443")
+	s.FailNext(faulty.At(http.MethodPut, "/configurations"), faulty.Lost)
+	walk(app, "id:host-form-submit")
+	app.WaitFor("id:host-form-error", wait)
+	walk(app, "id:host-form-submit")
+	app.WaitForGone("id:host-form", wait)
+	c := tunnels.NewClient(s.Session())
+	list, err := c.List(t.Context(), cftest.AccountID)
+	i := slices.IndexFunc(list, func(t tunnels.Tunnel) bool { return t.Name == "office-gateway" })
+	if err != nil || i < 0 {
+		t.Fatalf("no tunnel: %v, %v", list, err)
+	}
+	config, err := c.Config(t.Context(), cftest.AccountID, list[i].ID)
+	n := 0
+	for _, h := range config.Hosts {
+		if h.Hostname == "shop.example.test" {
+			n++
+		}
+	}
+	if err != nil || n != 1 {
+		t.Errorf("the hostname is there %d times, %v", n, err)
+	}
+}
+
+// places are what the services show, first pages and inner ones: before leads to the page that opens it, open is what to press there, none for a service's first, and has is something on it.
+var places = []struct {
+	service, name string
+	before        []string
+	open, has     string
+}{
+	{"zones", "list", nil, "", "id:zone-" + cftest.ZoneID},
+	{"zones", "website", nil, "id:zone-" + cftest.ZoneID, "id:pause"},
+	{"zones", "dns", []string{zone}, "id:page-dns", "id:type-filter"},
+	{"zones", "email", []string{zone}, "id:page-email", "id:tab-rules"},
+	{"zones", "email addresses", []string{zone, "id:page-email"}, "id:tab-destinations", "text:maya@acme.example"},
+	{"zones", "email settings", []string{zone, "id:page-email"}, "id:tab-settings", "id:routing"},
+	{"zones", "caching", []string{zone}, "id:page-caching", "id:purge-custom"},
+	{"zones", "ssl", []string{zone}, "id:page-ssl", "id:tls_1_3"},
+	{"zones", "speed", []string{zone}, "id:page-speed", "id:brotli"},
+	{"zones", "rules", []string{zone}, "id:page-rules", "id:tab-managed"},
+	{"zones", "managed transforms", []string{zone, "id:page-rules"}, "id:tab-managed", "id:switch-add_security_headers"},
+	{"zones", "page rules", []string{zone, "id:page-rules"}, "id:tab-pagerules", "text:http://example.com/blog/*"},
+	{"zones", "firewall", []string{zone}, "id:page-firewall", "text:Uptime checks"},
+	{"zones", "rate limits", []string{zone, "id:page-firewall"}, "text:Rate limits", "text:Sign-in attempts"},
+	{"zones", "IP access", []string{zone, "id:page-firewall"}, "text:IP access", "text:203.0.113.0/24"},
+	{"zones", "events", []string{zone, "id:page-firewall"}, "text:Events", "id:event"},
+	{"workers", "list", nil, "", "id:script-acme-api"},
+	{"workers", "overview", nil, "id:script-acme-api", "id:tab-overview"},
+	{"workers", "deployments", []string{"id:script-acme-api"}, "id:tab-deployments", "id:show-versions"},
+	{"workers", "versions", []string{"id:script-acme-api", "id:tab-deployments"}, "id:show-versions", "text:v29"},
+	{"workers", "version", []string{"id:script-acme-api", "id:tab-deployments", "id:show-versions"}, "text:v30", "id:version-info"},
+	{"workers", "triggers", []string{"id:script-acme-api"}, "id:tab-triggers", "id:add-cron"},
+	{"workers", "secrets", []string{"id:script-acme-api"}, "id:tab-secrets", "id:add-secret"},
+	{"workers", "code", []string{"id:script-acme-api"}, "id:tab-code", "id:module"},
+	{"durableobjects", "list", nil, "", "id:namespace-" + cftest.DurableObjectsID},
+	{"durableobjects", "namespace", nil, "id:namespace-" + cftest.DurableObjectsID, "id:namespace-page"},
+	{"durableobjects", "objects", []string{"id:namespace-" + cftest.DurableObjectsID}, "id:tab-objects", "id:with-data"},
+	{"durableobjects", "object", []string{"id:namespace-" + cftest.DurableObjectsID, "id:open-object", "id:object-name <- lobby"}, "id:object-form-submit", "id:object-page"},
+	{"workflows", "list", nil, "", "id:workflow-order-fulfilment"},
+	{"workflows", "workflow", nil, "id:workflow-order-fulfilment", "id:tab-instances"},
+	{"workflows", "instance", []string{"id:workflow-order-fulfilment"}, "id:instance-order-A-20398", "id:tab-steps"},
+	{"pages", "list", nil, "", "id:project-acme-docs"},
+	{"pages", "project", nil, "id:project-acme-docs", "id:deploy"},
+	{"pages", "deployment", []string{"id:project-acme-docs"}, "id:deployment >> role:button >> nth=0", "id:deployment-page"},
+	{"pages", "domains", []string{"id:project-acme-docs"}, "text:Domains", "id:add-domain"},
+	{"pages", "variables", []string{"id:project-acme-docs"}, "text:Variables", "id:add-variable"},
+	{"pages", "settings", []string{"id:project-acme-docs"}, "text:Settings", "id:command"},
+	{"queues", "list", nil, "", "text:newsletter"},
+	{"queues", "queue", nil, "text:orders-failed", "id:browse"},
+	{"queues", "messages", []string{"text:orders-failed"}, "id:browse", "id:message"},
+	{"r2", "list", nil, "", "id:bucket-acme-assets"},
+	{"r2", "bucket", nil, "id:bucket-acme-assets", "id:object-images/"},
+	{"r2", "folder", []string{"id:bucket-acme-assets"}, "id:object-images/", "id:object-images/products/"},
+	{"r2", "object", []string{"id:bucket-acme-assets"}, "id:object-robots.txt", "id:object-download"},
+	{"r2", "settings", []string{"id:bucket-acme-assets"}, "id:settings", "id:edit-lifecycle"},
+	{"d1", "list", nil, "", "text:acme-prod"},
+	{"d1", "database", nil, "text:acme-prod", "id:table-users"},
+	{"d1", "table", []string{"text:acme-prod"}, "id:table-users", "id:grid"},
+	{"d1", "settings", []string{"text:acme-prod"}, "id:tab-settings", "id:export"},
+	{"kv", "list", nil, "", "text:feature-flags"},
+	{"kv", "namespace", nil, "text:feature-flags", "id:key >> text:banner"},
+	{"kv", "entry", []string{"text:feature-flags"}, "id:key >> text:banner", "id:save"},
+	{"hyperdrive", "list", nil, "", "text:acme-billing"},
+	{"hyperdrive", "config", nil, "text:acme-billing", "id:edit"},
+	{"hyperdrive", "form", []string{"text:acme-billing"}, "id:edit", "id:form-save"},
+	{"vectorize", "list", nil, "", "id:index >> text:product-images"},
+	{"vectorize", "index", nil, "id:index >> text:product-images", "id:tab-vectors"},
+	{"vectorize", "vectors", []string{"id:index >> text:product-images"}, "id:tab-vectors", "id:vector"},
+	{"vectorize", "vector", []string{"id:index >> text:product-images", "id:tab-vectors"}, "id:vector >> role:button >> nth=0", "id:find-similar"},
+	{"workersai", "list", nil, "", "id:model"},
+	{"workersai", "model", []string{"id:search <- gpt-oss-120b"}, "id:model >> text:gpt-oss-120b >> nth=0", "id:composer-input"},
+	{"aigateway", "list", nil, "", "id:gateway-production"},
+	{"aigateway", "gateway", nil, "id:gateway-production", "id:log"},
+	{"aigateway", "log", []string{"id:gateway-production"}, "id:log >> text:gpt-5-mini >> nth=0", "id:save-response"},
+	{"access", "list", nil, "", "text:Grafana"},
+	{"access", "application", nil, "text:Grafana", "id:edit"},
+	{"access", "edit", []string{"text:Grafana"}, "id:edit", "id:app-name"},
+	{"access", "policies", nil, "id:tab-policies", "text:Contractors, approved"},
+	{"access", "policy", []string{"id:tab-policies"}, "text:Contractors, approved", "id:policy-name"},
+	{"access", "groups", nil, "id:tab-groups", "text:Contractors"},
+	{"access", "tokens", nil, "id:tab-tokens", "text:notebook"},
+	{"access", "logins", nil, "id:tab-logins", "id:login"},
+	{"tunnels", "list", nil, "", "text:office-gateway"},
+	{"tunnels", "tunnel", nil, "text:office-gateway", "id:add-hostname"},
+	{"turnstile", "list", nil, "", "text:Checkout"},
+	{"turnstile", "widget", nil, "text:Checkout", "id:reveal"},
+	{"tokens", "list", nil, "", "text:DNS automation"},
+	{"tokens", "token", nil, "text:DNS automation", "id:edit"},
+	{"tokens", "edit", []string{"text:DNS automation"}, "id:edit", "id:form-save"},
+	{"tokens", "new", nil, "id:add", "id:choose"},
+	{"tokens", "account", nil, "text:Account tokens", "id:add"},
+	{"audit", "list", nil, "", "id:entry"},
+}
+
+// TestUnreadPages opens each page while Cloudflare fails, which it says, in its own words and with a way to try again that brings the page; and with nulls for what Cloudflare may leave out, which no page may break on or wait for.
+func TestUnreadPages(t *testing.T) {
+	const why = "Internal failure"
+	for _, p := range places {
+		for _, f := range []struct {
+			name  string
+			fault faulty.Fault
+		}{{"failing", faulty.Refused(http.StatusInternalServerError, 10001, why)}, {"null fields", faulty.NullFields}, {"null lists", faulty.NullLists(true)}} {
+			t.Run(p.service+" "+p.name+" "+f.name, func(t *testing.T) {
+				t.Parallel()
+				s := faulty.New(cftest.Demo())
+				var rule *faulty.Rule
+				if p.open == "" {
+					rule = s.Fail(faulty.Every, f.fault)
+				}
+				app := startService(t, s, p.service)
+				walk(app, p.before...)
+				if rule == nil {
+					app.WaitFor(p.open, wait)
+					app.WaitForGone("id:loading", wait)
+					// A button that waits for what the page still loads would lead nowhere once that fails.
+					app.WaitUntil(wait, func() bool { return app.Enabled(p.open) })
+					rule = s.Fail(faulty.Every, f.fault)
+					walk(app, p.open)
+				}
+				app.WaitForGone("id:loading", wait)
+				if f.name != "failing" {
+					return
+				}
+				// A page that needs nothing more than the one before it is there all the same.
+				app.WaitUntil(wait, func() bool { return app.Exists("text:/"+why+"/") || app.Exists(p.has) })
+				rule.Stop()
+				app.WaitUntil(wait, func() bool {
+					for _, again := range []string{"id:retry", "id:try-again"} {
+						if app.Exists(again) {
+							app.Press(again + " >> nth=0")
+							return false
+						}
+					}
+					return app.Exists(p.has)
+				})
+			})
+		}
+	}
+}
