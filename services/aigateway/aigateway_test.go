@@ -64,6 +64,9 @@ func TestClient(t *testing.T) {
 	if _, err := c.Gateway(ctx, "new"); err == nil {
 		t.Fatal("a deleted gateway is still there")
 	}
+	if err := c.Delete(ctx, "new"); err != nil {
+		t.Fatalf("Delete of a gateway that is gone = %v", err)
+	}
 }
 
 // TestUpdateKeeps sends back the settings Settings does not have, which the API would put back to their defaults.

@@ -197,7 +197,7 @@ func (c *Client) change(ctx context.Context, id string, to func(now Settings) Se
 
 // Delete deletes the gateway called id. Requests to its URLs fail from then on.
 func (c *Client) Delete(ctx context.Context, id string) error {
-	return c.session.JSON(ctx, http.MethodDelete, c.path(id), nil, nil, nil)
+	return session.Gone(c.session.JSON(ctx, http.MethodDelete, c.path(id), nil, nil, nil))
 }
 
 // Log is a request that went through a gateway.

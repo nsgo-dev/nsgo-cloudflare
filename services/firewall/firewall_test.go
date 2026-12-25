@@ -108,6 +108,10 @@ func TestMoveAndDelete(t *testing.T) {
 	if left, err := c.DeleteRule(t.Context(), cftest.ZoneID, set.ID, set.Rules[2].ID); err != nil || len(left.Rules) != 3 {
 		t.Fatalf("DeleteRule = %v, %v", names(left), err)
 	}
+	// A request sent again after its answer was lost finds the rule gone.
+	if left, err := c.DeleteRule(t.Context(), cftest.ZoneID, set.ID, set.Rules[2].ID); err != nil || len(left.Rules) != 3 {
+		t.Fatalf("DeleteRule of a rule that is gone = %v, %v", names(left), err)
+	}
 }
 
 func TestTargetOf(t *testing.T) {
