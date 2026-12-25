@@ -1,0 +1,460 @@
+// Package hyperdrive shows and changes an account's Hyperdrive configurations, which pool and cache the queries Workers send to a PostgreSQL or MySQL database: Client for a program's own use, View for an app's screen.
+package hyperdrive
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	cfhyperdrive "github.com/cloudflare/cloudflare-go/v7/hyperdrive"
+	cfmtls "github.com/cloudflare/cloudflare-go/v7/mtls_certificates"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Kind is the protocol a database speaks.
+type Kind string
+
+const (
+	Postgres Kind = "postgres"
+	MySQL    Kind = "mysql"
+)
+
+// Name is what the database calls itself.
+func (k Kind) Name() string {
+	switch k {
+	case Postgres:
+		return "PostgreSQL"
+	case MySQL:
+		return "MySQL"
+	}
+	return string(k)
+}
+
+// Port is the one databases of this kind listen on.
+func (k Kind) Port() int {
+	if k == MySQL {
+		return 3306
+	}
+	return 5432
+}
+
+// Origin is where the database is: at Host and Port on the public internet; at Host, the hostname of a Cloudflare Tunnel, behind Access when AccessClientID is set; or behind a Workers VPC service when Service is. Cloudflare takes it whole or not at all.
+type Origin struct {
+	Host string
+	// Port is 0 where a tunnel or a service knows it.
+	Port int
+	// AccessClientID is the ID of the Access service token Hyperdrive shows.
+	AccessClientID string
+	// Service is the ID of a Workers VPC service.
+	Service string
+}
+
+// Address is the origin on one line.
+func (o Origin) Address() string {
+	switch {
+	case o.Service != "":
+		return o.Service
+	case o.Port == 0:
+		return o.Host
+	}
+	return net.JoinHostPort(o.Host, strconv.Itoa(o.Port))
+}
+
+const (
+	// MaxAge is the longest Cloudflare keeps an answer.
+	MaxAge = time.Hour
+	// DefaultMaxAge and DefaultStale are Cloudflare's own times, which its answers leave out.
+	DefaultMaxAge = 60 * time.Second
+	DefaultStale  = 15 * time.Second
+	// MinConnections is the smallest ConnectionLimit. The largest depends on the account's plan and its agreement with Cloudflare.
+	MinConnections = 5
+	// MaxPort is the last port there is.
+	MaxPort = 65535
+)
+
+// Caching is how long the answers to read queries are kept, in whole seconds.
+type Caching struct {
+	Off bool
+	// MaxAge is how long an answer is served, and Stale how much longer while a new one is on its way.
+	MaxAge, Stale time.Duration
+}
+
+// TLSMode is how much of the database's certificate Hyperdrive checks. MySQL's own names for the modes are used in requests only.
+type TLSMode string
+
+const (
+	// TLSRequire checks the certificate against the public authorities, VerifyCA against TLS.CA, and VerifyFull its hostname as well.
+	TLSRequire TLSMode = "require"
+	VerifyCA   TLSMode = "verify-ca"
+	VerifyFull TLSMode = "verify-full"
+)
+
+// NeedsCA reports whether the mode needs a certificate authority, which the others must not have.
+func (m TLSMode) NeedsCA() bool { return m == VerifyCA || m == VerifyFull }
+
+// mysqlModes are MySQL's names of the modes.
+var mysqlModes = map[TLSMode]string{TLSRequire: "REQUIRED", VerifyCA: "VERIFY_CA", VerifyFull: "VERIFY_IDENTITY"}
+
+// wire is the mode as Cloudflare names it for databases of kind k.
+func (m TLSMode) wire(k Kind) string {
+	if name := mysqlModes[m]; k == MySQL && name != "" {
+		return name
+	}
+	return string(m)
+}
+
+func tlsModeOf(wire string) TLSMode {
+	for m, name := range mysqlModes {
+		if strings.EqualFold(name, wire) {
+			return m
+		}
+	}
+	return cmp.Or(TLSMode(wire), TLSRequire)
+}
+
+// TLS is how the connection to the database is secured. The certificates are IDs of ones uploaded to the account and enabled for Hyperdrive.
+type TLS struct {
+	Mode TLSMode
+	// CA signed the database's certificate, and Client is what Hyperdrive shows the database; both may be empty.
+	CA, Client string
+}
+
+// PlanetScale is the database of a configuration whose credentials Cloudflare made and keeps.
+type PlanetScale struct{ Organization, Database, Branch string }
+
+// Config is a Hyperdrive configuration. It never holds the password or another secret, so it can be logged.
+type Config struct {
+	ID       string
+	Name     string
+	Kind     Kind
+	Origin   Origin
+	Database string
+	User     string
+	Caching  Caching
+	TLS      TLS
+	// ConnectionLimit is about how many connections Hyperdrive opens to the database, 0 for the plan's own number.
+	ConnectionLimit int
+	// PlanetScale is set for a configuration made in Cloudflare's dashboard from an integration, whose Kind, Origin, Database and User are not changed here.
+	PlanetScale       PlanetScale
+	Created, Modified time.Time
+	// Restarted is when someone last restarted the pool, zero when nobody has.
+	Restarted time.Time
+}
+
+// Managed reports whether Cloudflare keeps the credentials itself.
+func (c Config) Managed() bool { return c.PlanetScale != PlanetScale{} }
+
+// WranglerJSON and WranglerTOML bind the configuration to a Worker as env.HYPERDRIVE, in the two forms of Wrangler's file.
+func (c Config) WranglerJSON() string {
+	return `{
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "` + c.ID + `"
+    }
+  ]
+}`
+}
+
+func (c Config) WranglerTOML() string {
+	return "[[hyperdrive]]\nbinding = \"HYPERDRIVE\"\nid = \"" + c.ID + `"`
+}
+
+// Secrets are what Cloudflare takes and never gives back. Empty ones stay as they are.
+type Secrets struct {
+	Password string
+	// AccessClientSecret belongs to Origin.AccessClientID.
+	AccessClientSecret string
+}
+
+// ErrURL is a connection string ParseURL cannot read. It says nothing of the string, which has a password.
+var ErrURL = errors.New("hyperdrive: not a connection string like postgres://user:password@host:5432/database")
+
+// ParseURL reads a connection string: the kind, origin, database and user of a Config, and the password. Its parameters are left out, since Hyperdrive always uses TLS.
+func ParseURL(text string) (Config, Secrets, error) {
+	u, err := url.Parse(strings.Trim(strings.TrimSpace(text), `"'`))
+	if err != nil {
+		return Config{}, Secrets{}, ErrURL
+	}
+	c := Config{Database: strings.TrimPrefix(u.Path, "/"), User: u.User.Username()}
+	switch u.Scheme {
+	case "postgres", "postgresql":
+		c.Kind = Postgres
+	case "mysql":
+		c.Kind = MySQL
+	default:
+		return Config{}, Secrets{}, ErrURL
+	}
+	c.Origin = Origin{Host: u.Hostname(), Port: c.Kind.Port()}
+	if u.Port() != "" {
+		c.Origin.Port, _ = strconv.Atoi(u.Port())
+	}
+	if c.Origin.Host == "" || c.Database == "" || c.User == "" || c.Origin.Port < 1 || c.Origin.Port > MaxPort {
+		return Config{}, Secrets{}, ErrURL
+	}
+	password, _ := u.User.Password()
+	return c, Secrets{Password: password}, nil
+}
+
+// Certificate is one uploaded to the account, for TLS.
+type Certificate struct {
+	ID, Name string
+	// CA is whether it is an authority's, and otherwise a client's.
+	CA      bool
+	Expires time.Time
+}
+
+// Client reads and changes the configurations of accounts.
+type Client struct {
+	configs      *cfhyperdrive.ConfigService
+	certificates *cfmtls.MTLSCertificateService
+}
+
+// NewClient returns a client sending its requests as s.
+func NewClient(s *session.Session) *Client {
+	return &Client{configs: cfhyperdrive.NewConfigService(s.Options()...), certificates: cfmtls.NewMTLSCertificateService(s.Options()...)}
+}
+
+// configOf reads an answer's JSON: the SDK has a type for each request that answers with a configuration, all of them alike.
+func configOf(raw string) (Config, error) {
+	var r struct {
+		ID, Name string
+		Origin   struct {
+			Scheme, Host, Database, User string
+			Port                         int
+			Service                      string `json:"service_id"`
+			AccessClientID               string `json:"access_client_id"`
+		}
+		Caching struct {
+			Disabled bool
+			MaxAge   *int64 `json:"max_age"`
+			Stale    *int64 `json:"stale_while_revalidate"`
+		}
+		TLS struct {
+			Mode   string `json:"sslmode"`
+			CA     string `json:"ca_certificate_id"`
+			Client string `json:"mtls_certificate_id"`
+		} `json:"mtls"`
+		Integration struct {
+			Organization string `json:"organization_name"`
+			Database     string `json:"database_name"`
+			Branch       string `json:"database_branch_name"`
+		}
+		Limit     int       `json:"origin_connection_limit"`
+		Created   time.Time `json:"created_on"`
+		Modified  time.Time `json:"modified_on"`
+		Restarted time.Time `json:"restarted_on"`
+	}
+	if err := json.Unmarshal([]byte(raw), &r); err != nil {
+		return Config{}, err
+	}
+	c := Config{ID: r.ID, Name: r.Name, Kind: Kind(r.Origin.Scheme), Origin: Origin{Host: r.Origin.Host, Port: r.Origin.Port, AccessClientID: r.Origin.AccessClientID, Service: r.Origin.Service}, Database: r.Origin.Database, User: r.Origin.User,
+		Caching: Caching{Off: r.Caching.Disabled, MaxAge: DefaultMaxAge, Stale: DefaultStale}, TLS: TLS{Mode: tlsModeOf(r.TLS.Mode), CA: r.TLS.CA, Client: r.TLS.Client}, ConnectionLimit: r.Limit, PlanetScale: PlanetScale(r.Integration),
+		Created: r.Created, Modified: r.Modified, Restarted: r.Restarted}
+	if c.Kind == "postgresql" {
+		c.Kind = Postgres
+	}
+	if c.Origin.Port == 0 && c.Origin.AccessClientID == "" && c.Origin.Service == "" {
+		c.Origin.Port = c.Kind.Port()
+	}
+	if r.Caching.MaxAge != nil {
+		c.Caching.MaxAge = time.Duration(*r.Caching.MaxAge) * time.Second
+	}
+	if r.Caching.Stale != nil {
+		c.Caching.Stale = time.Duration(*r.Caching.Stale) * time.Second
+	}
+	return c, nil
+}
+
+// List returns every configuration of the account, by name.
+func (c *Client) List(ctx context.Context, accountID string) ([]Config, error) {
+	found, err := session.All(ctx, c.configs.ListAutoPaging(ctx, cfhyperdrive.ConfigListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](100)}))
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Config, len(found))
+	for i := range found {
+		if list[i], err = configOf(found[i].JSON.RawJSON()); err != nil {
+			return nil, err
+		}
+	}
+	slices.SortStableFunc(list, func(a, b Config) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return list, nil
+}
+
+// Get returns the configuration id.
+func (c *Client) Get(ctx context.Context, accountID, id string) (Config, error) {
+	r, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: cloudflare.F(accountID)})
+	if err != nil {
+		return Config{}, err
+	}
+	return configOf(r.JSON.RawJSON())
+}
+
+// Create adds the configuration, whose ID and times are ignored, with the secrets its origin needs. A MaxAge of 0 leaves the caching, and a ConnectionLimit of 0 the connections, to Cloudflare. Cloudflare connects to the database first, and refuses the configuration when it cannot.
+func (c *Client) Create(ctx context.Context, accountID string, config Config, secrets Secrets) (Config, error) {
+	type (
+		body   = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOrigin
+		origin = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginOrigin
+		scheme = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginOriginScheme
+		cached = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginCaching
+		off    = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginCachingDisabled
+		mtls   = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginMTLS
+	)
+	o := origin{Scheme: cloudflare.F(scheme(config.Kind)), Database: cloudflare.F(config.Database), User: cloudflare.F(config.User), Password: cloudflare.F(secrets.Password)}
+	switch at := config.Origin; {
+	case at.Service != "":
+		o.ServiceID = cloudflare.F(at.Service)
+	case at.AccessClientID != "":
+		o.Host, o.AccessClientID, o.AccessClientSecret = cloudflare.F(at.Host), cloudflare.F(at.AccessClientID), cloudflare.F(secrets.AccessClientSecret)
+	default:
+		o.Host, o.Port = cloudflare.F(at.Host), cloudflare.F(int64(cmp.Or(at.Port, config.Kind.Port())))
+	}
+	b := body{Name: cloudflare.F(config.Name), Origin: cloudflare.F[cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginOriginUnion](o)}
+	if config.Caching.Off || config.Caching.MaxAge > 0 {
+		k := cached{Disabled: cloudflare.F(off(config.Caching.Off))}
+		if !config.Caching.Off {
+			k.MaxAge, k.StaleWhileRevalidate = cloudflare.F(seconds(config.Caching.MaxAge)), cloudflare.F(seconds(config.Caching.Stale))
+		}
+		b.Caching = cloudflare.F[cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginCachingUnion](k)
+	}
+	if t := config.TLS; t != (TLS{}) && t != (TLS{Mode: TLSRequire}) {
+		m := mtls{Sslmode: cloudflare.F(cmp.Or(t.Mode, TLSRequire).wire(config.Kind))}
+		if t.CA != "" {
+			m.CACertificateID = cloudflare.F(t.CA)
+		}
+		if t.Client != "" {
+			m.MTLSCertificateID = cloudflare.F(t.Client)
+		}
+		b.MTLS = cloudflare.F(m)
+	}
+	if config.ConnectionLimit > 0 {
+		b.OriginConnectionLimit = cloudflare.F(int64(config.ConnectionLimit))
+	}
+	made, err := c.configs.New(ctx, cfhyperdrive.ConfigNewParams{AccountID: cloudflare.F(accountID), Body: b}, session.Once())
+	if err != nil {
+		return Config{}, err
+	}
+	return configOf(made.JSON.RawJSON())
+}
+
+func seconds(d time.Duration) int64 { return int64(d / time.Second) }
+
+// ErrAccessSecret refuses a changed Origin behind Access without its secret: Cloudflare takes the two together, and does not say what the secret was.
+var ErrAccessSecret = errors.New("hyperdrive: an origin behind Access is changed together with its client secret")
+
+// Update reads the configuration again, has change edit it and sends what changed, so what was changed elsewhere in the meantime stays. Empty secrets stay as they are. An error of change saves nothing. Cloudflare connects to the database first when its origin or credentials change.
+func (c *Client) Update(ctx context.Context, accountID, id string, secrets Secrets, change func(*Config) error) (Config, error) {
+	old, err := c.Get(ctx, accountID, id)
+	if err != nil {
+		return Config{}, err
+	}
+	now := old
+	if err := change(&now); err != nil {
+		return Config{}, err
+	}
+	body := cfhyperdrive.ConfigEditParams{AccountID: cloudflare.F(accountID)}
+	some := false
+	if now.Name != old.Name {
+		body.Name, some = cloudflare.F(now.Name), true
+	}
+	var o cfhyperdrive.ConfigEditParamsOrigin
+	connects := false
+	if now.Kind != old.Kind {
+		o.Scheme, connects = cloudflare.F(cfhyperdrive.ConfigEditParamsOriginScheme(now.Kind)), true
+	}
+	if now.Database != old.Database {
+		o.Database, connects = cloudflare.F(now.Database), true
+	}
+	if now.User != old.User {
+		o.User, connects = cloudflare.F(now.User), true
+	}
+	if secrets.Password != "" {
+		o.Password, connects = cloudflare.F(secrets.Password), true
+	}
+	at := now.Origin
+	if at != old.Origin || at.AccessClientID != "" && secrets.AccessClientSecret != "" {
+		connects = true
+		switch {
+		case at.Service != "":
+			o.ServiceID = cloudflare.F(at.Service)
+		case at.AccessClientID != "":
+			if secrets.AccessClientSecret == "" {
+				return Config{}, ErrAccessSecret
+			}
+			o.Host, o.AccessClientID, o.AccessClientSecret = cloudflare.F(at.Host), cloudflare.F(at.AccessClientID), cloudflare.F(secrets.AccessClientSecret)
+		default:
+			o.Host, o.Port = cloudflare.F(at.Host), cloudflare.F(int64(cmp.Or(at.Port, now.Kind.Port())))
+		}
+	}
+	if connects {
+		body.Origin, some = cloudflare.F[cfhyperdrive.ConfigEditParamsOriginUnion](o), true
+	}
+	if k := now.Caching; k != old.Caching && !(k.Off && old.Caching.Off) {
+		params := cfhyperdrive.ConfigEditParamsCaching{Disabled: cloudflare.F(k.Off)}
+		if !k.Off {
+			params.MaxAge, params.StaleWhileRevalidate = cloudflare.F(seconds(k.MaxAge)), cloudflare.F(seconds(k.Stale))
+		}
+		body.Caching, some = cloudflare.F[cfhyperdrive.ConfigEditParamsCachingUnion](params), true
+	}
+	// The two kinds of database have names of their own for one mode, and Cloudflare may keep the other's even of the mode it uses by itself. A service has TLS of its own.
+	if t := now.TLS; t != old.TLS || now.Kind != old.Kind && now.Origin.Service == "" {
+		m := cfhyperdrive.ConfigEditParamsMTLS{Sslmode: cloudflare.F(t.Mode.wire(now.Kind))}
+		if t.CA != "" {
+			m.CACertificateID = cloudflare.F(t.CA)
+		}
+		if t.Client != "" {
+			m.MTLSCertificateID = cloudflare.F(t.Client)
+		}
+		body.MTLS, some = cloudflare.F(m), true
+	}
+	if now.ConnectionLimit != old.ConnectionLimit {
+		body.OriginConnectionLimit, some = cloudflare.F(int64(now.ConnectionLimit)), true
+	}
+	if !some {
+		return old, nil
+	}
+	r, err := c.configs.Edit(ctx, id, body)
+	if err != nil {
+		return Config{}, err
+	}
+	return configOf(r.JSON.RawJSON())
+}
+
+// Restart closes the pool's connections to the database and opens new ones. Queries under way may fail.
+func (c *Client) Restart(ctx context.Context, accountID, id string) (Config, error) {
+	r, err := c.configs.Restart(ctx, id, cfhyperdrive.ConfigRestartParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	if err != nil {
+		return Config{}, err
+	}
+	return configOf(r.JSON.RawJSON())
+}
+
+// Delete removes the configuration. The database stays, and Workers bound to the configuration no longer reach it.
+func (c *Client) Delete(ctx context.Context, accountID, id string) error {
+	_, err := c.configs.Delete(ctx, id, cfhyperdrive.ConfigDeleteParams{AccountID: cloudflare.F(accountID)})
+	return session.Gone(err)
+}
+
+// Certificates returns the certificates uploaded to the account, by name. It needs the permission to read them, which is not Hyperdrive's.
+func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certificate, error) {
+	found, err := session.All(ctx, c.certificates.ListAutoPaging(ctx, cfmtls.MTLSCertificateListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](100), Type: cloudflare.F([]cfmtls.MTLSCertificateListParamsType{cfmtls.MTLSCertificateListParamsTypeCustom})}))
+	if err != nil {
+		return nil, err
+	}
+	list := make([]Certificate, len(found))
+	for i, one := range found {
+		list[i] = Certificate{ID: one.ID, Name: one.Name, CA: one.CA, Expires: one.ExpiresOn}
+	}
+	slices.SortStableFunc(list, func(a, b Certificate) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return list, nil
+}
