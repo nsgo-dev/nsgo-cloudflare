@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -51,6 +52,8 @@ func (f *fence) RoundTrip(r *http.Request) (*http.Response, error) {
 	f.mu.Lock()
 	ours := slices.ContainsFunc(segments[at+2:], func(s string) bool { return strings.HasPrefix(s, prefix) || f.made[s] })
 	f.mu.Unlock()
+	// Files for a Worker name nothing, and serve nobody until an upload to a script, which does name one, takes them.
+	ours = ours || r.Method == http.MethodPost && slices.Equal(segments[at+2:], []string{"workers", "assets", "upload"})
 	if !ours {
 		if r.Method != http.MethodPost || r.Body == nil {
 			return nil, errWrite
@@ -429,6 +432,23 @@ func writeWorkers(b *bench, ctx context.Context) {
 	deployments, _, err := c.Deployments(ctx, b.account, b.name, 1)
 	b.do("deployments", err)
 	b.is("deploy", len(deployments) > 0 && deployments[0].Message == "back")
+
+	// A new version of code and files, whose secret and settings stay.
+	b.do("add secret", c.AddSecret(ctx, b.account, b.name, "KEY", "made-up"))
+	site := workers.Upload{Name: b.name, File: "worker.js", Source: []byte("import { ok } from './lib/ok.js'; export default { fetch: () => new Response(ok) }"),
+		Modules: []workers.Module{{Name: "lib/ok.js", Content: []byte("export const ok = 'ok'")}},
+		Assets:  &workers.Assets{Files: fstest.MapFS{"index.html": {Data: []byte("<h1>" + b.name + "</h1>")}, "main.css": {Data: []byte("h1 { color: green }")}, "_headers": {Data: []byte("/*\n  X-Test: yes")}}, Binding: "ASSETS"}}
+	b.do("publish", c.Publish(ctx, b.account, site))
+	b.do("publish again", c.Publish(ctx, b.account, site))
+	settings, err = c.Settings(ctx, b.account, b.name)
+	b.do("settings after publish", err)
+	bound := func(name, kind string) bool {
+		return slices.ContainsFunc(settings.Bindings, func(o workers.Binding) bool { return o.Name == name && o.Type == kind })
+	}
+	b.is("settings after publish", settings.CompatibilityDate == "2026-01-01" && len(settings.Bindings) == 2 && bound("KEY", "secret_text") && bound("ASSETS", "assets"))
+	modules, err = c.Source(ctx, b.account, b.name)
+	b.do("source after publish", err)
+	b.is("source after publish", len(modules) == 2 && modules[0].Name == "worker.js")
 }
 
 func writeTunnels(b *bench, ctx context.Context) {

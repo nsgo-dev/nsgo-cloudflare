@@ -102,7 +102,9 @@ type Server struct {
 	override map[string]override
 	requests []string
 	datasets []dataset
-	next     int
+	// grants are the tokens given out for uploads, each good for the path it is kept with alone.
+	grants map[string]string
+	next   int
 }
 
 // override is what answers a pattern now, with its wildcards as its own pattern calls them.
@@ -115,7 +117,9 @@ type override struct {
 var wildcards = regexp.MustCompile(`\{(\w+)(\.{3})?\}`)
 
 // New returns a server that knows no path. Handle adds them; Demo returns one with every service's data.
-func New() *Server { return &Server{mux: http.NewServeMux(), override: map[string]override{}} }
+func New() *Server {
+	return &Server{mux: http.NewServeMux(), override: map[string]override{}, grants: map[string]string{}}
+}
 
 // base is where the fake's sessions send requests; nothing listens there.
 const base = "https://cloudflare.invalid/client/v4"
@@ -219,7 +223,8 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	// A signed URL is its own credential, as R2's downloads are.
 	signed := strings.HasPrefix(r.URL.Path, "/client/v4/signed/")
-	if _, pattern := s.mux.Handler(in); !signed && r.Header.Get("Authorization") != "Bearer "+Token && r.Header.Get("X-Auth-Key") != Token {
+	granted := s.grants[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] == strings.TrimPrefix(r.URL.Path, "/client/v4")
+	if _, pattern := s.mux.Handler(in); !signed && !granted && r.Header.Get("Authorization") != "Bearer "+Token && r.Header.Get("X-Auth-Key") != Token {
 		refuse(Refuse(http.StatusUnauthorized, 10000, "Authentication error"))
 	} else if p := r.URL.EscapedPath(); path.Clean(p) != strings.TrimSuffix(p, "/") {
 		// The mux would answer with where the tidied path is, which hides an ID left out or a name not escaped. Slashes within a name are escaped by then.

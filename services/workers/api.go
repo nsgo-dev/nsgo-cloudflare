@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -119,14 +120,20 @@ func (c *Client) Delete(ctx context.Context, accountID, script string, force boo
 	return session.Gone(err)
 }
 
-// Upload is a new Worker of one JavaScript module.
+// Upload is what a Worker is made of: code, static assets, or both.
 type Upload struct {
 	Name string
-	// File is the module's name, such as "index.js", and Source its text.
+	// File is the name of the module the script starts in, such as "index.js", and Source its text. Both are empty for a Worker of Assets alone.
 	File   string
 	Source []byte
-	// CompatibilityDate is the runtime the module was written for, as "2006-01-02"; today's when empty.
+	// Modules are the others, by the paths they are imported from, such as "lib/auth.js". Those without a ContentType get their extension's.
+	Modules []Module
+	// Assets are the files it serves, nil for none.
+	Assets *Assets
+	// CompatibilityDate is the runtime the code was written for, as "2006-01-02". Empty keeps that of the script Publish replaces, and is today's for a new one.
 	CompatibilityDate string
+	// CompatibilityFlags turn features of the runtime on or off, such as "nodejs_compat". Nil keeps those of the script Publish replaces.
+	CompatibilityFlags []string
 }
 
 // ErrExists is Create's answer for a name that is taken.
@@ -135,25 +142,80 @@ var ErrExists = errors.New("a Worker with this name already exists")
 // Create uploads a new script and deploys it. It fails with ErrExists rather than replace a script. Nothing leads to the new one yet: SetWorkersDev, AttachDomain or AddRoute do.
 func (c *Client) Create(ctx context.Context, accountID string, u Upload) error {
 	// An upload to a taken name would replace the script there.
-	switch err := c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, u.Name, "settings"), nil, nil, nil); {
-	case err == nil:
-		return ErrExists
-	case session.KindOf(err) != session.KindNotFound:
+	now, err := c.current(ctx, accountID, u.Name)
+	if err != nil {
 		return err
 	}
-	metadata, err := json.Marshal(map[string]any{"main_module": u.File, "compatibility_date": cmp.Or(u.CompatibilityDate, time.Now().UTC().Format(time.DateOnly))})
+	if now != nil {
+		return ErrExists
+	}
+	return c.upload(ctx, accountID, u, nil)
+}
+
+// Publish uploads a script and gives it all the traffic, whether it is new, as by Create, or replaces the one of its name. The code and the assets are then u's alone, while the bindings, secrets, triggers and settings of the script stay.
+func (c *Client) Publish(ctx context.Context, accountID string, u Upload) error {
+	now, err := c.current(ctx, accountID, u.Name)
+	if err != nil {
+		return err
+	}
+	return c.upload(ctx, accountID, u, now)
+}
+
+// current returns the settings of script as the API has them, nil when there is no such script.
+func (c *Client) current(ctx context.Context, accountID, script string) (map[string]json.RawMessage, error) {
+	now := map[string]json.RawMessage{}
+	err := c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, script, "settings"), nil, nil, &now)
+	if session.KindOf(err) == session.KindNotFound {
+		return nil, nil
+	}
+	if err == nil && now == nil {
+		// The script is there, whatever its settings.
+		now = map[string]json.RawMessage{}
+	}
+	return now, err
+}
+
+// upload sends u in place of the script whose settings are now, nil for none, and deploys it.
+func (c *Client) upload(ctx context.Context, accountID string, u Upload, now map[string]json.RawMessage) error {
+	if u.File == "" && (u.Assets == nil || len(u.Source) > 0 || len(u.Modules) > 0) {
+		return errors.New("a Worker needs a main module or static assets")
+	}
+	metadata, err := u.metadata(now)
+	if err != nil {
+		return err
+	}
+	if u.Assets != nil {
+		config, err := u.Assets.config()
+		if err != nil {
+			return err
+		}
+		token, err := c.uploadAssets(ctx, accountID, u.Name, u.Assets)
+		if err != nil {
+			return err
+		}
+		metadata["assets"] = map[string]any{"jwt": token, "config": config}
+	}
+	data, err := json.Marshal(metadata)
 	if err != nil {
 		return err
 	}
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	// A buffer takes every write.
-	_ = form.WriteField("metadata", string(metadata))
-	header := textproto.MIMEHeader{}
-	header.Set("Content-Disposition", multipart.FileContentDisposition(u.File, u.File))
-	header.Set("Content-Type", "application/javascript+module")
-	part, _ := form.CreatePart(header)
-	_, _ = part.Write(u.Source)
+	_ = form.WriteField("metadata", string(data))
+	add := func(name, contentType string, content []byte) {
+		header := textproto.MIMEHeader{}
+		header.Set("Content-Disposition", multipart.FileContentDisposition(name, name))
+		header.Set("Content-Type", contentType)
+		part, _ := form.CreatePart(header)
+		_, _ = part.Write(content)
+	}
+	if u.File != "" {
+		add(u.File, esModule, u.Source)
+	}
+	for _, m := range u.Modules {
+		add(m.Name, cmp.Or(m.ContentType, moduleType(m.Name)), m.Content)
+	}
 	if err := form.Close(); err != nil {
 		return err
 	}
@@ -162,6 +224,92 @@ func (c *Client) Create(ctx context.Context, accountID string, u Upload) error {
 		return err
 	}
 	return resp.Body.Close()
+}
+
+// kept are the settings of a script's code that an upload has to repeat to keep.
+var kept = []string{"cache_options", "limits", "logpush", "observability", "placement", "tags", "tail_consumers", "usage_model"}
+
+// metadata is what goes with u's files, but for the assets' token. now are the settings of the script it replaces, nil for none.
+func (u Upload) metadata(now map[string]json.RawMessage) (map[string]any, error) {
+	metadata := map[string]any{}
+	keep := func(key string) {
+		if raw := now[key]; len(raw) > 0 && string(raw) != "null" {
+			metadata[key] = raw
+		}
+	}
+	keep("compatibility_date")
+	keep("compatibility_flags")
+	if u.CompatibilityDate != "" || metadata["compatibility_date"] == nil {
+		metadata["compatibility_date"] = cmp.Or(u.CompatibilityDate, time.Now().UTC().Format(time.DateOnly))
+	}
+	if u.CompatibilityFlags != nil {
+		metadata["compatibility_flags"] = u.CompatibilityFlags
+	}
+
+	var had []struct{ Name, Type string }
+	if raw := now["bindings"]; len(raw) > 0 {
+		if err := json.Unmarshal(raw, &had); err != nil {
+			return nil, fmt.Errorf("reading the script's bindings: %w", err)
+		}
+	}
+	bound := []map[string]string{}
+	for _, b := range had {
+		// By name, as nobody can read a secret back to send it again. The assets' binding is u's to give.
+		if b.Type != "assets" {
+			bound = append(bound, map[string]string{"type": "inherit", "name": b.Name})
+		}
+	}
+	if u.Assets != nil && u.Assets.Binding != "" {
+		bound = append(bound, map[string]string{"type": "assets", "name": u.Assets.Binding})
+	}
+	// They go without code too, so that a script's secrets are never dropped without a word.
+	if len(bound) > 0 {
+		metadata["bindings"] = bound
+	}
+	if u.File == "" {
+		return metadata, nil
+	}
+
+	metadata["main_module"] = u.File
+	for _, key := range kept {
+		keep(key)
+	}
+	if raw, ok := metadata["placement"].(json.RawMessage); ok {
+		placement := map[string]any{}
+		if err := json.Unmarshal(raw, &placement); err != nil {
+			return nil, fmt.Errorf("reading the script's placement: %w", err)
+		}
+		// These tell how it went, and are not for setting.
+		delete(placement, "status")
+		delete(placement, "last_analyzed_at")
+		metadata["placement"] = placement
+		if len(placement) == 0 {
+			delete(metadata, "placement")
+		}
+	}
+	return metadata, nil
+}
+
+// esModule is the type of a JavaScript module that imports and exports.
+const esModule = "application/javascript+module"
+
+// moduleType is the type Cloudflare takes a module of this name as.
+func moduleType(name string) string {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".js", ".mjs":
+		return esModule
+	case ".cjs":
+		return "application/javascript"
+	case ".json":
+		return "application/json"
+	case ".map":
+		return "application/source-map"
+	case ".wasm":
+		return "application/wasm"
+	case ".txt", ".html", ".sql":
+		return "text/plain"
+	}
+	return "application/octet-stream"
 }
 
 // Settings returns what the script's latest version runs with.

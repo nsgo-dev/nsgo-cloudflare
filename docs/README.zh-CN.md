@@ -24,7 +24,7 @@
 | `email` | Email Routing：规则、目标地址、兜底规则、DNS 记录 |
 | `rules` | 重定向、URL 重写、标头、缓存、配置、源站与压缩规则，托管转换，页面规则 |
 | `firewall` | WAF 自定义规则、IP 访问规则、安全事件 |
-| `workers` | 脚本、版本与回滚、机密、定时触发、域名、实时日志 |
+| `workers` | 脚本、连同静态资源发布代码、版本与回滚、机密、定时触发、域名、实时日志 |
 | `durableobjects` | 命名空间、对象、SQL 控制台、导出、指标 |
 | `workflows` | 工作流、实例的每一步、事件 |
 | `pages` | 项目、部署与构建日志、域名、变量 |
@@ -87,6 +87,16 @@ console.View{Session: s, Services: append(console.Services(), mine)}
 
 ```go
 records, err := dns.NewClient(s).List(ctx, zoneID)
+```
+
+发布网站的效果与 `wrangler deploy` 相同，需要打包的模块请先打包好。再次发布时只上传改动过的文件，Worker 的机密和绑定保持不变：
+
+```go
+err := workers.NewClient(s).Publish(ctx, accountID, workers.Upload{
+	Name: "my-site", File: "index.js", Source: source,
+	Modules: []workers.Module{{Name: "lib/auth.js", Content: auth}},
+	Assets:  &workers.Assets{Files: os.DirFS("dist"), Binding: "ASSETS"},
+})
 ```
 
 `session.KindOf(err)` 说明失败属于哪一类，`session.Message(err)` 给出 Cloudflare 的原话。命令行程序的例子见 [`examples/cli`](../examples/cli/main.go)。

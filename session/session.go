@@ -83,6 +83,11 @@ func New(c Credentials, config Config) *Session {
 // Options are what to make one of the SDK's services with, so it sends requests as this session: dns.NewRecordService(s.Options()...).
 func (s *Session) Options() []option.RequestOption { return slices.Clone(s.options) }
 
+// WithToken returns a session that signs its requests with token instead, as the short-lived ones Cloudflare gives out for uploads.
+func (s *Session) WithToken(token string) *Session {
+	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http})
+}
+
 // HTTPClient is the client the session sends requests with, for what goes past the SDK, such as a WebSocket's handshake.
 func (s *Session) HTTPClient() *http.Client { return s.http }
 
