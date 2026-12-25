@@ -274,3 +274,93 @@ func (e editing) Render(cx *core.Scope) core.Node {
 		return "Editing for " + e.account
 	}}
 }
+
+// TestBackOut leads out of the console from every state it is in, and asks before what is not saved is lost.
+func TestBackOut(t *testing.T) {
+	var unsaved *core.Signal[bool]
+	services := own()
+	services[0].View = func(_ *session.Session, a session.Account) core.Node {
+		return editing{account: a.Name, unsaved: &unsaved}
+	}
+	out := 0
+	view := console.View{Session: cftest.Demo().Session(), Services: services, Back: func() { out++ }}
+	wide := start(t, 1000, view)
+	wide.WaitFor("text:Editing for Acme Labs", 5*time.Second)
+	wide.Press("id:back")
+	wide.Back()
+	if out != 2 {
+		t.Fatalf("back led out %d times, not twice", out)
+	}
+	wide.Post(func() { unsaved.Set(true) })
+	wide.WaitFor("text:Editing for Acme Labs, unsaved", 5*time.Second)
+	wide.Press("id:back")
+	wide.WaitFor("id:confirm", 5*time.Second)
+	wide.Press("id:confirm-cancel")
+	wide.WaitForGone("id:confirm", 5*time.Second)
+	if out != 2 {
+		t.Fatal("it led out although the user stayed")
+	}
+	wide.Press("id:back")
+	wide.WaitFor("id:confirm", 5*time.Second)
+	wide.Press("id:confirm-action")
+	wide.WaitUntil(5*time.Second, func() bool { return out == 3 })
+
+	// In one column the sidebar comes first.
+	view.Services = append(console.Services(), console.Service{ID: "own", Title: words("Own"), View: func(*session.Session, session.Account) core.Node {
+		return console.Page{Title: "Own", TestID: "own-page"}
+	}})
+	narrow := start(t, 390, view)
+	narrow.WaitFor("id:service-own", 5*time.Second)
+	narrow.Press("id:service-own")
+	narrow.WaitFor("id:own-page", 5*time.Second)
+	narrow.Back()
+	narrow.WaitForGone("id:own-page", 5*time.Second)
+	if out != 3 {
+		t.Fatal("back from a service left the console")
+	}
+	narrow.Back()
+	narrow.Press("id:back")
+	if out != 5 {
+		t.Fatalf("back from the sidebar led out %d times in all, not 5", out)
+	}
+
+	// Without accounts there is no sidebar.
+	view.Session = cftest.New().Session()
+	none := start(t, 390, view)
+	none.WaitFor("id:back", 5*time.Second)
+	none.Press("id:back")
+	if out != 6 {
+		t.Fatal("there is no way out of a console without accounts")
+	}
+}
+
+// TestLeaver asks for an app that closes one service's view, and knows what a console in it holds.
+func TestLeaver(t *testing.T) {
+	var unsaved *core.Signal[bool]
+	var leaver *console.Leaver
+	left := 0
+	services := own()
+	services[0].View = func(_ *session.Session, a session.Account) core.Node {
+		return editing{account: a.Name, unsaved: &unsaved}
+	}
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		leaver = console.NewLeaver(cx)
+		return core.Group{leaver, console.View{Session: cftest.Demo().Session(), Services: services}}
+	}, nsgotest.Size(1000, 700))
+	app.WaitFor("text:Editing for Acme Labs", 5*time.Second)
+	ask := func() { app.Post(func() { leaver.Ask(func() { left++ }) }) }
+	ask()
+	app.WaitUntil(5*time.Second, func() bool { return left == 1 })
+	app.Post(func() { unsaved.Set(true) })
+	app.WaitFor("text:Editing for Acme Labs, unsaved", 5*time.Second)
+	ask()
+	app.WaitFor("id:confirm", 5*time.Second)
+	if left != 1 {
+		t.Fatalf("it left %d times before the user agreed", left)
+	}
+	known := false
+	app.Post(func() { known = leaver.Unsaved() })
+	app.WaitUntil(5*time.Second, func() bool { return known })
+	app.Press("id:confirm-action")
+	app.WaitUntil(5*time.Second, func() bool { return left == 2 })
+}
