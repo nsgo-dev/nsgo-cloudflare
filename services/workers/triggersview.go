@@ -41,8 +41,14 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 			ui.FormSection{Title: locales.CustomDomains(cx), TestID: "domains", Children: []core.Node{
 				kit.Async[[]Domain]{Resource: s.domains, Style: line, Then: func(cx *core.Scope, get func() []Domain) core.Node {
 					return core.Group{core.Each(get, func(d Domain) string { return d.ID }, func(cx *core.Scope, item func() Domain, _ func() int) core.Node {
-						return ui.FormRow{TitleFunc: func() string { return item().Hostname }, TestID: "domain", Control: core.HStack(core.Style{Gap: 2},
-							visit(cx, func() string { return item().Hostname }),
+						leads := func() bool { return item().Enabled }
+						return ui.FormRow{TitleFunc: func() string { return item().Hostname }, DetailFunc: func() string {
+							if leads() {
+								return ""
+							}
+							return locales.PreviewsOnly(cx)
+						}, TestID: "domain", Control: core.HStack(core.Style{Gap: 2},
+							core.Show{When: leads, Then: func(cx *core.Scope) core.Node { return visit(cx, func() string { return item().Hostname }) }},
 							s.remove(cx, func() string { return item().Hostname }, func() {
 								d := item()
 								s.confirm.Ask(locales.DetachTitle(s.cx, d.Hostname), locales.DetachText(s.cx), kit.DeleteLabel(s.cx),

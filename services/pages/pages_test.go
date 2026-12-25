@@ -289,6 +289,9 @@ func TestClientDomains(t *testing.T) {
 	if err := c.DeleteDomain(ctx, cftest.AccountID, "acme-docs", "new.example.com"); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.DeleteDomain(ctx, cftest.AccountID, "acme-docs", "new.example.com"); err != nil {
+		t.Fatalf("DeleteDomain of what is gone = %v", err)
+	}
 	if list, err = c.Domains(ctx, cftest.AccountID, "acme-docs"); err != nil || len(list) != 2 {
 		t.Fatalf("Domains after DeleteDomain = %+v, %v", list, err)
 	}
@@ -558,6 +561,7 @@ func TestPhone(t *testing.T) {
 	app.Press(older)
 	app.WaitFor("id:stage-deploy-success", 5*time.Second)
 	for _, id := range []string{"id:message", "id:stages", "id:copy-log"} {
+		app.WaitFor(id, 5*time.Second)
 		if b := app.Find(id).Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > 390 {
 			t.Fatalf("%s runs out of the window: %+v", id, b)
 		}

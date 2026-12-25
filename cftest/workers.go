@@ -416,7 +416,14 @@ func workersData(s *Server) {
 	s.Handle("PUT /accounts/{account}/workers/domains", func(r *Request) Response {
 		m := map[string]any{"id": s.ID(), "environment": "production"}
 		r.Decode(&m)
-		if slices.ContainsFunc(domains, func(o map[string]any) bool { return o["hostname"] == m["hostname"] }) {
+		// A hostname that is off is there for its previews.
+		if m["enabled"] == false && m["previews_enabled"] != true {
+			return Refuse(http.StatusBadRequest, 10021, "A domain needs enabled or previews_enabled.")
+		}
+		// The status, the code and the option are documented, the sentence is not.
+		if i := slices.IndexFunc(domains, func(o map[string]any) bool { return o["hostname"] == m["hostname"] }); i >= 0 && domains[i]["service"] != m["service"] {
+			return Refuse(http.StatusConflict, 100116, "Hostname '"+fmt.Sprint(m["hostname"])+"' leads to another Worker. Use the option 'override_existing_origin' to override.")
+		} else if i >= 0 {
 			return Refuse(http.StatusConflict, 100117, "Hostname '"+fmt.Sprint(m["hostname"])+"' already has externally managed DNS records (A, CNAME, etc). Either delete them, try a different hostname, or use the option 'override_existing_dns_record' to override.")
 		}
 		domains = append(domains, m)

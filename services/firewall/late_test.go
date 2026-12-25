@@ -59,6 +59,7 @@ func TestChangeDuringRefresh(t *testing.T) {
 			app := showLate(t, s.Session())
 			app.WaitFor("text:Uptime checks", wait)
 			row := "id:rule-" + rules(t, s.Server, cftest.ZoneID).Rules[0].ID
+			app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 			old := s.Hold(http.MethodGet, entrypoint)
 			app.Press("id:refresh")
 			old.Given()

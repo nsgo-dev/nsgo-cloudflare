@@ -451,6 +451,7 @@ func TestLateRefresh(t *testing.T) {
 	app := nsgotest.Start(t, func(*core.Scope) core.Node { return workflows.View{Session: s, AccountID: account} }, nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 	open(app, "order-fulfilment", "order-A-20405")
 	badge(app, "Errored")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:instance-page >> id:refresh") })
 	release := g.hold("/instances/order-A-20405")
 	defer release()
 	app.Press("id:instance-page >> id:refresh")

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -34,10 +36,17 @@ func zonesData(s *Server) {
 		return slices.IndexFunc(zones, func(m map[string]any) bool { return m["id"] == r.PathValue("zone") })
 	}
 	missing := Refuse(http.StatusNotFound, 1001, "Invalid zone identifier")
+	// page answers a page of 5 to 50, all these lists give.
+	page := func(r *Request, items []map[string]any) Response {
+		if n, err := strconv.Atoi(r.URL.Query().Get("per_page")); err == nil && (n < 5 || n > 50) {
+			return Refuse(http.StatusBadRequest, 1006, "per_page must be between 5 and 50")
+		}
+		return Page(r, items)
+	}
 
 	s.Handle("GET /zones", func(r *Request) Response {
 		account, name := r.URL.Query().Get("account.id"), r.URL.Query().Get("name")
-		return Page(r, slices.DeleteFunc(slices.Clone(zones), func(m map[string]any) bool {
+		return page(r, slices.DeleteFunc(slices.Clone(zones), func(m map[string]any) bool {
 			return account != "" && m["account"].(map[string]any)["id"] != account || name != "" && m["name"] != name
 		}))
 	})
@@ -50,7 +59,7 @@ func zonesData(s *Server) {
 		if slices.ContainsFunc(zones, func(m map[string]any) bool { return m["name"] == in.Name }) {
 			return Refuse(http.StatusBadRequest, 1061, in.Name+" already exists")
 		}
-		if strings.ContainsAny(in.Name, " _/") || strings.HasPrefix(in.Name, ".") {
+		if len(in.Name) > 253 || !zoneName.MatchString(in.Name) {
 			return Refuse(http.StatusBadRequest, 1099, "Please ensure you are providing the root domain and not any subdomains (e.g., example.com, not subdomain.example.com)")
 		}
 		m := zone(s.ID(), in.Name, "pending", "Free", false)
@@ -70,7 +79,14 @@ func zonesData(s *Server) {
 		if i < 0 {
 			return missing
 		}
-		r.Decode(&zones[i])
+		in := map[string]any{}
+		r.Decode(&in)
+		for name, value := range in {
+			if len(in) > 1 || !slices.Contains([]string{"paused", "plan", "type", "vanity_name_servers"}, name) {
+				return Refuse(http.StatusBadRequest, 1004, "Only one zone property can be changed at a time")
+			}
+			zones[i][name] = value
+		}
 		return Result(zones[i])
 	})
 	s.Handle("DELETE /zones/{zone}", func(r *Request) Response {
@@ -87,6 +103,17 @@ func zonesData(s *Server) {
 		r.Decode(&in)
 		if len(in) == 0 {
 			return Refuse(http.StatusBadRequest, 1012, "Request must contain one of \"purge_everything\", \"files\", \"tags\", \"hosts\" or \"prefixes\"")
+		}
+		for what, value := range in {
+			list, _ := value.([]any)
+			if len(in) > 1 || len(list) > 100 {
+				return Refuse(http.StatusBadRequest, 1094, "Request must contain one kind of thing to purge, and at most 100 of it")
+			}
+			for _, one := range list {
+				if text, _ := one.(string); (what == "prefixes" || what == "hosts") && (strings.Contains(text, "://") || strings.ContainsAny(text, "?#")) {
+					return Refuse(http.StatusBadRequest, 1093, "Invalid "+what+": no scheme, query string or fragment")
+				}
+			}
 		}
 		return Result(map[string]any{"id": r.PathValue("zone")})
 	})
@@ -138,7 +165,19 @@ func zonesData(s *Server) {
 			if old, ok := m["value"]; ok && jsonKind(old) != jsonKind(in.Value) {
 				return Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting "+id(r))
 			}
+			if !settable(id(r), in.Value) {
+				return Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting "+id(r))
+			}
 			m["value"], m["modified_on"] = in.Value, demoTime
+			// 0-RTT is a part of TLS 1.3, which says so in its own value.
+			switch tls, early := setting(r.PathValue("zone"), "tls_1_3"), setting(r.PathValue("zone"), "0rtt"); {
+			case id(r) == "tls_1_3" && in.Value == "zrt":
+				early["value"] = "on"
+			case id(r) == "tls_1_3":
+				early["value"] = "off"
+			case id(r) == "0rtt" && tls["value"] != "off":
+				tls["value"] = map[any]string{"on": "zrt", "off": "on"}[in.Value]
+			}
 			if id(r) == "development_mode" {
 				m["time_remaining"] = 0
 				if in.Value == "on" {
@@ -166,13 +205,38 @@ func zonesData(s *Server) {
 	pending["certificates"] = []any{}
 	packs := []map[string]any{pending, certificate("universal", "active", "google", demoTime.AddDate(0, 2, 20), "example.com", "*.example.com")}
 	s.Handle("GET /zones/{zone}/ssl/certificate_packs", func(r *Request) Response {
-		if r.PathValue("zone") == ZoneID {
-			return Page(r, packs)
+		if r.PathValue("zone") != ZoneID {
+			return page(r, nil)
 		}
-		return Page(r, []any{})
+		// Without being asked for all of them, the API gives the active ones.
+		return page(r, slices.DeleteFunc(slices.Clone(packs), func(m map[string]any) bool { return m["status"] != "active" && r.URL.Query().Get("status") != "all" }))
 	})
 
 	s.HandleGraphQL("httpRequests1", traffic)
+}
+
+// zoneName is what a zone can be called.
+var zoneName = regexp.MustCompile(`^([a-zA-Z0-9][-a-zA-Z0-9]*\.)+[-a-zA-Z0-9]{2,20}$`)
+
+// choices are the values of the settings that are more than a switch.
+var choices = map[string][]string{
+	"cache_level": {"aggressive", "basic", "simplified"}, "min_tls_version": {"1.0", "1.1", "1.2", "1.3"}, "origin_max_http_version": {"1", "2"}, "security_level": {"off", "essentially_off", "low", "medium", "high", "under_attack"},
+	"ssl": {"off", "flexible", "full", "strict", "origin_pull"}, "tls_1_3": {"on", "off", "zrt"},
+}
+
+// settable reports whether a zone's setting takes value.
+func settable(id string, value any) bool {
+	switch v := value.(type) {
+	case string:
+		list := choices[id]
+		if list == nil {
+			list = []string{"on", "off"}
+		}
+		return slices.Contains(list, v)
+	case float64:
+		return v >= 0 && v <= 31536000
+	}
+	return true
 }
 
 // traffic makes up a zone's visitors for the hours or days asked for, more by day than by night and on weekdays than on weekends.

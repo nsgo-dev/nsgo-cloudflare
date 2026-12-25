@@ -1,7 +1,11 @@
 package cftest_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -47,5 +51,70 @@ func TestPath(t *testing.T) {
 		if err := s.Session().JSON(t.Context(), "GET", path, nil, nil, nil); session.KindOf(err) != session.KindNotFound {
 			t.Errorf("%s answers %v", path, err)
 		}
+	}
+}
+
+// TestRefusals turns down what Cloudflare's API description does not let through, so that a client that sends it fails here first.
+func TestRefusals(t *testing.T) {
+	account := "accounts/" + cftest.AccountID
+	domain := func(hostname string, enabled bool) map[string]any {
+		return map[string]any{"hostname": hostname, "service": "auth", "zone_id": cftest.ZoneID, "zone_name": "example.com", "enabled": enabled, "previews_enabled": false}
+	}
+	s := cftest.Demo()
+	for _, c := range []struct {
+		name, method, path string
+		body               any
+	}{
+		{"a D1 name with a space", http.MethodPost, "/d1/database", map[string]any{"name": "my reports"}},
+		{"an unknown D1 jurisdiction", http.MethodPost, "/d1/database", map[string]any{"name": "reports", "jurisdiction": "uk"}},
+		{"an unknown D1 location", http.MethodPost, "/d1/database", map[string]any{"name": "reports", "primary_location_hint": "sam"}},
+		{"a Pages name with capitals", http.MethodPost, "/pages/projects", map[string]any{"name": "Acme", "production_branch": "main"}},
+		{"a Pages domain without a dot", http.MethodPost, "/pages/projects/acme-docs/domains", map[string]any{"name": "localhost"}},
+		{"a page of 26 Pages domains", http.MethodGet, "/pages/projects/acme-docs/domains?per_page=26", nil},
+		{"a domain that serves nothing", http.MethodPut, "/workers/domains", domain("off.example.com", false)},
+		{"a reserved workflow instance", http.MethodPost, "/workflows/order-fulfilment/instances", map[string]any{"instance_id": "cf_" + strings.Repeat("0a", 32)}},
+	} {
+		path, query, _ := strings.Cut(c.path, "?")
+		q, _ := url.ParseQuery(query)
+		if err := s.Session().JSON(t.Context(), c.method, account+path, q, c.body, nil); err == nil || session.KindOf(err) != session.KindOther {
+			t.Errorf("%s answers %v", c.name, err)
+		}
+	}
+	// The code tells a hostname of another Worker from one with DNS records of its own.
+	err := s.Session().JSON(t.Context(), http.MethodPut, account+"/workers/domains", nil, domain("api.example.com", true), nil)
+	if e, ok := session.AsAPIError(err); !ok || e.Status != http.StatusConflict || len(e.Problems) != 1 || e.Problems[0].Code != 100116 {
+		t.Errorf("another Worker's domain answers %v", err)
+	}
+}
+
+// TestExportStatus answers a D1 export that still runs with 202, and one that is done with 200.
+func TestExportStatus(t *testing.T) {
+	s, ctx := cftest.Demo().Session(), t.Context()
+	path := "accounts/" + cftest.AccountID + "/d1/database"
+	var list []struct{ UUID string }
+	if err := s.JSON(ctx, http.MethodGet, path, nil, nil, &list); err != nil || len(list) == 0 {
+		t.Fatalf("databases = %v, %v", list, err)
+	}
+	bookmark := ""
+	for _, want := range []int{http.StatusAccepted, http.StatusOK} {
+		body, err := json.Marshal(map[string]string{"output_format": "polling", "current_bookmark": bookmark})
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := s.Do(ctx, http.MethodPost, path+"/"+list[0].UUID+"/export", nil, "application/json", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var answer struct {
+			Result struct {
+				Bookmark string `json:"at_bookmark"`
+			}
+		}
+		err = json.NewDecoder(resp.Body).Decode(&answer)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != want {
+			t.Fatalf("an export answers %d, %v; want %d", resp.StatusCode, err, want)
+		}
+		bookmark = answer.Result.Bookmark
 	}
 }

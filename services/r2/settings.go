@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -108,7 +109,7 @@ func (c *Client) SetDomainEnabled(ctx context.Context, accountID string, bucket 
 // RemoveDomain takes a domain off the bucket.
 func (c *Client) RemoveDomain(ctx context.Context, accountID string, bucket Ref, domain string) error {
 	_, err := c.buckets.Domains.Custom.Delete(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
-	return err
+	return goneFrom(err)
 }
 
 // CORSRule lets the pages of some origins read or write the bucket from a browser.
@@ -213,8 +214,16 @@ type rulesJSON struct {
 	} `json:"result"`
 }
 
-// noSuchBucket is Cloudflare's code for a bucket that is not there; a bucket without rules answers 404 with another.
+// noSuchBucket is Cloudflare's code for a bucket that is not there; a bucket without rules, or without an object or a domain of a name, answers 404 with another.
 const noSuchBucket = 10006
+
+// goneFrom is session.Gone for what a bucket holds. It leaves the error of a bucket that is not there, where nothing was deleted: a name with the wrong jurisdiction is one.
+func goneFrom(err error) error {
+	if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == noSuchBucket }) {
+		return err
+	}
+	return session.Gone(err)
+}
 
 // CORS returns the bucket's CORS rules.
 func (c *Client) CORS(ctx context.Context, accountID string, bucket Ref) (Rules[CORSRule], error) {
@@ -237,7 +246,7 @@ func (c *Client) SetCORS(ctx context.Context, accountID string, bucket Ref, rule
 	}
 	if n == 0 {
 		_, err = c.buckets.CORS.Delete(ctx, bucket.path(), cfr2.BucketCORSDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
-		return err
+		return goneFrom(err)
 	}
 	_, err = c.buckets.CORS.Update(ctx, bucket.path(), cfr2.BucketCORSUpdateParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 	return err

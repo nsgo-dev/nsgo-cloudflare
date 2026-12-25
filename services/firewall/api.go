@@ -294,9 +294,13 @@ func (c *Client) MoveRule(ctx context.Context, zoneID, rulesetID, id, before str
 	return c.rulesets(ctx, http.MethodPatch, zoneID, rulePath(rulesetID, id), map[string]any{"position": position})
 }
 
-// DeleteRule removes the custom rule id and returns the others.
+// DeleteRule removes the custom rule id and returns the others. A rule that is gone already is no failure.
 func (c *Client) DeleteRule(ctx context.Context, zoneID, rulesetID, id string) (Ruleset, error) {
-	return c.rulesets(ctx, http.MethodDelete, zoneID, rulePath(rulesetID, id), nil)
+	set, err := c.rulesets(ctx, http.MethodDelete, zoneID, rulePath(rulesetID, id), nil)
+	if session.KindOf(err) == session.KindNotFound {
+		return c.CustomRules(ctx, zoneID)
+	}
+	return set, err
 }
 
 // AccessRule lets in, challenges or blocks visitors by where they come from, before any other rule.

@@ -121,6 +121,19 @@ func TestConsumers(t *testing.T) {
 	}
 }
 
+// TestConsumerGone takes a consumer that is not there as detached: someone else was faster, or an earlier try worked and its answer was lost.
+func TestConsumerGone(t *testing.T) {
+	s := cftest.Demo()
+	c, ctx := queues.NewClient(s.Session()), t.Context()
+	q := find(t, c, "newsletter")
+	s.Handle("DELETE /accounts/{account}/queues/{queue}/consumers/{consumer}", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusNotFound, 11002, "The specified consumer does not exist.")
+	})
+	if err := c.DeleteConsumer(ctx, cftest.AccountID, q.ID, "gone"); err != nil {
+		t.Fatalf("DeleteConsumer = %v", err)
+	}
+}
+
 // TestConsumerBody checks what is sent: a concurrency left to Cloudflare is null, as leaving it out would keep a limit.
 func TestConsumerBody(t *testing.T) {
 	s := cftest.New()
@@ -397,6 +410,7 @@ func TestSendDelay(t *testing.T) {
 	if _, err := c.Update(t.Context(), cftest.AccountID, find(t, c, "newsletter").ID, queues.Settings{DeliveryDelay: &minute}); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:delay >> text:1 minute", 5*time.Second)
 	app.Press("id:send")

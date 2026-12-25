@@ -192,9 +192,9 @@ func emailData(s *Server) {
 		return Result(settings(id))
 	})
 
-	// page answers a page of at most 50, all this API gives.
+	// page answers a page of 5 to 50, all this API gives.
 	page := func(r *Request, items []object) Response {
-		if n, _ := strconv.Atoi(r.URL.Query().Get("per_page")); n > 50 {
+		if n, err := strconv.Atoi(r.URL.Query().Get("per_page")); err == nil && (n < 5 || n > 50) {
 			return Refuse(http.StatusUnprocessableEntity, 2007, "Invalid Input")
 		}
 		return Page(r, items)
@@ -202,6 +202,7 @@ func emailData(s *Server) {
 	// refused is why Cloudflare does not take what r says of a rule, if it does not.
 	refused := func(m object, all bool) *Response {
 		var in struct {
+			Name    string `json:"name"`
 			Actions []struct {
 				Type  string   `json:"type"`
 				Value []string `json:"value"`
@@ -213,7 +214,7 @@ func emailData(s *Server) {
 		body, _ := json.Marshal(m)
 		_ = json.Unmarshal(body, &in)
 		no := func(status, code int, message string) *Response { r := Refuse(status, code, message); return &r }
-		if len(in.Matchers) != 1 || len(in.Actions) == 0 || all != (in.Matchers[0].Type == "all") || in.Matchers[0].Type == "literal" && (in.Matchers[0].Field != "to" || !strings.Contains(in.Matchers[0].Value, "@")) {
+		if len(in.Matchers) != 1 || len(in.Actions) != 1 || len(in.Name) > 256 || len(in.Matchers[0].Value) > 90 || all != (in.Matchers[0].Type == "all") || in.Matchers[0].Type == "literal" && (in.Matchers[0].Field != "to" || !strings.Contains(in.Matchers[0].Value, "@")) {
 			return no(http.StatusUnprocessableEntity, 2007, "Invalid Input")
 		}
 		for _, a := range in.Actions {
@@ -307,7 +308,7 @@ func emailData(s *Server) {
 		}
 		r.Decode(&in)
 		name, host, ok := strings.Cut(in.Email, "@")
-		if !ok || name == "" || !strings.Contains(host, ".") {
+		if !ok || name == "" || !strings.Contains(host, ".") || len(in.Email) > 90 {
 			return Refuse(http.StatusUnprocessableEntity, 2007, "Invalid Input.")
 		}
 		account := r.PathValue("account")

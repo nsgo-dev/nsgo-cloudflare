@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -278,6 +279,52 @@ func TestDeleteObjects(t *testing.T) {
 	}
 }
 
+// TestDeleteWhatIsGone deletes what somebody else did meanwhile: Cloudflare refuses each key that is not there, and the rest have to go all the same.
+func TestDeleteWhatIsGone(t *testing.T) {
+	c := r2.NewClient(cftest.Demo().Session())
+	ctx := t.Context()
+	keys := []string{"gone-1", "gone-2", "gone-3", "gone-4", "gone-5", "gone-6", "robots.txt", "css/site.css"}
+	if n, err := c.DeleteObjects(ctx, account, assets, keys); n != len(keys) || err != nil {
+		t.Errorf("DeleteObjects = %d, %v", n, err)
+	}
+	if there, err := c.Exists(ctx, account, assets, "robots.txt"); there || err != nil {
+		t.Errorf("robots.txt is there: %v, %v", there, err)
+	}
+	// A bucket that is not there is a mistake, and not a key that is gone.
+	if err := c.DeleteObject(ctx, account, r2.Ref{Name: "nowhere"}, "robots.txt"); session.KindOf(err) != session.KindNotFound {
+		t.Errorf("DeleteObject in no bucket = %v", err)
+	}
+}
+
+// losing loses the answer to the first request of a method, after the server did what it asked.
+type losing struct {
+	*cftest.Server
+	method string
+}
+
+func (l *losing) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := l.Server.RoundTrip(r)
+	if r.Method == l.method {
+		l.method = ""
+		return nil, io.ErrUnexpectedEOF
+	}
+	return resp, err
+}
+
+// TestRemoveDomainAnswerLost has the SDK ask again for what the first request did.
+func TestRemoveDomainAnswerLost(t *testing.T) {
+	c := r2.NewClient(session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: &losing{cftest.Demo(), http.MethodDelete}}}))
+	if err := c.RemoveDomain(t.Context(), account, assets, "cdn.example.com"); err != nil {
+		t.Errorf("RemoveDomain = %v", err)
+	}
+	if left, err := c.Domains(t.Context(), account, assets); len(left) != 0 || err != nil {
+		t.Errorf("Domains = %+v, %v", left, err)
+	}
+	if err := c.RemoveDomain(t.Context(), account, r2.Ref{Name: "nowhere"}, "cdn.example.com"); session.KindOf(err) != session.KindNotFound {
+		t.Errorf("RemoveDomain in no bucket = %v", err)
+	}
+}
+
 func TestRules(t *testing.T) {
 	c := r2.NewClient(cftest.Demo().Session())
 	ctx := t.Context()
@@ -291,6 +338,12 @@ func TestRules(t *testing.T) {
 	}
 	if _, err := c.CORS(ctx, account, r2.Ref{Name: "nowhere"}); session.KindOf(err) != session.KindNotFound {
 		t.Fatalf("CORS of no bucket = %v", err)
+	}
+	if err := c.SetCORS(ctx, account, records, "[]"); err != nil {
+		t.Fatalf("SetCORS of nothing where there was nothing = %v", err)
+	}
+	if err := c.SetCORS(ctx, account, r2.Ref{Name: "nowhere"}, "[]"); session.KindOf(err) != session.KindNotFound {
+		t.Fatalf("SetCORS of nothing in no bucket = %v", err)
 	}
 	if err := c.SetCORS(ctx, account, assets, `[{"origins": []}]`); err == nil {
 		t.Fatal("Cloudflare's refusal is lost")
@@ -476,7 +529,7 @@ func TestDropFiles(t *testing.T) {
 	if err := os.WriteFile(path, []byte("dropped"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	app.DropFiles("id:drop", "file://"+path)
+	app.DropFiles("id:drop", fileURL(path))
 	app.WaitFor("id:object-dropped.txt", 5*time.Second)
 	if got := object(t, s, assets, "dropped.txt"); got != "dropped" {
 		t.Fatalf("stored %q", got)
@@ -636,6 +689,15 @@ func TestEditRules(t *testing.T) {
 	app.Press("id:save-rules")
 	app.WaitForGone("id:rules-page", 5*time.Second)
 	app.WaitFor("text:New rule", 5*time.Second)
+	// Cloudflare wants an id for each rule of its own.
+	app.ScrollIntoView("id:edit-lifecycle")
+	app.Press("id:edit-lifecycle")
+	app.WaitFor("id:rules-json", 5*time.Second)
+	app.Press("id:add-rule")
+	app.Press("id:add-rule")
+	app.Press("id:save-rules")
+	app.WaitForGone("id:rules-page", 5*time.Second)
+	app.WaitFor("text:New rule 3", 5*time.Second)
 	app.ScrollIntoView("id:edit-lifecycle")
 	app.Press("id:edit-lifecycle")
 	app.WaitFor("id:rules-json", 5*time.Second)
@@ -908,7 +970,16 @@ func file(t *testing.T, name, body string) string {
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return "file://" + path
+	return fileURL(path)
+}
+
+// fileURL is path's URL as a drop brings it, /C:/ for a Windows drive.
+func fileURL(path string) string {
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
 // TestDropWhileChecking takes files while the names of others are being asked about, and stores all of them though the user goes to another folder.

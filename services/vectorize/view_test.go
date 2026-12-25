@@ -95,6 +95,13 @@ func TestCreateIndex(t *testing.T) {
 	if app.WaitFor("id:index-dimensions-problem", 5*time.Second); app.Enabled("id:index-form-submit") {
 		t.Fatal("an index of 7689 dimensions can be created")
 	}
+	// Cloudflare takes no index of fewer than 32.
+	app.Clear("id:index-dimensions")
+	app.Type("id:index-dimensions", "31")
+	if app.WaitFor("id:index-dimensions-problem", 5*time.Second); app.Enabled("id:index-form-submit") {
+		t.Fatal("an index of 31 dimensions can be created")
+	}
+	says(t, app, "index-dimensions-problem", "From 32 to 1,536")
 	app.Clear("id:index-dimensions")
 	app.Type("id:index-dimensions", "512")
 	choose(app, "index-metric", "metric-dot-product")

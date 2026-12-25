@@ -46,11 +46,16 @@ func (s *site) overview(cx *core.Scope, first Zone, back func()) kit.Page {
 	})
 	return kit.Page{TitleFunc: func() string { z, _ := o.zone.Get(); return z.Name }, TestID: "zone-page", Back: back, Actions: []core.Node{refresh, o.menu(cx)},
 		Body: core.Group{o.confirm, kit.Async[Zone]{Resource: o.zone, Then: func(cx *core.Scope, get func() Zone) core.Node {
-			waiting := func() bool { s := get().Status; return s != StatusActive && len(get().NameServers) > 0 }
+			waiting := func() bool {
+				z := get()
+				return z.Status != StatusActive && (z.partial() && z.VerificationKey != "" || !z.partial() && len(z.NameServers) > 0)
+			}
 			return kit.Scroll(
 				core.HStack(core.Style{Gap: 8}, zoneBadge(cx, get),
 					core.Text{ContentFunc: func() string { return plan(get()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})}),
-				core.Show{When: waiting, Then: func(cx *core.Scope) core.Node { return o.setup(cx, get) }},
+				core.Show{When: waiting, Then: func(cx *core.Scope) core.Node {
+					return core.Show{When: func() bool { return get().partial() }, Then: func(cx *core.Scope) core.Node { return o.verify(cx, get) }, Else: func(cx *core.Scope) core.Node { return o.setup(cx, get) }}
+				}},
 				o.tiles(cx, get),
 				core.Show{When: func() bool { return get().Status == StatusActive }, Then: t.section},
 				o.actions(cx, get),
@@ -77,13 +82,26 @@ func (o *overview) setup(cx *core.Scope, get func() Zone) core.Node {
 				return locales.Replacing(cx, i18n.FormatList(cx.Env().Language(), old, i18n.Conjunction, i18n.ShortWidth))
 			}
 			return locales.AtRegistrar(cx)
-		}, TitleStyle: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}),
-			Control: ui.Button{Text: locales.CheckNow(cx), Variant: ui.ButtonSecondary, Busy: o.task.Busy, TestID: "check", OnPress: func() {
-				o.task.Run(func(ctx context.Context) error { return o.client.CheckActivation(ctx, o.id) }, func() {
-					kit.Notify(o.cx, locales.Checking(o.cx))
-					o.zone.Refetch()
-				})
-			}}},
+		}, TitleStyle: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), Control: o.check(cx, locales.Checking)},
+	}}
+}
+
+// verify is setup for a zone whose DNS stays with another provider, where changing the name servers would take the domain away from it.
+func (o *overview) verify(cx *core.Scope, get func() Zone) core.Node {
+	return ui.FormSection{Title: locales.SetRecord(cx), TestID: "setup", Children: []core.Node{
+		kit.Value(cx, locales.RecordName(cx), func() string { return get().VerificationName() }),
+		kit.Value(cx, locales.RecordContent(cx), func() string { return get().VerificationKey }),
+		ui.FormRow{Title: locales.KeepRecord(cx), TitleStyle: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), Control: o.check(cx, locales.CheckingRecord)},
+	}}
+}
+
+// check has Cloudflare look at once whether the domain is set up, and then says so.
+func (o *overview) check(cx *core.Scope, said func(*core.Scope) string) core.Node {
+	return ui.Button{Text: locales.CheckNow(cx), Variant: ui.ButtonSecondary, Busy: o.task.Busy, TestID: "check", OnPress: func() {
+		o.task.Run(func(ctx context.Context) error { return o.client.CheckActivation(ctx, o.id) }, func() {
+			kit.Notify(o.cx, said(o.cx))
+			o.zone.Refetch()
+		})
 	}}
 }
 
@@ -156,7 +174,7 @@ func (o *overview) pause(on bool) {
 
 func (o *overview) details(cx *core.Scope, get func() Zone, waiting func() bool) core.Node {
 	return core.Group{
-		core.Show{When: func() bool { return !waiting() && len(get().NameServers) > 0 }, Then: func(cx *core.Scope) core.Node {
+		core.Show{When: func() bool { return !waiting() && !get().partial() && len(get().NameServers) > 0 }, Then: func(cx *core.Scope) core.Node {
 			return ui.FormSection{Title: locales.NameServers(cx), Children: []core.Node{servers(cx, get)}}
 		}},
 		ui.FormSection{Title: locales.Details(cx), Children: []core.Node{

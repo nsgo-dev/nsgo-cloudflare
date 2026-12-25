@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -358,6 +359,26 @@ const (
 	lifecycleTemplate = `{"id": "New rule", "enabled": false, "conditions": {"prefix": "tmp/"}, "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 2592000}}}`
 )
 
+// templateID is what lifecycleTemplate calls its rule.
+const templateID = "New rule"
+
+// fresh is a new rule from template. The id a template has must be the rule's own, so a number follows it when one of list has it already.
+func fresh(template string, list []json.RawMessage) json.RawMessage {
+	taken := map[string]bool{}
+	for _, rule := range list {
+		var r struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(rule, &r)
+		taken[r.ID] = true
+	}
+	id := templateID
+	for n := 2; taken[id]; n++ {
+		id = templateID + " " + strconv.Itoa(n)
+	}
+	return json.RawMessage(strings.Replace(template, strconv.Quote(templateID), strconv.Quote(id), 1))
+}
+
 // rulesPage edits a bucket's CORS or lifecycle rules as JSON.
 func (v *view) rulesPage(cx *core.Scope, r route) base.NavPage {
 	b := r.Bucket.Ref
@@ -437,7 +458,7 @@ func (v *view) rulesPage(cx *core.Scope, r route) base.NavPage {
 		if json.Unmarshal([]byte(text.GetUntracked()), &list) != nil {
 			return
 		}
-		out, err := json.MarshalIndent(append(list, json.RawMessage(template)), "", "  ")
+		out, err := json.MarshalIndent(append(list, fresh(template, list)), "", "  ")
 		if err == nil {
 			text.Set(string(out))
 		}

@@ -1,6 +1,6 @@
 name: Test
 
-# Vets and tests every package on macOS, headless and in the native host, then vets them for every target Flaredeck ships on.
+# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets every target Flaredeck ships on.
 on:
   push:
     branches:
@@ -18,9 +18,79 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Check and test (macOS)
+  linux:
+    name: Check and test (Linux)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Install GTK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
+      - name: Check
+        run: go tool nsgo check
+      - name: Test
+        run: go tool nsgo test
+      - name: Test on Linux
+        # A run in the native host takes one package.
+        shell: bash
+        run: |
+          for p in console apps/flaredeck; do
+            xvfb-run -a go tool nsgo test -target linux -screenshots "screenshots/$p" "./$p"
+          done
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux
+          path: screenshots
+          if-no-files-found: ignore
+
+  windows:
+    name: Test (Windows)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Test
+        run: go tool nsgo test
+      - name: Test on Windows
+        # A run in the native host takes one package.
+        shell: bash
+        run: |
+          for p in console apps/flaredeck; do
+            go tool nsgo test -target windows -screenshots "screenshots/$p" "./$p"
+          done
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-windows
+          path: screenshots
+          if-no-files-found: ignore
+
+  macos:
+    name: Check and test (macOS)
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -49,6 +119,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-macos
           path: screenshots
           if-no-files-found: ignore

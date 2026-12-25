@@ -538,6 +538,7 @@ func TestBookmarkFails(t *testing.T) {
 	s.Handle("GET /accounts/{account}/d1/database/{db}/time_travel/bookmark", func(*cftest.Request) cftest.Response {
 		return cftest.Result(map[string]any{"bookmark": "00000085-0000024c"})
 	})
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:copy-bookmark", wait)
 	app.Press("id:copy-bookmark >> role:button")

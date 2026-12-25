@@ -7,6 +7,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +15,12 @@ import (
 )
 
 func init() { services = append(services, pagesData) }
+
+// pagesName and pagesDomain are what a project and its custom domain can be called.
+var (
+	pagesName   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+	pagesDomain = regexp.MustCompile(`^([a-zA-Z0-9][-a-zA-Z0-9]*\.)+[-a-zA-Z0-9]{2,20}$`)
+)
 
 // pagesData answers the account's Pages projects. A deployment that is triggered moves on by a stage each time it is read, so its page shows a build running to its end.
 func pagesData(s *Server) {
@@ -174,9 +181,10 @@ func pagesData(s *Server) {
 		return d
 	}
 
+	badPage := Refuse(http.StatusBadRequest, 8000024, "Invalid list options provided. Review the `page` or `per_page` parameter.")
 	s.Handle("GET /accounts/{account}/pages/projects", func(r *Request) Response {
 		if size, _ := strconv.Atoi(r.URL.Query().Get("per_page")); size > 10 {
-			return Refuse(http.StatusBadRequest, 8000024, "Invalid list options provided. Review the `page` or `per_page` parameter.")
+			return badPage
 		}
 		list := []object{}
 		if r.PathValue("account") == AccountID {
@@ -192,6 +200,9 @@ func pagesData(s *Server) {
 			Branch string `json:"production_branch"`
 		}
 		r.Decode(&in)
+		if !pagesName.MatchString(in.Name) {
+			return Refuse(http.StatusBadRequest, 8000000, "The project name must begin with a lowercase letter or digit and contain only lowercase letters, digits, and hyphens.")
+		}
 		if slices.ContainsFunc(projects, func(p object) bool { return p["name"] == in.Name }) {
 			return Refuse(http.StatusConflict, 8000002, "A project with this name already exists. Choose a different project name.")
 		}
@@ -245,10 +256,18 @@ func pagesData(s *Server) {
 	})
 	on("POST /purge_build_cache", func(*Request, object) Response { return Result(nil) })
 
-	on("GET /domains", func(r *Request, p object) Response { return Page(r, domains[p["name"].(string)]) })
+	on("GET /domains", func(r *Request, p object) Response {
+		if size, _ := strconv.Atoi(r.URL.Query().Get("per_page")); size > 25 {
+			return badPage
+		}
+		return Page(r, domains[p["name"].(string)])
+	})
 	on("POST /domains", func(r *Request, p object) Response {
 		var in struct{ Name string }
 		r.Decode(&in)
+		if !pagesDomain.MatchString(in.Name) {
+			return Refuse(http.StatusBadRequest, 8000000, "The custom domain is not a valid hostname.")
+		}
 		for _, list := range domains {
 			for _, d := range list {
 				if d["name"] == in.Name {

@@ -56,6 +56,9 @@ const flowLogLimit = 2048
 
 var flowName = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_-]*$`)
 
+// flowReserved are the instance IDs Cloudflare keeps for itself.
+var flowReserved = regexp.MustCompile(`^cf_[0-9a-f]{64}$`)
+
 func flowTime(t time.Time) any {
 	if t.IsZero() {
 		return nil
@@ -463,7 +466,7 @@ func workflowsData(s *Server) {
 		id := s.uuid()
 		if b.ID != nil {
 			id = *b.ID
-			if len(id) > 100 || !flowName.MatchString(id) {
+			if len(id) > 100 || !flowName.MatchString(id) || flowReserved.MatchString(id) {
 				return bad
 			}
 		}

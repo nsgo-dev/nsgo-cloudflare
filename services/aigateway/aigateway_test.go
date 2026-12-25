@@ -64,6 +64,9 @@ func TestClient(t *testing.T) {
 	if _, err := c.Gateway(ctx, "new"); err == nil {
 		t.Fatal("a deleted gateway is still there")
 	}
+	if err := c.Delete(ctx, "new"); err != nil {
+		t.Fatalf("Delete of a gateway that is gone = %v", err)
+	}
 }
 
 // TestUpdateKeeps sends back the settings Settings does not have, which the API would put back to their defaults.
@@ -407,6 +410,7 @@ func TestEditKeepsNewer(t *testing.T) {
 	if _, err := c.Update(t.Context(), "support-bot", aigateway.Settings{RateLimit: 7, RateInterval: 60}); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:edit")
@@ -433,6 +437,7 @@ func TestRefreshEmpty(t *testing.T) {
 	s := cftest.Demo()
 	app := open(t, s, 900, "experiments")
 	app.WaitFor("id:logs-off", wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	release := make(chan struct{})
 	s.Handle("GET "+gateways+"/{id}/logs", func(r *cftest.Request) cftest.Response { <-release; return cftest.Page(r, []any{}) })
 	app.Press("id:refresh")

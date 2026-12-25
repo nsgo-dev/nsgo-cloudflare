@@ -142,19 +142,20 @@ func pair(a, b core.Node) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, Gap: 12}, Children: []core.Node{core.VStack(half, a), core.VStack(half, b)}}
 }
 
-// whole is a whole number as it is typed, from 1 to most. A ui.NumberInput has what is typed only once its field is left, which a press on the button that uses it need not do.
+// whole is a whole number as it is typed, from least to most. A ui.NumberInput has what is typed only once its field is left, which a press on the button that uses it need not do.
 type whole struct {
-	text *core.Signal[string]
-	most func() int
+	text  *core.Signal[string]
+	least int
+	most  func() int
 }
 
-func newWhole(cx *core.Scope, n int, most func() int) whole {
-	return whole{core.NewSignal(cx, strconv.Itoa(n)), most}
+func newWhole(cx *core.Scope, n, least int, most func() int) whole {
+	return whole{core.NewSignal(cx, strconv.Itoa(n)), least, most}
 }
 
 func (w whole) valid() bool {
 	n, err := strconv.Atoi(strings.TrimSpace(w.text.Get()))
-	return err == nil && n >= 1 && n <= w.most()
+	return err == nil && n >= w.least && n <= w.most()
 }
 
 // get is the number, once it is valid.
@@ -168,7 +169,7 @@ func (w whole) field(cx *core.Scope, label, id string) core.Node {
 		if w.valid() {
 			return ""
 		}
-		return locales.OneTo(cx, kit.Count(cx, float64(w.most())))
+		return locales.Between(cx, kit.Count(cx, float64(w.least)), kit.Count(cx, float64(w.most())))
 	}, id+"-problem"))
 }
 
@@ -177,7 +178,7 @@ var full = core.Style{Width: core.Pct(100)}
 // createForm asks for a new index, and opens it once made.
 func (p *page) createForm(cx *core.Scope, open *core.Signal[bool]) core.Node {
 	name, description, model, metric := core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, ""), core.NewSignal(cx, Cosine)
-	dimensions := newWhole(cx, 768, func() int { return MaxDimensions })
+	dimensions := newWhole(cx, 768, MinDimensions, func() int { return MaxDimensions })
 	core.Watch(cx, open.Get, func(bool) {
 		name.Set("")
 		description.Set("")

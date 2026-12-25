@@ -467,6 +467,19 @@ func TestLoginLog(t *testing.T) {
 	ui.WaitFor("id:no-match", wait)
 }
 
+// TestDuo names a login method that has no name of its own by what it is.
+func TestDuo(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /accounts/{account}/access/identity_providers", func(r *cftest.Request) cftest.Response {
+		return cftest.Page(r, []any{map[string]any{"id": "6a1c5b0e-0d6f-4c3a-9a53-7f1f2b9f7d11", "name": "", "type": "duo", "config": map[string]any{}}})
+	})
+	ui := desktop(t, s)
+	ui.Press("id:add")
+	ui.WaitFor("id:method-all", wait)
+	ui.Press("id:method-all")
+	ui.WaitFor("id:method >> text:Duo", wait)
+}
+
 // TestNotEnabled is an account that never set Zero Trust up.
 func TestNotEnabledPage(t *testing.T) {
 	s := cftest.Demo()
@@ -575,6 +588,7 @@ func TestNewPolicyElsewhere(t *testing.T) {
 	if _, err := c.UpdateApp(ctx, cftest.AccountID, app(t, s, "Staging").ID, func(a *access.App) error { a.Policies = []access.Policy{made}; return nil }); err != nil {
 		t.Fatal(err)
 	}
+	ui.WaitUntil(wait, func() bool { return ui.Enabled("id:app-page >> id:refresh") })
 	ui.Press("id:app-page >> id:refresh")
 	ui.WaitFor("label:Fresh", wait)
 	if ui.Exists("id:own-policy") {

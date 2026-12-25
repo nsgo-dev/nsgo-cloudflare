@@ -3,6 +3,7 @@ package workers_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -106,6 +107,43 @@ func TestOverview(t *testing.T) {
 	app.WaitFor("id:binding", wait)
 	if !app.Exists("id:binding >> text:7f3c1a52-0f0b-4a8e-9c57-2c5b7a9d1e42") {
 		t.Fatal("the dialog lacks the database's ID")
+	}
+}
+
+// TestPreviewsOnly does not show a domain that serves previews alone as one that leads to the Worker.
+func TestPreviewsOnly(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /accounts/{account}/workers/domains", func(*cftest.Request) cftest.Response {
+		return cftest.Result([]map[string]any{{"id": "d1", "hostname": "app.example.com", "service": "acme-api", "zone_id": cftest.ZoneID, "zone_name": "example.com", "environment": "production", "enabled": false, "previews_enabled": true}})
+	})
+	app := start(t, s, 900)
+	open(t, app, "acme-api", "triggers")
+	app.WaitFor("id:domain >> text:Previews only", wait)
+	if app.Exists("id:domain >> id:visit") {
+		t.Fatal("a link leads to a domain that does not serve the Worker")
+	}
+}
+
+// TestBindingNames shows no binding by the API's own word for its type.
+func TestBindingNames(t *testing.T) {
+	// The types of Cloudflare's API description that a script's settings can have.
+	types := []string{"ai", "ai_search", "ai_search_namespace", "analytics_engine", "artifacts", "assets", "browser", "d1", "data_blob", "dispatch_namespace", "durable_object_namespace", "federated_credential", "flagship", "hyperdrive", "images", "json", "k2", "kv_namespace", "media",
+		"messaging", "mtls_certificate", "oidc_token", "pipelines", "plain_text", "queue", "r2_bucket", "ratelimit", "secret_key", "secret_text", "secrets_store_secret", "send_email", "service", "text_blob", "vectorize", "version_metadata", "vpc_network", "vpc_service", "wasm_module", "worker_loader", "workflow"}
+	s := cftest.Demo()
+	s.Handle("GET /accounts/{account}/workers/scripts/{script}/settings", func(*cftest.Request) cftest.Response {
+		var list []map[string]any
+		for i, typ := range types {
+			list = append(list, map[string]any{"name": fmt.Sprintf("B%02d", i), "type": typ})
+		}
+		return cftest.Result(map[string]any{"bindings": list, "compatibility_date": "2026-11-02"})
+	})
+	app := start(t, s, 900)
+	open(t, app, "acme-api", "overview")
+	for i, typ := range types {
+		app.WaitFor(fmt.Sprintf("id:binding-B%02d", i), wait)
+		if app.Exists(fmt.Sprintf("id:binding-B%02d >> text:%q", i, typ)) {
+			t.Errorf("%s shows as it is", typ)
+		}
 	}
 }
 

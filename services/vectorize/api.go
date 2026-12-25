@@ -20,8 +20,8 @@ import (
 
 // Cloudflare's limits, for checking before it refuses.
 const (
-	// MaxDimensions is the most numbers in a vector.
-	MaxDimensions = 1536
+	// MinDimensions and MaxDimensions are the fewest and the most numbers in a vector. The API's reference says from 1, and its refusals from 32.
+	MinDimensions, MaxDimensions = 32, 1536
 	// MaxName is the longest name of an index, of a namespace and of a vector, whose ID is one, in bytes.
 	MaxName = 64
 	// MaxMetadata is the most metadata of a vector in bytes, as JSON.
