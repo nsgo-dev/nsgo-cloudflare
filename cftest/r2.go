@@ -254,10 +254,12 @@ func r2Data(s *Server) {
 		return Result(map[string]any{"key": o.key, "etag": "9b2cf535f27731c974343645a3985328", "size": strconv.FormatInt(o.size, 10), "storage_class": o.class, "uploaded": o.modified, "version": "7e9b"})
 	}))
 	handle("DELETE", "/objects/{key...}", guarded(func(r *Request, b *r2Bucket) Response {
-		// Deleting what is not there succeeds, as in S3.
-		if i := object(r, b); i >= 0 {
-			b.objects = slices.Delete(b.objects, i, i+1)
+		// The API's reference says of deleting objects that one can fail for not being there, unlike S3.
+		i := object(r, b)
+		if i < 0 {
+			return missing
 		}
+		b.objects = slices.Delete(b.objects, i, i+1)
 		return Result(map[string]any{"key": r.PathValue("key")})
 	}))
 

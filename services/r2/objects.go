@@ -239,14 +239,14 @@ func (c *Client) Download(ctx context.Context, accountID string, bucket Ref, key
 	return &Download{Body: res.Body, Size: res.ContentLength, ContentType: res.Header.Get("Content-Type")}, nil
 }
 
-// DeleteObject removes an object.
+// DeleteObject removes an object. One that is not there is no error; a bucket that is not there is.
 func (c *Client) DeleteObject(ctx context.Context, accountID string, bucket Ref, key string) error {
 	escaped, err := escapeKey(key)
 	if err != nil {
 		return err
 	}
 	_, err = c.buckets.Objects.Delete(ctx, bucket.path(), escaped, cfr2.BucketObjectDeleteParams{AccountID: cloudflare.F(accountID)}, c.checked(bucket.Jurisdiction)...)
-	return catalogError(err)
+	return goneFrom(catalogError(err))
 }
 
 // DeleteObjects removes objects, a few at a time since the API takes one key per request, and stops at the first failure. It returns how many are gone; DeleteFolder is the way for many.
