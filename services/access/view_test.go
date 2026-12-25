@@ -673,3 +673,40 @@ func TestLateAnswer(t *testing.T) {
 		t.Fatal("the page shows the application as it was before the save")
 	}
 }
+
+// TestTypedValue saves what was typed in a rule or as an address and never entered: left out, somebody the form shows as excluded would come in.
+func TestTypedValue(t *testing.T) {
+	s := cftest.Demo()
+	ui := desktop(t, s)
+	ui.Press("id:tab-policies")
+	ui.WaitFor("text:Deploy pipeline", wait)
+	ui.Press("id:add")
+	ui.WaitFor("id:policy-form", wait)
+	ui.Press("id:include-add")
+	choose(ui, "id:include-kind", "id:kind-everyone")
+	ui.Press("id:exclude-add")
+	ui.Type("id:policy-name", "Partners")
+	ui.Type("id:exclude-values", "Lee@Example.net")
+	ui.WaitUntil(wait, func() bool { return ui.Enabled("id:form-save") })
+	ui.Press("id:form-save")
+	ui.WaitForGone("id:policy-form", wait)
+	if made := policy(t, s, "Partners"); len(made.Exclude) != 1 || made.Exclude[0].Value != "lee@example.net" {
+		t.Fatalf("saved %+v", made.Rules)
+	}
+
+	ui.Press("id:tab-apps")
+	ui.WaitFor("text:Grafana", wait)
+	ui.Press("text:Grafana")
+	ui.WaitFor("id:edit", wait)
+	ui.Press("id:edit")
+	ui.WaitFor("id:app-form", wait)
+	ui.Type("id:app-hosts", "not a host")
+	if ui.Enabled("id:form-save") {
+		t.Fatal("an address that is none can be saved")
+	}
+	ui.Clear("id:app-hosts")
+	ui.Type("id:app-hosts", "stats.example.com")
+	ui.Press("id:form-save")
+	ui.WaitForGone("id:app-form", wait)
+	ui.WaitFor("text:stats.example.com", wait)
+}
