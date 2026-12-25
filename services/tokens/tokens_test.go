@@ -578,6 +578,42 @@ func TestOwnToken(t *testing.T) {
 	app.WaitFor("text:/If this app is signed in with it/", wait)
 }
 
+// TestEditOwn asks before this app's own token is given other rights, and not for another name, which takes nothing from it.
+func TestEditOwn(t *testing.T) {
+	s := cftest.Demo()
+	c := tokens.NewClient(s.Session())
+	app := start(t, s, look{})
+	app.WaitFor("id:own", wait)
+	open(t, app, "Flaredeck")
+	app.Press("id:edit")
+	app.WaitFor("id:form-name", wait)
+	app.Type("id:form-name", " 2")
+	app.Press("id:form-save")
+	app.WaitForGone("id:token-form", wait)
+
+	app.WaitFor("id:edit", wait)
+	app.Press("id:edit")
+	app.WaitFor("id:form-expiry", wait)
+	app.Press("id:form-expiry")
+	app.WaitFor("id:expiry-30", wait)
+	app.Press("id:expiry-30")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:form-save") })
+	app.Press("id:form-save")
+	app.WaitFor("text:/This app is signed in with it and may lose access/", wait)
+	app.Press("id:confirm-cancel")
+	app.WaitForGone("id:confirm", wait)
+	if now := named(t, c, tokens.User, "Flaredeck 2"); !now.Expires.IsZero() || !app.Exists("id:token-form") {
+		t.Fatalf("the form saved, or went, before the answer: %+v", now)
+	}
+	app.Press("id:form-save")
+	app.WaitFor("id:confirm-action", wait)
+	app.Press("id:confirm-action")
+	app.WaitForGone("id:token-form", wait)
+	if now := named(t, c, tokens.User, "Flaredeck 2"); now.Expires.IsZero() {
+		t.Fatal("the answer did not save")
+	}
+}
+
 func TestRoll(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, look{})
@@ -704,6 +740,19 @@ func TestLook(t *testing.T) {
 			shot("kept")
 		})
 	}
+	t.Run("own", func(t *testing.T) {
+		app := start(t, cftest.Demo(), look{})
+		app.WaitFor("id:own", wait)
+		open(t, app, "Flaredeck")
+		app.Press("id:edit")
+		app.WaitFor("id:remove >> nth=0", wait)
+		app.Press("id:remove >> nth=0")
+		app.WaitUntil(wait, func() bool { return app.Enabled("id:form-save") })
+		app.Press("id:form-save")
+		app.WaitFor("id:confirm-action", wait)
+		app.Advance(time.Second)
+		app.Screenshot("own")
+	})
 	t.Run("locked", func(t *testing.T) {
 		s := cftest.Demo()
 		s.Handle("GET /user/tokens", func(*cftest.Request) cftest.Response {

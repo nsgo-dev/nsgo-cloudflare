@@ -255,9 +255,14 @@ func (f *form) expires() (time.Time, bool) {
 }
 
 func (f *form) changed() bool {
+	return strings.TrimSpace(f.name.Get()) != f.old.Name || f.limits()
+}
+
+// limits reports whether the form changes what the token may do, where from, or until when.
+func (f *form) limits() bool {
 	// The time a number of days leads to moves on by itself.
 	same := f.expiry.Get() == expiryKeep || f.expiry.Get() == expiryNever && f.old.Expires.IsZero()
-	return !same || strings.TrimSpace(f.name.Get()) != f.old.Name || !slices.Equal(f.allow.Get(), f.old.Allow) || !slices.Equal(f.deny.Get(), f.old.Deny) || !samePolicies(f.policies(), f.old.Policies)
+	return !same || !slices.Equal(f.allow.Get(), f.old.Allow) || !slices.Equal(f.deny.Get(), f.old.Deny) || !samePolicies(f.policies(), f.old.Policies)
 }
 
 // badRange is the first address of list that Cloudflare would refuse.
@@ -315,8 +320,26 @@ func (f *form) userPolicy(ctx context.Context, policies []Policy) error {
 	return nil
 }
 
+// save asks first when what it changes could shut this app out.
 func (f *form) save() {
 	if !core.Untracked(f.cx, f.valid) {
+		return
+	}
+	cx := f.page.cx
+	own, known := f.owns(f.old.ID)
+	if f.old.ID == "" || !own && known || !core.Untracked(f.cx, f.limits) {
+		f.send()
+		return
+	}
+	text := locales.OwnLimits(cx)
+	if !known {
+		text = locales.OwnLimitsUnknown(cx)
+	}
+	f.confirm.Ask(locales.SaveTitle(cx, f.old.Name), text, kit.SaveLabel(cx), func(context.Context) error { return nil }, f.send)
+}
+
+func (f *form) send() {
+	if f.closed || !core.Untracked(f.cx, f.valid) {
 		return
 	}
 	next := core.Untracked(f.cx, f.next)

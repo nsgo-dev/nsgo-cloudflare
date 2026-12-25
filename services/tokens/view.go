@@ -274,21 +274,23 @@ func (p *page) ownBadge(id func() string) core.Node {
 
 // warn adds to text what becomes of this app when the token id stops working as it is.
 func (p *page) warn(text, id string) string {
-	type known struct {
-		id  string
-		yes bool
-	}
-	own := core.Untracked(p.cx, func() known {
-		own, ok := p.own.Get()
-		return known{own, ok && p.own.State() != core.ResourceErrored}
-	})
-	switch {
-	case !own.yes:
+	switch own, known := p.owns(id); {
+	case !known:
 		return text + " " + locales.OwnUnknown(p.cx)
-	case own.id == id:
+	case own:
 		return text + " " + locales.OwnWarning(p.cx)
 	}
 	return text
+}
+
+// owns reports whether this app signs in with the token id, and whether that is known.
+func (p *page) owns(id string) (own, known bool) {
+	core.Untracked(p.cx, func() struct{} {
+		mine, ok := p.own.Get()
+		own, known = ok && mine == id, ok && p.own.State() != core.ResourceErrored
+		return struct{}{}
+	})
+	return own && known, known
 }
 
 // show opens the dialog with a value Cloudflare gives this once.
