@@ -459,7 +459,14 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 		return Result(map[string]any{"rules": append([]any{}, b.lifecycle...)})
 	})
 	handle("PUT", "/lifecycle", guarded(func(r *Request, b *r2Bucket) Response {
-		list, ok := rules(r, validLifecycle)
+		ids := map[string]bool{}
+		// The API's reference calls a rule's id unique.
+		list, ok := rules(r, func(rule object) bool {
+			id, _ := rule["id"].(string)
+			known := ids[id]
+			ids[id] = true
+			return !known && validLifecycle(rule)
+		})
 		if !ok {
 			return malformed
 		}

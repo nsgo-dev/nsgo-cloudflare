@@ -52,6 +52,7 @@ func TestRefusals(t *testing.T) {
 		"R2 CORS without origins":     {http.MethodPut, bucket + "/cors", list(object{"allowed": object{"methods": []string{"GET"}}}), list(object{"allowed": object{"methods": []string{"GET"}, "origins": []string{"*"}}})},
 		"R2 CORS method":              {http.MethodPut, bucket + "/cors", list(object{"allowed": object{"methods": []string{"PATCH"}, "origins": []string{"*"}}}), list(object{"allowed": object{"methods": []string{"HEAD"}, "origins": []string{"*"}}})},
 		"R2 rule without conditions":  {http.MethodPut, bucket + "/lifecycle", list(object{"id": "a", "enabled": true}), list(rule)},
+		"R2 rules with one id":        {http.MethodPut, bucket + "/lifecycle", list(rule, rule), list(rule, with(rule, "id", "b"))},
 		"R2 rule's age":               {http.MethodPut, bucket + "/lifecycle", list(with(rule, "deleteObjectsTransition", after("30d"))), list(with(rule, "deleteObjectsTransition", after(86400)))},
 		"R2 rule's class":             {http.MethodPut, bucket + "/lifecycle", list(with(rule, "storageClassTransitions", []any{with(after(1), "storageClass", "Standard")})), list(with(rule, "storageClassTransitions", []any{with(after(1), "storageClass", "InfrequentAccess")}))},
 		"KV title":                    {http.MethodPost, kv, object{"title": long(513)}, object{"title": long(512)}},
