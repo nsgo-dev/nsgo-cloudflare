@@ -83,8 +83,11 @@ func TestBuckets(t *testing.T) {
 	c := r2.NewClient(cftest.Demo().Session())
 	ctx := t.Context()
 	list, err := c.Buckets(ctx, account)
-	if err != nil || len(list) != 5 || list[0].Name != "acme-assets" || list[0].Jurisdiction != "" || list[0].Location != "weur" || list[2].Jurisdiction != "eu" {
+	if err != nil || len(list) != 5 || list[0].Name != "acme-assets" || list[0].Jurisdiction != "" || list[2].Jurisdiction != "eu" {
 		t.Fatalf("Buckets = %+v, %v", list, err)
+	}
+	if b, err := c.Bucket(ctx, account, list[0].Ref); err != nil || b.Ref != list[0].Ref || b.Location != "weur" || b.StorageClass != r2.Standard || !b.Created.Equal(list[0].Created) {
+		t.Fatalf("Bucket = %+v, %v", b, err)
 	}
 	for _, name := range []string{"", "ab", "Upper", "under_score", "-start", "end-", strings.Repeat("a", 64), "dots.in.it"} {
 		if _, err := c.CreateBucket(ctx, account, r2.NewBucket{Ref: r2.Ref{Name: name}}); !errors.Is(err, r2.ErrBucketName) {
@@ -370,6 +373,26 @@ func TestDeleteBucket(t *testing.T) {
 	app.WaitFor("id:confirm-error", 5*time.Second)
 	if got := app.Find("id:confirm-error").Text; !strings.Contains(got, "not empty") {
 		t.Fatalf("the dialog says %q", got)
+	}
+}
+
+// TestStorageClass shows the class the bucket has, which the list does not say, and changes it.
+func TestStorageClass(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("id:bucket-acme-backups", 5*time.Second)
+	app.Press("id:bucket-acme-backups")
+	app.WaitFor("id:settings", 5*time.Second)
+	app.Press("id:settings")
+	app.WaitFor("id:class", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:class >> text:Infrequent Access") })
+	app.Press("id:class")
+	app.WaitFor("role:option >> text:Standard", 5*time.Second)
+	app.Press("role:option >> text:Standard")
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:class >> text:Standard") })
+	b, err := r2.NewClient(s.Session()).Bucket(t.Context(), account, r2.Ref{Name: "acme-backups"})
+	if err != nil || b.StorageClass != r2.Standard {
+		t.Fatalf("Bucket = %+v, %v", b, err)
 	}
 }
 

@@ -259,6 +259,9 @@ func readStorage(t *testing.T, ctx context.Context, s *session.Session, account 
 	}
 	buckets := r2.NewClient(s)
 	for _, b := range first(report(t, "buckets", many[r2.Bucket])(buckets.Buckets(ctx, account))) {
+		if b := report[r2.Bucket](t, "bucket", nil)(buckets.Bucket(ctx, account, b.Ref)); b.Name != "" && (b.Location == "" || b.StorageClass == "") {
+			t.Error("a bucket has no location or storage class")
+		}
 		report[r2.DevDomain](t, "r2.dev", nil)(buckets.DevDomain(ctx, account, b.Ref))
 		report(t, "bucket domains", many[r2.Domain])(buckets.Domains(ctx, account, b.Ref))
 		report[r2.Rules[r2.CORSRule]](t, "CORS", nil)(buckets.CORS(ctx, account, b.Ref))

@@ -26,6 +26,7 @@ import (
 type settings struct {
 	*view
 	bucket  Bucket
+	about   *core.Resource[Bucket]
 	dev     *core.Resource[DevDomain]
 	domains *core.Resource[[]Domain]
 	task    *kit.Task
@@ -40,6 +41,7 @@ func resource[T any](cx *core.Scope, load func(ctx context.Context) (T, error)) 
 func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 	p := &settings{view: v, bucket: b, task: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
 	usage := resource(cx, func(ctx context.Context) (Usage, error) { return v.client.Usage(ctx, v.AccountID, b.Ref) })
+	p.about = resource(cx, func(ctx context.Context) (Bucket, error) { return v.client.Bucket(ctx, v.AccountID, b.Ref) })
 	p.dev = resource(cx, func(ctx context.Context) (DevDomain, error) { return v.client.DevDomain(ctx, v.AccountID, b.Ref) })
 	p.domains = resource(cx, func(ctx context.Context) ([]Domain, error) { return v.client.Domains(ctx, v.AccountID, b.Ref) })
 	version := func() (int, bool) { return v.rules.Get(), true }
@@ -91,11 +93,12 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 		}},
 	)
 	loading := func() bool {
-		return usage.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading()
+		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading()
 	}
 	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, loading, func() {
 			usage.Refetch()
+			p.about.Refetch()
 			p.dev.Refetch()
 			p.domains.Refetch()
 			cors.Refetch()
@@ -153,14 +156,6 @@ func ruleRows[R any](cx *core.Scope, none string, get func() []R, row func(R) co
 
 func (p *settings) general(cx *core.Scope, usage *core.Resource[Usage]) core.Node {
 	b := p.bucket
-	// The list knows the class after a change; the bucket this page opened with does not.
-	class := func() string {
-		list, _ := p.buckets.Get()
-		if i := slices.IndexFunc(list, func(o Bucket) bool { return o.Ref == b.Ref }); i >= 0 {
-			return list[i].StorageClass
-		}
-		return b.StorageClass
-	}
 	return ui.FormSection{TestID: "general", Children: []core.Node{
 		rows(cx, usage, func(cx *core.Scope, get func() Usage) core.Node {
 			measured := func(text func(Usage) string) func() string {
@@ -176,23 +171,33 @@ func (p *settings) general(cx *core.Scope, usage *core.Resource[Usage]) core.Nod
 				ui.FormRow{Title: locales.Size(cx), Value: measured(func(u Usage) string { return kit.Bytes(cx, float64(u.Size)) }), TestID: "usage-size"},
 			}
 		}),
-		ui.FormRow{Title: locales.Location(cx), Value: func() string {
-			if b.Jurisdiction != "" {
-				return placeName(cx, b) + " · " + locationName(cx, b.Location)
-			}
-			return locationName(cx, b.Location)
-		}},
 		ui.FormRow{Title: locales.Created(cx), Value: func() string { return kit.Time(cx, b.Created) }},
-		ui.FormRow{Title: locales.StorageClass(cx), Detail: locales.StorageClassNote(cx), Control: ui.Select[string]{Options: classOptions(cx), Value: class, Disabled: p.task.Busy, Label: locales.StorageClass(cx), Style: core.Style{Width: core.Pt(160)}, TestID: "class",
-			OnChange: func(to string) {
-				if to == core.Untracked(cx, class) {
-					return
-				}
-				p.task.Run(func(ctx context.Context) error { return p.client.SetStorageClass(ctx, p.AccountID, b.Ref, to) }, func() {
-					kit.Notify(p.cx, locales.Saved(p.cx))
-					p.buckets.Refetch()
-				})
-			}}},
+		rows(cx, p.about, func(cx *core.Scope, about func() Bucket) core.Node {
+			return core.Group{
+				// The jurisdiction is a promise, the location a hint.
+				ui.FormRow{Title: locales.Location(cx), TestID: "location", Value: func() string {
+					place := locationName(cx, about().Location)
+					if b.Jurisdiction == "" {
+						return place
+					}
+					only := locales.OnlyIn(cx, jurisdictionName(cx, b.Jurisdiction))
+					if place == "" {
+						return only
+					}
+					return only + " · " + place
+				}},
+				ui.FormRow{Title: locales.StorageClass(cx), Detail: locales.StorageClassNote(cx), Control: ui.Select[string]{Options: classOptions(cx), Value: func() string { return about().StorageClass }, Disabled: p.task.Busy, Label: locales.StorageClass(cx), Style: core.Style{Width: core.Pt(160)}, TestID: "class",
+					OnChange: func(to string) {
+						if to == core.Untracked(cx, about).StorageClass {
+							return
+						}
+						p.task.Run(func(ctx context.Context) error { return p.client.SetStorageClass(ctx, p.AccountID, b.Ref, to) }, func() {
+							kit.Notify(p.cx, locales.Saved(p.cx))
+							p.about.Refetch()
+						})
+					}}},
+			}
+		}),
 	}}
 }
 
