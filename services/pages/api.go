@@ -521,7 +521,7 @@ func (c *Client) RetryDomain(ctx context.Context, accountID, project, name strin
 	return d.public(), err
 }
 
-// DeleteDomain takes the domain name off the project. Its DNS record stays.
+// DeleteDomain takes the domain name off the project. Its DNS record stays. A domain that is not there counts as removed.
 func (c *Client) DeleteDomain(ctx context.Context, accountID, project, name string) error {
-	return c.session.JSON(ctx, http.MethodDelete, domainsPath(accountID, project)+"/"+url.PathEscape(name), nil, nil, nil)
+	return session.Gone(c.session.JSON(ctx, http.MethodDelete, domainsPath(accountID, project)+"/"+url.PathEscape(name), nil, nil, nil))
 }
