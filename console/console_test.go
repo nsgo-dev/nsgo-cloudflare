@@ -53,6 +53,15 @@ func TestSelect(t *testing.T) {
 	app.WaitFor("text:Two of Side Projects", 5*time.Second)
 }
 
+// TestPlainService shows a service with no more than it needs.
+func TestPlainService(t *testing.T) {
+	plain := console.Service{ID: "plain", Title: words("Plain"), View: own()[1].View}
+	app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: append(own(), plain)})
+	app.WaitFor("id:service-plain", 5*time.Second)
+	app.Press("id:service-plain")
+	app.WaitFor("text:Two of Acme Labs", 5*time.Second)
+}
+
 func TestNoAccount(t *testing.T) {
 	s := cftest.New()
 	s.Handle("GET /accounts", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })

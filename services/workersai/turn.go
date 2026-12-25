@@ -1,6 +1,7 @@
 package workersai
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -132,7 +133,7 @@ const fade = 240 * time.Millisecond
 func (p *playground) final(cx *core.Scope, r *run, use Use) core.Node {
 	switch use {
 	case UseChat:
-		return ui.TextView{MarkdownFunc: r.text.Get, Options: textview.Options{Streaming: true}, FadeIn: fade, Selectable: true, OpenLinks: true,
+		return ui.TextView{MarkdownFunc: r.text.Get, Options: textview.Options{Streaming: true}, FadeIn: fade, Selectable: true, OpenLinks: true, RenderImage: linkedImage,
 			NoCodeBlockScrollbar: true, CodeBlockActions: []textview.CodeAction{{ID: textview.CopyAction, Label: locales.CopyCode(cx)}}, TestID: "answer"}
 	case UseImage, UseEmbed, UseClassify, UseRank:
 		return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -157,6 +158,11 @@ func (p *playground) final(cx *core.Scope, r *run, use Use) core.Node {
 		})
 	}
 	return core.Text{ContentFunc: r.text.Get, Selectable: core.SelectableOn, Style: ui.TypeBody, TestID: "answer"}
+}
+
+// linkedImage is a link to an image that an answer names, in the image's place. Loading it would send its address to whoever the model names, and a text pasted into the chat can make the model name one with the conversation in it.
+func linkedImage(_ *core.Scope, image textview.Image) core.Node {
+	return ui.Link{Text: cmp.Or(image.Alt, image.Src), Href: image.Src}
 }
 
 // scoreRow is a class or document over a bar of its score.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -88,10 +89,10 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Tunnel]{
 						{Title: locales.Name(cx), Flex: 3, Text: func(t Tunnel) string { return t.Name }},
-						{Title: locales.Status(cx), Width: 96, Trailing: true, Cell: func(cx *core.Scope, row func() Tunnel) core.Node {
+						{Title: locales.Status(cx), Width: 96, Trailing: true, Text: func(t Tunnel) string { return statusText(cx, t.Status) }, Cell: func(cx *core.Scope, row func() Tunnel) core.Node {
 							return badge(cx, func() Status { return row().Status })
 						}},
-						{Title: locales.Connectors(cx), Width: 88, End: true, Wide: true, Cell: p.counts.cell},
+						{Title: locales.Connectors(cx), Width: 88, End: true, Wide: true, Text: func(t Tunnel) string { return p.counts.text(cx, t) }, Cell: p.counts.cell},
 						{Title: locales.Created(cx), Width: 120, Text: func(t Tunnel) string { return kit.Ago(cx, t.Created) }},
 					}})
 		}}
@@ -101,6 +102,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 func (p *page) createForm(cx *core.Scope) core.Node {
 	var made Tunnel
 	return kit.Form{Open: p.creating, Title: locales.Add(cx), Action: locales.Create(cx), TestID: "create-form",
+		Reload: p.reload,
 		Fields: []core.Node{kit.TextField(locales.Name(cx), p.name, ui.Input{Placeholder: "office-gateway", AutoFocus: true, TestID: "create-name"})},
 		Valid:  func() bool { return strings.TrimSpace(p.name.Get()) != "" },
 		Submit: func() func(ctx context.Context) error {
@@ -117,23 +119,26 @@ func (p *page) createForm(cx *core.Scope) core.Node {
 		}}
 }
 
+// statusText is the word for a tunnel's status.
+func statusText(cx *core.Scope, status Status) string {
+	switch status {
+	case Healthy:
+		return locales.Healthy(cx)
+	case Degraded:
+		return locales.Degraded(cx)
+	case Down:
+		return locales.Down(cx)
+	case Inactive:
+		return locales.Inactive(cx)
+	default:
+		return string(status)
+	}
+}
+
 // badge is a tunnel's status in its colour.
 func badge(cx *core.Scope, status func() Status) core.Node {
 	// In a view of its own the badge stands in the middle of its row, which it does not by itself.
-	return core.View{Children: []core.Node{ui.Badge{TextFunc: func() string {
-		switch s := status(); s {
-		case Healthy:
-			return locales.Healthy(cx)
-		case Degraded:
-			return locales.Degraded(cx)
-		case Down:
-			return locales.Down(cx)
-		case Inactive:
-			return locales.Inactive(cx)
-		default:
-			return string(s)
-		}
-	}, VariantFunc: func() ui.BadgeVariant {
+	return core.View{Children: []core.Node{ui.Badge{TextFunc: func() string { return statusText(cx, status()) }, VariantFunc: func() ui.BadgeVariant {
 		switch status() {
 		case Healthy:
 			return ui.BadgeSuccess
@@ -152,10 +157,16 @@ type counter struct {
 	known *core.Signal[map[string]int]
 	asked map[string]bool
 	slots chan struct{}
+	// waiting has the tunnel of each cell that shows one nothing was asked for yet, and settle stops the timer that asks.
+	waiting map[*core.Scope]string
+	settle  func() bool
 }
 
+// rest is how long no new row may show before connectors are asked for, so that scrolling through hundreds of tunnels does not send a request for each.
+const rest = 200 * time.Millisecond
+
 func newCounter(p *page) *counter {
-	return &counter{p: p, known: core.NewSignalFunc(p.cx, map[string]int{}, nil), asked: map[string]bool{}, slots: make(chan struct{}, 4)}
+	return &counter{p: p, known: core.NewSignalFunc(p.cx, map[string]int{}, nil), asked: map[string]bool{}, slots: make(chan struct{}, 4), waiting: map[*core.Scope]string{}, settle: func() bool { return false }}
 }
 
 func (c *counter) reset() {
@@ -166,20 +177,40 @@ func (c *counter) reset() {
 func (c *counter) cell(cx *core.Scope, row func() Tunnel) core.Node {
 	cx.Effect(func() {
 		if t := row(); t.Status.Connected() && t.Connectors == 0 {
-			c.ask(t.ID)
+			c.want(cx, t.ID)
 		}
 	})
-	return core.Text{MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string {
-		t := row()
-		n := t.Connectors
-		if n == 0 && t.Status.Connected() {
-			var ok bool
-			if n, ok = c.known.Get()[t.ID]; !ok {
-				return ""
-			}
+	return core.Text{MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string { return c.text(cx, row()) }}
+}
+
+// text is how many connectors t has, or nothing while that is not known.
+func (c *counter) text(cx *core.Scope, t Tunnel) string {
+	n := t.Connectors
+	if n == 0 && t.Status.Connected() {
+		var ok bool
+		if n, ok = c.known.Get()[t.ID]; !ok {
+			return ""
 		}
-		return kit.Count(cx, float64(n))
-	}}
+	}
+	return kit.Count(cx, float64(n))
+}
+
+// want asks for the tunnel's connectors once the list is at rest, if the cell still shows it then.
+func (c *counter) want(cell *core.Scope, id string) {
+	if c.asked[id] {
+		return
+	}
+	c.waiting[cell] = id
+	cell.Cleanup(func() { delete(c.waiting, cell) })
+	c.settle()
+	c.p.cx.Run(func() {
+		c.settle = c.p.cx.AfterFunc(rest, func() {
+			for _, id := range c.waiting {
+				c.ask(id)
+			}
+			clear(c.waiting)
+		})
+	})
 }
 
 func (c *counter) ask(id string) {

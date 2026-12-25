@@ -83,7 +83,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Name(cx), Flex: 2, Text: func(c Config) string { return c.Name }},
 						{Title: locales.Host(cx), Flex: 3, Mono: true, Text: func(c Config) string { return c.Origin.Address() }},
 						{Title: locales.Database(cx), Flex: 2, Wide: true, Text: func(c Config) string { return c.Database }},
-						{Title: locales.Kind(cx), Width: 88, Trailing: true, Cell: func(_ *core.Scope, row func() Config) core.Node {
+						{Title: locales.Kind(cx), Width: 88, Trailing: true, Text: func(c Config) string { return c.Kind.Name() }, Cell: func(_ *core.Scope, row func() Config) core.Node {
 							// It keeps its width beside a long host on a phone.
 							return core.Text{ContentFunc: func() string { return row().Kind.Name() }, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink})}
 						}},
@@ -237,7 +237,7 @@ func (d *detail) binding(cx *core.Scope) core.Node {
 		core.HStack(core.Style{Gap: 8, Padding: core.Edges{Left: 12}},
 			core.Text{Content: locales.Binding(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}, core.Spacer(),
 			ui.Tabs[string]{Options: []ui.Option[string]{{Value: "json", Label: "JSON"}, {Value: "toml", Label: "TOML"}}, Value: d.format.Get, OnChange: d.format.Set, Label: locales.Format(cx), Size: ui.SizeSmall, TestID: "format"},
-			kit.CopyButton(cx, code)),
+			kit.CopyButton(cx, locales.Binding(cx), code)),
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusCard, Padding: core.Symmetric(10, 8)}, Children: []core.Node{
 			editor.Editor{Value: code, LanguageFunc: d.format.Get, ReadOnly: true, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 1, MaxRows: 12, ScrollBeyondLastLine: -1, Label: locales.Binding(cx), TestID: "binding-code"},
 		}},

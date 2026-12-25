@@ -412,7 +412,20 @@ func (t *transfers) Render(cx *core.Scope) core.Node {
 					ui.Button{Text: locales.CancelAll(cx), Variant: ui.ButtonGhost, Size: ui.SizeSmall, OnPress: t.stopAll, TestID: "cancel-all"})
 			}},
 			core.Scroll{Style: core.Style{MaxHeight: core.Pt(188)}, Children: []core.Node{
-				core.Each(t.items.Get, func(i transfer) int { return i.ID }, func(cx *core.Scope, item func() transfer, _ func() int) core.Node { return t.row(cx, item) }),
+				// Someone may drop thousands of files at once: only the rows that show are built.
+				core.List{Viewport: core.ListViewportParent, EstimatedSize: 44, Count: count.Get, Key: func(i int) any { return t.items.Get()[i].ID }, Row: func(cx *core.Scope, r core.ListRow) core.Node {
+					item := func() transfer {
+						if all, i := t.items.Get(), r.Index(); i < len(all) {
+							return all[i]
+						}
+						return transfer{}
+					}
+					id := core.NewMemo(cx, func() int { return item().ID })
+					return core.Dynamic(func(cx *core.Scope) core.Node {
+						id.Get()
+						return t.row(cx, item)
+					})
+				}},
 			}},
 		}}
 	}}}
@@ -562,10 +575,7 @@ func fileName(key string) string {
 			return r
 		}, name)
 	}
-	if name == "" {
-		return "object"
-	}
-	return name
+	return kit.FileName(name, "object")
 }
 
 // download asks where to and streams the object there. Phones choose where only once the file is whole.

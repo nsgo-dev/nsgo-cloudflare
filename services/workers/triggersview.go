@@ -127,7 +127,8 @@ func (s *scriptPage) ask(cx *core.Scope, id string, open *core.Signal[bool], val
 		Done: func() {
 			kit.Notify(s.page.cx, locales.TriggersSaved(s.cx))
 			done()
-		}}
+		},
+		Reload: done}
 }
 
 // settled says that a trigger is gone and loads what is left.

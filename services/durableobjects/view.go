@@ -89,7 +89,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Name(cx), Flex: 3, Text: title},
 						{Title: locales.Class(cx), Flex: 2, Wide: true, Text: func(n Namespace) string { return n.Class }},
 						{Title: locales.Worker(cx), Flex: 2, Text: func(n Namespace) string { return n.Script }},
-						{Title: locales.Storage(cx), Width: 88, Trailing: true, Cell: func(cx *core.Scope, row func() Namespace) core.Node {
+						{Title: locales.Storage(cx), Width: 88, Trailing: true, Text: func(n Namespace) string { return backend(cx, n) }, Cell: func(cx *core.Scope, row func() Namespace) core.Node {
 							return ui.Badge{TextFunc: func() string { return backend(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
 								if row().SQLite {
 									return ui.BadgeAccent
@@ -212,6 +212,7 @@ func (n *namespacePage) objects(cx *core.Scope) core.Node {
 			return core.VStack(ui.FillRest,
 				kit.Bar(ui.Checkbox{Label: locales.WithData(cx), Text: locales.WithData(cx), Checked: n.withData.Get, OnChange: n.withData.Set, TestID: "with-data"}),
 				kit.Table[Object]{TestID: "object", Label: locales.Objects(cx), Rows: shown.Get, Key: func(o Object) string { return o.ID }, Name: func(o Object) string { return o.ID },
+					Acts:   func(o Object) []kit.Act { return []kit.Act{kit.Copying(cx, locales.Id(cx), o.ID)} },
 					OnOpen: func(o Object) { n.nav.Push(route{ns: &n.ns, object: &Target{ID: o.ID}, stored: &o.Stored}) },
 					Empty:  kit.Blank{Icon: lucide.Box, Title: locales.NoneWithData(cx), TestID: "none-with-data"},
 					Columns: []kit.Column[Object]{
@@ -219,7 +220,7 @@ func (n *namespacePage) objects(cx *core.Scope) core.Node {
 							// The end tells IDs apart as well as the start does.
 							return core.Text{ContentFunc: func() string { return row().ID }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: ui.TypeLabel.Merge(mono)}
 						}},
-						{Title: locales.Data(cx), Width: 88, Trailing: true, Cell: func(cx *core.Scope, row func() Object) core.Node {
+						{Title: locales.Data(cx), Width: 88, Trailing: true, Text: func(o Object) string { return storedText(cx, o.Stored) }, Cell: func(cx *core.Scope, row func() Object) core.Node {
 							return ui.Badge{TextFunc: func() string { return storedText(cx, row().Stored) }, VariantFunc: func() ui.BadgeVariant {
 								if row().Stored {
 									return ui.BadgeAccent
@@ -228,7 +229,7 @@ func (n *namespacePage) objects(cx *core.Scope) core.Node {
 							}}
 						}},
 						{Width: 32, Trailing: true, Cell: func(cx *core.Scope, row func() Object) core.Node {
-							return kit.CopyButton(cx, func() string { return row().ID })
+							return kit.CopyCell(cx, func() string { return row().ID }, func() string { return row().ID })
 						}},
 					}},
 				n.foot(cx, get, shown.Get))
@@ -296,7 +297,7 @@ func (n *namespacePage) openForm(cx *core.Scope) core.Node {
 	}
 	return kit.Form{Open: n.open, Title: locales.OpenObject(cx), Action: locales.Open(cx), TestID: "object-form", Valid: func() bool { return typed() != "" },
 		Fields: []core.Node{
-			kit.TextField(locales.IdOrName(cx), n.name, ui.Input{TestID: "object-name"}),
+			kit.TextField(locales.IdOrName(cx), n.name, ui.Input{AutoFocus: true, TestID: "object-name"}),
 			// An ID says its jurisdiction itself.
 			core.Show{When: func() bool { return !IsID(typed()) }, Then: func(cx *core.Scope) core.Node {
 				return kit.Field{Label: locales.Jurisdiction(cx), Control: ui.Select[string]{Options: places, Value: n.jurisdiction.Get, OnChange: n.jurisdiction.Set, Label: locales.Jurisdiction(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "object-jurisdiction"}}

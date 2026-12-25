@@ -176,11 +176,16 @@ func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owne
 					return slices.DeleteFunc(slices.Clone(get().tokens), func(t Token) bool { return !kit.Matches(q, t.Name, t.ID, t.Suffix, t.Creator) })
 				}
 				return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),
-					kit.Table[Token]{TestID: "token", Label: locales.Title(cx), Rows: shown, Key: func(t Token) string { return t.ID }, Name: func(t Token) string { return t.Name },
+					kit.Table[Token]{TestID: "token", Label: locales.Title(cx), Rows: shown, Key: func(t Token) string { return t.ID }, Name: func(t Token) string {
+						if own, _ := p.own.Get(); own != "" && own == t.ID {
+							return t.Name + ", " + locales.ThisApp(cx)
+						}
+						return t.Name
+					},
 						OnOpen: func(t Token) { p.nav.Push(route{owner: owner, token: t}) },
 						Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 						Columns: []kit.Column[Token]{
-							{Title: locales.Name(cx), Flex: 3, Cell: func(cx *core.Scope, row func() Token) core.Node {
+							{Title: locales.Name(cx), Flex: 3, Text: func(t Token) string { return t.Name }, Cell: func(cx *core.Scope, row func() Token) core.Node {
 								return core.HStack(core.Style{Gap: 8, MinWidth: core.Pt(0)},
 									core.Text{ContentFunc: func() string { return row().Name }, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 									p.ownBadge(func() string { return row().ID }))
@@ -208,7 +213,7 @@ func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owne
 									return locales.ExpiresOn(cx, day)
 								}
 							}},
-							{Title: locales.Status(cx), Width: 88, Trailing: true, Cell: func(cx *core.Scope, row func() Token) core.Node {
+							{Title: locales.Status(cx), Width: 88, Trailing: true, Text: func(t Token) string { return statusText(cx, t.State(time.Now())) }, Cell: func(cx *core.Scope, row func() Token) core.Node {
 								return statusBadge(cx, row)
 							}},
 						}})

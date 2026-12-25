@@ -62,9 +62,12 @@ func recordOf(r *cfdns.RecordResponse) Record {
 		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Modified: r.ModifiedOn}
 }
 
+// perPage keeps a zone of ten thousand records to a few requests: Cloudflare allows millions in one, and 1,200 requests in five minutes.
+const perPage = 5000
+
 // List returns every record of the zone, by name and then type.
 func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
-	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F(500.0)}))
+	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F[float64](perPage)}))
 	if err != nil {
 		return nil, err
 	}

@@ -232,6 +232,8 @@ type LogQuery struct {
 	Provider, Model string
 	// Success and Cached keep the logs that are, or are not; nil keeps both.
 	Success, Cached *bool
+	// Until, to the second, leaves out newer logs: with it a busy gateway's pages hold still while they are read one after the other.
+	Until time.Time
 	// Page counts from 1, which 0 is too.
 	Page int
 }
@@ -245,7 +247,7 @@ type LogPage struct {
 // logsPage is how many logs a page has.
 const logsPage = 50
 
-// Logs returns a page of the logs of the gateway called id. New logs move older ones to later pages, so a page can repeat the end of the one before. Cloudflare keeps the logs of accounts whose first gateway is from September 24, 2026 or later in Workers Logs instead, and has none here.
+// Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. Cloudflare keeps the logs of accounts whose first gateway is from September 24, 2026 or later in Workers Logs instead, and has none here.
 func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, error) {
 	page := max(q.Page, 1)
 	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(page)), PerPage: cloudflare.F(int64(logsPage)),
@@ -261,6 +263,9 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 	}
 	if q.Cached != nil {
 		params.Cached = cloudflare.F(*q.Cached)
+	}
+	if !q.Until.IsZero() {
+		params.EndDate = cloudflare.F(q.Until)
 	}
 	answer, err := c.logs.List(ctx, url.PathEscape(id), params)
 	if err != nil {

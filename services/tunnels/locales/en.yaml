@@ -86,3 +86,7 @@ connected: "Connected"
 started: "Started"
 connection: "Connection"
 done: "Done"
+id: "Tunnel ID"
+moreFor:
+  message: "More for {name}"
+  description: "Names the menu of one row of a table; name is the row's."

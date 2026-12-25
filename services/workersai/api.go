@@ -234,14 +234,19 @@ func escapeName(model string) string {
 }
 
 func readOutput(resp *http.Response) (Output, error) {
-	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return Output{}, fmt.Errorf("reading the model's answer: %w", err)
-	}
 	contentType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if contentType != "application/json" {
+	// No model answers with a web page, which a network in between does, and Read says so.
+	if contentType != "application/json" && contentType != "text/html" {
+		defer resp.Body.Close()
+		data, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return Output{}, fmt.Errorf("reading the model's answer: %w", err)
+		}
 		return Output{Data: data, ContentType: contentType}, nil
+	}
+	var data json.RawMessage
+	if err := session.Read(resp, &data); err != nil {
+		return Output{}, err
 	}
 	var envelope struct {
 		Result json.RawMessage `json:"result"`

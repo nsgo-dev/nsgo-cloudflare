@@ -83,7 +83,7 @@ func TestUpdate(t *testing.T) {
 }
 
 func TestValidDomain(t *testing.T) {
-	for name, want := range map[string]bool{"example.com": true, "a.b.example.com": true, "localhost": true, "127.0.0.1": true, "https://example.com": false, "example.com:443": false, "example.com/x": false, "*.example.com": false, "example": false, "": false, "a..b": false} {
+	for name, want := range map[string]bool{"example.com": true, "a.b.example.com": true, "localhost": true, "127.0.0.1": true, "https://example.com": false, "example.com:443": false, "example.com/x": false, "*.example.com": false, "example": false, "": false, "a..b": false, "a.com，b.com": false, "例子。com": false, "例子.com": true, "a_b.example.com": true} {
 		if turnstile.ValidDomain(name) != want {
 			t.Errorf("ValidDomain(%q) is %v", name, !want)
 		}
@@ -247,6 +247,14 @@ func TestPhone(t *testing.T) {
 	}
 	app.Press("text:Newsletter")
 	app.WaitFor("id:secret", 5*time.Second)
+	line := app.Find("text:Site key").Frame.Size.Height
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:reveal") })
+	app.Press("id:reveal")
+	app.WaitUntil(5*time.Second, func() bool { return strings.HasPrefix(app.Find("id:secret").Text, "0x4") })
+	if h := app.Find("text:Secret key").Frame.Size.Height; h > line {
+		t.Fatalf("the title beside the secret takes %v points, more than a line's %v", h, line)
+	}
+	app.Screenshot("phone-secret")
 }
 
 // TestLook saves how the pages look; only a run on a platform draws.
@@ -273,5 +281,21 @@ func TestLook(t *testing.T) {
 			app.Advance(time.Second)
 			app.Screenshot(name + "rotate")
 		})
+	}
+}
+
+// TestPastedDomains takes domains as input methods, DNS files and browsers write them.
+func TestPastedDomains(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900, false)
+	app.WaitFor("text:Newsletter", 5*time.Second)
+	app.Press("id:add")
+	app.Type("id:widget-name", "Comments")
+	app.Type("id:widget-domains", "one.example.com，two.example.com、https://three.example.com:8443/x,four.example.com.,Bücher.example.com,")
+	for _, d := range []string{"one.example.com", "two.example.com", "three.example.com", "four.example.com", "xn--bcher-kva.example.com"} {
+		app.WaitFor("text:"+d, 5*time.Second)
+	}
+	if app.Exists("id:bad-domain") || !app.Enabled("id:widget-form-submit") {
+		t.Fatal("the domains are refused")
 	}
 }

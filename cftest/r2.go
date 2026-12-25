@@ -253,6 +253,26 @@ func r2Data(s *Server) {
 		b.put(o)
 		return Result(map[string]any{"key": o.key, "etag": "9b2cf535f27731c974343645a3985328", "size": strconv.FormatInt(o.size, 10), "storage_class": o.class, "uploaded": o.modified, "version": "7e9b"})
 	}))
+	handle("DELETE", "/objects", guarded(func(r *Request, b *r2Bucket) Response {
+		var keys []string
+		r.Decode(&keys)
+		if len(keys) < 1 || len(keys) > 1000 {
+			return Refuse(http.StatusBadRequest, 10031, "Between 1 and 1000 object keys must be provided.")
+		}
+		var failed []map[string]any
+		for _, key := range keys {
+			i := slices.IndexFunc(b.objects, func(o r2Object) bool { return o.key == key })
+			if i < 0 {
+				failed = append(failed, map[string]any{"code": 10007, "message": "The specified key does not exist."})
+				continue
+			}
+			b.objects = slices.Delete(b.objects, i, i+1)
+		}
+		if len(failed) > 0 {
+			return envelope(http.StatusOK, map[string]any{"success": false, "result": nil, "errors": failed})
+		}
+		return Result([]any{})
+	}))
 	handle("DELETE", "/objects/{key...}", guarded(func(r *Request, b *r2Bucket) Response {
 		// The API's reference says of deleting objects that one can fail for not being there, unlike S3.
 		i := object(r, b)

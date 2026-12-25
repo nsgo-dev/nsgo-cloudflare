@@ -96,7 +96,12 @@ func (s *service) list(cx *core.Scope) base.NavPage {
 							}
 							return kit.Ago(cx, p.Latest.Created)
 						}},
-						{Title: locales.Status(cx), Width: 104, Trailing: true, Cell: func(cx *core.Scope, row func() Project) core.Node {
+						{Title: locales.Status(cx), Width: 104, Trailing: true, Text: func(p Project) string {
+							if p.Latest == nil {
+								return locales.NeverDeployed(cx)
+							}
+							return stateText(cx, p.Latest.State, p.Live != nil && p.Live.ID == p.Latest.ID)
+						}, Cell: func(cx *core.Scope, row func() Project) core.Node {
 							return core.Show{When: func() bool { return row().Latest != nil }, Then: func(cx *core.Scope) core.Node {
 								return stateBadge(cx, func() (State, bool) {
 									p := row()
@@ -129,27 +134,29 @@ func sourceText(cx *core.Scope, p Project) string {
 	return p.Source.Owner + "/" + p.Source.Repo
 }
 
+// stateText is the word for a deployment's state, or for its being the one production serves.
+func stateText(cx *core.Scope, state State, live bool) string {
+	if live {
+		return locales.StateLive(cx)
+	}
+	switch state {
+	case Building:
+		return locales.StateBuilding(cx)
+	case Deployed:
+		return locales.StateDeployed(cx)
+	case Failed:
+		return locales.StateFailed(cx)
+	case Canceled:
+		return locales.StateCanceled(cx)
+	case Skipped:
+		return locales.StateSkipped(cx)
+	}
+	return locales.StateQueued(cx)
+}
+
 // stateBadge shows a deployment's state, and whether it is the one production serves.
 func stateBadge(cx *core.Scope, get func() (state State, live bool)) core.Node {
-	return ui.Badge{TextFunc: func() string {
-		state, live := get()
-		if live {
-			return locales.StateLive(cx)
-		}
-		switch state {
-		case Building:
-			return locales.StateBuilding(cx)
-		case Deployed:
-			return locales.StateDeployed(cx)
-		case Failed:
-			return locales.StateFailed(cx)
-		case Canceled:
-			return locales.StateCanceled(cx)
-		case Skipped:
-			return locales.StateSkipped(cx)
-		}
-		return locales.StateQueued(cx)
-	}, VariantFunc: func() ui.BadgeVariant {
+	return ui.Badge{TextFunc: func() string { state, live := get(); return stateText(cx, state, live) }, VariantFunc: func() ui.BadgeVariant {
 		state, live := get()
 		switch {
 		case live:
@@ -206,6 +213,19 @@ func every(cx *core.Scope, d time.Duration, on func() bool, work func()) {
 			work()
 			ticks.Update(func(n int) int { return n + 1 })
 		})
+	})
+}
+
+// keep puts each failure of t in failed, for what shows it not to come and go with every try, and forgets it when what value reads was loaded anew.
+func keep(cx *core.Scope, t *kit.Task, failed *core.Signal[error], value func()) {
+	cx.Effect(func() {
+		value()
+		failed.Set(nil)
+	})
+	cx.Effect(func() {
+		if err := t.Err(); err != nil {
+			failed.Set(err)
+		}
 	})
 }
 

@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 )
 
 // maxErrorBody bounds how much of a refused request's answer is read.
@@ -24,13 +26,13 @@ func (s *Session) Do(ctx context.Context, method, path string, query url.Values,
 	if err != nil {
 		return nil, err
 	}
-	s.credentials.apply(req)
+	s.sign(req)
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
-	resp, err := s.http.Do(req)
+	resp, err := s.guarded.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, givenUp(ctx, err)
 	}
 	if resp.StatusCode >= http.StatusBadRequest {
 		defer resp.Body.Close()
@@ -44,7 +46,13 @@ func (s *Session) Do(ctx context.Context, method, path string, query url.Values,
 	return resp, nil
 }
 
-// JSON sends in as JSON, nothing when nil, and decodes the envelope's result into out, unless nil.
+// givenUp is err, or why ctx ended when it did. net/http returns the cause the app gave for ending it, which looks like a network that failed; the SDK returns the context's own error, as this does.
+func givenUp(ctx context.Context, err error) error { return cmp.Or(ctx.Err(), err) }
+
+// errNoResult keeps an answer that leaves out the thing asked for from passing for one without settings, which the next change would write back over those it has.
+var errNoResult = errors.New("Cloudflare's answer cannot be read: it leaves out what was asked for")
+
+// JSON sends in as JSON, nothing when nil, and decodes the envelope's result into out, unless nil. A GET of one thing, a struct or a map, fails when the answer has no result, since what it holds is then not known; a list that is missing is empty.
 func (s *Session) JSON(ctx context.Context, method, path string, query url.Values, in, out any) error {
 	var body io.Reader
 	contentType := ""
@@ -59,23 +67,50 @@ func (s *Session) JSON(ctx context.Context, method, path string, query url.Value
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	var envelope struct {
-		Success *bool           `json:"success"`
-		Errors  []Problem       `json:"errors"`
-		Result  json.RawMessage `json:"result"`
-	}
-	// Some deletions answer with nothing at all.
-	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil && (err != io.EOF || out != nil) {
-		return fmt.Errorf("reading Cloudflare's answer: %w", err)
-	}
-	if envelope.Success != nil && !*envelope.Success {
-		return &APIError{Status: resp.StatusCode, Problems: envelope.Errors}
-	}
-	if out == nil || len(envelope.Result) == 0 {
+	if out == nil {
+		if err := Read(resp, nil); err != nil {
+			return givenUp(ctx, err)
+		}
 		return nil
 	}
-	return json.Unmarshal(envelope.Result, out)
+	var answer envelope
+	if err := Read(resp, &answer); err != nil {
+		return givenUp(ctx, err)
+	}
+	if none := answer.Result == nil || string(answer.Result) == "null"; none && method == http.MethodGet && single(out) {
+		return errNoResult
+	} else if none {
+		return nil
+	}
+	return json.Unmarshal(answer.Result, out)
+}
+
+// Read decodes the whole answer of Do into out, unless nil, and closes it. It is for an answer whose envelope says more than JSON returns, and like JSON returns an *APIError for a refusal whatever its status.
+func Read(resp *http.Response, out any) error {
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	// Some deletions answer with nothing at all.
+	if err == nil && (len(data) > 0 || out != nil) {
+		if err := refusal(resp.StatusCode, data); err != nil {
+			return err
+		}
+		if out == nil {
+			out = new(envelope)
+		}
+		if err = json.Unmarshal(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+			return errNotJSON
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("reading Cloudflare's answer: %w", err)
+	}
+	return nil
+}
+
+// single reports whether out is for one thing, which null is not, where it may be an empty list or no value.
+func single(out any) bool {
+	kind := reflect.TypeOf(out).Elem().Kind()
+	return kind == reflect.Struct || kind == reflect.Map
 }
 
 // GraphQL runs a query of Cloudflare's analytics, which the SDK does not cover, and decodes its data into out.
@@ -101,7 +136,7 @@ func (s *Session) GraphQL(ctx context.Context, query string, variables map[strin
 		} `json:"errors"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
-		return fmt.Errorf("reading Cloudflare's answer: %w", err)
+		return fmt.Errorf("reading Cloudflare's answer: %w", givenUp(ctx, err))
 	}
 	if len(answer.Errors) > 0 {
 		first := answer.Errors[0]

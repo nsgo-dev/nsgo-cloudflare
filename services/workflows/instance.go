@@ -378,7 +378,7 @@ func (i *instancePage) steps(cx *core.Scope, get func() Details) core.Node {
 		OnOpen: func(s keyedStep) { i.nav.Push(route{in: i, step: s.key}) },
 		Empty:  kit.Blank{Icon: lucide.ListTree, Title: locales.NoSteps(cx), TestID: "no-steps"},
 		Columns: []kit.Column[keyedStep]{
-			{Title: locales.Step(cx), Flex: 1.4, Cell: func(cx *core.Scope, row func() keyedStep) core.Node {
+			{Title: locales.Step(cx), Flex: 1.4, Text: func(s keyedStep) string { return stepTitle(cx, s.Step) }, Cell: func(cx *core.Scope, row func() keyedStep) core.Node {
 				return core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, MinWidth: core.Pt(0)},
 					core.Icon{SVGFunc: func() *core.SVG { return stepIcon(row().Type)() }, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), FlexShrink: core.NoShrink, Color: core.ColorTextMuted}},
 					core.Text{ContentFunc: func() string { return stepTitle(cx, row().Step) }, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})})
@@ -391,7 +391,7 @@ func (i *instancePage) steps(cx *core.Scope, get func() Details) core.Node {
 				return kit.Count(cx, float64(len(s.Attempts)))
 			}},
 			{Title: locales.Duration(cx), Width: 100, Text: func(s keyedStep) string { return stepLength(cx, s.Step, get()) }},
-			{Title: locales.Status(cx), Width: 100, Trailing: true, Cell: func(cx *core.Scope, row func() keyedStep) core.Node {
+			{Title: locales.Status(cx), Width: 100, Trailing: true, Text: func(s keyedStep) string { name, _ := stepState(cx, s.Step, get().Status); return name }, Cell: func(cx *core.Scope, row func() keyedStep) core.Node {
 				state := func() (string, ui.BadgeVariant) { return stepState(cx, row().Step, get().Status) }
 				return ui.Badge{TextFunc: func() string { name, _ := state(); return name }, VariantFunc: func() ui.BadgeVariant { _, color := state(); return color }}
 			}},
@@ -414,12 +414,12 @@ func (i *instancePage) text(cx *core.Scope, label, none, id, text string) core.N
 		body, pad = plain(locales.TooLarge(cx, kit.Bytes(cx, float64(len(text)))), id+"-large"), 0
 	}
 	return core.VStack(core.Style{Gap: 4},
-		core.HStack(core.Style{Gap: 4, AlignItems: core.AlignCenter}, caption(label), core.Spacer(), kit.CopyButton(cx, func() string { return text }), save(cx, fileName(i.id+" "+id, ext), []byte(text))),
+		core.HStack(core.Style{Gap: 4, AlignItems: core.AlignCenter}, caption(label), core.Spacer(), kit.CopyButton(cx, label, func() string { return text }), save(cx, label, fileName(i.id+" "+id, ext), []byte(text))),
 		core.View{Style: core.Style{Padding: core.Symmetric(6, pad), BorderWidth: 1, BorderColor: ui.ColorLine, CornerRadius: 8, Overflow: core.Hidden}, Children: []core.Node{body}})
 }
 
-func save(cx *core.Scope, name string, data []byte) core.Node {
-	return ui.IconButton{Icon: lucide.Download, Label: locales.Save(cx), TestID: "save", OnPress: func() {
+func save(cx *core.Scope, label, name string, data []byte) core.Node {
+	return ui.IconButton{Icon: lucide.Download, Label: locales.SaveNamed(cx, label), TestID: "save", OnPress: func() {
 		cx.SaveFile(core.SaveOptions{Name: name, Data: data}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
 	}}
 }

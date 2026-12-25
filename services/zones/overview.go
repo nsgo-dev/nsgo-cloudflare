@@ -68,7 +68,7 @@ func (s *site) overview(cx *core.Scope, first Zone, back func()) kit.Page {
 func servers(cx *core.Scope, get func() Zone) core.Node {
 	list := func() []string { return get().NameServers }
 	return core.Each(list, func(s string) string { return s }, func(cx *core.Scope, item func() string, _ func() int) core.Node {
-		return ui.FormRow{Title: item(), Control: kit.CopyButton(cx, item), TestID: "server-" + item()}
+		return ui.FormRow{Title: item(), Control: kit.CopyButton(cx, item(), item), TestID: "server-" + item()}
 	})
 }
 
@@ -77,6 +77,9 @@ func (o *overview) setup(cx *core.Scope, get func() Zone) core.Node {
 	return ui.FormSection{Title: locales.SetServers(cx), TestID: "setup", Children: []core.Node{
 		servers(cx, get),
 		ui.FormRow{TitleFunc: func() string {
+			if get().secondary() {
+				return locales.OthersStay(cx)
+			}
 			// What the registrar has now, to find the place to change.
 			if old := get().OriginalNameServers; len(old) > 0 {
 				return locales.Replacing(cx, i18n.FormatList(cx.Env().Language(), old, i18n.Conjunction, i18n.ShortWidth))
@@ -129,7 +132,7 @@ func (o *overview) actions(cx *core.Scope, get func() Zone) core.Node {
 	})
 	until := func() string {
 		if v, _ := q.setting(DevelopmentMode); q.value(DevelopmentMode) == On && !v.Until.IsZero() {
-			return locales.Until(cx, i18n.FormatDate(cx.Env().Language(), v.Until.Local(), i18n.DateOptions{Skeleton: "jm"}))
+			return locales.Until(cx, kit.Date(cx, v.Until.Local(), "jm"))
 		}
 		return q.reason(DevelopmentMode)
 	}
@@ -188,7 +191,11 @@ func (o *overview) menu(cx *core.Scope) core.Node {
 	return kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete",
 		Disabled: func() bool { _, ok := o.zone.Get(); return !ok }, OnSelect: func() {
 			z, _ := o.zone.Get()
-			o.confirm.AskTyped(z.Name, locales.DeleteTitle(o.cx, z.Name), locales.DeleteText(o.cx), kit.DeleteLabel(o.cx),
+			text := locales.DeleteText(o.cx)
+			if z.partial() {
+				text = locales.DeletePartialText(o.cx)
+			}
+			o.confirm.AskTyped(z.Name, locales.DeleteTitle(o.cx, z.Name), text, kit.DeleteLabel(o.cx),
 				func(ctx context.Context) error { return o.client.Delete(ctx, o.id) },
 				func() {
 					kit.Notify(o.cx, locales.Deleted(o.cx))

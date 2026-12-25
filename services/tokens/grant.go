@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 )
 
 // The kinds of resource a permission group can be for. Cloudflare has more, such as single Workers and R2 buckets, whose policies Grant does not hold.
@@ -123,7 +125,7 @@ func (g Group) Product() (string, Level) {
 
 // CleanRange returns an IP address or a range of them as Cloudflare takes it, a single address with its whole length, and false for what is neither.
 func CleanRange(s string) (string, bool) {
-	s = strings.TrimSpace(s)
+	s = strings.TrimSpace(input.Narrow(s))
 	if a, err := netip.ParseAddr(s); err == nil && a.Zone() == "" {
 		return netip.PrefixFrom(a, a.BitLen()).String(), true
 	}

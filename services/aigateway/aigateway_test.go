@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 )
@@ -110,6 +111,39 @@ func TestUpdateKeeps(t *testing.T) {
 	}
 }
 
+// TestBusyGateway reads on from the logs that show, however many came since: by page alone the next one would bring newer logs under the older, and the one after it nothing new.
+func TestBusyGateway(t *testing.T) {
+	s := cftest.Demo()
+	began := time.Now().UTC().Truncate(time.Second)
+	entry := func(id string, at time.Time) map[string]any {
+		return map[string]any{"id": id, "created_at": at, "provider": "openai", "model": "gpt-5", "success": true, "status_code": 200}
+	}
+	var logs []map[string]any
+	for i := range 120 {
+		logs = append(logs, entry(fmt.Sprintf("old-%03d", i), began.Add(-time.Duration(i)*time.Second)))
+	}
+	var now atomic.Value
+	now.Store(logs)
+	s.Handle("GET "+gateways+"/{id}/logs", func(r *cftest.Request) cftest.Response {
+		until, err := time.Parse(time.RFC3339, r.URL.Query().Get("end_date"))
+		return cftest.Page(r, slices.DeleteFunc(slices.Clone(now.Load().([]map[string]any)), func(l map[string]any) bool { return err == nil && l["created_at"].(time.Time).After(until) }))
+	})
+	app := open(t, s, 900, "production")
+	app.WaitFor("id:log-old-000", wait)
+	var newer []map[string]any
+	for i := range 100 {
+		newer = append(newer, entry(fmt.Sprintf("new-%03d", i), began.Add(time.Duration(200-i)*time.Second)))
+	}
+	now.Store(append(newer, logs...))
+	for i := 0; i < 5 && !app.Exists("id:log-old-119"); i++ {
+		app.Scroll("id:log", 5000)
+		app.Advance(time.Second)
+	}
+	if !app.Exists("id:log-old-119") {
+		t.Fatal("the oldest log is out of reach")
+	}
+}
+
 func TestLogs(t *testing.T) {
 	c := aigateway.NewClient(cftest.Demo().Session(), cftest.AccountID)
 	ctx := t.Context()
@@ -191,6 +225,7 @@ func TestAddGateway(t *testing.T) {
 	app.Clear("id:gateway-name")
 	app.Type("id:gateway-name", "checkout")
 	app.Type("id:gateway-limit", "ten")
+	app.WaitFor("role:alert Enter a whole number, or nothing for no limit.", wait)
 	if app.Enabled("id:gateway-form-submit") {
 		t.Fatal("a limit of \"ten\" can be saved")
 	}
@@ -576,5 +611,15 @@ func TestMoreLogsAfterRefresh(t *testing.T) {
 			app.Press("id:refresh")
 			app.WaitFor("text:model-50", 30*time.Second)
 		})
+	}
+}
+
+// TestUpdateUnread changes nothing when the gateway could not be read: the update replaces it whole.
+func TestUpdateUnread(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	c := aigateway.NewClient(s.Session(), cftest.AccountID)
+	s.FailNext(faulty.At(http.MethodGet, "/gateways/production"), faulty.NullResult)
+	if _, err := c.Update(t.Context(), "production", aigateway.Settings{CacheTTL: 60}); err == nil {
+		t.Fatal("Update replaced a gateway it had not read")
 	}
 }

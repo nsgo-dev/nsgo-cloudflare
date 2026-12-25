@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -370,7 +369,6 @@ func (c *Client) Instances(ctx context.Context, account, workflow string, status
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
 	var envelope struct {
 		Result []struct {
 			ID            string  `json:"id"`
@@ -388,8 +386,8 @@ func (c *Client) Instances(ctx context.Context, account, workflow string, status
 			TotalPages int    `json:"total_pages"`
 		} `json:"result_info"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-		return nil, "", fmt.Errorf("reading Cloudflare's answer: %w", err)
+	if err := session.Read(resp, &envelope); err != nil {
+		return nil, "", err
 	}
 	list := make([]Instance, len(envelope.Result))
 	for i, one := range envelope.Result {
@@ -592,8 +590,8 @@ func (c *Client) StepOutput(ctx context.Context, account, workflow, instance str
 			Output json.RawMessage `json:"output"`
 		} `json:"result"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&envelope); err != nil {
-		return StepOutput{}, fmt.Errorf("reading Cloudflare's answer: %w", err)
+	if err := session.Read(resp, &envelope); err != nil {
+		return StepOutput{}, err
 	}
 	return StepOutput{Data: []byte(words(envelope.Result.Output))}, nil
 }

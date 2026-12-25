@@ -30,7 +30,12 @@ func (p *playground) settings(cx *core.Scope, schema Schema, use Use) []core.Nod
 		if f.Max > 0 {
 			label = locales.UpTo(cx, label, strconv.FormatFloat(f.Max, 'f', -1, 64))
 		}
-		return kit.TextField(label, value, in)
+		text := kit.TextField(label, value, in)
+		text.Rule = locales.WholeRule(cx)
+		if name == "temperature" {
+			text.Rule = locales.NumberRule(cx)
+		}
+		return text
 	}
 	pair := func(a, b core.Node) core.Node {
 		half := core.Style{FlexGrow: 1, FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}
@@ -38,10 +43,12 @@ func (p *playground) settings(cx *core.Scope, schema Schema, use Use) []core.Nod
 	}
 	switch use {
 	case UseChat:
+		most := kit.TextField(locales.MaxTokens(cx), p.maxTokens, ui.Input{KeyboardType: core.KeyboardNumber, TestID: "max-tokens", Placeholder: schema.Fields["max_tokens"].Default, Invalid: func() bool { _, ok := whole(p.maxTokens.Get()); return !ok }})
+		most.Rule = locales.WholeRule(cx)
 		return []core.Node{
 			kit.TextField(locales.System(cx), p.system, ui.Input{Multiline: true, TestID: "system", Style: core.Style{Width: core.Pct(100), Height: core.Pt(84)}}),
 			field(locales.Temperature(cx), "temperature", "temperature", p.temperature),
-			kit.TextField(locales.MaxTokens(cx), p.maxTokens, ui.Input{KeyboardType: core.KeyboardNumber, TestID: "max-tokens", Placeholder: schema.Fields["max_tokens"].Default, Invalid: func() bool { _, ok := whole(p.maxTokens.Get()); return !ok }}),
+			most,
 		}
 	case UseImage:
 		form := schema.Takes("multipart")
@@ -89,7 +96,7 @@ func (p *playground) about(cx *core.Scope) core.Node {
 	// The name is whole here, since programs need it exactly.
 	nodes := []core.Node{core.HStack(core.Style{Gap: 4},
 		core.Text{Content: m.Name, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), TestID: "model-name"},
-		kit.CopyButton(cx, func() string { return m.Name }))}
+		kit.CopyButton(cx, locales.Model(cx), func() string { return m.Name }))}
 	var badges []core.Node
 	if m.Description != "" {
 		nodes = append(nodes, core.Text{Content: m.Description, Selectable: core.SelectableOn, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})})

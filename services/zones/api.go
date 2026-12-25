@@ -50,6 +50,9 @@ func (z Zone) VerificationName() string { return "cloudflare-verify." + z.Name }
 // partial reports whether the zone's DNS stays with another provider, whose name servers the registrar goes on naming.
 func (z Zone) partial() bool { return z.Type == "partial" }
 
+// secondary reports whether Cloudflare answers for the zone beside another provider, whose name servers may stay with the registrar.
+func (z Zone) secondary() bool { return z.Type == "secondary" }
+
 // Client reads and changes zones.
 type Client struct {
 	session *session.Session
@@ -202,10 +205,10 @@ type Certificate struct {
 
 // Certificates returns the zone's edge certificates of every status, the active ones first.
 func (c *Client) Certificates(ctx context.Context, zoneID string) ([]Certificate, error) {
-	pager := c.packs.ListAutoPaging(ctx, ssl.CertificatePackListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(ssl.CertificatePackListParamsStatusAll)})
+	pager := session.Until(ctx, c.packs.ListAutoPaging(ctx, ssl.CertificatePackListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(ssl.CertificatePackListParamsStatusAll)}))
 	list := []Certificate{}
 	seen := map[string]bool{}
-	for ctx.Err() == nil && pager.Next() {
+	for pager.Next() {
 		p := pager.Current()
 		if seen[p.ID] {
 			// The pager stops at an empty page only, and this list came without pages before.

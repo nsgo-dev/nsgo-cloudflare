@@ -1,6 +1,7 @@
 package cftest
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"net/netip"
@@ -62,7 +63,7 @@ func dnsData(s *Server) {
 		}
 		points := func(typ any) bool { return typ == "A" || typ == "AAAA" || typ == "CNAME" }
 		for _, old := range zones[zone] {
-			if old["id"] == m["id"] || old["name"] != m["name"] {
+			if old["id"] == m["id"] || !strings.EqualFold(fmt.Sprint(old["name"]), fmt.Sprint(m["name"])) {
 				continue
 			}
 			if old["type"] == m["type"] && old["content"] == m["content"] {

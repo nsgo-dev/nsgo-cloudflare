@@ -321,6 +321,16 @@ func first(t *testing.T, s *cftest.Server, phase rules.Phase) rules.Rule {
 	return set.Rules[0]
 }
 
+// TestCompletionLanguage says in the user's language what the names in the list are.
+func TestCompletionLanguage(t *testing.T) {
+	app := show(t, cftest.Demo().Session(), otherZone, 1000, mac("zh-Hans", false))
+	app.WaitFor("id:no-rules", wait)
+	app.Press("id:add")
+	app.WaitFor("id:rule-page", wait)
+	app.Type("id:expression", "http.")
+	app.WaitFor("text:字段 >> nth=0", wait)
+}
+
 func TestAddRedirect(t *testing.T) {
 	s := cftest.Demo()
 	app := add(t, s, rules.Redirects)
@@ -889,6 +899,13 @@ func TestOnDemand(t *testing.T) {
 	}
 	app.Press("label:Refresh")
 	app.WaitUntil(wait, func() bool { return len(s.Requests()) == 3 })
+}
+
+// TestNoZone does not take a request that led nowhere for a zone without rules.
+func TestNoZone(t *testing.T) {
+	if set, err := rules.NewClient(cftest.Demo().Session()).Rules(t.Context(), "", rules.Redirects); err == nil {
+		t.Errorf("no zone has %v", set)
+	}
 }
 
 func TestFailure(t *testing.T) {

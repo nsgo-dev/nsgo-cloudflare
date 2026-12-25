@@ -16,6 +16,7 @@ import (
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -72,7 +73,7 @@ var ErrNoZone = errors.New("the domain is in no zone of this account")
 
 // AddDomain has the bucket answer at domain. zoneID is the zone the domain is in, looked up by the domain's name when empty.
 func (c *Client) AddDomain(ctx context.Context, accountID string, bucket Ref, domain, zoneID string) error {
-	domain = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(domain), "."))
+	domain = input.Host(domain)
 	if zoneID == "" {
 		var err error
 		if zoneID, err = c.zoneOf(ctx, accountID, domain); err != nil {
@@ -92,7 +93,7 @@ func (c *Client) zoneOf(ctx context.Context, accountID, domain string) (string, 
 			return "", err
 		}
 		for _, z := range page.Result {
-			if z.Name == name {
+			if input.Host(z.Name) == name {
 				return z.ID, nil
 			}
 		}

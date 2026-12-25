@@ -156,7 +156,7 @@ func (i *instancePage) returned(cx *core.Scope, label string, step func() Step, 
 		return i.text(cx, label, locales.NoOutput(cx), "step-output", string(out.Data))
 	}
 	return core.VStack(core.Style{Gap: 4},
-		core.HStack(core.Style{Gap: 4, AlignItems: core.AlignCenter}, caption(label), core.Spacer(), save(cx, fileName(i.id+" "+step().Title(), ".bin"), out.Data)),
+		core.HStack(core.Style{Gap: 4, AlignItems: core.AlignCenter}, caption(label), core.Spacer(), save(cx, label, fileName(i.id+" "+step().Title(), ".bin"), out.Data)),
 		plain(locales.Bytes(cx, kit.Bytes(cx, float64(len(out.Data)))), "step-binary"))
 }
 

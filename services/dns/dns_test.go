@@ -2,6 +2,7 @@ package dns_test
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -112,6 +113,29 @@ func TestImportWhole(t *testing.T) {
 	app.Press("id:import")
 	app.WaitFor("text:/records? added/", 10*time.Second)
 	record(t, dns.NewClient(s.Session()), "A", "last.example.com")
+}
+
+// TestImportLong refuses a file that Cloudflare would not take whole, and sends none of it.
+func TestImportLong(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "zone.txt")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(file, 32<<20+1); err != nil {
+		t.Fatal(err)
+	}
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "zone.txt", Path: file}} }
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("label:More")
+	app.Press("id:import")
+	app.WaitFor("text:over 32 MB", 10*time.Second)
+	for _, r := range s.Requests() {
+		if strings.HasPrefix(r, "POST ") {
+			t.Errorf("sent %s", r)
+		}
+	}
 }
 
 // record returns the zone's record of the type and name.
@@ -256,4 +280,83 @@ func TestLook(t *testing.T) {
 	app.WaitFor("id:record-form", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("add")
+}
+
+// TestImportCopy takes away the copy of the zone file that a phone hands over.
+func TestImportCopy(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "zone.txt")
+	if err := os.WriteFile(file, []byte("copy.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app := start(t, cftest.Demo(), 900)
+	app.PickFiles = func(nsgotest.FilePick) []core.File {
+		return []core.File{{Name: "zone.txt", Path: file, Temporary: true}}
+	}
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("label:More")
+	app.Press("id:import")
+	app.WaitFor("text:/records? added/", 10*time.Second)
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("the copy stays: %v", err)
+	}
+}
+
+// TestLargeZone reads ten thousand records whole, in few requests: each change to one reads them all again.
+func TestLargeZone(t *testing.T) {
+	s := cftest.New()
+	all := make([]map[string]any, 10000)
+	for i := range all {
+		all[i] = map[string]any{"id": fmt.Sprintf("%032d", i), "type": "A", "name": fmt.Sprintf("host-%05d.example.com", i), "content": "192.0.2.1", "ttl": 1}
+	}
+	s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response { return cftest.Page(r, all) })
+	list, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID)
+	if err != nil || len(list) != len(all) || list[9999].Name != "host-09999.example.com" {
+		t.Fatalf("List has %d, %v", len(list), err)
+	}
+	if n := len(s.Requests()); n > 4 {
+		t.Errorf("%d requests", n)
+	}
+}
+
+// TestSpacesKept leaves a text that begins and ends with spaces as it is while something else is changed.
+func TestSpacesKept(t *testing.T) {
+	s := cftest.Demo()
+	c := dns.NewClient(s.Session())
+	if _, err := c.Create(t.Context(), cftest.ZoneID, dns.Record{Type: "TXT", Name: "spaced.example.com", Content: " two  words "}); err != nil {
+		t.Fatal(err)
+	}
+	app := start(t, s, 900)
+	app.WaitFor("text:spaced", 5*time.Second)
+	app.Press("text:spaced")
+	app.Type("id:record-comment", "seen ")
+	app.Press("id:record-form-submit")
+	app.WaitForGone("id:record-form", 5*time.Second)
+	if r := record(t, c, "TXT", "spaced.example.com"); r.Content != " two  words " || r.Comment != "seen" {
+		t.Errorf("the record is now %q, %q", r.Content, r.Comment)
+	}
+}
+
+// TestTypedWide takes names and numbers as an input method writes them, and finds a name by the letters it was typed with.
+func TestTypedWide(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:www", 5*time.Second)
+	app.Press("id:add")
+	app.Press("id:record-type")
+	app.WaitFor("role:option MX", 5*time.Second)
+	app.Press("role:option MX")
+	app.Type("id:record-name", "bücher。example。com。")
+	app.Type("id:record-content", "mx1.example.com")
+	app.Clear("id:record-priority")
+	app.Type("id:record-priority", " ２０ ")
+	if !app.Enabled("id:record-form-submit") {
+		t.Fatal("a priority in full-width digits cannot be saved")
+	}
+	app.Press("id:record-form-submit")
+	app.WaitForGone("id:record-form", 5*time.Second)
+	if r := record(t, dns.NewClient(s.Session()), "MX", "xn--bcher-kva.example.com"); r.Priority != 20 {
+		t.Errorf("the record is %+v", r)
+	}
+	app.Type("id:search", "Bücher")
+	app.WaitFor("text:xn--bcher-kva", 5*time.Second)
 }

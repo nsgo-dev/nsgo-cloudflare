@@ -343,10 +343,8 @@ const pageSize = 100
 func all[T any](ctx context.Context, p session.Pager[T], raw func(T) string) ([]fields, error) {
 	var list []fields
 	seen := map[string]bool{}
+	p = session.Until(ctx, p)
 	for p.Next() {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
 		var f fields
 		if err := json.Unmarshal([]byte(raw(p.Current())), &f); err != nil {
 			return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)

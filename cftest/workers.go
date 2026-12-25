@@ -424,7 +424,8 @@ func workersData(s *Server) {
 		if i := slices.IndexFunc(domains, func(o map[string]any) bool { return o["hostname"] == m["hostname"] }); i >= 0 && domains[i]["service"] != m["service"] {
 			return Refuse(http.StatusConflict, 100116, "Hostname '"+fmt.Sprint(m["hostname"])+"' leads to another Worker. Use the option 'override_existing_origin' to override.")
 		} else if i >= 0 {
-			return Refuse(http.StatusConflict, 100117, "Hostname '"+fmt.Sprint(m["hostname"])+"' already has externally managed DNS records (A, CNAME, etc). Either delete them, try a different hostname, or use the option 'override_existing_dns_record' to override.")
+			domains[i]["enabled"], domains[i]["previews_enabled"] = m["enabled"], m["previews_enabled"]
+			return Result(domains[i])
 		}
 		domains = append(domains, m)
 		return Result(m)

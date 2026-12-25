@@ -38,12 +38,14 @@ type projectPage struct {
 	seen    *core.Signal[bool]
 	domains *core.Resource[[]Domain]
 	// shown is the name of the domain in the dialog.
-	shown    *core.Signal[string]
-	showing  *core.Signal[bool]
-	filter   *core.Signal[Environment]
-	history  *core.Resource[history]
-	more     *kit.Task
-	poll     *kit.Task
+	shown   *core.Signal[string]
+	showing *core.Signal[bool]
+	filter  *core.Signal[Environment]
+	history *core.Resource[history]
+	more    *kit.Task
+	poll    *kit.Task
+	// stale is why the last poll failed, until one works again: the poll itself forgets it at each try.
+	stale    *core.Signal[error]
 	variable variableForm
 
 	// changes counts what the user changed, so that a poll from before a change is told.
@@ -60,7 +62,7 @@ type history struct {
 }
 
 func (s *service) project(cx *core.Scope, name string) base.NavPage {
-	p := &projectPage{service: s, cx: cx, name: name, task: kit.NewTask(cx), confirm: kit.NewConfirm(cx), more: kit.NewTask(cx), poll: kit.NewTask(cx),
+	p := &projectPage{service: s, cx: cx, name: name, task: kit.NewTask(cx), confirm: kit.NewConfirm(cx), more: kit.NewTask(cx), poll: kit.NewTask(cx), stale: core.NewSignal[error](cx, nil),
 		tab: core.NewSignal(cx, tabDeployments), seen: core.NewSignal(cx, false), shown: core.NewSignal(cx, ""), showing: core.NewSignal(cx, false),
 		filter: core.NewSignal(cx, Environment(""))}
 	s.open[name] = p
@@ -80,6 +82,7 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 		return s.client.Domains(ctx, s.AccountID, name)
 	})
 	p.variable = newVariableForm(cx)
+	keep(cx, p.poll, p.stale, func() { p.history.Get() })
 	every(cx, 10*time.Second, func() bool {
 		h, _ := p.history.Get()
 		return slices.ContainsFunc(h.list, func(d Deployment) bool { return !d.State.Finished() })
@@ -113,6 +116,7 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 	branch, deploying := core.NewSignal(cx, ""), core.NewSignal(cx, false)
 	var started Deployment
 	form := kit.Form{Open: deploying, Title: locales.Deploy(cx), Action: locales.Deploy(cx), TestID: "deploy-form",
+		Reload: p.changed,
 		Fields: []core.Node{kit.TextField(locales.Branch(cx), branch, ui.Input{TestID: "deploy-branch"})},
 		Valid:  func() bool { return strings.TrimSpace(branch.Get()) != "" },
 		Submit: func() func(ctx context.Context) error {
@@ -170,6 +174,7 @@ func (p *projectPage) follow() {
 		got, err = p.client.Deployments(ctx, p.AccountID, p.name, env, 1)
 		return err
 	}, func() {
+		p.stale.Set(nil)
 		h, ok := now(p.cx, p.history)
 		// An answer from before a change would take it back.
 		if !ok || h.env != env || p.filter.GetUntracked() != env || p.changes != changes {
@@ -260,7 +265,7 @@ func (p *projectPage) deploymentsTab(cx *core.Scope, get func() Project) core.No
 					{Title: locales.Commit(cx), Width: 64, Mono: true, Wide: true, Text: Deployment.shortCommit},
 					{Title: locales.Environment(cx), Width: 88, Text: func(d Deployment) string { return environmentText(cx, d.Environment) }},
 					{Title: locales.Created(cx), Width: 88, Text: func(d Deployment) string { return kit.Ago(cx, d.Created) }},
-					{Title: locales.Status(cx), Width: 88, Trailing: true, Cell: func(cx *core.Scope, row func() Deployment) core.Node {
+					{Title: locales.Status(cx), Width: 88, Trailing: true, Text: func(d Deployment) string { return stateText(cx, d.State, live(d)) }, Cell: func(cx *core.Scope, row func() Deployment) core.Node {
 						return stateBadge(cx, func() (State, bool) { d := row(); return d.State, live(d) })
 					}},
 				}}
@@ -268,5 +273,5 @@ func (p *projectPage) deploymentsTab(cx *core.Scope, get func() Project) core.No
 	return core.VStack(ui.FillRest,
 		kit.Bar(ui.Select[Environment]{Label: locales.Environment(cx), Value: p.filter.Get, OnChange: p.filter.Set, TestID: "environment", Style: core.Style{Width: core.Pt(180)},
 			Options: []ui.Option[Environment]{{Label: locales.AllEnvironments(cx)}, {Value: Production, Label: locales.Production(cx)}, {Value: Preview, Label: locales.Preview(cx)}}}),
-		table, kit.Trouble(cx, p.more.Err, p.loadMore))
+		table, kit.Trouble(cx, p.more.Err, p.loadMore), kit.Trouble(cx, p.stale.Get, p.follow))
 }

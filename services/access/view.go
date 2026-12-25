@@ -282,7 +282,7 @@ func (p *page) policiesView(cx *core.Scope) core.Node {
 				kit.Table[Policy]{TestID: "policy", Label: locales.Policies(cx), Rows: filtered(p, get, texts), Key: func(o Policy) string { return o.ID }, OnOpen: func(o Policy) { p.nav.Push(route{policy: &o}) }, Empty: p.noMatch(cx),
 					Columns: []kit.Column[Policy]{
 						{Title: locales.Name(cx), Flex: 2, Text: func(o Policy) string { return o.Name }},
-						{Title: locales.Action(cx), Width: 108, Trailing: true, Cell: func(cx *core.Scope, row func() Policy) core.Node {
+						{Title: locales.Action(cx), Width: 108, Trailing: true, Text: func(o Policy) string { return actionText(cx, o.Action) }, Cell: func(cx *core.Scope, row func() Policy) core.Node {
 							return actionBadge(cx, func() string { return row().Action })
 						}},
 						{Title: locales.Rules(cx), Flex: 3, Text: func(o Policy) string { return p.summary(cx, o.Rules) }},

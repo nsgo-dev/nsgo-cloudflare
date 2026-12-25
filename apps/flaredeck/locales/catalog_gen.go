@@ -60,6 +60,7 @@ func For(cx *core.Scope) Messages {
 // binding that declares them to another language.
 var Parameters = map[string][]string{
 	"KeptOnlyNow": {"detail"},
+	"NotRead":     {"detail"},
 	"StillKept":   {"detail"},
 	"NotAccepted": {"detail"},
 }
@@ -71,6 +72,7 @@ var Parameters = map[string][]string{
 type Translation struct {
 	Texts       map[string]string
 	KeptOnlyNow func(detail string) string
+	NotRead     func(detail string) string
 	StillKept   func(detail string) string
 	NotAccepted func(detail string) string
 }
@@ -90,6 +92,7 @@ const (
 	textCreateToken
 	textDemo
 	textSignOut
+	textQuit
 	textLeaveDemo
 	textAppearance
 	textSystem
@@ -102,6 +105,8 @@ const (
 	textNoAccount
 	textSettings
 	textClose
+	textLeaveTitle
+	textLeaveText
 	numTexts
 )
 
@@ -117,6 +122,7 @@ var keyOfText = [numTexts]string{
 	"createToken",
 	"demo",
 	"signOut",
+	"quit",
 	"leaveDemo",
 	"appearance",
 	"system",
@@ -129,20 +135,22 @@ var keyOfText = [numTexts]string{
 	"noAccount",
 	"settings",
 	"close",
+	"leaveTitle",
+	"leaveText",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Connect to CloudflareAPI tokenGlobal API keyEmailGlobal API keyConnectCreate a tokenLook around with sample dataSign outLeave the demoAppearanceSystemLightDarkFileEditViewWindowThese credentials reach no account. Check the permissions of the token.SettingsClose",
+var textsEn = i18n.NewTexts("Connect to CloudflareAPI tokenGlobal API keyEmailGlobal API keyConnectCreate a tokenLook around with sample dataSign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowThese credentials reach no account. Check the permissions of the token.SettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.",
 	[]uint16{
-		21, 9, 14, 5, 14, 7, 14, 28, 8, 14, 10, 6, 5, 4, 4, 4,
-		4, 6, 71, 8, 5,
+		21, 9, 14, 5, 14, 7, 14, 28, 8, 4, 14, 10, 6, 5, 4, 4,
+		4, 4, 6, 71, 8, 5, 21, 55,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("连接 CloudflareAPI 令牌Global API Key邮箱Global API Key连接创建令牌用示例数据体验退出登录退出演示外观跟随系统浅色深色文件编辑显示窗口这些凭据没有可访问的账户，请检查令牌的权限。设置关闭",
+var textsZhHans = i18n.NewTexts("连接 CloudflareAPI 令牌Global API Key邮箱Global API Key连接创建令牌用示例数据体验退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口这些凭据没有可访问的账户，请检查令牌的权限。设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。",
 	[]uint16{
-		17, 10, 14, 6, 14, 6, 12, 21, 12, 12, 6, 12, 6, 6, 6, 6,
-		6, 6, 66, 6, 6,
+		17, 10, 14, 6, 14, 6, 12, 21, 12, 6, 12, 6, 12, 6, 6, 6,
+		6, 6, 6, 66, 6, 6, 21, 66,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -216,6 +224,7 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "keptOnlyNow", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "notRead", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "stillKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notAccepted", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 	)
@@ -253,6 +262,9 @@ func Supply(lang string, t Translation) {
 	s := next[lang]
 	if t.KeptOnlyNow != nil {
 		s.KeptOnlyNow = t.KeptOnlyNow
+	}
+	if t.NotRead != nil {
+		s.NotRead = t.NotRead
 	}
 	if t.StillKept != nil {
 		s.StillKept = t.StillKept
@@ -336,6 +348,13 @@ func SignOut(cx *core.Scope) string { return textFor(cx, textSignOut) }
 
 // SignOut is the package's SignOut in the language of msgs.
 func (msgs Messages) SignOut() string { return msgs.text(textSignOut) }
+
+// Quit says "Quit"
+// in the language the app shows under cx.
+func Quit(cx *core.Scope) string { return textFor(cx, textQuit) }
+
+// Quit is the package's Quit in the language of msgs.
+func (msgs Messages) Quit() string { return msgs.text(textQuit) }
 
 // LeaveDemo says "Leave the demo"
 // in the language the app shows under cx.
@@ -441,6 +460,51 @@ func (msgs Messages) KeptOnlyNow(detail string) string {
 			return "The keychain did not save the credentials, so you stay signed in until you quit. " + msgs.arg(detail)
 		case "zh-Hans":
 			return "钥匙串未能保存凭据，退出应用后需要重新登录。" + detail
+		}
+	}
+}
+
+// NotRead says "The keychain did not give back the saved credentials. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the system's error.
+func NotRead(cx *core.Scope, detail string) string { return For(cx).NotRead(detail) }
+
+// NotRead is the package's NotRead in the language of msgs.
+func (msgs Messages) NotRead(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotRead(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notRead", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotRead; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notRead", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotRead; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The keychain did not give back the saved credentials. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "钥匙串未能读出已保存的凭据。" + detail
 		}
 	}
 }
@@ -555,3 +619,17 @@ func Close(cx *core.Scope) string { return textFor(cx, textClose) }
 
 // Close is the package's Close in the language of msgs.
 func (msgs Messages) Close() string { return msgs.text(textClose) }
+
+// LeaveTitle says "Leave without saving?"
+// in the language the app shows under cx.
+func LeaveTitle(cx *core.Scope) string { return textFor(cx, textLeaveTitle) }
+
+// LeaveTitle is the package's LeaveTitle in the language of msgs.
+func (msgs Messages) LeaveTitle() string { return msgs.text(textLeaveTitle) }
+
+// LeaveText says "Files on their way stop, and what is not saved is lost."
+// in the language the app shows under cx.
+func LeaveText(cx *core.Scope) string { return textFor(cx, textLeaveText) }
+
+// LeaveText is the package's LeaveText in the language of msgs.
+func (msgs Messages) LeaveText() string { return msgs.text(textLeaveText) }

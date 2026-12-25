@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -140,14 +141,20 @@ func (q *queuePage) messagesSection(cx *core.Scope, get func() Queue) core.Node 
 func (q *queuePage) consumersSection(cx *core.Scope, now Queue) core.Node {
 	rows := make([]core.Node, 0, len(now.Consumers)+1)
 	for _, c := range now.Consumers {
-		kind := locales.Worker(cx)
-		if c.Type == TypePull {
-			kind = ""
+		row := ui.FormRow{Title: consumerName(cx, c), Detail: summary(cx, c), TestID: "consumer"}
+		kind := func() string {
+			if c.Type == TypePull {
+				return ""
+			}
+			return locales.Worker(cx)
 		}
-		row := ui.FormRow{Title: consumerName(cx, c), Detail: summary(cx, c), Value: func() string { return kind }, TestID: "consumer"}
+		if c.Type != TypePull {
+			row.Control = kit.Aside(kind)
+		}
 		// The dialog has no fields for a type newer than this package.
 		if c.Type == TypeWorker || c.Type == TypePull {
 			row.OnPress = func() { q.consumer.edit(q, c) }
+			row = kit.Row(row, kind)
 		}
 		rows = append(rows, row)
 	}
@@ -167,7 +174,7 @@ func summary(cx *core.Scope, c Consumer) string {
 	if c.DeadLetterQueue != "" {
 		then = locales.ThenTo(cx, c.DeadLetterQueue)
 	}
-	return batch + " · " + locales.RetriesOf(cx, c.MaxRetries) + ", " + then
+	return batch + " · " + locales.RetriesThen(cx, locales.RetriesOf(cx, c.MaxRetries), then)
 }
 
 func (q *queuePage) producersSection(cx *core.Scope, now Queue) core.Node {
@@ -194,8 +201,8 @@ func (q *queuePage) producersSection(cx *core.Scope, now Queue) core.Node {
 
 func (q *queuePage) settingsSection(cx *core.Scope, get func() Queue) core.Node {
 	return ui.FormSection{Title: locales.Settings(cx), Children: []core.Node{
-		ui.FormRow{Title: locales.Delay(cx), Value: func() string { return orNone(cx, get().DeliveryDelay) }, OnPress: q.edit, TestID: "delay"},
-		ui.FormRow{Title: locales.Retention(cx), Value: func() string { return kit.Length(cx, get().Retention) }, OnPress: q.edit, TestID: "retention"},
+		kit.Row(ui.FormRow{Title: locales.Delay(cx), Value: func() string { return orNone(cx, get().DeliveryDelay) }, OnPress: q.edit, TestID: "delay"}),
+		kit.Row(ui.FormRow{Title: locales.Retention(cx), Value: func() string { return kit.Length(cx, get().Retention) }, OnPress: q.edit, TestID: "retention"}),
 		kit.Value(cx, locales.Id(cx), func() string { return q.id }),
 		ui.FormRow{Title: locales.CreatedOn(cx), Value: func() string { return kit.Time(cx, get().Created) }},
 	}}
@@ -276,6 +283,7 @@ func (p *page) consumerDialog(cx *core.Scope) core.Node {
 	}
 	var fields []core.Node
 	form := kit.Form{Open: f.open, Title: locales.AddConsumer(cx), TestID: "consumer-form",
+		Reload: q.queue.Refetch,
 		Valid: func() bool {
 			c := f.filled()
 			return c != old && (c.Type == TypePull || c.Script != "")
@@ -337,8 +345,8 @@ func (p *page) consumerDialog(cx *core.Scope) core.Node {
 					if text = strings.TrimSpace(text); text == "" || strings.EqualFold(text, locales.Automatic(cx)) {
 						return 0, true
 					}
-					n, err := strconv.Atoi(text)
-					return float64(n), err == nil
+					n, ok := input.Number(text)
+					return float64(n), ok
 				}}}
 		}})
 	return form

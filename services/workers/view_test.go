@@ -1,12 +1,16 @@
 package workers_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -501,6 +505,43 @@ func TestPhone(t *testing.T) {
 	app.WaitFor("id:log-row >> nth=0", wait)
 }
 
+// TestLongMessage shows a version's whole share of the traffic beside a message that fills the row.
+func TestLongMessage(t *testing.T) {
+	s := cftest.Demo()
+	notes := regexp.MustCompile(`"workers/message":\s*"[^"]*"`)
+	app := show(t, detour{s, func(r *http.Request) (*http.Response, error) {
+		res, err := s.RoundTrip(r)
+		if err != nil || !strings.HasSuffix(r.URL.Path, "/versions") {
+			return res, err
+		}
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			return nil, err
+		}
+		body = notes.ReplaceAll(body, []byte(`"workers/message": "Answer 404 as JSON when an order, a customer or a shipment is not there"`))
+		res.Body, res.ContentLength = io.NopCloser(bytes.NewReader(body)), int64(len(body))
+		res.Header.Del("Content-Length")
+		return res, nil
+	}}.session(), 900, desktop)
+	open(t, app, "acme-api", "overview")
+	app.WaitFor("id:active >> text:/^Answer 404/ >> nth=0", wait)
+	share := func(at string) core.Points { return app.Find(at + " >> text:/%$/ >> nth=0").WindowFrame().Size.Width }
+	whole := share("id:active")
+	app.Resize(390, 760)
+	app.Advance(time.Second)
+	if got := share("id:active"); got < whole {
+		t.Errorf("the share has %v of %v points", got, whole)
+	}
+	app.Press("id:tab-deployments")
+	app.WaitFor("text:Active", wait)
+	app.Press("text:Active")
+	app.WaitFor("id:deployed-version >> text:/^Answer 404/ >> nth=0", wait)
+	app.Advance(time.Second)
+	if got := share("id:deployed-version"); got < whole {
+		t.Errorf("the dialog's share has %v of %v points", got, whole)
+	}
+}
+
 // TestNarrowLog leaves room to read what is searched for beside the badge's longest text.
 func TestNarrowLog(t *testing.T) {
 	app := start(t, cftest.Demo(), 360)
@@ -641,5 +682,45 @@ func TestScriptName(t *testing.T) {
 		if got := workers.ScriptName(file); got != want {
 			t.Errorf("ScriptName(%q) = %q, want %q", file, got, want)
 		}
+	}
+}
+
+// TestPickedCopy takes away the copy of the module that a phone hands over.
+func TestPickedCopy(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	pick(t, app, "copy.js")
+	files, path := app.PickFiles, ""
+	app.PickFiles = func(r nsgotest.FilePick) []core.File {
+		picked := files(r)
+		picked[0].Temporary, path = true, picked[0].Path
+		return picked
+	}
+	app.WaitFor("id:add", wait)
+	app.Press("id:add")
+	app.WaitFor("text:/copy.js/", wait)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("the copy stays: %v", err)
+	}
+}
+
+// TestFilterFullLog filters a full log of a talkative Worker, 5 MB of lines: every event that comes and every letter typed filters it again, once and not once for each row.
+func TestFilterFullLog(t *testing.T) {
+	line := strings.Repeat("payload ", 125)
+	event := func(path string) string {
+		return `{"outcome":"ok","event":{"request":{"url":"https://a.example.com/` + path + `","method":"GET"},"response":{"status":200}},"logs":[{"level":"log","message":["` + strings.Repeat(line+`","`, 9) + line + `the end"]}],"exceptions":[]}`
+	}
+	l := &link{messages: make(chan string, 500)}
+	for i := range 499 {
+		l.messages <- event(strconv.Itoa(i))
+	}
+	app := show(t, wire{cftest.Demo(), links(l)}.session(), 900, desktop)
+	open(t, app, "acme-api", "logs")
+	app.WaitFor("text:GET a.example.com/498", 20*time.Second)
+	began := time.Now()
+	app.Type("id:search", "the end")
+	l.messages <- event("last")
+	app.WaitFor("text:GET a.example.com/last", 20*time.Second)
+	if took := time.Since(began); took > 5*time.Second {
+		t.Errorf("filtering took %v", took)
 	}
 }

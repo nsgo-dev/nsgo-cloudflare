@@ -11,6 +11,7 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -18,7 +19,11 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	// An app's catalog decides which languages show; this one has both.
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 // otherZone is a zone of the demo with no rules at all.
 const otherZone = "9a7806061c88ada191ed06f989cc3dac"
@@ -116,7 +121,7 @@ func TestMoveAndDelete(t *testing.T) {
 
 func TestTargetOf(t *testing.T) {
 	for value, want := range map[string][2]string{
-		"192.0.2.1": {"ip", "192.0.2.1"}, "2001:DB8::1": {"ip6", "2001:db8::1"}, "198.51.100.7/24": {"ip_range", "198.51.100.0/24"}, "2001:db8::/48": {"ip_range", "2001:db8::/48"}, "192.0.2.0/28": {"", "192.0.2.0/28"},
+		"192.0.2.1": {"ip", "192.0.2.1"}, "２０３．０．１１３．９": {"ip", "203.0.113.9"}, "2001:DB8::1": {"ip6", "2001:db8::1"}, "198.51.100.7/24": {"ip_range", "198.51.100.0/24"}, "2001:db8::/48": {"ip_range", "2001:db8::/48"}, "192.0.2.0/28": {"", "192.0.2.0/28"},
 		"as13335": {"asn", "AS13335"}, "13335": {"asn", "AS13335"}, " de ": {"country", "DE"}, "T1": {"country", "T1"}, "germany": {"", "germany"}, "": {"", ""}, "AS": {"country", "AS"},
 	} {
 		if target, clean := firewall.TargetOf(value); target != want[0] || clean != want[1] {
@@ -593,6 +598,22 @@ func TestComplete(t *testing.T) {
 	app.WaitFor("text:/^http.request.uri.path/", 5*time.Second)
 }
 
+// TestCompletionLanguage says in the user's language what the names in the list are.
+func TestCompletionLanguage(t *testing.T) {
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return firewall.View{Session: cftest.Demo().Session(), ZoneID: otherZone, ZoneName: "example.com"}
+	}, nsgotest.Size(1000, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}))
+	app.WaitFor("id:no-rules", 5*time.Second)
+	app.Press("id:add")
+	app.WaitFor("id:rule-page", 5*time.Second)
+	app.Type("id:expression", "l")
+	for _, kind := range []string{"函数", "运算符"} {
+		app.WaitFor("text:"+kind+" >> nth=0", 5*time.Second)
+	}
+	app.Type("id:expression", "ow http.")
+	app.WaitFor("text:字段 >> nth=0", 5*time.Second)
+}
+
 // TestEventsWithoutCounts counts the events at hand on a plan whose counts Cloudflare refuses.
 func TestEventsWithoutCounts(t *testing.T) {
 	s := cftest.New()
@@ -609,6 +630,13 @@ func TestEventsWithoutCounts(t *testing.T) {
 	app.Press("text:Events")
 	app.WaitFor("text:Block 1", 5*time.Second)
 	app.WaitFor("text:In the 2 newest events", 5*time.Second)
+}
+
+// TestNoZone does not take a request that led nowhere for a zone without rules.
+func TestNoZone(t *testing.T) {
+	if set, err := firewall.NewClient(cftest.Demo().Session()).CustomRules(t.Context(), ""); err == nil {
+		t.Errorf("no zone has %v", set)
+	}
 }
 
 func TestFailure(t *testing.T) {
@@ -678,5 +706,48 @@ func TestLook(t *testing.T) {
 			app.Press("id:event >> text:GET /admin/setup.php >> nth=0")
 			shot("id:event-info", "event")
 		})
+	}
+}
+
+// TestRuleActions does from the row itself what its switch and its menu do, which VoiceOver on a phone does not reach inside it.
+func TestRuleActions(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
+	first := rules(t, s, cftest.ZoneID).Rules[0].ID
+	row := "id:rule-" + first
+	app.Find(row + " >> role:button More for Uptime checks")
+	app.AccessibilityAction(row, "Turn off")
+	app.WaitUntil(5*time.Second, func() bool { return !rules(t, s, cftest.ZoneID).Rules[0].Enabled })
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled(row + " >> id:rule-enabled") })
+	if label := app.Find(row).Props.Label; !strings.HasPrefix(label, "Uptime checks, Action Skip, ") || !strings.HasSuffix(label, ", Enabled Off") {
+		t.Errorf("the row reads %q", label)
+	}
+	app.AccessibilityAction(row, "Move down")
+	app.WaitUntil(5*time.Second, func() bool { return rules(t, s, cftest.ZoneID).Rules[1].ID == first })
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled(row + " >> id:rule-enabled") })
+	app.AccessibilityAction(row, "Delete")
+	app.WaitFor("text:Delete Uptime checks?", 5*time.Second)
+}
+
+// TestDeletedRuleFocus deletes a rule by the keyboard alone, which then goes on from the rule that took its place.
+func TestDeletedRuleFocus(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s)
+	app.WaitFor("text:Uptime checks", 5*time.Second)
+	list := rules(t, s, cftest.ZoneID).Rules
+	app.Focus("id:rule-" + list[0].ID + " >> id:rule-menu")
+	app.Key("enter")
+	app.WaitFor("id:rule-delete", 5*time.Second)
+	app.Key("end")
+	app.Key("enter")
+	app.WaitFor("id:confirm-action", 5*time.Second)
+	app.Focus("id:confirm-action")
+	app.Key("enter")
+	app.WaitForGone("id:rule-"+list[0].ID, 5*time.Second)
+	app.WaitForGone("id:confirm", 5*time.Second)
+	app.Advance(2 * time.Second)
+	if next := app.Find("id:rule-" + list[1].ID); !next.Focused {
+		t.Errorf("the focus is not on the next rule\n%s", app.Dump())
 	}
 }

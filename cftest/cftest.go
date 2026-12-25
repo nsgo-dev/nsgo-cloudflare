@@ -95,7 +95,7 @@ func envelope(status int, fields map[string]any) Response {
 	return Response{Status: status, ContentType: "application/json", Body: body}
 }
 
-// Server is a fake of the API. Its handlers run one at a time, so they share data without locks of their own.
+// Server is a fake of the API. Its handlers run one at a time, so they share data without locks of their own, and none may call Handle, HandleGraphQL or Requests, or send a request through Session, which all wait for it to end.
 type Server struct {
 	mu       sync.Mutex
 	mux      *http.ServeMux

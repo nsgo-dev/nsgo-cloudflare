@@ -44,7 +44,7 @@ func (s *scriptPage) code(cx *core.Scope) core.Node {
 			}
 			save := func() {
 				m := core.Untracked(cx, module)
-				cx.SaveFile(core.SaveOptions{Name: path.Base(m.Name), Data: m.Content}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
+				cx.SaveFile(core.SaveOptions{Name: kit.FileName(path.Base(m.Name), "module"), Data: m.Content}, func(_ bool, _ string, err error) { kit.Fail(cx, err) })
 			}
 			return core.VStack(ui.FillRest,
 				kit.Bar(
@@ -52,7 +52,7 @@ func (s *scriptPage) code(cx *core.Scope) core.Node {
 					core.Text{ContentFunc: func() string { return kit.Bytes(cx, float64(len(module().Content))) }, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, AlignSelf: core.AlignCenter})},
 					core.Spacer(),
 					core.Show{When: func() bool { return module().IsText() }, Then: func(cx *core.Scope) core.Node {
-						return kit.CopyButton(cx, func() string { return string(module().Content) })
+						return kit.CopyButton(cx, locales.Module(cx), func() string { return string(module().Content) })
 					}},
 					ui.IconButton{Icon: lucide.Download, Label: locales.Download(cx), OnPress: save, TestID: "download"},
 				),

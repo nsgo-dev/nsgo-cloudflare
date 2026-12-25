@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules/locales"
 )
@@ -67,7 +68,7 @@ func (f *valueField) input(phase Phase, label, example, exampleExpression, testI
 		case static:
 			return ui.Input{Label: label, Value: f.text.Get, OnChange: f.text.Set, Placeholder: example, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: testID}
 		case dynamic:
-			return expressionEditor(phase, f.expression, label, exampleExpression, 1, testID)
+			return expressionEditor(cx, phase, f.expression, label, exampleExpression, 1, testID)
 		}
 		return core.Group{}
 	})
@@ -359,7 +360,7 @@ func (f *rulePage) originPart() part {
 	host, sni, record, number := core.NewSignal(f.cx, was.HostHeader), core.NewSignal(f.cx, was.SNI), core.NewSignal(f.cx, was.Host), core.NewSignal(f.cx, port)
 	get := func() Origin {
 		o := Origin{HostHeader: strings.TrimSpace(host.Get()), SNI: strings.TrimSpace(sni.Get()), Host: strings.TrimSpace(record.Get())}
-		o.Port, _ = strconv.Atoi(strings.TrimSpace(number.Get()))
+		o.Port, _ = input.Number(number.Get())
 		return o
 	}
 	return part{

@@ -166,7 +166,7 @@ func (t *pageRulesTab) view(cx *core.Scope) core.Node {
 				Columns: []kit.Column[PageRule]{
 					{Title: locales.UrlPattern(cx), Flex: 2, Text: func(r PageRule) string { return r.Target }},
 					{Title: locales.Does(cx), Flex: 3, Mono: true, Text: func(r PageRule) string { return strings.Join(actionLines(r), dot) }},
-					{Title: locales.Status(cx), Width: 72, Trailing: true, Cell: func(cx *core.Scope, row func() PageRule) core.Node {
+					{Title: locales.Status(cx), Width: 72, Trailing: true, Text: func(r PageRule) string { return kit.OnOff(cx, r.Enabled) }, Cell: func(cx *core.Scope, row func() PageRule) core.Node {
 						return ui.Badge{TextFunc: func() string {
 							if row().Enabled {
 								return locales.On(cx)

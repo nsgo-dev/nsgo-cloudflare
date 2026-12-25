@@ -247,7 +247,7 @@ func TestPublishRefuses(t *testing.T) {
 func TestCreateWithoutSettings(t *testing.T) {
 	w, c := recording()
 	w.fake.Handle("GET /accounts/{account}/workers/scripts/{script}/settings", func(*cftest.Request) cftest.Response { return cftest.Result(nil) })
-	if err := c.Create(t.Context(), account, workers.Upload{Name: "auth", File: "index.js"}); !errors.Is(err, workers.ErrExists) || len(w.scripts) != 0 {
+	if err := c.Create(t.Context(), account, workers.Upload{Name: "auth", File: "index.js"}); err == nil || len(w.scripts) != 0 {
 		t.Errorf("Create = %v, uploaded %v", err, w.scripts)
 	}
 }

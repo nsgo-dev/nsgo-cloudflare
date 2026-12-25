@@ -69,7 +69,7 @@ func (p *page) object(cx *core.Scope, r route) base.NavPage {
 func (o *objectPage) overview(cx *core.Scope) core.Node {
 	// An ID is longer than a row's value.
 	long := func(title, text string) core.Node {
-		return ui.FormRow{Title: title, Control: kit.CopyButton(cx, func() string { return text }), Below: core.Text{Content: text, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "object-target"}}
+		return ui.FormRow{Title: title, Control: kit.CopyButton(cx, title, func() string { return text }), Below: core.Text{Content: text, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "object-target"}}
 	}
 	rows := []core.Node{}
 	if o.object.ID != "" {
@@ -192,9 +192,7 @@ func fileName(object Target) string {
 		}
 		return r
 	}, object.Name)
-	if name = strings.Trim(name, ". "); name == "" {
-		return "object"
-	}
+	name = kit.FileName(strings.Trim(name, ". "), "object")
 	for len(name) > 100 {
 		_, size := utf8.DecodeLastRuneInString(name)
 		name = name[:len(name)-size]

@@ -12,6 +12,7 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -660,6 +661,40 @@ func TestPhone(t *testing.T) {
 	app.WaitFor("text:/A-20311/", 5*time.Second)
 }
 
+// TestPhoneConsumer shows what a consumer is beside its long summary.
+func TestPhoneConsumer(t *testing.T) {
+	app := start(t, cftest.Demo(), 390)
+	open(t, app, "orders")
+	if kind, whole := app.Find("id:consumer >> text:Worker").WindowFrame().Size.Width, app.Find("id:producer >> text:Worker >> nth=0").WindowFrame().Size.Width; kind < whole {
+		t.Fatalf("the consumer's kind has %v of %v points", kind, whole)
+	}
+}
+
+// TestPhoneForm keeps the fields side by side in one line where a label takes two.
+func TestPhoneForm(t *testing.T) {
+	app := start(t, cftest.Demo(), 390)
+	open(t, app, "newsletter")
+	app.Press("id:add-consumer")
+	app.Press("id:consumer-pull")
+	app.Advance(time.Second)
+	batch, hidden := app.Find("id:consumer-batch").WindowFrame(), app.Find("id:consumer-visibility").WindowFrame()
+	if low, other := batch.Origin.Y+batch.Size.Height, hidden.Origin.Y+hidden.Size.Height; low != other {
+		t.Fatalf("the batch size ends at %v, the time beside it at %v", low, other)
+	}
+}
+
+// TestChinese joins the parts of a consumer's summary as Chinese does.
+func TestChinese(t *testing.T) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	defer i18n.SetApp(nil)
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return queues.View{Session: cftest.Demo().Session(), AccountID: cftest.AccountID}
+	},
+		nsgotest.Size(900, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}))
+	open(t, app, "orders")
+	app.WaitFor("id:consumer >> text:/重试 5 次，之后转到 orders-failed$/", 5*time.Second)
+}
+
 // TestLook saves how the pages look; only a run on a platform draws.
 func TestLook(t *testing.T) {
 	shot := func(app *nsgotest.App, name string) {
@@ -717,6 +752,14 @@ func TestLook(t *testing.T) {
 		app := start(t, cftest.Demo(), 390)
 		app.WaitFor("text:newsletter", 5*time.Second)
 		shot(app, "phone-queues")
+		open(t, app, "newsletter")
+		app.Press("id:add-consumer")
+		app.Press("id:consumer-pull")
+		shot(app, "phone-add-pull")
+		app.Press("id:consumer-form-cancel")
+		app.Advance(time.Second)
+		app.Press("label:Back")
+		app.Advance(time.Second)
 		open(t, app, "orders-failed")
 		shot(app, "phone-queue")
 		app.Press("id:browse")

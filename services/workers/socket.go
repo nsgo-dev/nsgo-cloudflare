@@ -2,7 +2,9 @@ package workers
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/coder/websocket"
 )
@@ -31,9 +33,13 @@ func dialer(client *http.Client) Dialer {
 	if t, ok := client.Transport.(socketDialer); ok {
 		return t.DialSocket
 	}
-	return func(ctx context.Context, url, protocol string) (Socket, error) {
-		conn, _, err := websocket.Dial(ctx, url, dialOptions(client, protocol))
+	return func(ctx context.Context, address, protocol string) (Socket, error) {
+		conn, _, err := websocket.Dial(ctx, address, dialOptions(client, protocol))
 		if err != nil {
+			// The error's own text would hold the address, which is all it takes to listen.
+			if ue, ok := errors.AsType[*url.Error](err); ok {
+				return nil, &url.Error{Op: ue.Op, URL: "the live log", Err: ue.Err}
+			}
 			return nil, err
 		}
 		conn.SetReadLimit(maxMessage)

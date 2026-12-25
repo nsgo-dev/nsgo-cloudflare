@@ -44,8 +44,15 @@ func (p *page) rulesView(cx *core.Scope) core.Node {
 			index := func(r Rule) int { return slices.IndexFunc(get().Rules, func(o Rule) bool { return o.ID == r.ID }) }
 			return kit.Table[Rule]{TestID: "rule", Label: locales.CustomRules(cx), Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID },
 				OnOpen: func(r Rule) { p.nav.Push(route{form: true, rule: r}) }, Name: func(r Rule) string { return p.called(cx, r) },
+				Acts: func(r Rule) []kit.Act {
+					acts := kit.Acts(p.ruleItems(cx, func() Rule { return r }, get, index)...)
+					if !p.task.Busy() {
+						acts = append(acts, kit.Switching(cx, r.Enabled, func(on bool) { p.enable(r, on) }))
+					}
+					return acts
+				},
 				Columns: []kit.Column[Rule]{
-					{Title: locales.Rule(cx), Flex: 2, Cell: func(cx *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Rule(cx), Flex: 2, Text: func(r Rule) string { return ruleName(cx, r) }, Cell: func(cx *core.Scope, row func() Rule) core.Node {
 						return core.HStack(core.Style{Gap: 8, MinWidth: core.Pt(0)},
 							core.Text{ContentFunc: func() string { return strconv.Itoa(index(row()) + 1) }, Style: ui.TypeBody.Merge(core.Style{Color: ui.ColorFaint, MinWidth: core.Pt(14)})},
 							core.Text{ContentFunc: func() string { return ruleName(cx, row()) }, MaxLines: 1, StyleFunc: func() core.Style {
@@ -56,11 +63,11 @@ func (p *page) rulesView(cx *core.Scope) core.Node {
 								return s
 							}})
 					}},
-					{Title: locales.Action(cx), Width: 158, Cell: func(cx *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Action(cx), Width: 158, Text: func(r Rule) string { return actionText(cx, r.Action) }, Cell: func(cx *core.Scope, row func() Rule) core.Node {
 						return actionBadge(cx, func() string { return row().Action })
 					}},
 					{Title: locales.Expression(cx), Flex: 3, Mono: true, Text: func(r Rule) string { return oneLine(r.Expression) }},
-					{Title: locales.Enabled(cx), Width: 52, Trailing: true, Cell: func(cx *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Enabled(cx), Width: 52, Trailing: true, Text: func(r Rule) string { return kit.OnOff(cx, r.Enabled) }, Cell: func(cx *core.Scope, row func() Rule) core.Node {
 						return ui.Switch{LabelFunc: func() string { return locales.EnableRule(cx, p.called(cx, row())) }, Disabled: p.task.Busy, Checked: func() bool { return row().Enabled }, Size: ui.SizeSmall, TestID: "rule-enabled",
 							OnChange: func(on bool) { p.enable(core.Untracked(cx, row), on) }}
 					}},
@@ -69,8 +76,8 @@ func (p *page) rulesView(cx *core.Scope) core.Node {
 		}}
 }
 
-func (p *page) ruleMenu(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) core.Node {
-	open := core.NewSignal(cx, false)
+// ruleItems is what the menu of row does.
+func (p *page) ruleItems(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) []core.Node {
 	rule := func() Rule { return core.Untracked(cx, row) }
 	// Changes go one at a time, since each answers with all the rules.
 	first := func() bool { return index(row()) <= 0 || p.task.Busy() }
@@ -89,18 +96,24 @@ func (p *page) ruleMenu(cx *core.Scope, row func() Rule, get func() Ruleset, ind
 		}
 	}
 	const end = 1 << 20
-	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.More(cx), TestID: "rule-menu",
-		Trigger: ui.Button{Icon: lucide.Ellipsis, Label: locales.More(cx), Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
-		Children: []core.Node{
-			ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { p.nav.Push(route{form: true, rule: rule()}) }, TestID: "rule-edit"},
-			ui.MenuSeparator{},
-			ui.MenuItem{Text: locales.MoveTop(cx), Icon: lucide.ArrowUpToLine, Disabled: first, OnSelect: to(-end), TestID: "rule-top"},
-			ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: first, OnSelect: to(-1), TestID: "rule-up"},
-			ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: last, OnSelect: to(2), TestID: "rule-down"},
-			ui.MenuItem{Text: locales.MoveBottom(cx), Icon: lucide.ArrowDownToLine, Disabled: last, OnSelect: to(end), TestID: "rule-bottom"},
-			ui.MenuSeparator{},
-			ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { p.remove(p.confirm, rule(), nil) }, TestID: "rule-delete"},
-		}}
+	return []core.Node{
+		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { p.nav.Push(route{form: true, rule: rule()}) }, TestID: "rule-edit"},
+		ui.MenuSeparator{},
+		ui.MenuItem{Text: locales.MoveTop(cx), Icon: lucide.ArrowUpToLine, Disabled: first, OnSelect: to(-end), TestID: "rule-top"},
+		ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: first, OnSelect: to(-1), TestID: "rule-up"},
+		ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: last, OnSelect: to(2), TestID: "rule-down"},
+		ui.MenuItem{Text: locales.MoveBottom(cx), Icon: lucide.ArrowDownToLine, Disabled: last, OnSelect: to(end), TestID: "rule-bottom"},
+		ui.MenuSeparator{},
+		ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { p.remove(p.confirm, rule(), nil) }, TestID: "rule-delete"},
+	}
+}
+
+func (p *page) ruleMenu(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) core.Node {
+	open := core.NewSignal(cx, false)
+	label := func() string { return locales.MoreFor(cx, p.called(cx, row())) }
+	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, LabelFunc: label, TestID: "rule-menu",
+		Trigger: ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
+		Children: p.ruleItems(cx, row, get, index)}
 }
 
 // current is the custom rules as they show.
@@ -277,9 +290,9 @@ func (f *rulePage) save() {
 // leave goes back, and asks first when that loses what was typed.
 func (f *rulePage) leave() {
 	out := func() {
-		saving := core.Untracked(f.cx, f.saving.Busy)
+		unsure := f.saving.Unsure()
 		f.nav.Pop(1)
-		if saving {
+		if unsure {
 			// Cloudflare may have saved it all the same.
 			f.rules.Refetch()
 		}
@@ -316,7 +329,7 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 			return core.Text{ContentFunc: func() string { return kit.Explain(cx, f.saving.Err()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "form-error"}
 		}},
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
-		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(f.expression, locales.Expression(cx), `http.host eq "`+zone+`" and http.request.uri.path eq "/login"`)},
+		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(cx, f.expression, locales.Expression(cx), `http.host eq "`+zone+`" and http.request.uri.path eq "/login"`)},
 		kit.Field{Label: locales.Action(cx), Control: ui.Select[string]{Options: options, Value: f.action.Get, OnChange: f.action.Set, Label: locales.Action(cx), Style: core.Style{Width: core.Pt(280)}, TestID: "form-action"}},
 		core.Show{When: func() bool { return f.action.Get() == SkipRules }, Then: f.skipChoices},
 		core.Show{When: func() bool { return f.action.Get() == f.old.Action && len(f.old.Settings()) > 0 }, Then: func(cx *core.Scope) core.Node {
@@ -394,7 +407,12 @@ func (p *page) limitsView(cx *core.Scope) core.Node {
 					{Title: locales.Rule(cx), Flex: 2, Text: func(r Rule) string { return ruleName(cx, r) }},
 					{Title: locales.Limit(cx), Flex: 2, Text: limit},
 					{Title: locales.Expression(cx), Flex: 3, Mono: true, Wide: true, Text: func(r Rule) string { return oneLine(r.Expression) }},
-					{Title: locales.Action(cx), Width: 158, Trailing: true, Cell: func(cx *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Action(cx), Width: 158, Trailing: true, Text: func(r Rule) string {
+						if !r.Enabled {
+							return locales.Off(cx)
+						}
+						return actionText(cx, r.Action)
+					}, Cell: func(cx *core.Scope, row func() Rule) core.Node {
 						return core.Dynamic(func(cx *core.Scope) core.Node {
 							if !row().Enabled {
 								return core.View{Children: []core.Node{ui.Badge{Text: locales.Off(cx)}}}

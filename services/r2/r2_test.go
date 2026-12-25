@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
@@ -279,6 +281,34 @@ func TestDeleteObjects(t *testing.T) {
 	}
 }
 
+// TestDeleteMany deletes thousands of objects in a few requests, of which Cloudflare allows 1,200 in five minutes, and says what it could not delete.
+func TestDeleteMany(t *testing.T) {
+	s := cftest.Demo()
+	c := r2.NewClient(s.Session())
+	keys := []string{"robots.txt"}
+	for i := range 2500 {
+		keys = append(keys, fmt.Sprintf("gone-%04d", i))
+	}
+	keys = append(keys, "css/site.css")
+	if n, err := c.DeleteObjects(t.Context(), account, assets, keys); n != len(keys) || err != nil {
+		t.Errorf("DeleteObjects = %d of %d, %v", n, len(keys), err)
+	}
+	if n := sent(s, "DELETE "); n > 3 {
+		t.Errorf("%d requests", n)
+	}
+	for _, key := range []string{"robots.txt", "css/site.css"} {
+		if there, err := c.Exists(t.Context(), account, assets, key); there || err != nil {
+			t.Errorf("%s is there: %v, %v", key, there, err)
+		}
+	}
+	s.Handle("DELETE /accounts/{account}/r2/buckets/{bucket}/objects", func(*cftest.Request) cftest.Response {
+		return cftest.Raw("application/json", []byte(`{"success":false,"result":null,"errors":[{"code":10007,"message":"The specified key does not exist."},{"code":10069,"message":"The object is locked by the bucket policy."},{"code":10069,"message":"The object is locked by the bucket policy."}]}`))
+	})
+	if n, err := c.DeleteObjects(t.Context(), account, assets, keys); n != 998 || err == nil || err.Error() != "The object is locked by the bucket policy. (10069)" {
+		t.Errorf("with locked objects DeleteObjects = %d, %v", n, err)
+	}
+}
+
 // TestDeleteWhatIsGone deletes what somebody else did meanwhile: Cloudflare refuses each key that is not there, and the rest have to go all the same.
 func TestDeleteWhatIsGone(t *testing.T) {
 	c := r2.NewClient(cftest.Demo().Session())
@@ -373,6 +403,12 @@ func TestDomains(t *testing.T) {
 	if err := c.AddDomain(ctx, account, assets, "deep.files.example.com", ""); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.AddDomain(ctx, account, assets, "https://Bücher.example.com/", ""); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := c.Domains(ctx, account, assets); err != nil || !slices.ContainsFunc(list, func(d r2.Domain) bool { return d.Name == "xn--bcher-kva.example.com" }) {
+		t.Fatalf("Domains = %+v, %v", list, err)
+	}
 	if err := c.AddDomain(ctx, account, assets, "files.example.org", ""); !errors.Is(err, r2.ErrNoZone) {
 		t.Fatalf("a domain of no zone = %v", err)
 	}
@@ -380,7 +416,7 @@ func TestDomains(t *testing.T) {
 		t.Fatal(err)
 	}
 	list, err := c.Domains(ctx, account, assets)
-	if err != nil || len(list) != 2 || list[1].ZoneID != cftest.ZoneID || list[1].Enabled {
+	if err != nil || len(list) != 3 || list[1].ZoneID != cftest.ZoneID || list[1].Enabled {
 		t.Fatalf("Domains = %+v, %v", list, err)
 	}
 	if err := c.RemoveDomain(ctx, account, assets, "deep.files.example.com"); err != nil {
@@ -401,7 +437,7 @@ func TestCreateBucket(t *testing.T) {
 		t.Fatal("a name Cloudflare refuses can be sent")
 	}
 	app.Clear("id:bucket-name")
-	app.Type("id:bucket-name", "staging")
+	app.Type("id:bucket-name", " staging ")
 	app.Press("id:bucket-form-submit")
 	app.WaitFor("id:bucket-form-error", 5*time.Second)
 	app.Clear("id:bucket-name")
@@ -591,6 +627,27 @@ func TestCancelUpload(t *testing.T) {
 	}
 }
 
+// TestObjectSheet opens an object as an app that takes a phone's forms does: a sheet, no wider than the window.
+func TestObjectSheet(t *testing.T) {
+	s := cftest.Demo()
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchOn, Compact: ui.CompactAuto})
+		return r2.View{Session: s.Session(), AccountID: account}
+	}, nsgotest.Size(390, 780), nsgotest.Environment(core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone, Locale: "en-US"}))
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
+	app.Press("id:bucket-acme-assets")
+	app.WaitFor("id:object-sunrise.png", 5*time.Second)
+	app.Press("id:object-sunrise.png")
+	app.WaitFor("id:preview-image", 5*time.Second)
+	app.Advance(time.Second)
+	for _, id := range []string{"preview-image", "object-delete", "object-close"} {
+		if f := app.Find("id:" + id).Bounds(); f.Origin.X < 0 || f.Origin.X+f.Size.Width > 390 {
+			t.Errorf("%s stands at %v, past a window 390 points wide", id, f)
+		}
+	}
+	app.Screenshot("phone-object-sheet")
+}
+
 func TestPreviewAndDownload(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
@@ -623,7 +680,7 @@ func TestDeleteSelected(t *testing.T) {
 	app.Press("id:delete-selected")
 	app.Press("id:confirm-action")
 	app.WaitForGone("id:object-robots.txt", 5*time.Second)
-	if sent(s, "DELETE ") != 2 || app.Exists("id:object-index.html") || !app.Exists("id:object-sunrise.png") {
+	if sent(s, "DELETE ") != 1 || app.Exists("id:object-index.html") || !app.Exists("id:object-sunrise.png") {
 		t.Fatalf("deleted %v", s.Requests())
 	}
 	app.WaitFor("id:search", 5*time.Second)
@@ -665,7 +722,7 @@ func TestSettings(t *testing.T) {
 	app.Press("id:domain-form-submit")
 	app.WaitFor("text:/in no zone/", 5*time.Second)
 	app.Clear("id:domain-name")
-	app.Type("id:domain-name", "files.example.com")
+	app.Type("id:domain-name", "https://files.example.com/")
 	app.Press("id:domain-form-submit")
 	app.WaitFor("id:domain-files.example.com", 5*time.Second)
 	app.Press("id:domain-files.example.com >> id:domain-remove")
@@ -1127,6 +1184,17 @@ func TestViewGoes(t *testing.T) {
 }
 
 // TestRulesChangedMeanwhile asks before saving over rules that another program added since the page opened.
+func TestRuleOnDay(t *testing.T) {
+	s := cftest.Demo()
+	rules := `[{"id": "sale", "enabled": true, "conditions": {"prefix": "sale/"}, "deleteObjectsTransition": {"condition": {"type": "Date", "date": "2027-01-31T00:00:00Z"}}}]`
+	if err := r2.NewClient(s.Session()).SetLifecycle(t.Context(), account, assets, rules); err != nil {
+		t.Fatal(err)
+	}
+	app := openAssets(t, s, 900)
+	app.Press("id:settings")
+	app.WaitFor("text:Jan 31, 2027", 5*time.Second)
+}
+
 func TestRulesChangedMeanwhile(t *testing.T) {
 	s := cftest.Demo()
 	app := openAssets(t, s, 900)
@@ -1177,4 +1245,64 @@ func TestCreateLosesAnswer(t *testing.T) {
 	app.WaitFor("id:bucket-form-error", 5*time.Second)
 	app.Press("id:bucket-form-cancel")
 	app.WaitFor("id:bucket-fresh-bucket", 5*time.Second)
+}
+
+// stalled holds back what is sent to be stored until it is opened.
+type stalled struct {
+	next http.RoundTripper
+	open chan struct{}
+}
+
+func (h stalled) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == http.MethodPut {
+		<-h.open
+	}
+	return h.next.RoundTrip(r)
+}
+
+// TestManyFiles builds the rows of the transfers that show, however many files are on their way.
+func TestManyFiles(t *testing.T) {
+	h := stalled{cftest.Demo(), make(chan struct{})}
+	s := session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: h}})
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return r2.View{Session: s, AccountID: account} }, nsgotest.Size(900, 700),
+		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
+	app.Press("id:bucket-acme-assets")
+	app.WaitFor("id:object-index.html", 5*time.Second)
+	files := map[string]string{}
+	for i := range 400 {
+		files[fmt.Sprintf("photo-%03d.jpg", i)] = "x"
+	}
+	pick(t, app, files)
+	app.Press("id:upload")
+	app.WaitFor("id:transfers", 5*time.Second)
+	built := len(app.QueryMounted("id:transfer-stop"))
+	close(h.open)
+	if built == 0 || built > 40 {
+		t.Errorf("%d rows are built", built)
+	}
+	app.WaitForGone("id:transfers", time.Minute)
+	if !app.Exists("id:object-index.html") {
+		t.Error("the list is gone")
+	}
+}
+
+// TestDownloadPages downloads a web page and JSON as they are, also where they look like an answer of the API's.
+func TestDownloadPages(t *testing.T) {
+	c := r2.NewClient(cftest.Demo().Session())
+	for name, want := range map[string]string{"page.html": "<!doctype html><title>Acme</title>", "answer.json": `{"success":false,"errors":[]}`, "empty.json": ""} {
+		if _, err := c.Upload(t.Context(), account, assets, r2.Upload{Key: name, Body: strings.NewReader(want), Size: int64(len(want))}); err != nil {
+			t.Fatal(err)
+		}
+		d, err := c.Download(t.Context(), account, assets, name)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		got, err := io.ReadAll(d.Body)
+		_ = d.Body.Close()
+		if err != nil || string(got) != want {
+			t.Errorf("%s: downloaded %q, %v", name, got, err)
+		}
+	}
 }

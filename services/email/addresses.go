@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email/locales"
 )
@@ -45,11 +46,10 @@ func (p *page) destinationsView(cx *core.Scope) core.Node {
 					p.address.shown.Set(a)
 					p.address.info.Set(true)
 				},
-				Name: func(a Address) string { return a.Email + ", " + addressState(cx, a) },
 				Columns: []kit.Column[Address]{
 					{Title: locales.Email(cx), Flex: 3, Text: func(a Address) string { return a.Email }},
 					{Title: locales.Added(cx), Flex: 1, Text: func(a Address) string { return kit.Ago(cx, a.Created) }},
-					{Title: locales.State(cx), Width: 96, Trailing: true, Cell: func(cx *core.Scope, row func() Address) core.Node {
+					{Title: locales.State(cx), Width: 96, Trailing: true, Text: func(a Address) string { return addressState(cx, a) }, Cell: func(cx *core.Scope, row func() Address) core.Node {
 						return badge("", func() string { return addressState(cx, row()) }, func() ui.BadgeVariant {
 							if row().Verified.IsZero() {
 								return ui.BadgeWarn
@@ -63,9 +63,10 @@ func (p *page) destinationsView(cx *core.Scope) core.Node {
 
 func (p *page) addressDialog(cx *core.Scope) core.Node {
 	f := &p.address
-	email := func() string { return strings.TrimSpace(f.email.Get()) }
+	email := func() string { return strings.TrimSpace(input.Narrow(f.email.Get())) }
 	var made Address
 	return kit.Form{Open: f.open, Title: locales.AddAddress(cx), Action: locales.AddAddress(cx), TestID: "address-form",
+		Reload: p.addresses.Refetch,
 		Fields: []core.Node{kit.TextField(locales.Email(cx), f.email, ui.Input{Placeholder: "you@example.net", AutoFocus: true, KeyboardType: core.KeyboardEmail, MaxLength: MaxAddress, TestID: "address-email"})},
 		Valid: func() bool {
 			name, host, ok := strings.Cut(email(), "@")

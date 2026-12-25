@@ -17,6 +17,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cffirewall "github.com/cloudflare/cloudflare-go/v7/firewall"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -229,10 +230,16 @@ func (c *Client) rulesets(ctx context.Context, method, zoneID, path string, in a
 	return set, nil
 }
 
+// noneYet reports whether err says that the zone has no rules of a phase yet, and not that the request led nowhere, as with a zone's ID that is empty or malformed.
+func noneYet(err error) bool {
+	e, ok := session.AsAPIError(err)
+	return ok && e.Status == http.StatusNotFound && !slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == 7000 || p.Code == 7003 })
+}
+
 // entry returns the zone's own rules of a phase, none when it never had any.
 func (c *Client) entry(ctx context.Context, zoneID, phase string) (Ruleset, error) {
 	set, err := c.rulesets(ctx, http.MethodGet, zoneID, "/phases/"+phase+"/entrypoint", nil)
-	if session.KindOf(err) == session.KindNotFound {
+	if noneYet(err) {
 		return Ruleset{}, nil
 	}
 	return set, err
@@ -361,7 +368,7 @@ func (c *Client) DeleteAccess(ctx context.Context, zoneID, id string) error {
 
 // TargetOf tells what an access rule's value is, and writes it as Cloudflare does: an address, a range of it, a network's number with or without "AS", or a country's two letters. The target is empty for anything else, such as a range of a size these rules do not take.
 func TargetOf(value string) (target, clean string) {
-	value = strings.TrimSpace(value)
+	value = strings.TrimSpace(input.Narrow(value))
 	upper := strings.ToUpper(value)
 	if prefix, err := netip.ParsePrefix(value); err == nil {
 		sizes := []int{16, 24}

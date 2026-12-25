@@ -335,8 +335,9 @@ func workflowsData(s *Server) {
 	}
 
 	digest := add("weekly-digest", "WeeklyDigest", "acme-api", 45*24*time.Hour)
-	next := time.Now().UTC().Truncate(24 * time.Hour).Add(30 * time.Hour)
-	digest.schedules = []map[string]any{{"cron": "0 6 * * MON", "next_instance": flowTime(next)}, {"cron": "*/30 9-17 * * *", "next_instance": flowTime(next.Add(3 * time.Hour))}}
+	tomorrow := time.Now().UTC().Truncate(24*time.Hour).AddDate(0, 0, 1)
+	monday := tomorrow.AddDate(0, 0, int(7+time.Monday-tomorrow.Weekday())%7)
+	digest.schedules = []map[string]any{{"cron": "0 6 * * MON", "next_instance": flowTime(monday.Add(6 * time.Hour))}, {"cron": "*/30 9-17 * * *", "next_instance": flowTime(tomorrow.Add(9 * time.Hour))}}
 	digest.plan = []flowStep{{kind: "step", name: "collect-1", output: map[string]any{"stories": 12}}, {kind: "step", name: "send-1", output: 4210}}
 	digest.result = 4210
 	sent := run(digest, "cron-*/30 9-17 * * *-1798272000000", "complete", "cron", 3*time.Hour, 4*time.Second, map[string]any{})

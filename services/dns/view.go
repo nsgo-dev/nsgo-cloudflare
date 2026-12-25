@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -40,7 +42,9 @@ type page struct {
 	query   *core.Signal[string]
 	kind    *core.Signal[string]
 	task    *kit.Task
-	confirm *kit.Confirm
+	// importing has a task of its own: one that is busy with something else would drop the picked file without a word.
+	importing *kit.Task
+	confirm   *kit.Confirm
 
 	// The dialog edits a copy of editing, whose ID is empty for a new record.
 	open                                       *core.Signal[bool]
@@ -51,7 +55,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
+	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Record{}), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
 		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), proxied: core.NewSignal(cx, true)}
 	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
@@ -72,8 +76,10 @@ func (v View) build(cx *core.Scope) core.Node {
 func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 	shown := func() []Record {
 		q, kind := p.query.Get(), p.kind.Get()
+		// Cloudflare gives the names in Punycode.
+		ascii := input.ASCII(q)
 		return slices.DeleteFunc(slices.Clone(get()), func(r Record) bool {
-			return kind != "" && r.Type != kind || !kit.Matches(q, r.Name, r.Content, r.Comment)
+			return kind != "" && r.Type != kind || !kit.Matches(q, r.Name, r.Content, r.Comment) && !kit.Matches(ascii, r.Name, r.Content)
 		})
 	}
 	types := func() []ui.Option[string] {
@@ -94,20 +100,15 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 		kit.Bar(kit.Search(cx, p.query, locales.Filter(cx)),
 			ui.Select[string]{OptionsFunc: types, Value: p.kind.Get, OnChange: p.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pt(120)}, TestID: "type-filter"}),
 		kit.Table[Record]{TestID: "record", Label: locales.Title(cx), Rows: shown, Key: func(r Record) string { return r.ID }, OnOpen: p.edit,
-			Name:  func(r Record) string { return r.Type + " " + r.Name },
+			Name:  func(r Record) string { return r.Name },
 			Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Record]{
 				{Title: locales.Name(cx), Flex: 2, Text: p.short},
 				{Title: locales.Type(cx), Width: 64, Text: func(r Record) string { return r.Type }},
 				{Title: locales.Content(cx), Flex: 3, Mono: true, Text: func(r Record) string { return r.Content }},
 				{Title: locales.Ttl(cx), Width: 90, Wide: true, Text: func(r Record) string { return p.ttlText(r.TTL) }},
-				{Title: locales.Status(cx), Width: 96, Trailing: true, Cell: func(cx *core.Scope, row func() Record) core.Node {
-					return ui.Badge{TextFunc: func() string {
-						if row().Proxied {
-							return locales.Proxied(cx)
-						}
-						return locales.DnsOnly(cx)
-					}, VariantFunc: func() ui.BadgeVariant {
+				{Title: locales.Status(cx), Width: 96, Trailing: true, Text: func(r Record) string { return proxyText(cx, r) }, Cell: func(cx *core.Scope, row func() Record) core.Node {
+					return ui.Badge{TextFunc: func() string { return proxyText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
 						if row().Proxied {
 							return ui.BadgeWarn
 						}
@@ -118,15 +119,24 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 	)
 }
 
+// proxyText is whether requests to r's name pass through Cloudflare.
+func proxyText(cx *core.Scope, r Record) string {
+	if r.Proxied {
+		return locales.Proxied(cx)
+	}
+	return locales.DnsOnly(cx)
+}
+
 // short is r's name without the zone's, "@" for the zone itself, as DNS files write it.
 func (p *page) short(r Record) string {
 	if p.ZoneName == "" {
 		return r.Name
 	}
-	if r.Name == p.ZoneName {
+	zone := input.ASCII(p.ZoneName)
+	if r.Name == zone {
 		return "@"
 	}
-	return strings.TrimSuffix(r.Name, "."+p.ZoneName)
+	return strings.TrimSuffix(r.Name, "."+zone)
 }
 
 func (p *page) ttlText(ttl int) string {
@@ -185,8 +195,9 @@ func (p *page) form(cx *core.Scope) core.Node {
 		}
 		full := core.Style{Width: core.Pct(100)}
 		f := kit.Form{Open: p.open, Title: title, TestID: "record-form",
+			Reload: p.records.Refetch,
 			Valid: func() bool {
-				if _, err := strconv.Atoi(p.priority.Get()); p.typ.Get() == "MX" && err != nil {
+				if _, ok := input.Number(p.priority.Get()); p.typ.Get() == "MX" && !ok {
 					return false
 				}
 				return strings.TrimSpace(p.name.Get()) != "" && strings.TrimSpace(p.content.Get()) != ""
@@ -244,14 +255,15 @@ func (p *page) deleteButton(cx *core.Scope, r Record) core.Node {
 func (p *page) submit() func(ctx context.Context) error {
 	old := p.editing.GetUntracked()
 	r := old
-	r.Type, r.Content, r.Comment = p.typ.GetUntracked(), strings.TrimSpace(p.content.GetUntracked()), strings.TrimSpace(p.comment.GetUntracked())
+	r.Type = p.typ.GetUntracked()
+	r.Content, r.Comment = typed(p.content.GetUntracked(), old.Content), typed(p.comment.GetUntracked(), old.Comment)
 	// Left alone, the name stays as it is: what the dialog shows of "www.example.com.example.com" reads as another one.
 	if name := strings.TrimSpace(p.name.GetUntracked()); r.ID == "" || name != p.short(old) {
 		r.Name = p.full(name)
 	}
 	r.TTL, _ = strconv.Atoi(p.ttl.GetUntracked())
 	if r.Type == "MX" {
-		r.Priority, _ = strconv.Atoi(p.priority.GetUntracked())
+		r.Priority, _ = input.Number(p.priority.GetUntracked())
 	}
 	r.Proxied = CanProxy(r.Type) && p.proxied.GetUntracked()
 	if r.Proxied {
@@ -271,6 +283,14 @@ func (p *page) submit() func(ctx context.Context) error {
 		})
 		return err
 	}
+}
+
+// typed is a field's text without the spaces around it, unless it is the one the record has: a TXT record may begin or end with a space.
+func typed(text, was string) string {
+	if text == was {
+		return was
+	}
+	return strings.TrimSpace(text)
 }
 
 // merge puts into now what the dialog changed from old to next, and reports false when something of it was changed elsewhere too.
@@ -294,8 +314,8 @@ func set[T comparable](now *T, old, next T) bool {
 // full is the whole name of what the dialog calls name.
 func (p *page) full(name string) string {
 	// DNS knows no case, and a dot at the end is the root's.
-	name = strings.TrimSuffix(name, ".")
-	switch lower, zone := strings.ToLower(name), strings.ToLower(p.ZoneName); {
+	name = strings.TrimSuffix(input.ASCII(input.Narrow(name)), ".")
+	switch lower, zone := strings.ToLower(name), strings.ToLower(input.ASCII(p.ZoneName)); {
 	case zone == "" || lower == zone || strings.HasSuffix(lower, "."+zone):
 		return name
 	case name == "@":
@@ -304,13 +324,13 @@ func (p *page) full(name string) string {
 	return name + "." + p.ZoneName
 }
 
-// maxZoneFile bounds an imported file at more than the 32 MiB Cloudflare takes, so that it refuses what is too long rather than add the part that was read.
-const maxZoneFile = 32<<20 + 1
+// maxZoneFile is the longest file Cloudflare imports.
+const maxZoneFile = 32 << 20
 
 func (p *page) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
 	return kit.More(open, locales.More(cx),
-		ui.MenuItem{Text: locales.Import(cx), Icon: lucide.Upload, TestID: "import", OnSelect: func() {
+		ui.MenuItem{Text: locales.Import(cx), Icon: lucide.Upload, Disabled: p.importing.Busy, TestID: "import", OnSelect: func() {
 			p.cx.PickFiles(core.PickFilesOptions{}, func(files []core.File, err error) {
 				if err != nil {
 					kit.Fail(p.cx, err)
@@ -318,18 +338,27 @@ func (p *page) menu(cx *core.Scope) core.Node {
 				if len(files) == 0 {
 					return
 				}
-				added := 0
-				p.task.Run(func(ctx context.Context) error {
+				added, long := 0, errors.New(locales.ImportLong(p.cx))
+				p.importing.Run(func(ctx context.Context) error {
+					if files[0].Temporary {
+						defer os.Remove(files[0].Path)
+					}
 					f, err := files[0].Open()
 					if err != nil {
 						return err
 					}
 					defer f.Close()
-					text, err := io.ReadAll(io.LimitReader(f, maxZoneFile))
+					text, err := io.ReadAll(io.LimitReader(f, maxZoneFile+1))
 					if err != nil {
 						return err
 					}
-					added, err = p.client.Import(ctx, p.ZoneID, string(text), false)
+					if len(text) > maxZoneFile {
+						return long
+					}
+					if added, err = p.client.Import(ctx, p.ZoneID, string(text), false); err != nil {
+						// The records may be there although the answer is not.
+						p.cx.Post(p.records.Refetch)
+					}
 					return err
 				}, func() {
 					kit.Notify(p.cx, locales.Imported(p.cx, added))

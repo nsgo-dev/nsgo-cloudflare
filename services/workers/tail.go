@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -182,6 +183,10 @@ func (c *Client) follow(ctx context.Context, accountID, script string, live func
 	conn, err := c.Dial(dialing, made.URL, tailProtocol)
 	dialed()
 	if err != nil {
+		// Whoever has the tail's address can read the log, so it stays out of the error.
+		if ue, ok := errors.AsType[*url.Error](err); ok {
+			err = &url.Error{Op: ue.Op, URL: "the tail", Err: ue.Err}
+		}
 		return fmt.Errorf("connecting to the live log: %w", err)
 	}
 	defer conn.Close()

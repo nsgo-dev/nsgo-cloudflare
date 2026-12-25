@@ -10,10 +10,9 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
@@ -249,35 +248,46 @@ func (c *Client) DeleteObject(ctx context.Context, accountID string, bucket Ref,
 	return goneFrom(catalogError(err))
 }
 
-// DeleteObjects removes objects, a few at a time since the API takes one key per request, and stops at the first failure. It returns how many are gone; DeleteFolder is the way for many.
+// maxDelete is how many objects Cloudflare deletes in one request.
+const maxDelete = 1000
+
+// noSuchKey is Cloudflare's code for an object that is not there.
+const noSuchKey = 10007
+
+// DeleteObjects removes objects, a thousand with each request, and returns how many are gone, among them those that were not there. Of a thousand Cloudflare deletes what it can, without naming the keys it had to leave; after such a failure no more are asked for. DeleteFolder is the way for a whole folder.
 func (c *Client) DeleteObjects(ctx context.Context, accountID string, bucket Ref, keys []string) (int, error) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	var next, deleted atomic.Int64
-	var once sync.Once
-	var failed error
-	var wg sync.WaitGroup
-	for range min(len(keys), 6) {
-		wg.Go(func() {
-			for ctx.Err() == nil {
-				i := int(next.Add(1)) - 1
-				if i >= len(keys) {
-					return
-				}
-				if err := c.DeleteObject(ctx, accountID, bucket, keys[i]); err != nil {
-					once.Do(func() { failed = err })
-					cancel()
-					return
-				}
-				deleted.Add(1)
+	// The SDK's own method takes one key, and Cloudflare 1,200 requests in five minutes.
+	api := &cloudflare.Client{Options: c.session.Options()}
+	at := "accounts/" + url.PathEscape(accountID) + "/r2/buckets/" + bucket.path() + "/objects"
+	gone := 0
+	for some := range slices.Chunk(keys, maxDelete) {
+		err := api.Execute(ctx, http.MethodDelete, at, some, nil, c.checked(bucket.Jurisdiction)...)
+		if err == nil {
+			gone += len(some)
+			continue
+		}
+		answer, ok := session.AsAPIError(err)
+		if !ok || answer.Status != http.StatusOK {
+			return gone, catalogError(err)
+		}
+		missing, refused := 0, &session.APIError{Status: http.StatusOK}
+		for _, p := range answer.Problems {
+			if p.Code == noSuchKey {
+				missing++
+			} else if !slices.Contains(refused.Problems, p) {
+				refused.Problems = append(refused.Problems, p)
 			}
-		})
+		}
+		if missing > 0 && len(refused.Problems) == 0 {
+			gone += len(some)
+			continue
+		}
+		if left := len(answer.Problems) - missing; left > 0 {
+			gone += max(len(some)-left, 0)
+		}
+		return gone, refused
 	}
-	wg.Wait()
-	if failed == nil && int(deleted.Load()) < len(keys) {
-		failed = ctx.Err()
-	}
-	return int(deleted.Load()), failed
+	return gone, nil
 }
 
 // Job is Cloudflare deleting many objects by itself.

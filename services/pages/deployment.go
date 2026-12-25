@@ -28,11 +28,12 @@ type deploymentPage struct {
 	log        *core.Resource[Log]
 	task       *kit.Task
 	poll       *kit.Task
+	stale      *core.Signal[error]
 	confirm    *kit.Confirm
 }
 
 func (s *service) deployment(cx *core.Scope, r route) base.NavPage {
-	p := &deploymentPage{projectPage: s.open[r.Project], cx: cx, id: r.Deployment, task: kit.NewTask(cx), poll: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
+	p := &deploymentPage{projectPage: s.open[r.Project], cx: cx, id: r.Deployment, task: kit.NewTask(cx), poll: kit.NewTask(cx), stale: core.NewSignal[error](cx, nil), confirm: kit.NewConfirm(cx)}
 	p.deployment = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Deployment, error) {
 		return s.client.Deployment(ctx, s.AccountID, r.Project, r.Deployment)
 	})
@@ -40,6 +41,7 @@ func (s *service) deployment(cx *core.Scope, r route) base.NavPage {
 		return s.client.Log(ctx, s.AccountID, r.Project, r.Deployment)
 	})
 	building := func() bool { d, ok := p.deployment.Get(); return ok && !d.State.Finished() }
+	keep(cx, p.poll, p.stale, func() { p.deployment.Get() })
 	every(cx, followEvery, building, p.follow)
 
 	body := kit.Async[Deployment]{Resource: p.deployment, Then: p.body}
@@ -69,6 +71,7 @@ func (p *deploymentPage) follow() {
 		log, err = p.client.Log(ctx, p.AccountID, p.name, p.id)
 		return err
 	}, func() {
+		p.stale.Set(nil)
 		kit.Settle(p.cx, p.deployment, d)
 		kit.Settle(p.cx, p.log, log)
 		if d.State.Finished() {
@@ -196,7 +199,7 @@ func (p *deploymentPage) body(cx *core.Scope, get func() Deployment) core.Node {
 				}},
 				core.Text{ContentFunc: func() string { return plain(line(r.Index()).Text) }, Selectable: core.SelectableOn, Style: code})
 		}}
-	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{list, kit.Trouble(cx, p.poll.Err, p.follow)}}
+	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{list, kit.Trouble(cx, p.stale.Get, p.follow)}}
 }
 
 // summary is what stands above the log's lines and scrolls away with them.
@@ -244,22 +247,22 @@ func (p *deploymentPage) copyLog(cx *core.Scope) core.Node {
 
 // facts are the deployment's addresses and where it comes from.
 func (p *deploymentPage) facts(cx *core.Scope, get func() Deployment) core.Node {
-	address := func(label string, u func() string) core.Node {
-		return detail(label, detailText(func() string { return host(u()) }), kit.CopyButton(cx, u))
+	address := func(label, name string, u func() string) core.Node {
+		return detail(label, detailText(func() string { return host(u()) }), kit.CopyButton(cx, name, u))
 	}
 	return ui.FormSection{Children: []core.Node{
 		core.Show{When: func() bool { return get().State == Skipped }, Then: func(cx *core.Scope) core.Node {
 			return detail(locales.Skipped(cx), detailText(func() string { return skipText(cx, get().SkipReason) }))
 		}},
-		address(locales.Url(cx), func() string { return get().URL }),
+		address(locales.Url(cx), locales.Url(cx), func() string { return get().URL }),
 		core.Each(func() []string { return get().Aliases }, func(a string) string { return a }, func(cx *core.Scope, a func() string, _ func() int) core.Node {
-			return address(locales.Alias(cx), a)
+			return address(locales.Alias(cx), host(a()), a)
 		}),
 		core.Show{When: func() bool { return get().Branch != "" }, Then: func(cx *core.Scope) core.Node {
 			return detail(locales.Branch(cx), detailText(func() string { return get().Branch }))
 		}},
 		core.Show{When: func() bool { return get().Commit != "" }, Then: func(cx *core.Scope) core.Node {
-			return detail(locales.Commit(cx), detailHash(func() string { return get().Commit }), kit.CopyButton(cx, func() string { return get().Commit }))
+			return detail(locales.Commit(cx), detailHash(func() string { return get().Commit }), kit.CopyButton(cx, locales.Commit(cx), func() string { return get().Commit }))
 		}},
 		detail(locales.Created(cx), detailText(func() string { return kit.Time(cx, get().Created) })),
 	}}

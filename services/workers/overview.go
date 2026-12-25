@@ -47,7 +47,7 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 			return kit.Info{Open: open, Title: b.Name, Text: typeName(cx, b.Type), TestID: "binding", Children: []core.Node{scrolled(
 				core.HStack(core.Style{Gap: 8, AlignItems: core.AlignStart},
 					core.Text{Content: b.Target, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-					kit.CopyButton(cx, func() string { return b.Target })))}}
+					kit.CopyButton(cx, b.Name, func() string { return b.Target })))}}
 		}),
 	}
 }
@@ -63,6 +63,7 @@ func bindingRows(cx *core.Scope, all []Binding, show func(Binding)) core.Node {
 			row.Value = func() string { return b.Target }
 			if show != nil {
 				row.OnPress = func() { show(b) }
+				row = kit.Row(row)
 			}
 		}
 		rows[i] = row
@@ -160,7 +161,7 @@ func (s *scriptPage) active(cx *core.Scope, get func() chunk[Deployment]) core.N
 		rows := core.Group{}
 		for _, share := range d.Shares {
 			rows = append(rows, ui.FormRow{TitleFunc: func() string { return s.versionName(share.VersionID) }, DetailFunc: func() string { return s.versionMessage(share.VersionID) },
-				Value: func() string { return percent(cx, share.Percentage) }})
+				Control: kit.Aside(func() string { return percent(cx, share.Percentage) })})
 		}
 		rows = append(rows, ui.FormRow{Title: locales.Deployed(cx), Value: func() string { return kit.Time(cx, d.Created) }})
 		if d.Author != "" {
@@ -253,7 +254,7 @@ func (s *scriptPage) numbers(cx *core.Scope, get func() Metrics) core.Node {
 		return niceTop(float64(most))
 	}
 	clock := func(t time.Time, skeleton string) string {
-		return i18n.FormatDate(cx.Env().Language(), t.Local(), i18n.DateOptions{Skeleton: skeleton})
+		return kit.Date(cx, t.Local(), skeleton)
 	}
 	reading := func() string {
 		if i, all := hovered.Get(), get().Hours; i >= 0 && i < len(all) {

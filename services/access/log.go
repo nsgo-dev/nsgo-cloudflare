@@ -136,7 +136,7 @@ func (l *loginsTab) view(cx *core.Scope) core.Node {
 					Columns: []kit.Column[Login]{
 						{Title: locales.Who(cx), Flex: 3, Text: func(login Login) string { return who(cx, login) }},
 						{Title: locales.Application(cx), Flex: 2, Text: l.appName},
-						{Title: locales.Result(cx), Width: 84, Trailing: true, Cell: func(cx *core.Scope, row func() Login) core.Node {
+						{Title: locales.Result(cx), Width: 84, Trailing: true, Text: func(login Login) string { return allowedText(cx, login) }, Cell: func(cx *core.Scope, row func() Login) core.Node {
 							return ui.Badge{TextFunc: func() string { return allowedText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
 								if row().Allowed {
 									return ui.BadgeSuccess

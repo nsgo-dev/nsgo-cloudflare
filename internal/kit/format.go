@@ -58,8 +58,20 @@ var agoUnits = []struct {
 
 // Ago writes how long before now t was, in its largest whole unit; a time never set is empty.
 func Ago(cx *core.Scope, t time.Time) string {
+	// Cloudflare's clock and the user's differ by a little, and what was just made is not in the future.
+	if d := time.Until(t); d > 0 && d < time.Minute {
+		t = time.Now()
+	}
+	return FromNow(cx, t)
+}
+
+// FromNow is Ago for a time that is to come, or was, such as when something expires.
+func FromNow(cx *core.Scope, t time.Time) string {
 	if t.IsZero() {
 		return ""
+	}
+	if tick := minutesKey.Use(cx); tick != nil {
+		tick.Get()
 	}
 	d := time.Since(t)
 	value, unit := 0.0, i18n.Seconds
@@ -77,5 +89,10 @@ func Time(cx *core.Scope, t time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return i18n.FormatDate(cx.Env().Language(), t.Local(), i18n.DateOptions{Skeleton: "yMMMdjms"})
+	return Date(cx, t.Local(), "yMMMdjms")
+}
+
+// Date writes the parts of t that skeleton names, in t's own zone and with the 12 or 24 hours the user chose in the system's settings.
+func Date(cx *core.Scope, t time.Time, skeleton string) string {
+	return i18n.FormatDate(i18n.WithHourCycle(cx, i18n.Language(cx)), t, i18n.DateOptions{Skeleton: skeleton})
 }

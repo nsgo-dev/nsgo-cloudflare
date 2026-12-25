@@ -345,3 +345,18 @@ func TestQuery(t *testing.T) {
 		t.Fatalf("a short vector: %v", err)
 	}
 }
+
+// TestListRepeats offers no next page where the cursor leads back to the page it came with.
+func TestListRepeats(t *testing.T) {
+	c, s, ctx := client(t)
+	s.Handle("GET /accounts/{account}/vectorize/v2/indexes/{index}/list", func(*cftest.Request) cftest.Response {
+		return cftest.Result(map[string]any{"count": 0, "isTruncated": true, "nextCursor": "again", "totalCount": 9, "vectors": []any{}})
+	})
+	first, err := c.List(ctx, account, docs, "")
+	if err != nil || first.Cursor != "again" {
+		t.Fatalf("the first page is %+v, %v", first, err)
+	}
+	if next, err := c.List(ctx, account, docs, first.Cursor); err != nil || next.Cursor != "" {
+		t.Fatalf("the page after it is %+v, %v", next, err)
+	}
+}

@@ -60,7 +60,7 @@ func (a *accessTab) view(cx *core.Scope) core.Node {
 					Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[AccessRule]{
 						{Title: locales.Target(cx), Flex: 2, Text: func(r AccessRule) string { return r.Value }},
-						{Title: locales.Action(cx), Width: 158, Trailing: true, Cell: func(cx *core.Scope, row func() AccessRule) core.Node {
+						{Title: locales.Action(cx), Width: 158, Trailing: true, Text: func(r AccessRule) string { return actionText(cx, r.Mode) }, Cell: func(cx *core.Scope, row func() AccessRule) core.Node {
 							return actionBadge(cx, func() string { return row().Mode })
 						}},
 						{Title: locales.Notes(cx), Flex: 3, Text: func(r AccessRule) string { return r.Notes }},
@@ -98,7 +98,8 @@ func (a *accessTab) form(cx *core.Scope) core.Node {
 			options = append(options, ui.Option[string]{Value: m, Label: actionText(cx, m)})
 		}
 		form := kit.Form{Open: a.open, Title: locales.AddAccess(cx), TestID: "access-form",
-			Valid: func() bool { target, _ := TargetOf(a.value.Get()); return old.ID != "" || target != "" },
+			Reload: a.rules.Refetch,
+			Valid:  func() bool { target, _ := TargetOf(a.value.Get()); return old.ID != "" || target != "" },
 			Submit: func() func(ctx context.Context) error {
 				r := old
 				r.Mode, r.Notes = a.mode.GetUntracked(), typed(a.notes.GetUntracked(), old.Notes)

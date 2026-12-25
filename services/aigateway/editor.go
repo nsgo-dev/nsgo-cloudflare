@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway/locales"
 )
@@ -18,6 +19,7 @@ import (
 type editor struct {
 	client *Client
 	done   func(Gateway)
+	reload func()
 	open   *core.Signal[bool]
 	// editing is the gateway the dialog changes, without an ID for a new one, and saved what Cloudflare made of it, which submit's request leaves for done.
 	editing                *core.Signal[Gateway]
@@ -27,9 +29,9 @@ type editor struct {
 	sliding, collect, auth *core.Signal[bool]
 }
 
-// newEditor returns a closed dialog. done receives each gateway it saved.
-func newEditor(cx *core.Scope, client *Client, done func(Gateway)) *editor {
-	return &editor{client: client, done: done, open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Gateway{}),
+// newEditor returns a closed dialog. done receives each gateway it saved, and reload runs when it is not known whether one was.
+func newEditor(cx *core.Scope, client *Client, done func(Gateway), reload func()) *editor {
+	return &editor{client: client, done: done, reload: reload, open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Gateway{}),
 		name: core.NewSignal(cx, ""), limit: core.NewSignal(cx, ""), ttl: core.NewSignal(cx, 0), interval: core.NewSignal(cx, 60),
 		sliding: core.NewSignal(cx, false), collect: core.NewSignal(cx, true), auth: core.NewSignal(cx, false)}
 }
@@ -56,12 +58,11 @@ func (e *editor) edit(g Gateway) {
 
 // limitOf reads the rate limit's field: 0 for an empty one, false for what is not a number of requests.
 func limitOf(text string) (int, bool) {
-	text = strings.TrimSpace(text)
-	if text == "" {
+	if strings.TrimSpace(text) == "" {
 		return 0, true
 	}
-	n, err := strconv.Atoi(text)
-	return n, err == nil && n > 0
+	n, ok := input.Number(text)
+	return n, ok && n > 0
 }
 
 // The times the dialog offers, in seconds, beside the one a gateway already has.
@@ -97,9 +98,9 @@ func (e *editor) Render(cx *core.Scope) core.Node {
 		if g.ID == "" {
 			title = locales.Add(cx)
 			invalid := func() bool { n := e.name.Get(); return n != "" && !ValidName(n) }
-			fields = append(fields, core.VStack(core.Style{Gap: 6}, kit.TextField(locales.Name(cx), e.name, ui.Input{TestID: "gateway-name", Invalid: invalid}),
+			fields = append(fields, core.VStack(core.Style{Gap: 6}, kit.TextField(locales.Name(cx), e.name, ui.Input{AutoFocus: true, TestID: "gateway-name", Invalid: invalid}),
 				core.Show{When: invalid, Then: func(cx *core.Scope) core.Node {
-					return core.Text{Content: locales.NameRule(cx, MaxName), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorDanger}), TestID: "gateway-name-rule"}
+					return core.Text{Content: locales.NameRule(cx, MaxName), Role: core.RoleAlert, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorDanger}), TestID: "gateway-name-rule"}
 				}}))
 		}
 		fields = append(fields,
@@ -110,10 +111,10 @@ func (e *editor) Render(cx *core.Scope) core.Node {
 					}
 					return span(cx, t, i18n.LongWidth)
 				})}},
-			kit.Field{Label: locales.RateLimit(cx), Invalid: badLimit, Control: core.VStack(core.Style{Gap: 8},
+			kit.Field{Label: locales.RateLimit(cx), Invalid: badLimit, Rule: locales.LimitRule(cx), Control: core.VStack(core.Style{Gap: 8},
 				core.HStack(core.Style{Gap: 8},
-					core.VStack(half, ui.Input{Label: locales.Requests(cx), Placeholder: locales.NoLimit(cx), Value: e.limit.Get, OnChange: e.limit.Set, KeyboardType: core.KeyboardNumber,
-						Invalid: badLimit, TestID: "gateway-limit"}),
+					core.VStack(half, kit.Entry{Input: ui.Input{Label: locales.Requests(cx), Placeholder: locales.NoLimit(cx), Value: e.limit.Get, OnChange: e.limit.Set, KeyboardType: core.KeyboardNumber,
+						Invalid: badLimit, TestID: "gateway-limit"}}),
 					core.VStack(half, ui.Select[int]{Label: locales.RateLimit(cx), Value: e.interval.Get, OnChange: e.interval.Set, Style: full, TestID: "gateway-interval",
 						Options: timeOptions(intervals, g.RateInterval, func(t int) string { return intervalText(cx, t) })})),
 				core.Show{When: func() bool { n, ok := limitOf(e.limit.Get()); return ok && n > 0 }, Then: func(cx *core.Scope) core.Node {
@@ -125,7 +126,7 @@ func (e *editor) Render(cx *core.Scope) core.Node {
 		if !g.Authentication {
 			fields = append(fields, toggle(locales.RequireToken(cx), "gateway-auth", e.auth))
 		}
-		return kit.Form{Open: e.open, Title: title, TestID: "gateway-form", Fields: fields, Submit: e.submit, Done: func() { e.done(e.saved) }, Valid: func() bool {
+		return kit.Form{Open: e.open, Title: title, TestID: "gateway-form", Fields: fields, Submit: e.submit, Done: func() { e.done(e.saved) }, Reload: e.reload, Valid: func() bool {
 			_, ok := limitOf(e.limit.Get())
 			// Gateways older than the rule for names keep theirs.
 			return ok && (g.ID != "" || ValidName(e.name.Get()))

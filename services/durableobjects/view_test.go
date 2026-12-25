@@ -167,7 +167,7 @@ func TestObjectList(t *testing.T) {
 	app.WaitFor("text:1,240 objects", wait)
 	empty := data(t, s, rooms, false)
 	app.WaitFor("id:object-"+empty, wait)
-	app.Press("id:object-" + empty + " >> label:Copy")
+	app.Press("id:object-" + empty + " >> label:Copy " + empty)
 	if app.Clipboard != empty {
 		t.Fatalf("the clipboard holds %q", app.Clipboard)
 	}
@@ -512,6 +512,23 @@ func TestPhone(t *testing.T) {
 	app.Press("id:tab-sql")
 	app.WaitFor("id:run", wait)
 	within("run", "tables")
+}
+
+// The button's shortcut takes the room of a window as narrow as a phone, not of the note on what the console costs.
+func TestNarrowNote(t *testing.T) {
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return durableobjects.View{Session: cftest.Demo().Session(), AccountID: account}
+	}, nsgotest.Size(390, 800), nsgotest.Environment(core.Environment{Locale: "en-US", OS: core.OSLinux, Idiom: core.IdiomDesktop}))
+	namespace(t, app, rooms)
+	object(t, app, "lobby")
+	app.Press("id:tab-sql")
+	app.WaitFor("id:run", wait)
+	if note := app.Find("text:and is billed").WindowFrame(); note.Size.Width < 150 {
+		t.Errorf("two lines of %v points do not hold the note", note.Size.Width)
+	}
+	if run := app.Find("id:run").WindowFrame(); run.Origin.X < 0 || run.Origin.X+run.Size.Width > 390.5 {
+		t.Errorf("run is at %+v", run)
+	}
 }
 
 func TestLook(t *testing.T) {

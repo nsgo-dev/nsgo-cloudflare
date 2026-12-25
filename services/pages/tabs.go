@@ -10,29 +10,33 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages/locales"
 )
 
+// domainText is the word for a domain's status.
+func domainText(cx *core.Scope, status string) string {
+	switch status {
+	case "active":
+		return locales.DomainActive(cx)
+	case "pending":
+		return locales.DomainPending(cx)
+	case "initializing":
+		return locales.DomainInitializing(cx)
+	case "deactivated":
+		return locales.DomainDeactivated(cx)
+	case "blocked":
+		return locales.DomainBlocked(cx)
+	case "error":
+		return locales.DomainError(cx)
+	default:
+		return status
+	}
+}
+
 func domainBadge(cx *core.Scope, status func() string) core.Node {
-	return ui.Badge{TextFunc: func() string {
-		switch s := status(); s {
-		case "active":
-			return locales.DomainActive(cx)
-		case "pending":
-			return locales.DomainPending(cx)
-		case "initializing":
-			return locales.DomainInitializing(cx)
-		case "deactivated":
-			return locales.DomainDeactivated(cx)
-		case "blocked":
-			return locales.DomainBlocked(cx)
-		case "error":
-			return locales.DomainError(cx)
-		default:
-			return s
-		}
-	}, VariantFunc: func() ui.BadgeVariant {
+	return ui.Badge{TextFunc: func() string { return domainText(cx, status()) }, VariantFunc: func() ui.BadgeVariant {
 		switch status() {
 		case "active":
 			return ui.BadgeSuccess
@@ -54,9 +58,10 @@ func (p *projectPage) domainsTab(cx *core.Scope, get func() Project) core.Node {
 		}}
 	}
 	query := core.NewSignal(cx, "")
-	host := func() string { return strings.ToLower(strings.TrimSpace(name.Get())) }
+	host := func() string { return input.Host(name.Get()) }
 	form := kit.Form{Open: adding, Title: locales.AddDomain(cx), Action: locales.AddDomain(cx), TestID: "domain-form",
-		Fields: []core.Node{kit.TextField(locales.DomainName(cx), name, ui.Input{Placeholder: "www.example.com", KeyboardType: core.KeyboardURL, TestID: "domain-name"})},
+		Reload: p.domainsChanged,
+		Fields: []core.Node{kit.TextField(locales.DomainName(cx), name, ui.Input{Placeholder: "www.example.com", KeyboardType: core.KeyboardURL, AutoFocus: true, TestID: "domain-name"})},
 		Valid:  func() bool { return strings.Contains(host(), ".") },
 		Submit: func() func(ctx context.Context) error {
 			host := core.Untracked(cx, host)
@@ -88,7 +93,7 @@ func (p *projectPage) domainsTab(cx *core.Scope, get func() Project) core.Node {
 					Columns: []kit.Column[Domain]{
 						{Title: locales.Name(cx), Flex: 3, Text: func(d Domain) string { return d.Name }},
 						{Title: locales.Created(cx), Width: 96, Wide: true, Text: func(d Domain) string { return kit.Ago(cx, d.Created) }},
-						{Title: locales.Status(cx), Width: 104, Trailing: true, Cell: func(cx *core.Scope, row func() Domain) core.Node {
+						{Title: locales.Status(cx), Width: 104, Trailing: true, Text: func(d Domain) string { return domainText(cx, d.Status) }, Cell: func(cx *core.Scope, row func() Domain) core.Node {
 							return domainBadge(cx, func() string { return row().Status })
 						}},
 					}})
@@ -117,14 +122,14 @@ func (p *projectPage) domainInfo(cx *core.Scope, name string, project func() Pro
 	}).Get
 	record := func(label string, text func() string) core.Node {
 		return core.Show{When: func() bool { return text() != "" }, Then: func(cx *core.Scope) core.Node {
-			return detail(label, detailHash(text), kit.CopyButton(cx, text))
+			return detail(label, detailHash(text), kit.CopyButton(cx, label, text))
 		}}
 	}
 	active := func() bool { return get().Status == "active" }
 	return kit.Info{Open: p.showing, Title: name, TestID: "domain-info",
-		Danger: ui.Button{Text: kit.DeleteLabel(cx), Variant: ui.ButtonDanger, TestID: "domain-delete", OnPress: func() {
+		Danger: ui.Button{Text: locales.RemoveDomain(cx), Variant: ui.ButtonDanger, TestID: "domain-delete", OnPress: func() {
 			p.showing.Set(false)
-			p.confirm.Ask(locales.RemoveDomainTitle(p.cx), locales.RemoveDomainText(p.cx, name), kit.DeleteLabel(p.cx),
+			p.confirm.Ask(locales.RemoveDomainTitle(p.cx), locales.RemoveDomainText(p.cx, name), locales.RemoveDomain(p.cx),
 				func(ctx context.Context) error { return p.client.DeleteDomain(ctx, p.AccountID, p.name, name) },
 				func() {
 					kit.Notify(p.cx, locales.DomainRemoved(p.cx))
@@ -207,21 +212,22 @@ func (p *projectPage) variablesTab(cx *core.Scope, get func() Project) core.Node
 			return locales.AddVariable(cx)
 		}, Icon: lucide.Plus, Variant: ui.ButtonSecondary, TestID: "add-variable", OnPress: func() { f.edit(Variable{Secret: core.Untracked(cx, config).FromFile}) }}
 	}
+	shown := func(v Variable) string {
+		if v.Secret {
+			return locales.Encrypted(cx)
+		}
+		return strings.ReplaceAll(v.Value, "\n", " ")
+	}
 	table := kit.Table[Variable]{TestID: "variable", Label: locales.Variables(cx), Rows: func() []Variable { return config().Variables }, Key: func(v Variable) string { return v.Name },
 		OnOpen: f.edit, Empty: kit.Blank{Icon: lucide.Variable, Title: locales.NoVariables(cx), TestID: "no-variables"},
 		Columns: []kit.Column[Variable]{
 			{Title: locales.VariableName(cx), Flex: 2, Text: func(v Variable) string { return v.Name }},
-			{Title: locales.Value(cx), Flex: 3, Cell: func(cx *core.Scope, row func() Variable) core.Node {
+			{Title: locales.Value(cx), Flex: 3, Text: shown, Cell: func(cx *core.Scope, row func() Variable) core.Node {
 				return core.HStack(core.Style{Gap: 6, MinWidth: core.Pt(0), FlexShrink: core.Shrink(1)},
 					core.Show{When: func() bool { return row().Secret }, Then: func(*core.Scope) core.Node {
 						return core.Icon{SVGFunc: lucide.Lock, Style: core.Style{Width: core.Pt(12), Height: core.Pt(12), Color: ui.ColorFaint}}
 					}},
-					core.Text{ContentFunc: func() string {
-						if row().Secret {
-							return locales.Encrypted(cx)
-						}
-						return strings.ReplaceAll(row().Value, "\n", " ")
-					}, MaxLines: 1, Style: core.Style{FontSize: 12, LineHeight: 16, Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}})
+					core.Text{ContentFunc: func() string { return shown(row()) }, MaxLines: 1, Style: core.Style{FontSize: 12, LineHeight: 16, Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}})
 			}},
 		}}
 	return core.VStack(ui.FillRest,
@@ -238,7 +244,7 @@ func (p *projectPage) variableDialog(cx *core.Scope, config func() Config) core.
 		v, fromFile := f.editing.Get(), file.Get()
 		if fromFile && v.Name != "" && !v.Secret {
 			return kit.Info{Open: f.open, Title: v.Name, Text: locales.FromFile(cx), TestID: "variable-info", Children: []core.Node{ui.FormSection{Children: []core.Node{
-				detail(locales.Value(cx), detailCode(func() string { return v.Value }), kit.CopyButton(cx, func() string { return v.Value })),
+				detail(locales.Value(cx), detailCode(func() string { return v.Value }), kit.CopyButton(cx, locales.Value(cx), func() string { return v.Value })),
 			}}}}
 		}
 		title, label := v.Name, locales.Value(cx)
@@ -251,7 +257,7 @@ func (p *projectPage) variableDialog(cx *core.Scope, config func() Config) core.
 			if fromFile {
 				title = locales.AddSecret(cx)
 			}
-			fields = append(fields, kit.TextField(locales.VariableName(cx), f.name, ui.Input{TestID: "variable-name"}))
+			fields = append(fields, kit.TextField(locales.VariableName(cx), f.name, ui.Input{AutoFocus: true, TestID: "variable-name"}))
 		}
 		// Several lines, so that a pasted key keeps its line breaks.
 		fields = append(fields, kit.TextField(label, f.value, ui.Input{Multiline: true, TestID: "variable-value", Style: core.Style{FontFamily: ui.Mono, FontSize: 12, MaxHeight: core.Pt(200)}}))
@@ -260,6 +266,7 @@ func (p *projectPage) variableDialog(cx *core.Scope, config func() Config) core.
 				ui.Switch{Label: locales.Encrypt(cx), Checked: f.secret.Get, OnChange: f.secret.Set, TestID: "variable-secret"}))
 		}
 		form := kit.Form{Open: f.open, Title: title, TestID: "variable-form", Fields: fields,
+			Reload: p.project.Refetch,
 			Valid:  func() bool { return strings.TrimSpace(f.name.Get()) != "" && (f.value.Get() != "" || !f.secret.Get()) },
 			Submit: p.submitVariable,
 			Done: func() {
@@ -275,8 +282,9 @@ func (p *projectPage) variableDialog(cx *core.Scope, config func() Config) core.
 
 func (p *projectPage) submitVariable() func(ctx context.Context) error {
 	f := p.variable
-	env, adding := f.env.GetUntracked(), f.editing.GetUntracked().Name == ""
-	v := Variable{Name: strings.TrimSpace(f.name.GetUntracked()), Value: f.value.GetUntracked(), Secret: f.secret.GetUntracked()}
+	env, old := f.env.GetUntracked(), f.editing.GetUntracked()
+	adding := old.Name == ""
+	v := Variable{Name: strings.TrimSpace(f.name.GetUntracked()), Value: kit.Breaks(old.Value, f.value.GetUntracked()), Secret: f.secret.GetUntracked()}
 	exists := errors.New(locales.VariableExists(p.cx, v.Name))
 	return func(ctx context.Context) error {
 		if !adding {
@@ -336,17 +344,17 @@ func (p *projectPage) settingsTab(cx *core.Scope, get func() Project) core.Node 
 			p.project.Refetch()
 		}}
 	setting := func(title, id string, value func(BuildSettings) string) core.Node {
-		return ui.FormRow{Title: title, TestID: id, OnPress: edit, Value: func() string {
+		return kit.Row(ui.FormRow{Title: title, TestID: id, OnPress: edit, Value: func() string {
 			if v := value(get().Build); v != "" {
 				return v
 			}
 			return locales.None(cx)
-		}}
+		}})
 	}
 	git := func() bool { return get().Source != nil }
 	return core.Group{kit.Scroll(
 		ui.FormSection{Title: locales.Project(cx), Children: []core.Node{
-			detail(locales.Host(cx), detailText(func() string { return get().Subdomain }), kit.CopyButton(cx, func() string { return get().Subdomain })),
+			detail(locales.Host(cx), detailText(func() string { return get().Subdomain }), kit.CopyButton(cx, locales.Host(cx), func() string { return get().Subdomain })),
 			detail(locales.From(cx), detailText(func() string { return sourceText(cx, get()) })),
 			core.Show{When: git, Then: func(cx *core.Scope) core.Node {
 				return detail(locales.ProductionBranch(cx), detailText(func() string { return get().ProductionBranch }))

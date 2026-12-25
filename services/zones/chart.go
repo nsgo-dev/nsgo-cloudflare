@@ -247,7 +247,7 @@ func (t *traffic) tooltip(cx *core.Scope, m metric, get func() Traffic, when fun
 	return core.View{Style: core.Style{CornerRadius: 10, Padding: core.Symmetric(8, 10), Gap: 4, BorderWidth: 1}, StyleFunc: func() core.Style { return fin.Menu().Style() }, Children: children}
 }
 
-// pointTime writes the hour in the user's zone, or the day in UTC, which Cloudflare counts days in; long adds the day to an hour.
+// pointTime writes the hour in the user's zone, or the day in UTC, which Cloudflare counts days in; long adds the day to an hour, and says that a day is not the user's own.
 func pointTime(cx *core.Scope, p Period, t time.Time, long bool) string {
 	skeleton := "MMMd"
 	switch {
@@ -256,9 +256,9 @@ func pointTime(cx *core.Scope, p Period, t time.Time, long bool) string {
 	case p == Last24Hours:
 		t, skeleton = t.Local(), "j"
 	case long:
-		skeleton = "MMMEd"
+		return kit.Date(cx, t, "MMMEd") + " UTC"
 	}
-	return i18n.FormatDate(cx.Env().Language(), t, i18n.DateOptions{Skeleton: skeleton})
+	return kit.Date(cx, t, skeleton)
 }
 
 // timeTicks are the points out of n whose times are written, evenly apart and the latest among them.

@@ -134,10 +134,10 @@ func TestCreate(t *testing.T) {
 	if c.Kind != hyperdrive.MySQL || c.User != "worker" || c.Database != "app" {
 		t.Fatalf("the configuration is %+v", c)
 	}
-	app.Press("id:binding >> label:Copy")
+	app.Press("id:binding >> label:Copy Wrangler binding")
 	app.WaitUntil(wait, func() bool { return app.Clipboard == c.WranglerJSON() })
 	app.Press("text:TOML")
-	app.Press("id:binding >> label:Copy")
+	app.Press("id:binding >> label:Copy Wrangler binding")
 	app.WaitUntil(wait, func() bool { return app.Clipboard == c.WranglerTOML() })
 	app.Press("label:Back")
 	app.WaitFor("text:acme-orders", wait)

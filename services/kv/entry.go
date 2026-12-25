@@ -75,8 +75,51 @@ func sameJSON(a, b json.RawMessage) bool {
 	if len(a) == 0 || len(b) == 0 {
 		return len(a) == len(b)
 	}
-	var x, y any
-	return json.Unmarshal(a, &x) == nil && json.Unmarshal(b, &y) == nil && reflect.DeepEqual(x, y)
+	x, okA := exactJSON(a)
+	y, okB := exactJSON(b)
+	return okA && okB && reflect.DeepEqual(x, y)
+}
+
+// exactJSON is what raw holds, whole numbers with every digit, which float64 has only up to 2^53.
+func exactJSON(raw json.RawMessage) (any, bool) {
+	if !json.Valid(raw) {
+		return nil, false
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	var v any
+	if d.Decode(&v) != nil {
+		return nil, false
+	}
+	var exact func(v any) any
+	exact = func(v any) any {
+		switch v := v.(type) {
+		case json.Number:
+			if n, err := v.Int64(); err == nil {
+				return wholeOrFloat(n)
+			}
+			f, _ := v.Float64()
+			return f
+		case []any:
+			for i := range v {
+				v[i] = exact(v[i])
+			}
+		case map[string]any:
+			for k := range v {
+				v[k] = exact(v[k])
+			}
+		}
+		return v
+	}
+	return exact(v), true
+}
+
+// wholeOrFloat is n as a float64 where that is exact, as numbers written with a point are, so that 1 and 1.0 are the same.
+func wholeOrFloat(n int64) any {
+	if n > 1<<53 || n < -1<<53 {
+		return n
+	}
+	return float64(n)
 }
 
 func (k *keysPage) entry(cx *core.Scope, name string) base.NavPage {
@@ -169,9 +212,9 @@ func (e *entryPage) keep(saved Entry) {
 // leave goes back, asking first when that loses changes.
 func (e *entryPage) leave() {
 	out := func() {
-		busy := core.Untracked(e.cx, e.task.Busy)
+		unsure := e.task.Unsure()
 		e.back()
-		if busy {
+		if unsure {
 			// Cloudflare may have saved it all the same.
 			e.first.Refetch()
 		}
@@ -259,6 +302,12 @@ func (e *entryPage) save() {
 	exists := errors.New(locales.Exists(e.cx))
 	// KV may go on answering what a key was for about a minute after a write, so an earlier state of this page's own is no news.
 	known, now, changed, about := slices.Clone(e.known), state{}, false, next.TTL > 0
+	// Nor is what this write leaves when its answer is lost, once it is tried again.
+	tried := state{Entry: next, about: about}
+	if about {
+		tried.Expires = time.Now().Add(next.TTL)
+	}
+	e.known = append(e.known, tried)
 	write := func(ctx context.Context) error {
 		if err := e.client.Put(ctx, e.AccountID, e.ns.ID, next); err != nil {
 			return err
@@ -377,7 +426,7 @@ func (e *entryPage) body(cx *core.Scope) core.Node {
 		Then: func(cx *core.Scope) core.Node {
 			get := func() string { return e.saved.Get().Name }
 			return core.HStack(core.Style{Gap: 4}, core.Text{ContentFunc: get, Selectable: core.SelectableOn, TestID: "entry-key",
-				Style: ui.TypeCode.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}, kit.CopyButton(cx, get))
+				Style: ui.TypeCode.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}, kit.CopyButton(cx, locales.Key(cx), get))
 		},
 		Else: func(cx *core.Scope) core.Node {
 			return core.VStack(core.Style{Gap: 4},

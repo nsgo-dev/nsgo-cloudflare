@@ -83,16 +83,17 @@ func (c *console) render(cx *core.Scope) core.Node {
 				Style:             ui.FillRest, TestID: "sql"},
 		}},
 		core.Show{When: func() bool { return c.failure() != nil }, Then: c.trouble},
-		core.HStack(core.Style{Gap: 8, Padding: core.Symmetric(8, kit.Gutter), FlexShrink: core.NoShrink},
-			// What the console costs is not to be seen anywhere else.
-			core.Text{Content: locales.LiveNote(cx), MaxLines: 2, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-			ui.Button{Text: locales.Tables(cx), Icon: lucide.Table2, Variant: ui.ButtonGhost, Disabled: c.task.Busy, OnPress: c.tables, TestID: "tables"},
-			ui.Button{TextFunc: func() string {
-				if c.selected.Get() {
-					return locales.RunSelection(cx)
-				}
-				return locales.Run(cx)
-			}, Icon: lucide.Play, Shortcut: "mod+enter", Busy: c.task.Busy, Disabled: func() bool { return len(d1.Split(c.sql.Get())) == 0 }, OnPress: c.run, TestID: "run"}),
+		core.HStack(core.Style{Gap: 8, RowGap: 6, Wrap: core.Wrap, Padding: core.Symmetric(8, kit.Gutter), FlexShrink: core.NoShrink},
+			// What the console costs is not to be seen anywhere else, so on a phone's width it takes its own line rather than be cut.
+			core.Text{Content: locales.LiveNote(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(160), MinWidth: core.Pt(0)})},
+			core.HStack(core.Style{Gap: 8, FlexGrow: 1, JustifyContent: core.JustifyEnd},
+				ui.Button{Text: locales.Tables(cx), Icon: lucide.Table2, Variant: ui.ButtonGhost, Disabled: c.task.Busy, OnPress: c.tables, TestID: "tables"},
+				ui.Button{TextFunc: func() string {
+					if c.selected.Get() {
+						return locales.RunSelection(cx)
+					}
+					return locales.Run(cx)
+				}, Icon: lucide.Play, Shortcut: "mod+enter", Busy: c.task.Busy, Disabled: func() bool { return len(d1.Split(c.sql.Get())) == 0 }, OnPress: c.run, TestID: "run"})),
 	)
 	return core.Group{
 		ui.ResizablePanelGroup{Axis: base.Vertical, Style: ui.FillRest, Panels: []base.ResizablePanel{
@@ -307,7 +308,7 @@ func rowInfo(cx *core.Scope, open *core.Signal[bool], i int, r Result) core.Node
 		if cell == nil {
 			text, style = "NULL", nullStyle
 		} else {
-			head = append(head, kit.CopyButton(cx, func() string { return Text(cell) }))
+			head = append(head, kit.CopyButton(cx, name, func() string { return Text(cell) }))
 		}
 		rows[j] = core.VStack(core.Style{}, core.HStack(core.Style{Gap: 4, MinHeight: core.Pt(28)}, head...),
 			core.Text{Content: text, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(style), TestID: "value-" + name})

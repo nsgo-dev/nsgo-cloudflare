@@ -68,6 +68,7 @@ var Parameters = map[string][]string{
 	"HiddenFor":          {"time_"},
 	"RetriesOf":          {"n"},
 	"ThenTo":             {"queue"},
+	"RetriesThen":        {"retries", "then"},
 	"Shown":              {"n"},
 	"ShownOf":            {"n", "all"},
 	"Binary":             {"size"},
@@ -83,6 +84,8 @@ var Parameters = map[string][]string{
 	"SpentDeleted":       {"n"},
 	"SpentMoved":         {"n", "queue"},
 	"Released":           {"n"},
+	"ReleaseNamed":       {"name"},
+	"AcknowledgeNamed":   {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -104,6 +107,7 @@ type Translation struct {
 	HiddenFor          func(time_ string) string
 	RetriesOf          func(n int) string
 	ThenTo             func(queue string) string
+	RetriesThen        func(retries string, then string) string
 	Shown              func(n int) string
 	ShownOf            func(n string, all string) string
 	Binary             func(size string) string
@@ -119,6 +123,8 @@ type Translation struct {
 	SpentDeleted       func(n int) string
 	SpentMoved         func(n int, queue string) string
 	Released           func(n int) string
+	ReleaseNamed       func(name string) string
+	AcknowledgeNamed   func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -412,6 +418,7 @@ func init() {
 		i18n.MessageSpec{Key: "hiddenFor", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "retriesOf", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "thenTo", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "retriesThen", Params: []i18n.Param{{Name: "retries", Kind: i18n.ParamString}, {Name: "then", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "shown", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "shownOf", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "all", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "binary", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
@@ -427,6 +434,8 @@ func init() {
 		i18n.MessageSpec{Key: "spentDeleted", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "spentMoved", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "queue", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "released", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "releaseNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "acknowledgeNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -499,6 +508,9 @@ func Supply(lang string, t Translation) {
 	if t.ThenTo != nil {
 		s.ThenTo = t.ThenTo
 	}
+	if t.RetriesThen != nil {
+		s.RetriesThen = t.RetriesThen
+	}
 	if t.Shown != nil {
 		s.Shown = t.Shown
 	}
@@ -543,6 +555,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Released != nil {
 		s.Released = t.Released
+	}
+	if t.ReleaseNamed != nil {
+		s.ReleaseNamed = t.ReleaseNamed
+	}
+	if t.AcknowledgeNamed != nil {
+		s.AcknowledgeNamed = t.AcknowledgeNamed
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1596,6 +1614,53 @@ func ThenDeleted(cx *core.Scope) string { return textFor(cx, textThenDeleted) }
 // ThenDeleted is the package's ThenDeleted in the language of msgs.
 func (msgs Messages) ThenDeleted() string { return msgs.text(textThenDeleted) }
 
+// RetriesThen says "{retries}, {then}"
+// in the language the app shows under cx.
+//
+// The number of retries and what happens after them, such as: 5 retries, then deleted.
+func RetriesThen(cx *core.Scope, retries string, then string) string {
+	return For(cx).RetriesThen(retries, then)
+}
+
+// RetriesThen is the package's RetriesThen in the language of msgs.
+func (msgs Messages) RetriesThen(retries string, then string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RetriesThen(retries, then))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "retriesThen", retries, then); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RetriesThen; f != nil {
+					return f(retries, then)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "retriesThen", retries, then); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RetriesThen; f != nil {
+					return f(retries, then)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(retries) + ", " + msgs.arg(then)
+		case "zh-Hans":
+			return retries + "，" + then
+		}
+	}
+}
+
 // Send says "Send message"
 // in the language the app shows under cx.
 func Send(cx *core.Scope) string { return textFor(cx, textSend) }
@@ -2617,6 +2682,92 @@ func (msgs Messages) Released(n int) string {
 				b.WriteString(" 条消息")
 			}
 			return b.String()
+		}
+	}
+}
+
+// ReleaseNamed says "Return {name} to queue"
+// in the language the app shows under cx.
+func ReleaseNamed(cx *core.Scope, name string) string { return For(cx).ReleaseNamed(name) }
+
+// ReleaseNamed is the package's ReleaseNamed in the language of msgs.
+func (msgs Messages) ReleaseNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReleaseNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "releaseNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReleaseNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "releaseNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReleaseNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Return " + msgs.arg(name) + " to queue"
+		case "zh-Hans":
+			return "将 " + name + " 放回队列"
+		}
+	}
+}
+
+// AcknowledgeNamed says "Acknowledge {name}"
+// in the language the app shows under cx.
+func AcknowledgeNamed(cx *core.Scope, name string) string { return For(cx).AcknowledgeNamed(name) }
+
+// AcknowledgeNamed is the package's AcknowledgeNamed in the language of msgs.
+func (msgs Messages) AcknowledgeNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AcknowledgeNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "acknowledgeNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AcknowledgeNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "acknowledgeNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AcknowledgeNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Acknowledge " + msgs.arg(name)
+		case "zh-Hans":
+			return "确认 " + name
 		}
 	}
 }

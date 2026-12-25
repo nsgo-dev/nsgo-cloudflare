@@ -3,6 +3,10 @@ package kit_test
 import (
 	"context"
 	"errors"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -11,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
@@ -170,5 +175,64 @@ func TestConfirmInTurn(t *testing.T) {
 	app.WaitForGone("id:confirm", wait)
 	if did != "Overwrite?Leave?" {
 		t.Fatalf("did %q", did)
+	}
+}
+
+// TestConfirmPastedName takes the name of what to delete as it is pasted, with the line break or the spaces copied along.
+func TestConfirmPastedName(t *testing.T) {
+	var confirm *kit.Confirm
+	app := start(t, func(cx *core.Scope) core.Node { confirm = kit.NewConfirm(cx); return confirm })
+	done := false
+	app.Post(func() {
+		confirm.AskTyped("acme-prod", "Delete?", "", "Delete", func(context.Context) error { return nil }, func() { done = true })
+	})
+	app.WaitFor("id:confirm-name", wait)
+	app.Type("id:confirm-name", "acme prod")
+	if app.Enabled("id:confirm-action") {
+		t.Fatal("another name deletes it")
+	}
+	app.Clear("id:confirm-name")
+	app.Type("id:confirm-name", " acme-prod ")
+	if !app.Enabled("id:confirm-action") {
+		t.Fatal("the name with spaces around it is refused")
+	}
+	app.Press("id:confirm-action")
+	app.WaitUntil(wait, func() bool { return done })
+}
+
+// TestFormReload loads again what a form changes when it is given up after a request that may have been carried out, and not after a refusal, which changes nothing.
+func TestFormReload(t *testing.T) {
+	for name, c := range map[string]struct {
+		err  error
+		want int
+	}{
+		"refused":     {&session.APIError{Status: http.StatusBadRequest}, 0},
+		"unreachable": {&url.Error{Op: "Post", URL: "x", Err: &net.OpError{Op: "dial", Err: errors.New("no route")}}, 0},
+		"bad gateway": {&session.APIError{Status: http.StatusBadGateway}, 1},
+		"cut off":     {&url.Error{Op: "Post", URL: "x", Err: io.ErrUnexpectedEOF}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var open *core.Signal[bool]
+			loaded := 0
+			app := start(t, func(cx *core.Scope) core.Node {
+				open = core.NewSignal(cx, true)
+				return kit.Form{Open: open, Title: "Add", TestID: "form", Submit: func() func(context.Context) error { return func(context.Context) error { return c.err } }, Reload: func() { loaded++ }}
+			})
+			for range 2 {
+				app.WaitFor("id:form-submit", wait)
+				app.Press("id:form-submit")
+				app.WaitFor("id:form-error", wait)
+				app.Press("id:form-cancel")
+				app.WaitForGone("id:form", wait)
+				app.Post(func() { open.Set(true) })
+				app.WaitFor("id:form-cancel", wait)
+				app.Press("id:form-cancel")
+				app.WaitForGone("id:form", wait)
+				app.Post(func() { open.Set(true) })
+			}
+			if loaded != 2*c.want {
+				t.Errorf("loaded %d times in two rounds, not %d", loaded, 2*c.want)
+			}
+		})
 	}
 }

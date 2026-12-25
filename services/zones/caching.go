@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -149,8 +150,10 @@ func purgeOf(kind, text string) (p Purge, ok bool) {
 			if _, rest, found := strings.Cut(line, "://"); found {
 				line = rest
 			}
-			if kind == byHost {
-				line, _, _ = strings.Cut(line, "/")
+			// What is cached goes by the host visitors asked for, without its port, and a purge that matches nothing says so nowhere.
+			host, path, more := strings.Cut(line, "/")
+			if line = input.Host(host); kind == byPrefix && more {
+				line += "/" + path
 			}
 			if line == "" {
 				return Purge{}, false

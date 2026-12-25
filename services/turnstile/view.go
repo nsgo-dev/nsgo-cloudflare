@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/ui/editor"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -92,7 +93,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					Columns: []kit.Column[Widget]{
 						{Title: locales.Name(cx), Flex: 2, Text: func(w Widget) string { return w.Name }},
 						{Title: locales.Domains(cx), Flex: 3, Text: func(w Widget) string { return domainsText(cx, w) }},
-						{Title: locales.Mode(cx), Width: 104, Trailing: true, Cell: func(cx *core.Scope, row func() Widget) core.Node {
+						{Title: locales.Mode(cx), Width: 104, Trailing: true, Text: func(w Widget) string { return modeText(cx, w.Mode) }, Cell: func(cx *core.Scope, row func() Widget) core.Node {
 							// It keeps its width beside long domains on a phone.
 							return core.Text{ContentFunc: func() string { return modeText(cx, row().Mode) }, MaxLines: 1, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink})}
 						}},
@@ -171,6 +172,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 			return ""
 		}
 		return kit.Form{Open: p.open, Title: title, Action: action, TestID: "widget-form",
+			Reload: p.widgets.Refetch,
 			// A widget for any domain, which Cloudflare gives some customers, may stay one.
 			Valid: func() bool {
 				return strings.TrimSpace(p.name.Get()) != "" && bad() == "" && (len(p.domains.Get()) > 0 || old.Sitekey != "" && len(old.Domains) == 0)
@@ -181,9 +183,11 @@ func (p *page) form(cx *core.Scope) core.Node {
 					RemoveLabel: func(d string) string { return locales.RemoveDomain(cx, d) },
 					OnChange: func(tags []string) {
 						list := make([]string, 0, len(tags))
-						for _, d := range tags {
-							if d = clean(d); d != "" && !slices.Contains(list, d) {
-								list = append(list, d)
+						for _, tag := range tags {
+							for _, d := range domainsIn(tag, p.domains.GetUntracked()) {
+								if !slices.Contains(list, d) {
+									list = append(list, d)
+								}
 							}
 						}
 						p.domains.Set(list)
@@ -240,14 +244,18 @@ func set[T comparable](now *T, old, next T) bool {
 	return true
 }
 
-// clean is a domain as typed or pasted without what a URL has around it.
-func clean(domain string) string {
-	domain = strings.ToLower(strings.TrimSpace(domain))
-	if _, rest, ok := strings.Cut(domain, "://"); ok {
-		domain = rest
+// domainsIn are the domains typed or pasted as one tag, which an input method's own commas do not end. One among has stays as it is.
+func domainsIn(tag string, has []string) []string {
+	if slices.Contains(has, tag) {
+		return []string{tag}
 	}
-	domain, _, _ = strings.Cut(domain, "/")
-	return domain
+	var list []string
+	for _, d := range strings.FieldsFunc(input.Narrow(tag), func(r rune) bool { return r == ',' || r == '、' }) {
+		if d = input.Host(d); d != "" {
+			list = append(list, d)
+		}
+	}
+	return list
 }
 
 // detail is a widget's page.
@@ -340,13 +348,14 @@ const secretExpiry = 5 * time.Minute
 // secret is the row of the widget's secret, hidden until the user asks for it.
 func (d *detail) secret(cx *core.Scope) core.Node {
 	waits := func() bool { return d.now().Secret == "" }
-	return ui.FormRow{Title: locales.Secret(cx), Control: core.HStack(core.Style{Gap: 4, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)},
-		core.Text{MaxLines: 1, TestID: "secret", Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), ContentFunc: func() string {
-			if d.reveal.Get() {
-				return d.now().Secret
-			}
-			return strings.Repeat("•", 16)
-		}},
+	// Under the title, since a phone has no room for a secret beside it.
+	text := core.Text{TestID: "secret", Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string {
+		if d.reveal.Get() {
+			return d.now().Secret
+		}
+		return strings.Repeat("•", 16)
+	}}
+	return ui.FormRow{Title: locales.Secret(cx), Below: text, Control: core.HStack(core.Style{Gap: 4},
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			icon, label := lucide.Eye, locales.ShowSecret(cx)
 			if d.reveal.Get() {
@@ -366,7 +375,7 @@ func snippet(cx *core.Scope, title, testID string, controls core.Node, language,
 	if controls != nil {
 		head = append(head, controls)
 	}
-	return core.VStack(core.Style{Gap: 6}, core.HStack(core.Style{Gap: 8, Padding: core.Edges{Left: 12}}, append(head, kit.CopyButton(cx, code))...),
+	return core.VStack(core.Style{Gap: 6}, core.HStack(core.Style{Gap: 8, Padding: core.Edges{Left: 12}}, append(head, kit.CopyButton(cx, title, code))...),
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusCard, Padding: core.Symmetric(10, 8)}, Children: []core.Node{
 			editor.Editor{Value: code, LanguageFunc: language, ReadOnly: true, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 1, MaxRows: 40, ScrollBeyondLastLine: -1, Label: title, TestID: testID},
 		}})

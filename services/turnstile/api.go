@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfturnstile "github.com/cloudflare/cloudflare-go/v7/turnstile"
@@ -125,7 +126,7 @@ func ValidDomain(name string) bool {
 		return false
 	}
 	for label := range strings.SplitSeq(name, ".") {
-		if label == "" || len(label) > 63 || strings.ContainsAny(label, " \t/:*?#@,") {
+		if label == "" || len(label) > 63 || strings.ContainsFunc(label, func(r rune) bool { return r != '-' && r != '_' && !unicode.In(r, unicode.L, unicode.M, unicode.N) }) {
 			return false
 		}
 	}

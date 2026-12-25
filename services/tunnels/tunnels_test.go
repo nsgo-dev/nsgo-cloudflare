@@ -1,6 +1,7 @@
 package tunnels_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -10,8 +11,10 @@ import (
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -125,7 +128,7 @@ func TestConfigure(t *testing.T) {
 
 func TestZoneOf(t *testing.T) {
 	list := []tunnels.Zone{{ID: "1", Name: "example.com"}, {ID: "2", Name: "dev.example.com"}}
-	for hostname, want := range map[string]string{"example.com": "1", "a.example.com": "1", "a.dev.example.com": "2", "*.dev.example.com": "2", "notexample.com": "", "": ""} {
+	for hostname, want := range map[string]string{"example.com": "1", "a.example.com": "1", "a.dev.example.com": "2", "*.dev.example.com": "2", "a.example.com.": "1", "A。Example。com": "1", "notexample.com": "", "": ""} {
 		if z, ok := tunnels.ZoneOf(list, hostname); z.ID != want || ok != (want != "") {
 			t.Errorf("ZoneOf(%q) = %+v, %v", hostname, z, ok)
 		}
@@ -214,6 +217,43 @@ func TestAddHostname(t *testing.T) {
 	config, err := tunnels.NewClient(s.Session()).Config(t.Context(), cftest.AccountID, id)
 	if err != nil || config.Hosts[4].Hostname != "shop.example.com" || config.CatchAll != tunnels.NotFound {
 		t.Fatalf("Config = %+v, %v", config, err)
+	}
+}
+
+// TestPastedHostname takes a hostname as a browser or a DNS file has it, and a status as an input method writes it.
+func TestPastedHostname(t *testing.T) {
+	for typed, want := range map[string]string{"https://Shop.example.com/": "shop.example.com", "shop.example.com.": "shop.example.com", "bücher.example.com": "xn--bcher-kva.example.com"} {
+		s := cftest.Demo()
+		app := start(t, s, 900)
+		app.WaitFor("text:office-gateway", 5*time.Second)
+		app.Press("text:office-gateway")
+		app.WaitFor("text:git.example.com", 5*time.Second)
+		app.Press("id:add-hostname")
+		app.Type("id:host-name", typed)
+		app.Type("id:host-address", "https://localhost:9443")
+		app.WaitFor("id:host-dns", 5*time.Second)
+		if !app.Enabled("id:host-form-submit") {
+			t.Errorf("%q cannot be saved", typed)
+			continue
+		}
+		app.Press("id:host-form-submit")
+		app.WaitForGone("id:host-form", 5*time.Second)
+		if !app.Exists("id:hostname-" + want) {
+			t.Errorf("%q is not saved as %s", typed, want)
+		}
+	}
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Press("id:add-hostname")
+	app.Type("id:host-address", "http://localhost:80")
+	for _, typed := range []string{"shop.example.com/admin", "shop.example.com／admin", "https://shop.example.com/admin"} {
+		app.Clear("id:host-name")
+		app.Type("id:host-name", typed)
+		if app.Enabled("id:host-form-submit") {
+			t.Errorf("%q can be saved without its path", typed)
+		}
 	}
 }
 
@@ -489,6 +529,28 @@ func TestLook(t *testing.T) {
 	app.Screenshot("delete")
 }
 
+// TestInstallSheet opens the dialog as an app that takes a phone's forms does: a sheet, no wider than the window.
+func TestInstallSheet(t *testing.T) {
+	s := cftest.Demo()
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchOn, Compact: ui.CompactAuto})
+		return tunnels.View{Session: s.Session(), AccountID: cftest.AccountID}
+	}, nsgotest.Size(390, 780), nsgotest.Environment(core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone, Locale: "en-US"}))
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:git.example.com", 5*time.Second)
+	app.Press("id:more")
+	app.Press("id:show-install")
+	app.WaitFor("id:install-command", 5*time.Second)
+	app.Advance(time.Second)
+	for _, id := range []string{"install-command", "copy-command"} {
+		if f := app.Find("id:" + id).Bounds(); f.Origin.X < 0 || f.Origin.X+f.Size.Width > 390 {
+			t.Errorf("%s stands at %v, past a window 390 points wide", id, f)
+		}
+	}
+	app.Screenshot("phone-install-sheet")
+}
+
 func TestLookPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 390)
 	app.WaitFor("text:office-gateway", 5*time.Second)
@@ -511,4 +573,55 @@ func TestLookDark(t *testing.T) {
 	app.WaitFor("text:git.example.com", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("dark-hostnames")
+}
+
+// TestScrollPast asks for the connectors of the tunnels that stay in view, not of the hundreds scrolled past.
+func TestScrollPast(t *testing.T) {
+	s := cftest.Demo()
+	all := make([]map[string]any, 500)
+	for i := range all {
+		all[i] = map[string]any{"id": fmt.Sprintf("%032d", i), "name": fmt.Sprintf("tunnel-%03d", i), "status": "healthy", "config_src": "cloudflare", "connections": []any{}, "created_at": "2026-01-02T03:04:05Z"}
+	}
+	s.Handle("GET /accounts/{account}/cfd_tunnel", func(r *cftest.Request) cftest.Response { return cftest.Page(r, all) })
+	s.Handle("GET /accounts/{account}/cfd_tunnel/{tunnel}/connections", func(*cftest.Request) cftest.Response {
+		return cftest.Result([]map[string]any{{"id": "0123", "conns": []any{}}, {"id": "4567", "conns": []any{}}, {"id": "89ab", "conns": []any{}}})
+	})
+	asked := func() (n int) {
+		for _, r := range s.Requests() {
+			if strings.HasSuffix(r, "/connections") {
+				n++
+			}
+		}
+		return n
+	}
+	app := start(t, s, 900)
+	app.WaitFor("id:tunnel-"+all[0]["id"].(string)+" >> text:3", 5*time.Second)
+	first := asked()
+	last := "id:tunnel-" + all[499]["id"].(string)
+	for i := 0; i < 20 && !app.Exists(last); i++ {
+		app.Scroll("id:tunnel", 4000)
+	}
+	app.WaitFor(last+" >> text:3", 5*time.Second)
+	if n := asked() - first; first > 60 || n > 150 {
+		t.Fatalf("%d requests to open the list and %d to scroll to its end", first, n)
+	}
+}
+
+// TestConfigureUnread changes nothing when the configuration could not be read: what it writes back would take every other hostname away.
+func TestConfigureUnread(t *testing.T) {
+	for name, fault := range map[string]faulty.Fault{"no result": faulty.NoResult, "null result": faulty.NullResult} {
+		s := faulty.New(cftest.Demo())
+		c := tunnels.NewClient(s.Session())
+		id := find(t, c, "office-gateway").ID
+		rule := s.Fail(faulty.At(http.MethodGet, "/configurations"), fault)
+		_, err := c.Configure(t.Context(), cftest.AccountID, id, func(c *tunnels.Config) error {
+			c.Hosts = append(c.Hosts, tunnels.Host{Hostname: "new.example.com", Service: "http://localhost:1"})
+			return nil
+		})
+		rule.Stop()
+		after, readErr := c.Config(t.Context(), cftest.AccountID, id)
+		if err == nil || readErr != nil || len(after.Hosts) != 4 {
+			t.Errorf("%s: Configure = %v and left the hostnames %+v", name, err, after.Hosts)
+		}
+	}
 }

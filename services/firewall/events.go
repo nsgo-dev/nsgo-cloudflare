@@ -211,7 +211,7 @@ func (e *eventsTab) view(cx *core.Scope) core.Node {
 				},
 				Columns: []kit.Column[Event]{
 					{Title: locales.Request(cx), Flex: 3, Text: name},
-					{Title: locales.Action(cx), Width: 158, Trailing: true, Cell: func(cx *core.Scope, row func() Event) core.Node {
+					{Title: locales.Action(cx), Width: 158, Trailing: true, Text: func(ev Event) string { return actionText(cx, ev.Action) }, Cell: func(cx *core.Scope, row func() Event) core.Node {
 						return actionBadge(cx, func() string { return row().Action })
 					}},
 					{Title: locales.Rule(cx), Flex: 2, Wide: true, Text: func(ev Event) string {

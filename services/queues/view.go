@@ -133,6 +133,12 @@ func few(cx *core.Scope, names []string, total int) string {
 }
 
 func (p *page) table(cx *core.Scope, rows func() []Queue, narrow bool) core.Node {
+	state := func(q Queue) string {
+		if q.Paused {
+			return locales.Paused(cx)
+		}
+		return locales.Active(cx)
+	}
 	return kit.Table[Queue]{TestID: "queue", Label: locales.Title(cx), Rows: rows, Key: func(q Queue) string { return q.ID },
 		OnOpen: func(q Queue) { p.nav.Push(route{id: q.ID, name: q.Name}) },
 		Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
@@ -158,13 +164,8 @@ func (p *page) table(cx *core.Scope, rows func() []Queue, narrow bool) core.Node
 				}
 				return names
 			}},
-			{Title: locales.State(cx), Width: 90, Trailing: true, Cell: func(cx *core.Scope, row func() Queue) core.Node {
-				return ui.Badge{TextFunc: func() string {
-					if row().Paused {
-						return locales.Paused(cx)
-					}
-					return locales.Active(cx)
-				}, VariantFunc: func() ui.BadgeVariant {
+			{Title: locales.State(cx), Width: 90, Trailing: true, Text: state, Cell: func(cx *core.Scope, row func() Queue) core.Node {
+				return ui.Badge{TextFunc: func() string { return state(row()) }, VariantFunc: func() ui.BadgeVariant {
 					if row().Paused {
 						return ui.BadgeWarn
 					}
@@ -209,7 +210,7 @@ var delays = []time.Duration{0, 10 * time.Second, 30 * time.Second, time.Minute,
 // pair puts two short fields side by side.
 func pair(a, b core.Node) core.Node {
 	half := core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(0), MinWidth: core.Pt(0)}
-	return core.View{Style: core.Style{Direction: core.Row, Gap: 12}, Children: []core.Node{core.VStack(half, a), core.VStack(half, b)}}
+	return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignEnd, Gap: 12}, Children: []core.Node{core.VStack(half, a), core.VStack(half, b)}}
 }
 
 // settingsForm is the dialog that creates a queue, or edits old when it has an ID.
@@ -259,8 +260,9 @@ func (p *page) settingsDialog(cx *core.Scope) core.Node {
 	}
 	var saved Queue
 	return kit.Form{Open: f.open, Title: title, TestID: "queue-form",
+		Reload: p.queues.Refetch,
 		Fields: []core.Node{
-			kit.TextField(locales.Name(cx), f.name, ui.Input{MaxLength: 63, TestID: "queue-name"}),
+			kit.TextField(locales.Name(cx), f.name, ui.Input{MaxLength: 63, AutoFocus: old.ID == "", TestID: "queue-name"}),
 			pair(kit.Field{Label: locales.Delay(cx), Control: picker(cx, "queue-delay", locales.Delay(cx), f.delay, old.DeliveryDelay, func(d time.Duration) string { return orNone(cx, d) }, nil, delays...)},
 				kit.Field{Label: locales.Retention(cx), Control: picker(cx, "queue-retention", locales.Retention(cx), f.retention, current, func(d time.Duration) string { return kit.Length(cx, d) }, first,
 					time.Hour, 6*time.Hour, 24*time.Hour, 4*24*time.Hour, 7*24*time.Hour, MaxRetention)}),

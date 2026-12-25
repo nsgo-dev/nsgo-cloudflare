@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email/locales"
 )
@@ -74,17 +75,23 @@ func (p *page) rulesView(cx *core.Scope) core.Node {
 		return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.FilterRules(cx))),
 			kit.Table[Rule]{TestID: "rule", Label: locales.Rules(cx), Rows: shown, Key: func(r Rule) string { return r.ID },
 				OnOpen: func(r Rule) { p.edit(r, core.Untracked(cx, func() bool { return last(r) })) },
-				Name:   func(r Rule) string { return matchText(cx, r, last(r)) + ", " + actionText(cx, r) },
-				Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
+				Acts: func(r Rule) []kit.Act {
+					if p.saving.Busy() || r.Source == SourceWrangler {
+						return nil
+					}
+					catchAll := last(r)
+					return []kit.Act{kit.Switching(cx, r.Enabled, func(on bool) { p.enable(r, catchAll, on) })}
+				},
+				Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 				Columns: []kit.Column[Rule]{
-					{Title: locales.Address(cx), Flex: 3, Cell: func(_ *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Address(cx), Flex: 3, Text: func(r Rule) string { return matchText(cx, r, last(r)) }, Cell: func(_ *core.Scope, row func() Rule) core.Node {
 						return text(ui.TypeLabel, row, func(r Rule) string { return matchText(cx, r, last(r)) })
 					}},
-					{Title: locales.Action(cx), Flex: 3, Cell: func(_ *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Action(cx), Flex: 3, Text: func(r Rule) string { return actionText(cx, r) }, Cell: func(_ *core.Scope, row func() Rule) core.Node {
 						return text(muted, row, func(r Rule) string { return actionText(cx, r) })
 					}},
 					{Title: locales.Name(cx), Flex: 2, Wide: true, Text: func(r Rule) string { return r.Name }},
-					{Title: locales.Enabled(cx), Width: 58, Trailing: true, Cell: func(cx *core.Scope, row func() Rule) core.Node {
+					{Title: locales.Enabled(cx), Width: 58, Trailing: true, Text: func(r Rule) string { return kit.OnOff(cx, r.Enabled) }, Cell: func(cx *core.Scope, row func() Rule) core.Node {
 						return ui.Switch{LabelFunc: func() string { return locales.EnableRule(cx, matchText(cx, row(), last(row()))) }, Checked: func() bool { return row().Enabled }, Size: ui.SizeSmall, TestID: "rule-enabled",
 							// A deployment of its Worker would undo it.
 							Disabled: func() bool { return p.saving.Busy() || row().Source == SourceWrangler },
@@ -177,7 +184,7 @@ func (p *page) edit(r Rule, catchAll bool) {
 
 // fullAddress is what the dialog's address stands for: a name alone is one at domain.
 func fullAddress(text, domain string) string {
-	text = strings.TrimSpace(text)
+	text = strings.TrimSpace(input.Narrow(text))
 	if text != "" && !strings.Contains(text, "@") {
 		return text + "@" + domain
 	}
@@ -267,6 +274,7 @@ func (p *page) ruleDialog(cx *core.Scope) core.Node {
 	}
 	var saved Rule
 	form := kit.Form{Open: f.open, Title: title, Fields: fields, TestID: "rule-form",
+		Reload: p.rules.Refetch,
 		Valid: func() bool {
 			a := address()
 			return (old.catchAll || a != "" && problem() == "" && (a == oldAddress || ofDomain(a, p.domain()) && len(a) <= MaxAddress)) && (f.kind.Get() == Drop || target() != "")

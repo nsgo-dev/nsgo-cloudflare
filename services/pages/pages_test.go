@@ -9,12 +9,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages/locales"
 )
@@ -92,6 +94,24 @@ func TestClientProjectPages(t *testing.T) {
 	})
 	if list, err := pages.NewClient(s.Session()).Projects(t.Context(), cftest.AccountID); err != nil || len(list) != 20 {
 		t.Fatalf("Projects = %d, %v", len(list), err)
+	}
+}
+
+// TestClientProjectsRepeat ends where every page is the same one.
+func TestClientProjectsRepeat(t *testing.T) {
+	s, asked := cftest.New(), 0
+	s.Handle("GET /accounts/{account}/pages/projects", func(*cftest.Request) cftest.Response {
+		if asked++; asked > 20 {
+			return cftest.Refuse(http.StatusBadRequest, 10000, "asked for ever")
+		}
+		all := make([]map[string]any, 10)
+		for i := range all {
+			all[i] = map[string]any{"name": string(rune('a' + i))}
+		}
+		return cftest.Result(all)
+	})
+	if list, err := pages.NewClient(s.Session()).Projects(t.Context(), cftest.AccountID); err != nil || len(list) != 10 {
+		t.Fatalf("Projects = %d, %v after %d requests", len(list), err, asked)
 	}
 }
 
@@ -317,11 +337,21 @@ func TestDeploy(t *testing.T) {
 	app.WaitFor("id:stage-clone_repo-active", 10*time.Second)
 	app.WaitFor("id:stage-deploy-success", 30*time.Second)
 	app.WaitFor("text:Live", 2*time.Second)
-	app.Advance(12 * time.Second)
-	before := len(s.Requests())
-	app.Advance(time.Minute)
-	if after := len(s.Requests()); after != before {
-		t.Fatalf("a finished build is still asked for: %v", s.Requests()[before:])
+	// The list behind the page is loaded once more, page by page, as the build ends. Advance takes no real time, which its requests and answers need.
+	minute := func() (asked []string) {
+		before := len(s.Requests())
+		for range 4 {
+			app.Advance(15 * time.Second)
+			time.Sleep(50 * time.Millisecond)
+		}
+		return s.Requests()[before:]
+	}
+	asked := minute()
+	for i := 0; i < 5 && len(asked) > 0; i++ {
+		asked = minute()
+	}
+	if len(asked) > 0 {
+		t.Fatalf("a finished build is still asked for: %v", asked)
 	}
 }
 
@@ -444,10 +474,11 @@ func TestDomains(t *testing.T) {
 	if app.Enabled("id:domain-form-submit") {
 		t.Fatal("a domain without a name can be added")
 	}
-	app.Type("id:domain-name", "help.example.com")
+	app.Type("id:domain-name", "https://Help.example.com./")
 	app.Press("id:domain-form-submit")
 	app.WaitFor("id:domain-info >> text:acme-docs.pages.dev", 5*time.Second)
 	app.Press("id:domain-delete")
+	app.WaitFor("id:confirm-action >> text:Remove", 5*time.Second)
 	app.Press("id:confirm-action")
 	app.WaitUntil(5*time.Second, func() bool { return sent(s, "DELETE "+docs+"/domains/help.example.com") == 1 })
 	app.WaitForGone("id:domain-help.example.com", 5*time.Second)
@@ -486,6 +517,35 @@ func TestVariables(t *testing.T) {
 	app.WaitForGone("id:variable-SIGNING_KEY", 5*time.Second)
 	app.Press("id:variable-environment >> text:Preview")
 	app.WaitFor("text:https://staging.example.com/v2", 5*time.Second)
+}
+
+// TestVariableLineBreaks changes a line of a value without changing how the others end.
+func TestVariableLineBreaks(t *testing.T) {
+	s := cftest.Demo()
+	c := pages.NewClient(s.Session())
+	if err := c.SetVariable(t.Context(), cftest.AccountID, "acme-docs", pages.Production, pages.Variable{Name: "HOSTS", Value: "one\r\ntwo\r\nthree"}); err != nil {
+		t.Fatal(err)
+	}
+	app := start(t, s, 900, "acme-docs")
+	app.WaitFor("id:tabs", 5*time.Second)
+	app.Press("text:Variables")
+	app.WaitFor("id:variable-HOSTS", 5*time.Second)
+	app.Press("id:variable-HOSTS")
+	app.WaitFor("id:variable-form", 5*time.Second)
+	app.Clear("id:variable-value")
+	// The systems' text fields hand back plain line breaks.
+	app.Type("id:variable-value", "one\ntwo\nfour")
+	app.Press("id:variable-form-submit")
+	app.WaitForGone("id:variable-form", 5*time.Second)
+	p, err := c.Project(t.Context(), cftest.AccountID, "acme-docs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range p.Configs[pages.Production].Variables {
+		if v.Name == "HOSTS" && v.Value != "one\r\ntwo\r\nfour" {
+			t.Errorf("the value is now %q", v.Value)
+		}
+	}
 }
 
 // TestWranglerFile leaves the variables of a Wrangler file to it, and only takes secrets.
@@ -643,4 +703,32 @@ func TestLookDark(t *testing.T) {
 	}
 	app.WaitFor("id:stage-build-active", 5*time.Second)
 	app.Screenshot("dark-building")
+}
+
+// TestFollowFails says on the project's page that its builds can no longer be followed, for as long as that is so, and takes it back once they can.
+func TestFollowFails(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	// This build never ends.
+	s.Handle("GET /accounts/{account}/pages/projects/{project}/deployments", func(r *cftest.Request) cftest.Response {
+		stage := map[string]any{"name": "build", "status": "active", "started_on": nil, "ended_on": nil}
+		return cftest.Page(r, []any{map[string]any{"id": "d1", "short_id": "abcdef01", "latest_stage": stage, "stages": []any{stage}}})
+	})
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return pages.View{Session: s.Session(option.WithMaxRetries(0)), AccountID: cftest.AccountID, Project: "acme-docs"}
+	}, nsgotest.Size(900, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("id:deployment-d1", 5*time.Second)
+	list := faulty.At(http.MethodGet, "/deployments")
+	down := s.Fail(list, faulty.Refused(http.StatusBadGateway, 0, "Bad gateway"))
+	app.Advance(11 * time.Second)
+	app.WaitFor("id:trouble", 5*time.Second)
+	silent := s.Fail(list, faulty.Silent)
+	app.Advance(11 * time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return silent.Hits() > 0 })
+	if !app.Exists("id:trouble") {
+		t.Error("the failure goes while another try is on its way")
+	}
+	silent.Stop()
+	down.Stop()
+	app.Press("id:refresh")
+	app.WaitForGone("id:trouble", 5*time.Second)
 }

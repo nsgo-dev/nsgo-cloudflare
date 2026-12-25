@@ -2,11 +2,18 @@ package kit
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // Task runs requests that change something, one at a time: Busy drives a button's spinner, and a second Run while one goes does nothing, so a double press never sends a request twice.
@@ -16,6 +23,8 @@ type Task struct {
 	err  *core.Signal[error]
 	// now is the run that goes, nil between runs.
 	now *run
+	// unsure is set from when a run starts until it is known how it ended.
+	unsure bool
 }
 
 type run struct{ cancel context.CancelFunc }
@@ -32,7 +41,10 @@ func (t *Task) Busy() bool { return t.busy.Get() }
 func (t *Task) Err() error { return t.err.Get() }
 
 // Reset forgets the last failure, as when a dialog opens again.
-func (t *Task) Reset() { t.err.Set(nil) }
+func (t *Task) Reset() {
+	t.err.Set(nil)
+	t.unsure = false
+}
 
 // Stop gives up the run that goes, if one does, and is ready for another. Its request may have been answered already: done still follows a success, and a failure that is not its own ending shows as a toast.
 func (t *Task) Stop() bool {
@@ -43,6 +55,29 @@ func (t *Task) Stop() bool {
 	t.now = nil
 	t.busy.Set(false)
 	return true
+}
+
+// Unsure reports whether the last run may have changed something though it did not succeed: it still goes, was given up, or lost its answer, where a refusal changes nothing. What shows the thing is then to load again, or the user would make it twice.
+func (t *Task) Unsure() bool { return t.unsure }
+
+// unsure reports whether the request that ended with err may have been carried out.
+func unsure(err error) bool {
+	if e, ok := session.AsAPIError(err); ok {
+		return e.Status >= http.StatusInternalServerError
+	}
+	// Nothing goes out before there is a connection to a host that proved who it is.
+	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
+		return false
+	}
+	op, ok := errors.AsType[*net.OpError](err)
+	return !ok || op.Op != "dial" && op.Op != "proxyconnect"
+}
+
+// lost reports whether err is that of a change that went out and got no answer. Trying it again could make a second one.
+func lost(err error) bool {
+	e, ok := errors.AsType[*url.Error](err)
+	// The analytics are asked for with a POST.
+	return ok && !strings.EqualFold(e.Op, http.MethodGet) && !strings.HasSuffix(e.URL, "/graphql") && unsure(err)
 }
 
 // Follow ties t to a dialog: opening it forgets the last failure, and closing it gives up the request it sent, which Cloudflare may have carried out all the same.
@@ -74,7 +109,7 @@ func (t *Task) run(work func(ctx context.Context) error, done func(), quiet bool
 	t.cx.Run(func() { ctx = t.cx.Context() })
 	r := &run{}
 	ctx, r.cancel = context.WithCancel(ctx)
-	t.now = r
+	t.now, t.unsure = r, true
 	go func() {
 		err := work(ctx)
 		r.cancel()
@@ -83,6 +118,7 @@ func (t *Task) run(work func(ctx context.Context) error, done func(), quiet bool
 			if !stopped {
 				t.now = nil
 				t.busy.Set(false)
+				t.unsure = err != nil && unsure(err)
 			}
 			if err == nil {
 				if done != nil {

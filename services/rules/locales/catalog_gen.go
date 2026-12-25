@@ -68,6 +68,7 @@ var Parameters = map[string][]string{
 	"LeaveOut":      {"name"},
 	"Twice":         {"name"},
 	"NotWith":       {"names"},
+	"MoreFor":       {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -90,6 +91,7 @@ type Translation struct {
 	LeaveOut      func(name string) string
 	Twice         func(name string) string
 	NotWith       func(names string) string
+	MoreFor       func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -110,10 +112,12 @@ const (
 	textCompression
 	textManaged
 	textPageRules
-	textMore
 	textEdit
 	textName
 	textExpression
+	textKindField
+	textKindFunction
+	textKindOperator
 	textDoes
 	textEnabled
 	textStatus
@@ -243,10 +247,12 @@ var keyOfText = [numTexts]string{
 	"compression",
 	"managed",
 	"pageRules",
-	"more",
 	"edit",
 	"name",
 	"expression",
+	"kindField",
+	"kindFunction",
+	"kindOperator",
 	"does",
 	"enabled",
 	"status",
@@ -361,29 +367,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RulesKind of ruleRedirectsURL rewritesRequest headersResponse headersCacheOriginConfigurationCompressionManagedPage rulesMoreEditNameExpressionActionEnabledStatusOnOffNo rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedThis cannot be undone.This rule was changed elsewhere. Go back, refresh and try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsNo queryCachedEligible for cacheBypass cacheas the origin saysbypassed by defaultStaticDynamicNo changeTarget URLStatus code301 Permanent302 Temporary307 Temporary, same method308 Permanent, same methodKeep the query stringPathQuery stringNoneHeadersAdd headerChangeHeader nameValueSet staticSet dynamicAdd staticAdd dynamicRemoveCache eligibilityEdge TTLBrowser TTLCache-Control, or Cloudflare's defaultCache-Control, or bypassIgnore Cache-ControlRespect originOverride originDurationHost headerDNS recordPortSettingsAdd settingAlgorithmsAutomaticCloudflare's defaultNo compressionAutomatic HTTPS RewritesBrowser Integrity CheckEmail ObfuscationCloudflare FontsGoogle tag gatewayHotlink ProtectionMarkdown for AgentsOpportunistic EncryptionPolishRequest body bufferingResponse body bufferingRocket LoaderUnder Attack modeSSL/TLSWeb AnalyticsZarazEssentially offLosslessLossyStandardNoneFullFlexibleFull (strict)Strict (origin pull)Add bot protection headersAdd TLS client auth headersAdd visitor location headersAdd True-Client-IP headerRemove visitor IP headersAdd leaked credentials checks headerAdd malicious uploads detection headerRemove X-Powered-By headersAdd security headersURL normalizationNormalize incoming URLsNormalize URLs to originNormalization typeNo page rulesPage ruleURLDelete this page rule?",
+var textsEn = i18n.NewTexts("RulesKind of ruleRedirectsURL rewritesRequest headersResponse headersCacheOriginConfigurationCompressionManagedPage rulesEditNameExpressionfieldfunctionoperatorActionEnabledStatusOnOffNo rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedThis cannot be undone.This rule was changed elsewhere. Go back, refresh and try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsNo queryCachedEligible for cacheBypass cacheas the origin saysbypassed by defaultStaticDynamicNo changeTarget URLStatus code301 Permanent302 Temporary307 Temporary, same method308 Permanent, same methodKeep the query stringPathQuery stringNoneHeadersAdd headerChangeHeader nameValueSet staticSet dynamicAdd staticAdd dynamicRemoveCache eligibilityEdge TTLBrowser TTLCache-Control, or Cloudflare's defaultCache-Control, or bypassIgnore Cache-ControlRespect originOverride originDurationHost headerDNS recordPortSettingsAdd settingAlgorithmsAutomaticCloudflare's defaultNo compressionAutomatic HTTPS RewritesBrowser Integrity CheckEmail ObfuscationCloudflare FontsGoogle tag gatewayHotlink ProtectionMarkdown for AgentsOpportunistic EncryptionPolishRequest body bufferingResponse body bufferingRocket LoaderUnder Attack modeSSL/TLSWeb AnalyticsZarazEssentially offLosslessLossyStandardNoneFullFlexibleFull (strict)Strict (origin pull)Add bot protection headersAdd TLS client auth headersAdd visitor location headersAdd True-Client-IP headerRemove visitor IP headersAdd leaked credentials checks headerAdd malicious uploads detection headerRemove X-Powered-By headersAdd security headersURL normalizationNormalize incoming URLsNormalize URLs to originNormalization typeNo page rulesPage ruleURLDelete this page rule?",
 	[]uint16{
-		5, 12, 9, 12, 15, 16, 5, 6, 13, 11, 7, 10, 4, 4, 4, 10,
-		6, 7, 6, 2, 3, 8, 8, 9, 4, 7, 11, 7, 9, 14, 10, 12,
-		22, 64, 53, 16, 7, 14, 8, 6, 18, 12, 18, 19, 6, 7, 9, 10,
-		11, 13, 13, 26, 26, 21, 4, 12, 4, 7, 10, 6, 11, 5, 10, 11,
-		10, 11, 6, 17, 8, 11, 38, 24, 20, 14, 15, 8, 11, 10, 4, 8,
-		11, 10, 9, 20, 14, 24, 23, 17, 16, 18, 18, 19, 24, 6, 22, 23,
-		13, 17, 7, 13, 5, 15, 8, 5, 8, 4, 4, 8, 13, 20, 26, 27,
-		28, 25, 25, 36, 38, 27, 20, 17, 23, 24, 18, 13, 9, 3, 22,
+		5, 12, 9, 12, 15, 16, 5, 6, 13, 11, 7, 10, 4, 4, 10, 5,
+		8, 8, 6, 7, 6, 2, 3, 8, 8, 9, 4, 7, 11, 7, 9, 14,
+		10, 12, 22, 64, 53, 16, 7, 14, 8, 6, 18, 12, 18, 19, 6, 7,
+		9, 10, 11, 13, 13, 26, 26, 21, 4, 12, 4, 7, 10, 6, 11, 5,
+		10, 11, 10, 11, 6, 17, 8, 11, 38, 24, 20, 14, 15, 8, 11, 10,
+		4, 8, 11, 10, 9, 20, 14, 24, 23, 17, 16, 18, 18, 19, 24, 6,
+		22, 23, 13, 17, 7, 13, 5, 15, 8, 5, 8, 4, 4, 8, 13, 20,
+		26, 27, 28, 25, 25, 36, 38, 27, 20, 17, 23, 24, 18, 13, 9, 3,
+		22,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("规则规则类型重定向URL 重写请求标头响应标头缓存源站配置压缩托管页面规则更多编辑名称表达式操作启用状态开关没有规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除此操作无法撤销。此规则已在别处更改。请返回，刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置去掉查询字符串缓存可以缓存绕过缓存遵循源站默认绕过静态动态不更改目标 URL状态代码301 永久302 临时307 临时，保留请求方法308 永久，保留请求方法保留查询字符串路径查询字符串无标头添加标头更改方式标头名称值静态设置动态设置静态添加动态添加移除缓存资格边缘 TTL浏览器 TTL按 Cache-Control，否则按默认按 Cache-Control，否则绕过忽略 Cache-Control遵循源站覆盖源站时长Host 标头DNS 记录端口设置添加设置算法自动Cloudflare 默认不压缩自动 HTTPS 重写浏览器完整性检查电子邮件混淆Cloudflare FontsGoogle 代码网关Hotlink 保护面向智能体的 Markdown随机加密Polish请求正文缓冲响应正文缓冲Rocket LoaderUnder Attack 模式SSL/TLSWeb AnalyticsZaraz基本关闭无损有损标准无完全灵活完全（严格）严格（源站拉取）添加机器人防护标头添加 TLS 客户端验证标头添加访问者位置标头添加 True-Client-IP 标头移除访问者 IP 标头添加泄露凭据检查标头添加恶意上传检测标头移除 X-Powered-By 标头添加安全标头URL 规范化规范化传入 URL规范化发往源站的 URL规范化类型没有页面规则页面规则URL删除此页面规则？",
+var textsZhHans = i18n.NewTexts("规则规则类型重定向URL 重写请求标头响应标头缓存源站配置压缩托管页面规则编辑名称表达式字段函数运算符操作启用状态开关没有规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除此操作无法撤销。此规则已在别处更改。请返回，刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置去掉查询字符串缓存可以缓存绕过缓存遵循源站默认绕过静态动态不更改目标 URL状态代码301 永久302 临时307 临时，保留请求方法308 永久，保留请求方法保留查询字符串路径查询字符串无标头添加标头更改方式标头名称值静态设置动态设置静态添加动态添加移除缓存资格边缘 TTL浏览器 TTL按 Cache-Control，否则按默认按 Cache-Control，否则绕过忽略 Cache-Control遵循源站覆盖源站时长Host 标头DNS 记录端口设置添加设置算法自动Cloudflare 默认不压缩自动 HTTPS 重写浏览器完整性检查电子邮件混淆Cloudflare FontsGoogle 代码网关Hotlink 保护面向智能体的 Markdown随机加密Polish请求正文缓冲响应正文缓冲Rocket LoaderUnder Attack 模式SSL/TLSWeb AnalyticsZaraz基本关闭无损有损标准无完全灵活完全（严格）严格（源站拉取）添加机器人防护标头添加 TLS 客户端验证标头添加访问者位置标头添加 True-Client-IP 标头移除访问者 IP 标头添加泄露凭据检查标头添加恶意上传检测标头移除 X-Powered-By 标头添加安全标头URL 规范化规范化传入 URL规范化发往源站的 URL规范化类型没有页面规则页面规则URL删除此页面规则？",
 	[]uint16{
-		6, 12, 9, 10, 12, 12, 6, 6, 6, 6, 6, 12, 6, 6, 6, 9,
-		6, 6, 6, 3, 3, 12, 12, 12, 6, 9, 12, 6, 6, 12, 15, 15,
-		24, 60, 51, 15, 6, 12, 21, 6, 12, 12, 12, 12, 6, 6, 9, 10,
-		12, 10, 10, 31, 31, 21, 6, 15, 3, 6, 12, 12, 12, 3, 12, 12,
-		12, 12, 6, 12, 10, 13, 35, 32, 20, 12, 12, 6, 11, 10, 6, 6,
-		12, 6, 6, 17, 9, 19, 24, 18, 16, 19, 14, 27, 12, 6, 18, 18,
-		13, 19, 7, 13, 5, 12, 6, 6, 6, 3, 6, 6, 18, 24, 27, 32,
-		27, 28, 25, 30, 30, 26, 18, 13, 19, 28, 15, 18, 12, 3, 24,
+		6, 12, 9, 10, 12, 12, 6, 6, 6, 6, 6, 12, 6, 6, 9, 6,
+		6, 9, 6, 6, 6, 3, 3, 12, 12, 12, 6, 9, 12, 6, 6, 12,
+		15, 15, 24, 60, 51, 15, 6, 12, 21, 6, 12, 12, 12, 12, 6, 6,
+		9, 10, 12, 10, 10, 31, 31, 21, 6, 15, 3, 6, 12, 12, 12, 3,
+		12, 12, 12, 12, 6, 12, 10, 13, 35, 32, 20, 12, 12, 6, 11, 10,
+		6, 6, 12, 6, 6, 17, 9, 19, 24, 18, 16, 19, 14, 27, 12, 6,
+		18, 18, 13, 19, 7, 13, 5, 12, 6, 6, 6, 3, 6, 6, 18, 24,
+		27, 32, 27, 28, 25, 30, 30, 26, 18, 13, 19, 28, 15, 18, 12, 3,
+		24,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -470,6 +478,7 @@ func init() {
 		i18n.MessageSpec{Key: "leaveOut", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "twice", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notWith", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -544,6 +553,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NotWith != nil {
 		s.NotWith = t.NotWith
+	}
+	if t.MoreFor != nil {
+		s.MoreFor = t.MoreFor
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -645,13 +657,6 @@ func PageRules(cx *core.Scope) string { return textFor(cx, textPageRules) }
 // PageRules is the package's PageRules in the language of msgs.
 func (msgs Messages) PageRules() string { return msgs.text(textPageRules) }
 
-// More says "More"
-// in the language the app shows under cx.
-func More(cx *core.Scope) string { return textFor(cx, textMore) }
-
-// More is the package's More in the language of msgs.
-func (msgs Messages) More() string { return msgs.text(textMore) }
-
 // Edit says "Edit"
 // in the language the app shows under cx.
 func Edit(cx *core.Scope) string { return textFor(cx, textEdit) }
@@ -672,6 +677,27 @@ func Expression(cx *core.Scope) string { return textFor(cx, textExpression) }
 
 // Expression is the package's Expression in the language of msgs.
 func (msgs Messages) Expression() string { return msgs.text(textExpression) }
+
+// KindField says "field"
+// in the language the app shows under cx.
+func KindField(cx *core.Scope) string { return textFor(cx, textKindField) }
+
+// KindField is the package's KindField in the language of msgs.
+func (msgs Messages) KindField() string { return msgs.text(textKindField) }
+
+// KindFunction says "function"
+// in the language the app shows under cx.
+func KindFunction(cx *core.Scope) string { return textFor(cx, textKindFunction) }
+
+// KindFunction is the package's KindFunction in the language of msgs.
+func (msgs Messages) KindFunction() string { return msgs.text(textKindFunction) }
+
+// KindOperator says "operator"
+// in the language the app shows under cx.
+func KindOperator(cx *core.Scope) string { return textFor(cx, textKindOperator) }
+
+// KindOperator is the package's KindOperator in the language of msgs.
+func (msgs Messages) KindOperator() string { return msgs.text(textKindOperator) }
 
 // Does says "Action"
 // in the language the app shows under cx.
@@ -2085,3 +2111,48 @@ func DeletePageRule(cx *core.Scope) string { return textFor(cx, textDeletePageRu
 
 // DeletePageRule is the package's DeletePageRule in the language of msgs.
 func (msgs Messages) DeletePageRule() string { return msgs.text(textDeletePageRule) }
+
+// MoreFor says "More for {name}"
+// in the language the app shows under cx.
+//
+// Names the menu of one row of a table; name is the row's.
+func MoreFor(cx *core.Scope, name string) string { return For(cx).MoreFor(name) }
+
+// MoreFor is the package's MoreFor in the language of msgs.
+func (msgs Messages) MoreFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreFor(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "More for " + msgs.arg(name)
+		case "zh-Hans":
+			return name + " 的更多操作"
+		}
+	}
+}

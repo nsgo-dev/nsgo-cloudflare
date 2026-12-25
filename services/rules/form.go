@@ -190,9 +190,9 @@ func (f *rulePage) leave() {
 		return
 	}
 	f.discard.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, func() {
-		saving := core.Untracked(f.page.cx, f.saving.Busy)
+		unsure := f.saving.Unsure()
 		f.nav.Pop(1)
-		if saving {
+		if unsure {
 			f.rules.Refetch()
 		}
 	})
@@ -226,7 +226,7 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 	actions = append(actions, ui.Button{Text: kit.SaveLabel(cx), Busy: f.saving.Busy, Disabled: func() bool { return !f.valid() }, OnPress: f.save, TestID: "form-save"})
 	fields := []core.Node{
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
-		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(f.phase, f.expression, locales.Expression(cx), f.example(), 3, "expression")},
+		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(cx, f.phase, f.expression, locales.Expression(cx), f.example(), 3, "expression")},
 		f.part.view(cx),
 	}
 	if kept := f.old.Settings(); len(kept) > 0 {

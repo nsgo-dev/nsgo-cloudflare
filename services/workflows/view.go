@@ -112,7 +112,7 @@ func (p *page) table(cx *core.Scope, rows func() []Workflow) core.Node {
 			{Title: locales.Name(cx), Flex: 1.4, Text: func(w Workflow) string { return w.Name }},
 			{Title: locales.Worker(cx), Wide: true, Text: func(w Workflow) string { return w.Script }},
 			{Title: locales.Class(cx), Wide: true, Text: func(w Workflow) string { return w.Class }},
-			{Title: locales.Instances(cx), Flex: 2.6, Cell: func(cx *core.Scope, row func() Workflow) core.Node {
+			{Title: locales.Instances(cx), Flex: 2.6, Text: func(w Workflow) string { return runs(cx, w) }, Cell: func(cx *core.Scope, row func() Workflow) core.Node {
 				// It wraps, as a count cut off would be missed.
 				return core.Text{ContentFunc: func() string { return runs(cx, row()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}
 			}},

@@ -21,6 +21,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -348,10 +349,10 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
 
 // ZoneOf returns the zone of list that holds hostname, the most specific one, and false when none does.
 func ZoneOf(list []Zone, hostname string) (Zone, bool) {
-	hostname = strings.ToLower(strings.TrimPrefix(hostname, "*."))
+	hostname = input.Host(strings.TrimPrefix(hostname, "*."))
 	var best Zone
 	for _, z := range list {
-		if (hostname == z.Name || strings.HasSuffix(hostname, "."+z.Name)) && len(z.Name) > len(best.Name) {
+		if name := input.Host(z.Name); (hostname == name || strings.HasSuffix(hostname, "."+name)) && len(z.Name) > len(best.Name) {
 			best = z
 		}
 	}

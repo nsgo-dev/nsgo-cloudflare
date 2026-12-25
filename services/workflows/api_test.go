@@ -1,6 +1,7 @@
 package workflows_test
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -49,7 +51,7 @@ func TestWorkflows(t *testing.T) {
 	if err != nil || w.Script != "acme-api" || w.Class != "OrderFulfilment" || w.Instances[workflows.Running] != 1 || w.Instances[workflows.Complete] != 1 || w.Triggered.IsZero() || w.ID != list[0].ID {
 		t.Fatalf("Get = %+v, %v", w, err)
 	}
-	if w, err = c.Get(ctx, account, "weekly-digest"); err != nil || len(w.Schedules) != 2 || w.Schedules[0].Cron != "0 6 * * MON" || w.Schedules[0].Next.Before(time.Now()) {
+	if w, err = c.Get(ctx, account, "weekly-digest"); err != nil || len(w.Schedules) != 2 || w.Schedules[0].Cron != "0 6 * * MON" || w.Schedules[0].Next.Before(time.Now()) || w.Schedules[0].Next.UTC().Weekday() != time.Monday {
 		t.Fatalf("Get = %+v, %v", w, err)
 	}
 	if w, err = c.Get(ctx, account, "legacy-import"); err != nil || !w.ScriptDeleted || !w.Triggered.IsZero() {
@@ -71,7 +73,7 @@ func TestListPages(t *testing.T) {
 	s := cftest.New()
 	many := make([]map[string]any, 230)
 	for i := range many {
-		many[i] = map[string]any{"id": "w", "name": "w", "class_name": "W", "script_name": "s", "instances": map[string]int{}, "language": "python", "created_on": "2026-12-01T09:30:00.000Z", "modified_on": "2026-12-01T09:30:00.000Z", "triggered_on": nil}
+		many[i] = map[string]any{"id": fmt.Sprint("w", i), "name": fmt.Sprint("w", i), "class_name": "W", "script_name": "s", "instances": map[string]int{}, "language": "python", "created_on": "2026-12-01T09:30:00.000Z", "modified_on": "2026-12-01T09:30:00.000Z", "triggered_on": nil}
 	}
 	s.Handle("GET /accounts/{account}/workflows", func(r *cftest.Request) cftest.Response { return cftest.Page(r, many) })
 	s.Handle("GET /accounts/{account}/workflows/{workflow}/versions", func(r *cftest.Request) cftest.Response { return cftest.Page(r, many) })
@@ -394,5 +396,14 @@ func TestPaths(t *testing.T) {
 	want := []string{"GET " + at + "/settings", "GET " + at + "/order-fulfilment/instances?direction=desc&per_page=50", "GET " + one + "?order=asc", "GET " + one + "/step?name=reserve+stock-1&type=step", "POST " + one + "/events/order-packed", "PATCH " + one + "/status"}
 	if got := s.Requests(); !slices.Equal(got, want) {
 		t.Fatalf("sent\n%s\nnot\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// TestRefusedWithOK takes an answer for the refusal it says it is, though its status is that of a success.
+func TestRefusedWithOK(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	s.Fail(faulty.At(http.MethodGet, "/instances"), faulty.Answer(http.StatusOK, "application/json", `{"success":false,"errors":[{"code":10013,"message":"Not today"}],"messages":[],"result":null}`))
+	if list, _, err := workflows.NewClient(s.Session()).Instances(t.Context(), account, "image-pipeline", "", ""); session.Message(err) != "Not today (10013)" {
+		t.Fatalf("Instances = %v, %v", list, err)
 	}
 }

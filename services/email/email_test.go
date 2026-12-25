@@ -372,7 +372,7 @@ func TestAddRule(t *testing.T) {
 		t.Fatalf("an address of another domain says %q", got)
 	}
 	app.Clear("id:rule-address")
-	app.Type("id:rule-address", "jobs")
+	app.Type("id:rule-address", "jobs＠example．com")
 	app.WaitForGone("id:rule-problem", wait)
 	pick(app, "rule-destination", "support@acme.example")
 	app.Type("id:rule-name", "Hiring")

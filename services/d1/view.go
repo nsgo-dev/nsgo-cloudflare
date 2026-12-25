@@ -93,7 +93,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					Columns: []kit.Column[Database]{
 						{Title: locales.Name(cx), Flex: 2, Text: func(d Database) string { return d.Name }},
 						{Title: locales.Id(cx), Flex: 2, Mono: true, Wide: true, Text: func(d Database) string { return d.ID }},
-						{Title: locales.Version(cx), Width: 96, Wide: true, Text: func(d Database) string { return d.Version }},
+						{Title: locales.Version(cx), Width: 96, Wide: true, Text: func(d Database) string { return versionName(cx, d.Version) }},
 						{Title: locales.Created(cx), Width: 104, Text: func(d Database) string { return kit.Ago(cx, d.Created) }},
 						{Title: locales.Size(cx), Width: 80, End: true, Trailing: true, Text: func(d Database) string { return kit.Bytes(cx, float64(d.Size)) }},
 					}},

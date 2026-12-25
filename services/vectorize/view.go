@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -154,13 +155,13 @@ func newWhole(cx *core.Scope, n, least int, most func() int) whole {
 }
 
 func (w whole) valid() bool {
-	n, err := strconv.Atoi(strings.TrimSpace(w.text.Get()))
-	return err == nil && n >= w.least && n <= w.most()
+	n, ok := input.Number(w.text.Get())
+	return ok && n >= w.least && n <= w.most()
 }
 
 // get is the number, once it is valid.
 func (w whole) get() int {
-	n, _ := strconv.Atoi(strings.TrimSpace(w.text.GetUntracked()))
+	n, _ := input.Number(w.text.GetUntracked())
 	return n
 }
 

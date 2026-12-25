@@ -54,11 +54,12 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"NameRule": {"max_"},
-	"PerSpan":  {"span"},
-	"Rate":     {"n", "interval"},
-	"InOut":    {"input", "output"},
-	"Shown":    {"shown", "size"},
+	"NameRule":  {"max_"},
+	"PerSpan":   {"span"},
+	"Rate":      {"n", "interval"},
+	"InOut":     {"input", "output"},
+	"SaveNamed": {"name"},
+	"Shown":     {"shown", "size"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -66,12 +67,13 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts    map[string]string
-	NameRule func(max_ int) string
-	PerSpan  func(span string) string
-	Rate     func(n string, interval string) string
-	InOut    func(input string, output string) string
-	Shown    func(shown string, size string) string
+	Texts     map[string]string
+	NameRule  func(max_ int) string
+	PerSpan   func(span string) string
+	Rate      func(n string, interval string) string
+	InOut     func(input string, output string) string
+	SaveNamed func(name string) string
+	Shown     func(shown string, size string) string
 }
 
 var supplyMu sync.Mutex
@@ -145,10 +147,10 @@ const (
 	textResponse
 	textNotStored
 	textBinary
-	textSave
 	textPath
 	textLogID
 	textMetadata
+	textLimitRule
 	numTexts
 )
 
@@ -220,30 +222,30 @@ var keyOfText = [numTexts]string{
 	"response",
 	"notStored",
 	"binary",
-	"save",
 	"path",
 	"logID",
 	"metadata",
+	"limitRule",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AI GatewayAdd gatewayGateway addedEdit gatewayGateway savedNo gatewaysNameLogsEndpointsCacheRate limitChangedAccessToken requiredOpen to anyoneOnOffper minuteper hourper dayRequestsNo limitWindowFixed windowSliding windowKeep logsRequire a Cloudflare token (cannot be turned off)MoreDelete gateway…Delete this gateway?Apps that send requests through it fail from then on.The next request through it makes it again, without its present settings.Gateway deletedModelProviderTimeTokensTokens inTokens outCostDurationStatusSuccessFailedCachedNot cachedAll providersAll modelsAny statusAny cacheNo logsNo logs matchThis gateway keeps no logsAccounts new to AI Gateway since September 24, 2026 find them in Workers Logs.Learn moreCloudflare APIBase URLGateway headerToken headerGateway URLsOpenAI-compatible, any providerRequestResponseNot storedNot textSave…PathLog IDMetadata",
+var textsEn = i18n.NewTexts("AI GatewayAdd gatewayGateway addedEdit gatewayGateway savedNo gatewaysNameLogsEndpointsCacheRate limitChangedAccessToken requiredOpen to anyoneOnOffper minuteper hourper dayRequestsNo limitWindowFixed windowSliding windowKeep logsRequire a Cloudflare token (cannot be turned off)MoreDelete gateway…Delete this gateway?Apps that send requests through it fail from then on.The next request through it makes it again, without its present settings.Gateway deletedModelProviderTimeTokensTokens inTokens outCostDurationStatusSuccessFailedCachedNot cachedAll providersAll modelsAny statusAny cacheNo logsNo logs matchThis gateway keeps no logsAccounts new to AI Gateway since September 24, 2026 find them in Workers Logs.Learn moreCloudflare APIBase URLGateway headerToken headerGateway URLsOpenAI-compatible, any providerRequestResponseNot storedNot textPathLog IDMetadataEnter a whole number, or nothing for no limit.",
 	[]uint16{
 		10, 11, 13, 12, 13, 11, 4, 4, 9, 5, 10, 7, 6, 14, 14, 2,
 		3, 10, 8, 7, 8, 8, 6, 12, 14, 9, 49, 4, 17, 20, 53, 73,
 		15, 5, 8, 4, 6, 9, 10, 4, 8, 6, 7, 6, 6, 10, 13, 10,
 		10, 9, 7, 13, 26, 78, 10, 14, 8, 14, 12, 12, 31, 7, 8, 10,
-		8, 7, 4, 6, 8,
+		8, 4, 6, 8, 46,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("AI Gateway添加网关网关已添加编辑网关网关已保存没有网关名称日志端点缓存速率限制更改时间访问需要令牌对所有人开放开启关闭每分钟每小时每天请求数不限制窗口固定窗口滑动窗口保留日志要求 Cloudflare 令牌（开启后无法关闭）更多删除网关…删除此网关？此后，经由它发送请求的应用都会失败。下一个经由它的请求会重新创建它，但不保留现在的设置。网关已删除模型提供商时间Token输入 token输出 token费用耗时状态成功失败已缓存未缓存全部提供商全部模型任何状态任何缓存没有日志没有匹配的日志此网关不保留日志2026 年 9 月 24 日起开始使用 AI Gateway 的账户，日志在 Workers Logs 中。了解更多Cloudflare API基础 URL网关标头令牌标头网关 URLOpenAI 兼容，任何提供商请求响应未存储不是文本保存…路径日志 ID元数据",
+var textsZhHans = i18n.NewTexts("AI Gateway添加网关网关已添加编辑网关网关已保存没有网关名称日志端点缓存速率限制更改时间访问需要令牌对所有人开放开启关闭每分钟每小时每天请求数不限制窗口固定窗口滑动窗口保留日志要求 Cloudflare 令牌（开启后无法关闭）更多删除网关…删除此网关？此后，经由它发送请求的应用都会失败。下一个经由它的请求会重新创建它，但不保留现在的设置。网关已删除模型提供商时间Token输入 token输出 token费用耗时状态成功失败已缓存未缓存全部提供商全部模型任何状态任何缓存没有日志没有匹配的日志此网关不保留日志2026 年 9 月 24 日起开始使用 AI Gateway 的账户，日志在 Workers Logs 中。了解更多Cloudflare API基础 URL网关标头令牌标头网关 URLOpenAI 兼容，任何提供商请求响应未存储不是文本路径日志 ID元数据请输入整数，留空表示不限制。",
 	[]uint16{
 		10, 12, 15, 12, 15, 12, 6, 6, 6, 6, 12, 12, 6, 12, 18, 6,
 		6, 9, 9, 6, 9, 9, 6, 12, 12, 12, 51, 6, 15, 18, 54, 78,
 		15, 6, 9, 6, 5, 12, 12, 6, 6, 6, 6, 6, 9, 9, 15, 12,
 		12, 12, 12, 21, 24, 89, 12, 14, 10, 12, 12, 10, 31, 6, 6, 9,
-		12, 9, 6, 9, 9,
+		12, 6, 9, 9, 42,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -320,6 +322,7 @@ func init() {
 		i18n.MessageSpec{Key: "perSpan", Params: []i18n.Param{{Name: "span", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rate", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "interval", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "inOut", Params: []i18n.Param{{Name: "input", Kind: i18n.ParamString}, {Name: "output", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "shown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
 	)
 }
@@ -365,6 +368,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.InOut != nil {
 		s.InOut = t.InOut
+	}
+	if t.SaveNamed != nil {
+		s.SaveNamed = t.SaveNamed
 	}
 	if t.Shown != nil {
 		s.Shown = t.Shown
@@ -1018,12 +1024,48 @@ func Binary(cx *core.Scope) string { return textFor(cx, textBinary) }
 // Binary is the package's Binary in the language of msgs.
 func (msgs Messages) Binary() string { return msgs.text(textBinary) }
 
-// Save says "Save…"
+// SaveNamed says "Save {name}…"
 // in the language the app shows under cx.
-func Save(cx *core.Scope) string { return textFor(cx, textSave) }
+func SaveNamed(cx *core.Scope, name string) string { return For(cx).SaveNamed(name) }
 
-// Save is the package's Save in the language of msgs.
-func (msgs Messages) Save() string { return msgs.text(textSave) }
+// SaveNamed is the package's SaveNamed in the language of msgs.
+func (msgs Messages) SaveNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SaveNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Save " + msgs.arg(name) + "…"
+		case "zh-Hans":
+			return "保存 " + name + "…"
+		}
+	}
+}
 
 // Shown says "First {shown} of {size}"
 // in the language the app shows under cx.
@@ -1088,3 +1130,10 @@ func Metadata(cx *core.Scope) string { return textFor(cx, textMetadata) }
 
 // Metadata is the package's Metadata in the language of msgs.
 func (msgs Messages) Metadata() string { return msgs.text(textMetadata) }
+
+// LimitRule says "Enter a whole number, or nothing for no limit."
+// in the language the app shows under cx.
+func LimitRule(cx *core.Scope) string { return textFor(cx, textLimitRule) }
+
+// LimitRule is the package's LimitRule in the language of msgs.
+func (msgs Messages) LimitRule() string { return msgs.text(textLimitRule) }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 	"path"
 	"slices"
 	"strings"
@@ -122,6 +123,9 @@ func (p *page) pick() {
 		name, tooLarge := files[0].Name, locales.TooLarge(p.cx)
 		var source []byte
 		kit.NewTask(p.cx).Run(func(context.Context) error {
+			if files[0].Temporary {
+				defer os.Remove(files[0].Path)
+			}
 			f, err := files[0].Open()
 			if err != nil {
 				return err
@@ -158,10 +162,11 @@ func scriptName(file string) string {
 // create is the dialog that uploads the picked file.
 func (p *page) create(cx *core.Scope) core.Node {
 	return kit.Form{Open: p.naming, Title: locales.Add(cx), Action: locales.Create(cx), TestID: "create",
-		Valid: func() bool { return strings.TrimSpace(p.name.Get()) != "" },
+		Reload: p.scripts.Refetch,
+		Valid:  func() bool { return strings.TrimSpace(p.name.Get()) != "" },
 		Fields: []core.Node{
 			kit.Field{Label: locales.Module(cx), Control: core.Text{ContentFunc: p.file.Get, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: ui.TypeCode}},
-			kit.TextField(locales.Name(cx), p.name, ui.Input{Placeholder: "my-worker", TestID: "create-name"}),
+			kit.TextField(locales.Name(cx), p.name, ui.Input{Placeholder: "my-worker", AutoFocus: true, TestID: "create-name"}),
 		},
 		Submit: func() func(ctx context.Context) error {
 			u, taken := Upload{Name: strings.TrimSpace(p.name.GetUntracked()), File: p.file.GetUntracked(), Source: p.source}, locales.Exists(p.cx)

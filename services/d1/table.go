@@ -263,7 +263,7 @@ func (f cellField) changed() bool {
 	if f.null.Get() || f.was.IsNull() {
 		return f.null.Get() != f.was.IsNull()
 	}
-	return f.text.Get() != f.was.String()
+	return f.text.Get() != kit.Lines(f.was.String())
 }
 
 // value is what the field holds now.
@@ -271,7 +271,7 @@ func (f cellField) value(t Table) Value {
 	if f.null.GetUntracked() {
 		return Value{}
 	}
-	return t.Parse(f.column, f.was, f.text.GetUntracked())
+	return t.Parse(f.column, f.was, kit.Breaks(f.was.String(), f.text.GetUntracked()))
 }
 
 func (p *tablePage) editRow(cx *core.Scope, t Table, row Row) core.Node {
@@ -292,7 +292,7 @@ func (p *tablePage) editRow(cx *core.Scope, t Table, row Row) core.Node {
 			rows = append(rows, valueView{column: columns[i], value: v, note: note})
 			continue
 		}
-		f := cellField{column: c, was: v, text: core.NewSignal(cx, v.String()), null: core.NewSignal(cx, v.IsNull())}
+		f := cellField{column: c, was: v, text: core.NewSignal(cx, kit.Lines(v.String())), null: core.NewSignal(cx, v.IsNull())}
 		fields = append(fields, f)
 		rows = append(rows, f.render(cx, columns[i]))
 	}
@@ -374,7 +374,7 @@ func (f cellField) render(cx *core.Scope, column gridColumn) core.Node {
 		head = append(head, ui.Checkbox{Text: "NULL", Label: locales.IsNull(cx, f.column.Name), Checked: f.null.Get, OnChange: f.null.Set, TestID: "null-" + f.column.Name})
 	}
 	return core.VStack(core.Style{Gap: 4}, core.HStack(core.Style{Gap: 8, MinHeight: core.Pt(24)}, head...),
-		ui.Input{Label: f.column.Name, TestID: "field-" + f.column.Name, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone,
+		kit.Entry{Input: ui.Input{Label: f.column.Name, TestID: "field-" + f.column.Name, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone,
 			Multiline: strings.ContainsAny(f.was.Text, "\n\r") || len(f.was.Text) > 80, Style: core.Style{FontFamily: ui.Mono, FontSize: 12},
 			PlaceholderFunc: func() string {
 				if f.null.Get() {
@@ -392,7 +392,7 @@ func (f cellField) render(cx *core.Scope, column gridColumn) core.Node {
 			OnChange: func(s string) {
 				f.text.Set(s)
 				f.null.Set(false)
-			}})
+			}}})
 }
 
 // definition shows the statement that made the table.
@@ -401,7 +401,7 @@ func (p *tablePage) definition(cx *core.Scope, open *core.Signal[bool], t Table)
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: 8, Padding: core.Edges{Top: 8, Left: 8, Bottom: 8, Right: 36}}, Children: []core.Node{
 			editor.Editor{DefaultValue: t.SQL, ReadOnly: true, Highlighter: highlighter, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, MinRows: 3, MaxRows: 16, ScrollBeyondLastLine: -1,
 				Label: locales.Definition(cx)},
-			core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(4), Right: core.Pt(4)}, Children: []core.Node{kit.CopyButton(cx, func() string { return t.SQL })}},
+			core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(4), Right: core.Pt(4)}, Children: []core.Node{kit.CopyButton(cx, locales.Definition(cx), func() string { return t.SQL })}},
 		}},
 	}}
 }

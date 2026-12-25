@@ -88,7 +88,7 @@ func validity(cx *core.Scope, t ServiceToken) (text string, badge ui.BadgeVarian
 	case left <= 0:
 		return locales.Expired(cx), ui.BadgeDanger, true
 	}
-	return kit.Ago(cx, t.Expires), ui.BadgeWarn, left < soon
+	return kit.FromNow(cx, t.Expires), ui.BadgeWarn, left < soon
 }
 
 func validityCell(cx *core.Scope, get func() ServiceToken) core.Node {
@@ -111,7 +111,7 @@ func (s *tokensTab) view(cx *core.Scope) core.Node {
 						{Title: locales.Name(cx), Flex: 2, Text: func(t ServiceToken) string { return t.Name }},
 						{Title: locales.ClientId(cx), Flex: 3, Mono: true, Wide: true, Text: func(t ServiceToken) string { return t.ClientID }},
 						{Title: locales.Used(cx), Width: 110, Wide: true, Text: func(t ServiceToken) string { return usedText(cx, t) }},
-						{Title: locales.Expires(cx), Width: 120, Trailing: true, Cell: func(cx *core.Scope, row func() ServiceToken) core.Node { return validityCell(cx, row) }},
+						{Title: locales.Expires(cx), Width: 120, Trailing: true, Text: func(t ServiceToken) string { text, _, _ := validity(cx, t); return text }, Cell: func(cx *core.Scope, row func() ServiceToken) core.Node { return validityCell(cx, row) }},
 					}})
 		}}
 }
@@ -303,7 +303,7 @@ func (s *tokensTab) secret(cx *core.Scope) core.Node {
 	}
 	copied := func() { kit.Notify(s.p.cx, locales.Copied(s.p.cx)) }
 	return ui.Dialog{Open: s.showing.Get, OnOpenChange: func(bool, base.Reason) {}, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, NoGrabber: true,
-		TitleFunc: func() string { return s.made.Get().Name }, Description: locales.SecretOnce(cx), TestID: "secret-dialog", Style: core.Style{Width: core.Pt(480)},
+		TitleFunc: func() string { return s.made.Get().Name }, Description: locales.SecretOnce(cx), TestID: "secret-dialog", StyleFunc: kit.DialogWidth(cx, 480),
 		Children: []core.Node{core.VStack(core.Style{Gap: 14},
 			line(locales.ClientId(cx), locales.CopyClientId(cx), "client-id", func() string { return s.made.Get().ClientID }, func() {
 				s.p.cx.SetClipboard(s.made.GetUntracked().ClientID, core.ClipboardOptions{})

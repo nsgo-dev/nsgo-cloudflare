@@ -90,20 +90,26 @@ func (h *history) deploymentTable(cx *core.Scope) core.Node {
 	return kit.Async[chunk[Deployment]]{Resource: h.deployments.first, IsEmpty: func(c chunk[Deployment]) bool { return len(c.items) == 0 },
 		Empty: kit.Blank{Icon: lucide.Rocket, Title: locales.NoDeployments(cx), TestID: "no-deployments"},
 		Then: func(cx *core.Scope, get func() chunk[Deployment]) core.Node {
+			active := func(d Deployment) string {
+				if d.ID == h.current().ID {
+					return locales.Active(cx)
+				}
+				return ""
+			}
 			return core.Group{kit.Table[Deployment]{TestID: "deployment", Label: locales.Deployments(cx), Rows: func() []Deployment { return get().items }, Key: func(d Deployment) string { return d.ID }, OnLoadMore: more,
-				Name: func(d Deployment) string { return split(d) + " " + d.Message },
+				Name: func(d Deployment) string {
+					if badge := active(d); badge != "" {
+						return split(d) + ", " + badge
+					}
+					return split(d)
+				},
 				OnOpen: func(d Deployment) {
 					h.deployment.Set(d)
 					h.deploymentOpen.Set(true)
 				},
 				Columns: []kit.Column[Deployment]{
-					{Title: locales.Version(cx), Width: 232, Cell: func(cx *core.Scope, row func() Deployment) core.Node {
-						return named(cx, func() string { return split(row()) }, func() string {
-							if row().ID == h.current().ID {
-								return locales.Active(cx)
-							}
-							return ""
-						})
+					{Title: locales.Version(cx), Width: 232, Text: split, Cell: func(cx *core.Scope, row func() Deployment) core.Node {
+						return named(cx, func() string { return split(row()) }, func() string { return active(row()) })
 					}},
 					{Title: locales.Message(cx), Flex: 3, Text: func(d Deployment) string { return h.deploymentMessage(cx, d) }},
 					{Title: locales.Author(cx), Flex: 2, Wide: true, Text: func(d Deployment) string { return d.Author }},
@@ -117,17 +123,23 @@ func (h *history) versionTable(cx *core.Scope) core.Node {
 	return kit.Async[chunk[Version]]{Resource: feed.first, IsEmpty: func(c chunk[Version]) bool { return len(c.items) == 0 },
 		Empty: kit.Blank{Icon: lucide.Layers, Title: locales.NoVersions(cx), TestID: "no-versions"},
 		Then: func(cx *core.Scope, get func() chunk[Version]) core.Node {
+			serves := func(v Version) string {
+				if n := h.share(v.ID); n > 0 {
+					return percent(cx, n)
+				}
+				return ""
+			}
 			return core.Group{kit.Table[Version]{TestID: "version", Label: locales.Versions(cx), Rows: func() []Version { return get().items }, Key: func(v Version) string { return v.ID }, OnLoadMore: feed.more,
-				Name:   func(v Version) string { return h.versionName(v.ID) + " " + v.Message },
+				Name: func(v Version) string {
+					if badge := serves(v); badge != "" {
+						return h.versionName(v.ID) + ", " + badge
+					}
+					return h.versionName(v.ID)
+				},
 				OnOpen: func(v Version) { h.show(v.ID) },
 				Columns: []kit.Column[Version]{
-					{Title: locales.Version(cx), Width: 176, Cell: func(cx *core.Scope, row func() Version) core.Node {
-						return named(cx, func() string { return h.versionName(row().ID) }, func() string {
-							if n := h.share(row().ID); n > 0 {
-								return percent(cx, n)
-							}
-							return ""
-						})
+					{Title: locales.Version(cx), Width: 176, Text: func(v Version) string { return h.versionName(v.ID) }, Cell: func(cx *core.Scope, row func() Version) core.Node {
+						return named(cx, func() string { return h.versionName(row().ID) }, func() string { return serves(row()) })
 					}},
 					{Title: locales.Message(cx), Flex: 3, Text: func(v Version) string { return describe(cx, v) }},
 					{Title: locales.Author(cx), Flex: 2, Wide: true, Text: func(v Version) string { return v.Author }},
@@ -193,7 +205,7 @@ func scrolled(children ...core.Node) core.Node {
 
 // identity is the row of an ID, shortened where it does not fit and copied whole.
 func identity(cx *core.Scope, id string) core.Node {
-	return ui.FormRow{Title: locales.Id(cx), Value: func() string { return id }, Control: kit.CopyButton(cx, func() string { return id })}
+	return ui.FormRow{Title: locales.Id(cx), Value: func() string { return id }, Control: kit.CopyButton(cx, locales.Id(cx), func() string { return id })}
 }
 
 func (h *history) deploymentDialog(cx *core.Scope) core.Node {
@@ -201,8 +213,9 @@ func (h *history) deploymentDialog(cx *core.Scope) core.Node {
 		d := h.deployment.Get()
 		versions := core.Group{}
 		for _, v := range d.Shares {
-			versions = append(versions, ui.FormRow{TitleFunc: func() string { return h.versionName(v.VersionID) }, DetailFunc: func() string { return h.versionMessage(v.VersionID) },
-				Value: func() string { return percent(cx, v.Percentage) }, OnPress: func() { h.show(v.VersionID) }, TestID: "deployed-version"})
+			share := func() string { return percent(cx, v.Percentage) }
+			versions = append(versions, kit.Row(ui.FormRow{TitleFunc: func() string { return h.versionName(v.VersionID) }, DetailFunc: func() string { return h.versionMessage(v.VersionID) },
+				Control: kit.Aside(share), OnPress: func() { h.show(v.VersionID) }, TestID: "deployed-version"}, share))
 		}
 		return kit.Info{Open: h.deploymentOpen, Title: locales.Deployment(cx), Text: d.Message, TestID: "deployment-info", Children: []core.Node{
 			ui.FormSection{Children: versions},

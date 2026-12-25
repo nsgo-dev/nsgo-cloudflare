@@ -198,7 +198,7 @@ func TestAdd(t *testing.T) {
 	app.Press("id:zone-form-submit")
 	app.WaitFor("id:zone-form-error", 5*time.Second)
 	app.Clear("id:zone-name")
-	app.Type("id:zone-name", "https://Fresh.example:8443/path")
+	app.Type("id:zone-name", " https://Fresh。example:8443/path ")
 	app.Press("id:zone-form-submit")
 	app.WaitFor("id:setup", 5*time.Second)
 	if app.Exists("id:chart") {
@@ -316,6 +316,26 @@ func TestPartial(t *testing.T) {
 	}
 	app.Press("id:check")
 	app.WaitFor("text:Cloudflare is checking", 5*time.Second)
+	app.Press("label:More")
+	app.Press("id:delete")
+	app.WaitFor("id:confirm", 5*time.Second)
+	if app.Exists("id:confirm >> text:registrar") {
+		t.Error("the deletion speaks of a registrar that never named Cloudflare")
+	}
+}
+
+// TestSecondary lets the name servers of the other provider stay.
+func TestSecondary(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /zones/{zone}", func(r *cftest.Request) cftest.Response {
+		return cftest.Result(map[string]any{"id": r.PathValue("zone"), "name": "example.com", "status": "pending", "type": "secondary",
+			"name_servers": []string{"ns0100.secondary.cloudflare.com"}, "original_name_servers": []string{"ns1.example.net"}, "plan": map[string]any{"name": "Enterprise Website"}})
+	})
+	app := show(t, zones.ZoneView{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
+	app.WaitFor("id:setup >> text:other DNS provider may stay", 5*time.Second)
+	if !app.Exists("id:setup >> text:ns0100.secondary.cloudflare.com") || app.Exists("text:Replac") {
+		t.Error("the setup would drop the other provider")
+	}
 }
 
 // TestRollBack shows a refused change's reason and the value from before it.
@@ -470,7 +490,11 @@ func TestChart(t *testing.T) {
 	}
 	app.Press("id:metric-bandwidth")
 	app.Press("id:period-month")
-	app.WaitUntil(5*time.Second, func() bool { return strings.HasPrefix(app.Find("id:chart").Props.Label, "Bandwidth: 1") })
+	app.WaitUntil(5*time.Second, func() bool {
+		label := app.Find("id:chart").Props.Label
+		// Cloudflare counts days in UTC, which are not the user's.
+		return strings.HasPrefix(label, "Bandwidth: 1") && strings.Contains(label, " UTC: ")
+	})
 }
 
 // TestZoneView is one website alone, with a page of the app's own, inside a view it goes back from.
