@@ -3,7 +3,8 @@ id: dev.nsgo.flaredeck
 version: 0.1.0
 
 icon:
-  png: assets/Icon.png
+  apple: ../../assets/AppIcon.icon
+  png: ../../assets/icon.png
 
 dev:
   target: native

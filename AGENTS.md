@@ -11,6 +11,7 @@ A Cloudflare client in Go, on [NSGo](https://github.com/nsgo-dev/nsgo): packages
 - `cftest`: Cloudflare's API in memory, for tests and the app's demo.
 - `internal/kit`: what the services' views share. `internal/live`: the checks on a real account.
 - `examples`: a command-line program, and an app with the console in it. `docs`: how the parts fit, and the README in Chinese.
+- `assets`: the icon, `AppIcon.icon`, and `icon.png`, exported from it with Icon Composer's `ictool` whenever it changes. `.github/banner`: the READMEs' banners.
 
 Nothing else goes to the top: a new service is a directory in `services`, and what only services share goes to `internal`.
 

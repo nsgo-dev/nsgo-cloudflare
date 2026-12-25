@@ -1,0 +1,108 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.35686,0.20784,0.85098,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "01-flare.svg",
+          "name": "01-flare",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,0.82745,0.35294,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "layers": [
+        {
+          "image-name": "02-tile-nw.svg",
+          "name": "02-tile-nw",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.77647,0.77647,0.77647,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "03-tile-se.svg",
+          "name": "03-tile-se",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.77647,0.77647,0.77647,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "04-tile-ne.svg",
+          "name": "04-tile-ne",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.56078,0.41961,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.55686,0.55686,0.55686,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "05-tile-sw.svg",
+          "name": "05-tile-sw",
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.56078,0.41961,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.55686,0.55686,0.55686,1.00000"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}
