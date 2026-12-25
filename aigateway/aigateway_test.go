@@ -65,6 +65,25 @@ func TestClient(t *testing.T) {
 }
 
 // TestUpdateKeeps sends back the settings Settings does not have, which the API would put back to their defaults.
+// TestTimes reads both forms of a gateway's times, and shows a gateway whose time has neither.
+func TestTimes(t *testing.T) {
+	s := cftest.New()
+	s.Handle("GET /accounts/{account}/ai-gateway/gateways", func(r *cftest.Request) cftest.Response {
+		return cftest.Page(r, []map[string]any{
+			{"id": "a", "created_at": "2026-12-25 01:38:33", "modified_at": "2026-12-25T01:38:33Z"},
+			{"id": "b", "created_at": "yesterday", "modified_at": nil},
+		})
+	})
+	list, err := aigateway.NewClient(s.Session(), cftest.AccountID).Gateways(t.Context())
+	if err != nil || len(list) != 2 {
+		t.Fatalf("Gateways = %+v, %v", list, err)
+	}
+	at := time.Date(2026, 12, 25, 1, 38, 33, 0, time.UTC)
+	if !list[0].Created.Equal(at) || !list[0].Modified.Equal(at) || !list[1].Created.IsZero() || !list[1].Modified.IsZero() {
+		t.Fatalf("the times are %+v", list)
+	}
+}
+
 func TestUpdateKeeps(t *testing.T) {
 	s := cftest.Demo()
 	c := aigateway.NewClient(s.Session(), cftest.AccountID)

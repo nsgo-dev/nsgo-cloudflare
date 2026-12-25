@@ -37,7 +37,7 @@ type QueryError struct{ Message string }
 
 func (e *QueryError) Error() string { return e.Message }
 
-// Query runs statements in the object's SQLite database, in order, and returns a result for each. It wakes the live object and is billed as its requests are. A statement the object refuses ends the run with a *QueryError, and with the results of those before it, whose changes may stay. Query is never sent twice by itself, so after another error the statements may have run.
+// Query runs statements in the object's SQLite database, in order, and returns a result for each. It wakes the live object and is billed as its requests are. A statement the object refuses ends the run with a *QueryError, and with the results of those before it, whose changes Cloudflare takes back. Query is never sent twice by itself, so after another error the statements may have run.
 func (c *Client) Query(ctx context.Context, accountID, namespaceID string, object Target, statements ...Statement) ([]Result, error) {
 	if err := object.check(); err != nil {
 		return nil, err

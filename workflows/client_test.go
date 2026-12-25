@@ -243,6 +243,10 @@ func TestStart(t *testing.T) {
 	if made, err = c.Start(ctx, account, "order-fulfilment", "", ""); err != nil || made.ID == "" {
 		t.Fatalf("Start without an ID = %+v, %v", made, err)
 	}
+	var raw struct{ Params struct{ Order string } }
+	if err := s.Session().JSON(ctx, "GET", "accounts/"+account+"/workflows/order-fulfilment/instances/order-1", nil, nil, &raw); err != nil || raw.Params.Order != "A-1" {
+		t.Fatalf("the Worker gets %+v, %v", raw, err)
+	}
 	if d := instance(t, c, "order-fulfilment", "order-1"); d.Params != `{"order":"A-1"}` {
 		t.Fatalf("its parameters are %s", d.Params)
 	}

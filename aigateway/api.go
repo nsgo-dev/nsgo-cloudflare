@@ -70,20 +70,37 @@ func (c *Client) path(id string) string { return c.base + "/" + url.PathEscape(i
 
 // rawGateway is a gateway as the API writes it.
 type rawGateway struct {
-	ID             string    `json:"id"`
-	Default        bool      `json:"is_default"`
-	CacheTTL       int       `json:"cache_ttl"`
-	RateLimit      int       `json:"rate_limiting_limit"`
-	RateInterval   int       `json:"rate_limiting_interval"`
-	RateTechnique  string    `json:"rate_limiting_technique"`
-	CollectLogs    bool      `json:"collect_logs"`
-	Authentication bool      `json:"authentication"`
-	Created        time.Time `json:"created_at"`
-	Modified       time.Time `json:"modified_at"`
+	ID             string `json:"id"`
+	Default        bool   `json:"is_default"`
+	CacheTTL       int    `json:"cache_ttl"`
+	RateLimit      int    `json:"rate_limiting_limit"`
+	RateInterval   int    `json:"rate_limiting_interval"`
+	RateTechnique  string `json:"rate_limiting_technique"`
+	CollectLogs    bool   `json:"collect_logs"`
+	Authentication bool   `json:"authentication"`
+	Created        stamp  `json:"created_at"`
+	Modified       stamp  `json:"modified_at"`
+}
+
+// stamp is a time of a gateway, which Cloudflare writes as "2026-12-25 01:38:33" in UTC, though its reference says RFC 3339. One it cannot read is left zero: a gateway is worth showing without it.
+type stamp struct{ time.Time }
+
+func (t *stamp) UnmarshalJSON(data []byte) error {
+	var s string
+	if json.Unmarshal(data, &s) != nil {
+		return nil
+	}
+	for _, layout := range []string{time.DateTime, time.RFC3339} {
+		if at, err := time.Parse(layout, s); err == nil {
+			t.Time = at
+			return nil
+		}
+	}
+	return nil
 }
 
 func (r rawGateway) gateway() Gateway {
-	return Gateway{ID: r.ID, Default: r.Default, Created: r.Created, Modified: r.Modified, Settings: Settings{CacheTTL: r.CacheTTL, RateLimit: r.RateLimit, RateInterval: r.RateInterval,
+	return Gateway{ID: r.ID, Default: r.Default, Created: r.Created.Time, Modified: r.Modified.Time, Settings: Settings{CacheTTL: r.CacheTTL, RateLimit: r.RateLimit, RateInterval: r.RateInterval,
 		RateSliding: r.RateTechnique == "sliding", CollectLogs: r.CollectLogs, Authentication: r.Authentication}}
 }
 

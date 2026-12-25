@@ -45,6 +45,8 @@ func object(t *testing.T, app *nsgotest.App, name string) {
 	app.Press("id:object-form-submit")
 	app.WaitFor("id:object-page", wait)
 	app.WaitForGone("id:object-form", wait)
+	// The namespace's page, with metrics of its own, is there until this one has slid in.
+	app.WaitForGone("id:metric-duration >> nth=1", wait)
 }
 
 // write puts text in the console in place of what it holds.

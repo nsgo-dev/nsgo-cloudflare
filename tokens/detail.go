@@ -22,6 +22,8 @@ type detail struct {
 	owner Owner
 	id    string
 	token *core.Resource[Token]
+	// state is the token's now. An expired one can only be deleted: Cloudflare saves no change to it, a later expiry included, and a new value would be as expired.
+	state *core.Memo[Status]
 	names *core.Resource[map[string]string]
 }
 
@@ -30,6 +32,7 @@ func newDetail(p *page, cx *core.Scope, r route) *detail {
 	d.token = core.NewResourceWithValue(cx, r.token, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Token, error) {
 		return p.client.Get(ctx, r.owner, d.id)
 	})
+	d.state = core.NewMemo(cx, func() Status { return d.now().State(time.Now()) })
 	d.names = p.namesOf(cx, func() []Policy { return d.now().Policies })
 	return d
 }
@@ -82,15 +85,14 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 	}}
 	body := kit.Async[Token]{Resource: d.token, Then: func(cx *core.Scope, _ func() Token) core.Node { return d.sections(cx) }}
 	return kit.Page{TitleFunc: func() string { return d.now().Name }, Body: body, Back: func() { d.nav.Pop(1) }, TestID: "token-page",
-		Actions: []core.Node{kit.Refresh(cx, d.token.Loading, d.token.Refetch), d.menu(cx), edit}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, d.token.Loading, d.token.Refetch), d.menu(cx), core.Show{When: func() bool { return d.state.Get() != Expired }, Then: func(*core.Scope) core.Node { return edit }}}}.Screen(cx)
 }
 
 func (d *detail) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
-	state := core.NewMemo(cx, func() Status { return d.now().State(time.Now()) })
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		var items []core.Node
-		switch state.Get() {
+		switch d.state.Get() {
 		case Active:
 			items = append(items, ui.MenuItem{Text: locales.Disable(cx), Icon: lucide.CirclePause, TestID: "disable", OnSelect: d.disable})
 		case Disabled:
@@ -98,8 +100,10 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 				d.task.Run(d.set(Active), func() { d.changed(locales.Enabled(d.page.cx)) })
 			}})
 		}
-		items = append(items, ui.MenuItem{Text: locales.Roll(cx), Icon: lucide.RotateCw, TestID: "roll", OnSelect: d.roll},
-			ui.MenuItem{Text: locales.DeleteToken(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove})
+		if d.state.Get() != Expired {
+			items = append(items, ui.MenuItem{Text: locales.Roll(cx), Icon: lucide.RotateCw, TestID: "roll", OnSelect: d.roll})
+		}
+		items = append(items, ui.MenuItem{Text: locales.DeleteToken(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove})
 		return kit.More(open, locales.More(cx), items...)
 	})
 }
