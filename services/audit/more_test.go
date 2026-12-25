@@ -105,6 +105,12 @@ func TestMoreFails(t *testing.T) {
 	busy = false
 	app.Press("id:try-again")
 	app.WaitForGone("id:try-again", wait)
-	app.Scroll("id:entry", 1900)
-	app.WaitFor("text:Change 149ns", wait)
+	// The rows may come after the scroll, which then ends at the last one there was.
+	for end := time.Now().Add(wait); !app.Exists("text:Change 149ns"); {
+		if time.Now().After(end) {
+			t.Fatal("the rest of the list did not come")
+		}
+		app.Scroll("id:entry", 1900)
+		app.Advance(50 * time.Millisecond)
+	}
 }

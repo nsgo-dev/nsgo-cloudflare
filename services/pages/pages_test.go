@@ -558,6 +558,7 @@ func TestPhone(t *testing.T) {
 	app.Press(older)
 	app.WaitFor("id:stage-deploy-success", 5*time.Second)
 	for _, id := range []string{"id:message", "id:stages", "id:copy-log"} {
+		app.WaitFor(id, 5*time.Second)
 		if b := app.Find(id).Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > 390 {
 			t.Fatalf("%s runs out of the window: %+v", id, b)
 		}
