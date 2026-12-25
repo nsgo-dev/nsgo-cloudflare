@@ -24,7 +24,7 @@ Each service is a package under `services/`, with a `Client` and a `View`:
 | `email` | Email Routing: rules, destination addresses, the catch-all, DNS records |
 | `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules, managed transforms, page rules |
 | `firewall` | WAF custom rules, IP access rules, security events |
-| `workers` | Scripts, versions and rollback, secrets, cron triggers, domains, live logs |
+| `workers` | Scripts, publishing code with static assets, versions and rollback, secrets, cron triggers, domains, live logs |
 | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | `workflows` | Workflows, their instances step by step, events |
 | `pages` | Projects, deployments and their logs, domains, variables |
@@ -87,6 +87,16 @@ Every service has a `Client` with plain types, on Cloudflare's official Go SDK:
 
 ```go
 records, err := dns.NewClient(s).List(ctx, zoneID)
+```
+
+A site goes up as by `wrangler deploy`, its modules bundled beforehand if they need it. Publishing again uploads only the files that changed, and keeps the Worker's secrets and bindings:
+
+```go
+err := workers.NewClient(s).Publish(ctx, accountID, workers.Upload{
+	Name: "my-site", File: "index.js", Source: source,
+	Modules: []workers.Module{{Name: "lib/auth.js", Content: auth}},
+	Assets:  &workers.Assets{Files: os.DirFS("dist"), Binding: "ASSETS"},
+})
 ```
 
 `session.KindOf(err)` says what a failure means, and `session.Message(err)` what Cloudflare said. [`examples/cli`](examples/cli/main.go) is a command-line program.

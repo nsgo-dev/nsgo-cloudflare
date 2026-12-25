@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"net"
@@ -26,6 +28,7 @@ func init() { services = append(services, workersData) }
 type workersDemo struct {
 	fields      map[string]any
 	compat      string
+	flags       []string
 	bindings    []map[string]any
 	modules     []workersModule
 	versions    []map[string]any // the newest first
@@ -110,7 +113,7 @@ func workersData(s *Server) {
 		v := map[string]any{"id": s.uuid(), "number": number, "annotations": notes,
 			"metadata": map[string]any{"author_email": author, "author_id": "5f1c2d3e", "created_on": at, "modified_on": at, "source": source, "hasPreview": true},
 			"resources": map[string]any{"bindings": bound, "script": map[string]any{"etag": s.ID(), "handlers": d.fields["handlers"], "last_deployed_from": source},
-				"script_runtime": map[string]any{"compatibility_date": d.compat, "compatibility_flags": []string{"nodejs_compat"}, "usage_model": "standard"}}}
+				"script_runtime": map[string]any{"compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard"}}}
 		d.versions = append([]map[string]any{v}, d.versions...)
 		return v
 	}
@@ -134,7 +137,7 @@ func workersData(s *Server) {
 	}
 	script := func(name string, age time.Duration, load float64, handlers []string, bindings []map[string]any, modules ...workersModule) *workersDemo {
 		at := demoTime.Add(-age)
-		d := &workersDemo{compat: "2026-11-02", bindings: bindings, modules: modules, load: load, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
+		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, bindings: bindings, modules: modules, load: load, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
 			fields: map[string]any{"id": name, "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
 				"compatibility_date": "2026-11-02", "last_deployed_from": "wrangler", "logpush": false, "has_modules": true, "has_assets": false}}
 		if len(modules) == 0 {
@@ -192,6 +195,7 @@ func workersData(s *Server) {
 	}
 	domains := []map[string]any{{"id": s.ID(), "hostname": "api.example.com", "service": "acme-api", "zone_id": ZoneID, "zone_name": "example.com", "environment": "production", "enabled": true, "previews_enabled": false}}
 
+	assets := &workersAssets{stored: map[string]bool{}, waiting: map[string]map[string]bool{}, done: map[string]bool{}}
 	missing := Refuse(http.StatusNotFound, 10007, "This Worker does not exist on your account.")
 	find := func(name string) *workersDemo {
 		i := slices.IndexFunc(scripts, func(d *workersDemo) bool { return d.fields["id"] == name })
@@ -230,6 +234,16 @@ func workersData(s *Server) {
 			return Refuse(http.StatusBadRequest, 10021, err.Error())
 		}
 		d := find(r.PathValue("script"))
+		bound, err := workersBindings(metadata, d)
+		if err != nil {
+			return Refuse(http.StatusBadRequest, 10057, err.Error())
+		}
+		if a := metadata.Assets; a != nil {
+			if !assets.done[a.JWT] {
+				return Refuse(http.StatusBadRequest, 10021, "The assets' completion token is not valid.")
+			}
+			delete(assets.done, a.JWT)
+		}
 		if d == nil {
 			d = script(r.PathValue("script"), 0, 0, []string{"fetch"}, []map[string]any{}, modules...)
 			d.versions, d.deployments = nil, nil
@@ -237,11 +251,17 @@ func workersData(s *Server) {
 			d.fields["created_on"] = time.Now().UTC()
 			scripts = append(scripts, d)
 		}
-		d.modules, d.compat = modules, cmp.Or(metadata.CompatibilityDate, d.compat)
+		d.modules, d.bindings, d.flags = modules, bound, append([]string{}, metadata.CompatibilityFlags...)
+		d.compat = cmp.Or(metadata.CompatibilityDate, d.compat)
 		d.fields["compatibility_date"], d.fields["last_deployed_from"] = d.compat, "api"
+		d.fields["has_assets"], d.fields["has_modules"] = metadata.Assets != nil, len(modules) > 0
 		deploy(d, time.Now().UTC(), "api", "", share(addVersion(d, time.Now().UTC(), "api", "upload", ""), 100))
 		return Result(d.fields)
 	})
+	s.Handle("POST /accounts/{account}/workers/scripts/{script}/assets-upload-session", func(r *Request) Response {
+		return assets.open(s, r)
+	})
+	s.Handle("POST /accounts/{account}/workers/assets/upload", func(r *Request) Response { return assets.store(s, r) })
 	on("DELETE ", func(r *Request, d *workersDemo) Response {
 		name := r.PathValue("script")
 		for _, other := range scripts {
@@ -254,9 +274,12 @@ func workersData(s *Server) {
 		return Result(nil)
 	})
 	on("GET /settings", func(_ *Request, d *workersDemo) Response {
-		return Result(map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": []string{"nodejs_compat"}, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "tags": []string{}})
+		return Result(map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "tags": []string{}})
 	})
 	on("GET /content/v2", func(_ *Request, d *workersDemo) Response {
+		if len(d.modules) == 0 {
+			return Raw("application/javascript", nil)
+		}
 		var body bytes.Buffer
 		form := multipart.NewWriter(&body)
 		for _, m := range d.modules {
@@ -468,8 +491,99 @@ func workersPage(r *Request, key string, items []map[string]any) Response {
 }
 
 type workersMetadata struct {
-	MainModule        string `json:"main_module"`
-	CompatibilityDate string `json:"compatibility_date"`
+	MainModule         string           `json:"main_module"`
+	CompatibilityDate  string           `json:"compatibility_date"`
+	CompatibilityFlags []string         `json:"compatibility_flags"`
+	Bindings           []map[string]any `json:"bindings"`
+	Assets             *struct{ JWT string }
+}
+
+// workersBindings are those an upload asks for, with the inherited ones as d, which it replaces, has them.
+func workersBindings(metadata workersMetadata, d *workersDemo) ([]map[string]any, error) {
+	bound := []map[string]any{}
+	for _, b := range metadata.Bindings {
+		if metadata.MainModule == "" {
+			return nil, errors.New("A Worker of static assets alone cannot have bindings.")
+		}
+		if b["type"] == "inherit" {
+			i := -1
+			if d != nil {
+				i = slices.IndexFunc(d.bindings, func(had map[string]any) bool { return had["name"] == b["name"] })
+			}
+			if i < 0 {
+				return nil, fmt.Errorf("There is no binding %q to inherit.", b["name"])
+			}
+			b = d.bindings[i]
+		}
+		bound = append(bound, b)
+	}
+	return bound, nil
+}
+
+// workersAssets are the static files uploaded for scripts, by their hashes.
+type workersAssets struct {
+	stored map[string]bool
+	// waiting are the hashes still to come under an upload's token.
+	waiting map[string]map[string]bool
+	// done are the tokens of complete uploads.
+	done map[string]bool
+}
+
+var workersHash = regexp.MustCompile(`^([0-9a-f]{2}){1,16}$`)
+
+// open answers a manifest with the files to upload, two to a request.
+func (a *workersAssets) open(s *Server, r *Request) Response {
+	var in struct {
+		Manifest map[string]struct {
+			Hash string
+			Size int
+		}
+	}
+	r.Decode(&in)
+	hashes := map[string]bool{}
+	for path, f := range in.Manifest {
+		if !strings.HasPrefix(path, "/") || !workersHash.MatchString(f.Hash) {
+			return Refuse(http.StatusBadRequest, 10304, "The manifest is not valid.")
+		}
+		if !a.stored[f.Hash] {
+			hashes[f.Hash] = true
+		}
+	}
+	token := "upload-" + s.ID()
+	if len(hashes) == 0 {
+		a.done[token] = true
+		return Result(map[string]any{"jwt": token, "buckets": []any{}})
+	}
+	a.waiting[token] = hashes
+	s.grants[token] = "/accounts/" + r.PathValue("account") + "/workers/assets/upload"
+	return Result(map[string]any{"jwt": token, "buckets": slices.Collect(slices.Chunk(slices.Sorted(maps.Keys(hashes)), 2))})
+}
+
+// store takes the files of a request, and answers the last one with the token for the script.
+func (a *workersAssets) store(s *Server, r *Request) Response {
+	waiting := a.waiting[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
+	_, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if waiting == nil || err != nil || r.URL.Query().Get("base64") != "true" {
+		return Refuse(http.StatusBadRequest, 10021, "The upload is not valid.")
+	}
+	form := multipart.NewReader(bytes.NewReader(r.Body), params["boundary"])
+	for part, err := form.NextPart(); err == nil; part, err = form.NextPart() {
+		if _, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, part)); err != nil || part.Header.Get("Content-Type") == "" {
+			return Refuse(http.StatusBadRequest, 10021, "The file "+part.FormName()+" is not valid.")
+		}
+		delete(waiting, part.FormName())
+		a.stored[part.FormName()] = true
+	}
+	if len(waiting) > 0 {
+		answer := Result(map[string]any{})
+		answer.Status = http.StatusAccepted
+		return answer
+	}
+	token := "assets-" + s.ID()
+	a.done[token] = true
+	answer := Result(map[string]any{"jwt": token})
+	answer.Status = http.StatusCreated
+	return answer
 }
 
 // workersUpload reads an uploaded script, whose form has its metadata and a part for each module.
@@ -495,6 +609,9 @@ func workersUpload(r *Request) (metadata workersMetadata, modules []workersModul
 			continue
 		}
 		modules = append(modules, workersModule{part.FormName(), part.Header.Get("Content-Type"), content})
+	}
+	if metadata.MainModule == "" && metadata.Assets != nil && len(modules) == 0 {
+		return metadata, nil, nil
 	}
 	if !slices.ContainsFunc(modules, func(m workersModule) bool { return m.name == metadata.MainModule }) {
 		return metadata, nil, fmt.Errorf("Uncaught Error: No such module %q.", metadata.MainModule)
