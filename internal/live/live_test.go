@@ -44,11 +44,14 @@ var errWrite = errors.New("live: refused to send a request that may change somet
 // sqlPath is D1's query endpoint, which takes reads as POST.
 var sqlPath = regexp.MustCompile(`/d1/database/[^/]+/(query|raw)$`)
 
+// searchPath is Vectorize's search, which takes its vector as POST.
+var searchPath = regexp.MustCompile(`/vectorize/v2/indexes/[^/]+/(query|get_by_ids)$`)
+
 // quoted is a name or a text in SQL, whose semicolons end no statement.
 var quoted = regexp.MustCompile(`"[^"]*"|'[^']*'`)
 
-// reads reports whether each statement of a query to D1 is one that cannot write: a SELECT, or a PRAGMA that sets nothing.
-func reads(body []byte) bool {
+// onlyReads reports whether each statement of a query to D1 is one that cannot write: a SELECT, or a PRAGMA that sets nothing.
+func onlyReads(body []byte) bool {
 	var query struct{ SQL string }
 	if json.Unmarshal(body, &query) != nil {
 		return false
@@ -66,7 +69,7 @@ func reads(body []byte) bool {
 	return found
 }
 
-// guard sends reads alone: GET, GraphQL queries, and D1 statements that write nothing.
+// guard sends reads alone: GET, GraphQL queries, D1 statements that write nothing, and searches of vectors.
 type guard struct{ next http.RoundTripper }
 
 func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -83,7 +86,8 @@ func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/graphql") && !bytes.Contains(body, []byte("mutation")):
-	case sqlPath.MatchString(r.URL.Path) && reads(body):
+	case sqlPath.MatchString(r.URL.Path) && onlyReads(body):
+	case searchPath.MatchString(r.URL.Path):
 	default:
 		return nil, errWrite
 	}
@@ -157,6 +161,11 @@ func many[E any](list []E) int { return len(list) }
 
 func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
+// reads are the checks by service, for the account they are given.
+var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
+	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "ai": readAI,
+}
+
 func TestRead(t *testing.T) {
 	s := cftest.Demo().Session()
 	if token := os.Getenv("CLOUDFLARE_LIVE_TOKEN"); token != "" {
@@ -171,9 +180,7 @@ func TestRead(t *testing.T) {
 	}
 	for _, a := range accounts {
 		// Each service has a test of its own, so that one that fails leaves the others to be read.
-		for name, read := range map[string]func(*testing.T, context.Context, *session.Session, string){
-			"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "ai": readAI,
-		} {
+		for name, read := range reads {
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				read(t, ctx, s, a.ID)
