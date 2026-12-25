@@ -48,7 +48,7 @@ type Page struct {
 
 // Screen makes p a page of a base.Nav, called from the function given to Stack.
 func (p Page) Screen(cx *core.Scope) base.NavPage {
-	page := base.NavPage{Title: p.Title, TitleFunc: p.TitleFunc, TestID: p.TestID, Children: []core.Node{p.Body}}
+	page := base.NavPage{Title: p.Title, TitleFunc: p.TitleFunc, TestID: p.TestID, Children: []core.Node{below{p.Body}}}
 	if p.Unsaved != nil {
 		page.NoPopOnBackFunc, page.NoPopOnSwipeFunc = p.Unsaved, p.Unsaved
 		page.OnBackPress = func() {
@@ -89,6 +89,16 @@ func (p Page) Screen(cx *core.Scope) base.NavPage {
 		header.Leading = []core.Node{core.Show{When: leave.When, Then: button}}
 	}
 	return ui.NavPage(cx, page, header)
+}
+
+// below lays body out under the page's bar. The system's on a phone lies over the page, and only a scroll view makes room for it by itself.
+type below struct{ body core.Node }
+
+// Render implements core.Node.
+func (b below) Render(cx *core.Scope) core.Node {
+	return core.View{Style: ui.FillRest, StyleFunc: func() core.Style {
+		return core.Style{Padding: core.Edges{Top: ui.NavInset(cx)}}
+	}, Children: []core.Node{b.body}}
 }
 
 // Scroll is a page's body of sections in one column, scrolling against the page's edges with the padding on its content.

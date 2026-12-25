@@ -186,6 +186,20 @@ func pagesData(s *Server) {
 		}
 		return Page(r, list)
 	})
+	s.Handle("POST /accounts/{account}/pages/projects", func(r *Request) Response {
+		var in struct {
+			Name   string
+			Branch string `json:"production_branch"`
+		}
+		r.Decode(&in)
+		if slices.ContainsFunc(projects, func(p object) bool { return p["name"] == in.Name }) {
+			return Refuse(http.StatusConflict, 8000002, "A project with this name already exists. Choose a different project name.")
+		}
+		p := project(in.Name, "", "", "")
+		p["production_branch"], p["created_on"] = in.Branch, time.Now().UTC().Truncate(time.Second)
+		projects = append(projects, p)
+		return Result(describe(p))
+	})
 	on("GET ", func(_ *Request, p object) Response { return Result(describe(p)) })
 	on("PATCH ", func(r *Request, p object) Response {
 		var in struct {
@@ -278,18 +292,19 @@ func pagesData(s *Server) {
 		return Page(r, list)
 	})
 	on("POST /deployments", func(r *Request, p object) Response {
-		if p["source"] == nil {
-			return Refuse(http.StatusBadRequest, 8000096, "A \"manifest\" field was expected in the request body but was not provided.")
-		}
-		branch := ""
+		branch, uploaded := "", false
 		if _, params, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && params["boundary"] != "" {
 			form := multipart.NewReader(bytes.NewReader(r.Body), params["boundary"])
 			for part, err := form.NextPart(); err == nil; part, err = form.NextPart() {
+				uploaded = uploaded || part.FormName() == "manifest"
 				if part.FormName() == "branch" {
 					v, _ := io.ReadAll(part)
 					branch = string(v)
 				}
 			}
+		}
+		if p["source"] == nil && !uploaded {
+			return Refuse(http.StatusBadRequest, 8000096, "A \"manifest\" field was expected in the request body but was not provided.")
 		}
 		env := "preview"
 		if branch == "" || branch == p["production_branch"] {
@@ -319,10 +334,10 @@ func pagesData(s *Server) {
 			return noDeployment
 		}
 		if current, _ := describe(p)["canonical_deployment"].(object); current != nil && current["id"] == d["id"] {
-			return Refuse(http.StatusBadRequest, 8000034, "This deployment is the active production deployment and cannot be deleted.")
+			return Refuse(http.StatusBadRequest, 8000034, "You cannot delete the active production deployment.")
 		}
 		if d["aliases"] != nil && r.URL.Query().Get("force") != "true" {
-			return Refuse(http.StatusBadRequest, 8000035, "Cannot delete an aliased deployment without `?force=true`.")
+			return Refuse(http.StatusBadRequest, 8000035, "You cannot delete an aliased deployment without a `?force=true` parameter in the API request URL.")
 		}
 		name := p["name"].(string)
 		deployments[name] = slices.DeleteFunc(deployments[name], func(o object) bool { return o["id"] == d["id"] })
@@ -332,6 +347,9 @@ func pagesData(s *Server) {
 		d := deployment(r)
 		if d == nil {
 			return noDeployment
+		}
+		if p["source"] == nil {
+			return Refuse(http.StatusBadRequest, 8000055, "You cannot retry a Direct Upload deployment. Retries are only possible for builds.")
 		}
 		meta := d["deployment_trigger"].(object)["metadata"].(object)
 		return Result(start(p, d["environment"].(string), meta["branch"].(string), meta["commit_message"].(string)))

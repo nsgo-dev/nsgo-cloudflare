@@ -431,7 +431,7 @@ func TestAddVectors(t *testing.T) {
 	path := file(t, app, "more.ndjson", string(good), true)
 	app.Press("id:add-vectors")
 	says(t, app, "import-count", "3 vectors")
-	app.Press("id:import-skip")
+	// What is stored stays, unless the user says otherwise.
 	app.Press("id:import-form-submit")
 	app.WaitForGone("id:import-form", 5*time.Second)
 	app.WaitFor("id:processing", 5*time.Second)
@@ -447,6 +447,7 @@ func TestAddVectors(t *testing.T) {
 	file(t, app, "more.ndjson", string(good), false)
 	app.Press("id:add-vectors")
 	says(t, app, "import-count", "3 vectors")
+	app.Press("id:import-replace")
 	app.Press("id:import-form-submit")
 	app.WaitForGone("id:import-form", 5*time.Second)
 	app.WaitFor("id:processing", 5*time.Second)
@@ -467,17 +468,17 @@ func TestAddFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	asked := 0
-	s.Handle("POST "+root+"/{index}/upsert", func(*cftest.Request) cftest.Response {
+	s.Handle("POST "+root+"/{index}/insert", func(*cftest.Request) cftest.Response {
 		if asked++; asked == 1 {
 			return cftest.Result(map[string]any{"mutationId": "first"})
 		}
-		return cftest.Refuse(http.StatusBadRequest, 40099, "vectorize.upsert.refused")
+		return cftest.Refuse(http.StatusBadRequest, 40099, "vectorize.insert.refused")
 	})
 	file(t, app, "many.ndjson", string(good), false)
 	app.Press("id:add-vectors")
 	says(t, app, "import-count", "5,001 vectors")
 	app.Press("id:import-form-submit")
-	says(t, app, "import-form-error", "vectorize.upsert.refused")
+	says(t, app, "import-form-error", "vectorize.insert.refused")
 	says(t, app, "import-count", "5,000 of 5,001")
 	if !app.Exists("id:processing") {
 		t.Fatal("what went is not said to be processed")

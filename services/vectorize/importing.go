@@ -29,7 +29,7 @@ type importing struct {
 }
 
 func newImporting(cx *core.Scope, x *indexPage) *importing {
-	m := &importing{x: x, open: core.NewSignal(cx, false), file: core.NewSignalFunc(cx, core.File{}, nil), mode: core.NewSignal(cx, writeUpsert), count: core.NewSignal(cx, -1), sent: core.NewSignal(cx, 0), check: kit.NewTask(cx)}
+	m := &importing{x: x, open: core.NewSignal(cx, false), file: core.NewSignalFunc(cx, core.File{}, nil), mode: core.NewSignal(cx, writeInsert), count: core.NewSignal(cx, -1), sent: core.NewSignal(cx, 0), check: kit.NewTask(cx)}
 	discard := func() {
 		if f := m.file.GetUntracked(); f.Temporary {
 			_ = os.Remove(f.Path)
@@ -56,7 +56,7 @@ func (m *importing) pick() {
 		}
 		cx.Batch(func() {
 			m.file.Set(files[0])
-			m.mode.Set(writeUpsert)
+			m.mode.Set(writeInsert)
 			m.count.Set(-1)
 			m.sent.Set(0)
 			m.open.Set(true)
@@ -164,6 +164,6 @@ func (m *importing) dialog(cx *core.Scope) core.Node {
 					}}
 				})),
 			kit.Field{Label: locales.Existing(cx), Control: ui.Tabs[string]{Variant: ui.TabsSegmented, Equal: true, Label: locales.Existing(cx), Value: m.mode.Get, OnChange: m.mode.Set, TestID: "import-mode", Options: []ui.Option[string]{
-				{Value: writeUpsert, Label: locales.Replace(cx), TestID: "import-replace"}, {Value: writeInsert, Label: locales.Skip(cx), TestID: "import-skip"}}}},
+				{Value: writeInsert, Label: locales.Skip(cx), TestID: "import-skip"}, {Value: writeUpsert, Label: locales.Replace(cx), TestID: "import-replace"}}}},
 		)}}
 }

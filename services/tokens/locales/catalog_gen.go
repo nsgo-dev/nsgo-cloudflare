@@ -61,6 +61,7 @@ var Parameters = map[string][]string{
 	"DisableTitle": {"name"},
 	"RollTitle":    {"name"},
 	"DeleteTitle":  {"name"},
+	"SaveTitle":    {"name"},
 	"Remove":       {"name"},
 	"BadIp":        {"address"},
 	"RemoveIp":     {"address"},
@@ -80,6 +81,7 @@ type Translation struct {
 	DisableTitle func(name string) string
 	RollTitle    func(name string) string
 	DeleteTitle  func(name string) string
+	SaveTitle    func(name string) string
 	Remove       func(name string) string
 	BadIp        func(address string) string
 	RemoveIp     func(address string) string
@@ -145,6 +147,8 @@ const (
 	textDeleteText
 	textOwnWarning
 	textOwnUnknown
+	textOwnLimits
+	textOwnLimitsUnknown
 	textEnabled
 	textDisabledDone
 	textDeleted
@@ -244,6 +248,8 @@ var keyOfText = [numTexts]string{
 	"deleteText",
 	"ownWarning",
 	"ownUnknown",
+	"ownLimits",
+	"ownLimitsUnknown",
 	"enabled",
 	"disabledDone",
 	"deleted",
@@ -287,25 +293,25 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("API tokensUser tokensAccount tokensSearch tokensNo tokensNo matching tokensCreate tokenCreateEdit tokenEditMoreNameValueStatusActiveDisabledExpiredThis appLast usedNeverNever usedExpiresNo expiryCreatedCreated byModifiedValid fromSet up byIDAllowedDeniedApplies toAll accountsAll zonesYour userReadEditAllowClient IP addressesAny addressAllowedDeniedEnable tokenDisable tokenDisableRoll tokenRollDelete tokenCloudflare refuses requests with this token until it is enabled again.The current value stops working at once. Everything that uses it needs the new one.Requests with this token stop working at once. This cannot be undone.This app is signed in with it and will need another sign-in.If this app is signed in with it, it will need another sign-in.Token enabledToken disabledToken deletedToken savedThis token was changed elsewhere. Refresh, then try again.Token createdToken rolledCopy the value now. Cloudflare does not show it again.Cloudflare did not keep the IP addresses, so the token works from anywhere.Copy tokenCopiedDoneNo access to these tokensManaging user tokens takes a sign-in with the API Tokens: Edit permission. Cloudflare's “Create additional tokens” template has it.Managing account tokens takes a sign-in with the Account API Tokens: Edit permission.PermissionsChoose permissionsSearch permissionsNo matching permissionsAccountZoneUserAccount permissionsZone permissionsUser permissionsAccountsZonesChosen accountsChosen zonesAll zones of chosen accountsAdd an accountAdd a zoneNo matching accountNo matching zoneIP or rangeOn a dateExpiry dateKept as they areDiscard what you entered?Discard",
+var textsEn = i18n.NewTexts("API tokensUser tokensAccount tokensSearch tokensNo tokensNo matching tokensCreate tokenCreateEdit tokenEditMoreNameValueStatusActiveDisabledExpiredThis appLast usedNeverNever usedExpiresNo expiryCreatedCreated byModifiedValid fromSet up byIDAllowedDeniedApplies toAll accountsAll zonesYour userReadEditAllowClient IP addressesAny addressAllowedDeniedEnable tokenDisable tokenDisableRoll tokenRollDelete tokenCloudflare refuses requests with this token until it is enabled again.The current value stops working at once. Everything that uses it needs the new one.Requests with this token stop working at once. This cannot be undone.This app is signed in with it and will need another sign-in.If this app is signed in with it, it will need another sign-in.This app is signed in with it and may lose access.If this app is signed in with it, it may lose access.Token enabledToken disabledToken deletedToken savedThis token was changed elsewhere. Refresh, then try again.Token createdToken rolledCopy the value now. Cloudflare does not show it again.Cloudflare did not keep the IP addresses, so the token works from anywhere.Copy tokenCopiedDoneNo access to these tokensManaging user tokens takes a sign-in with the API Tokens: Edit permission. Cloudflare's “Create additional tokens” template has it.Managing account tokens takes a sign-in with the Account API Tokens: Edit permission.PermissionsChoose permissionsSearch permissionsNo matching permissionsAccountZoneUserAccount permissionsZone permissionsUser permissionsAccountsZonesChosen accountsChosen zonesAll zones of chosen accountsAdd an accountAdd a zoneNo matching accountNo matching zoneIP or rangeOn a dateExpiry dateKept as they areDiscard what you entered?Discard",
 	[]uint16{
 		10, 11, 14, 13, 9, 18, 12, 6, 10, 4, 4, 4, 5, 6, 6, 8,
 		7, 8, 9, 5, 10, 7, 9, 7, 10, 8, 10, 9, 2, 7, 6, 10,
 		12, 9, 9, 4, 4, 5, 19, 11, 7, 6, 12, 13, 7, 10, 4, 12,
-		70, 83, 69, 60, 63, 13, 14, 13, 11, 58, 13, 12, 54, 75, 10, 6,
-		4, 25, 135, 85, 11, 18, 18, 23, 7, 4, 4, 19, 16, 16, 8, 5,
-		15, 12, 28, 14, 10, 19, 16, 11, 9, 11, 16, 25, 7,
+		70, 83, 69, 60, 63, 50, 53, 13, 14, 13, 11, 58, 13, 12, 54, 75,
+		10, 6, 4, 25, 135, 85, 11, 18, 18, 23, 7, 4, 4, 19, 16, 16,
+		8, 5, 15, 12, 28, 14, 10, 19, 16, 11, 9, 11, 16, 25, 7,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("API 令牌用户令牌账户令牌搜索令牌没有令牌没有匹配的令牌创建令牌创建编辑令牌编辑更多名称值状态有效已停用已过期本应用上次使用从未从未使用到期永不过期创建时间创建者修改时间生效时间创建服务ID允许拒绝适用范围所有账户所有网站你的用户读取编辑允许客户端 IP 地址任何地址允许拒绝启用令牌停用令牌停用轮换令牌轮换删除令牌重新启用之前，Cloudflare 会拒绝使用此令牌的请求。当前的值会立即失效，所有用到它的地方都要换成新的值。使用此令牌的请求会立即失效，且无法撤销。本应用正用它登录，之后需要重新登录。如果本应用正用它登录，之后需要重新登录。令牌已启用令牌已停用令牌已删除令牌已保存此令牌已在别处更改。请刷新后重试。令牌已创建令牌已轮换请立即复制，Cloudflare 不会再次显示这个值。Cloudflare 没有保存 IP 地址限制，此令牌在任何地址都可使用。复制令牌已复制完成无法访问这些令牌管理用户令牌需要登录凭据具有“API 令牌：编辑”权限，Cloudflare 的“创建其他令牌”模板包含此权限。管理账户令牌需要登录凭据具有“账户 API 令牌：编辑”权限。权限选择权限搜索权限没有匹配的权限账户网站用户账户权限网站权限用户权限账户网站指定账户指定网站指定账户的所有网站添加账户添加网站没有匹配的账户没有匹配的网站IP 或网段指定日期到期日期保持不变放弃已输入的内容？放弃",
+var textsZhHans = i18n.NewTexts("API 令牌用户令牌账户令牌搜索令牌没有令牌没有匹配的令牌创建令牌创建编辑令牌编辑更多名称值状态有效已停用已过期本应用上次使用从未从未使用到期永不过期创建时间创建者修改时间生效时间创建服务ID允许拒绝适用范围所有账户所有网站你的用户读取编辑允许客户端 IP 地址任何地址允许拒绝启用令牌停用令牌停用轮换令牌轮换删除令牌重新启用之前，Cloudflare 会拒绝使用此令牌的请求。当前的值会立即失效，所有用到它的地方都要换成新的值。使用此令牌的请求会立即失效，且无法撤销。本应用正用它登录，之后需要重新登录。如果本应用正用它登录，之后需要重新登录。本应用正用它登录，可能会失去访问权限。如果本应用正用它登录，可能会失去访问权限。令牌已启用令牌已停用令牌已删除令牌已保存此令牌已在别处更改。请刷新后重试。令牌已创建令牌已轮换请立即复制，Cloudflare 不会再次显示这个值。Cloudflare 没有保存 IP 地址限制，此令牌在任何地址都可使用。复制令牌已复制完成无法访问这些令牌管理用户令牌需要登录凭据具有“API 令牌：编辑”权限，Cloudflare 的“创建其他令牌”模板包含此权限。管理账户令牌需要登录凭据具有“账户 API 令牌：编辑”权限。权限选择权限搜索权限没有匹配的权限账户网站用户账户权限网站权限用户权限账户网站指定账户指定网站指定账户的所有网站添加账户添加网站没有匹配的账户没有匹配的网站IP 或网段指定日期到期日期保持不变放弃已输入的内容？放弃",
 	[]uint16{
 		10, 12, 12, 12, 12, 21, 12, 6, 12, 6, 6, 6, 3, 6, 6, 9,
 		9, 9, 12, 6, 12, 6, 12, 12, 9, 12, 12, 12, 2, 6, 6, 12,
 		12, 12, 12, 6, 6, 6, 19, 12, 6, 6, 12, 12, 6, 12, 6, 12,
-		68, 78, 60, 54, 60, 15, 15, 15, 15, 51, 15, 15, 59, 81, 12, 9,
-		6, 24, 138, 83, 6, 12, 12, 21, 6, 6, 6, 12, 12, 12, 6, 6,
-		12, 12, 27, 12, 12, 21, 21, 12, 12, 12, 12, 27, 6,
+		68, 78, 60, 54, 60, 57, 63, 15, 15, 15, 15, 51, 15, 15, 59, 81,
+		12, 9, 6, 24, 138, 83, 6, 12, 12, 21, 6, 6, 6, 12, 12, 12,
+		6, 6, 12, 12, 27, 12, 12, 21, 21, 12, 12, 12, 12, 27, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -385,6 +391,7 @@ func init() {
 		i18n.MessageSpec{Key: "disableTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rollTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "saveTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "remove", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badIp", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeIp", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
@@ -442,6 +449,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteTitle != nil {
 		s.DeleteTitle = t.DeleteTitle
+	}
+	if t.SaveTitle != nil {
+		s.SaveTitle = t.SaveTitle
 	}
 	if t.Remove != nil {
 		s.Remove = t.Remove
@@ -1148,6 +1158,63 @@ func OwnUnknown(cx *core.Scope) string { return textFor(cx, textOwnUnknown) }
 
 // OwnUnknown is the package's OwnUnknown in the language of msgs.
 func (msgs Messages) OwnUnknown() string { return msgs.text(textOwnUnknown) }
+
+// SaveTitle says "Save changes to {name}?"
+// in the language the app shows under cx.
+func SaveTitle(cx *core.Scope, name string) string { return For(cx).SaveTitle(name) }
+
+// SaveTitle is the package's SaveTitle in the language of msgs.
+func (msgs Messages) SaveTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SaveTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "saveTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SaveTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "saveTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SaveTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Save changes to " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "保存对 " + name + " 的更改？"
+		}
+	}
+}
+
+// OwnLimits says "This app is signed in with it and may lose access."
+// in the language the app shows under cx.
+func OwnLimits(cx *core.Scope) string { return textFor(cx, textOwnLimits) }
+
+// OwnLimits is the package's OwnLimits in the language of msgs.
+func (msgs Messages) OwnLimits() string { return msgs.text(textOwnLimits) }
+
+// OwnLimitsUnknown says "If this app is signed in with it, it may lose access."
+// in the language the app shows under cx.
+func OwnLimitsUnknown(cx *core.Scope) string { return textFor(cx, textOwnLimitsUnknown) }
+
+// OwnLimitsUnknown is the package's OwnLimitsUnknown in the language of msgs.
+func (msgs Messages) OwnLimitsUnknown() string { return msgs.text(textOwnLimitsUnknown) }
 
 // Enabled says "Token enabled"
 // in the language the app shows under cx.

@@ -119,7 +119,7 @@ func workersAIData(s *Server) {
 	s.Handle("POST /accounts/{account}/ai/run/{model...}", func(r *Request) Response {
 		m := find(r.PathValue("model"))
 		if m == nil {
-			return missing
+			return Refuse(http.StatusBadRequest, 7000, "No route for that URI")
 		}
 		return m.run(r)
 	})
@@ -171,6 +171,9 @@ func (m *aiModel) run(r *Request) Response {
 		}
 		return Result(map[string]any{"image": base64.StdEncoding.EncodeToString(picture)})
 	case "Text Embeddings":
+		if in["text"] == nil {
+			return bad("text")
+		}
 		texts, many := in["text"].([]any)
 		if !many {
 			texts = []any{in["text"]}
