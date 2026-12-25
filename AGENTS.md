@@ -39,7 +39,7 @@ Nothing else goes to the top: a new service is a directory in `services`, and wh
 
 ## Rules
 
-- Dependencies: NSGo, `cloudflare-go/v7` and `coder/websocket`. Ask before adding one.
+- Dependencies: NSGo, `cloudflare-go/v7`, `coder/websocket` and `golang.org/x/net`. Ask before adding one.
 - A problem in NSGo is fixed in NSGo, not worked around here.
 - Comments say what the code cannot, in English, each paragraph on one line. No TODO.
 - Before a pull request: `gofmt -l .`, `go vet ./...`, `go test ./...`.
