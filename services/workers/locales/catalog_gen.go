@@ -183,6 +183,22 @@ const (
 	textTypeKey
 	textTypeWasm
 	textTypeVersion
+	textTypeAiSearch
+	textTypeAiSearchNamespace
+	textTypeArtifacts
+	textTypeDispatch
+	textTypeCredential
+	textTypeFlagship
+	textTypeK2
+	textTypeMedia
+	textTypeMessaging
+	textTypeToken
+	textTypePipeline
+	textTypeRateLimit
+	textTypeVpcNetwork
+	textTypeVpcService
+	textTypeLoader
+	textTypeData
 	textDeployment
 	textVersions
 	textVersion
@@ -335,6 +351,22 @@ var keyOfText = [numTexts]string{
 	"typeKey",
 	"typeWasm",
 	"typeVersion",
+	"typeAiSearch",
+	"typeAiSearchNamespace",
+	"typeArtifacts",
+	"typeDispatch",
+	"typeCredential",
+	"typeFlagship",
+	"typeK2",
+	"typeMedia",
+	"typeMessaging",
+	"typeToken",
+	"typePipeline",
+	"typeRateLimit",
+	"typeVpcNetwork",
+	"typeVpcService",
+	"typeLoader",
+	"typeData",
 	"deployment",
 	"versions",
 	"version",
@@ -416,13 +448,14 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no code",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no code",
 	[]uint16{
 		7, 14, 10, 15, 4, 8, 11, 8, 8, 7, 7, 4, 7, 10, 6, 6,
 		18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7, 4, 13,
 		8, 6, 9, 6, 11, 20, 17, 12, 7, 18, 19, 9, 5, 8, 12, 11,
 		9, 5, 7, 14, 8, 10, 15, 10, 16, 17, 6, 13, 5, 16, 8, 13,
-		6, 10, 11, 16, 10, 8, 7, 7, 6, 7, 6, 8, 6, 2, 14, 11,
+		6, 10, 11, 16, 9, 19, 9, 18, 20, 8, 9, 21, 9, 10, 8, 10,
+		11, 11, 13, 4, 10, 8, 7, 7, 6, 7, 6, 8, 6, 2, 14, 11,
 		13, 9, 6, 83, 91, 13, 11, 6, 3, 5, 6, 5, 4, 6, 10, 12,
 		12, 20, 4, 7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11,
 		13, 12, 32, 9, 66, 14, 8, 17, 44, 127, 6, 7, 9, 18, 13, 16,
@@ -431,13 +464,14 @@ var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameH
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账号的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名这个账号没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账号的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名这个账号没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码",
 	[]uint16{
 		7, 13, 13, 21, 6, 12, 12, 12, 6, 6, 6, 6, 12, 13, 6, 6,
 		17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6, 6, 16,
 		6, 6, 6, 6, 13, 20, 12, 9, 9, 12, 12, 6, 6, 6, 15, 12,
 		12, 6, 6, 14, 9, 10, 16, 10, 16, 15, 6, 12, 6, 11, 6, 11,
-		6, 12, 11, 15, 6, 6, 6, 6, 6, 12, 6, 12, 9, 2, 12, 12,
+		6, 12, 11, 15, 9, 22, 9, 18, 12, 8, 6, 12, 9, 11, 8, 12,
+		10, 10, 13, 6, 6, 6, 6, 6, 6, 12, 6, 12, 9, 2, 12, 12,
 		12, 6, 6, 84, 90, 12, 12, 6, 6, 6, 6, 6, 6, 9, 12, 18,
 		9, 12, 6, 6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11,
 		12, 12, 28, 9, 65, 15, 9, 21, 48, 114, 6, 6, 12, 21, 15, 21,
@@ -1288,6 +1322,118 @@ func TypeVersion(cx *core.Scope) string { return textFor(cx, textTypeVersion) }
 
 // TypeVersion is the package's TypeVersion in the language of msgs.
 func (msgs Messages) TypeVersion() string { return msgs.text(textTypeVersion) }
+
+// TypeAiSearch says "AI Search"
+// in the language the app shows under cx.
+func TypeAiSearch(cx *core.Scope) string { return textFor(cx, textTypeAiSearch) }
+
+// TypeAiSearch is the package's TypeAiSearch in the language of msgs.
+func (msgs Messages) TypeAiSearch() string { return msgs.text(textTypeAiSearch) }
+
+// TypeAiSearchNamespace says "AI Search namespace"
+// in the language the app shows under cx.
+func TypeAiSearchNamespace(cx *core.Scope) string { return textFor(cx, textTypeAiSearchNamespace) }
+
+// TypeAiSearchNamespace is the package's TypeAiSearchNamespace in the language of msgs.
+func (msgs Messages) TypeAiSearchNamespace() string { return msgs.text(textTypeAiSearchNamespace) }
+
+// TypeArtifacts says "Artifacts"
+// in the language the app shows under cx.
+func TypeArtifacts(cx *core.Scope) string { return textFor(cx, textTypeArtifacts) }
+
+// TypeArtifacts is the package's TypeArtifacts in the language of msgs.
+func (msgs Messages) TypeArtifacts() string { return msgs.text(textTypeArtifacts) }
+
+// TypeDispatch says "Dispatch namespace"
+// in the language the app shows under cx.
+func TypeDispatch(cx *core.Scope) string { return textFor(cx, textTypeDispatch) }
+
+// TypeDispatch is the package's TypeDispatch in the language of msgs.
+func (msgs Messages) TypeDispatch() string { return msgs.text(textTypeDispatch) }
+
+// TypeCredential says "Federated credential"
+// in the language the app shows under cx.
+func TypeCredential(cx *core.Scope) string { return textFor(cx, textTypeCredential) }
+
+// TypeCredential is the package's TypeCredential in the language of msgs.
+func (msgs Messages) TypeCredential() string { return msgs.text(textTypeCredential) }
+
+// TypeFlagship says "Flagship"
+// in the language the app shows under cx.
+func TypeFlagship(cx *core.Scope) string { return textFor(cx, textTypeFlagship) }
+
+// TypeFlagship is the package's TypeFlagship in the language of msgs.
+func (msgs Messages) TypeFlagship() string { return msgs.text(textTypeFlagship) }
+
+// TypeK2 says "K2 stream"
+// in the language the app shows under cx.
+func TypeK2(cx *core.Scope) string { return textFor(cx, textTypeK2) }
+
+// TypeK2 is the package's TypeK2 in the language of msgs.
+func (msgs Messages) TypeK2() string { return msgs.text(textTypeK2) }
+
+// TypeMedia says "Media Transformations"
+// in the language the app shows under cx.
+func TypeMedia(cx *core.Scope) string { return textFor(cx, textTypeMedia) }
+
+// TypeMedia is the package's TypeMedia in the language of msgs.
+func (msgs Messages) TypeMedia() string { return msgs.text(textTypeMedia) }
+
+// TypeMessaging says "Messaging"
+// in the language the app shows under cx.
+func TypeMessaging(cx *core.Scope) string { return textFor(cx, textTypeMessaging) }
+
+// TypeMessaging is the package's TypeMessaging in the language of msgs.
+func (msgs Messages) TypeMessaging() string { return msgs.text(textTypeMessaging) }
+
+// TypeToken says "OIDC token"
+// in the language the app shows under cx.
+func TypeToken(cx *core.Scope) string { return textFor(cx, textTypeToken) }
+
+// TypeToken is the package's TypeToken in the language of msgs.
+func (msgs Messages) TypeToken() string { return msgs.text(textTypeToken) }
+
+// TypePipeline says "Pipeline"
+// in the language the app shows under cx.
+func TypePipeline(cx *core.Scope) string { return textFor(cx, textTypePipeline) }
+
+// TypePipeline is the package's TypePipeline in the language of msgs.
+func (msgs Messages) TypePipeline() string { return msgs.text(textTypePipeline) }
+
+// TypeRateLimit says "Rate limit"
+// in the language the app shows under cx.
+func TypeRateLimit(cx *core.Scope) string { return textFor(cx, textTypeRateLimit) }
+
+// TypeRateLimit is the package's TypeRateLimit in the language of msgs.
+func (msgs Messages) TypeRateLimit() string { return msgs.text(textTypeRateLimit) }
+
+// TypeVpcNetwork says "VPC network"
+// in the language the app shows under cx.
+func TypeVpcNetwork(cx *core.Scope) string { return textFor(cx, textTypeVpcNetwork) }
+
+// TypeVpcNetwork is the package's TypeVpcNetwork in the language of msgs.
+func (msgs Messages) TypeVpcNetwork() string { return msgs.text(textTypeVpcNetwork) }
+
+// TypeVpcService says "VPC service"
+// in the language the app shows under cx.
+func TypeVpcService(cx *core.Scope) string { return textFor(cx, textTypeVpcService) }
+
+// TypeVpcService is the package's TypeVpcService in the language of msgs.
+func (msgs Messages) TypeVpcService() string { return msgs.text(textTypeVpcService) }
+
+// TypeLoader says "Worker Loader"
+// in the language the app shows under cx.
+func TypeLoader(cx *core.Scope) string { return textFor(cx, textTypeLoader) }
+
+// TypeLoader is the package's TypeLoader in the language of msgs.
+func (msgs Messages) TypeLoader() string { return msgs.text(textTypeLoader) }
+
+// TypeData says "Data"
+// in the language the app shows under cx.
+func TypeData(cx *core.Scope) string { return textFor(cx, textTypeData) }
+
+// TypeData is the package's TypeData in the language of msgs.
+func (msgs Messages) TypeData() string { return msgs.text(textTypeData) }
 
 // Deployment says "Deployment"
 // in the language the app shows under cx.

@@ -105,7 +105,7 @@ func typeName(cx *core.Scope, typ string) string {
 		return locales.TypeEmail(cx)
 	case "mtls_certificate":
 		return locales.TypeCertificate(cx)
-	case "plain_text":
+	case "plain_text", "text_blob":
 		return locales.TypeText(cx)
 	case "json":
 		return locales.TypeJson(cx)
@@ -117,6 +117,38 @@ func typeName(cx *core.Scope, typ string) string {
 		return locales.TypeWasm(cx)
 	case "version_metadata":
 		return locales.TypeVersion(cx)
+	case "ai_search":
+		return locales.TypeAiSearch(cx)
+	case "ai_search_namespace":
+		return locales.TypeAiSearchNamespace(cx)
+	case "artifacts":
+		return locales.TypeArtifacts(cx)
+	case "dispatch_namespace":
+		return locales.TypeDispatch(cx)
+	case "federated_credential":
+		return locales.TypeCredential(cx)
+	case "flagship":
+		return locales.TypeFlagship(cx)
+	case "k2":
+		return locales.TypeK2(cx)
+	case "media":
+		return locales.TypeMedia(cx)
+	case "messaging":
+		return locales.TypeMessaging(cx)
+	case "oidc_token":
+		return locales.TypeToken(cx)
+	case "pipelines":
+		return locales.TypePipeline(cx)
+	case "ratelimit":
+		return locales.TypeRateLimit(cx)
+	case "vpc_network":
+		return locales.TypeVpcNetwork(cx)
+	case "vpc_service":
+		return locales.TypeVpcService(cx)
+	case "worker_loader":
+		return locales.TypeLoader(cx)
+	case "data_blob":
+		return locales.TypeData(cx)
 	}
 	return typ
 }
