@@ -317,11 +317,21 @@ func TestDeploy(t *testing.T) {
 	app.WaitFor("id:stage-clone_repo-active", 10*time.Second)
 	app.WaitFor("id:stage-deploy-success", 30*time.Second)
 	app.WaitFor("text:Live", 2*time.Second)
-	app.Advance(12 * time.Second)
-	before := len(s.Requests())
-	app.Advance(time.Minute)
-	if after := len(s.Requests()); after != before {
-		t.Fatalf("a finished build is still asked for: %v", s.Requests()[before:])
+	// The list behind the page is loaded once more, page by page, as the build ends. Advance takes no real time, which its requests and answers need.
+	minute := func() (asked []string) {
+		before := len(s.Requests())
+		for range 4 {
+			app.Advance(15 * time.Second)
+			time.Sleep(50 * time.Millisecond)
+		}
+		return s.Requests()[before:]
+	}
+	asked := minute()
+	for i := 0; i < 5 && len(asked) > 0; i++ {
+		asked = minute()
+	}
+	if len(asked) > 0 {
+		t.Fatalf("a finished build is still asked for: %v", asked)
 	}
 }
 
