@@ -51,6 +51,8 @@ type entryPage struct {
 	dirty                func() bool
 	// known are the states of the key that this page has read or written.
 	known []state
+	// confirm is the page's own, so that what it asks goes with it.
+	confirm *kit.Confirm
 }
 
 // state is what a key was at some time.
@@ -79,7 +81,7 @@ func sameJSON(a, b json.RawMessage) bool {
 
 func (k *keysPage) entry(cx *core.Scope, name string) base.NavPage {
 	e := &entryPage{keysPage: k, cx: cx, name: core.NewSignal(cx, name), text: core.NewSignal(cx, ""), metadata: core.NewSignal(cx, ""), expiry: core.NewSignal(cx, expiryNever),
-		date: core.NewSignal(cx, base.DateValue{}), replaced: core.NewSignal(cx, false), shown: core.NewSignal(cx, 0), task: kit.NewTask(cx),
+		date: core.NewSignal(cx, base.DateValue{}), replaced: core.NewSignal(cx, false), shown: core.NewSignal(cx, 0), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		saved: core.NewSignalFunc(cx, Entry{}, nil), value: core.NewSignalFunc(cx, value{}, nil)}
 	e.dirty = core.NewMemo(cx, func() bool {
 		saved := e.saved.Get()
@@ -108,7 +110,7 @@ func (k *keysPage) entry(cx *core.Scope, name string) base.NavPage {
 	}
 	exists := func() bool { return e.saved.Get().Name != "" }
 	menu := core.NewSignal(cx, false)
-	return kit.Page{Back: e.leave, Unsaved: e.dirty, TestID: "entry", Body: body,
+	return kit.Page{Back: e.leave, Unsaved: e.dirty, TestID: "entry", Body: core.Group{body, e.confirm},
 		TitleFunc: func() string {
 			if exists() {
 				return e.saved.Get().Name
@@ -166,8 +168,16 @@ func (e *entryPage) keep(saved Entry) {
 
 // leave goes back, asking first when that loses changes.
 func (e *entryPage) leave() {
-	if !core.Untracked(e.cx, e.dirty) {
+	out := func() {
+		busy := core.Untracked(e.cx, e.task.Busy)
 		e.back()
+		if busy {
+			// Cloudflare may have saved it all the same.
+			e.first.Refetch()
+		}
+	}
+	if !core.Untracked(e.cx, e.dirty) {
+		out()
 		return
 	}
 	name := e.name.GetUntracked()
@@ -175,7 +185,7 @@ func (e *entryPage) leave() {
 		name = locales.AddKey(e.page.cx)
 	}
 	e.confirm.Ask(locales.DiscardTitle(e.page.cx), locales.DiscardText(e.page.cx, name), locales.Discard(e.page.cx),
-		func(context.Context) error { return nil }, e.back)
+		func(context.Context) error { return nil }, out)
 }
 
 func (e *entryPage) valid() bool {

@@ -332,6 +332,24 @@ func (k *keysPage) loaded() (now Page, ok bool) {
 	return now, ok
 }
 
+// change shows what a change made of the keys. Without a list to change, as after one that failed to come, it loads again.
+func (k *keysPage) change(change func(now Page) Page) {
+	now, ok := Page{}, false
+	k.cx.Untrack(func() {
+		now, ok = k.first.Get()
+		ok = ok && k.first.Err() == nil
+	})
+	if !ok {
+		k.first.Refetch()
+		return
+	}
+	if now = change(now); len(now.Keys) == 0 && now.Cursor != "" {
+		k.first.Refetch()
+		return
+	}
+	kit.Settle(k.cx, k.first, now)
+}
+
 func (k *keysPage) loadMore() {
 	last, ok := k.loaded()
 	if !ok {
@@ -353,38 +371,31 @@ func (k *keysPage) loadMore() {
 // gone takes keys that were deleted off the list, which Cloudflare may go on listing for about a minute.
 func (k *keysPage) gone(names ...string) {
 	k.choose(false, names...)
-	now, ok := k.loaded()
-	if !ok {
-		return
-	}
 	deleted := make(map[string]bool, len(names))
 	for _, name := range names {
 		deleted[name] = true
 	}
-	now.Keys = slices.DeleteFunc(slices.Clone(now.Keys), func(key Key) bool { return deleted[key.Name] })
-	if len(now.Keys) == 0 && now.Cursor != "" {
-		k.first.Refetch()
-		return
-	}
-	k.first.Mutate(now)
+	k.change(func(now Page) Page {
+		now.Keys = slices.DeleteFunc(slices.Clone(now.Keys), func(key Key) bool { return deleted[key.Name] })
+		return now
+	})
 }
 
 // put shows a saved key in its place on the list, which Cloudflare may take about a minute to do.
 func (k *keysPage) put(key Key) {
-	now, ok := k.loaded()
-	if !ok || !strings.HasPrefix(key.Name, k.prefix.GetUntracked()) {
+	if !strings.HasPrefix(key.Name, k.prefix.GetUntracked()) {
 		return
 	}
-	now.Keys = slices.Clone(now.Keys)
-	i, there := slices.BinarySearchFunc(now.Keys, key, func(a, b Key) int { return cmp.Compare(a.Name, b.Name) })
-	switch {
-	case there:
-		now.Keys[i] = key
-	case i == len(now.Keys) && now.Cursor != "":
-		// It comes with the keys not loaded yet.
-		return
-	default:
-		now.Keys = slices.Insert(now.Keys, i, key)
-	}
-	k.first.Mutate(now)
+	k.change(func(now Page) Page {
+		i, there := slices.BinarySearchFunc(now.Keys, key, func(a, b Key) int { return cmp.Compare(a.Name, b.Name) })
+		switch {
+		case there:
+			now.Keys = slices.Clone(now.Keys)
+			now.Keys[i] = key
+		case i < len(now.Keys) || now.Cursor == "":
+			now.Keys = slices.Insert(slices.Clone(now.Keys), i, key)
+		}
+		// One past the end comes with the keys not loaded yet.
+		return now
+	})
 }
