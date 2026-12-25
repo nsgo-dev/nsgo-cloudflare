@@ -11,6 +11,12 @@
 </p>
 
 <p align="center">
+  <a href="https://nsgo.dev/zh/cloudflare/"><img alt="官网" src="https://img.shields.io/badge/%E5%AE%98%E7%BD%91-nsgo.dev%2Fcloudflare-0969da"></a>
+  <a href="https://nsgo.dev/zh/cloudflare/docs/"><img alt="文档" src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-nsgo.dev%2Fcloudflare-0969da"></a>
+  <a href="https://nsgo.dev/sponsors/"><img alt="赞助" src="https://img.shields.io/badge/%E8%B5%9E%E5%8A%A9-nsgo.dev-ea4aaa?logo=githubsponsors&logoColor=white"></a>
+</p>
+
+<p align="center">
   把 Cloudflare 的各项服务做成 <a href="https://github.com/nsgo-dev/nsgo">NSGo</a> 应用可以直接嵌入的原生界面和 Go 客户端，以及用它们拼成的独立应用 Flaredeck。
 </p>
 
