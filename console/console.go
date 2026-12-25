@@ -1,4 +1,4 @@
-// Package console is a whole Cloudflare client as one view: an account's services in a sidebar beside the one selected. An app that needs only some of them lists those in View.Services, or shows a service's own View and links nothing else.
+// Package console is a whole Cloudflare client as one view: an account's services in a sidebar beside the one selected. SignIn asks for the credentials it needs. An app that needs only some of them lists those in View.Services, or shows a service's own View and links nothing else.
 package console
 
 import (

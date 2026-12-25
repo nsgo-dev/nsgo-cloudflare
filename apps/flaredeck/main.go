@@ -206,7 +206,7 @@ func (s *state) root(cx *core.Scope) core.Node {
 			notice := core.Show{When: func() bool { return s.notice.Get() != "" }, Then: s.noticeBar}
 			ses := s.session.Get()
 			if ses == nil {
-				return core.VStack(ui.FillRest, notice, signIn{done: s.signedIn, demo: s.showDemo, config: s.config})
+				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Config: s.config})
 			}
 			return core.VStack(ui.FillRest, notice,
 				console.View{Session: ses, Selected: s.selected, Account: s.account, TestID: "console", Footer: []core.Node{s.settings(cx)}})

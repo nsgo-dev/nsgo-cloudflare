@@ -1,9 +1,9 @@
 # Architecture
 
 ```
-apps/flaredeck      sign-in, keychain, menu, theme
+apps/flaredeck      keychain, menu, theme
       │
-   console          sidebar + account + the selected service
+   console          sign-in; sidebar + account + the selected service
       │
 services/
   zones dns email rules firewall   workers durableobjects workflows pages queues

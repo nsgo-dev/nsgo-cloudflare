@@ -101,6 +101,25 @@ func myConsole(s *session.Session) core.Node {
 - **语言**：界面显示英文；应用有 `zh-Hans` 语言目录且用户的语言与之匹配时，显示简体中文。要支持其他语言，在[自己的语言目录](https://nsgo.dev/zh/docs/localization/)里用包的导入路径作为键加上文案，例如 `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`。
 - **手机**：像 Flaredeck 那样在根界面里调用 `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})`，控件就会适应手指和小窗口。
 
+## 获取凭据
+
+`console.SignIn` 就是 Flaredeck 的登录页。它打开 Cloudflare 的令牌表单，并填好控制台各服务需要的权限；凭据经过验证、能访问账户后，才交给应用：
+
+```go
+console.SignIn{
+	Name: "My app",
+	Done: func(s *session.Session, c session.Credentials) { /* 把 c 存进钥匙串，显示 s */ },
+}
+```
+
+| 字段 | 用途 |
+| --- | --- |
+| `Name` | 令牌在 Cloudflare 页面上的名称 |
+| `Done` | 接收会话和凭据，必填 |
+| `Config` | 会话的配置，用于自己的 HTTP 客户端或地址 |
+| `Demo` | 增加一个用示例数据体验的按钮，数据可以用 `cftest.Demo().Session()` |
+| `TokenOnly` | 不提供 Global API Key |
+
 ## 保存凭据
 
 界面不往磁盘写任何东西，令牌放在哪里由应用决定。NSGo 的 `Scope.Secrets()` 可以访问系统的钥匙串。`session.Session` 创建之后不会改变：要换一个身份登录，就新建一个会话，并用它显示新的界面。

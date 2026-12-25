@@ -101,6 +101,25 @@ func myConsole(s *session.Session) core.Node {
 - **Language:** they show English, or Simplified Chinese when your app has a `zh-Hans` catalog and the user's language calls for it. For another language, add the messages to [your own catalog](https://nsgo.dev/docs/localization/) under the package's import path, such as `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`.
 - **Phones:** call `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})` in your root view, as Flaredeck does, for controls that fit fingers and small windows.
 
+## Ask for the credentials
+
+`console.SignIn` is Flaredeck's sign-in page. It opens Cloudflare's token form with the permissions of the console's services filled in, tries the credentials, and hands them over once they reach an account:
+
+```go
+console.SignIn{
+	Name: "My app",
+	Done: func(s *session.Session, c session.Credentials) { /* keep c in the keychain, show s */ },
+}
+```
+
+| Field | Purpose |
+| --- | --- |
+| `Name` | The name the token gets on Cloudflare's page |
+| `Done` | Takes the session and its credentials, required |
+| `Config` | The session's, for an HTTP client or address of your own |
+| `Demo` | Adds a button for looking around with sample data, such as `cftest.Demo().Session()` |
+| `TokenOnly` | Leaves out the global API key |
+
 ## Keep the credentials
 
 The views write nothing to disk, and where the token lives is up to your app. `Scope.Secrets()` of NSGo reaches the system's keychain. A `session.Session` never changes: to sign in as someone else, make another and show a new view with it.

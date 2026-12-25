@@ -53,17 +53,22 @@ func For(cx *core.Scope) Messages {
 // Parameters names the parameters of each message that has some, by
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
-var Parameters = map[string][]string{}
+var Parameters = map[string][]string{
+	"NotAccepted": {"detail"},
+}
 
 // Translation is a language's messages another package supplies:
 // those without arguments in Texts, by key, and a function for each
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts map[string]string
+	Texts       map[string]string
+	NotAccepted func(detail string) string
 }
 
 var supplyMu sync.Mutex
+
+var supplied atomic.Pointer[map[string]Translation]
 
 // The indexes of the messages without arguments in the tables.
 const (
@@ -99,6 +104,14 @@ const (
 	textLeaveTitle
 	textLeaveText
 	textLeave
+	textSignInTitle
+	textApiToken
+	textGlobalKey
+	textEmailAddress
+	textConnect
+	textCreateToken
+	textDemo
+	textReachesNoAccount
 	numTexts
 )
 
@@ -137,20 +150,30 @@ var keyOfText = [numTexts]string{
 	"leaveTitle",
 	"leaveText",
 	"leave",
+	"signInTitle",
+	"apiToken",
+	"globalKey",
+	"emailAddress",
+	"connect",
+	"createToken",
+	"demo",
+	"reachesNoAccount",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayTunnelsTurnstileFirewallDurable ObjectsWorkflowsHyperdriveVectorizeAccessAPI tokensAudit logManage accountEmail RoutingRulesLeave this service?Files on their way stop, and what is not saved is lost.Leave",
+var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayTunnelsTurnstileFirewallDurable ObjectsWorkflowsHyperdriveVectorizeAccessAPI tokensAudit logManage accountEmail RoutingRulesLeave this service?Files on their way stop, and what is not saved is lost.LeaveConnect to CloudflareAPI tokenGlobal API keyEmailConnectCreate a tokenLook around with sample dataThese credentials reach no account. Check the permissions of the token.",
 	[]uint16{
 		7, 34, 7, 7, 7, 2, 20, 8, 7, 5, 6, 17, 12, 10, 10, 10,
 		7, 9, 8, 15, 9, 10, 9, 6, 10, 9, 14, 13, 5, 19, 55, 5,
+		21, 9, 14, 5, 7, 14, 28, 71,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站WorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI Gateway隧道Turnstile防火墙Durable ObjectsWorkflowsHyperdriveVectorizeAccessAPI 令牌审计日志管理账户电子邮件路由规则离开当前服务？正在传输的文件会停止，没有保存的内容会丢失。离开",
+var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站WorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI Gateway隧道Turnstile防火墙Durable ObjectsWorkflowsHyperdriveVectorizeAccessAPI 令牌审计日志管理账户电子邮件路由规则离开当前服务？正在传输的文件会停止，没有保存的内容会丢失。离开连接 CloudflareAPI 令牌Global API Key邮箱连接创建令牌用示例数据体验这些凭据没有可访问的账户，请检查令牌的权限。",
 	[]uint16{
 		6, 36, 6, 6, 6, 2, 15, 6, 7, 5, 6, 15, 12, 10, 10, 10,
 		6, 9, 9, 15, 9, 10, 9, 6, 10, 12, 12, 18, 6, 21, 66, 6,
+		17, 10, 14, 6, 6, 12, 21, 66,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -222,7 +245,9 @@ func textFor(cx *core.Scope, i int) string {
 
 // Register the catalog's message schema for runtime partial merges.
 func init() {
-	Catalog.Define(keyOfText[:])
+	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "notAccepted", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+	)
 }
 
 // Supply adds the messages t has in lang to the catalog, over its own.
@@ -249,7 +274,27 @@ func Supply(lang string, t Translation) {
 		next[lang] = &st
 		suppliedTexts.Store(&next)
 	}
+	next := map[string]Translation{}
+	if old := supplied.Load(); old != nil {
+		next = make(map[string]Translation, len(*old)+1)
+		maps.Copy(next, *old)
+	}
+	s := next[lang]
+	if t.NotAccepted != nil {
+		s.NotAccepted = t.NotAccepted
+	}
+	next[lang] = s
+	supplied.Store(&next)
 	Catalog.Add(lang)
+}
+
+// arg is what an argument wrote, marked in the source's message for a
+// pseudo locale.
+func (msgs Messages) arg(s string) string {
+	if msgs.mark {
+		return i18n.Arg(s)
+	}
+	return s
 }
 
 // Account says "Account"
@@ -475,3 +520,104 @@ func Leave(cx *core.Scope) string { return textFor(cx, textLeave) }
 
 // Leave is the package's Leave in the language of msgs.
 func (msgs Messages) Leave() string { return msgs.text(textLeave) }
+
+// SignInTitle says "Connect to Cloudflare"
+// in the language the app shows under cx.
+func SignInTitle(cx *core.Scope) string { return textFor(cx, textSignInTitle) }
+
+// SignInTitle is the package's SignInTitle in the language of msgs.
+func (msgs Messages) SignInTitle() string { return msgs.text(textSignInTitle) }
+
+// ApiToken says "API token"
+// in the language the app shows under cx.
+func ApiToken(cx *core.Scope) string { return textFor(cx, textApiToken) }
+
+// ApiToken is the package's ApiToken in the language of msgs.
+func (msgs Messages) ApiToken() string { return msgs.text(textApiToken) }
+
+// GlobalKey says "Global API key"
+// in the language the app shows under cx.
+func GlobalKey(cx *core.Scope) string { return textFor(cx, textGlobalKey) }
+
+// GlobalKey is the package's GlobalKey in the language of msgs.
+func (msgs Messages) GlobalKey() string { return msgs.text(textGlobalKey) }
+
+// EmailAddress says "Email"
+// in the language the app shows under cx.
+func EmailAddress(cx *core.Scope) string { return textFor(cx, textEmailAddress) }
+
+// EmailAddress is the package's EmailAddress in the language of msgs.
+func (msgs Messages) EmailAddress() string { return msgs.text(textEmailAddress) }
+
+// Connect says "Connect"
+// in the language the app shows under cx.
+func Connect(cx *core.Scope) string { return textFor(cx, textConnect) }
+
+// Connect is the package's Connect in the language of msgs.
+func (msgs Messages) Connect() string { return msgs.text(textConnect) }
+
+// CreateToken says "Create a token"
+// in the language the app shows under cx.
+func CreateToken(cx *core.Scope) string { return textFor(cx, textCreateToken) }
+
+// CreateToken is the package's CreateToken in the language of msgs.
+func (msgs Messages) CreateToken() string { return msgs.text(textCreateToken) }
+
+// Demo says "Look around with sample data"
+// in the language the app shows under cx.
+func Demo(cx *core.Scope) string { return textFor(cx, textDemo) }
+
+// Demo is the package's Demo in the language of msgs.
+func (msgs Messages) Demo() string { return msgs.text(textDemo) }
+
+// NotAccepted says "Cloudflare does not accept these credentials. Check that they are complete and still valid. {detail}"
+// in the language the app shows under cx.
+//
+// detail is what Cloudflare answered, in English.
+func NotAccepted(cx *core.Scope, detail string) string { return For(cx).NotAccepted(detail) }
+
+// NotAccepted is the package's NotAccepted in the language of msgs.
+func (msgs Messages) NotAccepted(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotAccepted(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notAccepted", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotAccepted; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notAccepted", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotAccepted; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare does not accept these credentials. Check that they are complete and still valid. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "Cloudflare 不接受这些凭据，请检查是否完整、是否仍然有效。" + detail
+		}
+	}
+}
+
+// ReachesNoAccount says "These credentials reach no account. Check the permissions of the token."
+// in the language the app shows under cx.
+func ReachesNoAccount(cx *core.Scope) string { return textFor(cx, textReachesNoAccount) }
+
+// ReachesNoAccount is the package's ReachesNoAccount in the language of msgs.
+func (msgs Messages) ReachesNoAccount() string { return msgs.text(textReachesNoAccount) }
