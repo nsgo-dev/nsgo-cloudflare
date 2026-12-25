@@ -261,16 +261,7 @@ func (t *phaseTab) change(work func(ctx context.Context) (Ruleset, error)) {
 			t.cx.Post(t.rules.Refetch)
 		}
 		return err
-	}, func() { settle(t.cx, t.rules, set) })
-}
-
-// settle shows v, which a change answered with, in r. What r loads meanwhile may have been answered before the change and would take it back, so it is asked for anew.
-func settle[T any](cx *core.Scope, r *core.Resource[T], v T) {
-	loading := core.Untracked(cx, r.Loading)
-	r.Mutate(v)
-	if loading {
-		r.Refetch()
-	}
+	}, func() { kit.Settle(t.cx, t.rules, set) })
 }
 
 // enable turns r on or off, and shows it at once.
@@ -306,7 +297,7 @@ func (t *phaseTab) remove(r Rule, done func()) {
 		left, err = t.client.DeleteRule(ctx, t.ZoneID, t.phase, set.ID, r.ID)
 		return err
 	}, func() {
-		settle(t.cx, t.rules, left)
+		kit.Settle(t.cx, t.rules, left)
 		kit.Notify(t.cx, locales.Deleted(t.cx))
 		if done != nil {
 			done()

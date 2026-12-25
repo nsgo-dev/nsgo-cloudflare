@@ -96,7 +96,7 @@ func (t *managedTab) turn(m ManagedTransform, on bool) {
 			t.cx.Post(t.transforms.Refetch)
 		}
 		return err
-	}, func() { settle(t.cx, t.transforms, now) })
+	}, func() { kit.Settle(t.cx, t.transforms, now) })
 }
 
 func (t *managedTab) urls(cx *core.Scope, get func() Normalization) core.Node {
@@ -113,7 +113,7 @@ func (t *managedTab) urls(cx *core.Scope, get func() Normalization) core.Node {
 				t.cx.Post(t.normalization.Refetch)
 			}
 			return err
-		}, func() { settle(t.cx, t.normalization, now) })
+		}, func() { kit.Settle(t.cx, t.normalization, now) })
 	}
 	scope := func(on bool, with, without string) func(*Normalization) {
 		return func(n *Normalization) {
