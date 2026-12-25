@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -220,6 +221,9 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	signed := strings.HasPrefix(r.URL.Path, "/client/v4/signed/")
 	if _, pattern := s.mux.Handler(in); !signed && r.Header.Get("Authorization") != "Bearer "+Token && r.Header.Get("X-Auth-Key") != Token {
 		refuse(Refuse(http.StatusUnauthorized, 10000, "Authentication error"))
+	} else if p := r.URL.EscapedPath(); path.Clean(p) != strings.TrimSuffix(p, "/") {
+		// The mux would answer with where the tidied path is, which hides an ID left out or a name not escaped. Slashes within a name are escaped by then.
+		refuse(Refuse(http.StatusNotFound, 7003, "Could not route to "+p+", perhaps your object identifier is invalid?"))
 	} else if pattern == "" {
 		refuse(Refuse(http.StatusNotFound, 7003, "cftest has no answer for "+r.Method+" "+r.URL.Path))
 	} else {
