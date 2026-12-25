@@ -2,6 +2,7 @@ package tokens_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -173,4 +174,21 @@ func TestNoExpiry(t *testing.T) {
 	}
 	open(t, app, "Old laptop")
 	app.WaitFor("id:token-page >> text:永不过期", wait)
+}
+
+// TestTypedLimit saves an address that was typed and never entered: left out, the token would be open to all while its form showed a limit.
+func TestTypedLimit(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, look{})
+	open(t, app, "Old laptop")
+	app.Press("id:edit")
+	app.WaitFor("id:form-allow", wait)
+	app.Type("id:form-name", " 2")
+	app.Type("id:form-allow", "192.0.2.9")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:form-save") })
+	app.Press("id:form-save")
+	app.WaitFor("text:Token saved", wait)
+	if made := named(t, tokens.NewClient(s.Session()), tokens.User, "Old laptop 2"); !slices.Equal(made.Allow, []string{"192.0.2.9/32"}) {
+		t.Fatalf("saved %q", made.Allow)
+	}
 }

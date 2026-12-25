@@ -47,7 +47,7 @@ type form struct {
 
 	name        *core.Signal[string]
 	grants      []*grant
-	allow, deny *core.Signal[[]string]
+	allow, deny *kit.Tags
 	expiry      *core.Signal[string]
 	until       *core.Signal[base.DateValue]
 	saving      *kit.Task
@@ -94,7 +94,7 @@ func (g *grant) ready() bool {
 
 func newForm(p *page, cx *core.Scope, r route) *form {
 	old := r.token
-	f := &form{page: p, cx: cx, owner: r.owner, old: old, saved: r.saved, ready: core.NewSignal(cx, false), name: core.NewSignal(cx, old.Name), allow: core.NewSignalFunc(cx, old.Allow, nil), deny: core.NewSignalFunc(cx, old.Deny, nil),
+	f := &form{page: p, cx: cx, owner: r.owner, old: old, saved: r.saved, ready: core.NewSignal(cx, false), name: core.NewSignal(cx, old.Name), allow: kit.NewTags(cx, old.Allow, cleanRanges), deny: kit.NewTags(cx, old.Deny, cleanRanges),
 		expiry: core.NewSignal(cx, expiryNever), until: core.NewSignal(cx, base.DateValue{}), saving: kit.NewTask(cx), scope: core.NewSignal(cx, ScopeAccount), query: core.NewSignal(cx, "")}
 	if !old.Expires.IsZero() {
 		f.expiry.Set(expiryKeep)
@@ -597,19 +597,22 @@ func (f *form) expiryField(cx *core.Scope) core.Node {
 		}})}
 }
 
-func (f *form) addressField(cx *core.Scope, label string, list *core.Signal[[]string], testID string) core.Node {
-	bad := func() string { return badRange(list.Get()) }
+// cleanRanges are the addresses of tags as Cloudflare writes them, each once.
+func cleanRanges(tags, _ []string) []string {
+	var list []string
+	for _, a := range tags {
+		if a, _ = CleanRange(a); a != "" && !slices.Contains(list, a) {
+			list = append(list, a)
+		}
+	}
+	return list
+}
+
+func (f *form) addressField(cx *core.Scope, label string, list *kit.Tags, testID string) core.Node {
+	bad := func() string { return badRange(list.Entered()) }
 	name := locales.Addresses(cx) + ": " + label
 	return kit.Field{Label: label, Control: core.VStack(core.Style{Gap: 6},
-		ui.TagInput{Tags: list.Get, Placeholder: locales.IpHint(cx), Label: name, TestID: testID, Style: core.Style{Width: core.Pct(100)}, RemoveLabel: func(a string) string { return locales.RemoveIp(cx, a) }, OnChange: func(tags []string) {
-			var clean []string
-			for _, a := range tags {
-				if a, _ = CleanRange(a); a != "" && !slices.Contains(clean, a) {
-					clean = append(clean, a)
-				}
-			}
-			list.Set(clean)
-		}},
+		list.Input(ui.TagInput{Placeholder: locales.IpHint(cx), Label: name, TestID: testID, Style: core.Style{Width: core.Pct(100)}, RemoveLabel: func(a string) string { return locales.RemoveIp(cx, a) }}),
 		core.Show{When: func() bool { return bad() != "" }, Then: func(cx *core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { return locales.BadIp(cx, bad()) }, Role: core.RoleAlert, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorDanger}), TestID: testID + "-bad"}
 		}})}
