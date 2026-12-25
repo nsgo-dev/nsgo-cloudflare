@@ -154,6 +154,30 @@ func TestServices(t *testing.T) {
 	}
 }
 
+// TestZonePages opens every page of a zone, which shows its own header with a way back.
+func TestZonePages(t *testing.T) {
+	for _, width := range []core.Points{1000, 390} {
+		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+		if width < 720 {
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
+		}
+		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+		app.Press("id:zone-" + cftest.ZoneID)
+		for _, page := range []string{"dns", "email", "caching", "ssl", "speed", "rules", "firewall"} {
+			app.WaitFor("id:page-"+page, 5*time.Second)
+			app.ScrollIntoView("id:page-" + page)
+			app.Press("id:page-" + page)
+			app.WaitForGone("id:page-dns", 5*time.Second)
+			app.Advance(time.Second)
+			if app.Exists("id:failure") {
+				t.Errorf("%s fails to load", page)
+			}
+			app.Back()
+		}
+	}
+}
+
 // TestLook saves each service's first page in the console; only a run on a platform draws.
 func TestLook(t *testing.T) {
 	look := func(name string, width core.Points, locale string, dark bool, only ...string) {
@@ -179,10 +203,10 @@ func TestLook(t *testing.T) {
 			}
 		})
 	}
-	look("light", 1180, "en-US", false, "zones", "workers", "pages", "queues", "r2", "d1", "kv", "workersai", "aigateway", "tunnels", "turnstile")
+	look("light", 1180, "en-US", false, "zones", "workers", "durableobjects", "workflows", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "workersai", "aigateway", "access", "tunnels", "turnstile", "tokens", "audit")
 	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
 	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")
-	look("phone", 390, "en-US", false, "zones", "workers", "tunnels")
+	look("phone", 390, "en-US", false, "zones", "workers", "tunnels", "access", "tokens")
 
 	t.Run("own page", func(t *testing.T) {
 		services := append(console.Services()[:2:2], console.Service{ID: "own", Section: words("Own"), Title: words("On call"), Icon: lucide.Phone, View: func(*session.Session, session.Account) core.Node {

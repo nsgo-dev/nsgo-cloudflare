@@ -27,10 +27,11 @@ type permission struct {
 	Type string `json:"type"`
 }
 
-// permissions are what the console's services use. Cloudflare's page leaves out a key it does not know without a word, and its documentation lists none for the last five: https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/
+// permissions are what the console's services use. Cloudflare's page leaves out a key it does not know without a word, and its documentation lists none for the last five, nor for what README names as missing: https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/
 var permissions = []permission{
 	{"account_settings", "read"}, {"account_analytics", "read"}, {"workers_scripts", "edit"}, {"workers_routes", "edit"}, {"workers_kv_storage", "edit"}, {"workers_r2", "edit"}, {"d1", "edit"}, {"queues", "edit"}, {"page", "edit"},
-	{"zone", "edit"}, {"zone_settings", "edit"}, {"analytics", "read"}, {"dns", "edit"}, {"cache", "purge"}, {"ssl_and_certificates", "read"}, {"firewall_services", "edit"},
+	{"zone", "edit"}, {"zone_settings", "edit"}, {"analytics", "read"}, {"dns", "edit"}, {"cache", "purge"}, {"ssl_and_certificates", "read"}, {"firewall_services", "edit"}, {"page_rules", "edit"},
+	{"access", "edit"}, {"access_acct", "edit"}, {"access_audit_log", "read"}, {"account_api_tokens", "read"},
 	{"ai", "edit"}, {"aig", "edit"}, {"argotunnel", "edit"}, {"challenge_widgets", "edit"}, {"waf", "edit"},
 }
 

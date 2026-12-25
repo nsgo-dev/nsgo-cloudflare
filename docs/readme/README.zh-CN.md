@@ -19,17 +19,26 @@
 | --- | --- |
 | `zones` | 网站：状态、流量、缓存、SSL/TLS、网络设置 |
 | `dns` | DNS 记录，区域文件导入导出 |
+| `email` | Email Routing：规则、目标地址、兜底规则、DNS 记录 |
+| `rules` | 重定向、URL 重写、标头、缓存、配置、源站与压缩规则，托管转换，页面规则 |
 | `firewall` | WAF 自定义规则、IP 访问规则、安全事件 |
 | `workers` | 脚本、版本与回滚、机密、定时触发、域名、实时日志 |
+| `durableobjects` | 命名空间、对象、SQL 控制台、导出、指标 |
+| `workflows` | 工作流、实例的每一步、事件 |
 | `pages` | 项目、部署与构建日志、域名、变量 |
 | `r2` | 存储桶、对象浏览、公开访问、CORS 与生命周期 |
 | `d1` | 数据库、表浏览、SQL 控制台 |
 | `kv` | 命名空间、键与值 |
+| `hyperdrive` | 数据库配置：连接、TLS、缓存 |
+| `vectorize` | 索引、向量、查询、元数据索引 |
 | `queues` | 队列、消费者、消息 |
 | `workersai` | 模型目录与试用 |
 | `aigateway` | 网关及其日志 |
+| `access` | 应用、策略、用户组、服务令牌、登录日志 |
 | `tunnels` | Cloudflare Tunnel：状态、主机名、令牌 |
 | `turnstile` | 小组件及其密钥 |
+| `tokens` | 用户与账户的 API 令牌 |
+| `audit` | 谁改了账户里的什么，改之前是什么 |
 
 每个包都能单独使用，应用只会链接它导入的服务。
 
@@ -43,7 +52,7 @@ cd nsgo-cloudflare/apps/flaredeck
 go tool nsgo dev
 ```
 
-用 [API 令牌](https://dash.cloudflare.com/profile/api-tokens)，或者邮箱加 Global API Key 登录。「创建令牌」会打开 Cloudflare 的表单并预先填好权限。Workers AI、AI Gateway、Tunnel、Turnstile 和 Zone WAF 这五项在 Cloudflare 文档里没有对应的模板键，请在表单里核对，缺的手动加上。凭据只保存在系统钥匙串里，只发往 `api.cloudflare.com`。没有账号时，「用示例数据体验」会打开一个只存在于内存里的虚构账号。
+用 [API 令牌](https://dash.cloudflare.com/profile/api-tokens)，或者邮箱加 Global API Key 登录。「创建令牌」会打开 Cloudflare 的表单并预先填好权限。Workers AI、AI Gateway、Tunnel、Turnstile 和 Zone WAF 这五项在 Cloudflare 文档里没有对应的模板键，请在表单里核对，缺的手动加上。用到下面这些时请自己添加：Email Routing Rules 和 Addresses、Single Redirect、Transform Rules、Cache Rules、Config Rules、Origin Rules、Response Compression、Managed Headers、Access: Service Tokens、Hyperdrive、Vectorize。要改动 API 令牌，得用「Create additional tokens」模板创建的令牌登录。凭据只保存在系统钥匙串里，只发往 `api.cloudflare.com`。没有账号时，「用示例数据体验」会打开一个只存在于内存里的虚构账号。
 
 ## 用在自己的应用里
 

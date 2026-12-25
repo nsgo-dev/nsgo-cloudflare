@@ -5,7 +5,8 @@ apps/flaredeck      sign-in, keychain, menu, theme
       │
    console          sidebar + account + the selected service
       │
-zones dns firewall workers pages r2 d1 kv queues workersai aigateway tunnels turnstile
+zones dns email rules firewall   workers durableobjects workflows pages queues
+r2 d1 kv hyperdrive vectorize   workersai aigateway   access tunnels turnstile   tokens audit
   │   view.go  ── internal/kit   pages, tables, dialogs, loading and failure
   │   api.go
   └── session       credentials, requests, errors        cftest  the API in memory

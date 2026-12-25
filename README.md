@@ -19,17 +19,26 @@
 | --- | --- |
 | `zones` | Websites: status, traffic, cache, SSL/TLS, network settings |
 | `dns` | DNS records, zone file import and export |
+| `email` | Email Routing: rules, destination addresses, the catch-all, DNS records |
+| `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules, managed transforms, page rules |
 | `firewall` | WAF custom rules, IP access rules, security events |
 | `workers` | Scripts, versions and rollback, secrets, cron triggers, domains, live logs |
+| `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
+| `workflows` | Workflows, their instances step by step, events |
 | `pages` | Projects, deployments and their logs, domains, variables |
 | `r2` | Buckets, an object browser, public access, CORS and lifecycle |
 | `d1` | Databases, a table browser, an SQL console |
 | `kv` | Namespaces, keys and values |
+| `hyperdrive` | Database configurations: connection, TLS, caching |
+| `vectorize` | Indexes, vectors, queries, metadata indexes |
 | `queues` | Queues, consumers, messages |
 | `workersai` | The model catalogue and a playground |
 | `aigateway` | Gateways and their logs |
+| `access` | Applications, policies, groups, service tokens, the login log |
 | `tunnels` | Cloudflare Tunnel: status, hostnames, tokens |
 | `turnstile` | Widgets and their secrets |
+| `tokens` | API tokens of the user and the account |
+| `audit` | Who changed what in the account, and what it was before |
 
 Each works alone: an app links only the services it imports.
 
@@ -43,7 +52,7 @@ cd nsgo-cloudflare/apps/flaredeck
 go tool nsgo dev
 ```
 
-Sign in with an [API token](https://dash.cloudflare.com/profile/api-tokens), or an email and global API key. "Create a token" opens Cloudflare's form with the permissions filled in. Cloudflare documents no template key for Workers AI, AI Gateway, Tunnel, Turnstile and Zone WAF, so check those five in the form and add what is missing. The credentials stay in the system's keychain and go to `api.cloudflare.com` alone. Without an account, "Look around with sample data" opens a made-up one that lives in memory.
+Sign in with an [API token](https://dash.cloudflare.com/profile/api-tokens), or an email and global API key. "Create a token" opens Cloudflare's form with the permissions filled in. Cloudflare documents no template key for Workers AI, AI Gateway, Tunnel, Turnstile and Zone WAF, so check those five in the form and add what is missing. Add these yourself if you use them: Email Routing Rules and Addresses, Single Redirect, Transform Rules, Cache Rules, Config Rules, Origin Rules, Response Compression, Managed Headers, Access: Service Tokens, Hyperdrive and Vectorize. Changing API tokens takes a token made from the "Create additional tokens" template. The credentials stay in the system's keychain and go to `api.cloudflare.com` alone. Without an account, "Look around with sample data" opens a made-up one that lives in memory.
 
 ## In your own app
 

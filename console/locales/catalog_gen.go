@@ -86,6 +86,16 @@ const (
 	textTunnels
 	textTurnstile
 	textFirewall
+	textDurableObjects
+	textWorkflows
+	textHyperdrive
+	textVectorize
+	textAccess
+	textTokens
+	textAudit
+	textManage
+	textEmail
+	textRules
 	textLeaveTitle
 	textLeaveText
 	textLeave
@@ -114,23 +124,33 @@ var keyOfText = [numTexts]string{
 	"tunnels",
 	"turnstile",
 	"firewall",
+	"durableObjects",
+	"workflows",
+	"hyperdrive",
+	"vectorize",
+	"access",
+	"tokens",
+	"audit",
+	"manage",
+	"email",
+	"rules",
 	"leaveTitle",
 	"leaveText",
 	"leave",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayTunnelsTurnstileFirewallLeave this service?Files on their way stop, and what is not saved is lost.Leave",
+var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayTunnelsTurnstileFirewallDurable ObjectsWorkflowsHyperdriveVectorizeAccessAPI tokensAudit logManage accountEmail RoutingRulesLeave this service?Files on their way stop, and what is not saved is lost.Leave",
 	[]uint16{
 		7, 34, 7, 7, 7, 2, 20, 8, 7, 5, 6, 17, 12, 10, 10, 10,
-		7, 9, 8, 19, 55, 5,
+		7, 9, 8, 15, 9, 10, 9, 6, 10, 9, 14, 13, 5, 19, 55, 5,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站WorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI Gateway隧道Turnstile防火墙离开当前服务？正在传输的文件会停止，没有保存的内容会丢失。离开",
+var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站WorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI Gateway隧道Turnstile防火墙Durable ObjectsWorkflowsHyperdriveVectorizeAccessAPI 令牌审计日志管理账户电子邮件路由规则离开当前服务？正在传输的文件会停止，没有保存的内容会丢失。离开",
 	[]uint16{
 		6, 36, 6, 6, 6, 2, 15, 6, 7, 5, 6, 15, 12, 10, 10, 10,
-		6, 9, 9, 21, 66, 6,
+		6, 9, 9, 15, 9, 10, 9, 6, 10, 12, 12, 18, 6, 21, 66, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -364,6 +384,76 @@ func Firewall(cx *core.Scope) string { return textFor(cx, textFirewall) }
 
 // Firewall is the package's Firewall in the language of msgs.
 func (msgs Messages) Firewall() string { return msgs.text(textFirewall) }
+
+// DurableObjects says "Durable Objects"
+// in the language the app shows under cx.
+func DurableObjects(cx *core.Scope) string { return textFor(cx, textDurableObjects) }
+
+// DurableObjects is the package's DurableObjects in the language of msgs.
+func (msgs Messages) DurableObjects() string { return msgs.text(textDurableObjects) }
+
+// Workflows says "Workflows"
+// in the language the app shows under cx.
+func Workflows(cx *core.Scope) string { return textFor(cx, textWorkflows) }
+
+// Workflows is the package's Workflows in the language of msgs.
+func (msgs Messages) Workflows() string { return msgs.text(textWorkflows) }
+
+// Hyperdrive says "Hyperdrive"
+// in the language the app shows under cx.
+func Hyperdrive(cx *core.Scope) string { return textFor(cx, textHyperdrive) }
+
+// Hyperdrive is the package's Hyperdrive in the language of msgs.
+func (msgs Messages) Hyperdrive() string { return msgs.text(textHyperdrive) }
+
+// Vectorize says "Vectorize"
+// in the language the app shows under cx.
+func Vectorize(cx *core.Scope) string { return textFor(cx, textVectorize) }
+
+// Vectorize is the package's Vectorize in the language of msgs.
+func (msgs Messages) Vectorize() string { return msgs.text(textVectorize) }
+
+// Access says "Access"
+// in the language the app shows under cx.
+func Access(cx *core.Scope) string { return textFor(cx, textAccess) }
+
+// Access is the package's Access in the language of msgs.
+func (msgs Messages) Access() string { return msgs.text(textAccess) }
+
+// Tokens says "API tokens"
+// in the language the app shows under cx.
+func Tokens(cx *core.Scope) string { return textFor(cx, textTokens) }
+
+// Tokens is the package's Tokens in the language of msgs.
+func (msgs Messages) Tokens() string { return msgs.text(textTokens) }
+
+// Audit says "Audit log"
+// in the language the app shows under cx.
+func Audit(cx *core.Scope) string { return textFor(cx, textAudit) }
+
+// Audit is the package's Audit in the language of msgs.
+func (msgs Messages) Audit() string { return msgs.text(textAudit) }
+
+// Manage says "Manage account"
+// in the language the app shows under cx.
+func Manage(cx *core.Scope) string { return textFor(cx, textManage) }
+
+// Manage is the package's Manage in the language of msgs.
+func (msgs Messages) Manage() string { return msgs.text(textManage) }
+
+// Email says "Email Routing"
+// in the language the app shows under cx.
+func Email(cx *core.Scope) string { return textFor(cx, textEmail) }
+
+// Email is the package's Email in the language of msgs.
+func (msgs Messages) Email() string { return msgs.text(textEmail) }
+
+// Rules says "Rules"
+// in the language the app shows under cx.
+func Rules(cx *core.Scope) string { return textFor(cx, textRules) }
+
+// Rules is the package's Rules in the language of msgs.
+func (msgs Messages) Rules() string { return msgs.text(textRules) }
 
 // LeaveTitle says "Leave this service?"
 // in the language the app shows under cx.
