@@ -318,7 +318,9 @@ func (f *rulePage) cachePart() part {
 	eligible, edge, browser := core.NewSignal(f.cx, was.Eligibility), newTTLField(f.cx, was.Edge), newTTLField(f.cx, was.Browser)
 	// Times for single status codes stand in the edge's settings, which go when those are not set at all.
 	codes := slices.ContainsFunc(f.old.Settings(), func(s Setting) bool { return strings.HasPrefix(s.Name, "edge_ttl.") })
+	drops := func() bool { return eligible.Get() == Bypass && was.Eligibility != Bypass }
 	return part{
+		drops: drops,
 		view: func(cx *core.Scope) core.Node {
 			choices := []ui.Option[Eligibility]{{Value: Eligible, Label: locales.EligibleLong(cx)}, {Value: Bypass, Label: locales.BypassCache(cx)}}
 			if was.Eligibility == "" {
@@ -338,8 +340,7 @@ func (f *rulePage) cachePart() part {
 		},
 		apply: func(r *Rule) {
 			r.Cache = Cache{Eligibility: eligible.Get(), Edge: edge.get(), Browser: browser.get()}
-			// Nothing stays at the edge of what bypasses the cache; a rule that says both already keeps saying it.
-			if r.Cache.Eligibility == Bypass && was.Eligibility != Bypass {
+			if drops() {
 				r.Cache.Edge = TTL{}
 			}
 		},

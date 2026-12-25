@@ -36,6 +36,8 @@ type part struct {
 	view  func(cx *core.Scope) core.Node
 	apply func(r *Rule)
 	valid func() bool
+	// drops says that saving loses the settings the form does not show. A nil one never does.
+	drops func() bool
 }
 
 // rulePage is the form of a rule.
@@ -232,7 +234,9 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 		for i, s := range kept {
 			lines[i] = s.Name + ": " + s.Value
 		}
-		fields = append(fields, kit.Field{Label: locales.Kept(cx), Control: code(strings.Join(lines, "\n"), "form-kept")})
+		fields = append(fields, core.Show{When: func() bool { return f.part.drops == nil || !f.part.drops() }, Then: func(cx *core.Scope) core.Node {
+			return kit.Field{Label: locales.Kept(cx), Control: code(strings.Join(lines, "\n"), "form-kept")}
+		}})
 	}
 	fields = append(fields, toggle(locales.Enabled(cx), f.enabled, "form-enabled"))
 	// What went wrong stands over the fields rather than among them, where a long form would have scrolled it away.

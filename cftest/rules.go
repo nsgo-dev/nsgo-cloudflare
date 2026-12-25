@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -131,6 +132,10 @@ func rulesData(s *Server) {
 			if len(p.Algorithms) == 0 {
 				return refuse("algorithms must contain at least one item")
 			}
+		}
+		if params["cache"] == false && slices.ContainsFunc(slices.Collect(maps.Keys(params)), func(name string) bool { return name != "cache" && name != "browser_ttl" }) {
+			no := Refuse(http.StatusBadRequest, 20183, "bypass cache can only be set with BrowserTTL for the set_cache_settings action")
+			return &no
 		}
 		if len(params) == 0 {
 			return refuse("the action '%v' needs parameters", r["action"])
@@ -320,7 +325,7 @@ func rulesData(s *Server) {
 		zone, id := r.PathValue("zone"), r.PathValue("rule")
 		i := slices.IndexFunc(pages[zone], func(p m) bool { return p["id"] == id })
 		if i < 0 {
-			return Refuse(http.StatusNotFound, 1002, "Invalid Page Rule identifier")
+			return Refuse(http.StatusBadRequest, 1002, "Invalid Page Rule identifier")
 		}
 		pages[zone] = slices.Delete(pages[zone], i, i+1)
 		return Result(m{"id": id})

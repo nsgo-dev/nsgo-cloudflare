@@ -122,7 +122,7 @@ type TTL struct {
 	Time time.Duration
 }
 
-// Cache is what a cache rule sets. Emptying Edge drops the times for single status codes with it, which it does not show.
+// Cache is what a cache rule sets. Emptying Edge drops the times for single status codes with it, which it does not show. A rule made to Bypass keeps nothing but Browser, as Cloudflare takes nothing else with it.
 type Cache struct {
 	Eligibility   Eligibility
 	Edge, Browser TTL
@@ -469,6 +469,11 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 	}
 	if e := r.Cache.Eligibility; e != before.Cache.Eligibility {
 		delete(params, "cache")
+		if e == Bypass {
+			// Cloudflare refuses every other setting beside it, but for the browser's time.
+			maps.DeleteFunc(params, func(name string, _ json.RawMessage) bool { return name != "browser_ttl" })
+			r.Cache.Edge = before.Cache.Edge
+		}
 		if e != "" {
 			params["cache"] = encode(e == Eligible)
 		}
@@ -784,5 +789,9 @@ func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, erro
 // DeletePageRule removes the page rule id. One that is gone already is no failure.
 func (c *Client) DeletePageRule(ctx context.Context, zoneID, id string) error {
 	_, err := c.pageRules.Delete(ctx, id, page_rules.PageRuleDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	// A page rule that is not there is no 404 but this.
+	if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == 1002 }) {
+		return nil
+	}
 	return session.Gone(err)
 }

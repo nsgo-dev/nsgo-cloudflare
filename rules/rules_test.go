@@ -403,6 +403,25 @@ func TestAddCache(t *testing.T) {
 	}
 }
 
+// TestBypass turns a rule with settings of every kind into one that bypasses the cache, which Cloudflare takes with the browser's time alone.
+func TestBypass(t *testing.T) {
+	s := cftest.Demo()
+	app := open(t, s, cftest.ZoneID, string(rules.CacheRules))
+	app.WaitFor("text:Assets for a month", wait)
+	app.Press("text:Assets for a month")
+	app.WaitFor("id:form-kept", wait)
+	choose(app, "form-eligible", "Bypass cache")
+	app.WaitForGone("id:form-kept", wait)
+	choose(app, "form-eligible", "Eligible for cache")
+	app.WaitFor("id:form-kept", wait)
+	choose(app, "form-eligible", "Bypass cache")
+	saved(app)
+	got := list(t, s, cftest.ZoneID, rules.CacheRules).Rules[0]
+	if want := (rules.Cache{Eligibility: rules.Bypass, Browser: rules.TTL{Mode: rules.OverrideOrigin, Time: 24 * time.Hour}}); got.Cache != want || len(got.Settings()) > 0 {
+		t.Fatalf("the rule is %+v with %v", got.Cache, got.Settings())
+	}
+}
+
 func TestAddOrigin(t *testing.T) {
 	s := cftest.Demo()
 	app := add(t, s, rules.Origins)
