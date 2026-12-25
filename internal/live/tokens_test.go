@@ -1,0 +1,49 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/audit"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+	"github.com/nsgo-dev/nsgo-cloudflare/tokens"
+)
+
+func init() { reads["tokens"], reads["audit"] = readTokens, readAudit }
+
+func readTokens(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := tokens.NewClient(s)
+	report[string](t, "own token", nil)(c.Own(ctx, account))
+	for name, owner := range map[string]tokens.Owner{"user": tokens.User, "account": {AccountID: account}} {
+		for _, k := range first(report(t, name+" tokens", many[tokens.Token])(c.List(ctx, owner))) {
+			report[tokens.Token](t, name+" token", nil)(c.Get(ctx, owner, k.ID))
+		}
+		report(t, name+" permissions", many[tokens.Group])(c.Groups(ctx, owner))
+	}
+	report(t, "places", many[tokens.Place])(c.Zones(ctx, account))
+}
+
+func readAudit(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := audit.NewClient(s)
+	now := time.Now()
+	f := audit.Filter{Since: now.AddDate(0, 0, -30), Before: now}
+	page := report(t, "entries", func(p audit.Page) int { return len(p.Entries) })(c.List(ctx, account, f, audit.Cursor{}))
+	if page.Legacy {
+		t.Log("the older audit log answers")
+	}
+	for _, e := range first(page.Entries) {
+		before, err := c.Before(ctx, account, e)
+		if errors.Is(err, audit.ErrNoBefore) {
+			continue
+		}
+		report[audit.Entry](t, "entry before", nil)(before, err)
+	}
+	if page.More {
+		more := report(t, "more entries", func(p audit.Page) int { return len(p.Entries) })(c.List(ctx, account, f, page.Next))
+		if len(more.Entries) > 0 && more.Entries[0].ID == page.Entries[0].ID {
+			t.Error("the second page of entries is the first again")
+		}
+	}
+}
