@@ -434,6 +434,35 @@ func TestLimits(t *testing.T) {
 	}
 }
 
+// TestTabsLoadOnce shows one tab after another, none of which loads the ones shown before again.
+func TestTabsLoadOnce(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s)
+	asked := func(path string) int {
+		n := 0
+		for _, r := range s.Requests() {
+			if strings.HasPrefix(r, "GET ") && strings.Contains(r, path) {
+				n++
+			}
+		}
+		return n
+	}
+	app.Press("text:Rate limits")
+	app.WaitFor("text:300 requests in 1 minute", 5*time.Second)
+	app.Press("text:IP access")
+	app.WaitFor("text:203.0.113.0/24", 5*time.Second)
+	// The list has more than one page to ask for.
+	pages := asked("firewall/access_rules/rules")
+	app.Press("text:Events")
+	app.WaitFor("id:count-challenge", 5*time.Second)
+	if n := asked("rulesets/phases/http_ratelimit/entrypoint"); n != 1 {
+		t.Errorf("the rate limits were asked for %d times", n)
+	}
+	if n := asked("firewall/access_rules/rules"); n != pages {
+		t.Errorf("the access rules were asked for %d times, not %d", n, pages)
+	}
+}
+
 // TestScoreLimit shows a limit on the score a response's header gives, which has no number of requests.
 func TestScoreLimit(t *testing.T) {
 	s := cftest.Demo()

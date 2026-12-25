@@ -111,7 +111,7 @@ func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {
 	shown := func() []Bucket {
 		q := query.Get()
 		return slices.DeleteFunc(slices.Clone(get()), func(b Bucket) bool {
-			return !kit.Matches(q, b.Name, locationName(cx, b.Location), jurisdictionName(cx, b.Jurisdiction), className(cx, b.StorageClass))
+			return !kit.Matches(q, b.Name, jurisdictionName(cx, b.Jurisdiction))
 		})
 	}
 	return core.VStack(ui.FillRest,
@@ -122,19 +122,10 @@ func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {
 			Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoBucketMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Bucket]{
 				{Title: locales.Name(cx), Flex: 3, Text: func(b Bucket) string { return b.Name }},
-				{Title: locales.Location(cx), Flex: 2, Text: func(b Bucket) string { return placeName(cx, b) }},
-				{Title: locales.StorageClass(cx), Width: 130, Wide: true, Text: func(b Bucket) string { return className(cx, b.StorageClass) }},
+				{Title: locales.Jurisdiction(cx), Flex: 2, Text: func(b Bucket) string { return jurisdictionName(cx, b.Jurisdiction) }},
 				{Title: locales.Created(cx), Width: 110, Trailing: true, Text: func(b Bucket) string { return kit.Ago(cx, b.Created) }},
 			}},
 	)
-}
-
-// placeName is where a bucket is: its jurisdiction, which is a promise, or else its location, which is a hint.
-func placeName(cx *core.Scope, b Bucket) string {
-	if b.Jurisdiction != "" {
-		return locales.OnlyIn(cx, jurisdictionName(cx, b.Jurisdiction))
-	}
-	return locationName(cx, b.Location)
 }
 
 func locationName(cx *core.Scope, code string) string {

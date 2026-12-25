@@ -122,6 +122,13 @@ func TestGraphQL(t *testing.T) {
 	if err := s.GraphQL(t.Context(), "{x}", nil, &out); err == nil || err.Error() != "unknown field" {
 		t.Fatal(err)
 	}
+	// Cloudflare answers both with 200 and "authz": the token's lack of a permission, and the plan's of the data.
+	for path, want := range map[string]session.Kind{`null`: session.KindForbidden, `["viewer","zones",0,"firewallEventsAdaptiveGroups"]`: session.KindOther} {
+		s, _ = answering(session.Credentials{Token: "t"}, 200, `{"data":null,"errors":[{"message":"no","path":`+path+`,"extensions":{"code":"authz"}}]}`)
+		if err := s.GraphQL(t.Context(), "{x}", nil, &out); session.KindOf(err) != want || session.Message(err) != "no" {
+			t.Errorf("path %s: kind %d, %v", path, session.KindOf(err), err)
+		}
+	}
 }
 
 // A token for zones alone lists no account.

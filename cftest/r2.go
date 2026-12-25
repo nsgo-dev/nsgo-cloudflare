@@ -175,7 +175,8 @@ func r2Data(s *Server) {
 		list := []map[string]any{}
 		for _, b := range buckets {
 			if b.jurisdiction == in(r) {
-				list = append(list, b.json())
+				// A list has only these two.
+				list = append(list, map[string]any{"name": b.name, "creation_date": b.created})
 			}
 		}
 		return Result(map[string]any{"buckets": list})
@@ -190,6 +191,7 @@ func r2Data(s *Server) {
 		buckets = append(buckets, b)
 		return Result(b.json())
 	})
+	handle("GET", "", func(_ *Request, b *r2Bucket) Response { return Result(b.json()) })
 	handle("PATCH", "", func(r *Request, b *r2Bucket) Response {
 		b.class = cmp.Or(r.Header.Get("cf-r2-storage-class"), b.class)
 		return Result(b.json())

@@ -42,9 +42,9 @@ type Ref struct {
 // Bucket is a bucket and how it was made.
 type Bucket struct {
 	Ref
-	// Location is one of Locations, empty when Cloudflare does not say.
+	// Location is one of Locations. Cloudflare leaves it out of a list, so it is empty in what Buckets returns.
 	Location string
-	// StorageClass is what new objects get unless their upload says otherwise.
+	// StorageClass is what new objects get unless their upload says otherwise. It is empty in what Buckets returns, as Location is.
 	StorageClass string
 	Created      time.Time
 }
@@ -152,10 +152,10 @@ func (b bucketJSON) bucket(jurisdiction string) Bucket {
 	if b.Jurisdiction != "" && b.Jurisdiction != "default" {
 		jurisdiction = b.Jurisdiction
 	}
-	return Bucket{Ref: Ref{Name: b.Name, Jurisdiction: jurisdiction}, Location: strings.ToLower(b.Location), StorageClass: cmp.Or(b.StorageClass, Standard), Created: b.Created}
+	return Bucket{Ref: Ref{Name: b.Name, Jurisdiction: jurisdiction}, Location: strings.ToLower(b.Location), StorageClass: b.StorageClass, Created: b.Created}
 }
 
-// Buckets returns the account's buckets of every jurisdiction, by name. A jurisdiction Cloudflare refuses the account, as FedRAMP's for most, counts as having none.
+// Buckets returns the account's buckets of every jurisdiction, by name, without their location and storage class, which Bucket has. A jurisdiction Cloudflare refuses the account, as FedRAMP's for most, counts as having none.
 func (c *Client) Buckets(ctx context.Context, accountID string) ([]Bucket, error) {
 	// The API lists one jurisdiction at a time.
 	all := append([]string{""}, Jurisdictions...)
@@ -178,6 +178,17 @@ func (c *Client) Buckets(ctx context.Context, accountID string) ([]Bucket, error
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Jurisdiction, b.Jurisdiction))
 	})
 	return list, nil
+}
+
+// Bucket returns a bucket with everything Cloudflare says about it.
+func (c *Client) Bucket(ctx context.Context, accountID string, bucket Ref) (Bucket, error) {
+	var got struct {
+		Result bucketJSON `json:"result"`
+	}
+	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
+		return Bucket{}, err
+	}
+	return got.Result.bucket(bucket.Jurisdiction), nil
 }
 
 // refused reports whether Cloudflare turned the request itself down, rather than failing or being out of reach.
