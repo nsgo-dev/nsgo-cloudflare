@@ -144,7 +144,7 @@ func (o *overview) pause(on bool) {
 		return err
 	}
 	done := func() {
-		o.zone.Mutate(changed)
+		kit.Settle(o.cx, o.zone, changed)
 		o.changed()
 	}
 	if !on {

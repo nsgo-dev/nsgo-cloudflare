@@ -278,7 +278,7 @@ func (d *detail) now() Widget {
 func (d *detail) screen(cx *core.Scope) base.NavPage {
 	edit := ui.Button{Text: locales.EditShort(cx), Variant: ui.ButtonSecondary, TestID: "edit", OnPress: func() {
 		d.edit(core.Untracked(cx, d.now), func(w Widget) {
-			d.widget.Mutate(w)
+			kit.Settle(d.cx, d.widget, w)
 			kit.Notify(d.cx, locales.Saved(d.cx))
 		})
 	}}
@@ -389,7 +389,7 @@ func (d *detail) rotateForm(cx *core.Scope) core.Node {
 			}
 		},
 		Done: func() {
-			d.widget.Mutate(changed)
+			kit.Settle(d.cx, d.widget, changed)
 			d.reveal.Set(true)
 			kit.Notify(d.cx, locales.Rotated(d.cx))
 		}}

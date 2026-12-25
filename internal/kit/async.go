@@ -57,6 +57,15 @@ func (a Async[T]) Render(cx *core.Scope) core.Node {
 	})
 }
 
+// Settle shows v, which a change answered with, in r. What r loads meanwhile may have been answered before the change and would take it back, so it is asked for anew.
+func Settle[T any](cx *core.Scope, r *core.Resource[T], v T) {
+	loading := core.Untracked(cx, r.Loading)
+	r.Mutate(v)
+	if loading {
+		r.Refetch()
+	}
+}
+
 // Failure says why a load failed, with a button to try again.
 func Failure(cx *core.Scope, err func() error, retry func()) core.Node {
 	return core.View{TestID: "failure", Role: core.RoleAlert, Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12},

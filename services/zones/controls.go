@@ -150,12 +150,7 @@ func (s *settings) answered(id string, saved Setting, failed error, last bool) {
 		all, _ := s.resource.Get()
 		all = maps.Clone(all)
 		all[id] = saved
-		reload := s.resource.Loading()
-		s.resource.Mutate(all)
-		if reload {
-			// The load on its way may have read the value from before the change.
-			s.resource.Refetch()
-		}
+		kit.Settle(s.cx, s.resource, all)
 	}
 	s.mu.Lock()
 	_, going := s.wanted[id]

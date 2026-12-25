@@ -69,8 +69,8 @@ func (p *deploymentPage) follow() {
 		log, err = p.client.Log(ctx, p.AccountID, p.name, p.id)
 		return err
 	}, func() {
-		p.deployment.Mutate(d)
-		p.log.Mutate(log)
+		kit.Settle(p.cx, p.deployment, d)
+		kit.Settle(p.cx, p.log, log)
 		if d.State.Finished() {
 			p.changed()
 		}

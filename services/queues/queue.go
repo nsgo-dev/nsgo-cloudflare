@@ -66,7 +66,7 @@ func (p *page) queue(cx *core.Scope, id, name string) base.NavPage {
 // changed shows what a request made of the queue.
 func (q *queuePage) changed(now Queue) {
 	q.name.Set(now.Name)
-	q.queue.Mutate(now)
+	kit.Settle(q.cx, q.queue, now)
 	q.queues.Refetch()
 }
 

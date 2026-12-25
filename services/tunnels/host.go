@@ -187,7 +187,7 @@ func (f *hostForm) Render(cx *core.Scope) core.Node {
 			form.Title = locales.CatchAll(cx)
 			form.Fields = []core.Node{f.service(cx)}
 			form.Done = func() {
-				d.config.Mutate(f.saved)
+				kit.Settle(d.cx, d.config, f.saved)
 				kit.Notify(d.cx, locales.CatchAllSaved(d.cx))
 			}
 			return form
@@ -206,7 +206,7 @@ func (f *hostForm) Render(cx *core.Scope) core.Node {
 			f.service(cx), f.settings(cx, old), f.dns(cx),
 		}
 		form.Done = func() {
-			d.config.Mutate(f.saved)
+			kit.Settle(d.cx, d.config, f.saved)
 			kit.Notify(d.cx, locales.Saved(d.cx))
 		}
 		return form

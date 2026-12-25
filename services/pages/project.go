@@ -45,6 +45,9 @@ type projectPage struct {
 	more     *kit.Task
 	poll     *kit.Task
 	variable variableForm
+
+	// changes counts what the user changed, so that a poll from before a change is told.
+	changes int
 }
 
 // history is as much of the deployments as was loaded.
@@ -146,6 +149,7 @@ func (p *projectPage) refresh() {
 
 // changed loads again what a new, deleted or live deployment changes.
 func (p *projectPage) changed() {
+	p.changes++
 	p.project.Refetch()
 	p.history.Refetch()
 	p.projects.Refetch()
@@ -160,14 +164,15 @@ func (p *projectPage) started(d Deployment) {
 
 // follow loads the newest deployments again, over the ones a longer list has already.
 func (p *projectPage) follow() {
-	env := p.filter.GetUntracked()
+	env, changes := p.filter.GetUntracked(), p.changes
 	var got DeploymentPage
 	p.poll.RunQuiet(func(ctx context.Context) (err error) {
 		got, err = p.client.Deployments(ctx, p.AccountID, p.name, env, 1)
 		return err
 	}, func() {
 		h, ok := now(p.cx, p.history)
-		if !ok || h.env != env || p.filter.GetUntracked() != env {
+		// An answer from before a change would take it back.
+		if !ok || h.env != env || p.filter.GetUntracked() != env || p.changes != changes {
 			return
 		}
 		live := !slices.ContainsFunc(got.Deployments, func(d Deployment) bool { return !d.State.Finished() })

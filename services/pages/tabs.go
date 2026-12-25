@@ -156,7 +156,7 @@ func (p *projectPage) domainInfo(cx *core.Scope, name string, project func() Pro
 								list[i] = changed
 							}
 						}
-						p.domains.Mutate(list)
+						kit.Settle(p.cx, p.domains, list)
 					})
 				}}
 			}},

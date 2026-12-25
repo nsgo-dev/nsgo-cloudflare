@@ -149,7 +149,7 @@ func (s *scriptPage) devRows(cx *core.Scope, get func() WorkersDev) core.Node {
 		s.task.Run(func(ctx context.Context) (err error) {
 			now, err = s.client.SetWorkersDev(ctx, s.AccountID, s.name, enabled, previews)
 			return err
-		}, func() { s.dev.Mutate(now) })
+		}, func() { kit.Settle(s.cx, s.dev, now) })
 	}
 	host := func() string { return get().Host(s.name) }
 	return core.Group{
