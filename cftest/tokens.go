@@ -100,7 +100,7 @@ func tokensData(s *Server) {
 	// check refuses what Cloudflare would, and gives the policies the names and IDs its answers have.
 	check := func(owner string, t map[string]any) *Response {
 		no := func(message string) *Response { r := Refuse(http.StatusBadRequest, 1001, message); return &r }
-		if name, _ := t["name"].(string); name == "" || len(name) > 120 {
+		if name, _ := t["name"].(string); name == "" || len([]rune(name)) > 120 {
 			return no("Invalid token name")
 		}
 		policies, _ := t["policies"].([]any)
@@ -112,6 +112,9 @@ func tokensData(s *Server) {
 			p, _ := one.(map[string]any)
 			resources, _ := p["resources"].(map[string]any)
 			given, _ := p["permission_groups"].([]any)
+			if effect := p["effect"]; effect != "allow" && effect != "deny" {
+				return no("A policy either allows or denies")
+			}
 			if len(resources) == 0 || len(given) == 0 {
 				return no("A policy needs resources and permission groups")
 			}

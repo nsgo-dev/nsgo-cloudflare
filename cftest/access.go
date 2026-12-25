@@ -356,6 +356,10 @@ func accessData(s *Server) {
 				r := invalid("include must have at least one rule")
 				return &r
 			}
+			if kind == "policies" && !slices.Contains([]any{"allow", "deny", "non_identity", "bypass"}, in["decision"]) {
+				r := invalid("decision must be one of allow, deny, non_identity, bypass")
+				return &r
+			}
 			return nil
 		}
 		s.Handle("GET "+base+kind, func(r *Request) Response { return Page(r, shown(mine(r, *list), one)) })
@@ -436,6 +440,9 @@ func accessData(s *Server) {
 		}
 		duration, _ := in["duration"].(string)
 		duration = cmp.Or(duration, "8760h")
+		if _, err := time.ParseDuration(duration); err != nil && duration != "forever" {
+			return invalid("duration is not one")
+		}
 		t := add(&tokens, object{"name": name, "client_id": secret()[:32] + ".access", "client_secret_version": 1, "duration": duration, "enabled": true, "expires_at": until(duration), "created_at": time.Now().UTC(), "updated_at": time.Now().UTC()})
 		return with(http.StatusCreated, Result(secretly(t)))
 	})
@@ -505,9 +512,15 @@ func accessData(s *Server) {
 			r.URL.RawQuery = q.Encode()
 		}
 		before, err := time.Parse(time.RFC3339Nano, q.Get("until"))
+		person := func(email string) bool {
+			if q.Get("emailOp") == "eq" {
+				return email == q.Get("email")
+			}
+			return strings.Contains(email, q.Get("email"))
+		}
 		list := []object{}
 		for _, l := range mine(r, log) {
-			if err == nil && l["created_at"].(time.Time).After(before) || !strings.Contains(l["user_email"].(string), q.Get("email")) {
+			if err == nil && l["created_at"].(time.Time).After(before) || !person(l["user_email"].(string)) {
 				continue
 			}
 			list = append(list, l)
