@@ -103,7 +103,7 @@ func TestRunPath(t *testing.T) {
 	if want := "POST /accounts/" + cftest.AccountID + "/ai/run/" + llama; !slices.Contains(s.Requests(), want) {
 		t.Fatalf("sent %v, want %s", s.Requests(), want)
 	}
-	if _, err := client(s).Run(t.Context(), "@cf/no/such", nil); err == nil || !strings.Contains(session.Message(err), "No such model") {
+	if _, err := client(s).Run(t.Context(), "@cf/no/such", nil); err == nil || !strings.Contains(session.Message(err), "No route for that URI") {
 		t.Fatalf("an unknown model gives %v", err)
 	}
 }

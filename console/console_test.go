@@ -232,6 +232,7 @@ func TestHeld(t *testing.T) {
 	app.Press("id:service-two")
 	app.WaitFor("text:Two of Acme Labs", 5*time.Second)
 	app.Press("id:service-one")
+	app.WaitFor("text:Editing for Acme Labs", 5*time.Second)
 	app.Post(func() { unsaved.Set(true) })
 	app.Press("id:service-two")
 	app.WaitFor("id:confirm", 5*time.Second)

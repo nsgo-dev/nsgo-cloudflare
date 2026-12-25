@@ -2,6 +2,7 @@ package cftest
 
 import (
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -44,6 +45,11 @@ func dnsData(s *Server) {
 		for _, old := range zones[r.PathValue("zone")] {
 			if old["type"] == m["type"] && old["name"] == m["name"] && old["content"] == m["content"] {
 				return Refuse(http.StatusBadRequest, 81058, "An identical record already exists.")
+			}
+		}
+		if content, _ := m["content"].(string); m["type"] == "A" {
+			if ip, err := netip.ParseAddr(content); err != nil || !ip.Is4() {
+				return Refuse(http.StatusBadRequest, 9005, "Content for A record must be a valid IPv4 address.")
 			}
 		}
 		m["proxiable"] = m["type"] == "A" || m["type"] == "AAAA" || m["type"] == "CNAME"
