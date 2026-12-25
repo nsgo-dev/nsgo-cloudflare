@@ -2,6 +2,7 @@ package workers_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -50,6 +51,26 @@ func TestScripts(t *testing.T) {
 	}
 	if _, err := c.Settings(ctx, account, "auth"); session.KindOf(err) != session.KindNotFound {
 		t.Fatalf("a deleted Worker's settings: %v", err)
+	}
+}
+
+// TestPlacement reads the hints a Worker is placed by, which the API gives beside the mode, without it, or in a list.
+func TestPlacement(t *testing.T) {
+	s := cftest.Demo()
+	c := workers.NewClient(s.Session())
+	for placement, want := range map[string]string{
+		`{}`:                         "",
+		`{"mode":"smart"}`:           "smart",
+		`{"region":"aws:us-east-1"}`: "aws:us-east-1",
+		`{"mode":"targeted","hostname":"api.example.com"}`:           "api.example.com",
+		`{"mode":"targeted","target":[{"host":"203.0.113.7:5432"}]}`: "203.0.113.7:5432",
+	} {
+		s.Handle("GET /accounts/{account}/workers/scripts/{script}/settings", func(*cftest.Request) cftest.Response {
+			return cftest.Result(map[string]any{"bindings": []any{}, "compatibility_date": "2026-11-02", "placement": json.RawMessage(placement)})
+		})
+		if got, err := c.Settings(t.Context(), account, "acme-api"); err != nil || got.Placement != want {
+			t.Errorf("Placement of %s = %q, %v; want %q", placement, got.Placement, err, want)
+		}
 	}
 }
 
