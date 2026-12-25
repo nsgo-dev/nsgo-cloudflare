@@ -297,6 +297,10 @@ func vectorizeData(s *Server) {
 		if in.PropertyName == "" || !ok {
 			return refuse(1001, "vectorize.invalid_request_body")
 		}
+		// What a filter can name, by the documentation's page on filtering.
+		if strings.HasPrefix(in.PropertyName, "$") || strings.ContainsAny(in.PropertyName, `"|`) || len(in.PropertyName) > 512 {
+			return refuse(4001, "vectorize.metadata_index.invalid_property - Property name %q", in.PropertyName)
+		}
 		if len(x.metadata) >= 10 {
 			return refuse(4003, "vectorize.metadata_index.limit_exceeded - max metadata indexes per index is 10")
 		}

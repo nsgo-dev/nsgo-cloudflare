@@ -165,12 +165,18 @@ func (s *settings) answered(id string, saved Setting, failed error, last bool) {
 
 // toggle is a row with a switch over a setting that is on or off.
 func (s *settings) toggle(title, id string) core.Node {
-	return s.switchRow(title, id, func() bool { v := s.value(id); return v != "" && v != Off }, func(on bool) {
+	shown := func() string { return s.value(id) }
+	// A setting can be on in more ways than one: TLS 1.3 is with 0-RTT, which "on" would turn off.
+	last := On
+	return s.switchRow(title, id, func() bool { v := shown(); return v != "" && v != Off }, func(on bool) {
 		if on {
-			s.change(id, On)
-		} else {
-			s.change(id, Off)
+			s.change(id, last)
+			return
 		}
+		if v := core.Untracked(s.cx, shown); v != "" && v != Off {
+			last = v
+		}
+		s.change(id, Off)
 	})
 }
 

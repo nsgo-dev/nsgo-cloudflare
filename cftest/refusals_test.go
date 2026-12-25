@@ -1,0 +1,82 @@
+package cftest_test
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// TestRefusals sends what the API's reference and the limits pages rule out, each beside the same request within the rules: a fake that took it would hide from every test that a form lets it through.
+func TestRefusals(t *testing.T) {
+	type object = map[string]any
+	const account = "accounts/" + cftest.AccountID
+	long := func(n int) string { return strings.Repeat("x", n) }
+	with := func(o object, key string, value any) object {
+		out := object{key: value}
+		for k, v := range o {
+			if k != key {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	list := func(of ...any) object { return object{"rules": of} }
+	rule := object{"id": "a", "enabled": true, "conditions": object{"prefix": ""}}
+	after := func(age any) object { return object{"condition": object{"type": "Age", "maxAge": age}} }
+	widget := object{"name": "w", "mode": "managed", "domains": []string{"example.com"}, "clearance_level": "no_clearance"}
+	gateway := object{"id": "one", "cache_invalidate_on_update": false, "cache_ttl": 0, "collect_logs": true, "rate_limiting_interval": 0, "rate_limiting_limit": 0}
+	origin := object{"scheme": "postgres", "host": "db.example.com", "port": 5432, "database": "d", "user": "u", "password": "p"}
+	config := object{"name": "h", "origin": origin}
+	const (
+		buckets  = account + "/r2/buckets"
+		bucket   = buckets + "/acme-assets"
+		kv       = account + "/storage/kv/namespaces"
+		widgets  = account + "/challenges/widgets"
+		tunnels  = account + "/cfd_tunnel"
+		gateways = account + "/ai-gateway/gateways"
+		configs  = account + "/hyperdrive/configs"
+		index    = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
+	)
+	for name, one := range map[string]struct {
+		method, path string
+		bad, good    any
+	}{
+		"R2 bucket name":              {http.MethodPost, buckets, object{"name": "My_Bucket"}, object{"name": "my-bucket"}},
+		"R2 location hint":            {http.MethodPost, buckets, object{"name": "my-bucket", "locationHint": "mars"}, object{"name": "my-bucket", "locationHint": "oc"}},
+		"R2 storage class":            {http.MethodPost, buckets, object{"name": "my-bucket", "storageClass": "Frozen"}, object{"name": "my-bucket", "storageClass": "InfrequentAccess"}},
+		"R2 domain without its zone":  {http.MethodPost, bucket + "/domains/custom", object{"domain": "files.example.com", "enabled": true}, object{"domain": "files.example.com", "enabled": true, "zoneId": cftest.ZoneID}},
+		"R2 CORS without origins":     {http.MethodPut, bucket + "/cors", list(object{"allowed": object{"methods": []string{"GET"}}}), list(object{"allowed": object{"methods": []string{"GET"}, "origins": []string{"*"}}})},
+		"R2 CORS method":              {http.MethodPut, bucket + "/cors", list(object{"allowed": object{"methods": []string{"PATCH"}, "origins": []string{"*"}}}), list(object{"allowed": object{"methods": []string{"HEAD"}, "origins": []string{"*"}}})},
+		"R2 rule without conditions":  {http.MethodPut, bucket + "/lifecycle", list(object{"id": "a", "enabled": true}), list(rule)},
+		"R2 rules with one id":        {http.MethodPut, bucket + "/lifecycle", list(rule, rule), list(rule, with(rule, "id", "b"))},
+		"R2 rule's age":               {http.MethodPut, bucket + "/lifecycle", list(with(rule, "deleteObjectsTransition", after("30d"))), list(with(rule, "deleteObjectsTransition", after(86400)))},
+		"R2 rule's class":             {http.MethodPut, bucket + "/lifecycle", list(with(rule, "storageClassTransitions", []any{with(after(1), "storageClass", "Standard")})), list(with(rule, "storageClassTransitions", []any{with(after(1), "storageClass", "InfrequentAccess")}))},
+		"KV title":                    {http.MethodPost, kv, object{"title": long(513)}, object{"title": long(512)}},
+		"KV without a title":          {http.MethodPost, kv, object{}, object{"title": "a"}},
+		"Turnstile name":              {http.MethodPost, widgets, with(widget, "name", long(255)), with(widget, "name", long(254))},
+		"Turnstile mode":              {http.MethodPost, widgets, with(widget, "mode", "visible"), with(widget, "mode", "invisible")},
+		"Turnstile clearance":         {http.MethodPost, widgets, with(widget, "clearance_level", "all"), with(widget, "clearance_level", "interactive")},
+		"Turnstile domains":           {http.MethodPost, widgets, with(widget, "domains", slices.Repeat([]string{"example.com"}, 11)), with(widget, "domains", []string{"example.com", "2001:db8::1"})},
+		"tunnel without a name":       {http.MethodPost, tunnels, object{"config_src": "cloudflare"}, object{"name": "t"}},
+		"tunnel secret":               {http.MethodPost, tunnels, object{"name": "t", "tunnel_secret": "c2hvcnQ="}, object{"name": "t", "tunnel_secret": "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="}},
+		"gateway retries":             {http.MethodPost, gateways, with(gateway, "retry_max_attempts", 6), with(gateway, "retry_max_attempts", 5)},
+		"gateway kept logs":           {http.MethodPost, gateways, with(gateway, "log_management", 9999), with(gateway, "log_management", 10000)},
+		"gateway technique":           {http.MethodPost, gateways, with(gateway, "rate_limiting_technique", "leaky"), with(gateway, "rate_limiting_technique", "sliding")},
+		"Hyperdrive scheme":           {http.MethodPost, configs, with(config, "origin", with(origin, "scheme", "oracle")), with(config, "origin", with(origin, "scheme", "postgresql"))},
+		"Hyperdrive user":             {http.MethodPost, configs, with(config, "origin", with(origin, "user", long(64))), with(config, "origin", with(origin, "user", long(63)))},
+		"Hyperdrive database":         {http.MethodPost, configs, with(config, "origin", with(origin, "database", long(64))), with(config, "origin", with(origin, "database", long(63)))},
+		"Hyperdrive stale":            {http.MethodPost, configs, with(config, "caching", object{"max_age": 60, "stale_while_revalidate": -1}), with(config, "caching", object{"max_age": 60, "stale_while_revalidate": 0})},
+		"Vectorize filtered property": {http.MethodPost, index, object{"propertyName": "$size", "indexType": "string"}, object{"propertyName": "size", "indexType": "string"}},
+	} {
+		if err := cftest.Demo().Session().JSON(t.Context(), one.method, one.path, nil, one.bad, nil); session.Message(err) == "" {
+			t.Errorf("%s: taken", name)
+		}
+		if err := cftest.Demo().Session().JSON(t.Context(), one.method, one.path, nil, one.good, nil); err != nil {
+			t.Errorf("%s: within the rules, yet %v", name, err)
+		}
+	}
+}

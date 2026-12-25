@@ -74,6 +74,8 @@ func (c *Client) RegisterSubdomain(ctx context.Context, accountID, name string) 
 // Domain is a hostname whose every request goes to a script, with a DNS record and a certificate Cloudflare keeps for it.
 type Domain struct {
 	ID, Hostname, Zone string
+	// Enabled leads the hostname itself to the script, and Previews its subdomains to the script's previews. One of them is on.
+	Enabled, Previews bool
 }
 
 // Domains returns the script's custom domains, by name.
@@ -84,7 +86,7 @@ func (c *Client) Domains(ctx context.Context, accountID, script string) ([]Domai
 	}
 	list := make([]Domain, 0, len(found))
 	for _, d := range found {
-		list = append(list, Domain{ID: d.ID, Hostname: d.Hostname, Zone: d.ZoneName})
+		list = append(list, Domain{ID: d.ID, Hostname: d.Hostname, Zone: d.ZoneName, Enabled: d.Enabled, Previews: d.PreviewsEnabled})
 	}
 	slices.SortFunc(list, func(a, b Domain) int { return strings.Compare(a.Hostname, b.Hostname) })
 	return list, nil
@@ -102,7 +104,7 @@ func (c *Client) AttachDomain(ctx context.Context, accountID, script, hostname s
 	if err != nil {
 		return Domain{}, err
 	}
-	return Domain{ID: d.ID, Hostname: d.Hostname, Zone: d.ZoneName}, nil
+	return Domain{ID: d.ID, Hostname: d.Hostname, Zone: d.ZoneName, Enabled: d.Enabled, Previews: d.PreviewsEnabled}, nil
 }
 
 // DetachDomain removes the custom domain id from its script, with its DNS record. Its certificate stays in the zone. A domain that is not there counts as removed.

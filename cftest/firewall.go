@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -51,6 +53,10 @@ func firewallData(s *Server) {
 		expression, _ := r["expression"].(string)
 		if strings.TrimSpace(expression) == "" || strings.Count(expression, `"`)%2 != 0 || strings.Count(expression, "(") != strings.Count(expression, ")") {
 			no := Refuse(http.StatusBadRequest, 10020, fmt.Sprintf("invalid JSON: rules[0].expression: parse error in %q", expression))
+			return &no
+		}
+		if action, _ := r["action"].(string); action == "" {
+			no := Refuse(http.StatusBadRequest, 20120, "rules[0].action: an action is required")
 			return &no
 		}
 		return nil
@@ -146,6 +152,26 @@ func firewallData(s *Server) {
 		accessRule("challenge", "country", "T1", "Tor", "zone", 60*day),
 		accessRule("block", "ip6", "2001:db8:5a::17", "Scraper reported by the shop team, see the incident from last spring for the whole list of addresses it used", "organization", 210*day),
 	}
+	modes := []string{"block", "challenge", "js_challenge", "managed_challenge", "whitelist"}
+	// matches reports whether value is one of target, whose IPv4 ranges are /16 or /24 and IPv6 ranges /32, /48 or /64.
+	matches := func(target, value string) bool {
+		ip, err := netip.ParseAddr(value)
+		switch target {
+		case "ip":
+			return err == nil && ip.Is4()
+		case "ip6":
+			return err == nil && ip.Is6()
+		case "ip_range":
+			p, err := netip.ParsePrefix(value)
+			return err == nil && slices.Contains(map[bool][]int{true: {16, 24}, false: {32, 48, 64}}[p.Addr().Is4()], p.Bits())
+		case "asn":
+			n, err := strconv.ParseUint(strings.TrimPrefix(value, "AS"), 10, 32)
+			return err == nil && n > 0
+		case "country":
+			return len(value) == 2
+		}
+		return false
+	}
 	find := func(r *Request) int {
 		return slices.IndexFunc(access[r.PathValue("zone")], func(m map[string]any) bool { return m["id"] == r.PathValue("rule") })
 	}
@@ -156,6 +182,9 @@ func firewallData(s *Server) {
 			Configuration struct{ Target, Value string }
 		}
 		r.Decode(&in)
+		if !slices.Contains(modes, in.Mode) || !matches(in.Configuration.Target, in.Configuration.Value) {
+			return Refuse(http.StatusBadRequest, 10001, "firewallaccessrules.api.validation_error")
+		}
 		zone := r.PathValue("zone")
 		for _, m := range access[zone] {
 			if m["configuration"].(map[string]any)["value"] == in.Configuration.Value {
@@ -179,8 +208,15 @@ func firewallData(s *Server) {
 		if i < 0 {
 			return Refuse(http.StatusNotFound, 10001, "firewallaccessrules.api.not_found")
 		}
-		r.Decode(&access[r.PathValue("zone")][i])
-		return Result(access[r.PathValue("zone")][i])
+		// Nothing but the action and the notes can be changed.
+		m := access[r.PathValue("zone")][i]
+		in := struct{ Mode, Notes string }{m["mode"].(string), m["notes"].(string)}
+		r.Decode(&in)
+		if !slices.Contains(modes, in.Mode) {
+			return Refuse(http.StatusBadRequest, 10001, "firewallaccessrules.api.validation_error")
+		}
+		m["mode"], m["notes"] = in.Mode, in.Notes
+		return Result(m)
 	})
 	s.Handle("DELETE /zones/{zone}/firewall/access_rules/rules/{rule}", func(r *Request) Response {
 		i, zone := find(r), r.PathValue("zone")

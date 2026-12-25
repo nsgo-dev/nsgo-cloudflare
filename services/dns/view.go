@@ -293,8 +293,10 @@ func set[T comparable](now *T, old, next T) bool {
 
 // full is the whole name of what the dialog calls name.
 func (p *page) full(name string) string {
-	switch {
-	case p.ZoneName == "" || name == p.ZoneName || strings.HasSuffix(name, "."+p.ZoneName):
+	// DNS knows no case, and a dot at the end is the root's.
+	name = strings.TrimSuffix(name, ".")
+	switch lower, zone := strings.ToLower(name), strings.ToLower(p.ZoneName); {
+	case zone == "" || lower == zone || strings.HasSuffix(lower, "."+zone):
 		return name
 	case name == "@":
 		return p.ZoneName
@@ -302,8 +304,8 @@ func (p *page) full(name string) string {
 	return name + "." + p.ZoneName
 }
 
-// maxZoneFile bounds an imported file, past any zone Cloudflare takes.
-const maxZoneFile = 16 << 20
+// maxZoneFile bounds an imported file at more than the 32 MiB Cloudflare takes, so that it refuses what is too long rather than add the part that was read.
+const maxZoneFile = 32<<20 + 1
 
 func (p *page) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)

@@ -1,6 +1,7 @@
 package cftest
 
 import (
+	"maps"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -37,20 +38,49 @@ func dnsData(s *Server) {
 		return slices.IndexFunc(zones[r.PathValue("zone")], func(m map[string]any) bool { return m["id"] == r.PathValue("record") })
 	}
 	missing := Refuse(http.StatusNotFound, 81044, "Record does not exist.")
+	// check is what the API would say of m among the zone's other records, nil when it takes it.
+	check := func(zone string, m map[string]any) *Response {
+		no := func(code int, message string) *Response { r := Refuse(http.StatusBadRequest, code, message); return &r }
+		content, _ := m["content"].(string)
+		ip, err := netip.ParseAddr(content)
+		switch m["type"] {
+		case "A":
+			if err != nil || !ip.Is4() {
+				return no(9005, "Content for A record must be a valid IPv4 address.")
+			}
+		case "AAAA":
+			if err != nil || !ip.Is6() {
+				return no(9006, "Content for AAAA record must be a valid IPv6 address.")
+			}
+		case "MX":
+			if n, ok := m["priority"].(float64); ok && (n < 0 || n > 65535) {
+				return no(9102, "Priority must be between 0 and 65535.")
+			}
+		}
+		if n, ok := m["ttl"].(float64); ok && n != 1 && (n < 30 || n > 86400) {
+			return no(9021, "Invalid TTL. Must be between 60 and 86400 seconds, or 1 for Automatic.")
+		}
+		points := func(typ any) bool { return typ == "A" || typ == "AAAA" || typ == "CNAME" }
+		for _, old := range zones[zone] {
+			if old["id"] == m["id"] || old["name"] != m["name"] {
+				continue
+			}
+			if old["type"] == m["type"] && old["content"] == m["content"] {
+				return no(81058, "An identical record already exists.")
+			}
+			if points(old["type"]) && points(m["type"]) && (old["type"] == "CNAME" || m["type"] == "CNAME") {
+				return no(81053, "An A, AAAA, or CNAME record with that host already exists.")
+			}
+		}
+		return nil
+	}
 
 	s.Handle("GET /zones/{zone}/dns_records", func(r *Request) Response { return Page(r, zones[r.PathValue("zone")]) })
 	s.Handle("POST /zones/{zone}/dns_records", func(r *Request) Response {
 		m := record("A", "", "", false)
 		r.Decode(&m)
-		for _, old := range zones[r.PathValue("zone")] {
-			if old["type"] == m["type"] && old["name"] == m["name"] && old["content"] == m["content"] {
-				return Refuse(http.StatusBadRequest, 81058, "An identical record already exists.")
-			}
-		}
-		if content, _ := m["content"].(string); m["type"] == "A" {
-			if ip, err := netip.ParseAddr(content); err != nil || !ip.Is4() {
-				return Refuse(http.StatusBadRequest, 9005, "Content for A record must be a valid IPv4 address.")
-			}
+		if no := check(r.PathValue("zone"), m); no != nil {
+			return *no
 		}
 		m["proxiable"] = m["type"] == "A" || m["type"] == "AAAA" || m["type"] == "CNAME"
 		zones[r.PathValue("zone")] = append(zones[r.PathValue("zone")], m)
@@ -68,8 +98,13 @@ func dnsData(s *Server) {
 		if i < 0 {
 			return missing
 		}
-		r.Decode(&zones[r.PathValue("zone")][i])
-		return Result(zones[r.PathValue("zone")][i])
+		m := maps.Clone(zones[r.PathValue("zone")][i])
+		r.Decode(&m)
+		if no := check(r.PathValue("zone"), m); no != nil {
+			return *no
+		}
+		zones[r.PathValue("zone")][i] = m
+		return Result(m)
 	})
 	s.Handle("DELETE /zones/{zone}/dns_records/{record}", func(r *Request) Response {
 		i := index(r)

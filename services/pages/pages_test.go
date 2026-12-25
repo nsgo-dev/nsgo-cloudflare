@@ -289,6 +289,9 @@ func TestClientDomains(t *testing.T) {
 	if err := c.DeleteDomain(ctx, cftest.AccountID, "acme-docs", "new.example.com"); err != nil {
 		t.Fatal(err)
 	}
+	if err := c.DeleteDomain(ctx, cftest.AccountID, "acme-docs", "new.example.com"); err != nil {
+		t.Fatalf("DeleteDomain of what is gone = %v", err)
+	}
 	if list, err = c.Domains(ctx, cftest.AccountID, "acme-docs"); err != nil || len(list) != 2 {
 		t.Fatalf("Domains after DeleteDomain = %+v, %v", list, err)
 	}

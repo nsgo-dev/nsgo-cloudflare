@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func init() { services = append(services, kvData) }
@@ -82,12 +83,23 @@ func kvData(s *Server) {
 	describe := func(ns *kvNamespace) map[string]any {
 		return map[string]any{"id": ns.id, "title": ns.title, "supports_url_encoding": true}
 	}
-	title := func(r *Request) (string, bool) {
+	refuse := func(message string) *Response {
+		resp := Refuse(http.StatusBadRequest, 10021, message)
+		return &resp
+	}
+	// title reads the title a request gives a namespace, or says why it cannot have it.
+	title := func(r *Request) (string, *Response) {
 		var body struct{ Title string }
 		r.Decode(&body)
-		return body.Title, slices.ContainsFunc(accounts[r.PathValue("account")], func(ns *kvNamespace) bool { return ns.title == body.Title })
+		switch {
+		case body.Title == "" || utf8.RuneCountInString(body.Title) > 512:
+			return "", refuse("a namespace's title has 1 to 512 characters")
+		case slices.ContainsFunc(accounts[r.PathValue("account")], func(ns *kvNamespace) bool { return ns.title == body.Title }):
+			taken := Refuse(http.StatusBadRequest, 10014, "a namespace with this account ID and title already exists")
+			return "", &taken
+		}
+		return body.Title, nil
 	}
-	taken := Refuse(http.StatusBadRequest, 10014, "a namespace with this account ID and title already exists")
 	const base = "/accounts/{account}/storage/kv/namespaces"
 
 	s.Handle("GET "+base, func(r *Request) Response {
@@ -98,16 +110,16 @@ func kvData(s *Server) {
 		return Page(r, list)
 	})
 	s.Handle("POST "+base, func(r *Request) Response {
-		t, known := title(r)
-		if known {
-			return taken
+		t, no := title(r)
+		if no != nil {
+			return *no
 		}
 		return Result(describe(add(accounts, r.PathValue("account"), t)))
 	})
 	s.Handle("PUT "+base+"/{ns}", in(func(r *Request, ns *kvNamespace) Response {
-		t, known := title(r)
-		if known {
-			return taken
+		t, no := title(r)
+		if no != nil {
+			return *no
 		}
 		ns.title = t
 		return Result(describe(ns))
@@ -118,6 +130,11 @@ func kvData(s *Server) {
 		return Result(nil)
 	}))
 	s.Handle("GET "+base+"/{ns}/keys", in(func(r *Request, ns *kvNamespace) Response {
+		if q := r.URL.Query(); q.Has("limit") {
+			if n, err := strconv.Atoi(q.Get("limit")); err != nil || n < 10 || n > 1000 {
+				return *refuse("limit must be between 10 and 1000")
+			}
+		}
 		list := []map[string]any{}
 		for name, item := range ns.items {
 			if !strings.HasPrefix(name, r.URL.Query().Get("prefix")) {
@@ -170,17 +187,26 @@ func kvData(s *Server) {
 				}
 			}
 		}
-		if len(item.metadata) > 1024 {
-			return Refuse(http.StatusBadRequest, 10021, "metadata exceeds the limit of 1024 bytes")
+		switch {
+		case len(r.PathValue("key")) > 512:
+			return Refuse(http.StatusRequestURITooLong, 10021, "a key has at most 512 bytes")
+		case len(item.value) > 25<<20:
+			return Refuse(http.StatusRequestEntityTooLarge, 10021, "a value has at most 25 MiB")
+		case len(item.metadata) > 1024:
+			return *refuse("metadata exceeds the limit of 1024 bytes")
 		}
 		q := r.URL.Query()
-		if ttl, _ := strconv.ParseInt(q.Get("expiration_ttl"), 10, 64); ttl > 0 {
+		if q.Has("expiration_ttl") {
+			ttl, _ := strconv.ParseInt(q.Get("expiration_ttl"), 10, 64)
+			if ttl < 60 {
+				return *refuse("expiration_ttl must be at least 60")
+			}
 			item.expires = time.Now().Unix() + ttl
 		} else {
 			item.expires, _ = strconv.ParseInt(q.Get("expiration"), 10, 64)
 		}
 		if item.expires > 0 && item.expires < time.Now().Unix()+59 {
-			return Refuse(http.StatusBadRequest, 10021, "expiration must be at least 60 seconds in the future")
+			return *refuse("expiration must be at least 60 seconds in the future")
 		}
 		ns.items[r.PathValue("key")] = item
 		return Result(map[string]any{})
@@ -192,6 +218,9 @@ func kvData(s *Server) {
 	s.Handle("POST "+base+"/{ns}/bulk/delete", in(func(r *Request, ns *kvNamespace) Response {
 		var names []string
 		r.Decode(&names)
+		if len(names) > 10_000 {
+			return *refuse("a request deletes at most 10000 keys")
+		}
 		for _, name := range names {
 			delete(ns.items, name)
 		}

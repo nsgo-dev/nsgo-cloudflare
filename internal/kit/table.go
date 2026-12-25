@@ -161,12 +161,16 @@ func (t Table[T]) stackedRow(cx *core.Scope, item func() T) []core.Node {
 			return !c.Wide && !c.Trailing && (c.Cell != nil || c.Text(row) != "")
 		})
 	}
+	// The columns that share the width give way to those of a fixed one, whose text is short: shrinking alike would leave nothing of it beside a long one.
+	yields := slices.ContainsFunc(t.Columns[1:], func(c Column[T]) bool { return !c.Wide && !c.Trailing && c.Width == 0 })
 	for _, c := range t.Columns[1:] {
 		switch {
 		case c.Wide:
 		case c.Trailing:
 			// A badge aligns itself to its line's start; the box puts it in the row's middle.
 			end = append(end, core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{c.cell(cx, item, muted)}})
+		case yields && c.Width > 0 && c.Cell == nil:
+			under = append(under, c.cell(cx, item, muted.Merge(core.Style{FlexShrink: core.NoShrink, MaxWidth: core.Pt(c.Width)})))
 		default:
 			under = append(under, c.cell(cx, item, muted))
 		}

@@ -1,10 +1,12 @@
 package cftest
 
 import (
+	"net"
 	"net/http"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func init() { services = append(services, turnstileData) }
@@ -40,6 +42,26 @@ func turnstileData(s *Server) {
 			return do(r, widgets[i])
 		})
 	}
+	// refused is why a widget cannot be this, nil when it can. An account without an Enterprise plan has ten domains for each.
+	refused := func(name, mode, clearance string, domains []string) *Response {
+		why := ""
+		switch {
+		case name == "" || utf8.RuneCountInString(name) > 254:
+			why = "Invalid name"
+		case !slices.Contains([]string{"managed", "non-interactive", "invisible"}, mode):
+			why = "Invalid mode"
+		case !slices.Contains([]string{"", "no_clearance", "jschallenge", "managed", "interactive"}, clearance):
+			why = "Invalid clearance level"
+		case len(domains) == 0 || slices.ContainsFunc(domains, func(d string) bool { return net.ParseIP(d) == nil && strings.ContainsAny(d, "/:*") }):
+			why = "Invalid domain"
+		case len(domains) > 10:
+			why = "A widget has at most 10 domains"
+		default:
+			return nil
+		}
+		resp := Refuse(http.StatusBadRequest, 10400, why)
+		return &resp
+	}
 	s.Handle("GET /accounts/{account}/challenges/widgets", func(r *Request) Response {
 		list := []map[string]any{}
 		if r.PathValue("account") == AccountID {
@@ -56,8 +78,8 @@ func turnstileData(s *Server) {
 			Domains            []string
 		}
 		r.Decode(&in)
-		if slices.ContainsFunc(in.Domains, func(d string) bool { return strings.ContainsAny(d, "/:*") }) || len(in.Domains) == 0 {
-			return Refuse(http.StatusBadRequest, 10400, "Invalid domain")
+		if no := refused(in.Name, in.Mode, in.Clearance, in.Domains); no != nil {
+			return *no
 		}
 		if in.Region == "" {
 			in.Region = "world"
@@ -69,6 +91,15 @@ func turnstileData(s *Server) {
 	const one = "/accounts/{account}/challenges/widgets/{sitekey}"
 	on("GET "+one, func(_ *Request, w map[string]any) Response { return Result(w) })
 	on("PUT "+one, func(r *Request, w map[string]any) Response {
+		var in struct {
+			Name, Mode string
+			Clearance  string `json:"clearance_level"`
+			Domains    []string
+		}
+		r.Decode(&in)
+		if no := refused(in.Name, in.Mode, in.Clearance, in.Domains); no != nil {
+			return *no
+		}
 		w["bot_fight_mode"], w["ephemeral_id"], w["offlabel"], w["clearance_level"] = false, false, false, "no_clearance"
 		r.Decode(&w)
 		w["modified_on"] = time.Now().UTC()

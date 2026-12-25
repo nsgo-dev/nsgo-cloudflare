@@ -162,6 +162,8 @@ func methodType(cx *core.Scope, kind string) string {
 		return "Facebook"
 	case "linkedin":
 		return "LinkedIn"
+	case "duo":
+		return "Duo"
 	case "okta":
 		return "Okta"
 	case "onelogin":

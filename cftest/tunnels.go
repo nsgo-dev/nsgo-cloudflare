@@ -1,16 +1,22 @@
 package cftest
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 )
 
 func init() { services = append(services, tunnelsData) }
+
+// tunnelServices are what a service starts with: the protocols the API's reference names, and cloudflared's own services.
+var tunnelServices = []string{"http://", "https://", "unix:", "tcp://", "ssh://", "rdp://", "unix+tls:", "smb://", "http_status:", "hello_world", "hello-world", "bastion", "socks-proxy"}
 
 // tunnelsData answers the account's tunnels, their connectors and configurations, and the zones their hostnames are in.
 func tunnelsData(s *Server) {
@@ -75,6 +81,12 @@ func tunnelsData(s *Server) {
 		return slices.ContainsFunc(tunnels, func(t *tunnel) bool { return t.fields["name"] == name })
 	}
 	duplicate := Refuse(http.StatusConflict, 1013, "You already have a tunnel with this name")
+	// weak reports whether a tunnel's password is not 32 bytes or more in base64.
+	weak := func(secret string) bool {
+		data, err := base64.StdEncoding.DecodeString(secret)
+		return err != nil || len(data) < 32
+	}
+	badSecret := Refuse(http.StatusBadRequest, 1004, "The tunnel secret must be at least 32 bytes, encoded in base64")
 
 	s.Handle("GET /accounts/{account}/cfd_tunnel", func(r *Request) Response {
 		list := []map[string]any{}
@@ -89,12 +101,18 @@ func tunnelsData(s *Server) {
 		var in struct {
 			Name      string `json:"name"`
 			ConfigSrc string `json:"config_src"`
+			Secret    string `json:"tunnel_secret"`
 		}
 		r.Decode(&in)
-		if taken(in.Name) {
+		switch {
+		case in.Name == "":
+			return Refuse(http.StatusBadRequest, 1004, "A tunnel needs a name")
+		case in.Secret != "" && weak(in.Secret):
+			return badSecret
+		case taken(in.Name):
 			return duplicate
 		}
-		t := add(in.Name, "inactive", in.ConfigSrc, 0, "")
+		t := add(in.Name, "inactive", cmp.Or(in.ConfigSrc, "local"), 0, "")
 		t.fields["created_at"] = time.Now().UTC()
 		return Result(t.fields)
 	})
@@ -106,6 +124,9 @@ func tunnelsData(s *Server) {
 			Secret string `json:"tunnel_secret"`
 		}
 		r.Decode(&in)
+		if in.Secret != "" && weak(in.Secret) {
+			return badSecret
+		}
 		if in.Name != "" && in.Name != t.fields["name"] {
 			if taken(in.Name) {
 				return duplicate
@@ -145,9 +166,14 @@ func tunnelsData(s *Server) {
 		}
 		r.Decode(&in)
 		var rules struct {
-			Ingress []struct{ Hostname, Path string } `json:"ingress"`
+			Ingress []struct{ Hostname, Path, Service string } `json:"ingress"`
 		}
 		_ = json.Unmarshal(in.Config, &rules)
+		for _, rule := range rules.Ingress {
+			if known := slices.ContainsFunc(tunnelServices, func(p string) bool { return strings.HasPrefix(rule.Service, p) }); !known {
+				return Refuse(http.StatusBadRequest, 1056, "Bad Configuration: "+strconv.Quote(rule.Service)+" is no service")
+			}
+		}
 		if n := len(rules.Ingress); n == 0 || rules.Ingress[n-1].Hostname != "" || rules.Ingress[n-1].Path != "" {
 			return Refuse(http.StatusBadRequest, 1056, "Bad Configuration: The last ingress rule must match all URLs (i.e. it should not have a hostname or path filter)")
 		}

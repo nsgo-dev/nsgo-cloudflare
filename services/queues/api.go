@@ -357,9 +357,9 @@ func (c *Client) SaveConsumer(ctx context.Context, accountID, queueID string, co
 	return consumerOf(saved), nil
 }
 
-// DeleteConsumer detaches a consumer from a queue, whose messages then wait.
+// DeleteConsumer detaches a consumer from a queue, whose messages then wait. A consumer that is not there counts as detached.
 func (c *Client) DeleteConsumer(ctx context.Context, accountID, queueID, consumerID string) error {
-	return c.session.JSON(ctx, http.MethodDelete, path(accountID, queueID, "consumers", consumerID), nil, nil, nil)
+	return session.Gone(c.session.JSON(ctx, http.MethodDelete, path(accountID, queueID, "consumers", consumerID), nil, nil, nil))
 }
 
 // ErrJSON is a message of ContentJSON whose body is not JSON.

@@ -14,8 +14,8 @@ modelSize:
   description: "An embedding model with the number of dimensions of its vectors."
 dimensions: "Dimensions"
 dimensionsOf: "{n, plural, one {# dimension} other {# dimensions}}"
-oneTo:
-  message: "From 1 to {most}"
+between:
+  message: "From {least} to {most}"
 metric: "Metric"
 cosine: "Cosine"
 euclidean: "Euclidean"
