@@ -3,6 +3,8 @@ package dns_test
 import (
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -93,6 +95,23 @@ func TestWholeName(t *testing.T) {
 			t.Errorf("%q is sent as %q, not %q", typed, made.Name, want)
 		}
 	}
+}
+
+// TestImportWhole sends a large file to its end, which holds a record like any other part.
+func TestImportWhole(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "zone.txt")
+	line := ";" + strings.Repeat("-", 1022) + "\n"
+	if err := os.WriteFile(file, []byte(strings.Repeat(line, 17<<10)+"last.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{{Name: "zone.txt", Path: file}} }
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("label:More")
+	app.Press("id:import")
+	app.WaitFor("text:/records? added/", 10*time.Second)
+	record(t, dns.NewClient(s.Session()), "A", "last.example.com")
 }
 
 // record returns the zone's record of the type and name.
