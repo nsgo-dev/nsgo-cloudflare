@@ -1,0 +1,788 @@
+// Package rules shows and changes what a zone does to requests beside protecting itself: redirects, URL rewrites, header changes, and cache, origin, configuration and compression rules, with Cloudflare's managed transforms, URL normalization and the older page rules. Client is for a program's own use, View for an app's screen. Package firewall has the WAF's rules.
+package rules
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/managed_transforms"
+	"github.com/cloudflare/cloudflare-go/v7/page_rules"
+	"github.com/cloudflare/cloudflare-go/v7/url_normalization"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Phase is a kind of rules: the point of a request where they run, as Cloudflare names it.
+type Phase string
+
+// The phases, in the order a request meets them.
+const (
+	Redirects       Phase = "http_request_dynamic_redirect"
+	Rewrites        Phase = "http_request_transform"
+	Configuration   Phase = "http_config_settings"
+	Origins         Phase = "http_request_origin"
+	RequestHeaders  Phase = "http_request_late_transform"
+	CacheRules      Phase = "http_request_cache_settings"
+	ResponseHeaders Phase = "http_response_headers_transform"
+	Compression     Phase = "http_response_compression"
+)
+
+// Phases are all the phases of this package.
+var Phases = []Phase{Redirects, Rewrites, Configuration, Origins, RequestHeaders, CacheRules, ResponseHeaders, Compression}
+
+// The actions of the phases' rules, as Cloudflare names them.
+const (
+	actionRedirect  = "redirect"
+	actionRewrite   = "rewrite"
+	actionRoute     = "route"
+	actionCache     = "set_cache_settings"
+	actionConfigure = "set_config"
+	actionCompress  = "compress_response"
+)
+
+// Action is what the rules of p do, as Cloudflare names it.
+func (p Phase) Action() string {
+	switch p {
+	case Redirects:
+		return actionRedirect
+	case Rewrites, RequestHeaders, ResponseHeaders:
+		return actionRewrite
+	case Configuration:
+		return actionConfigure
+	case Origins:
+		return actionRoute
+	case CacheRules:
+		return actionCache
+	case Compression:
+		return actionCompress
+	}
+	return ""
+}
+
+// Value is a text a rule writes: as it is, or worked out for each request by an expression in Cloudflare's rules language when Dynamic.
+type Value struct {
+	Text    string
+	Dynamic bool
+}
+
+// Redirect is where a rule sends a visitor.
+type Redirect struct {
+	// Target is a whole URL.
+	Target Value
+	// Status is 301, 302, 303, 307 or 308.
+	Status int
+	// KeepQuery puts the request's query string on Target.
+	KeepQuery bool
+}
+
+// The operations of a Header.
+const (
+	SetHeader    = "set"
+	AddHeader    = "add"
+	RemoveHeader = "remove"
+)
+
+// Header is a change of an HTTP header. Value means nothing to RemoveHeader.
+type Header struct {
+	Name, Operation string
+	Value           Value
+}
+
+// Eligibility is whether what a rule matches can be cached. The empty one leaves it as it is without the rule.
+type Eligibility string
+
+// The ways a cache rule decides.
+const (
+	Eligible Eligibility = "eligible"
+	Bypass   Eligibility = "bypass"
+)
+
+// The modes of a TTL. Cloudflare can have others, which Client keeps as they are.
+const (
+	// RespectOrigin follows the origin's Cache-Control header, and Cloudflare's own times without one.
+	RespectOrigin = "respect_origin"
+	// OverrideOrigin caches for Time whatever the origin says.
+	OverrideOrigin = "override_origin"
+	// BypassByDefault follows the origin's Cache-Control header, and caches nothing without one.
+	BypassByDefault = "bypass_by_default"
+)
+
+// TTL is how long something stays cached. An empty Mode sets nothing.
+type TTL struct {
+	Mode string
+	Time time.Duration
+}
+
+// Cache is what a cache rule sets. Emptying Edge drops the times for single status codes with it, which it does not show.
+type Cache struct {
+	Eligibility   Eligibility
+	Edge, Browser TTL
+}
+
+// Origin is where a rule sends requests instead of the zone's own server. What is empty stays as it is.
+type Origin struct {
+	// HostHeader is the Host header the server gets, and its SNI too unless SNI says another.
+	HostHeader, SNI string
+	// Host is the name whose DNS records say where the server is.
+	Host string
+	Port int
+}
+
+// The values of a setting that is on or off.
+const (
+	On  = "true"
+	Off = "false"
+)
+
+// Configurable is a setting that configuration rules change, by Cloudflare's name, with the values it takes.
+type Configurable struct {
+	Name   string
+	Values []string
+}
+
+// Configurables are the settings Rule.Config holds. A rule can have others, which Rule.Settings returns.
+var Configurables = []Configurable{
+	{"automatic_https_rewrites", []string{On, Off}},
+	{"bic", []string{On, Off}},
+	{"email_obfuscation", []string{On, Off}},
+	{"fonts", []string{On, Off}},
+	{"disable_google_tag_gateway", []string{On}},
+	{"hotlink_protection", []string{On, Off}},
+	{"content_converter", []string{On, Off}},
+	{"opportunistic_encryption", []string{On, Off}},
+	{"polish", []string{"off", "lossless", "lossy", "webp"}},
+	{"request_body_buffering", []string{"standard", "full", "none"}},
+	{"response_body_buffering", []string{"standard", "none"}},
+	{"rocket_loader", []string{On, Off}},
+	{"security_level", []string{"off", "essentially_off", "under_attack"}},
+	{"ssl", []string{"off", "flexible", "full", "strict", "origin_pull"}},
+	{"disable_rum", []string{On}},
+	{"disable_zaraz", []string{On}},
+}
+
+// Rule is a rule of a phase. Which of Redirect to Compression mean something depends on the phase's action.
+type Rule struct {
+	ID          string
+	Description string
+	// Expression is what the rule matches, in Cloudflare's rules language.
+	Expression string
+	// Action is the phase's when a new rule has none.
+	Action  string
+	Enabled bool
+	// Redirect belongs to Redirects.
+	Redirect Redirect
+	// Path and Query belong to Rewrites; nil leaves that part of the URL as it is, and an empty Query drops the query string.
+	Path, Query *Value
+	// Headers belong to RequestHeaders and ResponseHeaders, by name.
+	Headers []Header
+	Cache   Cache
+	Origin  Origin
+	// Config belongs to Configuration: values of Configurables by their names.
+	Config map[string]string
+	// Compression are algorithms, the preferred one first: "zstd", "brotli", "gzip", and one of "auto", "default" and "none" at the end.
+	Compression []string
+	Modified    time.Time
+	// fields are the rule as Cloudflare keeps it, with what Rule does not show.
+	fields map[string]json.RawMessage
+}
+
+// Same reports whether r and o match and do the same, as far as Rule shows it.
+func (r Rule) Same(o Rule) bool {
+	return r.Description == o.Description && r.Expression == o.Expression && r.Enabled == o.Enabled && r.sameAction(o)
+}
+
+func (r Rule) sameAction(o Rule) bool {
+	return r.Action == o.Action && r.Redirect == o.Redirect && sameValue(r.Path, o.Path) && sameValue(r.Query, o.Query) && slices.Equal(r.Headers, o.Headers) && r.Cache == o.Cache && r.Origin == o.Origin &&
+		maps.Equal(r.Config, o.Config) && slices.Equal(r.Compression, o.Compression)
+}
+
+func sameValue(a, b *Value) bool { return a == b || a != nil && b != nil && *a == *b }
+
+// Setting is a part of a Rule that Rule has no field for, by its path in Cloudflare's API, with its value in JSON.
+type Setting struct {
+	Name, Value string
+}
+
+// shown are the parts of a rule that Rule shows, or that say nothing about what it does.
+var shown = []string{"id", "version", "last_updated", "ref", "description", "expression", "action", "action_parameters", "enabled", "categories"}
+
+// known are the parameters of each action that Rule has fields for.
+func (r Rule) known() []string {
+	switch r.Action {
+	case actionRedirect:
+		return []string{"from_value.target_url", "from_value.status_code", "from_value.preserve_query_string"}
+	case actionRewrite:
+		return []string{"uri.path", "uri.query", "headers"}
+	case actionCache:
+		return []string{"cache", "edge_ttl.mode", "edge_ttl.default", "browser_ttl.mode", "browser_ttl.default"}
+	case actionRoute:
+		return []string{"host_header", "sni.value", "origin.host", "origin.port"}
+	case actionConfigure:
+		return slices.Collect(maps.Keys(r.Config))
+	case actionCompress:
+		return []string{"algorithms"}
+	}
+	return nil
+}
+
+// Settings returns what else the rule sets, such as the cache key of a cache rule, by name. Changing the rule keeps it.
+func (r Rule) Settings() []Setting {
+	var list []Setting
+	known := r.known()
+	var add func(path string, raw json.RawMessage)
+	add = func(path string, raw json.RawMessage) {
+		if slices.Contains(known, path) {
+			return
+		}
+		if slices.ContainsFunc(known, func(k string) bool { return strings.HasPrefix(k, path+".") }) {
+			parts := object(raw)
+			for _, name := range slices.Sorted(maps.Keys(parts)) {
+				add(path+"."+name, parts[name])
+			}
+			return
+		}
+		list = append(list, Setting{Name: path, Value: string(raw)})
+	}
+	params := object(r.fields["action_parameters"])
+	for _, name := range slices.Sorted(maps.Keys(params)) {
+		add(name, params[name])
+	}
+	for _, name := range slices.Sorted(maps.Keys(r.fields)) {
+		if !slices.Contains(shown, name) {
+			list = append(list, Setting{Name: name, Value: string(r.fields[name])})
+		}
+	}
+	return list
+}
+
+// Ruleset is the rules of a phase, which run in its order.
+type Ruleset struct {
+	// ID is empty for a zone that never had rules in the phase.
+	ID    string
+	Rules []Rule
+}
+
+func object(raw json.RawMessage) map[string]json.RawMessage {
+	m := map[string]json.RawMessage{}
+	_ = json.Unmarshal(raw, &m)
+	if m == nil {
+		return map[string]json.RawMessage{}
+	}
+	return m
+}
+
+func encode(v any) json.RawMessage {
+	raw, _ := json.Marshal(v)
+	return raw
+}
+
+// valueOf reads what Cloudflare writes as {"value": …} or {"expression": …}.
+func valueOf(raw json.RawMessage) Value {
+	var v struct {
+		Value      string  `json:"value"`
+		Expression *string `json:"expression"`
+	}
+	_ = json.Unmarshal(raw, &v)
+	if v.Expression != nil {
+		return Value{Text: *v.Expression, Dynamic: true}
+	}
+	return Value{Text: v.Value}
+}
+
+func (v Value) body() map[string]string {
+	if v.Dynamic {
+		return map[string]string{"expression": v.Text}
+	}
+	return map[string]string{"value": v.Text}
+}
+
+func ttlOf(raw json.RawMessage) TTL {
+	var t struct {
+		Mode    string `json:"mode"`
+		Default int    `json:"default"`
+	}
+	_ = json.Unmarshal(raw, &t)
+	if t.Mode != OverrideOrigin {
+		return TTL{Mode: t.Mode}
+	}
+	return TTL{Mode: t.Mode, Time: time.Duration(t.Default) * time.Second}
+}
+
+func ruleOf(fields map[string]json.RawMessage) Rule {
+	r := Rule{Enabled: true, fields: fields}
+	for name, to := range map[string]any{"id": &r.ID, "description": &r.Description, "expression": &r.Expression, "action": &r.Action, "enabled": &r.Enabled, "last_updated": &r.Modified} {
+		_ = json.Unmarshal(fields[name], to)
+	}
+	params := object(fields["action_parameters"])
+	switch r.Action {
+	case actionRedirect:
+		from := object(params["from_value"])
+		// The status a rule has that names none.
+		r.Redirect.Status = http.StatusMovedPermanently
+		_ = json.Unmarshal(from["status_code"], &r.Redirect.Status)
+		_ = json.Unmarshal(from["preserve_query_string"], &r.Redirect.KeepQuery)
+		r.Redirect.Target = valueOf(from["target_url"])
+	case actionRewrite:
+		uri := object(params["uri"])
+		if raw, ok := uri["path"]; ok {
+			v := valueOf(raw)
+			r.Path = &v
+		}
+		if raw, ok := uri["query"]; ok {
+			v := valueOf(raw)
+			r.Query = &v
+		}
+		headers := object(params["headers"])
+		for _, name := range slices.Sorted(maps.Keys(headers)) {
+			h := Header{Name: name, Value: valueOf(headers[name])}
+			_ = json.Unmarshal(object(headers[name])["operation"], &h.Operation)
+			r.Headers = append(r.Headers, h)
+		}
+	case actionCache:
+		var cache *bool
+		_ = json.Unmarshal(params["cache"], &cache)
+		if cache != nil {
+			r.Cache.Eligibility = Bypass
+			if *cache {
+				r.Cache.Eligibility = Eligible
+			}
+		}
+		r.Cache.Edge, r.Cache.Browser = ttlOf(params["edge_ttl"]), ttlOf(params["browser_ttl"])
+	case actionRoute:
+		_ = json.Unmarshal(params["host_header"], &r.Origin.HostHeader)
+		_ = json.Unmarshal(object(params["sni"])["value"], &r.Origin.SNI)
+		origin := object(params["origin"])
+		_ = json.Unmarshal(origin["host"], &r.Origin.Host)
+		_ = json.Unmarshal(origin["port"], &r.Origin.Port)
+	case actionConfigure:
+		r.Config = map[string]string{}
+		for _, c := range Configurables {
+			var on bool
+			var word string
+			switch raw, ok := params[c.Name]; {
+			case !ok:
+			case json.Unmarshal(raw, &on) == nil:
+				r.Config[c.Name] = strconv.FormatBool(on)
+			case json.Unmarshal(raw, &word) == nil:
+				r.Config[c.Name] = word
+			}
+		}
+	case actionCompress:
+		var algorithms []struct {
+			Name string `json:"name"`
+		}
+		_ = json.Unmarshal(params["algorithms"], &algorithms)
+		for _, a := range algorithms {
+			r.Compression = append(r.Compression, a.Name)
+		}
+	}
+	return r
+}
+
+// put sets name of parent to child, or takes it away when nothing is left in child.
+func put(parent map[string]json.RawMessage, name string, child map[string]json.RawMessage) {
+	if len(child) == 0 {
+		delete(parent, name)
+		return
+	}
+	parent[name] = encode(child)
+}
+
+// text sets name of params to value, or takes it away when that is empty.
+func text(params map[string]json.RawMessage, name, value string) {
+	if value == "" {
+		delete(params, name)
+		return
+	}
+	params[name] = encode(value)
+}
+
+// body is r as Cloudflare takes it, from before, the rule as it was. Only what differs between the two is written anew: every other parameter goes back as it came, and those of an action that changed go, as they mean nothing to another.
+func (r Rule) body(before Rule) map[string]json.RawMessage {
+	fields := maps.Clone(before.fields)
+	if fields == nil {
+		fields = map[string]json.RawMessage{}
+	}
+	for _, name := range []string{"id", "version", "last_updated", "categories"} {
+		delete(fields, name)
+	}
+	if r.Description != before.Description || fields["description"] != nil {
+		fields["description"] = encode(r.Description)
+	}
+	fields["expression"], fields["action"], fields["enabled"] = encode(r.Expression), encode(r.Action), encode(r.Enabled)
+	if r.Action != before.Action {
+		delete(fields, "action_parameters")
+		before = Rule{}
+	}
+	if r.sameAction(before) {
+		return fields
+	}
+	params := object(fields["action_parameters"])
+	if r.Redirect != before.Redirect {
+		from := object(params["from_value"])
+		if r.Redirect.Target != before.Redirect.Target {
+			from["target_url"] = encode(r.Redirect.Target.body())
+		}
+		if r.Redirect.Status != before.Redirect.Status {
+			from["status_code"] = encode(r.Redirect.Status)
+		}
+		if r.Redirect.KeepQuery != before.Redirect.KeepQuery {
+			from["preserve_query_string"] = encode(r.Redirect.KeepQuery)
+		}
+		put(params, "from_value", from)
+	}
+	uri := object(params["uri"])
+	for name, v := range map[string][2]*Value{"path": {before.Path, r.Path}, "query": {before.Query, r.Query}} {
+		switch {
+		case sameValue(v[0], v[1]):
+		case v[1] == nil:
+			delete(uri, name)
+		default:
+			uri[name] = encode(v[1].body())
+		}
+	}
+	put(params, "uri", uri)
+	if !slices.Equal(r.Headers, before.Headers) {
+		was, headers := object(params["headers"]), map[string]json.RawMessage{}
+		for _, h := range r.Headers {
+			if raw, ok := was[h.Name]; ok && slices.Contains(before.Headers, h) {
+				headers[h.Name] = raw
+				continue
+			}
+			body := map[string]string{}
+			if h.Operation != RemoveHeader {
+				body = h.Value.body()
+			}
+			body["operation"] = h.Operation
+			headers[h.Name] = encode(body)
+		}
+		put(params, "headers", headers)
+	}
+	if e := r.Cache.Eligibility; e != before.Cache.Eligibility {
+		delete(params, "cache")
+		if e != "" {
+			params["cache"] = encode(e == Eligible)
+		}
+	}
+	for name, t := range map[string][2]TTL{"edge_ttl": {before.Cache.Edge, r.Cache.Edge}, "browser_ttl": {before.Cache.Browser, r.Cache.Browser}} {
+		switch now := t[1]; {
+		case now == t[0]:
+		case now.Mode == "":
+			delete(params, name)
+		default:
+			ttl := object(params[name])
+			ttl["mode"] = encode(now.Mode)
+			delete(ttl, "default")
+			if now.Mode == OverrideOrigin {
+				ttl["default"] = encode(int(now.Time / time.Second))
+			}
+			params[name] = encode(ttl)
+		}
+	}
+	if o, was := r.Origin, before.Origin; o != was {
+		if o.HostHeader != was.HostHeader {
+			text(params, "host_header", o.HostHeader)
+		}
+		if o.SNI != was.SNI {
+			sni := object(params["sni"])
+			text(sni, "value", o.SNI)
+			put(params, "sni", sni)
+		}
+		origin := object(params["origin"])
+		if o.Host != was.Host {
+			text(origin, "host", o.Host)
+		}
+		if o.Port != was.Port {
+			delete(origin, "port")
+			if o.Port != 0 {
+				origin["port"] = encode(o.Port)
+			}
+		}
+		put(params, "origin", origin)
+	}
+	for name := range before.Config {
+		if _, ok := r.Config[name]; !ok {
+			delete(params, name)
+		}
+	}
+	for name, value := range r.Config {
+		if was, ok := before.Config[name]; ok && was == value {
+			continue
+		}
+		if value == On || value == Off {
+			params[name] = encode(value == On)
+			continue
+		}
+		params[name] = encode(value)
+	}
+	if !slices.Equal(r.Compression, before.Compression) {
+		algorithms := make([]map[string]string, len(r.Compression))
+		for i, name := range r.Compression {
+			algorithms[i] = map[string]string{"name": name}
+		}
+		params["algorithms"] = encode(algorithms)
+	}
+	fields["action_parameters"] = encode(params)
+	return fields
+}
+
+// Client reads and changes the rules of zones.
+type Client struct {
+	session       *session.Session
+	transforms    *managed_transforms.ManagedTransformService
+	normalization *url_normalization.URLNormalizationService
+	pageRules     *page_rules.PageRuleService
+}
+
+// NewClient returns a client sending its requests as s.
+func NewClient(s *session.Session) *Client {
+	o := s.Options()
+	return &Client{session: s, transforms: managed_transforms.NewManagedTransformService(o...), normalization: url_normalization.NewURLNormalizationService(o...), pageRules: page_rules.NewPageRuleService(o...)}
+}
+
+// rulesets sends a request about a zone's rulesets, path under them, and reads the ruleset it answers. The SDK's types know only some of a rule's parts and would drop the others from what is written back, so rules travel as they are.
+func (c *Client) rulesets(ctx context.Context, method, zoneID, path string, in any) (Ruleset, error) {
+	var out struct {
+		ID    string                       `json:"id"`
+		Rules []map[string]json.RawMessage `json:"rules"`
+	}
+	if err := c.session.JSON(ctx, method, "zones/"+url.PathEscape(zoneID)+"/rulesets"+path, nil, in, &out); err != nil {
+		return Ruleset{}, err
+	}
+	set := Ruleset{ID: out.ID, Rules: make([]Rule, 0, len(out.Rules))}
+	for _, r := range out.Rules {
+		set.Rules = append(set.Rules, ruleOf(r))
+	}
+	return set, nil
+}
+
+// Rules returns the zone's own rules of a phase in the order they run, none when it never had any.
+func (c *Client) Rules(ctx context.Context, zoneID string, phase Phase) (Ruleset, error) {
+	set, err := c.rulesets(ctx, http.MethodGet, zoneID, "/phases/"+url.PathEscape(string(phase))+"/entrypoint", nil)
+	if session.KindOf(err) == session.KindNotFound {
+		return Ruleset{}, nil
+	}
+	return set, err
+}
+
+// AddRule puts r after the zone's rules of a phase, making their ruleset when it is the first, and returns them all.
+func (c *Client) AddRule(ctx context.Context, zoneID string, phase Phase, r Rule) (Ruleset, error) {
+	set, err := c.Rules(ctx, zoneID, phase)
+	if err != nil {
+		return Ruleset{}, err
+	}
+	if r.Action == "" {
+		r.Action = phase.Action()
+	}
+	body := r.body(Rule{})
+	if set.ID == "" {
+		return c.rulesets(ctx, http.MethodPost, zoneID, "", map[string]any{"name": "default", "kind": "zone", "phase": phase, "rules": []any{body}})
+	}
+	return c.rulesets(ctx, http.MethodPost, zoneID, "/"+url.PathEscape(set.ID)+"/rules", body)
+}
+
+// ErrGone is a change of a rule that the zone no longer has.
+var ErrGone = errors.New("the rule no longer exists")
+
+// EditRule reads the rule id of a phase again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does every part Rule does not show. It returns all the phase's rules. An error of change saves nothing.
+func (c *Client) EditRule(ctx context.Context, zoneID string, phase Phase, id string, change func(*Rule) error) (Ruleset, error) {
+	set, err := c.Rules(ctx, zoneID, phase)
+	if err != nil {
+		return Ruleset{}, err
+	}
+	i := slices.IndexFunc(set.Rules, func(r Rule) bool { return r.ID == id })
+	if i < 0 {
+		return Ruleset{}, ErrGone
+	}
+	// Read anew, so that change cannot reach into the rule it is compared with.
+	next := ruleOf(set.Rules[i].fields)
+	if err := change(&next); err != nil {
+		return Ruleset{}, err
+	}
+	return c.rulesets(ctx, http.MethodPatch, zoneID, rulePath(set.ID, id), next.body(set.Rules[i]))
+}
+
+func rulePath(ruleset, id string) string {
+	return "/" + url.PathEscape(ruleset) + "/rules/" + url.PathEscape(id)
+}
+
+// MoveRule puts the rule id of a ruleset before the rule called before, or last when that is empty, and returns all its rules.
+func (c *Client) MoveRule(ctx context.Context, zoneID, rulesetID, id, before string) (Ruleset, error) {
+	position := map[string]string{"before": before}
+	if before == "" {
+		position = map[string]string{"after": ""}
+	}
+	return c.rulesets(ctx, http.MethodPatch, zoneID, rulePath(rulesetID, id), map[string]any{"position": position})
+}
+
+// DeleteRule removes the rule id of a phase's ruleset and returns the others. A rule that is gone already is no failure.
+func (c *Client) DeleteRule(ctx context.Context, zoneID string, phase Phase, rulesetID, id string) (Ruleset, error) {
+	set, err := c.rulesets(ctx, http.MethodDelete, zoneID, rulePath(rulesetID, id), nil)
+	if session.KindOf(err) == session.KindNotFound {
+		return c.Rules(ctx, zoneID, phase)
+	}
+	return set, err
+}
+
+// ManagedTransform is a change of headers that Cloudflare wrote and a zone turns on.
+type ManagedTransform struct {
+	// ID is Cloudflare's name of it, such as "add_security_headers".
+	ID string
+	// Response is one that changes responses rather than requests.
+	Response bool
+	Enabled  bool
+	// Blocked is one that cannot be turned on while one of Conflicts is.
+	Blocked   bool
+	Conflicts []string
+}
+
+// ManagedTransforms returns the managed transforms the zone's plan has.
+func (c *Client) ManagedTransforms(ctx context.Context, zoneID string) ([]ManagedTransform, error) {
+	found, err := c.transforms.List(ctx, managed_transforms.ManagedTransformListParams{ZoneID: cloudflare.F(zoneID)})
+	if err != nil {
+		return nil, err
+	}
+	return transformsOf(found.JSON.RawJSON())
+}
+
+// SetManagedTransform turns t on or off, and returns all the zone's managed transforms as they then are.
+func (c *Client) SetManagedTransform(ctx context.Context, zoneID string, t ManagedTransform, on bool) ([]ManagedTransform, error) {
+	params := managed_transforms.ManagedTransformEditParams{ZoneID: cloudflare.F(zoneID), ManagedRequestHeaders: cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedRequestHeader{}), ManagedResponseHeaders: cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedResponseHeader{})}
+	if t.Response {
+		params.ManagedResponseHeaders = cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedResponseHeader{{ID: cloudflare.F(t.ID), Enabled: cloudflare.F(on)}})
+	} else {
+		params.ManagedRequestHeaders = cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedRequestHeader{{ID: cloudflare.F(t.ID), Enabled: cloudflare.F(on)}})
+	}
+	now, err := c.transforms.Edit(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	return transformsOf(now.JSON.RawJSON())
+}
+
+// transformsOf reads the answer itself, whose lists the SDK leaves untyped.
+func transformsOf(raw string) ([]ManagedTransform, error) {
+	type transform struct {
+		ID        string   `json:"id"`
+		Enabled   bool     `json:"enabled"`
+		Conflict  bool     `json:"has_conflict"`
+		Conflicts []string `json:"conflicts_with"`
+	}
+	var out struct {
+		Request  []transform `json:"managed_request_headers"`
+		Response []transform `json:"managed_response_headers"`
+	}
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, err
+	}
+	list := make([]ManagedTransform, 0, len(out.Request)+len(out.Response))
+	for i, t := range append(out.Request, out.Response...) {
+		list = append(list, ManagedTransform{ID: t.ID, Response: i >= len(out.Request), Enabled: t.Enabled, Blocked: t.Conflict, Conflicts: t.Conflicts})
+	}
+	return list, nil
+}
+
+// Normalization is how a zone writes the URLs of requests in one form before its rules read them.
+type Normalization struct {
+	// Type is "rfc3986", or "cloudflare" for more changes than that.
+	Type string
+	// Scope is "none", "incoming", or "both" when the origin gets the changed URLs too.
+	Scope string
+}
+
+// Normalization returns the zone's URL normalization.
+func (c *Client) Normalization(ctx context.Context, zoneID string) (Normalization, error) {
+	n, err := c.normalization.Get(ctx, url_normalization.URLNormalizationGetParams{ZoneID: cloudflare.F(zoneID)})
+	if err != nil {
+		return Normalization{}, err
+	}
+	return Normalization{Type: string(n.Type), Scope: string(n.Scope)}, nil
+}
+
+// SetNormalization changes the zone's URL normalization to n, and returns it as it then is.
+func (c *Client) SetNormalization(ctx context.Context, zoneID string, n Normalization) (Normalization, error) {
+	now, err := c.normalization.Update(ctx, url_normalization.URLNormalizationUpdateParams{ZoneID: cloudflare.F(zoneID),
+		Type: cloudflare.F(url_normalization.URLNormalizationUpdateParamsType(n.Type)), Scope: cloudflare.F(url_normalization.URLNormalizationUpdateParamsScope(n.Scope))})
+	if err != nil {
+		return Normalization{}, err
+	}
+	return Normalization{Type: string(now.Type), Scope: string(now.Scope)}, nil
+}
+
+// PageRule is a rule of the older kind, which this package only lists and deletes.
+type PageRule struct {
+	ID string
+	// Target is the pattern of the URLs it matches, with * for anything.
+	Target string
+	// Actions are what it sets, by Cloudflare's names. An action that takes no value has an empty one.
+	Actions  []Setting
+	Enabled  bool
+	Priority int
+	Modified time.Time
+}
+
+// PageRules returns the zone's page rules, the one that wins first.
+func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, error) {
+	var found []page_rules.PageRule
+	// Cloudflare's reference says that a list without a status has the disabled ones alone.
+	for _, status := range []page_rules.PageRuleListParamsStatus{page_rules.PageRuleListParamsStatusActive, page_rules.PageRuleListParamsStatusDisabled} {
+		some, err := c.pageRules.List(ctx, page_rules.PageRuleListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(status)})
+		if err != nil {
+			return nil, err
+		}
+		if some == nil {
+			continue
+		}
+		for _, r := range *some {
+			// One switched between the two requests is in both answers.
+			found = append(slices.DeleteFunc(found, func(o page_rules.PageRule) bool { return o.ID == r.ID }), r)
+		}
+	}
+	list := make([]PageRule, 0, len(found))
+	for _, f := range found {
+		r := PageRule{ID: f.ID, Enabled: f.Status == page_rules.PageRuleStatusActive, Priority: int(f.Priority), Modified: f.ModifiedOn}
+		if len(f.Targets) > 0 {
+			r.Target = f.Targets[0].Constraint.Value
+		}
+		// The values are of many shapes, which the SDK merges into one; they are shown as Cloudflare writes them.
+		var raw struct {
+			Actions []struct {
+				ID    string          `json:"id"`
+				Value json.RawMessage `json:"value"`
+			} `json:"actions"`
+		}
+		_ = json.Unmarshal([]byte(f.JSON.RawJSON()), &raw)
+		for _, a := range raw.Actions {
+			s := Setting{Name: a.ID, Value: string(a.Value)}
+			var word string
+			var forward struct {
+				URL    string `json:"url"`
+				Status int    `json:"status_code"`
+			}
+			if json.Unmarshal(a.Value, &word) == nil {
+				s.Value = word
+			} else if json.Unmarshal(a.Value, &forward) == nil && forward.URL != "" {
+				s.Value = strings.TrimSpace(strconv.Itoa(forward.Status) + " " + forward.URL)
+			}
+			r.Actions = append(r.Actions, s)
+		}
+		list = append(list, r)
+	}
+	slices.SortStableFunc(list, func(a, b PageRule) int { return b.Priority - a.Priority })
+	return list, nil
+}
+
+// DeletePageRule removes the page rule id. One that is gone already is no failure.
+func (c *Client) DeletePageRule(ctx context.Context, zoneID, id string) error {
+	_, err := c.pageRules.Delete(ctx, id, page_rules.PageRuleDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	return session.Gone(err)
+}
