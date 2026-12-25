@@ -6,8 +6,8 @@ A Cloudflare client in Go, on [NSGo](https://github.com/nsgo-dev/nsgo): packages
 
 - `services/<name>`: one package per service (`services/dns`, `services/zones`, …). `api.go` has a `Client` with plain structs and works without a UI. `view.go` has the `View`. `locales/` has its words.
 - `session`: credentials, requests, errors. No UI, no NSGo.
-- `console`: all services as one view, with a sidebar.
-- `apps/flaredeck`: the app: sign-in, keychain, menu, theme.
+- `console`: all services as one view, with a sidebar, and the sign-in page.
+- `apps/flaredeck`: the app: keychain, menu, theme.
 - `cftest`: Cloudflare's API in memory, for tests and the app's demo.
 - `internal/kit`: what the services' views share. `internal/live`: the checks on a real account.
 - `examples`: a command-line program, and an app with the console in it. `docs`: how the parts fit, and the README in Chinese. `docs/public/<lang>`: the guides nsgo.dev serves, with the same pages and facts in each language; a change to what they say updates them.

@@ -1,11 +1,3 @@
-signInTitle: "Connect to Cloudflare"
-token: "API token"
-globalKey: "Global API key"
-email: "Email"
-key: "Global API key"
-connect: "Connect"
-createToken: "Create a token"
-demo: "Look around with sample data"
 signOut: "Sign out"
 quit: "Quit"
 leaveDemo: "Leave the demo"
@@ -26,10 +18,6 @@ notRead:
 stillKept:
   message: "The keychain did not delete the credentials, so the app signs in with them again when it next opens. {detail}"
   description: "detail is the system's error."
-notAccepted:
-  message: "Cloudflare does not accept these credentials. Check that they are complete and still valid. {detail}"
-  description: "detail is what Cloudflare answered, in English."
-noAccount: "These credentials reach no account. Check the permissions of the token."
 settings: "Settings"
 close: "Close"
 leaveTitle: "Leave without saving?"

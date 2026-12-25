@@ -62,7 +62,6 @@ var Parameters = map[string][]string{
 	"KeptOnlyNow": {"detail"},
 	"NotRead":     {"detail"},
 	"StillKept":   {"detail"},
-	"NotAccepted": {"detail"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -74,7 +73,6 @@ type Translation struct {
 	KeptOnlyNow func(detail string) string
 	NotRead     func(detail string) string
 	StillKept   func(detail string) string
-	NotAccepted func(detail string) string
 }
 
 var supplyMu sync.Mutex
@@ -83,15 +81,7 @@ var supplied atomic.Pointer[map[string]Translation]
 
 // The indexes of the messages without arguments in the tables.
 const (
-	textSignInTitle = iota
-	textToken
-	textGlobalKey
-	textEmail
-	textKey
-	textConnect
-	textCreateToken
-	textDemo
-	textSignOut
+	textSignOut = iota
 	textQuit
 	textLeaveDemo
 	textAppearance
@@ -102,7 +92,6 @@ const (
 	textEdit
 	textView
 	textWindow
-	textNoAccount
 	textSettings
 	textClose
 	textLeaveTitle
@@ -113,14 +102,6 @@ const (
 // keyOfText is the key of the message without arguments at each
 // index, by which Supply reads a Translation's Texts.
 var keyOfText = [numTexts]string{
-	"signInTitle",
-	"token",
-	"globalKey",
-	"email",
-	"key",
-	"connect",
-	"createToken",
-	"demo",
 	"signOut",
 	"quit",
 	"leaveDemo",
@@ -132,7 +113,6 @@ var keyOfText = [numTexts]string{
 	"edit",
 	"view",
 	"window",
-	"noAccount",
 	"settings",
 	"close",
 	"leaveTitle",
@@ -140,17 +120,15 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Connect to CloudflareAPI tokenGlobal API keyEmailGlobal API keyConnectCreate a tokenLook around with sample dataSign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowThese credentials reach no account. Check the permissions of the token.SettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.",
+var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.",
 	[]uint16{
-		21, 9, 14, 5, 14, 7, 14, 28, 8, 4, 14, 10, 6, 5, 4, 4,
-		4, 4, 6, 71, 8, 5, 21, 55,
+		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("连接 CloudflareAPI 令牌Global API Key邮箱Global API Key连接创建令牌用示例数据体验退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口这些凭据没有可访问的账户，请检查令牌的权限。设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。",
+var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。",
 	[]uint16{
-		17, 10, 14, 6, 14, 6, 12, 21, 12, 6, 12, 6, 12, 6, 6, 6,
-		6, 6, 6, 66, 6, 6, 21, 66,
+		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -226,7 +204,6 @@ func init() {
 		i18n.MessageSpec{Key: "keptOnlyNow", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notRead", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "stillKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "notAccepted", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -269,9 +246,6 @@ func Supply(lang string, t Translation) {
 	if t.StillKept != nil {
 		s.StillKept = t.StillKept
 	}
-	if t.NotAccepted != nil {
-		s.NotAccepted = t.NotAccepted
-	}
 	next[lang] = s
 	supplied.Store(&next)
 	Catalog.Add(lang)
@@ -285,62 +259,6 @@ func (msgs Messages) arg(s string) string {
 	}
 	return s
 }
-
-// SignInTitle says "Connect to Cloudflare"
-// in the language the app shows under cx.
-func SignInTitle(cx *core.Scope) string { return textFor(cx, textSignInTitle) }
-
-// SignInTitle is the package's SignInTitle in the language of msgs.
-func (msgs Messages) SignInTitle() string { return msgs.text(textSignInTitle) }
-
-// Token says "API token"
-// in the language the app shows under cx.
-func Token(cx *core.Scope) string { return textFor(cx, textToken) }
-
-// Token is the package's Token in the language of msgs.
-func (msgs Messages) Token() string { return msgs.text(textToken) }
-
-// GlobalKey says "Global API key"
-// in the language the app shows under cx.
-func GlobalKey(cx *core.Scope) string { return textFor(cx, textGlobalKey) }
-
-// GlobalKey is the package's GlobalKey in the language of msgs.
-func (msgs Messages) GlobalKey() string { return msgs.text(textGlobalKey) }
-
-// Email says "Email"
-// in the language the app shows under cx.
-func Email(cx *core.Scope) string { return textFor(cx, textEmail) }
-
-// Email is the package's Email in the language of msgs.
-func (msgs Messages) Email() string { return msgs.text(textEmail) }
-
-// Key says "Global API key"
-// in the language the app shows under cx.
-func Key(cx *core.Scope) string { return textFor(cx, textKey) }
-
-// Key is the package's Key in the language of msgs.
-func (msgs Messages) Key() string { return msgs.text(textKey) }
-
-// Connect says "Connect"
-// in the language the app shows under cx.
-func Connect(cx *core.Scope) string { return textFor(cx, textConnect) }
-
-// Connect is the package's Connect in the language of msgs.
-func (msgs Messages) Connect() string { return msgs.text(textConnect) }
-
-// CreateToken says "Create a token"
-// in the language the app shows under cx.
-func CreateToken(cx *core.Scope) string { return textFor(cx, textCreateToken) }
-
-// CreateToken is the package's CreateToken in the language of msgs.
-func (msgs Messages) CreateToken() string { return msgs.text(textCreateToken) }
-
-// Demo says "Look around with sample data"
-// in the language the app shows under cx.
-func Demo(cx *core.Scope) string { return textFor(cx, textDemo) }
-
-// Demo is the package's Demo in the language of msgs.
-func (msgs Messages) Demo() string { return msgs.text(textDemo) }
 
 // SignOut says "Sign out"
 // in the language the app shows under cx.
@@ -553,58 +471,6 @@ func (msgs Messages) StillKept(detail string) string {
 		}
 	}
 }
-
-// NotAccepted says "Cloudflare does not accept these credentials. Check that they are complete and still valid. {detail}"
-// in the language the app shows under cx.
-//
-// detail is what Cloudflare answered, in English.
-func NotAccepted(cx *core.Scope, detail string) string { return For(cx).NotAccepted(detail) }
-
-// NotAccepted is the package's NotAccepted in the language of msgs.
-func (msgs Messages) NotAccepted(detail string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotAccepted(detail))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notAccepted", detail); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].NotAccepted; f != nil {
-					return f(detail)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notAccepted", detail); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].NotAccepted; f != nil {
-					return f(detail)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Cloudflare does not accept these credentials. Check that they are complete and still valid. " + msgs.arg(detail)
-		case "zh-Hans":
-			return "Cloudflare 不接受这些凭据，请检查是否完整、是否仍然有效。" + detail
-		}
-	}
-}
-
-// NoAccount says "These credentials reach no account. Check the permissions of the token."
-// in the language the app shows under cx.
-func NoAccount(cx *core.Scope) string { return textFor(cx, textNoAccount) }
-
-// NoAccount is the package's NoAccount in the language of msgs.
-func (msgs Messages) NoAccount() string { return msgs.text(textNoAccount) }
 
 // Settings says "Settings"
 // in the language the app shows under cx.
