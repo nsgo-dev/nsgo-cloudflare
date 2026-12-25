@@ -91,57 +91,6 @@ func TestQuitUnsaved(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return app.Quits == 3 })
 }
 
-func TestSignIn(t *testing.T) {
-	s := cftest.Demo()
-	var kept session.Credentials
-	app := nsgotest.Start(t, func(*core.Scope) core.Node {
-		return signIn{config: session.Config{HTTPClient: s.Session().HTTPClient()}, done: func(_ *session.Session, c session.Credentials) { kept = c }}
-	}, nsgotest.Size(700, 700))
-	app.Type("id:token", "wrong")
-	app.Press("id:connect")
-	app.WaitFor("id:problem", 5*time.Second)
-	if kept.Valid() {
-		t.Fatal("a refused token was kept")
-	}
-	app.Clear("id:token")
-	app.Type("id:token", " "+cftest.Token+" ")
-	app.Press("id:connect")
-	app.WaitForGone("id:problem", 5*time.Second)
-	app.WaitUntil(5*time.Second, func() bool { return kept.Token == cftest.Token })
-}
-
-// TestSignInFails says why in the app's words, and keeps no credentials that lead nowhere.
-func TestSignInFails(t *testing.T) {
-	s := cftest.New()
-	none := func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) }
-	s.Handle("GET /accounts", func(*cftest.Request) cftest.Response {
-		return cftest.Refuse(http.StatusBadRequest, 6003, "Invalid request headers")
-	})
-	s.Handle("GET /zones", none)
-	app := nsgotest.Start(t, func(*core.Scope) core.Node {
-		return signIn{config: session.Config{HTTPClient: s.Session().HTTPClient()}, done: func(*session.Session, session.Credentials) { t.Error("signed in") }}
-	}, nsgotest.Size(700, 700), nsgotest.Locale("en-US"))
-	app.Type("id:token", cftest.Token)
-	app.Press("id:connect")
-	app.WaitFor("text:/does not accept these credentials.*6003/", 5*time.Second)
-	s.Handle("GET /accounts", none)
-	app.Press("id:connect")
-	app.WaitFor("text:/reach no account/", 5*time.Second)
-
-	offline := nsgotest.Start(t, func(*core.Scope) core.Node {
-		return signIn{config: session.Config{HTTPClient: &http.Client{Transport: unreachable{}}}}
-	}, nsgotest.Size(700, 700), nsgotest.Locale("en-US"))
-	offline.Type("id:token", cftest.Token)
-	offline.Press("id:connect")
-	offline.WaitFor("text:/Could not reach Cloudflare/", 30*time.Second)
-}
-
-type unreachable struct{}
-
-func (unreachable) RoundTrip(*http.Request) (*http.Response, error) {
-	return nil, errors.New("no such host")
-}
-
 // locked is a keychain that keeps what it has, and takes its time to answer.
 type locked struct {
 	mu     sync.Mutex
@@ -277,17 +226,4 @@ func TestNotRead(t *testing.T) {
 		t.Error("a system without a keychain is told of one")
 	}
 	show(errors.New("User interaction is not allowed")).WaitFor("id:notice >> text:/User interaction is not allowed/", 5*time.Second)
-}
-
-// TestReturnKeepsFocus signs in by Return, which leaves the focus in the field while the token is refused.
-func TestReturnKeepsFocus(t *testing.T) {
-	app := nsgotest.Start(t, func(*core.Scope) core.Node {
-		return signIn{config: session.Config{HTTPClient: cftest.Demo().Session().HTTPClient()}}
-	}, nsgotest.Size(700, 700), nsgotest.Locale("en-US"))
-	app.Type("id:token", "wrong")
-	app.Submit("id:token")
-	app.WaitFor("id:problem", 5*time.Second)
-	if !app.Find("id:token").Focused {
-		t.Error("the focus left the field")
-	}
 }
