@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/audit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/tokens"
 )
 
 func init() { reads["tokens"], reads["audit"] = readTokens, readAudit }

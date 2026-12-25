@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/access"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 

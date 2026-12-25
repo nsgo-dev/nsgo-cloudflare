@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/email"
-	"github.com/nsgo-dev/nsgo-cloudflare/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/zones"
 )
 
 // host is a name in the zone that has no DNS record, so nobody gets there.

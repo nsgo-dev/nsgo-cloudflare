@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/vectorize"
 )
 
 func init() { reads["vectorize"] = readVectorize }

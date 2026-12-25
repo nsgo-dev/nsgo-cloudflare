@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/access"
-	"github.com/nsgo-dev/nsgo-cloudflare/durableobjects"
-	"github.com/nsgo-dev/nsgo-cloudflare/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/durableobjects"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/tokens"
-	"github.com/nsgo-dev/nsgo-cloudflare/vectorize"
-	"github.com/nsgo-dev/nsgo-cloudflare/workers"
-	"github.com/nsgo-dev/nsgo-cloudflare/workflows"
 )
 
 // writeAccess guards a host that has no DNS record, with a policy that lets nobody in.

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/email"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
-	"github.com/nsgo-dev/nsgo-cloudflare/zones"
 )
 
 func init() { reads["email"] = readEmail }

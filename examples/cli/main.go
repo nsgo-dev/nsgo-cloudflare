@@ -10,7 +10,7 @@ import (
 	"os/signal"
 	"text/tabwriter"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 

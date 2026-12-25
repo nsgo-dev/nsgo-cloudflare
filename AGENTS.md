@@ -1,24 +1,27 @@
 # nsgo-cloudflare
 
-A Cloudflare client in Go, on [NSGo](https://github.com/nsgo-dev/nsgo): packages others embed in their own apps, and Flaredeck, the app made of them. Read `ARCHITECTURE.md` first when it exists, and NSGo's own guide before writing a view: `$(go list -m -f '{{.Dir}}' github.com/nsgo-dev/nsgo)/skills/nsgo/SKILL.md` with its `references/`.
+A Cloudflare client in Go, on [NSGo](https://github.com/nsgo-dev/nsgo): packages others embed in their own apps, and Flaredeck, the app made of them. Read `docs/ARCHITECTURE.md` first, and NSGo's own guide before writing a view: `$(go list -m -f '{{.Dir}}' github.com/nsgo-dev/nsgo)/skills/nsgo/SKILL.md` with its `references/`.
 
 ## Layout
 
+- `services/<name>`: one package per service (`services/dns`, `services/zones`, …). `api.go` has a `Client` with plain structs and works without a UI. `view.go` has the `View`. `locales/` has its words.
 - `session`: credentials, requests, errors. No UI, no NSGo.
-- One package per service (`dns`, `zones`, `workers`, …). `api.go` has a `Client` with plain structs and works without a UI. `view.go` has the `View`. `locales/` has its words.
 - `console`: all services as one view, with a sidebar.
 - `apps/flaredeck`: the app: sign-in, keychain, menu, theme.
 - `cftest`: Cloudflare's API in memory, for tests and the app's demo.
-- `internal/kit`: what the services' views share.
+- `internal/kit`: what the services' views share. `internal/live`: the checks on a real account.
+- `examples`: a command-line program, and an app with the console in it. `docs`: how the parts fit, and the README in Chinese.
+
+Nothing else goes to the top: a new service is a directory in `services`, and what only services share goes to `internal`.
 
 ## A service
 
-`dns` is the model: copy its shape.
+`services/dns` is the model: copy its shape.
 
 - `api.go`: `type Client struct`, `NewClient(s *session.Session) *Client`. Methods take a context and the account's or zone's ID, and return plain structs of this package; no SDK type in an exported signature. Use the per-service constructors of `github.com/cloudflare/cloudflare-go/v7` (`cfdns.NewRecordService(s.Options()...)`), with `cloudflare.F` for fields. Where the SDK lacks something or gets it wrong, call `s.JSON`, `s.Do` or `s.GraphQL`. Read every page of a list, or offer the next one: never show the first page as if it were all. Give creations and rotations `session.Once()`, and return `session.Gone(err)` from a deletion.
 - `view.go`: `type View struct { Session *session.Session; AccountID string }`, or `ZoneID, ZoneName, Back` for a zone's. `Render` is `kit.Root(cx, v.build)`. Pages that open pages use `base.NewNav` and `base.Stack`, with `kit.Page{…}.Screen(cx)` for each; a single page uses `kit.Single`.
 - `cftest/<service>.go`: `func init() { services = append(services, xData) }`, answering what the client calls with a small, believable account: names like `acme-api`, `example.com`, addresses from the documentation ranges, times near `demoTime`. State changes stick, and refusals use the messages Cloudflare gives.
-- Tests: the client against the fake, each main flow of the view, an error state, a phone's width, and `TestLook`, which saves screenshots on a platform run.
+- Tests: `<service>_test.go`, or `api_test.go` for the client and `view_test.go` for the view once it grows long. The client against the fake, each main flow of the view, an error state, a phone's width, and `TestLook`, which saves screenshots on a platform run.
 
 ## Views
 
