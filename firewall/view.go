@@ -83,9 +83,10 @@ func (v View) build(cx *core.Scope) core.Node {
 	}}
 }
 
-// when is the source of what a tab loads: nothing until it is shown.
+// when is the source of what a tab loads: nothing until it is shown. Through a memo, as another tab's first showing would load this one again.
 func (p *page) when(tab string) func() (struct{}, bool) {
-	return func() (struct{}, bool) { return struct{}{}, strings.Contains(p.seen.Get(), tab) }
+	seen := core.NewMemo(p.cx, func() bool { return strings.Contains(p.seen.Get(), tab) })
+	return func() (struct{}, bool) { return struct{}{}, seen.Get() }
 }
 
 func (p *page) show(tab string) {
