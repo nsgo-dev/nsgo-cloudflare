@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// TestRefusals sends what the API's reference and the limits pages rule out, each beside the same request within the rules: a fake that took it would hide from every test that a form lets it through.
-func TestRefusals(t *testing.T) {
+// TestRules sends what the API's reference and the limits pages rule out, each beside the same request within the rules: a fake that took it would hide from every test that a form lets it through.
+func TestRules(t *testing.T) {
 	type object = map[string]any
 	const account = "accounts/" + cftest.AccountID
 	long := func(n int) string { return strings.Repeat("x", n) }
