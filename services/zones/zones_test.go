@@ -277,6 +277,26 @@ func TestUnderAttack(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return level() == "high" })
 }
 
+// TestTLS13 brings 0-RTT back with TLS 1.3, which Cloudflare keeps in the one setting: "on" would turn it off.
+func TestTLS13(t *testing.T) {
+	s := cftest.Demo()
+	c := zones.NewClient(s.Session())
+	if _, err := c.Set(t.Context(), cftest.ZoneID, zones.TLS13, "zrt"); err != nil {
+		t.Fatal(err)
+	}
+	value := func(id string) string { v, _ := c.Setting(t.Context(), cftest.ZoneID, id); return v.Value }
+	app := show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
+	app.WaitFor("id:tls_1_3-row >> state:checked", 5*time.Second)
+	app.Press("id:tls_1_3")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.TLS13) == zones.Off })
+	app.Settle()
+	app.Press("id:tls_1_3")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.TLS13) != zones.Off })
+	if got := value(zones.TLS13); got != "zrt" || value(zones.ZeroRTT) != zones.On {
+		t.Errorf("off and on again, TLS 1.3 is %q and 0-RTT %q", got, value(zones.ZeroRTT))
+	}
+}
+
 // TestRollBack shows a refused change's reason and the value from before it.
 func TestRollBack(t *testing.T) {
 	s := cftest.Demo()
