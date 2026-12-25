@@ -21,7 +21,17 @@ type ruleRow struct {
 	key    int
 	kind   string
 	values []string
-	other  *Rule
+	// typed is the value being typed, which is not among values yet.
+	typed string
+	other *Rule
+}
+
+// whole is the row with the value being typed, which saving takes along.
+func (r ruleRow) whole() ruleRow {
+	if r.typed != "" {
+		r.values = cleanValues(r.kind, append(slices.Clone(r.values), r.typed), r.values)
+	}
+	return r
 }
 
 // single reports whether a kind has no value.
@@ -81,6 +91,7 @@ func (p *rulesPart) rules() []Rule {
 		list = append(list, r)
 	}
 	for _, row := range p.rows.Get() {
+		row = row.whole()
 		switch {
 		case row.other != nil:
 			list = append(list, *row.other)
@@ -102,7 +113,7 @@ func (e *rulesEditor) rules() Rules {
 func (e *rulesEditor) valid() bool {
 	for _, p := range []*rulesPart{e.include, e.require, e.exclude} {
 		for _, row := range p.rows.Get() {
-			if row.other == nil && !single(row.kind) && len(row.values) == 0 || p.bad(row) != "" {
+			if row = row.whole(); row.other == nil && !single(row.kind) && len(row.values) == 0 || p.bad(row) != "" {
 				return false
 			}
 		}
@@ -206,7 +217,7 @@ func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, title string, item func(
 	return core.View{TestID: p.name + "-rule", Style: box, Children: []core.Node{
 		core.HStack(core.Style{Gap: 8, JustifyContent: core.JustifySpaceBetween},
 			ui.Select[string]{Options: options, Value: kind.Get, Label: title + ": " + locales.RuleKind(cx), Style: core.Style{Width: core.Pt(220), FlexShrink: core.Shrink(1)}, TestID: p.name + "-kind",
-				OnChange: func(k string) { p.change(key, func(r *ruleRow) { r.kind, r.values = k, nil }) }},
+				OnChange: func(k string) { p.change(key, func(r *ruleRow) { r.kind, r.values, r.typed = k, nil, "" }) }},
 			remove),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch k := kind.Get(); k {
@@ -252,6 +263,10 @@ func cleanValue(kind, text string) string {
 	return text
 }
 
+func cleanValues(kind string, tags, before []string) []string {
+	return cleaned(tags, before, func(v string) string { return cleanValue(kind, v) })
+}
+
 // words is the field of a kind whose values are typed.
 func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, title string, key int, kind string, item func() ruleRow) core.Node {
 	hints := map[string]string{Email: "ana@example.com", EmailDomain: "example.com", IP: "203.0.113.0/24", Country: "DE, FR"}
@@ -259,9 +274,9 @@ func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, title string, key int,
 		ui.TagInput{Tags: func() []string { return item().values }, Placeholder: hints[kind], Label: title + ": " + kindText(cx, kind), Style: core.Style{Width: core.Pct(100)}, TestID: p.name + "-values", RemoveLabel: func(v string) string { return locales.Remove(cx, v) },
 			OnChange: func(tags []string) {
 				p.change(key, func(r *ruleRow) {
-					r.values = cleaned(tags, r.values, func(v string) string { return cleanValue(kind, v) })
+					r.values = cleanValues(kind, tags, r.values)
 				})
-			}},
+			}, OnDraftChange: func(text string) { p.change(key, func(r *ruleRow) { r.typed = text }) }},
 		core.Show{When: func() bool { return p.bad(item()) != "" }, Then: func(cx *core.Scope) core.Node {
 			return complaint(func() string {
 				v := p.bad(item())

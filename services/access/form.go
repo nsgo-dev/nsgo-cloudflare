@@ -115,7 +115,7 @@ type appForm struct {
 	saved func(App)
 
 	name, session *core.Signal[string]
-	hosts         *core.Signal[[]string]
+	hosts         *kit.Tags
 	// anyMethod is whether every login method of the account will do; chosen are the ones when not.
 	anyMethod          *core.Signal[bool]
 	chosen             *core.Signal[[]string]
@@ -136,7 +136,7 @@ func publicHosts(a App) []string {
 func newAppForm(p *page, cx *core.Scope, a App, saved func(App)) *appForm {
 	p.want(tabPolicies, tabGroups, tabTokens, methods)
 	list := func(of []string) *core.Signal[[]string] { return core.NewSignalFunc(cx, of, slices.Equal[[]string]) }
-	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form", reload: p.apps.Refetch}, old: a, saved: saved, name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), hosts: list(publicHosts(a)),
+	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form", reload: p.apps.Refetch}, old: a, saved: saved, name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), hosts: kit.NewTags(cx, publicHosts(a), func(tags, before []string) []string { return cleaned(tags, before, cleanAddress) }),
 		anyMethod: core.NewSignal(cx, len(a.LoginMethods) == 0), chosen: list(a.LoginMethods), redirect: core.NewSignal(cx, a.AutoRedirect), launcher: core.NewSignal(cx, a.Launcher), policies: core.NewSignalFunc(cx, a.Policies, nil)}
 	if a.ID != "" {
 		f.title = locales.EditApp(cx)
@@ -144,7 +144,7 @@ func newAppForm(p *page, cx *core.Scope, a App, saved func(App)) *appForm {
 	f.changed = func() bool { return !sameApp(f.next(), f.old) }
 	f.valid = func() bool {
 		next := f.next()
-		return next.Name != "" && len(next.Destinations) > 0 && f.bad() == "" && (f.anyMethod.Get() || len(f.chosen.Get()) > 0)
+		return next.Name != "" && len(next.Destinations) > 0 && f.bad(f.hosts.Get()) == "" && (f.anyMethod.Get() || len(f.chosen.Get()) > 0)
 	}
 	f.save = f.request
 	return f
@@ -179,10 +179,10 @@ func validAddress(text string) bool {
 	return isDomain(strings.ReplaceAll(host, "*", "x")) && !strings.ContainsAny(path, " \t?#")
 }
 
-// bad is the first address Access would refuse, but for those the application already has.
-func (f *appForm) bad() string {
+// bad is the first of hosts Access would refuse, but for those the application already has.
+func (f *appForm) bad(hosts []string) string {
 	was := publicHosts(f.old)
-	for _, h := range f.hosts.Get() {
+	for _, h := range hosts {
 		if !validAddress(h) && !slices.Contains(was, h) {
 			return h
 		}
@@ -277,10 +277,9 @@ func (f *appForm) screen(cx *core.Scope) base.NavPage {
 			others = append(others, strings.TrimSpace(destinationText(cx, d.Type)+" "+d.Address))
 		}
 	}
-	hosts := []core.Node{ui.TagInput{Tags: f.hosts.Get, Placeholder: "app.example.com/admin", Label: locales.Hosts(cx), TestID: "app-hosts", Style: core.Style{Width: core.Pct(100)}, RemoveLabel: func(h string) string { return locales.Remove(cx, h) },
-		OnChange: func(tags []string) { f.hosts.Set(cleaned(tags, f.hosts.GetUntracked(), cleanAddress)) }},
-		core.Show{When: func() bool { return f.bad() != "" }, Then: func(cx *core.Scope) core.Node {
-			return complaint(func() string { return locales.BadHost(cx, f.bad()) }, "bad-host")
+	hosts := []core.Node{f.hosts.Input(ui.TagInput{Placeholder: "app.example.com/admin", Label: locales.Hosts(cx), TestID: "app-hosts", Style: core.Style{Width: core.Pct(100)}, RemoveLabel: func(h string) string { return locales.Remove(cx, h) }}),
+		core.Show{When: func() bool { return f.bad(f.hosts.Entered()) != "" }, Then: func(cx *core.Scope) core.Node {
+			return complaint(func() string { return locales.BadHost(cx, f.bad(f.hosts.Entered())) }, "bad-host")
 		}}}
 	if len(others) > 0 {
 		hosts = append(hosts, core.Text{Content: locales.AlsoGuards(cx, strings.Join(others, ", ")), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "other-destinations"})
