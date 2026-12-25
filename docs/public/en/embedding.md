@@ -70,8 +70,24 @@ console.View{Session: s}
 | `Services` | What the sidebar lists, `console.Services()` when nil |
 | `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
 | `Footer` | Nodes under the sidebar, such as a settings button |
+| `Back` | Leads out of the console, by a button before the account and the system's back. The console asks first when something is not saved |
 
 `console.Services()` returns a slice of your own: filter it by `ID`, or append to it.
+
+## Ask before closing
+
+A view may hold text that is not saved, or a file on its way. Before your app signs out, closes the page or quits, let a `console.Leaver` ask. It works for the console and for one service's view:
+
+```go
+func page(cx *core.Scope, s *session.Session, signOut func()) core.Node {
+	leaver := console.NewLeaver(cx)
+	return core.VStack(ui.FillRest, leaver,
+		ui.Button{Text: "Sign out", OnPress: func() { leaver.Ask(signOut) }},
+		console.View{Session: s})
+}
+```
+
+`Unsaved` reports whether something would be lost, for a question of your own. What `View.Back` runs has been asked about already.
 
 ## Add a page of your own
 
