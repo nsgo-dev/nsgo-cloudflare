@@ -57,8 +57,17 @@ func walk(app *nsgotest.App, steps ...string) {
 	}
 }
 
+// headless leaves a test of every page's requests to the runs without a window: what a page makes of an answer is the same on every platform, and a window for each of a hundred cases takes longer than a run may.
+func headless(t *testing.T) {
+	t.Helper()
+	if nsgotest.Target() != "" {
+		t.Skip("covered without a window")
+	}
+}
+
 // TestLostCreation makes a thing whose answer is lost: the form says that something went wrong and keeps what was typed, and once it is given up the list has the thing, or the user would make another.
 func TestLostCreation(t *testing.T) {
+	headless(t)
 	for _, c := range []struct {
 		service, name string
 		steps         []string
@@ -241,6 +250,7 @@ var places = []struct {
 
 // TestUnreadPages opens each page while Cloudflare fails, which it says, in its own words and with a way to try again that brings the page; and with nulls for what Cloudflare may leave out, which no page may break on or wait for.
 func TestUnreadPages(t *testing.T) {
+	headless(t)
 	const why = "Internal failure"
 	for _, p := range places {
 		for _, f := range []struct {
