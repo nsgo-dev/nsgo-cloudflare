@@ -35,6 +35,8 @@ type View struct {
 	Selected, Account *core.Signal[string]
 	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
 	Footer []core.Node
+	// Back, when set, leads out of the console, by a button before the account and by the system's back where nothing inside takes it. The console asks first when something would be lost.
+	Back   func()
 	TestID string
 }
 
@@ -66,10 +68,25 @@ func (v View) build(cx *core.Scope) core.Node {
 		l, ok := accounts.Get()
 		return ok && len(l) > 0 && accounts.State() != core.ResourceErrored
 	}
-	return core.VStack(ui.FillRest,
+	leaver := NewLeaver(cx)
+	back := v.Back
+	if back != nil {
+		v.Back = func() { leaver.Ask(back) }
+		cx.OnBackPress(func() bool {
+			v.Back()
+			return true
+		})
+	}
+	return core.VStack(ui.FillRest, leaver,
+		// Without accounts there is no sidebar to have the way out.
+		core.Show{When: func() bool { return v.Back != nil && !found() }, Then: func(cx *core.Scope) core.Node {
+			return core.HStack(core.Style{Padding: core.All(12), PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}}, kit.BackButton(cx, v.Back, "back"))
+		}},
 		kit.Async[[]session.Account]{Resource: accounts, IsEmpty: func(l []session.Account) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.UserX, Title: locales.NoAccount(cx), TestID: "no-account"},
-			Then:  v.split},
+			Then: func(cx *core.Scope, accounts func() []session.Account) core.Node {
+				return v.split(cx, accounts, leaver.Ask)
+			}},
 		// The footer has the way to other credentials, which matters most when these reach nothing.
 		core.Show{When: func() bool { return !found() }, Then: func(*core.Scope) core.Node { return v.footer() }})
 }
@@ -81,7 +98,7 @@ func (v View) footer() core.Node {
 	return core.HStack(core.Style{Padding: core.All(12), PaddingEnv: core.EnvEdges{Bottom: core.EnvSafeArea}, Gap: 4}, v.Footer...)
 }
 
-func (v View) split(cx *core.Scope, accounts func() []session.Account) core.Node {
+func (v View) split(cx *core.Scope, accounts func() []session.Account, leave func(func())) core.Node {
 	account := core.NewMemo(cx, func() session.Account {
 		all := accounts()
 		for _, a := range all {
@@ -106,19 +123,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account) core.Node
 	// In a narrow window the sidebar is the first page, and a service the one after it.
 	detail := core.NewSignal(cx, false)
 	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
-	// What a service holds, such as text not saved, goes with its view: going elsewhere asks first.
-	holds, confirm := &kit.Holds{}, kit.NewConfirm(cx)
-	// It goes with the console too, which the app may replace, as by signing out.
-	kit.Hold(cx, holds.Any)
-	kit.HoldsKey.Provide(cx, holds)
-	leave := func(work func()) {
-		if !core.Untracked(cx, holds.Any) {
-			work()
-			return
-		}
-		confirm.Ask(locales.LeaveTitle(cx), locales.LeaveText(cx), locales.Leave(cx), func(context.Context) error { return nil }, work)
-	}
-	return core.Group{confirm, ui.SplitView{TestID: v.TestID, CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
+	return ui.SplitView{TestID: v.TestID, CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
 		Visibility: func() base.ColumnVisibility {
 			if compact.Get() && detail.Get() {
 				return base.DetailOnly
@@ -149,7 +154,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account) core.Node
 			}
 			return nil
 		}),
-	}}
+	}
 }
 
 func (v View) sidebar(accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
@@ -167,17 +172,20 @@ func (v View) sidebar(accounts func() []session.Account, account func() session.
 			last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID})
 		}
 		top := core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 12}
+		var back core.Node
+		if v.Back != nil {
+			back = kit.BackButton(cx, v.Back, "back")
+		}
 		children := []core.Node{
-			core.View{Style: core.Style{Padding: top, PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}}, Children: []core.Node{
-				ui.Select[string]{Label: locales.Account(cx), TestID: "account", Style: core.Style{Width: core.Pct(100)}, Value: func() string { return account().ID }, OnChange: move,
+			core.HStack(core.Style{Padding: top, PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}, Gap: 4, AlignItems: core.AlignCenter}, back,
+				ui.Select[string]{Label: locales.Account(cx), TestID: "account", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Value: func() string { return account().ID }, OnChange: move,
 					OptionsFunc: func() []ui.Option[string] {
 						var options []ui.Option[string]
 						for _, a := range accounts() {
 							options = append(options, ui.Option[string]{Value: a.ID, Label: a.Name})
 						}
 						return options
-					}},
-			}},
+					}}),
 			core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{TestID: "services", Sections: sections, Selected: selected, OnSelect: pick}}},
 		}
 		return core.VStack(ui.FillRest, append(children, v.footer())...)

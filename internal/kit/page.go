@@ -71,16 +71,19 @@ func (p Page) Screen(cx *core.Scope) base.NavPage {
 	if p.Back != nil || leave == nil {
 		return ui.NavPage(cx, page, header)
 	}
-	// Not the header's OnBack: the system's bars of iOS and Android draw their own back button, and only for a page of their stack. The size is that button's elsewhere, so that titles start on one line.
-	button := func(cx *core.Scope) core.Node {
-		return ui.IconButton{Icon: backIcon, Label: locales.Back(cx), Size: 32, OnPress: leave.Go, TestID: "leave"}
-	}
+	// Not the header's OnBack: the system's bars of iOS and Android draw their own back button, and only for a page of their stack.
+	button := func(cx *core.Scope) core.Node { return BackButton(cx, leave.Go, "leave") }
 	if leave.When == nil {
 		header.Leading = []core.Node{button(cx)}
 	} else {
 		header.Leading = []core.Node{core.Show{When: leave.When, Then: button}}
 	}
 	return ui.NavPage(cx, page, header)
+}
+
+// BackButton leads out of what is no page of a stack. Its size is that of the headers' own, so that titles start on one line.
+func BackButton(cx *core.Scope, back func(), id string) core.Node {
+	return ui.IconButton{Icon: backIcon, Label: locales.Back(cx), Size: 32, OnPress: back, TestID: id}
 }
 
 // below lays body out under the page's bar. The system's on a phone lies over the page, and only a scroll view makes room for it by itself.

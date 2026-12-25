@@ -70,8 +70,24 @@ console.View{Session: s}
 | `Services` | 侧边栏列出的服务，为 nil 时用 `console.Services()` |
 | `Selected`、`Account` | 保存所选服务和账户 ID 的信号，供应用在下次打开时回到原处 |
 | `Footer` | 侧边栏下方的节点，例如设置按钮 |
+| `Back` | 离开控制台：账户前会有返回按钮，系统的返回操作也会触发它。有内容没保存时，控制台会先询问 |
 
 `console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。
+
+## 关闭前先询问
+
+界面里可能有没保存的文字，或者正在传输的文件。应用在退出登录、关闭页面或退出之前，可以让 `console.Leaver` 先询问。控制台和单项服务的界面都适用：
+
+```go
+func page(cx *core.Scope, s *session.Session, signOut func()) core.Node {
+	leaver := console.NewLeaver(cx)
+	return core.VStack(ui.FillRest, leaver,
+		ui.Button{Text: "Sign out", OnPress: func() { leaver.Ask(signOut) }},
+		console.View{Session: s})
+}
+```
+
+`Unsaved` 返回当前是否有内容会丢失，供应用用自己的方式询问。`View.Back` 执行时，控制台已经询问过了。
 
 ## 添加自己的页面
 
