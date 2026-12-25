@@ -7,6 +7,7 @@ func TestHost(t *testing.T) {
 		"example.com": "example.com", " WWW.Example.COM.\n": "www.example.com", "https://App.example.com:8443/a?b#c": "app.example.com", "example.com:443": "example.com", "example.com/": "example.com",
 		"ｅｘａｍｐｌｅ．ｃｏｍ": "example.com", "example。com": "example.com", "\u3000example.com\u3000": "example.com",
 		"bücher.example.com": "xn--bcher-kva.example.com", "BÜCHER.example.com": "xn--bcher-kva.example.com", "例子.example.com": "xn--fsqu00a.example.com", "xn--bcher-kva.example.com": "xn--bcher-kva.example.com",
+		"bu\u0308cher.example.com": "xn--bcher-kva.example.com", "straße.example.com": "xn--strae-oqa.example.com", "☃.example.com": "xn--n3h.example.com", "_bücher.example.com": "xn--_bcher-4ya.example.com",
 		"*.example.com": "*.example.com", "_dmarc.example.com": "_dmarc.example.com", "2001:db8::1": "2001:db8::1", "[2001:db8::1]:443": "2001:db8::1", "127.0.0.1": "127.0.0.1",
 		"": "", ".": "", "a b.com": "a b.com", "ana@example.com": "ana@example.com", "a.com，b.com": "a.com,b.com",
 	} {

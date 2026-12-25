@@ -2,12 +2,11 @@
 package input
 
 import (
-	"bytes"
 	"net"
-	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
+
+	"golang.org/x/net/idna"
 )
 
 // Narrow is s with the full-width letters, digits, signs and spaces of Chinese and Japanese input methods as those of ASCII.
@@ -50,26 +49,19 @@ func Host(s string) string {
 // dots are the full stops that input methods write between the parts of a name.
 var dots = strings.NewReplacer("。", ".", "｡", ".", "．", ".")
 
+// names maps as browsers do, and leaves underscores alone, which records have.
+var names = idna.New(idna.MapForLookup(), idna.Transitional(false), idna.StrictDomainName(false))
+
 // ASCII is a domain name with the parts that are not ASCII in lower case and Punycode, which is how Cloudflare gives the names of records, and with its other parts as they are, among them the wildcards and underscores of DNS.
 func ASCII(name string) string {
 	parts := strings.Split(dots.Replace(name), ".")
 	for i, part := range parts {
 		if strings.IndexFunc(part, func(r rune) bool { return r > '~' }) >= 0 {
-			parts[i] = punycode(strings.ToLower(part))
+			// What is no name stays as it reads, for the caller or Cloudflare to refuse.
+			if ascii, err := names.ToASCII(part); err == nil {
+				parts[i] = ascii
+			}
 		}
 	}
 	return strings.Join(parts, ".")
-}
-
-// punycode is one part of a name as net/http writes it in a request's Host header: the standard library has Punycode, but no function for it.
-func punycode(part string) string {
-	var b bytes.Buffer
-	if (&http.Request{Method: http.MethodGet, Host: part, URL: &url.URL{Path: "/"}}).Write(&b) != nil {
-		return part
-	}
-	_, host, _ := strings.Cut(b.String(), "\r\nHost: ")
-	if host, _, _ = strings.Cut(host, "\r\n"); !strings.HasPrefix(host, "xn--") {
-		return part
-	}
-	return host
 }
