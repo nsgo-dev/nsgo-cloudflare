@@ -37,6 +37,8 @@ type gatewayPage struct {
 	failed  *core.Signal[error]
 	// generation counts the lists of logs, so that a page asked for by filters no longer set is dropped.
 	generation int
+	// wanted is whether the next page was asked for and has not come. The list asks once per number of rows, so what first brings again has to ask for it itself.
+	wanted bool
 }
 
 // answer is what a filter of a yes or no question keeps.
@@ -115,6 +117,10 @@ func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
 		if len(first.Logs) > 0 {
 			p.seen.Set(true)
 		}
+		if p.wanted {
+			p.wanted = false
+			cx.Post(p.more)
+		}
 	})
 	return p
 }
@@ -128,7 +134,11 @@ func (p *gatewayPage) filtered() bool { return p.filters() != filters{} }
 // more loads the next page of logs under the ones shown.
 func (p *gatewayPage) more() {
 	page := p.next.GetUntracked()
-	if page == 0 || p.loading.GetUntracked() || core.Untracked(p.cx, p.first.Loading) {
+	if page == 0 {
+		return
+	}
+	p.wanted = true
+	if p.loading.GetUntracked() || core.Untracked(p.cx, p.first.Loading) {
 		return
 	}
 	p.loading.Set(true)
@@ -148,6 +158,7 @@ func (p *gatewayPage) more() {
 				p.failed.Set(err)
 				return
 			}
+			p.wanted = false
 			p.next.Set(answer.Next)
 			p.rows.Update(func(rows []Log) []Log {
 				rows = slices.Clone(rows)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 )
 
@@ -521,4 +523,53 @@ func TestLook(t *testing.T) {
 	dark.WaitFor("id:log >> text:gpt-5-mini >> nth=0", wait)
 	dark.Advance(time.Second)
 	dark.Screenshot("logs-dark")
+}
+
+// TestMoreLogsAfterRefresh asks for the next page again when the list was refreshed after that page failed, or while it was on its way: the same logs are no new end for the list to reach.
+func TestMoreLogsAfterRefresh(t *testing.T) {
+	for _, state := range []string{"failed", "on its way"} {
+		t.Run(state, func(t *testing.T) {
+			s := late.New(cftest.Demo())
+			now := time.Now()
+			page := func(from int) []map[string]any {
+				var logs []map[string]any
+				for i := from; i < from+50; i++ {
+					logs = append(logs, map[string]any{"id": fmt.Sprintf("log%d", i), "model": fmt.Sprintf("model-%d", i), "provider": "openai", "success": true, "created_at": now})
+				}
+				return logs
+			}
+			var failing atomic.Bool
+			failing.Store(state == "failed")
+			var second *late.Answer
+			s.Handle("GET "+gateways+"/{id}/logs", func(r *cftest.Request) cftest.Response {
+				switch r.URL.Query().Get("page") {
+				case "1":
+					return cftest.Result(page(0))
+				case "2":
+					if failing.Load() {
+						return cftest.Refuse(http.StatusInternalServerError, 1, "Try later")
+					}
+					return cftest.Result(page(50))
+				}
+				return cftest.Result([]any{})
+			})
+			app := nsgotest.Start(t, func(*core.Scope) core.Node { return aigateway.View{Session: s.Session(), AccountID: cftest.AccountID} }, nsgotest.Size(900, 700),
+				nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+			app.WaitFor("text:production", wait)
+			app.Press("text:production")
+			app.WaitFor("text:model-0", wait)
+			if state != "failed" {
+				second = s.Hold(http.MethodGet, "/logs")
+			}
+			app.Scroll("id:log", 5000)
+			if state == "failed" {
+				app.WaitFor("id:trouble", 30*time.Second)
+				failing.Store(false)
+			} else {
+				second.Given()
+			}
+			app.Press("id:refresh")
+			app.WaitFor("text:model-50", 30*time.Second)
+		})
+	}
 }
