@@ -575,6 +575,7 @@ func TestNewPolicyElsewhere(t *testing.T) {
 	if _, err := c.UpdateApp(ctx, cftest.AccountID, app(t, s, "Staging").ID, func(a *access.App) error { a.Policies = []access.Policy{made}; return nil }); err != nil {
 		t.Fatal(err)
 	}
+	ui.WaitUntil(wait, func() bool { return ui.Enabled("id:app-page >> id:refresh") })
 	ui.Press("id:app-page >> id:refresh")
 	ui.WaitFor("label:Fresh", wait)
 	if ui.Exists("id:own-policy") {

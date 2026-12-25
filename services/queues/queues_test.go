@@ -397,6 +397,7 @@ func TestSendDelay(t *testing.T) {
 	if _, err := c.Update(t.Context(), cftest.AccountID, find(t, c, "newsletter").ID, queues.Settings{DeliveryDelay: &minute}); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:delay >> text:1 minute", 5*time.Second)
 	app.Press("id:send")
