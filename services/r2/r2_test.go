@@ -339,6 +339,12 @@ func TestRules(t *testing.T) {
 	if _, err := c.CORS(ctx, account, r2.Ref{Name: "nowhere"}); session.KindOf(err) != session.KindNotFound {
 		t.Fatalf("CORS of no bucket = %v", err)
 	}
+	if err := c.SetCORS(ctx, account, records, "[]"); err != nil {
+		t.Fatalf("SetCORS of nothing where there was nothing = %v", err)
+	}
+	if err := c.SetCORS(ctx, account, r2.Ref{Name: "nowhere"}, "[]"); session.KindOf(err) != session.KindNotFound {
+		t.Fatalf("SetCORS of nothing in no bucket = %v", err)
+	}
 	if err := c.SetCORS(ctx, account, assets, `[{"origins": []}]`); err == nil {
 		t.Fatal("Cloudflare's refusal is lost")
 	}

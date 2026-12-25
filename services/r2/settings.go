@@ -246,7 +246,7 @@ func (c *Client) SetCORS(ctx context.Context, accountID string, bucket Ref, rule
 	}
 	if n == 0 {
 		_, err = c.buckets.CORS.Delete(ctx, bucket.path(), cfr2.BucketCORSDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
-		return err
+		return goneFrom(err)
 	}
 	_, err = c.buckets.CORS.Update(ctx, bucket.path(), cfr2.BucketCORSUpdateParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 	return err
