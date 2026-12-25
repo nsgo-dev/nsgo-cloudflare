@@ -53,7 +53,7 @@ func newQueryForm(cx *core.Scope, x *indexPage) *queryForm {
 		return len(v)
 	})
 	q.most = core.NewMemo(cx, func() int { return Query{Values: q.values.Get(), Metadata: q.metadata.Get()}.Most() })
-	q.topK = newWhole(cx, 10, q.most.Get)
+	q.topK = newWhole(cx, 10, 1, q.most.Get)
 	core.Watch(cx, q.most.Get, func(most int) {
 		if q.topK.get() > most {
 			q.topK.text.Set(strconv.Itoa(most))

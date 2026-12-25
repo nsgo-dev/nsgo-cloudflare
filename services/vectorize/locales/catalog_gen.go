@@ -57,7 +57,7 @@ func For(cx *core.Scope) Messages {
 var Parameters = map[string][]string{
 	"ModelSize":           {"model", "n"},
 	"DimensionsOf":        {"n"},
-	"OneTo":               {"most"},
+	"Between":             {"least", "most"},
 	"AddingProperty":      {"property"},
 	"DeleteProperty":      {"property"},
 	"DeletePropertyTitle": {"property"},
@@ -93,7 +93,7 @@ type Translation struct {
 	Texts               map[string]string
 	ModelSize           func(model string, n string) string
 	DimensionsOf        func(n int) string
-	OneTo               func(most string) string
+	Between             func(least string, most string) string
 	AddingProperty      func(property string) string
 	DeleteProperty      func(property string) string
 	DeletePropertyTitle func(property string) string
@@ -405,7 +405,7 @@ func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "modelSize", Params: []i18n.Param{{Name: "model", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "dimensionsOf", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
-		i18n.MessageSpec{Key: "oneTo", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "between", Params: []i18n.Param{{Name: "least", Kind: i18n.ParamString}, {Name: "most", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "addingProperty", Params: []i18n.Param{{Name: "property", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteProperty", Params: []i18n.Param{{Name: "property", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deletePropertyTitle", Params: []i18n.Param{{Name: "property", Kind: i18n.ParamString}}},
@@ -470,8 +470,8 @@ func Supply(lang string, t Translation) {
 	if t.DimensionsOf != nil {
 		s.DimensionsOf = t.DimensionsOf
 	}
-	if t.OneTo != nil {
-		s.OneTo = t.OneTo
+	if t.Between != nil {
+		s.Between = t.Between
 	}
 	if t.AddingProperty != nil {
 		s.AddingProperty = t.AddingProperty
@@ -749,45 +749,45 @@ func (msgs Messages) DimensionsOf(n int) string {
 	}
 }
 
-// OneTo says "From 1 to {most}"
+// Between says "From {least} to {most}"
 // in the language the app shows under cx.
-func OneTo(cx *core.Scope, most string) string { return For(cx).OneTo(most) }
+func Between(cx *core.Scope, least string, most string) string { return For(cx).Between(least, most) }
 
-// OneTo is the package's OneTo in the language of msgs.
-func (msgs Messages) OneTo(most string) string {
+// Between is the package's Between in the language of msgs.
+func (msgs Messages) Between(least string, most string) string {
 	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OneTo(most))
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Between(least, most))
 	}
 	s := supplied.Load()
 	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
 		if lang != "" {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "oneTo", most); ok {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "between", least, most); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[lang].OneTo; f != nil {
-					return f(most)
+				if f := (*s)[lang].Between; f != nil {
+					return f(least, most)
 				}
 			}
 		} else {
 			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "oneTo", most); ok {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "between", least, most); ok {
 					return t
 				}
 			}
 			if s != nil {
-				if f := (*s)[Source].OneTo; f != nil {
-					return f(most)
+				if f := (*s)[Source].Between; f != nil {
+					return f(least, most)
 				}
 			}
 		}
 		switch lang {
 		case "", "en":
-			return "From 1 to " + msgs.arg(most)
+			return "From " + msgs.arg(least) + " to " + msgs.arg(most)
 		case "zh-Hans":
-			return "1 到 " + most
+			return least + " 到 " + most
 		}
 	}
 }

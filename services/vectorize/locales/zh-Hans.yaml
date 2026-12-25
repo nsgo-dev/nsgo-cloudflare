@@ -12,8 +12,8 @@ custom: "自定义维度"
 modelSize: "{model} · {n}"
 dimensions: "维度"
 dimensionsOf: "{n, plural, other {# 维}}"
-oneTo:
-  message: "1 到 {most}"
+between:
+  message: "{least} 到 {most}"
 metric: "距离度量"
 cosine: "余弦"
 euclidean: "欧氏距离"
