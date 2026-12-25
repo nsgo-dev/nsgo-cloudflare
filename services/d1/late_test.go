@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
-	"github.com/nsgo-dev/nsgo-cloudflare/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 )
 
 // TestLeaveAsExportEnds leaves the page after the file is whole and before the page heard of it: nobody is left to hand the file to, so it goes.

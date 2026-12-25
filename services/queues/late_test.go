@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
-	"github.com/nsgo-dev/nsgo-cloudflare/queues"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 )
 
 // TestPauseDuringRefresh stops a queue's delivery while an answer from before that is on its way.

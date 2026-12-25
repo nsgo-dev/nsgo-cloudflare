@@ -11,7 +11,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
-	"github.com/nsgo-dev/nsgo-cloudflare/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 )
 
 // TestChangeDuringRefresh changes a widget while an answer from before the change is on its way. An old secret shown as the new one would lock the user's visitors out.

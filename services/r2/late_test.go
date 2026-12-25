@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
-	"github.com/nsgo-dev/nsgo-cloudflare/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 )
 
 // TestLeaveWhileSavingRules gives a save up after Cloudflare did it and before it said so: the settings then show what it did.

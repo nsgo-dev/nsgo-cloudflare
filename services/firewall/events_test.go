@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
-	"github.com/nsgo-dev/nsgo-cloudflare/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 )
 
 // TestOlderEventsFail offers to ask again for older events that did not come, which the list itself asks for once, and asks by itself after a refresh.

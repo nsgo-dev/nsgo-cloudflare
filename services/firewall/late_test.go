@@ -9,8 +9,8 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
-	"github.com/nsgo-dev/nsgo-cloudflare/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 

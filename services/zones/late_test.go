@@ -7,7 +7,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
-	"github.com/nsgo-dev/nsgo-cloudflare/zones"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 )
 
 // TestPauseDuringRefresh pauses a website while an answer from before that is on its way.

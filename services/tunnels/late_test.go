@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
-	"github.com/nsgo-dev/nsgo-cloudflare/tunnels"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 )
 
 // TestChangeDuringRefresh changes the hostnames while an answer from before the change is on its way, which must not bring the old ones back.

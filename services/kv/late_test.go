@@ -10,7 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
-	"github.com/nsgo-dev/nsgo-cloudflare/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 )
 
 const wait = 5 * time.Second
