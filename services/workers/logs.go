@@ -262,10 +262,11 @@ func logRow(cx *core.Scope, get func() entry, show func(entry)) core.Node {
 		}
 		return all
 	}
+	short := func() bool { return cx.Env().Window().Width < 560 }
 	// A reader takes the row as one thing, so its name is all that shows in it.
 	spoken := func() string {
 		e := get()
-		parts := []string{clockTime(cx, e.Time), e.result(cx), e.title(cx, false)}
+		parts := []string{clockTime(cx, e.Time), e.result(cx), e.title(cx, short())}
 		for _, line := range lines() {
 			parts = append(parts, line.text)
 		}
@@ -279,7 +280,7 @@ func logRow(cx *core.Scope, get func() entry, show func(entry)) core.Node {
 				core.Text{ContentFunc: func() string { return clockTime(cx, get().Time) }, MaxLines: 1, Style: muted.Merge(core.Style{MinWidth: core.Pt(80)})},
 				core.Text{ContentFunc: func() string { return get().result(cx) }, MaxLines: 1, Style: mono.Merge(core.Style{FlexShrink: core.NoShrink, FontWeight: ui.Medium, MinWidth: core.Pt(28)}),
 					StyleFunc: func() core.Style { return core.Style{Color: get().color()} }},
-				core.Text{ContentFunc: func() string { return get().title(cx, cx.Env().Window().Width < 560) }, MaxLines: 1, Style: mono.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+				core.Text{ContentFunc: func() string { return get().title(cx, short()) }, MaxLines: 1, Style: mono.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 			),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				rows := core.Group{}
