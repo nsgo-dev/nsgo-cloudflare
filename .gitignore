@@ -2,4 +2,7 @@
 /dist/
 *.test
 .DS_Store
+._*
+Thumbs.db
+desktop.ini
 /screenshots/

@@ -1,4 +1,9 @@
-<h1 align="center">NSGo Cloudflare</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/banner/en-dark.webp">
+    <img src=".github/banner/en-light.webp" alt="NSGo Cloudflare: Cloudflare's services as native views and Go clients, and Flaredeck, the app made of them" width="100%">
+  </picture>
+</p>
 
 <p align="center">
   <strong>English</strong> |

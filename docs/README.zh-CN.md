@@ -1,4 +1,9 @@
-<h1 align="center">NSGo Cloudflare</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../.github/banner/zh-dark.webp">
+    <img src="../.github/banner/zh-light.webp" alt="NSGo Cloudflare：Cloudflare 的各项服务，做成原生界面和 Go 客户端，以及用它们拼成的应用 Flaredeck" width="100%">
+  </picture>
+</p>
 
 <p align="center">
   <a href="../README.md">English</a> |
