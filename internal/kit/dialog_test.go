@@ -122,3 +122,53 @@ func TestFormUnsaved(t *testing.T) {
 	app.Press("id:form-cancel")
 	app.WaitForGone("id:form", wait)
 }
+
+// TestFormEndsWhileAsking ends the form's request while the form asks about losing its fields: there is nothing left to ask about.
+func TestFormEndsWhileAsking(t *testing.T) {
+	var open *core.Signal[bool]
+	answer := make(chan error)
+	app := start(t, func(cx *core.Scope) core.Node {
+		open = core.NewSignal(cx, true)
+		return kit.Form{Open: open, Title: "Row", TestID: "form", Unsaved: func() bool { return true }, Submit: func() func(context.Context) error {
+			return func(context.Context) error { return <-answer }
+		}}
+	})
+	app.Press("id:form-submit")
+	app.Press("id:form-cancel")
+	app.WaitFor("id:confirm", wait)
+	answer <- nil
+	app.WaitForGone("id:form", wait)
+	app.WaitForGone("id:confirm", wait)
+}
+
+// TestConfirmInTurn asks while another question is open: its button must not change what it does under the user's finger.
+func TestConfirmInTurn(t *testing.T) {
+	var confirm *kit.Confirm
+	app := start(t, func(cx *core.Scope) core.Node { confirm = kit.NewConfirm(cx); return confirm })
+	did := ""
+	ask := func(title string) {
+		app.Post(func() {
+			confirm.Ask(title, "", "Go", func(context.Context) error { return nil }, func() { did += title })
+		})
+		app.Settle()
+	}
+	ask("Leave?")
+	ask("Overwrite?")
+	if !app.Exists("text:Leave?") {
+		t.Fatal("the second question took the place of the first")
+	}
+	app.Press("id:confirm-cancel")
+	app.WaitFor("text:Overwrite?", wait)
+	app.Press("id:confirm-action")
+	app.WaitForGone("id:confirm", wait)
+	if did != "Overwrite?" {
+		t.Fatalf("did %q", did)
+	}
+	ask("Leave?")
+	ask("Overwrite?")
+	app.Press("id:confirm-action")
+	app.WaitForGone("id:confirm", wait)
+	if did != "Overwrite?Leave?" {
+		t.Fatalf("did %q", did)
+	}
+}
