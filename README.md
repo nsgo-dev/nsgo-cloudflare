@@ -11,6 +11,12 @@
 </p>
 
 <p align="center">
+  <a href="https://nsgo.dev/cloudflare/"><img alt="Website" src="https://img.shields.io/badge/Website-nsgo.dev%2Fcloudflare-0969da"></a>
+  <a href="https://nsgo.dev/cloudflare/docs/"><img alt="Docs" src="https://img.shields.io/badge/docs-nsgo.dev%2Fcloudflare-0969da"></a>
+  <a href="https://nsgo.dev/sponsors/"><img alt="Sponsors" src="https://img.shields.io/badge/Sponsors-nsgo.dev-ea4aaa?logo=githubsponsors&logoColor=white"></a>
+</p>
+
+<p align="center">
   Cloudflare's services as native views and Go clients for <a href="https://github.com/nsgo-dev/nsgo">NSGo</a> apps, and Flaredeck, the app made of them.
 </p>
 
