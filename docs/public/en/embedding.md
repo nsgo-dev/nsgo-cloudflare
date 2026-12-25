@@ -1,0 +1,106 @@
+---
+title: Embedding views
+description: Show one Cloudflare service or the whole console in your own NSGo app, with pages of your own beside.
+group: Go packages
+order: 6
+---
+
+A `View` is a `core.Node` that fills what holds it. Give it a session and an ID:
+
+```go
+package main
+
+import (
+	"os"
+
+	"github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+func main() { nsgo.Run(App, nsgo.WindowSize(900, 640)) }
+
+// App opens the window.
+func App(app *core.Scope) {
+	s := session.New(session.Credentials{Token: os.Getenv("CLOUDFLARE_API_TOKEN")}, session.Config{})
+	nsgo.SetMainView(app, func(*core.Scope) core.Node {
+		return dns.View{Session: s, ZoneID: os.Getenv("ZONE_ID"), ZoneName: "example.com"}
+	})
+}
+```
+
+[`examples/embed`](../../../examples/embed/main.go) is a whole app with the console, which shows sample data when it has no token.
+
+## Add the module
+
+In an [NSGo app](https://nsgo.dev/docs/getting-started/) with Go 1.27.5 or later:
+
+```sh
+go get github.com/nsgo-dev/nsgo-cloudflare
+```
+
+Until there is a release, this also moves NSGo in your `go.mod` to the nightly this module requires. `nsgo add` refuses that move, so use `go get`.
+
+## Show one service
+
+Views of an account take `Session` and `AccountID`. Those of a website take `Session`, `ZoneID` and `ZoneName`, and `email.View` takes `AccountID` too. [Services](services.md) lists the packages of each kind, and [Find the IDs](clients.md#find-the-ids) says where the IDs come from.
+
+Some take more:
+
+| Field | Views | Purpose |
+| --- | --- | --- |
+| `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL` and `Speed` of `zones` | Puts a back button before the title |
+| `Project` | `pages` | Opens the project of this name over the list |
+| `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
+
+`zones.Pages()` has DNS, caching, SSL/TLS and speed. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three.
+
+## Show the console
+
+`console.View` has the account switcher and every service in a sidebar, one column at a time in a window narrower than 720 points:
+
+```go
+console.View{Session: s}
+```
+
+| Field | Purpose |
+| --- | --- |
+| `Services` | What the sidebar lists, `console.Services()` when nil |
+| `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
+| `Footer` | Nodes under the sidebar, such as a settings button |
+
+`console.Services()` returns a slice of your own: filter it by `ID`, or append to it.
+
+## Add a page of your own
+
+```go
+func onCall() console.Service {
+	word := func(s string) func(*core.Scope) string { return func(*core.Scope) string { return s } }
+	return console.Service{
+		ID: "oncall", Section: word("My company"), Title: word("On call"), Icon: lucide.Phone,
+		View: func(_ *session.Session, account session.Account) core.Node {
+			return console.Page{Title: "On call", Body: core.Text{Content: account.Name}}
+		},
+	}
+}
+
+func myConsole(s *session.Session) core.Node {
+	return console.View{Session: s, Services: append(console.Services(), onCall())}
+}
+```
+
+- `console.Page` draws the title bar, whose back button leads to the sidebar in a narrow window. If you draw your own, `console.Back` gives that way back.
+- `console.Hold(cx, lost)` has the console ask before it leaves a page while `lost` returns true, as with text not saved.
+- `Section` and `Title` are functions so that they can follow the language. Services of one section stand together when they follow each other in the slice.
+
+## Match your app
+
+- **Theme:** the views take colours, radii and type from your app's theme.
+- **Language:** they show English, or Simplified Chinese when your app has a `zh-Hans` catalog and the user's language calls for it. For another language, add the messages to [your own catalog](https://nsgo.dev/docs/localization/) under the package's import path, such as `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`.
+- **Phones:** call `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})` in your root view, as Flaredeck does, for controls that fit fingers and small windows.
+
+## Keep the credentials
+
+The views write nothing to disk, and where the token lives is up to your app. `Scope.Secrets()` of NSGo reaches the system's keychain. A `session.Session` never changes: to sign in as someone else, make another and show a new view with it.

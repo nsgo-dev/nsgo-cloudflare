@@ -1,0 +1,48 @@
+---
+title: Build and run
+description: Build Flaredeck from source for desktops and phones, and look around with sample data.
+group: Flaredeck
+order: 4
+---
+
+You need [Go](https://go.dev/dl/) 1.27.5 or later. NSGo's tool comes with the repository.
+
+```sh
+git clone https://github.com/nsgo-dev/nsgo-cloudflare
+cd nsgo-cloudflare/apps/flaredeck
+go tool nsgo dev
+```
+
+`dev` builds Flaredeck for this computer and opens it. macOS and iOS need Xcode, and Linux needs GTK 4 and a few more libraries: see [NSGo's requirements](https://nsgo.dev/docs/getting-started/#requirements).
+
+## Look around without an account
+
+Choose **Look around with sample data** on the sign-in page. It opens a made-up account that lives in memory: every service has data, changes stick until you leave, and nothing reaches Cloudflare. **Settings > Leave the demo** goes back.
+
+## Build packages
+
+From `apps/flaredeck`:
+
+```sh
+go tool nsgo build                      # every target of nsgo.yaml
+go tool nsgo build -target macos_arm64  # one of them
+```
+
+The packages go to `dist/releases`. macOS and iOS packages need a Mac with Xcode, so on another computer name the target you want.
+
+| System | Targets |
+| --- | --- |
+| macOS | `macos_arm64`, `macos_x64` |
+| Windows | `windows_x64`, `windows_arm64` |
+| Linux | `linux_x64`, `linux_arm64` |
+| Phones and tablets | `ios`, `android` |
+
+- The repository names no signing files, so give yours before you hand a package out: see [Signing](https://nsgo.dev/docs/building/signing/).
+- The Android app does not run yet ([Limits](limits.md#android)).
+
+## Appearance and language
+
+- **Settings**, under the sidebar, switches between **System**, **Light** and **Dark**. On a desktop, **View > Appearance** does too.
+- Flaredeck follows the system's language: Simplified Chinese or English.
+
+Next: [sign in](signing-in.md) to your own account.

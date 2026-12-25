@@ -1,0 +1,48 @@
+---
+title: Services
+description: The Cloudflare services covered, the package of each, and what its client and view do.
+group: Overview
+order: 2
+---
+
+Every package below is `github.com/nsgo-dev/nsgo-cloudflare/services/<package>`, and has a `Client` and a `View`. An app links only the services it imports. What a service leaves to Cloudflare's dashboard is under [Limits](limits.md#left-to-cloudflares-dashboard).
+
+## Services of an account
+
+These stand in the console's sidebar in this order. A package's name is also its ID there.
+
+| Section | Package | Covers |
+| --- | --- | --- |
+| Domains | `zones` | Websites: status, traffic, cache, SSL/TLS, network settings |
+| Compute | `workers` | Scripts, versions and rollback, secrets, cron triggers, domains and routes, metrics, live logs, publishing code with static assets |
+| | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
+| | `workflows` | Workflows, their instances step by step, events |
+| | `pages` | Projects, deployments and their logs, domains, variables, build settings |
+| | `queues` | Queues, consumers, messages |
+| Storage | `r2` | Buckets, an object browser, public access, CORS and lifecycle |
+| | `d1` | Databases, a table browser, an SQL console, export, time travel |
+| | `kv` | Namespaces, keys and values |
+| | `hyperdrive` | Database configurations: connection, TLS, caching |
+| | `vectorize` | Indexes, vectors, queries, metadata indexes |
+| AI | `workersai` | The model catalogue and a playground |
+| | `aigateway` | Gateways and their logs |
+| Network and security | `access` | Applications, policies, groups, service tokens, the login log |
+| | `tunnels` | Cloudflare Tunnel: status, hostnames, connectors, tokens |
+| | `turnstile` | Widgets and their secrets |
+| Manage account | `tokens` | API tokens of the user and the account |
+| | `audit` | Who changed what in the account, and what it was before |
+
+Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file.
+
+## Services of a website
+
+In the console, these open from a website's page:
+
+| Package | Covers |
+| --- | --- |
+| `dns` | DNS records, zone file import and export |
+| `email` | Email Routing: rules, destination addresses, the catch-all, DNS records |
+| `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules, managed transforms, URL normalization, page rules |
+| `firewall` | WAF custom rules, IP access rules, rate limiting rules, security events |
+
+Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL` and `Speed`.

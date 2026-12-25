@@ -43,4 +43,4 @@ The SDK sends a request again after a conflict, a server error or a lost answer,
 
 ## Why not the web
 
-NSGo builds for the web, but Cloudflare's API sends no CORS headers, so a page in a browser cannot call it without a proxy that would see the token. Flaredeck ships on macOS, Windows, Linux, iOS and Android.
+NSGo builds for the web, but Cloudflare's API sends no CORS headers, so a page in a browser cannot call it without a proxy that would see the token. Flaredeck is for macOS, Windows, Linux, iOS and Android.

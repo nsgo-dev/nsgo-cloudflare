@@ -1,5 +1,5 @@
 .nsgo/
-/dist/
+dist/
 *.test
 .DS_Store
 ._*
