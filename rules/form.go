@@ -1,0 +1,255 @@
+package rules
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/rules/locales"
+)
+
+// newRule is what the form of a new rule starts with.
+func newRule(phase Phase) Rule {
+	r := Rule{Action: phase.Action(), Enabled: true}
+	switch phase {
+	case Redirects:
+		r.Redirect = Redirect{Status: 301}
+	case Rewrites:
+		r.Path = &Value{}
+	case CacheRules:
+		r.Cache.Eligibility = Eligible
+	case Compression:
+		r.Compression = []string{"zstd", "brotli", "gzip"}
+	}
+	return r
+}
+
+// part is the fields of one kind of rule: how they look, what they put into a rule, and whether they can be sent.
+type part struct {
+	view  func(cx *core.Scope) core.Node
+	apply func(r *Rule)
+	valid func() bool
+	// drops says that saving loses the settings the form does not show. A nil one never does.
+	drops func() bool
+}
+
+// rulePage is the form of a rule.
+type rulePage struct {
+	*phaseTab
+	cx               *core.Scope
+	old              Rule
+	name, expression *core.Signal[string]
+	enabled          *core.Signal[bool]
+	part             part
+	saving           *kit.Task
+	// discard asks before what was typed is lost. It belongs to the form, unlike the page's confirm, and so goes with it when a save ends while it asks.
+	discard *kit.Confirm
+}
+
+func newRulePage(t *phaseTab, cx *core.Scope, r Rule) *rulePage {
+	f := &rulePage{phaseTab: t, cx: cx, old: r, name: core.NewSignal(cx, r.Description), expression: core.NewSignal(cx, r.Expression), enabled: core.NewSignal(cx, r.Enabled), saving: kit.NewTask(cx), discard: kit.NewConfirm(cx)}
+	f.part = f.newPart()
+	return f
+}
+
+// newPart is the fields of what the rule does. A rule that does something else than its phase's rules has none, and keeps it.
+func (f *rulePage) newPart() part {
+	none := part{view: func(*core.Scope) core.Node { return core.Group{} }, apply: func(*Rule) {}, valid: func() bool { return true }}
+	if f.old.Action != f.phase.Action() || f.old.ID != "" && f.phase == Redirects && f.old.Redirect.Target == (Value{}) {
+		return none
+	}
+	switch f.phase {
+	case Redirects:
+		return f.redirectPart()
+	case Rewrites:
+		return f.rewritePart()
+	case RequestHeaders, ResponseHeaders:
+		return f.headersPart()
+	case CacheRules:
+		return f.cachePart()
+	case Origins:
+		return f.originPart()
+	case Configuration:
+		return f.configPart()
+	case Compression:
+		return f.compressionPart()
+	}
+	return none
+}
+
+// typed is text without the spaces around it, or was when nobody touched it: another tool's line break at its end is no change.
+func typed(text, was string) string {
+	if text == was {
+		return was
+	}
+	return strings.TrimSpace(text)
+}
+
+// next is the rule as the form has it now.
+func (f *rulePage) next() Rule {
+	r := f.old
+	r.Description, r.Expression, r.Enabled = typed(f.name.Get(), f.old.Description), typed(f.expression.Get(), f.old.Expression), f.enabled.Get()
+	f.part.apply(&r)
+	return r
+}
+
+func (f *rulePage) changed() bool { return !f.next().Same(f.old) }
+
+func (f *rulePage) valid() bool {
+	return strings.TrimSpace(f.expression.Get()) != "" && f.part.valid()
+}
+
+// merge puts into now what the form changed from old to next, and reports false when something of it was changed elsewhere too.
+func merge(now *Rule, old, next Rule) bool {
+	if now.Action != old.Action {
+		return false
+	}
+	ok := set(&now.Description, old.Description, next.Description) && set(&now.Expression, old.Expression, next.Expression) && set(&now.Enabled, old.Enabled, next.Enabled) &&
+		set(&now.Redirect.Target, old.Redirect.Target, next.Redirect.Target) && set(&now.Redirect.Status, old.Redirect.Status, next.Redirect.Status) && set(&now.Redirect.KeepQuery, old.Redirect.KeepQuery, next.Redirect.KeepQuery) &&
+		setBy(&now.Path, old.Path, next.Path, sameValue) && setBy(&now.Query, old.Query, next.Query, sameValue) && setBy(&now.Headers, old.Headers, next.Headers, slices.Equal[[]Header]) &&
+		set(&now.Cache.Eligibility, old.Cache.Eligibility, next.Cache.Eligibility) && set(&now.Cache.Edge, old.Cache.Edge, next.Cache.Edge) && set(&now.Cache.Browser, old.Cache.Browser, next.Cache.Browser) &&
+		set(&now.Origin.HostHeader, old.Origin.HostHeader, next.Origin.HostHeader) && set(&now.Origin.SNI, old.Origin.SNI, next.Origin.SNI) && set(&now.Origin.Host, old.Origin.Host, next.Origin.Host) && set(&now.Origin.Port, old.Origin.Port, next.Origin.Port) &&
+		setBy(&now.Compression, old.Compression, next.Compression, slices.Equal[[]string])
+	if !ok {
+		return false
+	}
+	for _, c := range Configurables {
+		value := now.Config[c.Name]
+		if !set(&value, old.Config[c.Name], next.Config[c.Name]) {
+			return false
+		}
+		if value == "" {
+			delete(now.Config, c.Name)
+		} else {
+			now.Config[c.Name] = value
+		}
+	}
+	return true
+}
+
+func set[T comparable](now *T, old, next T) bool {
+	return setBy(now, old, next, func(a, b T) bool { return a == b })
+}
+
+func setBy[T any](now *T, old, next T, same func(a, b T) bool) bool {
+	if same(next, old) || same(next, *now) {
+		return true
+	}
+	if !same(*now, old) {
+		return false
+	}
+	*now = next
+	return true
+}
+
+// explained is err, in the words of gone when it says that the rule is.
+func explained(err error, gone string) error {
+	if errors.Is(err, ErrGone) {
+		return errors.New(gone)
+	}
+	return err
+}
+
+func (f *rulePage) save() {
+	if !core.Untracked(f.cx, f.valid) {
+		return
+	}
+	next := core.Untracked(f.cx, f.next)
+	gone, changed := locales.Gone(f.cx), locales.Changed(f.cx)
+	var rules Ruleset
+	f.saving.RunQuiet(func(ctx context.Context) (err error) {
+		if f.old.ID == "" {
+			rules, err = f.client.AddRule(ctx, f.ZoneID, f.phase, next)
+			return err
+		}
+		rules, err = f.client.EditRule(ctx, f.ZoneID, f.phase, f.old.ID, func(now *Rule) error {
+			if !merge(now, f.old, next) {
+				return errors.New(changed)
+			}
+			return nil
+		})
+		return explained(err, gone)
+	}, func() {
+		settle(f.page.cx, f.rules, rules)
+		kit.Notify(f.page.cx, locales.Saved(f.page.cx))
+		f.nav.Pop(1)
+	})
+}
+
+// leave goes back, and asks first when that loses what was typed. A save given up that way may have been carried out, so the rules load again.
+func (f *rulePage) leave() {
+	if !core.Untracked(f.cx, f.changed) {
+		f.nav.Pop(1)
+		return
+	}
+	f.discard.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, func() {
+		saving := core.Untracked(f.page.cx, f.saving.Busy)
+		f.nav.Pop(1)
+		if saving {
+			f.rules.Refetch()
+		}
+	})
+}
+
+// zone is the zone's name, or an example of one.
+func (f *rulePage) zone() string {
+	if f.ZoneName == "" {
+		return "example.com"
+	}
+	return f.ZoneName
+}
+
+func (f *rulePage) example() string {
+	switch f.phase {
+	case CacheRules:
+		return `starts_with(http.request.uri.path, "/assets/")`
+	case Compression:
+		return `http.response.content_type.media_type eq "text/html"`
+	}
+	return `http.host eq "` + f.zone() + `" and starts_with(http.request.uri.path, "/old/")`
+}
+
+func (f *rulePage) screen(cx *core.Scope) base.NavPage {
+	title := locales.AddRule(cx)
+	var actions []core.Node
+	if f.old.ID != "" {
+		title = locales.EditRule(cx)
+		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() { f.remove(f.old, func() { f.nav.Pop(1) }) }, TestID: "form-delete"})
+	}
+	actions = append(actions, ui.Button{Text: kit.SaveLabel(cx), Busy: f.saving.Busy, Disabled: func() bool { return !f.valid() }, OnPress: f.save, TestID: "form-save"})
+	fields := []core.Node{
+		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
+		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(f.phase, f.expression, locales.Expression(cx), f.example(), 3, "expression")},
+		f.part.view(cx),
+	}
+	if kept := f.old.Settings(); len(kept) > 0 {
+		lines := make([]string, len(kept))
+		for i, s := range kept {
+			lines[i] = s.Name + ": " + s.Value
+		}
+		fields = append(fields, core.Show{When: func() bool { return f.part.drops == nil || !f.part.drops() }, Then: func(cx *core.Scope) core.Node {
+			return kit.Field{Label: locales.Kept(cx), Control: code(strings.Join(lines, "\n"), "form-kept")}
+		}})
+	}
+	fields = append(fields, toggle(locales.Enabled(cx), f.enabled, "form-enabled"))
+	// What went wrong stands over the fields rather than among them, where a long form would have scrolled it away.
+	body := core.VStack(ui.FillRest,
+		core.Show{When: func() bool { return f.saving.Err() != nil }, Then: func(cx *core.Scope) core.Node {
+			return core.View{Role: core.RoleAlert, Style: core.Style{Padding: core.Symmetric(8, kit.Gutter), Background: core.ColorDanger.Faded(0.08), FlexShrink: core.NoShrink}, Children: []core.Node{
+				core.Text{ContentFunc: func() string { return kit.Explain(cx, f.saving.Err()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "form-error"}}}
+		}},
+		kit.Scroll(fields...))
+	return kit.Page{Title: title, Body: core.Group{body, f.discard}, Back: f.leave, Unsaved: f.changed, Actions: actions, TestID: "rule-page"}.Screen(cx)
+}
+
+// toggle is a switch before its name.
+func toggle(label string, on *core.Signal[bool], testID string) core.Node {
+	return core.HStack(core.Style{Gap: 12}, ui.Switch{Label: label, Checked: on.Get, OnChange: on.Set, TestID: testID}, core.Text{Content: label, Style: ui.TypeBody})
+}
