@@ -52,7 +52,7 @@ cd nsgo-cloudflare/apps/flaredeck
 go tool nsgo dev
 ```
 
-用 [API 令牌](https://dash.cloudflare.com/profile/api-tokens)，或者邮箱加 Global API Key 登录。「创建令牌」会打开 Cloudflare 的表单并预先填好权限。Workers AI、AI Gateway、Tunnel、Turnstile 和 Zone WAF 这五项在 Cloudflare 文档里没有对应的模板键，请在表单里核对，缺的手动加上。用到下面这些时请自己添加：Email Routing Rules 和 Addresses、Single Redirect、Transform Rules、Cache Rules、Config Rules、Origin Rules、Response Compression、Managed Headers、Access: Service Tokens、Hyperdrive、Vectorize。要改动 API 令牌，得用「Create additional tokens」模板创建的令牌登录。凭据只保存在系统钥匙串里，只发往 `api.cloudflare.com`。没有账号时，「用示例数据体验」会打开一个只存在于内存里的虚构账号。
+用 [API 令牌](https://dash.cloudflare.com/profile/api-tokens)，或者邮箱加 Global API Key 登录。「创建令牌」会打开 Cloudflare 的表单并预先填好权限。用不到的可以删掉。要改动 API 令牌，得用「Create additional tokens」模板创建的令牌登录。凭据只保存在系统钥匙串里，只发往 `api.cloudflare.com`。没有账号时，「用示例数据体验」会打开一个只存在于内存里的虚构账号。
 
 ## 用在自己的应用里
 

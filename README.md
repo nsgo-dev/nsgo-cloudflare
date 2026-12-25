@@ -52,7 +52,7 @@ cd nsgo-cloudflare/apps/flaredeck
 go tool nsgo dev
 ```
 
-Sign in with an [API token](https://dash.cloudflare.com/profile/api-tokens), or an email and global API key. "Create a token" opens Cloudflare's form with the permissions filled in. Cloudflare documents no template key for Workers AI, AI Gateway, Tunnel, Turnstile and Zone WAF, so check those five in the form and add what is missing. Add these yourself if you use them: Email Routing Rules and Addresses, Single Redirect, Transform Rules, Cache Rules, Config Rules, Origin Rules, Response Compression, Managed Headers, Access: Service Tokens, Hyperdrive and Vectorize. Changing API tokens takes a token made from the "Create additional tokens" template. The credentials stay in the system's keychain and go to `api.cloudflare.com` alone. Without an account, "Look around with sample data" opens a made-up one that lives in memory.
+Sign in with an [API token](https://dash.cloudflare.com/profile/api-tokens), or an email and global API key. "Create a token" opens Cloudflare's form with the permissions filled in. Take out what you do not use. Changing API tokens takes a token made from the "Create additional tokens" template. The credentials stay in the system's keychain and go to `api.cloudflare.com` alone. Without an account, "Look around with sample data" opens a made-up one that lives in memory.
 
 ## In your own app
 
