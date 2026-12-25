@@ -1,0 +1,106 @@
+---
+title: 嵌入界面
+description: 在自己的 NSGo 应用里显示一项 Cloudflare 服务或整个控制台，并加上自己的页面。
+group: Go 包
+order: 6
+---
+
+`View` 是一个 `core.Node`，会填满容纳它的空间。给它一个会话和一个 ID 即可：
+
+```go
+package main
+
+import (
+	"os"
+
+	"github.com/nsgo-dev/nsgo"
+	"github.com/nsgo-dev/nsgo/core"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+func main() { nsgo.Run(App, nsgo.WindowSize(900, 640)) }
+
+// App opens the window.
+func App(app *core.Scope) {
+	s := session.New(session.Credentials{Token: os.Getenv("CLOUDFLARE_API_TOKEN")}, session.Config{})
+	nsgo.SetMainView(app, func(*core.Scope) core.Node {
+		return dns.View{Session: s, ZoneID: os.Getenv("ZONE_ID"), ZoneName: "example.com"}
+	})
+}
+```
+
+[`examples/embed`](../../../examples/embed/main.go) 是带有控制台的完整应用，没有令牌时显示示例数据。
+
+## 添加模块
+
+在使用 Go 1.27.5 或更高版本的 [NSGo 应用](https://nsgo.dev/zh/docs/getting-started/)里运行：
+
+```sh
+go get github.com/nsgo-dev/nsgo-cloudflare
+```
+
+在正式发布之前，这还会把 `go.mod` 里的 NSGo 换成本模块所依赖的每日构建版。`nsgo add` 会拒绝这样的改动，所以请用 `go get`。
+
+## 显示一项服务
+
+账户的界面需要 `Session` 和 `AccountID`。网站的界面需要 `Session`、`ZoneID` 和 `ZoneName`，其中 `email.View` 还需要 `AccountID`。两类各有哪些包见[服务](services.md)，ID 从哪里来见[查找 ID](clients.md#查找-id)。
+
+有些界面还有别的字段：
+
+| 字段 | 界面 | 用途 |
+| --- | --- | --- |
+| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL` 和 `Speed` | 在标题前放一个返回按钮 |
+| `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
+| `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
+
+`zones.Pages()` 有 DNS、缓存、SSL/TLS 和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个。
+
+## 显示控制台
+
+`console.View` 有账户切换器和列出所有服务的侧边栏，窗口窄于 720 点时一次只显示一栏：
+
+```go
+console.View{Session: s}
+```
+
+| 字段 | 用途 |
+| --- | --- |
+| `Services` | 侧边栏列出的服务，为 nil 时用 `console.Services()` |
+| `Selected`、`Account` | 保存所选服务和账户 ID 的信号，供应用在下次打开时回到原处 |
+| `Footer` | 侧边栏下方的节点，例如设置按钮 |
+
+`console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。
+
+## 添加自己的页面
+
+```go
+func onCall() console.Service {
+	word := func(s string) func(*core.Scope) string { return func(*core.Scope) string { return s } }
+	return console.Service{
+		ID: "oncall", Section: word("My company"), Title: word("On call"), Icon: lucide.Phone,
+		View: func(_ *session.Session, account session.Account) core.Node {
+			return console.Page{Title: "On call", Body: core.Text{Content: account.Name}}
+		},
+	}
+}
+
+func myConsole(s *session.Session) core.Node {
+	return console.View{Session: s, Services: append(console.Services(), onCall())}
+}
+```
+
+- `console.Page` 会画出标题栏，窄窗口里它的返回按钮通往侧边栏。如果标题栏由你自己画，用 `console.Back` 取得同样的返回方式。
+- 有了 `console.Hold(cx, lost)`，在 `lost` 返回 true 时（例如文字还没保存），控制台会先询问再离开页面。
+- `Section` 和 `Title` 是函数，因此可以跟随语言变化。同一分组的服务要在切片里相邻，才会排在一起。
+
+## 与应用保持一致
+
+- **主题**：界面的颜色、圆角和字体取自应用的主题。
+- **语言**：界面显示英文；应用有 `zh-Hans` 语言目录且用户的语言与之匹配时，显示简体中文。要支持其他语言，在[自己的语言目录](https://nsgo.dev/zh/docs/localization/)里用包的导入路径作为键加上文案，例如 `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`。
+- **手机**：像 Flaredeck 那样在根界面里调用 `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})`，控件就会适应手指和小窗口。
+
+## 保存凭据
+
+界面不往磁盘写任何东西，令牌放在哪里由应用决定。NSGo 的 `Scope.Secrets()` 可以访问系统的钥匙串。`session.Session` 创建之后不会改变：要换一个身份登录，就新建一个会话，并用它显示新的界面。

@@ -1,0 +1,48 @@
+---
+title: 服务
+description: 覆盖了哪些 Cloudflare 服务，各在哪个包里，客户端和界面能做什么。
+group: 概览
+order: 2
+---
+
+下面每个包的路径都是 `github.com/nsgo-dev/nsgo-cloudflare/services/<包名>`，都有 `Client` 和 `View`。应用只会链接它导入的服务。哪些操作仍要去 Cloudflare 控制台，见[限制](limits.md#留给-cloudflare-控制台的操作)。
+
+## 账户的服务
+
+它们按这个顺序排在控制台的侧边栏里，包名也就是它在那里的 ID。
+
+| 分组 | 包 | 内容 |
+| --- | --- | --- |
+| 域名 | `zones` | 网站：状态、流量、缓存、SSL/TLS、网络设置 |
+| 计算 | `workers` | 脚本、版本与回滚、机密、定时触发、域名与路由、指标、实时日志，连同静态资源发布代码 |
+| | `durableobjects` | 命名空间、对象、SQL 控制台、导出、指标 |
+| | `workflows` | 工作流、实例的每一步、事件 |
+| | `pages` | 项目、部署与构建日志、域名、变量、构建设置 |
+| | `queues` | 队列、消费者、消息 |
+| 存储 | `r2` | 存储桶、对象浏览、公开访问、CORS 与生命周期 |
+| | `d1` | 数据库、表浏览、SQL 控制台、导出、时间回溯 |
+| | `kv` | 命名空间、键与值 |
+| | `hyperdrive` | 数据库配置：连接、TLS、缓存 |
+| | `vectorize` | 索引、向量、查询、元数据索引 |
+| AI | `workersai` | 模型目录与试用 |
+| | `aigateway` | 网关及其日志 |
+| 网络与安全 | `access` | 应用、策略、用户组、服务令牌、登录日志 |
+| | `tunnels` | Cloudflare Tunnel：状态、主机名、连接器、令牌 |
+| | `turnstile` | 小组件及其密钥 |
+| 管理账户 | `tokens` | 用户与账户的 API 令牌 |
+| | `audit` | 谁改了账户里的什么，改之前是什么 |
+
+发布由多个模块组成或带静态资源的 Worker，只有客户端能做（[发布 Worker](clients.md#发布-worker)）。界面上可以用单个文件新建 Worker。
+
+## 网站的服务
+
+在控制台里，它们从网站的页面打开：
+
+| 包 | 内容 |
+| --- | --- |
+| `dns` | DNS 记录，区域文件导入导出 |
+| `email` | Email Routing：规则、目标地址、兜底规则、DNS 记录 |
+| `rules` | 重定向、URL 重写、标头、缓存、配置、源站与压缩规则，托管转换，URL 规范化，页面规则 |
+| `firewall` | WAF 自定义规则、IP 访问规则、速率限制规则、安全事件 |
+
+`zones` 包还把网站自己的页面做成了单独的界面：`ZoneView`、`Caching`、`SSL` 和 `Speed`。

@@ -1,0 +1,40 @@
+---
+title: Limits
+description: What is not released, why there is no web build, what stays in Cloudflare's dashboard, and size limits.
+group: Overview
+order: 3
+---
+
+## Not released yet
+
+- There are no installers and no store versions of Flaredeck. [Build it from source](flaredeck.md).
+- The Go module has no tagged version. `go get` takes the latest commit, which requires a nightly of NSGo ([Add the module](embedding.md#add-the-module)).
+
+## Android
+
+Flaredeck builds for Android, but an app built with the NSGo version this repository pins crashes as it opens ([nsgo-dev/nsgo#5671](https://github.com/nsgo-dev/nsgo/issues/5671)). The same goes for your own Android app with these views on that version.
+
+## No web build
+
+Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. The views and Flaredeck are for macOS, Windows, Linux, iOS and Android.
+
+## Left to Cloudflare's dashboard
+
+| Service | What stays there |
+| --- | --- |
+| Access | Setting up Zero Trust, editing applications that are not self-hosted, which can be viewed and deleted, and editing policies that belong to one application. |
+| DNS | Adding and editing types other than A, AAAA, CNAME, TXT, MX, NS and PTR. Others, such as SRV, can be viewed and deleted. |
+| Email Routing | Editing rules with matches or actions the form has no fields for. Rules from a Worker's Wrangler configuration change there. |
+| Firewall | Editing rate limiting rules, which are only listed. |
+| Pages | Creating projects and uploading files. A deployment started here builds a branch of the project's repository. |
+| Rules | Adding and editing page rules, which can be viewed and deleted. |
+
+Models of Workers AI that only answer over a WebSocket do not run in the playground.
+
+## Sizes
+
+| What | At most |
+| --- | --- |
+| Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. |
+| Value in KV | 25 MiB |
+| Static asset of a Worker | 25 MiB for each file |

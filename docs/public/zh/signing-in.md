@@ -1,0 +1,79 @@
+---
+title: 登录
+description: 创建带有所需权限的 API 令牌并登录，了解凭据保存在哪里。
+group: Flaredeck
+order: 5
+---
+
+## 用 API 令牌登录
+
+1. 在登录页点击**创建令牌**，浏览器会打开 Cloudflare 的令牌表单，权限已经填好。
+2. 删掉用不到的权限（见[权限](#权限)），并把令牌限制在需要的账户和网站内。
+3. 创建令牌并复制。Cloudflare 只显示一次。
+4. 粘贴到 **API 令牌**，点击**连接**。
+
+只有 Cloudflare 接受了令牌，并且它至少能访问一个账户，Flaredeck 才会保存它。只有网站权限的令牌也可以用，账户会从网站得出。
+
+## 权限
+
+表单会申请下面这些权限。缺少权限的服务会显示 Cloudflare 的拒绝信息，其他服务照常使用。如果只想查看、不做改动，把**编辑**改成**读取**。
+
+表中是链接传给 [Cloudflare 令牌表单](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)的键，没有注明的都申请 `edit`。
+
+| 用于 | 键 |
+| --- | --- |
+| 账户、审计日志 | `account_settings`（read） |
+| 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`（read）、`analytics`（read） |
+| DNS | `dns` |
+| Email Routing | `email_routing_rule`、`email_routing_address` |
+| 规则 | `dynamic_redirect`、`zone_transform_rules`、`managed_headers`、`cache_settings`、`config_settings`、`origin`、`response_compression`、`page_rules` |
+| 防火墙 | `zone_waf`、`firewall_services` |
+| Workers、Durable Objects、Workflows | `workers_scripts`、`workers_routes` |
+| 账户各项服务的指标 | `account_analytics`（read） |
+| Pages | `page` |
+| 队列 | `queues` |
+| R2 | `workers_r2` |
+| D1 | `d1` |
+| KV | `workers_kv_storage` |
+| Hyperdrive | `query_cache` |
+| Vectorize | `vectorize` |
+| Workers AI | `ai` |
+| AI Gateway | `aig` |
+| Access | `access`、`access_acct`、`access_service_token`、`access_audit_log`（read） |
+| 隧道 | `argotunnel` |
+| Turnstile | `challenge_widgets` |
+| 账户的 API 令牌 | `account_api_tokens`（read） |
+
+### 管理 API 令牌
+
+预先填好的权限不允许 Flaredeck 改动 API 令牌。要改动它们，请用有相应权限的令牌登录：
+
+- 管理自己的令牌：用 Cloudflare 的 **Create additional tokens** 模板创建。
+- 管理账户的令牌：加上 **Account API Tokens: Edit** 权限。
+
+## 用 Global API Key 登录
+
+选择 **Global API Key**，填写账户的邮箱和密钥。它能做该用户能做的一切，所以最好用令牌。
+
+## 从环境变量登录
+
+钥匙串里没有凭据时，Flaredeck 会用 `CLOUDFLARE_API_TOKEN` 里的令牌登录，并且不会保存它：
+
+```sh
+CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
+```
+
+## 凭据保存在哪里
+
+- 保存在系统的钥匙串里：macOS 和 iOS 是钥匙串，Windows 是凭据管理器，Linux 是 Secret Service（GNOME Keyring、KWallet），Android 是 Android Keystore。
+- Flaredeck 只把它们发往 `api.cloudflare.com`。
+- 没有钥匙串时（例如没有运行相应服务的 Linux 桌面），Flaredeck 会给出提示，登录状态保持到退出应用为止。
+- **设置 > 退出登录**会从钥匙串里删除凭据。令牌本身仍然有效，直到你在 Cloudflare 删除它。
+
+## 登录遇到问题
+
+| 提示 | 怎么办 |
+| --- | --- |
+| Cloudflare 不接受这些凭据…… | 重新完整复制令牌，并检查它有没有过期或被删除。 |
+| 这些凭据没有可访问的账户…… | 让令牌能访问某个账户或网站。 |
+| 钥匙串未能保存凭据…… | 解锁或设置好系统的钥匙串，再重新登录。 |

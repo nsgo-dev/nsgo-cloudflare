@@ -1,0 +1,48 @@
+---
+title: 构建与运行
+description: 从源码构建桌面和手机上的 Flaredeck，并用示例数据体验。
+group: Flaredeck
+order: 4
+---
+
+需要 [Go](https://go.dev/dl/) 1.27.5 或更高版本，NSGo 的工具随存储库提供。
+
+```sh
+git clone https://github.com/nsgo-dev/nsgo-cloudflare
+cd nsgo-cloudflare/apps/flaredeck
+go tool nsgo dev
+```
+
+`dev` 会为当前电脑构建 Flaredeck 并打开它。macOS 和 iOS 需要 Xcode，Linux 需要 GTK 4 和另外几个库，见 [NSGo 的环境要求](https://nsgo.dev/zh/docs/getting-started/#环境要求)。
+
+## 没有账户也能体验
+
+在登录页点击**用示例数据体验**，会打开一个只存在于内存里的虚构账户：每项服务都有数据，改动会保留到你退出为止，什么都不会发给 Cloudflare。点击**设置 > 退出演示**返回。
+
+## 构建安装包
+
+在 `apps/flaredeck` 里运行：
+
+```sh
+go tool nsgo build                      # nsgo.yaml 里的所有目标
+go tool nsgo build -target macos_arm64  # 只构建其中一个
+```
+
+安装包放在 `dist/releases`。macOS 和 iOS 的安装包需要在装有 Xcode 的 Mac 上构建，所以在其他电脑上请指定要构建的目标。
+
+| 系统 | 目标 |
+| --- | --- |
+| macOS | `macos_arm64`、`macos_x64` |
+| Windows | `windows_x64`、`windows_arm64` |
+| Linux | `linux_x64`、`linux_arm64` |
+| 手机和平板 | `ios`、`android` |
+
+- 存储库没有指定签名文件，要把安装包分发给别人，先配置自己的签名，见[签名](https://nsgo.dev/zh/docs/building/signing/)。
+- Android 应用目前无法运行（[限制](limits.md#android)）。
+
+## 外观与语言
+
+- 侧边栏下方的**设置**可以切换**跟随系统**、**浅色**和**深色**，桌面上也可以用菜单**显示 > 外观**。
+- 界面语言跟随系统：简体中文或英文。
+
+接下来[登录](signing-in.md)自己的账户。

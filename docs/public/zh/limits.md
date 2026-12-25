@@ -1,0 +1,40 @@
+---
+title: 限制
+description: 哪些还没有发布，为什么没有网页版，哪些操作留在 Cloudflare 控制台，以及大小上限。
+group: 概览
+order: 3
+---
+
+## 尚未发布
+
+- Flaredeck 没有安装包，也没有上架应用商店，需要[从源码构建](flaredeck.md)。
+- Go 模块没有版本标签。`go get` 会取最新提交，而它依赖 NSGo 的每日构建版（[添加模块](embedding.md#添加模块)）。
+
+## Android
+
+Flaredeck 可以构建 Android 包，但用本存储库锁定的 NSGo 版本构建的应用一打开就会崩溃（[nsgo-dev/nsgo#5671](https://github.com/nsgo-dev/nsgo/issues/5671)）。你自己的 Android 应用在这个版本上使用这些界面也是如此。
+
+## 没有网页版
+
+Cloudflare 的 API 不返回 CORS 头，浏览器里的页面无法调用它。这些界面和 Flaredeck 面向 macOS、Windows、Linux、iOS 和 Android。
+
+## 留给 Cloudflare 控制台的操作
+
+| 服务 | 要去控制台做的事 |
+| --- | --- |
+| Access | 开通 Zero Trust；编辑非自托管的应用（可以查看和删除）；编辑只属于某个应用的策略。 |
+| DNS | 新建和编辑 A、AAAA、CNAME、TXT、MX、NS、PTR 以外的类型。SRV 等其他类型可以查看和删除。 |
+| Email Routing | 编辑表单里没有对应字段的匹配条件或操作。来自 Worker 的 Wrangler 配置的规则要在配置里改。 |
+| 防火墙 | 编辑速率限制规则，这里只能查看。 |
+| Pages | 新建项目和上传文件。在这里发起的部署会构建项目存储库的一个分支。 |
+| 规则 | 新建和编辑页面规则，这里可以查看和删除。 |
+
+Workers AI 里只通过 WebSocket 应答的模型不能在界面里试用。
+
+## 大小上限
+
+| 内容 | 上限 |
+| --- | --- |
+| 上传到 R2 的对象 | 300 MB，更大的要用 R2 的 S3 API |
+| KV 的值 | 25 MiB |
+| Worker 的静态资源 | 每个文件 25 MiB |

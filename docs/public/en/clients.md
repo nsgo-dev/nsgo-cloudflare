@@ -1,0 +1,166 @@
+---
+title: Clients without a UI
+description: List, change and publish things on Cloudflare from a Go program, handle failures, and call what a client lacks.
+group: Go packages
+order: 7
+---
+
+Every service has a `Client` with plain Go types, on Cloudflare's official Go SDK. This program lists the websites of every account a token reaches:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+func main() {
+	ctx := context.Background()
+	s := session.New(session.Credentials{Token: os.Getenv("CLOUDFLARE_API_TOKEN")}, session.Config{})
+	accounts, err := s.Accounts(ctx)
+	if err != nil {
+		log.Fatal(session.Message(err))
+	}
+	for _, account := range accounts {
+		list, err := zones.NewClient(s).List(ctx, account.ID)
+		if err != nil {
+			log.Fatal(session.Message(err))
+		}
+		for _, zone := range list {
+			fmt.Println(account.Name, zone.ID, zone.Name)
+		}
+	}
+}
+```
+
+A program that uses only clients links no views, and builds with `CGO_ENABLED=0`. [`examples/cli`](../../../examples/cli/main.go) prints the DNS records of a zone.
+
+Add the module with `go get github.com/nsgo-dev/nsgo-cloudflare`. The methods of each package are in its source, or `go doc github.com/nsgo-dev/nsgo-cloudflare/services/dns Client`.
+
+## Find the IDs
+
+Methods take the ID of an account or of a zone, which is a website. The program above prints the zones'. `Session.Accounts` returns the accounts' IDs with their names.
+
+The clients of `workersai` and `aigateway` are for one account, so `NewClient` takes its ID: `workersai.NewClient(s, accountID)`.
+
+## Read a long list
+
+Most lists come whole. Those that can be very long, such as the keys of KV or the objects of R2, come in pages with a cursor for the next one:
+
+```go
+func printKeys(ctx context.Context, s *session.Session, accountID, namespaceID string) error {
+	client, query := kv.NewClient(s), kv.Query{Prefix: "user:"}
+	for {
+		page, err := client.List(ctx, accountID, namespaceID, query)
+		if err != nil {
+			return err
+		}
+		for _, key := range page.Keys {
+			fmt.Println(key.Name)
+		}
+		if page.Cursor == "" {
+			return nil
+		}
+		query.Cursor = page.Cursor
+	}
+}
+```
+
+## Change something
+
+Many updates take a function. The client reads the thing again, has the function edit it and saves the result, so changes made elsewhere in the meantime stay:
+
+```go
+func pointTo(ctx context.Context, s *session.Session, zoneID, recordID, address string) error {
+	_, err := dns.NewClient(s).Update(ctx, zoneID, recordID, func(r *dns.Record) error {
+		r.Content = address
+		return nil
+	})
+	return err
+}
+```
+
+An error from the function saves nothing.
+
+## Handle failures
+
+`session.Message(err)` is what Cloudflare said, fit to show. `session.KindOf(err)` is what it means:
+
+| Kind | Meaning |
+| --- | --- |
+| `KindSignedOut` | Cloudflare does not take the credentials. Some services answer a missing permission this way too, with the code `session.CodeAuthentication`. |
+| `KindForbidden` | The credentials lack the permission |
+| `KindNotFound` | There is no such thing |
+| `KindRateLimited` | Too many requests |
+| `KindOffline` | No answer came |
+| `KindCanceled` | Your context was canceled |
+| `KindOther` | Anything else, which the message says best |
+
+`session.AsAPIError(err)` gives the status and Cloudflare's error codes. Deleting what is already gone is not a failure.
+
+## Publish a Worker
+
+`Publish` uploads a script and its static assets and gives it all the traffic, as `wrangler deploy` does. Bundle the modules beforehand if they need it:
+
+```go
+func publish(ctx context.Context, s *session.Session, accountID string, source, auth []byte) error {
+	client := workers.NewClient(s)
+	err := client.Publish(ctx, accountID, workers.Upload{
+		Name: "my-site", File: "index.js", Source: source,
+		Modules: []workers.Module{{Name: "lib/auth.js", Content: auth}},
+		Assets:  &workers.Assets{Files: os.DirFS("dist"), Binding: "ASSETS"},
+	})
+	if err != nil {
+		return err
+	}
+	on := true
+	_, err = client.SetWorkersDev(ctx, accountID, "my-site", &on, nil)
+	return err
+}
+```
+
+- A new script has no address until `SetWorkersDev`, `AttachDomain` or `AddRoute` gives it one.
+- Publishing again uploads only the files that changed, and keeps the Worker's secrets, bindings, triggers and settings.
+- `Create` does the same for a new script, and fails with `workers.ErrExists` rather than replace one.
+- For static assets alone, leave out `File`, `Source` and `Modules`.
+- Everything in `Files` becomes public, dotfiles included, unless `Assets.Ignore` leaves it out. With an `.assetsignore` or a `_worker.js` at the top, `Ignore` is required.
+- For a single-page app, set `Assets.NotFoundHandling` to `"single-page-application"`.
+
+## Follow a live log or an answer
+
+`workers.Client.Tail` and the `Chat` and `Stream` methods of `workersai` return sequences to range over. Breaking the loop ends the request:
+
+```go
+func follow(ctx context.Context, s *session.Session, accountID string) error {
+	for event, err := range workers.NewClient(s).Tail(ctx, accountID, "my-site", nil) {
+		if err != nil {
+			return err
+		}
+		fmt.Println(event.Method, event.URL, event.Outcome)
+	}
+	return nil
+}
+```
+
+## Call what a client lacks
+
+- `s.JSON` sends and reads JSON, `s.Do` gives the raw answer, and `s.GraphQL` queries the analytics.
+- `s.Options()` makes any service of Cloudflare's SDK send requests as the session. The SDK repeats a request whose answer was lost, so give creations `session.Once()`.
+
+```go
+func developmentMode(ctx context.Context, s *session.Session, zoneID string) (string, error) {
+	var setting struct{ Value string }
+	err := s.JSON(ctx, "GET", "zones/"+zoneID+"/settings/development_mode", nil, nil, &setting)
+	return setting.Value, err
+}
+```
+
+## Change how requests are sent
+
+`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, and `Options` for every request of the SDK. A session never changes once made, so goroutines can share it.
