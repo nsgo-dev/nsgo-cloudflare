@@ -242,7 +242,10 @@ func queuesData(s *Server) {
 		return Refuse(http.StatusNotFound, 11002, "The specified consumer does not exist.")
 	}))
 	s.Handle("DELETE "+base+"/{queue}/consumers/{consumer}", in(func(r *Request, q *queueState) Response {
-		q.consumers = slices.DeleteFunc(q.consumers, func(c map[string]any) bool { return c["consumer_id"] == r.PathValue("consumer") })
+		n := len(q.consumers)
+		if q.consumers = slices.DeleteFunc(q.consumers, func(c map[string]any) bool { return c["consumer_id"] == r.PathValue("consumer") }); len(q.consumers) == n {
+			return Refuse(http.StatusNotFound, 11002, "The specified consumer does not exist.")
+		}
 		return Result(nil)
 	}))
 
