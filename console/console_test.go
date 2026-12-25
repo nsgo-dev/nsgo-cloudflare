@@ -234,6 +234,8 @@ func TestHeld(t *testing.T) {
 	app.Press("id:service-one")
 	app.WaitFor("text:Editing for Acme Labs", 5*time.Second)
 	app.Post(func() { unsaved.Set(true) })
+	// On a device the post may run after the press that follows it.
+	app.WaitFor("text:Editing for Acme Labs, unsaved", 5*time.Second)
 	app.Press("id:service-two")
 	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-cancel")
@@ -256,5 +258,10 @@ type editing struct {
 func (e editing) Render(cx *core.Scope) core.Node {
 	*e.unsaved = core.NewSignal(cx, false)
 	console.Hold(cx, (*e.unsaved).Get)
-	return core.Text{Content: "Editing for " + e.account}
+	return core.Text{ContentFunc: func() string {
+		if (*e.unsaved).Get() {
+			return "Editing for " + e.account + ", unsaved"
+		}
+		return "Editing for " + e.account
+	}}
 }
