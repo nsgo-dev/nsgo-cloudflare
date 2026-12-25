@@ -293,8 +293,10 @@ func set[T comparable](now *T, old, next T) bool {
 
 // full is the whole name of what the dialog calls name.
 func (p *page) full(name string) string {
-	switch {
-	case p.ZoneName == "" || name == p.ZoneName || strings.HasSuffix(name, "."+p.ZoneName):
+	// DNS knows no case, and a dot at the end is the root's.
+	name = strings.TrimSuffix(name, ".")
+	switch lower, zone := strings.ToLower(name), strings.ToLower(p.ZoneName); {
+	case zone == "" || lower == zone || strings.HasSuffix(lower, "."+zone):
 		return name
 	case name == "@":
 		return p.ZoneName

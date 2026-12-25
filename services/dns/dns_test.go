@@ -73,6 +73,28 @@ func TestAddRecord(t *testing.T) {
 	app.Screenshot("added")
 }
 
+// TestWholeName takes a name with the zone's in it as whole, however it is written: DNS knows no case, and a dot at the end is the root's.
+func TestWholeName(t *testing.T) {
+	for typed, want := range map[string]string{"Www2.Example.COM": "Www2.Example.COM", "www2.example.com.": "www2.example.com", "EXAMPLE.com": "EXAMPLE.com", "example.com.": "example.com", "@": "example.com", "www2": "www2.example.com", "www2.": "www2.example.com"} {
+		s := cftest.Demo()
+		var made struct{ Name string }
+		s.Handle("POST /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response {
+			r.Decode(&made)
+			return cftest.Result(map[string]any{"id": "x", "type": "A", "name": made.Name})
+		})
+		app := start(t, s, 900)
+		app.WaitFor("text:staging", 5*time.Second)
+		app.Press("id:add")
+		app.Type("id:record-name", typed)
+		app.Type("id:record-content", "192.0.2.77")
+		app.Press("id:record-form-submit")
+		app.WaitForGone("id:record-form", 5*time.Second)
+		if made.Name != want {
+			t.Errorf("%q is sent as %q, not %q", typed, made.Name, want)
+		}
+	}
+}
+
 // record returns the zone's record of the type and name.
 func record(t *testing.T, c *dns.Client, typ, name string) dns.Record {
 	t.Helper()
