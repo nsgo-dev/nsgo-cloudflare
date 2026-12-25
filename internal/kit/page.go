@@ -16,8 +16,6 @@ type Leave struct {
 	// When reports whether there is anywhere to go now; nil means always.
 	When func() bool
 	Go   func()
-	// over counts the pages over the first one, of the service's stack and of those in it.
-	over int
 }
 
 // LeaveKey is provided by what shows a service view beside its own navigation.
@@ -60,21 +58,15 @@ func (p Page) Screen(cx *core.Scope) base.NavPage {
 	}
 	header := ui.NavHeader{OnBack: p.Back, BackLabel: locales.Back(cx), Trailing: p.Actions}
 	leave := LeaveKey.Use(cx)
-	if outer := outermost.Use(cx); outer != nil {
-		if p.Back == nil && leave == outer {
-			// The page still shows while one slides over it, which back is then for.
-			takes := func() bool { return outer.over == 0 && (outer.When == nil || outer.When()) }
-			cx.OnBackPressWith(func() bool {
-				if !takes() {
-					return false
-				}
-				outer.Go()
-				return true
-			}, core.BackOptions{Takes: takes})
-		} else {
-			outer.over++
-			cx.Cleanup(func() { outer.over-- })
-		}
+	if outer := outermost.Use(cx); outer != nil && p.Back == nil && leave == outer {
+		takes := func() bool { return outer.When == nil || outer.When() }
+		cx.OnBackPressWith(func() bool {
+			if !takes() {
+				return false
+			}
+			outer.Go()
+			return true
+		}, core.BackOptions{Takes: takes})
 	}
 	if p.Back != nil || leave == nil {
 		return ui.NavPage(cx, page, header)

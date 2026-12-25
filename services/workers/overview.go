@@ -44,10 +44,10 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 		),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			b := binding.Get()
-			return kit.Info{Open: open, Title: b.Name, Text: typeName(cx, b.Type), TestID: "binding", Children: []core.Node{scrolled(
+			return kit.Info{Open: open, Title: b.Name, Text: typeName(cx, b.Type), TestID: "binding", Children: []core.Node{
 				core.HStack(core.Style{Gap: 8, AlignItems: core.AlignStart},
 					core.Text{Content: b.Target, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-					kit.CopyButton(cx, b.Name, func() string { return b.Target })))}}
+					kit.CopyButton(cx, b.Name, func() string { return b.Target }))}}
 		}),
 	}
 }

@@ -122,11 +122,7 @@ func (p *playground) page(cx *core.Scope, back func()) base.NavPage {
 				return core.Scroll{TestID: "aside", Style: core.Style{Width: core.Pt(290), FlexShrink: core.NoShrink, Borders: core.Edges{Left: 1}, BorderColor: ui.ColorLine},
 					Children: []core.Node{core.VStack(core.Style{Gap: 20, Padding: core.All(16)}, p.aside(cx, schema, use)...)}}
 			}, Else: func(cx *core.Scope) core.Node {
-				// A centred dialog clips what is taller than the window, so its content scrolls on its own.
-				return kit.Info{Open: p.details, Title: p.model.Short(), TestID: "details", Children: []core.Node{
-					core.Scroll{StyleFunc: func() core.Style { return core.Style{MaxHeight: core.Pt(max(cx.Env().Window().Height-190, 160))} },
-						Children: []core.Node{core.VStack(core.Style{Gap: 20, Padding: core.Symmetric(2, 2)}, p.aside(cx, schema, use)...)}},
-				}}
+				return kit.Info{Open: p.details, Title: p.model.Short(), TestID: "details", Children: []core.Node{core.VStack(core.Style{Gap: 20}, p.aside(cx, schema, use)...)}}
 			}},
 		)
 	}}
