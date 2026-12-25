@@ -23,25 +23,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
       - run: |
-          r=0
-          for p in console apps/flaredeck; do
-            xvfb-run -a go tool nsgo test -target linux "./$p" || r=1
+          for i in $(seq 1 25); do
+            xvfb-run -a go tool nsgo test -target linux -run '^TestLeaver$' ./console 2>&1 | grep -E "try|TestLeaver|passed|_test.go" || true
           done
-          exit $r
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - shell: bash
-        run: |
-          r=0
-          for p in console apps/flaredeck; do
-            go tool nsgo test -target windows "./$p" || r=1
-          done
-          exit $r

@@ -359,8 +359,17 @@ func TestLeaver(t *testing.T) {
 		t.Fatalf("it left %d times before the user agreed", left)
 	}
 	known := false
-	app.Post(func() { known = leaver.Unsaved() })
-	app.WaitUntil(5*time.Second, func() bool { return known })
+	runs := 0
+	app.Post(func() { runs++; known = leaver.Unsaved() })
+	app.Settle()
+	for i := 0; i < 20 && !known; i++ {
+		t.Errorf("try %d: ran %d times, known %v, text unsaved %v, dialog %v", i, runs, known, app.Exists("text:Editing for Acme Labs, unsaved"), app.Exists("id:confirm"))
+		time.Sleep(50 * time.Millisecond)
+		if i == 5 {
+			app.Post(func() { runs += 100; known = leaver.Unsaved() })
+		}
+		app.Settle()
+	}
 	app.Press("id:confirm-action")
 	app.WaitUntil(5*time.Second, func() bool { return left == 2 })
 }
