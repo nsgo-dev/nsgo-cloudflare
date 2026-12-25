@@ -42,7 +42,7 @@ type Settings struct {
 	CompatibilityDate  string
 	CompatibilityFlags []string
 	UsageModel         string
-	// Placement is "smart" when Cloudflare chooses where the script runs by what it talks to.
+	// Placement is "smart" when Cloudflare chooses where the script runs by what it talks to, or else what the script is to run near: a cloud region such as "aws:us-east-1", a host with its port, or a hostname. It is empty for a script that runs where its visitor is.
 	Placement string
 	Bindings  []Binding
 }
@@ -169,17 +169,34 @@ func (c *Client) Settings(ctx context.Context, accountID, script string) (Settin
 	// The SDK's binding is a union that drops what it does not know; every field of it is wanted here.
 	var got struct {
 		runtime
-		Bindings  bindings `json:"bindings"`
-		Placement struct {
-			Mode string `json:"mode"`
-		} `json:"placement"`
+		Bindings  bindings  `json:"bindings"`
+		Placement placement `json:"placement"`
 	}
 	if err := c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, script, "settings"), nil, nil, &got); err != nil {
 		return Settings{}, err
 	}
 	s := got.settings(got.Bindings)
-	s.Placement = got.Placement.Mode
+	s.Placement = got.Placement.String()
 	return s, nil
+}
+
+// placement is where a script is to run: a mode, or places to run near, which stand on their own or in a list.
+type placement struct {
+	Mode string `json:"mode"`
+	place
+	Target []place `json:"target"`
+}
+
+type place struct{ Region, Host, Hostname string }
+
+func (p placement) String() string {
+	var near []string
+	for _, at := range append([]place{p.place}, p.Target...) {
+		if name := cmp.Or(at.Region, at.Host, at.Hostname); name != "" {
+			near = append(near, name)
+		}
+	}
+	return cmp.Or(strings.Join(near, ", "), p.Mode)
 }
 
 // runtime is what a script's settings and a version's have in common.
