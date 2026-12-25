@@ -8,17 +8,24 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
+	"github.com/nsgo-dev/nsgo-cloudflare/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/vectorize"
 	"github.com/nsgo-dev/nsgo-cloudflare/workers"
+	"github.com/nsgo-dev/nsgo-cloudflare/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/zones"
 )
 
@@ -61,6 +68,31 @@ func TestOnce(t *testing.T) {
 			_, err := r2.NewClient(s).CreateBucket(ctx, "a", r2.NewBucket{Name: "files"})
 			return err
 		},
+		"mail rule": func() error {
+			_, err := email.NewClient(s).CreateRule(ctx, "z", email.Rule{})
+			return err
+		},
+		"mail address": func() error { _, err := email.NewClient(s).AddAddress(ctx, "a", "dana@example.com"); return err },
+		"application":  func() error { _, err := access.NewClient(s).CreateApp(ctx, "a", access.App{}); return err },
+		"policy":       func() error { _, err := access.NewClient(s).CreatePolicy(ctx, "a", access.Policy{}); return err },
+		"group":        func() error { _, err := access.NewClient(s).CreateGroup(ctx, "a", access.Group{}); return err },
+		"service token": func() error {
+			_, err := access.NewClient(s).CreateToken(ctx, "a", "ci", "8760h")
+			return err
+		},
+		"service token's secret": func() error { _, err := access.NewClient(s).RotateToken(ctx, "a", "t", 0); return err },
+		"instance":               func() error { _, err := workflows.NewClient(s).Start(ctx, "a", "w", "", ""); return err },
+		"event":                  func() error { return workflows.NewClient(s).SendEvent(ctx, "a", "w", "i", "paid", "{}") },
+		"configuration": func() error {
+			_, err := hyperdrive.NewClient(s).Create(ctx, "a", hyperdrive.Config{}, hyperdrive.Secrets{})
+			return err
+		},
+		"index": func() error {
+			_, err := vectorize.NewClient(s).Create(ctx, "a", vectorize.Index{Name: "docs", Dimensions: 768, Metric: "cosine"})
+			return err
+		},
+		"token": func() error { _, _, err := tokens.NewClient(s).Create(ctx, tokens.User, tokens.Token{}); return err },
+		"roll":  func() error { _, err := tokens.NewClient(s).Roll(ctx, tokens.User, "t"); return err },
 	} {
 		asked.Store(0)
 		if err := create(); err == nil {
@@ -77,17 +109,28 @@ func TestGone(t *testing.T) {
 	s, _ := answering(t, http.StatusNotFound)
 	ctx := context.Background()
 	for name, remove := range map[string]func() error{
-		"zone":        func() error { return zones.NewClient(s).Delete(ctx, "z") },
-		"record":      func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },
-		"access rule": func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
-		"tunnel":      func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
-		"widget":      func() error { return turnstile.NewClient(s).Delete(ctx, "a", "w") },
-		"queue":       func() error { return queues.NewClient(s).Delete(ctx, "a", "q") },
-		"namespace":   func() error { return kv.NewClient(s).DeleteNamespace(ctx, "a", "n") },
-		"key":         func() error { return kv.NewClient(s).Delete(ctx, "a", "n", "k") },
-		"database":    func() error { return d1.NewClient(s).Delete(ctx, "a", "d") },
-		"project":     func() error { return pages.NewClient(s).DeleteProject(ctx, "a", "p") },
-		"worker":      func() error { return workers.NewClient(s).Delete(ctx, "a", "w", false) },
+		"zone":          func() error { return zones.NewClient(s).Delete(ctx, "z") },
+		"record":        func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },
+		"access rule":   func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
+		"tunnel":        func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
+		"widget":        func() error { return turnstile.NewClient(s).Delete(ctx, "a", "w") },
+		"queue":         func() error { return queues.NewClient(s).Delete(ctx, "a", "q") },
+		"namespace":     func() error { return kv.NewClient(s).DeleteNamespace(ctx, "a", "n") },
+		"key":           func() error { return kv.NewClient(s).Delete(ctx, "a", "n", "k") },
+		"database":      func() error { return d1.NewClient(s).Delete(ctx, "a", "d") },
+		"project":       func() error { return pages.NewClient(s).DeleteProject(ctx, "a", "p") },
+		"worker":        func() error { return workers.NewClient(s).Delete(ctx, "a", "w", false) },
+		"mail rule":     func() error { return email.NewClient(s).DeleteRule(ctx, "z", "r") },
+		"mail address":  func() error { return email.NewClient(s).DeleteAddress(ctx, "a", "d") },
+		"application":   func() error { return access.NewClient(s).DeleteApp(ctx, "a", "p") },
+		"policy":        func() error { return access.NewClient(s).DeletePolicy(ctx, "a", "p") },
+		"group":         func() error { return access.NewClient(s).DeleteGroup(ctx, "a", "g") },
+		"service token": func() error { return access.NewClient(s).DeleteToken(ctx, "a", "t") },
+		"workflow":      func() error { return workflows.NewClient(s).Delete(ctx, "a", "w") },
+		"configuration": func() error { return hyperdrive.NewClient(s).Delete(ctx, "a", "c") },
+		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
+		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
+		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
 	} {
 		if err := remove(); err != nil {
 			t.Errorf("%s: %v", name, err)

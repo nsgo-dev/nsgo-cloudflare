@@ -1,22 +1,33 @@
 package console
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/console/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/d1"
+	"github.com/nsgo-dev/nsgo-cloudflare/durableobjects"
+	"github.com/nsgo-dev/nsgo-cloudflare/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
+	"github.com/nsgo-dev/nsgo-cloudflare/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/vectorize"
 	"github.com/nsgo-dev/nsgo-cloudflare/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/workersai"
+	"github.com/nsgo-dev/nsgo-cloudflare/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/zones"
 )
 
@@ -24,12 +35,16 @@ import (
 func Services() []Service {
 	return []Service{
 		{ID: "zones", Section: locales.Domains, Title: locales.Zones, Icon: lucide.Globe, View: func(s *session.Session, a session.Account) core.Node {
-			return zones.View{Session: s, AccountID: a.ID, Pages: append(zones.Pages(), zones.Page{ID: "firewall", Title: locales.Firewall, Icon: lucide.ShieldAlert, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-				return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
-			}})}
+			return zones.View{Session: s, AccountID: a.ID, Pages: zonePages()}
 		}},
 		{ID: "workers", Section: locales.Compute, Title: locales.Workers, Icon: lucide.Zap, View: func(s *session.Session, a session.Account) core.Node {
 			return workers.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "durableobjects", Section: locales.Compute, Title: locales.DurableObjects, Icon: lucide.Boxes, View: func(s *session.Session, a session.Account) core.Node {
+			return durableobjects.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "workflows", Section: locales.Compute, Title: locales.Workflows, Icon: lucide.Workflow, View: func(s *session.Session, a session.Account) core.Node {
+			return workflows.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "pages", Section: locales.Compute, Title: locales.Pages, Icon: lucide.PanelsTopLeft, View: func(s *session.Session, a session.Account) core.Node {
 			return pages.View{Session: s, AccountID: a.ID}
@@ -46,11 +61,20 @@ func Services() []Service {
 		{ID: "kv", Section: locales.Storage, Title: locales.Kv, Icon: lucide.KeyRound, View: func(s *session.Session, a session.Account) core.Node {
 			return kv.View{Session: s, AccountID: a.ID}
 		}},
+		{ID: "hyperdrive", Section: locales.Storage, Title: locales.Hyperdrive, Icon: lucide.DatabaseZap, View: func(s *session.Session, a session.Account) core.Node {
+			return hyperdrive.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "vectorize", Section: locales.Storage, Title: locales.Vectorize, Icon: lucide.Radar, View: func(s *session.Session, a session.Account) core.Node {
+			return vectorize.View{Session: s, AccountID: a.ID}
+		}},
 		{ID: "workersai", Section: locales.Ai, Title: locales.WorkersAI, Icon: lucide.Sparkles, View: func(s *session.Session, a session.Account) core.Node {
 			return workersai.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "aigateway", Section: locales.Ai, Title: locales.AiGateway, Icon: lucide.Waypoints, View: func(s *session.Session, a session.Account) core.Node {
 			return aigateway.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, View: func(s *session.Session, a session.Account) core.Node {
+			return access.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "tunnels", Section: locales.Security, Title: locales.Tunnels, Icon: lucide.Cable, View: func(s *session.Session, a session.Account) core.Node {
 			return tunnels.View{Session: s, AccountID: a.ID}
@@ -58,5 +82,23 @@ func Services() []Service {
 		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, View: func(s *session.Session, a session.Account) core.Node {
 			return turnstile.View{Session: s, AccountID: a.ID}
 		}},
+		{ID: "tokens", Section: locales.Manage, Title: locales.Tokens, Icon: lucide.KeySquare, View: func(s *session.Session, a session.Account) core.Node {
+			return tokens.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "audit", Section: locales.Manage, Title: locales.Audit, Icon: lucide.ScrollText, View: func(s *session.Session, a session.Account) core.Node {
+			return audit.View{Session: s, AccountID: a.ID}
+		}},
 	}
+}
+
+// zonePages are a zone's: those of zones, with email beside the DNS records it writes, and what decides on requests at the end.
+func zonePages() []zones.Page {
+	pages := slices.Insert(zones.Pages(), 1, zones.Page{ID: "email", Title: locales.Email, Icon: lucide.Mail, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return email.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+	}})
+	return append(pages, zones.Page{ID: "rules", Title: locales.Rules, Icon: lucide.Route, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+	}}, zones.Page{ID: "firewall", Title: locales.Firewall, Icon: lucide.ShieldAlert, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+	}})
 }
