@@ -8,6 +8,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -144,8 +145,14 @@ func d1Data(s *Server) {
 		return Page(r, list)
 	})
 	s.Handle("POST "+path, func(r *Request) Response {
-		var in struct{ Name, Jurisdiction string }
+		var in struct {
+			Name, Jurisdiction string
+			Hint               string `json:"primary_location_hint"`
+		}
 		r.Decode(&in)
+		if !d1Nameable.MatchString(in.Name) || in.Jurisdiction != "" && !slices.Contains([]string{"eu", "fedramp", "us"}, in.Jurisdiction) || in.Hint != "" && !slices.Contains([]string{"wnam", "enam", "weur", "eeur", "apac", "oc"}, in.Hint) {
+			return Refuse(http.StatusBadRequest, 7400, "The request is malformed.")
+		}
 		for _, d := range databases {
 			if d.info["name"] == in.Name {
 				return Refuse(http.StatusBadRequest, 7502, "A database with that name already exists")
@@ -200,13 +207,14 @@ func d1Data(s *Server) {
 		}
 		r.Decode(&in)
 		at := d.bookmark(d.tables, demoTime.Unix())
-		answer := map[string]any{"type": "export", "success": true, "at_bookmark": at, "status": "active", "messages": []string{"Generating the dump"}}
+		status, answer := http.StatusAccepted, map[string]any{"type": "export", "success": true, "at_bookmark": at, "status": "active", "messages": []string{"Generating the dump"}}
 		if in.Bookmark == at {
+			status = http.StatusOK
 			file := d.info["name"].(string) + ".sql"
 			answer["status"], answer["messages"] = "complete", []string{"Uploaded part 1"}
 			answer["result"] = map[string]any{"filename": file, "signed_url": base + "/signed/d1/" + base64.RawURLEncoding.EncodeToString(d.dump(in.Dump.NoSchema, in.Dump.NoData, in.Dump.Tables)) + "/" + file}
 		}
-		return Result(answer)
+		return envelope(status, map[string]any{"result": answer})
 	})
 	// What the export's signed URL answers, which stands outside the API and takes no credentials.
 	s.Handle("GET /signed/d1/{data}/{file}", func(r *Request) Response {
@@ -422,6 +430,9 @@ func d1Answer(columns []string, rows [][]any, read, written int) map[string]any 
 	}
 	return map[string]any{"success": true, "results": map[string]any{"columns": columns, "rows": rows}, "meta": d1Meta(read, written, written > 0)}
 }
+
+// d1Nameable is what a database can be called.
+var d1Nameable = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 // d1Verbs start the statements SQLite knows.
 var d1Verbs = []string{"SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "PRAGMA", "WITH", "REPLACE", "EXPLAIN", "VALUES", "ANALYZE", "REINDEX", "VACUUM", "BEGIN", "COMMIT", "ROLLBACK"}
