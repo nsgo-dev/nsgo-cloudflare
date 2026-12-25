@@ -99,6 +99,7 @@ func TestOverview(t *testing.T) {
 	for _, want := range []string{"id:requests", "text:v30", "text:v31", "text:90%", "text:10%", "text:ada@example.com", "text:2026-11-02", "text:nodejs_compat", "text:KV namespace", "text:Workers AI", "text:customer-uploads"} {
 		app.WaitFor(want, wait)
 	}
+	app.WaitFor("id:chart", wait)
 	app.Hover("id:chart")
 	app.WaitFor("text:/ · .* requests, /", wait)
 	app.Press("id:binding-DB")
@@ -535,6 +536,7 @@ func TestLook(t *testing.T) {
 	app.Press("id:create-cancel")
 	open(t, app, "acme-api", "overview")
 	app.WaitFor("id:binding-DB", wait)
+	app.WaitFor("id:chart", wait)
 	app.Hover("id:chart")
 	dialog("overview-hover")
 	app.Press("id:binding-DB")

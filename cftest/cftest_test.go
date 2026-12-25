@@ -39,3 +39,13 @@ func TestHandleAgain(t *testing.T) {
 		t.Errorf("answers %q, %v", got, err)
 	}
 }
+
+// TestPath refuses what Cloudflare does not route, which net/http would tidy up: a client that leaves an ID out, or an escape, has to fail here too.
+func TestPath(t *testing.T) {
+	s := cftest.Demo()
+	for _, path := range []string{"/accounts/" + cftest.AccountID + "/r2/buckets", "accounts/" + cftest.AccountID + "//r2/buckets", "accounts//r2/buckets", "accounts/x/../" + cftest.AccountID + "/r2/buckets"} {
+		if err := s.Session().JSON(t.Context(), "GET", path, nil, nil, nil); session.KindOf(err) != session.KindNotFound {
+			t.Errorf("%s answers %v", path, err)
+		}
+	}
+}

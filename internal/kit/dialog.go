@@ -60,6 +60,12 @@ func (f Form) Render(cx *core.Scope) core.Node {
 		action = locales.Save(cx)
 	}
 	confirm := NewConfirm(cx)
+	cx.Effect(func() {
+		if !f.Open.Get() {
+			// The form may close by itself while it asks, as when its request succeeds.
+			confirm.close()
+		}
+	})
 	leave := func() {
 		if f.Unsaved == nil || !core.Untracked(cx, f.Unsaved) {
 			f.Open.Set(false)
@@ -122,11 +128,17 @@ type question struct {
 	done                       func()
 }
 
-// Confirm asks before something that cannot be undone. Closing it gives up the request it sent, as a Form's. A page makes one, renders it once and asks through it.
+// is reports whether both ask the same.
+func (q *question) is(o *question) bool {
+	return q.title == o.title && q.text == o.text && q.action == o.action && q.typed == o.typed
+}
+
+// Confirm asks before something that cannot be undone. Closing it gives up the request it sent, as a Form's. A page makes one, renders it once and asks through it. What is asked while another question is open waits until the user says no to that one, and is dropped when they say yes: the button must not change what it does under their finger.
 type Confirm struct {
 	open  *core.Signal[bool]
 	asked *core.Signal[*question]
 	typed *core.Signal[string]
+	next  *question
 }
 
 // NewConfirm returns the page's confirmation.
@@ -141,15 +153,41 @@ func (c *Confirm) Ask(title, text, action string, work func(ctx context.Context)
 
 // AskTyped is Ask for what takes data with it, such as a database: the user types name first.
 func (c *Confirm) AskTyped(name, title, text, action string, work func(ctx context.Context) error, done func()) {
-	c.asked.Set(&question{title: title, text: text, action: action, typed: name, work: work, done: done})
+	q := &question{title: title, text: text, action: action, typed: name, work: work, done: done}
+	if c.open.GetUntracked() && !q.is(c.asked.GetUntracked()) {
+		c.next = q
+		return
+	}
+	c.show(q)
+}
+
+func (c *Confirm) show(q *question) {
+	c.asked.Set(q)
 	c.typed.Set("")
 	c.open.Set(true)
+}
+
+// close takes the question back, and the one that waits.
+func (c *Confirm) close() {
+	c.next = nil
+	c.open.Set(false)
 }
 
 // Render implements core.Node.
 func (c *Confirm) Render(cx *core.Scope) core.Node {
 	task := NewTask(cx)
 	task.Follow(c.open)
+	cx.Effect(func() {
+		if c.open.Get() {
+			return
+		}
+		cx.Post(func() {
+			if q := c.next; q != nil && !c.open.GetUntracked() {
+				c.next = nil
+				c.show(q)
+			}
+		})
+	})
 	matches := func() bool { q := c.asked.Get(); return q.typed == "" || c.typed.Get() == q.typed }
 	run := func() {
 		if !core.Untracked(cx, matches) {
@@ -159,7 +197,7 @@ func (c *Confirm) Render(cx *core.Scope) core.Node {
 		task.RunQuiet(q.work, func() {
 			// A question asked since is not this one's to close.
 			if c.asked.GetUntracked() == q {
-				c.open.Set(false)
+				c.close()
 			}
 			if q.done != nil {
 				q.done()

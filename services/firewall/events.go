@@ -40,6 +40,8 @@ type eventsTab struct {
 	older *core.Signal[batch]
 	ended *core.Signal[bool]
 	more  *kit.Task
+	// wanted is whether the events after the last one were asked for and have not come. The list asks once per number of rows, so what first brings again has to ask for them itself.
+	wanted bool
 	// crowded is whether a second had more events than Cloudflare gives at once, some of which are therefore not among older.
 	crowded *core.Signal[bool]
 	// loaded is the events the counts stand for where Cloudflare does not count, 0 where it does.
@@ -68,6 +70,12 @@ func newEventsTab(p *page) *eventsTab {
 	})
 	cx.Effect(func() {
 		b, _ := e.first.Get()
+		e.more.Stop()
+		e.more.Reset()
+		if e.wanted {
+			e.wanted = false
+			cx.Post(e.loadMore)
+		}
 		e.older.Set(batch{query: b.query})
 		e.ended.Set(len(b.events) < EventLimit)
 		e.crowded.Set(false)
@@ -96,7 +104,11 @@ func (e *eventsTab) refresh() {
 // loadMore adds the events before the last one.
 func (e *eventsTab) loadMore() {
 	b := core.Untracked(e.p.cx, func() batch { b, _ := e.first.Get(); return b })
-	if e.ended.GetUntracked() || core.Untracked(e.p.cx, e.first.Loading) || len(b.events) == 0 {
+	if e.ended.GetUntracked() || len(b.events) == 0 {
+		return
+	}
+	e.wanted = true
+	if core.Untracked(e.p.cx, func() bool { return e.first.Loading() || e.more.Busy() }) {
 		return
 	}
 	older := e.older.GetUntracked()
@@ -110,7 +122,7 @@ func (e *eventsTab) loadMore() {
 	q.Until = all[len(all)-1].Time
 	var next []Event
 	crowded := false
-	e.more.Run(func(ctx context.Context) (err error) {
+	e.more.RunQuiet(func(ctx context.Context) (err error) {
 		next, err = e.p.client.Events(ctx, e.p.ZoneID, q)
 		if err != nil || len(next) < EventLimit || slices.ContainsFunc(next, func(n Event) bool { return !known(n) }) {
 			return err
@@ -129,6 +141,7 @@ func (e *eventsTab) loadMore() {
 		if e.older.GetUntracked().query != b.query {
 			return
 		}
+		e.wanted = false
 		fresh := slices.DeleteFunc(slices.Clone(next), known)
 		e.ended.Set(len(next) < EventLimit)
 		if crowded {
@@ -212,7 +225,13 @@ func (e *eventsTab) view(cx *core.Scope) core.Node {
 					{Title: locales.Time(cx), Width: 88, Text: func(ev Event) string { return kit.Ago(cx, ev.Time) }},
 				}}
 		}}
-	return core.VStack(ui.FillRest, bar, table, e.info(cx))
+	failed := func() error {
+		if e.first.Err() != nil {
+			return nil
+		}
+		return e.more.Err()
+	}
+	return core.VStack(ui.FillRest, bar, table, kit.Trouble(cx, failed, e.loadMore), e.info(cx))
 }
 
 // chips are the counts by action, each of which leaves only its events.

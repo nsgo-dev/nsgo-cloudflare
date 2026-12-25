@@ -54,10 +54,11 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"TypeName":  {"name"},
-	"Refused":   {"detail"},
-	"Forbidden": {"detail"},
-	"Offline":   {"detail"},
+	"TypeName":           {"name"},
+	"Refused":            {"detail"},
+	"Forbidden":          {"detail"},
+	"Offline":            {"detail"},
+	"RateLimitedBecause": {"detail"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -65,11 +66,12 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts     map[string]string
-	TypeName  func(name string) string
-	Refused   func(detail string) string
-	Forbidden func(detail string) string
-	Offline   func(detail string) string
+	Texts              map[string]string
+	TypeName           func(name string) string
+	Refused            func(detail string) string
+	Forbidden          func(detail string) string
+	Offline            func(detail string) string
+	RateLimitedBecause func(detail string) string
 }
 
 var supplyMu sync.Mutex
@@ -210,6 +212,7 @@ func init() {
 		i18n.MessageSpec{Key: "refused", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forbidden", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "offline", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "rateLimitedBecause", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -254,6 +257,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Offline != nil {
 		s.Offline = t.Offline
+	}
+	if t.RateLimitedBecause != nil {
+		s.RateLimitedBecause = t.RateLimitedBecause
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -546,6 +552,53 @@ func RateLimited(cx *core.Scope) string { return textFor(cx, textRateLimited) }
 
 // RateLimited is the package's RateLimited in the language of msgs.
 func (msgs Messages) RateLimited() string { return msgs.text(textRateLimited) }
+
+// RateLimitedBecause says "Too many requests. Wait a moment, then try again. {detail}"
+// in the language the app shows under cx.
+//
+// detail is what Cloudflare answered, in English.
+func RateLimitedBecause(cx *core.Scope, detail string) string {
+	return For(cx).RateLimitedBecause(detail)
+}
+
+// RateLimitedBecause is the package's RateLimitedBecause in the language of msgs.
+func (msgs Messages) RateLimitedBecause(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RateLimitedBecause(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "rateLimitedBecause", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RateLimitedBecause; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "rateLimitedBecause", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RateLimitedBecause; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Too many requests. Wait a moment, then try again. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "请求过于频繁，请稍后再试。" + detail
+		}
+	}
+}
 
 // Failed says "Something went wrong"
 // in the language the app shows under cx.

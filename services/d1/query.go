@@ -243,10 +243,21 @@ func valueOf(cell any) Value {
 	return Value{}
 }
 
-// WriteCSV writes the rows under their columns' names, as spreadsheets read them. NULL is an empty field, as an empty text is, and a blob is in hexadecimal.
+// WriteCSV writes the rows under their columns' names, as spreadsheets read them. NULL is an empty field, as an empty text is, and a blob is in hexadecimal. Where there is one column, an empty field is written as "", since readers skip a line with nothing on it.
 func (r Result) WriteCSV(w io.Writer) error {
 	out := csv.NewWriter(w)
-	if err := out.Write(r.Columns); err != nil {
+	write := func(record []string) error {
+		if len(record) != 1 || record[0] != "" {
+			return out.Write(record)
+		}
+		out.Flush()
+		if err := out.Error(); err != nil {
+			return err
+		}
+		_, err := io.WriteString(w, "\"\"\n")
+		return err
+	}
+	if err := write(r.Columns); err != nil {
 		return err
 	}
 	record := make([]string, len(r.Columns))
@@ -254,7 +265,7 @@ func (r Result) WriteCSV(w io.Writer) error {
 		for i, v := range row {
 			record[i] = v.String()
 		}
-		if err := out.Write(record); err != nil {
+		if err := write(record); err != nil {
 			return err
 		}
 	}

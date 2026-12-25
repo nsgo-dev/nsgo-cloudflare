@@ -16,6 +16,7 @@ refused: "Cloudflare 在这里拒绝了当前凭据：可能缺少所需的权�
 forbidden: "当前令牌没有所需的权限。{detail}"
 offline: "无法连接 Cloudflare。{detail}"
 rateLimited: "请求过于频繁，请稍后再试。"
+rateLimitedBecause: "请求过于频繁，请稍后再试。{detail}"
 failed: "操作失败"
 stopped: "已停止等待，但 Cloudflare 可能已经执行。"
 discardTitle: "放弃更改？"

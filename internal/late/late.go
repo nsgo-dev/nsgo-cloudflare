@@ -1,0 +1,76 @@
+// Package late holds back answers of cftest's server, for tests of what a view does with one that arrives after something else did.
+package late
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Server is a cftest.Server some of whose answers wait.
+type Server struct {
+	*cftest.Server
+	mu   sync.Mutex
+	held []*Answer
+}
+
+// New returns s with nothing held back.
+func New(s *cftest.Server) *Server { return &Server{Server: s} }
+
+// Answer is one that waits. The server has done what the request asked, and the answer is of that time.
+type Answer struct {
+	method, suffix string
+	given, free    chan struct{}
+}
+
+// Hold holds back the answer to the next request of method whose path ends in suffix.
+func (s *Server) Hold(method, suffix string) *Answer {
+	a := &Answer{method: method, suffix: suffix, given: make(chan struct{}), free: make(chan struct{})}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.held = append(s.held, a)
+	return a
+}
+
+// Given waits until the server has answered, and nothing but the arrival is missing.
+func (a *Answer) Given() { <-a.given }
+
+// Arrive lets the answer through.
+func (a *Answer) Arrive() { close(a.free) }
+
+func (s *Server) take(r *http.Request) *Answer {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.held, func(a *Answer) bool { return a.method == r.Method && strings.HasSuffix(r.URL.Path, a.suffix) })
+	if i < 0 {
+		return nil
+	}
+	a := s.held[i]
+	s.held = slices.Delete(s.held, i, i+1)
+	return a
+}
+
+// RoundTrip implements http.RoundTripper. A request given up while its answer waits ends as one over a network does.
+func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
+	a := s.take(r)
+	resp, err := s.Server.RoundTrip(r)
+	if a == nil {
+		return resp, err
+	}
+	close(a.given)
+	select {
+	case <-a.free:
+		return resp, err
+	case <-r.Context().Done():
+		return nil, r.Context().Err()
+	}
+}
+
+// Session is the server's, with its answers as late as they are.
+func (s *Server) Session() *session.Session {
+	return session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: s}})
+}

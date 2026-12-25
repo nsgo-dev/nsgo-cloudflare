@@ -83,6 +83,10 @@ func (d *databasePage) export() {
 		}
 		return err
 	}
+	var page context.Context
+	d.cx.Run(func() { page = d.cx.Context() })
+	// handed keeps the file from going with the page, once somebody else removes it.
+	handed := func() bool { return true }
 	d.exporting.Run(func(ctx context.Context) error {
 		if dir == "" {
 			// The web keeps no files.
@@ -93,8 +97,13 @@ func (d *databasePage) export() {
 		}
 		path, err := exportTo(dir, func(w io.Writer) error { return d.client.Export(ctx, d.AccountID, d.db.ID, w, o) })
 		file.Path = path
+		if err == nil {
+			// A page left from here on never hears of the file.
+			handed = context.AfterFunc(page, func() { _ = os.Remove(path) })
+		}
 		return explained(err)
 	}, func() {
+		handed()
 		d.cx.SaveFile(file, func(_ bool, _ string, err error) {
 			if file.Path != "" {
 				_ = os.Remove(file.Path)

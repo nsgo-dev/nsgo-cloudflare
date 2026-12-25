@@ -38,7 +38,7 @@ type Table[T any] struct {
 	Name func(T) string
 	// Empty shows while there are no rows, as when a filter matches none.
 	Empty core.Node
-	// OnLoadMore runs as the end of the rows comes near.
+	// OnLoadMore runs as the end of the rows comes near, once per number of rows: rows that failed to come, or were dropped, are not asked for again until the number changes, not even by a refresh that brings the same ones. Offer to try again, as Trouble does.
 	OnLoadMore func()
 	Label      string
 	// TestID names the table; its rows are TestID, "-" and their keys.

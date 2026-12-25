@@ -1,6 +1,7 @@
 package d1_test
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -99,6 +100,19 @@ func TestExactNumbers(t *testing.T) {
 	var b strings.Builder
 	if err := r.WriteCSV(&b); err != nil || b.String() != "a,a,b\n9223372036854775807,1.50,00ff\n" {
 		t.Errorf("WriteCSV = %q, %v", b.String(), err)
+	}
+}
+
+// TestWriteCSVBlank keeps a row whose only cell is empty: a line with nothing on it is no row to who reads the file.
+func TestWriteCSVBlank(t *testing.T) {
+	r := d1.Result{Columns: []string{"note"}, Rows: [][]d1.Value{{{}}, {{Kind: d1.Text}}, {{Kind: d1.Text, Text: "x"}}}}
+	var b strings.Builder
+	if err := r.WriteCSV(&b); err != nil || b.String() != "note\n\"\"\n\"\"\nx\n" {
+		t.Errorf("WriteCSV = %q, %v", b.String(), err)
+	}
+	read, err := csv.NewReader(strings.NewReader(b.String())).ReadAll()
+	if err != nil || len(read) != 4 {
+		t.Errorf("read back as %q, %v", read, err)
 	}
 }
 

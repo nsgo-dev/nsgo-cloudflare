@@ -99,7 +99,7 @@ func (p *page) ruleMenu(cx *core.Scope, row func() Rule, get func() Ruleset, ind
 			ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: last, OnSelect: to(2), TestID: "rule-down"},
 			ui.MenuItem{Text: locales.MoveBottom(cx), Icon: lucide.ArrowDownToLine, Disabled: last, OnSelect: to(end), TestID: "rule-bottom"},
 			ui.MenuSeparator{},
-			ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { p.remove(rule(), nil) }, TestID: "rule-delete"},
+			ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { p.remove(p.confirm, rule(), nil) }, TestID: "rule-delete"},
 		}}
 }
 
@@ -117,7 +117,7 @@ func (p *page) change(work func(ctx context.Context) (Ruleset, error), done func
 		}
 		return err
 	}, func() {
-		p.rules.Mutate(set)
+		kit.Settle(p.cx, p.rules, set)
 		if done != nil {
 			done()
 		}
@@ -147,15 +147,16 @@ func (p *page) move(r Rule, before string) {
 	}, nil)
 }
 
-func (p *page) remove(r Rule, done func()) {
+// remove asks through confirm, which is the form's when it asks: a question must not outlive its page.
+func (p *page) remove(confirm *kit.Confirm, r Rule, done func()) {
 	set := p.current()
 	var left Ruleset
 	name := core.Untracked(p.cx, func() string { return p.called(p.cx, r) })
-	p.confirm.Ask(locales.DeleteTitle(p.cx, name), locales.DeleteText(p.cx), kit.DeleteLabel(p.cx), func(ctx context.Context) (err error) {
+	confirm.Ask(locales.DeleteTitle(p.cx, name), locales.DeleteText(p.cx), kit.DeleteLabel(p.cx), func(ctx context.Context) (err error) {
 		left, err = p.client.DeleteRule(ctx, p.ZoneID, set.ID, r.ID)
 		return err
 	}, func() {
-		p.rules.Mutate(left)
+		kit.Settle(p.cx, p.rules, left)
 		kit.Notify(p.cx, locales.Deleted(p.cx))
 		if done != nil {
 			done()
@@ -183,11 +184,13 @@ type rulePage struct {
 	enabled                  *core.Signal[bool]
 	skip                     *core.Signal[Skip]
 	saving                   *kit.Task
+	// confirm is the form's own: a save that ends takes the form off, and what it asks with it.
+	confirm *kit.Confirm
 }
 
 func newRulePage(p *page, cx *core.Scope, r Rule) *rulePage {
 	return &rulePage{page: p, cx: cx, old: r, name: core.NewSignal(cx, r.Description), expression: core.NewSignal(cx, r.Expression), action: core.NewSignal(cx, r.Action), enabled: core.NewSignal(cx, r.Enabled),
-		skip: core.NewSignalFunc(cx, r.Skip, nil), saving: kit.NewTask(cx)}
+		skip: core.NewSignalFunc(cx, r.Skip, nil), saving: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
 }
 
 // typed is text without the spaces around it, or was when nobody touched it: another tool's line break at its end is no change.
@@ -265,7 +268,7 @@ func (f *rulePage) save() {
 		}
 		return err
 	}, func() {
-		f.rules.Mutate(set)
+		kit.Settle(f.page.cx, f.rules, set)
 		kit.Notify(f.page.cx, locales.Saved(f.page.cx))
 		f.nav.Pop(1)
 	})
@@ -273,11 +276,19 @@ func (f *rulePage) save() {
 
 // leave goes back, and asks first when that loses what was typed.
 func (f *rulePage) leave() {
-	if !core.Untracked(f.cx, f.changed) {
+	out := func() {
+		saving := core.Untracked(f.cx, f.saving.Busy)
 		f.nav.Pop(1)
+		if saving {
+			// Cloudflare may have saved it all the same.
+			f.rules.Refetch()
+		}
+	}
+	if !core.Untracked(f.cx, f.changed) {
+		out()
 		return
 	}
-	f.confirm.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, func() { f.nav.Pop(1) })
+	f.confirm.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, out)
 }
 
 func (f *rulePage) screen(cx *core.Scope) base.NavPage {
@@ -285,7 +296,7 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 	var actions []core.Node
 	if f.old.ID != "" {
 		title = locales.EditRule(cx)
-		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() { f.remove(f.old, func() { f.nav.Pop(1) }) }, TestID: "form-delete"})
+		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() { f.remove(f.confirm, f.old, func() { f.nav.Pop(1) }) }, TestID: "form-delete"})
 	}
 	actions = append(actions, ui.Button{Text: kit.SaveLabel(cx), Busy: f.saving.Busy, Disabled: func() bool { return !f.valid() }, OnPress: f.save, TestID: "form-save"})
 	zone := f.ZoneName
@@ -317,7 +328,7 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 		}},
 		core.HStack(core.Style{Gap: 12}, ui.Switch{Label: locales.Enabled(cx), Checked: f.enabled.Get, OnChange: f.enabled.Set, TestID: "form-enabled"}, core.Text{Content: locales.Enabled(cx), Style: ui.TypeBody}),
 	)
-	return kit.Page{Title: title, Body: body, Back: f.leave, Unsaved: f.changed, Actions: actions, TestID: "rule-page"}.Screen(cx)
+	return kit.Page{Title: title, Body: core.Group{body, f.confirm}, Back: f.leave, Unsaved: f.changed, Actions: actions, TestID: "rule-page"}.Screen(cx)
 }
 
 // skipChoices are the parts a skip rule leaves out. Names among them the form does not know stay.

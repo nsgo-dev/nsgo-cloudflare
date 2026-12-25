@@ -177,7 +177,7 @@ func (f *rulePage) save() {
 		})
 		return explained(err, gone)
 	}, func() {
-		settle(f.page.cx, f.rules, rules)
+		kit.Settle(f.page.cx, f.rules, rules)
 		kit.Notify(f.page.cx, locales.Saved(f.page.cx))
 		f.nav.Pop(1)
 	})

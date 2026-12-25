@@ -410,7 +410,7 @@ func (d *detail) move(h Host, by int) {
 		}
 		c.Hosts[i], c.Hosts[i+by] = c.Hosts[i+by], c.Hosts[i]
 		return nil
-	}, &saved), func() { d.config.Mutate(saved) })
+	}, &saved), func() { kit.Settle(d.cx, d.config, saved) })
 }
 
 func (d *detail) remove(h Host) {
@@ -427,7 +427,7 @@ func (d *detail) remove(h Host) {
 		c.Hosts = slices.Delete(c.Hosts, i, i+1)
 		return nil
 	}, &saved), func() {
-		d.config.Mutate(saved)
+		kit.Settle(d.cx, d.config, saved)
 		kit.Notify(d.cx, locales.Removed(d.cx))
 	})
 }

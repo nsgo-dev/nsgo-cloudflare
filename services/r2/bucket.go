@@ -443,12 +443,20 @@ func (v *view) rulesPage(cx *core.Scope, r route) base.NavPage {
 		}
 	}
 	isList := core.NewMemo(cx, func() bool { return problem.Get().text == "" && strings.HasPrefix(strings.TrimSpace(text.Get()), "[") })
+	out := func() {
+		saving := core.Untracked(cx, task.Busy)
+		v.back()
+		if saving {
+			// Cloudflare may have saved them all the same.
+			bump(v.rules)
+		}
+	}
 	back := func() {
 		if !core.Untracked(cx, dirty) {
-			v.back()
+			out()
 			return
 		}
-		confirm.Ask(locales.DiscardTitle(cx), locales.CannotUndo(cx), locales.Discard(cx), func(context.Context) error { return nil }, v.back)
+		confirm.Ask(locales.DiscardTitle(cx), locales.CannotUndo(cx), locales.Discard(cx), func(context.Context) error { return nil }, out)
 	}
 	body := kit.Async[string]{Resource: saved, Then: func(cx *core.Scope, _ func() string) core.Node {
 		return core.VStack(ui.FillRest,
