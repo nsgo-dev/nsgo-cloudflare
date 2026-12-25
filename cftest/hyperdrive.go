@@ -74,6 +74,9 @@ func hyperdriveData(s *Server) {
 		if age, ok := c["max_age"].(float64); ok && (age < 1 || age > 3600) {
 			return refuse(1001, "Invalid max_age")
 		}
+		if stale, ok := c["stale_while_revalidate"].(float64); ok && stale < 0 {
+			return refuse(1001, "Invalid stale_while_revalidate")
+		}
 		if c["disabled"] == true && (c["max_age"] != nil || c["stale_while_revalidate"] != nil) {
 			return refuse(1001, "Caching settings cannot be set when caching is disabled")
 		}
@@ -91,6 +94,16 @@ func hyperdriveData(s *Server) {
 		}
 		if i < 0 || (i >= 2) != (ca != "") || origin["service_id"] != nil || !known(ca, true) || !known(text(m, "mtls_certificate_id"), false) {
 			return refuse(1001, "Invalid mTLS configuration")
+		}
+		return nil
+	}
+	// checkDatabase holds the database and its user to the reference and the limits page.
+	checkDatabase := func(origin object) *Response {
+		switch {
+		case !slices.Contains([]string{"postgres", "postgresql", "mysql"}, text(origin, "scheme")):
+			return refuse(1001, "Invalid scheme")
+		case len(text(origin, "database")) > 63 || len(text(origin, "user")) > 63:
+			return refuse(1001, "The names of a database and of its user have at most 63 bytes")
 		}
 		return nil
 	}
@@ -129,7 +142,7 @@ func hyperdriveData(s *Server) {
 		if in.MTLS == nil {
 			in.MTLS = object{}
 		}
-		if no := first(func() *Response { return location(in.Origin) }, func() *Response { return checkCaching(in.Caching) }, func() *Response {
+		if no := first(func() *Response { return checkDatabase(in.Origin) }, func() *Response { return location(in.Origin) }, func() *Response { return checkCaching(in.Caching) }, func() *Response {
 			if len(in.MTLS) == 0 {
 				return nil
 			}
@@ -184,7 +197,7 @@ func hyperdriveData(s *Server) {
 					origin[k] = v
 				}
 			}
-			if no := connect(origin, text(in.Origin, "password")); no != nil {
+			if no := first(func() *Response { return checkDatabase(origin) }, func() *Response { return connect(origin, text(in.Origin, "password")) }); no != nil {
 				return *no
 			}
 		}

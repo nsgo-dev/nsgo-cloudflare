@@ -7,7 +7,9 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +17,13 @@ import (
 )
 
 func init() { services = append(services, r2Data) }
+
+var r2Name = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`)
+
+// r2Class reports whether a request can name this storage class, or none.
+func r2Class(class string) bool {
+	return slices.Contains([]string{"", "Standard", "InfrequentAccess"}, class)
+}
 
 type r2Object struct {
 	key, kind, class string
@@ -158,6 +167,8 @@ func r2Data(s *Server) {
 		})
 	}
 
+	badClass := Refuse(http.StatusBadRequest, 10040, "The storage class you provided is not valid.")
+
 	// guarded refuses a change that asks whether Basin Catalog is on, where it is; one that does not ask goes through.
 	guarded := func(h func(*Request, *r2Bucket) Response) func(*Request, *r2Bucket) Response {
 		return func(r *Request, b *r2Bucket) Response {
@@ -184,6 +195,14 @@ func r2Data(s *Server) {
 	s.Handle("POST /accounts/{account}/r2/buckets", func(r *Request) Response {
 		var body struct{ Name, LocationHint, StorageClass string }
 		r.Decode(&body)
+		switch {
+		case !r2Name.MatchString(body.Name):
+			return Refuse(http.StatusBadRequest, 10005, "The specified bucket name is not valid.")
+		case body.LocationHint != "" && !slices.Contains([]string{"apac", "eeur", "enam", "weur", "wnam", "oc"}, body.LocationHint):
+			return Refuse(http.StatusBadRequest, 10040, "The location hint you provided is not valid.")
+		case !r2Class(body.StorageClass):
+			return badClass
+		}
 		if find(r, body.Name) != nil {
 			return Refuse(http.StatusConflict, 10073, "The bucket you tried to create already exists, and you own it.")
 		}
@@ -193,7 +212,11 @@ func r2Data(s *Server) {
 	})
 	handle("GET", "", func(_ *Request, b *r2Bucket) Response { return Result(b.json()) })
 	handle("PATCH", "", func(r *Request, b *r2Bucket) Response {
-		b.class = cmp.Or(r.Header.Get("cf-r2-storage-class"), b.class)
+		class := r.Header.Get("cf-r2-storage-class")
+		if !r2Class(class) {
+			return badClass
+		}
+		b.class = cmp.Or(class, b.class)
 		return Result(b.json())
 	})
 	handle("DELETE", "", func(_ *Request, b *r2Bucket) Response {
@@ -219,6 +242,12 @@ func r2Data(s *Server) {
 	handle("PUT", "/objects/{key...}", guarded(func(r *Request, b *r2Bucket) Response {
 		if r.ContentLength < 0 {
 			return Refuse(http.StatusLengthRequired, 10033, "You must provide the Content-Length HTTP header.")
+		}
+		if len(r.PathValue("key")) > 1024 {
+			return Refuse(http.StatusBadRequest, 10020, "The specified object name is not valid.")
+		}
+		if !r2Class(r.Header.Get("cf-r2-storage-class")) {
+			return badClass
 		}
 		o := r2Object{key: r.PathValue("key"), kind: r.Header.Get("Content-Type"), class: cmp.Or(r.Header.Get("cf-r2-storage-class"), b.class), size: int64(len(r.Body)), body: r.Body, modified: demoTime}
 		b.put(o)
@@ -329,14 +358,17 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 	handle("POST", "/domains/custom", func(r *Request, b *r2Bucket) Response {
 		var body struct {
 			Domain, ZoneID string
-			Enabled        bool
+			Enabled        *bool
 		}
 		r.Decode(&body)
+		if body.Domain == "" || body.ZoneID == "" || body.Enabled == nil {
+			return Refuse(http.StatusBadRequest, 10040, "A custom domain needs its name, its zone and whether it is enabled.")
+		}
 		if slices.ContainsFunc(b.domains, func(d map[string]any) bool { return d["domain"] == body.Domain }) {
 			return Refuse(http.StatusConflict, 10052, "The domain is already connected to a bucket.")
 		}
-		b.domains = append(b.domains, map[string]any{"domain": body.Domain, "enabled": body.Enabled, "minTLS": "1.0", "zoneId": body.ZoneID, "zoneName": "example.com", "status": map[string]any{"ownership": "pending", "ssl": "initializing"}})
-		return Result(map[string]any{"domain": body.Domain, "enabled": body.Enabled})
+		b.domains = append(b.domains, map[string]any{"domain": body.Domain, "enabled": *body.Enabled, "minTLS": "1.0", "zoneId": body.ZoneID, "zoneName": "example.com", "status": map[string]any{"ownership": "pending", "ssl": "initializing"}})
+		return Result(map[string]any{"domain": body.Domain, "enabled": *body.Enabled})
 	})
 	handle("PUT", "/domains/custom/{domain}", func(r *Request, b *r2Bucket) Response {
 		i := domain(r, b)
@@ -355,15 +387,51 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 		return Result(map[string]any{"domain": r.PathValue("domain")})
 	})
 
-	// rules reads the rules of a request, refusing one that lacks a field each must have.
-	rules := func(r *Request, field string) ([]any, bool) {
+	type object = map[string]any
+	// rules reads the rules of a request, refusing one that valid does not take.
+	rules := func(r *Request, valid func(rule object) bool) ([]any, bool) {
 		var body struct{ Rules []any }
 		if json.Unmarshal(r.Body, &body) != nil {
 			return nil, false
 		}
 		return body.Rules, !slices.ContainsFunc(body.Rules, func(rule any) bool {
-			m, ok := rule.(map[string]any)
-			return !ok || m[field] == nil
+			m, ok := rule.(object)
+			return !ok || !valid(m)
+		})
+	}
+	validCORS := func(rule object) bool {
+		allowed, _ := rule["allowed"].(object)
+		_, origins := allowed["origins"].([]any)
+		methods, ok := allowed["methods"].([]any)
+		return origins && ok && !slices.ContainsFunc(methods, func(m any) bool { return !slices.Contains([]any{"GET", "PUT", "POST", "DELETE", "HEAD"}, m) })
+	}
+	// timed reports whether a transition, if there is one, says when: after an age or, unless byAge, on a date.
+	timed := func(transition any, byAge bool) bool {
+		if transition == nil {
+			return true
+		}
+		t, _ := transition.(object)
+		condition, _ := t["condition"].(object)
+		switch condition["type"] {
+		case "Age":
+			age, ok := condition["maxAge"].(float64)
+			return ok && age == math.Trunc(age)
+		case "Date":
+			date, _ := condition["date"].(string)
+			_, err := time.Parse(time.RFC3339, date)
+			return !byAge && err == nil
+		}
+		return false
+	}
+	validLifecycle := func(rule object) bool {
+		id, _ := rule["id"].(string)
+		_, enabled := rule["enabled"].(bool)
+		conditions, _ := rule["conditions"].(object)
+		_, prefix := conditions["prefix"].(string)
+		classes, _ := rule["storageClassTransitions"].([]any)
+		return id != "" && enabled && prefix && timed(rule["abortMultipartUploadsTransition"], true) && timed(rule["deleteObjectsTransition"], false) && !slices.ContainsFunc(classes, func(t any) bool {
+			m, _ := t.(object)
+			return m["storageClass"] != "InfrequentAccess" || !timed(t, false)
 		})
 	}
 	malformed := Refuse(http.StatusBadRequest, 10040, "The rules you provided did not validate against our published schema.")
@@ -374,7 +442,7 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 		return Result(map[string]any{"rules": b.cors})
 	})
 	handle("PUT", "/cors", func(r *Request, b *r2Bucket) Response {
-		list, ok := rules(r, "allowed")
+		list, ok := rules(r, validCORS)
 		if !ok {
 			return malformed
 		}
@@ -389,7 +457,7 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 		return Result(map[string]any{"rules": append([]any{}, b.lifecycle...)})
 	})
 	handle("PUT", "/lifecycle", guarded(func(r *Request, b *r2Bucket) Response {
-		list, ok := rules(r, "id")
+		list, ok := rules(r, validLifecycle)
 		if !ok {
 			return malformed
 		}

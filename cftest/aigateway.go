@@ -3,6 +3,7 @@ package cftest
 import (
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
@@ -70,10 +71,20 @@ func aiGatewayData(s *Server) {
 		return slices.IndexFunc(list, func(g map[string]any) bool { return g["id"] == id })
 	}
 	missing := Refuse(http.StatusNotFound, 7002, "Not Found")
-	// Both writes need these, and new gateways always have authentication.
-	incomplete := func(body map[string]any) bool {
+	// Both writes need these, and new gateways always have authentication. What else a write has is within what the API's reference allows.
+	invalid := func(body map[string]any) bool {
 		for _, name := range []string{"cache_invalidate_on_update", "cache_ttl", "collect_logs", "rate_limiting_interval", "rate_limiting_limit"} {
 			if _, ok := body[name]; !ok {
+				return true
+			}
+		}
+		for name, of := range map[string][2]float64{"cache_ttl": {0, math.MaxInt64}, "rate_limiting_interval": {0, math.MaxInt64}, "rate_limiting_limit": {0, math.MaxInt64}, "retry_max_attempts": {1, 5}, "retry_delay": {0, 60_000}, "log_management": {10_000, 10_000_000}} {
+			if n, ok := body[name].(float64); body[name] != nil && (!ok || n < of[0] || n > of[1] || n != math.Trunc(n)) {
+				return true
+			}
+		}
+		for name, among := range map[string][]any{"rate_limiting_technique": {"fixed", "sliding"}, "retry_backoff": {"constant", "linear", "exponential"}, "log_management_strategy": {"STOP_INSERTING", "DELETE_OLDEST"}, "workers_ai_billing_mode": {"postpaid", "unified"}} {
+			if body[name] != nil && !slices.Contains(among, body[name]) {
 				return true
 			}
 		}
@@ -86,7 +97,7 @@ func aiGatewayData(s *Server) {
 		r.Decode(&body)
 		id, _ := body["id"].(string)
 		switch {
-		case !gatewayName.MatchString(id) || len(id) > 64 || incomplete(body):
+		case !gatewayName.MatchString(id) || len(id) > 64 || invalid(body):
 			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
 		case body["authentication"] == false:
 			return Refuse(http.StatusBadRequest, 7001, "New gateways must have authentication enabled")
@@ -111,7 +122,7 @@ func aiGatewayData(s *Server) {
 		body := map[string]any{}
 		r.Decode(&body)
 		old := list[i]
-		if incomplete(body) || old["authentication"] == true && body["authentication"] == false {
+		if invalid(body) || old["authentication"] == true && body["authentication"] == false {
 			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
 		}
 		if _, ok := body["authentication"]; !ok {
