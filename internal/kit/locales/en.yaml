@@ -24,6 +24,9 @@ offline:
   message: "Could not reach Cloudflare. {detail}"
   description: "detail is the network error, in English."
 rateLimited: "Too many requests. Wait a moment, then try again."
+rateLimitedBecause:
+  message: "Too many requests. Wait a moment, then try again. {detail}"
+  description: "detail is what Cloudflare answered, in English."
 failed: "Something went wrong"
 stopped: "Stopped waiting. Cloudflare may have done it already."
 discardTitle: "Discard changes?"

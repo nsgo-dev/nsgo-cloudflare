@@ -60,6 +60,10 @@ func Explain(cx *core.Scope, err error) string {
 	case session.KindOffline:
 		return locales.Offline(cx, detail)
 	case session.KindRateLimited:
+		// There are limits by the day and by the account too, which waiting a moment does not help.
+		if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Message != "" }) {
+			return locales.RateLimitedBecause(cx, detail)
+		}
 		return locales.RateLimited(cx)
 	}
 	return detail
