@@ -423,7 +423,7 @@ Delete this record?
 More
 Export zone file…
 Import zone file…
-The file is over 32 MB. Import it in parts.
+The file is over 256 KB. Import it in parts.
 Record saved
 Record deleted
 This record was changed elsewhere. Refresh, then try again.
@@ -567,7 +567,7 @@ TTL
 更多
 导出区域文件…
 导入区域文件…
-文件超过 32 MB，请拆分后导入。
+文件超过 256 KB，请拆分后导入。
 记录已保存
 记录已删除
 此记录已在别处更改。请刷新后重试。
@@ -1200,7 +1200,7 @@ func (msgs Messages) Imported(n int) string {
 	}
 }
 
-// ImportLong says "The file is over 32 MB. Import it in parts."
+// ImportLong says "The file is over 256 KB. Import it in parts."
 // in the language the app shows under cx.
 func ImportLong(cx *core.Scope) string { return textFor(cx, textImportLong) }
 
