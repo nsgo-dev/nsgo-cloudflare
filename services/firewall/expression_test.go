@@ -29,7 +29,7 @@ func TestHighlight(t *testing.T) {
 
 func TestCompletions(t *testing.T) {
 	has := func(before, query, label, insert string) bool {
-		return slices.ContainsFunc(completions(before, query), func(c editor.CompletionItem) bool { return c.Label == label && c.InsertText == insert })
+		return slices.ContainsFunc(completions(before, query, fields), func(c editor.CompletionItem) bool { return c.Label == label && c.InsertText == insert })
 	}
 	if !has("not ip.src.cou", "cou", "ip.src.country", "country") {
 		t.Error("ip.src. does not offer country")
@@ -40,7 +40,7 @@ func TestCompletions(t *testing.T) {
 	if has("ip.src.", "", "starts_with", "starts_with") {
 		t.Error("a field offers functions")
 	}
-	if got := completions(`http.host eq "ip.`, ""); got != nil {
+	if got := completions(`http.host eq "ip.`, "", fields); got != nil {
 		t.Errorf("a string offers %d names", len(got))
 	}
 }

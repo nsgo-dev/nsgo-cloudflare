@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's custom rules, IP access rules, rate limiting rules and security events, and edits the first two. It fills what holds it.
+// View shows a zone's custom rules, IP access rules, rate limiting rules and security events, and edits all but the events. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -37,42 +37,46 @@ const (
 	tabEvents = "events"
 )
 
-// route is a page of the stack: the tabs, or a custom rule's form, whose rule has no ID when it is new.
+// route is a page of the stack: the tabs, or the form of a rule of phase, which has no ID when it is new.
 type route struct {
-	form bool
-	rule Rule
+	phase string
+	rule  Rule
 }
 
 // page is the view's state. Each tab loads as it is first shown.
 type page struct {
 	View
-	cx      *core.Scope
-	client  *Client
-	nav     *base.Nav[route]
-	tab     *core.Signal[string]
-	seen    *core.Signal[string]
-	rules   *core.Resource[Ruleset]
-	limits  *core.Resource[Ruleset]
-	access  *accessTab
-	events  *eventsTab
-	task    *kit.Task
-	confirm *kit.Confirm
+	cx     *core.Scope
+	client *Client
+	nav    *base.Nav[route]
+	tab    *core.Signal[string]
+	seen   *core.Signal[string]
+	custom *ruleList
+	limits *ruleList
+	// allowance is what the plan lets the rate limiting rules have.
+	allowance *core.Resource[Allowance]
+	access    *accessTab
+	events    *eventsTab
+	task      *kit.Task
+	confirm   *kit.Confirm
 }
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), tab: core.NewSignal(cx, tabRules), seen: core.NewSignal(cx, tabRules), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
-	p.rules = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
-		return p.client.CustomRules(ctx, v.ZoneID)
-	})
-	p.limits = core.NewResource(cx, p.when(tabLimits), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
-		return p.client.RateLimits(ctx, v.ZoneID)
+	p.custom = newRuleList(p, customPhase, nil)
+	p.limits = newRuleList(p, RateLimiting, p.when(tabLimits))
+	p.allowance = core.NewResource(cx, p.when(tabLimits), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Allowance, error) {
+		return p.client.Allowance(ctx, v.ZoneID)
 	})
 	p.access = newAccessTab(p)
 	p.events = newEventsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
-			if r.form {
-				return newRulePage(p, cx, r.rule).screen(cx)
+			switch r.phase {
+			case customPhase:
+				return newRulePage(p.custom, cx, r.rule).screen(cx)
+			case RateLimiting:
+				return newRulePage(p.limits, cx, r.rule).screen(cx)
 			}
 			if v.Back != nil {
 				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -110,37 +114,40 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			case tabEvents:
 				return p.events.view(cx)
 			}
-			return p.rulesView(cx)
+			return p.custom.view(cx)
 		}))
 	loading := func() bool {
 		switch p.tab.Get() {
 		case tabAccess:
 			return p.access.rules.Loading()
 		case tabLimits:
-			return p.limits.Loading()
+			return p.limits.rules.Loading()
 		case tabEvents:
 			return p.events.first.Loading()
 		}
-		return p.rules.Loading()
+		return p.custom.rules.Loading()
 	}
 	refresh := func() {
 		switch p.tab.GetUntracked() {
 		case tabAccess:
 			p.access.rules.Refetch()
 		case tabLimits:
-			p.limits.Refetch()
+			p.limits.rules.Refetch()
+			p.allowance.Refetch()
 		case tabEvents:
 			p.events.refresh()
 		default:
-			p.rules.Refetch()
+			p.custom.rules.Refetch()
 		}
 	}
 	add := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch p.tab.Get() {
 		case tabRules:
-			return p.addButton(cx, func() { p.nav.Push(route{form: true, rule: Rule{Action: ManagedChallenge, Enabled: true}}) })
+			return p.addButton(cx, func() { p.nav.Push(route{customPhase, Rule{Action: ManagedChallenge, Enabled: true}}) }, nil)
 		case tabAccess:
-			return p.addButton(cx, func() { p.access.edit(AccessRule{Mode: Block}) })
+			return p.addButton(cx, func() { p.access.edit(AccessRule{Mode: Block}) }, nil)
+		case tabLimits:
+			return p.addButton(cx, func() { p.nav.Push(route{RateLimiting, newLimit()}) }, p.full)
 		}
 		return core.Group{}
 	})

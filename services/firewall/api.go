@@ -62,12 +62,31 @@ type RateLimit struct {
 	// Requests in Period with the same Characteristics, such as "ip.src", set the rule off for Timeout. A rule that adds up scores instead has 0 of them, and Score.
 	Requests int
 	// Score is the sum over which a rule based on complexity acts, of the numbers the origin puts in the header ScoreHeader of its answers.
-	Score           int
-	ScoreHeader     string
+	Score       int
+	ScoreHeader string
+	// Timeout is the Period or longer, or 0 for a rule that acts only on what comes over the limit.
 	Period, Timeout time.Duration
+	// Characteristics always have ColoID, which Client adds to those without it.
 	Characteristics []string
 	// Counting is the expression of the requests that count, the rule's own when empty.
 	Counting string
+	// OriginOnly leaves out of the count what the cache answered.
+	OriginOnly bool
+}
+
+// The characteristics a RateLimit usually has. ColoID is Cloudflare's data center, by which every rule counts.
+const (
+	ColoID = "cf.colo.id"
+	IP     = "ip.src"
+	// Visitor tells the visitors behind one address apart by a cookie. A rule has it or IP, not both.
+	Visitor = "cf.unique_visitor_id"
+)
+
+func (l RateLimit) characteristics() []string {
+	if slices.Contains(l.Characteristics, ColoID) {
+		return l.Characteristics
+	}
+	return append([]string{ColoID}, l.Characteristics...)
 }
 
 // Rule is a rule of a zone's ruleset.
@@ -157,9 +176,10 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			ScoreHeader     string   `json:"score_response_header_name"`
 			Timeout         int      `json:"mitigation_timeout"`
 			Counting        string   `json:"counting_expression"`
+			OriginOnly      bool     `json:"requests_to_origin"`
 		}
 		_ = json.Unmarshal(raw, &l)
-		r.Limit = &RateLimit{Requests: l.Requests, Score: l.Score, ScoreHeader: l.ScoreHeader, Period: time.Duration(l.Period) * time.Second, Timeout: time.Duration(l.Timeout) * time.Second, Characteristics: l.Characteristics, Counting: l.Counting}
+		r.Limit = &RateLimit{Requests: l.Requests, Score: l.Score, ScoreHeader: l.ScoreHeader, Period: time.Duration(l.Period) * time.Second, Timeout: time.Duration(l.Timeout) * time.Second, Characteristics: l.Characteristics, Counting: l.Counting, OriginOnly: l.OriginOnly}
 	}
 	return r
 }
@@ -177,6 +197,9 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 	if r.Action != before.Action {
 		delete(fields, "action_parameters")
 		delete(fields, "logging")
+	}
+	if r.Limit != nil {
+		fields["ratelimit"] = r.Limit.body(object(fields["ratelimit"]))
 	}
 	if r.Action != SkipRules {
 		return fields
@@ -199,6 +222,26 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 	logging["enabled"] = encode(!r.Skip.Quiet)
 	fields["logging"] = encode(logging)
 	return fields
+}
+
+// body is l as Cloudflare takes it, over fields, the limit as it was.
+func (l RateLimit) body(fields map[string]json.RawMessage) json.RawMessage {
+	fields["characteristics"], fields["period"], fields["mitigation_timeout"] = encode(l.characteristics()), encode(int(l.Period.Seconds())), encode(int(l.Timeout.Seconds()))
+	for _, name := range []string{"requests_per_period", "score_per_period", "score_response_header_name", "counting_expression", "requests_to_origin"} {
+		delete(fields, name)
+	}
+	if l.Score > 0 {
+		fields["score_per_period"], fields["score_response_header_name"] = encode(l.Score), encode(l.ScoreHeader)
+	} else {
+		fields["requests_per_period"] = encode(l.Requests)
+	}
+	if l.Counting != "" {
+		fields["counting_expression"] = encode(l.Counting)
+	}
+	if l.OriginOnly {
+		fields["requests_to_origin"] = encode(true)
+	}
+	return encode(fields)
 }
 
 // Client reads and changes the protection of zones.
@@ -257,13 +300,22 @@ func (c *Client) RateLimits(ctx context.Context, zoneID string) (Ruleset, error)
 
 // AddRule puts r after the zone's custom rules, making their ruleset when it is the first, and returns them all.
 func (c *Client) AddRule(ctx context.Context, zoneID string, r Rule) (Ruleset, error) {
-	set, err := c.CustomRules(ctx, zoneID)
+	return c.add(ctx, zoneID, customPhase, r)
+}
+
+// AddRateLimit puts r, which has a Limit, after the zone's rate limiting rules, making their ruleset when it is the first, and returns them all. AllowanceOf tells what the zone's plan lets it have.
+func (c *Client) AddRateLimit(ctx context.Context, zoneID string, r Rule) (Ruleset, error) {
+	return c.add(ctx, zoneID, RateLimiting, r)
+}
+
+func (c *Client) add(ctx context.Context, zoneID, phase string, r Rule) (Ruleset, error) {
+	set, err := c.entry(ctx, zoneID, phase)
 	if err != nil {
 		return Ruleset{}, err
 	}
 	body := r.body(Rule{})
 	if set.ID == "" {
-		return c.rulesets(ctx, http.MethodPost, zoneID, "", map[string]any{"name": "default", "kind": "zone", "phase": customPhase, "rules": []any{body}})
+		return c.rulesets(ctx, http.MethodPost, zoneID, "", map[string]any{"name": "default", "kind": "zone", "phase": phase, "rules": []any{body}})
 	}
 	return c.rulesets(ctx, http.MethodPost, zoneID, "/"+url.PathEscape(set.ID)+"/rules", body)
 }
@@ -273,7 +325,16 @@ var ErrGone = errors.New("the rule no longer exists")
 
 // EditRule reads the custom rule id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does every part Rule does not show. It returns all the custom rules. An error of change saves nothing.
 func (c *Client) EditRule(ctx context.Context, zoneID, id string, change func(*Rule) error) (Ruleset, error) {
-	set, err := c.CustomRules(ctx, zoneID)
+	return c.edit(ctx, zoneID, customPhase, id, change)
+}
+
+// EditRateLimit is EditRule for the rate limiting rule id, and returns all the rate limiting rules.
+func (c *Client) EditRateLimit(ctx context.Context, zoneID, id string, change func(*Rule) error) (Ruleset, error) {
+	return c.edit(ctx, zoneID, RateLimiting, id, change)
+}
+
+func (c *Client) edit(ctx context.Context, zoneID, phase, id string, change func(*Rule) error) (Ruleset, error) {
+	set, err := c.entry(ctx, zoneID, phase)
 	if err != nil {
 		return Ruleset{}, err
 	}
@@ -292,7 +353,7 @@ func rulePath(ruleset, id string) string {
 	return "/" + url.PathEscape(ruleset) + "/rules/" + url.PathEscape(id)
 }
 
-// MoveRule puts the custom rule id before the rule called before, or last when that is empty, and returns all the custom rules.
+// MoveRule puts the rule id, custom or rate limiting, before the rule of its ruleset called before, or last when that is empty, and returns all the ruleset's rules.
 func (c *Client) MoveRule(ctx context.Context, zoneID, rulesetID, id, before string) (Ruleset, error) {
 	position := map[string]string{"before": before}
 	if before == "" {
@@ -303,11 +364,78 @@ func (c *Client) MoveRule(ctx context.Context, zoneID, rulesetID, id, before str
 
 // DeleteRule removes the custom rule id and returns the others. A rule that is gone already is no failure.
 func (c *Client) DeleteRule(ctx context.Context, zoneID, rulesetID, id string) (Ruleset, error) {
+	return c.remove(ctx, zoneID, customPhase, rulesetID, id)
+}
+
+// DeleteRateLimit is DeleteRule for the rate limiting rule id, and returns the other rate limiting rules.
+func (c *Client) DeleteRateLimit(ctx context.Context, zoneID, rulesetID, id string) (Ruleset, error) {
+	return c.remove(ctx, zoneID, RateLimiting, rulesetID, id)
+}
+
+func (c *Client) remove(ctx context.Context, zoneID, phase, rulesetID, id string) (Ruleset, error) {
 	set, err := c.rulesets(ctx, http.MethodDelete, zoneID, rulePath(rulesetID, id), nil)
 	if session.KindOf(err) == session.KindNotFound {
-		return c.CustomRules(ctx, zoneID)
+		return c.entry(ctx, zoneID, phase)
 	}
 	return set, err
+}
+
+// Allowance is what a zone's plan lets its rate limiting rules have, as Cloudflare documents it. A contract may differ: what counts is whether Cloudflare takes the rule.
+type Allowance struct {
+	// Rules is how many the zone can have, 0 when that depends on its contract.
+	Rules   int
+	Actions []string
+	// Periods and Timeouts are the times to choose from, the shortest first.
+	Periods, Timeouts []time.Duration
+	// Throttle lets a Timeout of 0 go with Block and other ones with a challenge. Without it a challenge takes 0 alone, and Block never does.
+	Throttle bool
+	// Visitors lets rules count by Visitor, Anything by any other characteristic.
+	Visitors, Anything bool
+	// Counting lets rules have a Counting expression and OriginOnly.
+	Counting bool
+	// Fields are those an expression can ask about, all when nil.
+	Fields []string
+}
+
+// AllowanceOf returns what the plan called id lets rate limiting rules have, and for a plan it does not know what the largest one does. The IDs are "free", "pro", "business" and "enterprise".
+func AllowanceOf(id string) Allowance {
+	upTo := func(longest time.Duration) []time.Duration {
+		return slices.DeleteFunc(slices.Clone(times), func(d time.Duration) bool { return d > longest })
+	}
+	challenges := []string{Block, ManagedChallenge, NonInteractive, InteractiveChallenge}
+	switch strings.TrimPrefix(id, "partners_") {
+	case "free":
+		return Allowance{Rules: 1, Actions: []string{Block}, Periods: upTo(10 * time.Second), Timeouts: upTo(10 * time.Second), Fields: []string{"cf.bot_management.verified_bot", "http.request.uri.path"}}
+	case "pro":
+		return Allowance{Rules: 2, Actions: challenges, Periods: upTo(time.Minute), Timeouts: upTo(time.Hour),
+			Fields: []string{"cf.bot_management.verified_bot", "http.host", "http.request.full_uri", "http.request.uri", "http.request.uri.path", "http.request.uri.query"}}
+	case "business":
+		return Allowance{Rules: 5, Actions: challenges, Periods: upTo(10 * time.Minute), Timeouts: upTo(24 * time.Hour), Visitors: true, Counting: true,
+			Fields: []string{"cf.bot_management.verified_bot", "http.host", "http.request.full_uri", "http.request.method", "http.request.uri", "http.request.uri.path", "http.request.uri.query", "http.user_agent", "ip.src"}}
+	}
+	return Allowance{Actions: append(challenges, Log), Periods: upTo(65535 * time.Second), Timeouts: upTo(24 * time.Hour), Throttle: true, Visitors: true, Anything: true, Counting: true}
+}
+
+// times are what Cloudflare takes for a rate limit's period and timeout.
+var times = func() []time.Duration {
+	var list []time.Duration
+	for _, seconds := range []int{10, 15, 20, 30, 40, 45, 60, 90, 120, 180, 240, 300, 480, 600, 900, 1200, 1800, 2400, 3600, 65535, 86400} {
+		list = append(list, time.Duration(seconds)*time.Second)
+	}
+	return list
+}()
+
+// Allowance reads the zone's plan and returns AllowanceOf it.
+func (c *Client) Allowance(ctx context.Context, zoneID string) (Allowance, error) {
+	var zone struct {
+		Plan struct {
+			ID string `json:"legacy_id"`
+		} `json:"plan"`
+	}
+	if err := c.session.JSON(ctx, http.MethodGet, "zones/"+url.PathEscape(zoneID), nil, nil, &zone); err != nil {
+		return Allowance{}, err
+	}
+	return AllowanceOf(zone.Plan.ID), nil
 }
 
 // AccessRule lets in, challenges or blocks visitors by where they come from, before any other rule.

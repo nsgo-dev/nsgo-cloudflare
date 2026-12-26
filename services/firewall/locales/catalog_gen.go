@@ -59,6 +59,7 @@ var Parameters = map[string][]string{
 	"EnableRule":    {"name"},
 	"DeleteTitle":   {"name"},
 	"Passed":        {"challenge"},
+	"Full":          {"n"},
 	"LimitText":     {"n", "period"},
 	"ScoreText":     {"n", "period"},
 	"CountedLoaded": {"n"},
@@ -75,6 +76,7 @@ type Translation struct {
 	EnableRule    func(name string) string
 	DeleteTitle   func(name string) string
 	Passed        func(challenge string) string
+	Full          func(n int) string
 	LimitText     func(n int, period string) string
 	ScoreText     func(n int, period string) string
 	CountedLoaded func(n int) string
@@ -100,7 +102,6 @@ const (
 	textKindOperator
 	textAction
 	textEnabled
-	textOff
 	textNoRules
 	textAddRule
 	textEditRule
@@ -158,10 +159,20 @@ const (
 	textDeleteAccessText
 	textNoLimits
 	textLimit
+	textRequests
+	textBadCount
+	textScore
+	textPeriod
 	textScoreHeader
 	textCounts
+	textIpVisitor
+	textOtherKeys
+	textKeys
+	textOriginOnly
+	textCountOther
 	textCounting
 	textTimeout
+	textThrottle
 	textNoEvents
 	textAllEvents
 	textSpan
@@ -202,7 +213,6 @@ var keyOfText = [numTexts]string{
 	"kindOperator",
 	"action",
 	"enabled",
-	"off",
 	"noRules",
 	"addRule",
 	"editRule",
@@ -260,10 +270,20 @@ var keyOfText = [numTexts]string{
 	"deleteAccessText",
 	"noLimits",
 	"limit",
+	"requests",
+	"badCount",
+	"score",
+	"period",
 	"scoreHeader",
 	"counts",
+	"ipVisitor",
+	"otherKeys",
+	"keys",
+	"originOnly",
+	"countOther",
 	"counting",
 	"timeout",
+	"throttle",
 	"noEvents",
 	"allEvents",
 	"span",
@@ -288,25 +308,27 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("FirewallCustom rulesIP accessRate limitsEventsEditNameExpressionfieldfunctionoperatorActionEnabledOffNo custom rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedRequests it matches go on to the next rule. This cannot be undone.This rule was changed elsewhere. Refresh, then try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsBlockManaged challengeNon-interactive challengeInteractive challengeLogSkipAllowBypassSkipAll remaining custom rulesAll rate limiting rulesAll managed rulesAll Super Bot Fight Mode rulesZone LockdownUser Agent BlockingBrowser Integrity CheckHotlink ProtectionSecurity LevelRate limiting rules (previous version)Managed rules (previous version)Log matching requestsNo IP access rulesNo matching rulesSearch rulesAdd IP access ruleEdit IP access ruleApplies toIP address, range, country or ASNThese rules take ranges of /16 or /24, and of /32, /48 or /64 for IPv6.This is not an IP address, a range, a country's two letters or an ASN.IP addressIP rangeCountryASNNotesCreatedApplies to every zone of the account, and is changed there.Visitors it applies to are treated like all others.No rate limiting rulesLimitScore from headerCounts requests with the sameCounted requestsActs forNo eventsAllPeriodLast 24 hoursLast 7 daysLast 30 daysSome seconds had more events than can be shown.RequestTimeSourceNetworkUser agentRay IDEventCustom rulesManaged rulesRate limitsIP access rulesUser Agent BlockingDDoS protectionBot protection",
+var textsEn = i18n.NewTexts("FirewallCustom rulesIP accessRate limitsEventsEditNameExpressionfieldfunctionoperatorActionEnabledNo custom rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedRequests it matches go on to the next rule. This cannot be undone.This rule was changed elsewhere. Refresh, then try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsBlockManaged challengeNon-interactive challengeInteractive challengeLogSkipAllowBypassSkipAll remaining custom rulesAll rate limiting rulesAll managed rulesAll Super Bot Fight Mode rulesZone LockdownUser Agent BlockingBrowser Integrity CheckHotlink ProtectionSecurity LevelRate limiting rules (previous version)Managed rules (previous version)Log matching requestsNo IP access rulesNo matching rulesSearch rulesAdd IP access ruleEdit IP access ruleApplies toIP address, range, country or ASNThese rules take ranges of /16 or /24, and of /32, /48 or /64 for IPv6.This is not an IP address, a range, a country's two letters or an ASN.IP addressIP rangeCountryASNNotesCreatedApplies to every zone of the account, and is changed there.Visitors it applies to are treated like all others.No rate limiting rulesLimitRequestsA whole number, 1 or moreScorePeriodScore from headerCounts requests with the sameIP address, with NAT supportOtherCharacteristics, one per lineCount only requests that reach the originCount by another expressionCounted requestsActs forOnly while over the limitNo eventsAllPeriodLast 24 hoursLast 7 daysLast 30 daysSome seconds had more events than can be shown.RequestTimeSourceNetworkUser agentRay IDEventCustom rulesManaged rulesRate limitsIP access rulesUser Agent BlockingDDoS protectionBot protection",
 	[]uint16{
-		8, 12, 9, 11, 6, 4, 4, 10, 5, 8, 8, 6, 7, 3, 15, 8,
-		9, 4, 7, 11, 7, 9, 14, 10, 12, 66, 57, 53, 16, 7, 14, 5,
-		17, 25, 21, 3, 4, 5, 6, 4, 26, 23, 17, 30, 13, 19, 23, 18,
-		14, 38, 32, 21, 18, 17, 12, 18, 19, 10, 33, 71, 70, 10, 8, 7,
-		3, 5, 7, 59, 51, 22, 5, 17, 29, 16, 8, 9, 3, 6, 13, 11,
-		12, 47, 7, 4, 6, 7, 10, 6, 5, 12, 13, 11, 15, 19, 15, 14,
+		8, 12, 9, 11, 6, 4, 4, 10, 5, 8, 8, 6, 7, 15, 8, 9,
+		4, 7, 11, 7, 9, 14, 10, 12, 66, 57, 53, 16, 7, 14, 5, 17,
+		25, 21, 3, 4, 5, 6, 4, 26, 23, 17, 30, 13, 19, 23, 18, 14,
+		38, 32, 21, 18, 17, 12, 18, 19, 10, 33, 71, 70, 10, 8, 7, 3,
+		5, 7, 59, 51, 22, 5, 8, 25, 5, 6, 17, 29, 28, 5, 29, 41,
+		27, 16, 8, 25, 9, 3, 6, 13, 11, 12, 47, 7, 4, 6, 7, 10,
+		6, 5, 12, 13, 11, 15, 19, 15, 14,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("防火墙自定义规则IP 访问速率限制事件编辑名称表达式字段函数运算符操作启用已停用没有自定义规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除它匹配的请求将继续由下一条规则处理。此操作无法撤销。此规则已在别处更改。请刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置阻止托管质询非交互式质询交互式质询记录跳过允许绕过跳过其余所有自定义规则所有速率限制规则所有托管规则所有超级自动程序攻击模式规则区域锁定用户代理阻止浏览器完整性检查热链接保护安全级别速率限制规则（旧版）托管规则（旧版）记录匹配的请求没有 IP 访问规则没有匹配的规则搜索规则添加 IP 访问规则编辑 IP 访问规则适用对象IP 地址、范围、国家或 ASN这类规则只接受 /16 或 /24 的范围，IPv6 为 /32、/48 或 /64。这不是 IP 地址、范围、两个字母的国家代码或 ASN。IP 地址IP 范围国家ASN备注创建时间适用于账户的所有域名，需要在账户中更改。它所适用的访客将与其他访客一样处理。没有速率限制规则限制分数来自标头按以下特征分别计数计入的请求持续时间没有事件全部时间范围过去 24 小时过去 7 天过去 30 天部分时刻的事件过多，无法全部显示。请求时间来源网络用户代理Ray ID事件自定义规则托管规则速率限制IP 访问规则用户代理阻止DDoS 防护自动程序防护",
+var textsZhHans = i18n.NewTexts("防火墙自定义规则IP 访问速率限制事件编辑名称表达式字段函数运算符操作启用没有自定义规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除它匹配的请求将继续由下一条规则处理。此操作无法撤销。此规则已在别处更改。请刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置阻止托管质询非交互式质询交互式质询记录跳过允许绕过跳过其余所有自定义规则所有速率限制规则所有托管规则所有超级自动程序攻击模式规则区域锁定用户代理阻止浏览器完整性检查热链接保护安全级别速率限制规则（旧版）托管规则（旧版）记录匹配的请求没有 IP 访问规则没有匹配的规则搜索规则添加 IP 访问规则编辑 IP 访问规则适用对象IP 地址、范围、国家或 ASN这类规则只接受 /16 或 /24 的范围，IPv6 为 /32、/48 或 /64。这不是 IP 地址、范围、两个字母的国家代码或 ASN。IP 地址IP 范围国家ASN备注创建时间适用于账户的所有域名，需要在账户中更改。它所适用的访客将与其他访客一样处理。没有速率限制规则限制请求数不小于 1 的整数总分统计周期分数来自标头按以下特征分别计数IP 地址（区分 NAT 后的访客）其他特征（每行一个）只统计到达源站的请求用另一个表达式统计计入的请求持续时间仅在超出限制时没有事件全部时间范围过去 24 小时过去 7 天过去 30 天部分时刻的事件过多，无法全部显示。请求时间来源网络用户代理Ray ID事件自定义规则托管规则速率限制IP 访问规则用户代理阻止DDoS 防护自动程序防护",
 	[]uint16{
-		9, 15, 9, 12, 6, 6, 6, 9, 6, 6, 9, 6, 6, 9, 21, 12,
-		12, 6, 9, 12, 6, 6, 12, 15, 15, 78, 51, 51, 15, 6, 12, 6,
-		12, 18, 15, 6, 6, 6, 6, 6, 27, 24, 18, 42, 12, 18, 24, 15,
-		12, 30, 24, 21, 22, 21, 12, 22, 22, 12, 34, 75, 68, 9, 9, 6,
-		3, 6, 12, 60, 54, 24, 6, 18, 27, 15, 12, 12, 6, 12, 16, 12,
-		13, 51, 6, 6, 6, 6, 12, 6, 6, 15, 12, 12, 15, 18, 11, 18,
+		9, 15, 9, 12, 6, 6, 6, 9, 6, 6, 9, 6, 6, 21, 12, 12,
+		6, 9, 12, 6, 6, 12, 15, 15, 78, 51, 51, 15, 6, 12, 6, 12,
+		18, 15, 6, 6, 6, 6, 6, 27, 24, 18, 42, 12, 18, 24, 15, 12,
+		30, 24, 21, 22, 21, 12, 22, 22, 12, 34, 75, 68, 9, 9, 6, 3,
+		6, 12, 60, 54, 24, 6, 9, 21, 6, 12, 18, 27, 38, 6, 24, 30,
+		27, 15, 12, 21, 12, 6, 12, 16, 12, 13, 51, 6, 6, 6, 6, 12,
+		6, 6, 15, 12, 12, 15, 18, 11, 18,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -383,6 +405,7 @@ func init() {
 		i18n.MessageSpec{Key: "enableRule", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "passed", Params: []i18n.Param{{Name: "challenge", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "full", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "limitText", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "period", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "scoreText", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "period", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "countedLoaded", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
@@ -431,6 +454,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Passed != nil {
 		s.Passed = t.Passed
+	}
+	if t.Full != nil {
+		s.Full = t.Full
 	}
 	if t.LimitText != nil {
 		s.LimitText = t.LimitText
@@ -548,13 +574,6 @@ func Enabled(cx *core.Scope) string { return textFor(cx, textEnabled) }
 
 // Enabled is the package's Enabled in the language of msgs.
 func (msgs Messages) Enabled() string { return msgs.text(textEnabled) }
-
-// Off says "Off"
-// in the language the app shows under cx.
-func Off(cx *core.Scope) string { return textFor(cx, textOff) }
-
-// Off is the package's Off in the language of msgs.
-func (msgs Messages) Off() string { return msgs.text(textOff) }
 
 // NoRules says "No custom rules"
 // in the language the app shows under cx.
@@ -1126,12 +1145,103 @@ func NoLimits(cx *core.Scope) string { return textFor(cx, textNoLimits) }
 // NoLimits is the package's NoLimits in the language of msgs.
 func (msgs Messages) NoLimits() string { return msgs.text(textNoLimits) }
 
+// Full says "{n, plural, one {The plan allows # rule.} other {The plan allows # rules.}}"
+// in the language the app shows under cx.
+//
+// Shows once the zone has as many rate limiting rules as its plan allows, which is n.
+func Full(cx *core.Scope, n int) string { return For(cx).Full(n) }
+
+// Full is the package's Full in the language of msgs.
+func (msgs Messages) Full(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Full(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "full", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Full; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "full", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Full; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("The plan allows ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rule.")
+			default:
+				b.WriteString("The plan allows ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rules.")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("当前套餐最多 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条规则。")
+			}
+			return b.String()
+		}
+	}
+}
+
 // Limit says "Limit"
 // in the language the app shows under cx.
 func Limit(cx *core.Scope) string { return textFor(cx, textLimit) }
 
 // Limit is the package's Limit in the language of msgs.
 func (msgs Messages) Limit() string { return msgs.text(textLimit) }
+
+// Requests says "Requests"
+// in the language the app shows under cx.
+func Requests(cx *core.Scope) string { return textFor(cx, textRequests) }
+
+// Requests is the package's Requests in the language of msgs.
+func (msgs Messages) Requests() string { return msgs.text(textRequests) }
+
+// BadCount says "A whole number, 1 or more"
+// in the language the app shows under cx.
+func BadCount(cx *core.Scope) string { return textFor(cx, textBadCount) }
+
+// BadCount is the package's BadCount in the language of msgs.
+func (msgs Messages) BadCount() string { return msgs.text(textBadCount) }
+
+// Score says "Score"
+// in the language the app shows under cx.
+func Score(cx *core.Scope) string { return textFor(cx, textScore) }
+
+// Score is the package's Score in the language of msgs.
+func (msgs Messages) Score() string { return msgs.text(textScore) }
+
+// Period says "Period"
+// in the language the app shows under cx.
+func Period(cx *core.Scope) string { return textFor(cx, textPeriod) }
+
+// Period is the package's Period in the language of msgs.
+func (msgs Messages) Period() string { return msgs.text(textPeriod) }
 
 // LimitText says "{n, plural, one {# request} other {# requests}} in {period}"
 // in the language the app shows under cx.
@@ -1275,6 +1385,41 @@ func Counts(cx *core.Scope) string { return textFor(cx, textCounts) }
 // Counts is the package's Counts in the language of msgs.
 func (msgs Messages) Counts() string { return msgs.text(textCounts) }
 
+// IpVisitor says "IP address, with NAT support"
+// in the language the app shows under cx.
+func IpVisitor(cx *core.Scope) string { return textFor(cx, textIpVisitor) }
+
+// IpVisitor is the package's IpVisitor in the language of msgs.
+func (msgs Messages) IpVisitor() string { return msgs.text(textIpVisitor) }
+
+// OtherKeys says "Other"
+// in the language the app shows under cx.
+func OtherKeys(cx *core.Scope) string { return textFor(cx, textOtherKeys) }
+
+// OtherKeys is the package's OtherKeys in the language of msgs.
+func (msgs Messages) OtherKeys() string { return msgs.text(textOtherKeys) }
+
+// Keys says "Characteristics, one per line"
+// in the language the app shows under cx.
+func Keys(cx *core.Scope) string { return textFor(cx, textKeys) }
+
+// Keys is the package's Keys in the language of msgs.
+func (msgs Messages) Keys() string { return msgs.text(textKeys) }
+
+// OriginOnly says "Count only requests that reach the origin"
+// in the language the app shows under cx.
+func OriginOnly(cx *core.Scope) string { return textFor(cx, textOriginOnly) }
+
+// OriginOnly is the package's OriginOnly in the language of msgs.
+func (msgs Messages) OriginOnly() string { return msgs.text(textOriginOnly) }
+
+// CountOther says "Count by another expression"
+// in the language the app shows under cx.
+func CountOther(cx *core.Scope) string { return textFor(cx, textCountOther) }
+
+// CountOther is the package's CountOther in the language of msgs.
+func (msgs Messages) CountOther() string { return msgs.text(textCountOther) }
+
 // Counting says "Counted requests"
 // in the language the app shows under cx.
 func Counting(cx *core.Scope) string { return textFor(cx, textCounting) }
@@ -1288,6 +1433,15 @@ func Timeout(cx *core.Scope) string { return textFor(cx, textTimeout) }
 
 // Timeout is the package's Timeout in the language of msgs.
 func (msgs Messages) Timeout() string { return msgs.text(textTimeout) }
+
+// Throttle says "Only while over the limit"
+// in the language the app shows under cx.
+//
+// One of the choices of Acts for, among durations such as 1 minute.
+func Throttle(cx *core.Scope) string { return textFor(cx, textThrottle) }
+
+// Throttle is the package's Throttle in the language of msgs.
+func (msgs Messages) Throttle() string { return msgs.text(textThrottle) }
 
 // NoEvents says "No events"
 // in the language the app shows under cx.

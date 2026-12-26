@@ -24,6 +24,9 @@ var fields = []string{
 	"ip.src", "ip.src.asnum", "ip.src.city", "ip.src.continent", "ip.src.country", "ip.src.is_in_european_union", "ip.src.region", "ip.src.region_code", "raw.http.request.full_uri", "raw.http.request.uri", "raw.http.request.uri.path", "raw.http.request.uri.query", "ssl",
 }
 
+// answered are the fields of an answer, which only the expression of what a rate limit counts can ask about.
+var answered = []string{"http.response.code", "http.response.headers", "http.response.headers.names", "http.response.headers.values"}
+
 // functions are those an expression that filters can call.
 var functions = []string{"all", "any", "cidr", "cidr6", "coalesce", "concat", "decode_base64", "ends_with", "has_key", "has_value", "is_jwt_present", "is_jwt_valid", "is_timed_hmac_valid_v0", "join", "len", "lookup_json_integer", "lookup_json_string", "lower", "remove_bytes", "starts_with", "strip_prefix", "strip_suffix", "substring", "to_string", "trim", "upper", "url_decode"}
 
@@ -97,8 +100,8 @@ func (highlighter) Highlight(lines []string, from, to int) [][]editor.Token {
 	return out
 }
 
-// completions are the names that can stand at the caret, after before on its line, whose last word they replace. They go field by field, as "http.request." is followed by what a request has.
-func completions(before, query string) []editor.CompletionItem {
+// completions are the names that can stand at the caret, after before on its line, whose last word they replace: fields, functions and operators. They go field by field, as "http.request." is followed by what a request has.
+func completions(before, query string, fields []string) []editor.CompletionItem {
 	head := strings.TrimSuffix(before, query)
 	if strings.Count(head, `"`)%2 == 1 {
 		return nil
@@ -133,17 +136,17 @@ func named(cx *core.Scope, items []editor.CompletionItem) []editor.CompletionIte
 	return items
 }
 
-// expressionEditor edits an expression, kept in value.
-func expressionEditor(cx *core.Scope, value *core.Signal[string], label, placeholder string) core.Node {
+// expressionEditor edits an expression, kept in value, and offers the fields that names returns.
+func expressionEditor(cx *core.Scope, value *core.Signal[string], label, placeholder, testID string, names func() []string) core.Node {
 	ref := &editor.Ref{}
 	return core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorFieldBorder, Background: ui.ColorField, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(6, 4), Overflow: core.Hidden,
 		FocusWithin: &core.Style{BorderColor: core.ColorAccent}},
 		Children: []core.Node{uieditor.Editor{Ref: ref, Value: value.Get, OnChange: value.Set, Language: "wirefilter", Highlighter: func(string) editor.Highlighter { return highlighter{} },
-			Label: label, Placeholder: placeholder, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 4, MaxRows: 16, ScrollBeyondLastLine: -1, TestID: "expression",
+			Label: label, Placeholder: placeholder, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 4, MaxRows: 16, ScrollBeyondLastLine: -1, TestID: testID,
 			Completion: true, CompletionTriggerCharacters: []string{"."},
 			OnCompletionRequest: func(r editor.CompletionRequest) {
 				line := utf16.Encode([]rune(ref.Line(r.Position.Line)))
 				before := string(utf16.Decode(line[:min(r.Position.Column, len(line))]))
-				ref.PresentCompletions(r.ID, named(cx, completions(before, r.Query)), false)
+				ref.PresentCompletions(r.ID, named(cx, completions(before, r.Query, core.Untracked(cx, names))), false)
 			}}}}
 }

@@ -436,10 +436,9 @@ func TestLimits(t *testing.T) {
 	app := start(t, cftest.Demo())
 	app.Press("text:Rate limits")
 	app.WaitFor("text:300 requests in 1 minute", 5*time.Second)
-	app.Press("text:Sign-in attempts")
-	app.WaitFor("id:limit-info", 5*time.Second)
-	if got := app.Find("id:limit-counting").Text; !strings.Contains(got, "401") {
-		t.Fatalf("the counting expression is %q", got)
+	// The plan's rules are all there.
+	if app.WaitFor("text:The plan allows 2 rules.", 5*time.Second); app.Enabled("id:add") {
+		t.Fatal("a third rule is offered")
 	}
 }
 
@@ -486,7 +485,12 @@ func TestScoreLimit(t *testing.T) {
 	app.Press("text:Rate limits")
 	app.WaitFor("text:Score of 400 in 1 minute", 5*time.Second)
 	app.Press("text:Costly")
-	app.WaitFor("id:limit-info >> text:x-score", 5*time.Second)
+	app.WaitFor("id:rule-page", 5*time.Second)
+	if most, header := app.Find("id:limit-most").Text, app.Find("id:limit-header").Text; most != "400" || header != "x-score" {
+		t.Fatalf("the form has a score of %q from %q", most, header)
+	}
+	app.Press("label:Back")
+	app.WaitForGone("id:rule-page", 5*time.Second)
 }
 
 func TestEvents(t *testing.T) {
@@ -660,6 +664,37 @@ func TestPhone(t *testing.T) {
 	}
 }
 
+// TestLookLimit saves the form of a new rate limiting rule as a small plan and a large one have it.
+func TestLookLimit(t *testing.T) {
+	for _, plan := range []string{"free", "business", "enterprise"} {
+		for name, width := range map[string]core.Points{"": 1000, "phone-": 390} {
+			t.Run(name+plan, func(t *testing.T) {
+				app := startZone(t, demoOn(plan), otherZone, width, false)
+				app.Press("text:Rate limits")
+				app.WaitFor("id:no-limits", wait)
+				app.Press("id:add")
+				app.WaitFor("id:rule-page", wait)
+				app.Type("id:form-name", "Failed sign-ins")
+				app.Type("id:expression", `http.request.uri.path eq "/login"`)
+				app.Type("id:limit-most", "5")
+				if plan != "free" {
+					app.Press("id:limit-counts")
+					app.Type("id:limit-counting", `http.request.uri.path eq "/login" and http.response.code eq 401`)
+				}
+				if plan == "enterprise" {
+					app.Press("id:limit-by")
+					app.WaitFor("role:option >> text:Other", wait)
+					app.Press("role:option >> text:Other")
+					app.WaitFor("id:limit-keys", wait)
+				}
+				app.Press("id:form-name")
+				app.Advance(time.Second)
+				app.Screenshot(name + "limit-new-" + plan)
+			})
+		}
+	}
+}
+
 // TestLook saves how the pages look; only a run on a platform draws.
 func TestLook(t *testing.T) {
 	for name, look := range map[string]struct {
@@ -695,11 +730,11 @@ func TestLook(t *testing.T) {
 			app.Press("id:access-form-cancel")
 			app.Advance(time.Second)
 			app.Press("text:Rate limits")
-			shot("text:Sign-in attempts", "limits")
+			shot("id:limits-full", "limits")
 			app.Press("text:Sign-in attempts")
-			shot("id:limit-info", "limit")
-			app.Press("id:limit-info-close")
-			app.Advance(time.Second)
+			shot("id:rule-page", "limit")
+			app.Press("label:Back")
+			app.WaitForGone("id:rule-page", 5*time.Second)
 			app.Press("text:Events")
 			app.WaitFor("id:count-challenge", 5*time.Second)
 			shot("text:GET /admin/setup.php >> nth=0", "events")
