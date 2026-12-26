@@ -49,9 +49,12 @@ func newCreating(cx *core.Scope, d *databasePage) *creating {
 func (c *creating) start() {
 	c.name.Set("")
 	c.next = 1
-	c.columns.Set([]draftColumn{{name: "id", typ: "INTEGER", key: true}})
+	c.columns.Set(firstColumns())
 	c.open.Set(true)
 }
+
+// firstColumns are what the dialog opens with.
+func firstColumns() []draftColumn { return []draftColumn{{name: "id", typ: "INTEGER", key: true}} }
 
 func (c *creating) add() {
 	c.columns.Set(append(slices.Clone(c.columns.GetUntracked()), draftColumn{id: c.next, typ: "TEXT"}))
@@ -132,7 +135,7 @@ func (c *creating) dialog(cx *core.Scope) core.Node {
 		Valid: func() bool {
 			return strings.TrimSpace(c.name.Get()) != "" && c.twice() == "" && !slices.ContainsFunc(c.columns.Get(), func(d draftColumn) bool { return strings.TrimSpace(d.name) == "" })
 		},
-		Unsaved: func() bool { return c.name.Get() != "" || len(c.columns.Get()) > 1 },
+		Unsaved: func() bool { return c.name.Get() != "" || !slices.Equal(c.columns.Get(), firstColumns()) },
 		Submit: func() func(ctx context.Context) error {
 			t := c.table()
 			return func(ctx context.Context) (err error) {

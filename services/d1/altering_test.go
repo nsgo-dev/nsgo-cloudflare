@@ -304,6 +304,30 @@ func TestDeleteTable(t *testing.T) {
 	app.WaitForGone("id:table-paying_users", wait)
 }
 
+// TestLeaveNewTable asks before an edit of the first column is lost, and only then.
+func TestLeaveNewTable(t *testing.T) {
+	app := start(t, cftest.Demo().Session(), 900, core.Environment{})
+	open(t, app, "acme-prod", "")
+	for name, edit := range map[string]func(){
+		"name":    func() { app.Type("id:column-name-0", "entity") },
+		"default": func() { app.Press("id:column-key-0"); app.Type("id:column-default-0", "7") },
+	} {
+		app.Press("id:create-table")
+		app.WaitFor("id:create-form", wait)
+		app.Press("id:create-form-cancel")
+		app.WaitForGone("id:create-form", wait)
+		app.Press("id:create-table")
+		app.WaitFor("id:create-form", wait)
+		edit()
+		app.Press("id:create-form-cancel")
+		if !app.Exists("id:confirm") {
+			t.Fatalf("an edit of the first column's %s is lost without a question", name)
+		}
+		app.Press("id:confirm-action")
+		app.WaitForGone("id:create-form", wait)
+	}
+}
+
 // TestSchemaOnPhone keeps the fields of a new table inside a phone's width.
 func TestSchemaOnPhone(t *testing.T) {
 	app := start(t, cftest.Demo().Session(), 360, core.Environment{Locale: "zh-Hans"})
