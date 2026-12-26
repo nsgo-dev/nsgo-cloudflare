@@ -21,6 +21,8 @@ type View struct {
 	ZoneID  string
 	// ZoneName stands in the examples of empty fields.
 	ZoneName string
+	// AccountID is for the way to Cloudflare's dashboard, which asks for the account without it.
+	AccountID string
 	// Back, when set, puts a back button before the title, as in a page of a zone.
 	Back func()
 }
@@ -143,8 +145,14 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	add := core.Show{When: func() bool { return p.phases[p.tab.Get()] != nil }, Then: func(cx *core.Scope) core.Node {
 		return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: func() { p.phases[p.tab.GetUntracked()].open(newRule(Phase(p.tab.GetUntracked()))) }, TestID: "add"}
 	}}
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		if p.tab.Get() == tabPageRules {
+			return kit.DashboardMenu(cx, kit.DashPageRules.In(p.AccountID, p.ZoneName))
+		}
+		return kit.DashboardMenu(cx, kit.DashRules.In(p.AccountID, p.ZoneName))
+	})
 	return kit.Page{Title: locales.Title(cx), TestID: "rules", Body: body, Actions: []core.Node{
-		kit.Refresh(cx, func() bool { return p.at(p.tab.Get()).loading() }, func() { p.at(p.tab.GetUntracked()).refresh() }), add}}.Screen(cx)
+		kit.Refresh(cx, func() bool { return p.at(p.tab.Get()).loading() }, func() { p.at(p.tab.GetUntracked()).refresh() }), menu, add}}.Screen(cx)
 }
 
 // phaseTab is the rules of a phase.

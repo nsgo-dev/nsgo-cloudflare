@@ -83,7 +83,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.Scripts(ctx, v.AccountID)
 	})
 	p.activity, p.outgoing, p.auth = newActivity(p), newSending(p), newAuthentication(p)
-	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Back: v.Back, TestID: "email", Body: p.body(cx), Actions: []core.Node{kit.Refresh(cx, p.loading, p.refresh), p.add(cx)}})
+	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Back: v.Back, TestID: "email", Body: p.body(cx), Actions: []core.Node{kit.Refresh(cx, p.loading, p.refresh), kit.DashboardMenu(cx, kit.DashEmail.In(v.AccountID, v.ZoneName)), p.add(cx)}})
 }
 
 // What loads only once it is wanted.

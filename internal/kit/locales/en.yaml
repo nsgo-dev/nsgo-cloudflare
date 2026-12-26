@@ -50,3 +50,5 @@ days30: "30 days"
 noData: "Nothing in this period"
 chartLabel:
   message: "{metric}, highest {reading}"
+more: "More"
+openInDashboard: "Open in dashboard"

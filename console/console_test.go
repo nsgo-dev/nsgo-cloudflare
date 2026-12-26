@@ -206,6 +206,12 @@ func TestLook(t *testing.T) {
 				app.Press("id:service-" + id)
 				app.Advance(time.Second)
 				app.Screenshot(name + "-" + id)
+				if id == "workers" {
+					app.Press("id:menu")
+					app.Advance(time.Second)
+					app.Screenshot(name + "-menu")
+					app.Press("id:menu")
+				}
 				if width < 720 {
 					app.Press("id:leave")
 					app.Advance(time.Second)

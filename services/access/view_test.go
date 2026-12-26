@@ -185,6 +185,10 @@ func TestOtherApp(t *testing.T) {
 	if ui.Exists("id:edit") {
 		t.Fatal("a SaaS application can be edited")
 	}
+	ui.Press("id:open-dashboard")
+	if want := "https://one.dash.cloudflare.com/" + cftest.AccountID + "/access/apps"; len(ui.OpenedURLs) != 1 || ui.OpenedURLs[0] != want {
+		t.Fatalf("opened %v, want %s", ui.OpenedURLs, want)
+	}
 }
 
 func TestAddPolicy(t *testing.T) {

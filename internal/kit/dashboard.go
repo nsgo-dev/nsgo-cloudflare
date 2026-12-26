@@ -1,0 +1,113 @@
+package kit
+
+import (
+	"net/url"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit/locales"
+)
+
+// Place is a page of Cloudflare's dashboard, as the path to it: under an account unless it starts with "/", in the Zero Trust dashboard after "one:", with "{}" for each name or ID in it. Cloudflare promises none of these paths, so all of them are here. Its documentation has a zone's, those without a "{}", a Worker's and a Pages project's; the others are the addresses that public projects link to.
+type Place string
+
+const (
+	DashZones          Place = "domains/overview"
+	DashZone           Place = "{}"
+	DashDNS            Place = "{}/dns/records"
+	DashEmail          Place = "{}/email/routing"
+	DashCaching        Place = "{}/caching/configuration"
+	DashSSL            Place = "{}/ssl-tls"
+	DashSecurity       Place = "{}/security/settings"
+	DashSpeed          Place = "{}/speed/optimization"
+	DashRules          Place = "{}/rules/overview"
+	DashPageRules      Place = "{}/rules/page-rules"
+	DashFirewall       Place = "{}/security/security-rules"
+	DashWorkers        Place = "workers-and-pages"
+	DashWorker         Place = "workers/services/view/{}/production"
+	DashDurableObjects Place = "workers/durable-objects"
+	DashNamespace      Place = "workers/durable-objects/view/{}"
+	DashWorkflows      Place = "workers/workflows"
+	DashWorkflow       Place = "workers/workflows/{}"
+	DashInstance       Place = "workers/workflows/{}/instance/{}"
+	DashPages          Place = "pages/view/{}"
+	DashDeployment     Place = "pages/view/{}/{}"
+	DashQueues         Place = "workers/queues"
+	DashQueue          Place = "workers/queues/{}"
+	DashR2             Place = "r2/overview"
+	DashBucket         Place = "r2/{}/buckets/{}"
+	DashBucketSettings Place = "r2/{}/buckets/{}/settings"
+	DashD1             Place = "workers/d1"
+	DashDatabase       Place = "workers/d1/databases/{}"
+	DashKV             Place = "workers/kv/namespaces"
+	DashKVNamespace    Place = "workers/kv/namespaces/{}"
+	DashHyperdrive     Place = "workers/hyperdrive"
+	DashConfig         Place = "workers/hyperdrive/{}"
+	DashVectorize      Place = "ai/vectorize"
+	DashWorkersAI      Place = "ai/workers-ai"
+	DashAIGateway      Place = "ai/ai-gateway"
+	DashGateway        Place = "ai/ai-gateway/gateways/{}"
+	DashTunnels        Place = "tunnels"
+	DashTunnel         Place = "tunnels/{}"
+	DashTurnstile      Place = "turnstile"
+	DashWidget         Place = "turnstile/widget/{}"
+	DashTokens         Place = "api-tokens"
+	DashMyTokens       Place = "/profile/api-tokens"
+	DashAudit          Place = "audit-log"
+	DashApps           Place = "one:access/apps"
+	DashPolicies       Place = "one:access/policies"
+	DashGroups         Place = "one:access/rule-groups"
+	DashServiceTokens  Place = "one:access/service-auth/service-tokens"
+	DashLogins         Place = "one:logs/access"
+)
+
+// In is the place's address for an account, with names in it, or "" while one of them is not known. Without an account the dashboard asks for one.
+func (p Place) In(account string, names ...string) string {
+	dash := "https://dash.cloudflare.com/"
+	path, zeroTrust := strings.CutPrefix(string(p), "one:")
+	if zeroTrust {
+		dash = "https://one.dash.cloudflare.com/"
+	}
+	for _, name := range names {
+		if name == "" {
+			return ""
+		}
+		path = strings.Replace(path, "{}", url.PathEscape(name), 1)
+	}
+	switch {
+	case strings.HasPrefix(path, "/"):
+		return dash + path[1:]
+	case account == "":
+		return dash + "?to=/:account/" + path
+	}
+	return dash + url.PathEscape(account) + "/" + path
+}
+
+// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser. There is none without an address.
+func InDashboard(cx *core.Scope, address string) core.Node {
+	if address == "" {
+		return core.Group{}
+	}
+	return ui.MenuItem{Text: locales.OpenInDashboard(cx), Icon: externalIcon, TestID: "dashboard", OnSelect: func() { cx.OpenURL(address, nil) }}
+}
+
+// DashboardButton opens address, which a Place gave, beside words that send the user to the dashboard.
+func DashboardButton(cx *core.Scope, address string) core.Node {
+	if address == "" {
+		return core.Group{}
+	}
+	return ui.Button{Text: locales.OpenInDashboard(cx), Icon: externalIcon, Variant: ui.ButtonSecondary, TestID: "open-dashboard", Style: core.Style{AlignSelf: core.AlignStart}, OnPress: func() { cx.OpenURL(address, nil) }}
+}
+
+// DashboardMenu is More for a page that has nothing else to put in it.
+func DashboardMenu(cx *core.Scope, address string) core.Node {
+	if address == "" {
+		return core.Group{}
+	}
+	menu := More(core.NewSignal(cx, false), locales.More(cx), InDashboard(cx, address))
+	// A page under this one in the stack may have it while this one has another.
+	menu.TestID = "menu"
+	return menu
+}

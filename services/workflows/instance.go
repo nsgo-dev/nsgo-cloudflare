@@ -144,6 +144,7 @@ func (i *instancePage) actions(cx *core.Scope) core.Node {
 		kit.Choice{When: when(Status.CanPause), Item: ui.MenuItem{Text: locales.Pause(cx), Icon: lucide.Pause, TestID: "pause", OnSelect: i.pause}},
 		kit.Choice{When: when(Status.CanResume), Item: ui.MenuItem{Text: locales.Resume(cx), Icon: lucide.Play, TestID: "resume", OnSelect: i.resume}},
 		kit.Choice{When: when(Status.CanRestart), Item: ui.MenuItem{Text: locales.Restart(cx), Icon: lucide.RotateCcw, TestID: "restart", OnSelect: func() { i.restart(i.confirm, nil) }}},
+		kit.Choice{When: func() bool { return true }, Item: kit.InDashboard(cx, kit.DashInstance.In(i.AccountID, i.name, i.id))},
 		kit.Choice{When: when(func(now Status) bool { return now.CanTerminate() && now != RollingBack }), Item: ui.MenuItem{Text: locales.RollbackAndTerminate(cx), Icon: lucide.Undo2, Variant: ui.MenuItemDanger, TestID: "rollback", OnSelect: func() { i.terminate(true) }}},
 		kit.Choice{When: when(Status.CanTerminate), Item: ui.MenuItem{Text: locales.Terminate(cx), Icon: lucide.CircleStop, Variant: ui.MenuItemDanger, TestID: "terminate", OnSelect: func() { i.terminate(false) }}},
 	)

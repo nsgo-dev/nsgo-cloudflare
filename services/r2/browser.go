@@ -1,6 +1,7 @@
 package r2
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -446,7 +447,7 @@ func (p *folder) menu(cx *core.Scope, shareUpload func()) core.Node {
 	items := []core.Node{ui.MenuItem{Text: locales.GoTo(cx), Icon: lucide.FolderInput, TestID: "go-to", OnSelect: func() {
 		path.Set(p.prefix)
 		going.Set(true)
-	}}, ui.MenuItem{Text: locales.ShareUpload(cx), Icon: lucide.Link, TestID: "share-upload", OnSelect: shareUpload}}
+	}}, ui.MenuItem{Text: locales.ShareUpload(cx), Icon: lucide.Link, TestID: "share-upload", OnSelect: shareUpload}, kit.InDashboard(cx, kit.DashBucket.In(p.AccountID, cmp.Or(p.bucket.Jurisdiction, "default"), p.bucket.Name))}
 	if p.prefix != "" {
 		items = append(items, ui.MenuItem{Text: locales.DeleteFolder(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-folder", OnSelect: p.deleteFolder})
 	}

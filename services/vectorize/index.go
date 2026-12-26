@@ -102,6 +102,7 @@ func (p *page) indexPage(cx *core.Scope, index Index) base.NavPage {
 	return kit.Page{Title: index.Name, Back: p.back, TestID: "index-page", Body: core.Group{body, x.propertyForm(cx, adding), x.importing.dialog(cx)}, Actions: []core.Node{
 		kit.Refresh(cx, func() bool { return x.info.Loading() || x.properties.Loading() || x.ids.Loading() }, x.reload),
 		kit.More(menu, locales.More(cx),
+			kit.InDashboard(cx, kit.DashVectorize.In(p.AccountID)),
 			ui.MenuItem{Text: locales.DeleteIndex(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-index", OnSelect: x.remove}),
 		ui.Button{Text: locales.AddVectors(cx), Icon: lucide.Upload, TestID: "add-vectors", OnPress: x.importing.pick},
 	}}.Screen(cx)

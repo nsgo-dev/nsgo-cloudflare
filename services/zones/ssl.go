@@ -19,6 +19,8 @@ import (
 type SSL struct {
 	Session *session.Session
 	ZoneID  string
+	// ZoneName and AccountID are for the way to Cloudflare's dashboard: without a name there is none, and without an account the dashboard asks for it.
+	ZoneName, AccountID string
 	// Back, when set, puts a back button before the title.
 	Back func()
 }
@@ -40,7 +42,7 @@ func (v SSL) build(cx *core.Scope) core.Node {
 		certificates.Refetch()
 		universal.Refetch()
 	}
-	page := s.page(cx, locales.Ssl(cx), "ssl", v.Back, refresh, func(cx *core.Scope) []core.Node {
+	page := s.page(cx, locales.Ssl(cx), "ssl", kit.DashSSL.In(v.AccountID, v.ZoneName), v.Back, refresh, func(cx *core.Scope) []core.Node {
 		return []core.Node{
 			modes(cx, s),
 			ui.FormSection{Title: locales.Connections(cx), Children: []core.Node{
