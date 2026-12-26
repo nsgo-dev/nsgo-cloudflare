@@ -20,6 +20,7 @@ const (
 	DashDNS            Place = "{}/dns/records"
 	DashDNSSettings    Place = "{}/dns/settings"
 	DashHealth         Place = "{}/traffic/health-checks"
+	DashWaitingRooms   Place = "{}/traffic/waiting-rooms"
 	DashEmail          Place = "{}/email/routing"
 	DashCaching        Place = "{}/caching/configuration"
 	DashSSL            Place = "{}/ssl-tls"

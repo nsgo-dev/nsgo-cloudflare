@@ -78,6 +78,7 @@ func TestParseDashboardURL(t *testing.T) {
 		"/example.com/traffic/load-balancing":                 {Service: "zones", Item: "example.com", Page: "loadbalancing"},
 		"/example.com/ai":                                     {Service: "zones", Item: "example.com", Page: "crawlers"},
 		"/example.com/speed/test":                             {Service: "zones", Item: "example.com", Page: "speedtests"},
+		"/example.com/traffic/waiting-rooms":                  {Service: "zones", Item: "example.com", Page: "waitingrooms"},
 		"/example.com/web3":                                   {Service: "zones", Item: "example.com"},
 		"/workers/services/view/acme-api/production/settings": {Service: "workers", Item: "acme-api"},
 		"/workers/workflows/onboarding/instance/42":           {Service: "workflows", Item: "onboarding"},
@@ -189,7 +190,7 @@ func TestDashboardZonePages(t *testing.T) {
 	app.Press("id:service-zones")
 	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "speedtests": "speed/test", "health": "traffic/health-checks", "crawlers": "ai", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames", "zaraz": "tag-management/zaraz"} {
+	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "speedtests": "speed/test", "health": "traffic/health-checks", "crawlers": "ai", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames", "zaraz": "tag-management/zaraz", "waitingrooms": "traffic/waiting-rooms"} {
 		app.WaitFor("id:page-"+page, 5*time.Second)
 		app.ScrollIntoView("id:page-" + page)
 		app.Press("id:page-" + page)

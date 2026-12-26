@@ -39,6 +39,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
@@ -169,5 +170,7 @@ func zonePages() []zones.Page {
 		return kit.Needing(named([]Permission{edit("ssl_and_certificates")}), customhostnames.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}}, zones.Page{ID: "zaraz", Title: func(*core.Scope) string { return "Zaraz" }, Icon: lucide.Blocks, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return kit.Needing([]string{"Zaraz"}, zaraz.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
+	}}, zones.Page{ID: "waitingrooms", Title: locales.WaitingRooms, Icon: lucide.Hourglass, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return waitingrooms.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}})
 }

@@ -35,6 +35,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
@@ -107,6 +108,10 @@ func TestOnce(t *testing.T) {
 		},
 		"access rule": func() error {
 			return firewall.NewClient(s).AddAccess(ctx, "z", firewall.AccessRule{Mode: "block", Target: "ip", Value: "192.0.2.1"})
+		},
+		"waiting room": func() error {
+			_, err := waitingrooms.NewClient(s).Create(ctx, "z", waitingrooms.Room{Name: "launch"})
+			return err
 		},
 		"tunnel": func() error { _, err := tunnels.NewClient(s).Create(ctx, "a", "office"); return err },
 		"private route": func() error {
@@ -253,6 +258,7 @@ func TestGone(t *testing.T) {
 		"fallback":      func() error { return customhostnames.NewClient(s).DeleteFallback(ctx, "z") },
 		"record":        func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },
 		"access rule":   func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
+		"waiting room":  func() error { return waitingrooms.NewClient(s).Delete(ctx, "z", "r") },
 		"tunnel":        func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
 		"widget":        func() error { return turnstile.NewClient(s).Delete(ctx, "a", "w") },
 		"list":          func() error { return lists.NewClient(s).Delete(ctx, "a", "l") },
