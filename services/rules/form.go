@@ -111,24 +111,42 @@ func merge(now *Rule, old, next Rule) bool {
 	if now.Action != old.Action {
 		return false
 	}
-	ok := set(&now.Description, old.Description, next.Description) && set(&now.Expression, old.Expression, next.Expression) && set(&now.Enabled, old.Enabled, next.Enabled) &&
+	return set(&now.Description, old.Description, next.Description) && set(&now.Expression, old.Expression, next.Expression) && set(&now.Enabled, old.Enabled, next.Enabled) &&
 		set(&now.Redirect.Target, old.Redirect.Target, next.Redirect.Target) && set(&now.Redirect.Status, old.Redirect.Status, next.Redirect.Status) && set(&now.Redirect.KeepQuery, old.Redirect.KeepQuery, next.Redirect.KeepQuery) &&
 		setBy(&now.Path, old.Path, next.Path, sameValue) && setBy(&now.Query, old.Query, next.Query, sameValue) && setBy(&now.Headers, old.Headers, next.Headers, slices.Equal[[]Header]) &&
 		set(&now.Cache.Eligibility, old.Cache.Eligibility, next.Cache.Eligibility) && set(&now.Cache.Edge, old.Cache.Edge, next.Cache.Edge) && set(&now.Cache.Browser, old.Cache.Browser, next.Cache.Browser) &&
+		setBy(&now.Cache.Codes, old.Cache.Codes, next.Cache.Codes, slices.Equal[[]CodeTTL]) && mergeKey(&now.Cache.Key, old.Cache.Key, next.Cache.Key) && mergeValues(now.Cache.Options, old.Cache.Options, next.Cache.Options, CacheOptions) &&
 		set(&now.Origin.HostHeader, old.Origin.HostHeader, next.Origin.HostHeader) && set(&now.Origin.SNI, old.Origin.SNI, next.Origin.SNI) && set(&now.Origin.Host, old.Origin.Host, next.Origin.Host) && set(&now.Origin.Port, old.Origin.Port, next.Origin.Port) &&
-		setBy(&now.Compression, old.Compression, next.Compression, slices.Equal[[]string])
-	if !ok {
+		setBy(&now.Compression, old.Compression, next.Compression, slices.Equal[[]string]) && mergeValues(now.Config, old.Config, next.Config, Configurables)
+}
+
+// mergeKey is merge for a cache key. Which query parameters count is one choice with the names it takes.
+func mergeKey(now *CacheKey, old, next CacheKey) bool {
+	query := CacheKey{Query: now.Query, Params: now.Params}
+	if !setBy(&query, CacheKey{Query: old.Query, Params: old.Params}, CacheKey{Query: next.Query, Params: next.Params}, CacheKey.same) {
 		return false
 	}
-	for _, c := range Configurables {
-		value := now.Config[c.Name]
-		if !set(&value, old.Config[c.Name], next.Config[c.Name]) {
+	now.Query, now.Params = query.Query, query.Params
+	was, will := old.lists(), next.lists()
+	for i, l := range now.lists() {
+		if !setBy(l.names, *was[i].names, *will[i].names, sameSet) {
+			return false
+		}
+	}
+	return true
+}
+
+// mergeValues is merge for the settings of list.
+func mergeValues(now, old, next map[string]string, list []Configurable) bool {
+	for _, c := range list {
+		value := now[c.Name]
+		if !set(&value, old[c.Name], next[c.Name]) {
 			return false
 		}
 		if value == "" {
-			delete(now.Config, c.Name)
+			delete(now, c.Name)
 		} else {
-			now.Config[c.Name] = value
+			now[c.Name] = value
 		}
 	}
 	return true
