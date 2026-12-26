@@ -377,11 +377,11 @@ func (q *queuePage) release(messages ...heldMessage) {
 		q.settling.Run(work, done)
 		return
 	}
-	text := locales.ReleaseDeletes(q.page.cx, spent)
+	ask, text := q.confirm.Ask, locales.ReleaseDeletes(q.page.cx, spent)
 	if c.DeadLetterQueue != "" {
-		text = locales.ReleaseMoves(q.page.cx, spent, c.DeadLetterQueue)
+		ask, text = q.confirm.AskPlain, locales.ReleaseMoves(q.page.cx, spent, c.DeadLetterQueue)
 	}
-	q.confirm.Ask(locales.ReleaseTitle(q.page.cx, len(messages)), text, locales.ReleaseAnyway(q.page.cx), work, done)
+	ask(locales.ReleaseTitle(q.page.cx, len(messages)), text, locales.ReleaseAnyway(q.page.cx), work, done)
 }
 
 // settled takes messages off the held ones but for those Cloudflare refused, whose lease had ended.
