@@ -42,6 +42,15 @@ const (
 	// SecurityHeader holds an object: Setting.HSTS reads it, and Client.SetHSTS changes it.
 	SecurityHeader = "security_header"
 
+	// BrowserCheck refuses requests with the headers of spammers' tools, and challenges those without a user agent.
+	BrowserCheck = "browser_check"
+	// ChallengeTTL is for how many seconds a visitor who passed a challenge gets no other: one of 300, 900, 1800, 2700, 3600, 7200, 10800, 14400, 28800, 57600, 86400, 604800, 2592000 and 31536000.
+	ChallengeTTL = "challenge_ttl"
+	// EmailObfuscation hides e-mail addresses in pages from bots.
+	EmailObfuscation = "email_obfuscation"
+	// HotlinkProtection refuses images to pages of other sites, search engines and social networks included.
+	HotlinkProtection = "hotlink_protection"
+
 	// Brotli compresses answers. Since August 2024 every zone does and Cloudflare may refuse to change it; an Enterprise zone picks its algorithms with compression rules.
 	Brotli     = "brotli"
 	HTTP3      = "http3"
@@ -149,7 +158,7 @@ func (c *Client) Settings(ctx context.Context, zoneID string, ids ...string) (ma
 }
 
 // numbers are the settings Cloudflare takes a number for. Digits alone do not tell: the HTTP version of origin_max_http_version is a text.
-var numbers = []string{BrowserCacheTTL, "challenge_ttl", "edge_cache_ttl", "max_upload", "origin_h2_max_streams", "proxy_read_timeout"}
+var numbers = []string{BrowserCacheTTL, ChallengeTTL, "edge_cache_ttl", "max_upload", "origin_h2_max_streams", "proxy_read_timeout"}
 
 // Set changes the setting id to value, in the form Setting.Value has: an object or a list, as of ciphers, is its JSON.
 func (c *Client) Set(ctx context.Context, zoneID, id, value string) (Setting, error) {

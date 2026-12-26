@@ -115,7 +115,7 @@ func TestSettings(t *testing.T) {
 	if v, err := c.Set(ctx, cftest.ZoneID, zones.BrowserCacheTTL, "3600"); err != nil || v.Value != "3600" || body != `{"value":3600}` {
 		t.Errorf("Set = %+v, %v after sending %s", v, err, body)
 	}
-	for id, value := range map[string]string{"challenge_ttl": "3600", "origin_max_http_version": "1", "ciphers": `["AES128-SHA"]`} {
+	for id, value := range map[string]string{zones.ChallengeTTL: "3600", "origin_max_http_version": "1", "ciphers": `["AES128-SHA"]`} {
 		if v, err := c.Set(ctx, cftest.ZoneID, id, value); err != nil || v.Value != value {
 			t.Errorf("Set %s = %+v, %v", id, v, err)
 		}
@@ -733,6 +733,40 @@ func TestHSTSForm(t *testing.T) {
 	app.WaitFor("id:hsts-form-error", 5*time.Second)
 }
 
+// TestSecurity changes each setting of the page in a phone's width, and takes back what Cloudflare refuses.
+func TestSecurity(t *testing.T) {
+	s := cftest.Demo()
+	c := zones.NewClient(s.Session())
+	value := func(id string) string { v, _ := c.Setting(t.Context(), cftest.ZoneID, id); return v.Value }
+	app := show(t, zones.Security{Session: s.Session(), ZoneID: cftest.ZoneID}, 360)
+	app.WaitFor("id:browser_check", 5*time.Second)
+	for id, label := range map[string]string{zones.BrowserCheck: "Browser integrity check", zones.ChallengeTTL: "Challenge passage", zones.EmailObfuscation: "Email address obfuscation", zones.HotlinkProtection: "Hotlink protection"} {
+		if got := app.Find("id:" + id).Props.Label; got != label {
+			t.Errorf("%s reads %q", id, got)
+		}
+		fits(t, app, "id:"+id+"-row", 360)
+		fits(t, app, "id:"+id, 360)
+	}
+	app.Press("id:browser_check")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.BrowserCheck) == zones.Off })
+	app.Press("id:hotlink_protection")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.HotlinkProtection) == zones.On })
+	app.Press("id:challenge_ttl")
+	app.Press("role:option 45 minutes")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.ChallengeTTL) == "2700" })
+	s.Handle("PATCH /zones/{zone}/settings/email_obfuscation", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 9109, "Unauthorized to access requested resource")
+	})
+	app.Press("id:email_obfuscation")
+	app.WaitFor("text:/lacks the permission/", 5*time.Second)
+	if !app.Exists("id:email_obfuscation-row >> state:checked") {
+		t.Error("the switch keeps a change Cloudflare refused")
+	}
+	if _, err := c.Set(t.Context(), cftest.ZoneID, zones.ChallengeTTL, "600"); err == nil {
+		t.Error("a time Cloudflare does not take is set")
+	}
+}
+
 func TestChart(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
 	open(t, app, "")
@@ -900,7 +934,7 @@ func TestLook(t *testing.T) {
 		app.WaitFor("id:share-404", 5*time.Second)
 		app.Advance(time.Second)
 		app.Screenshot("breakdown")
-		for _, page := range []string{"caching", "ssl", "speed"} {
+		for _, page := range []string{"caching", "ssl", "security", "speed"} {
 			app.Press("id:page-" + page)
 			app.Advance(time.Second)
 			app.Screenshot(page)
@@ -967,6 +1001,13 @@ func TestLook(t *testing.T) {
 		app.Press("text:Universal · until")
 		app.Advance(time.Second)
 		app.Screenshot("phone-certificate")
+		app.Press("id:certificate-close")
+		for _, page := range []string{"security"} {
+			app.Press("label:Back")
+			app.Press("id:page-" + page)
+			app.Advance(time.Second)
+			app.Screenshot("phone-" + page)
+		}
 	})
 	t.Run("phone pending", func(t *testing.T) {
 		app := desktop(t, 360, 780, false)

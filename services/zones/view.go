@@ -59,6 +59,9 @@ func Pages() []Page {
 		{ID: "ssl", Title: func(cx *core.Scope) string { return locales.Ssl(cx) }, Icon: lucide.LockKeyhole, View: func(s *session.Session, z Zone, back func()) core.Node {
 			return SSL{Session: s, ZoneID: z.ID, Back: back}
 		}},
+		{ID: "security", Title: func(cx *core.Scope) string { return locales.Security(cx) }, Icon: lucide.ShieldCheck, View: func(s *session.Session, z Zone, back func()) core.Node {
+			return Security{Session: s, ZoneID: z.ID, Back: back}
+		}},
 		{ID: "speed", Title: func(cx *core.Scope) string { return locales.Speed(cx) }, Icon: lucide.Zap, View: func(s *session.Session, z Zone, back func()) core.Node {
 			return Speed{Session: s, ZoneID: z.ID, Back: back}
 		}},
