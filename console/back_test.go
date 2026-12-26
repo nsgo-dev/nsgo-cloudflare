@@ -45,6 +45,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zaraz"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -186,6 +187,9 @@ var ofZone = map[string]func(s *session.Session, back func()) core.Node{
 	},
 	"loadbalancing": func(s *session.Session, back func()) core.Node {
 		return loadbalancing.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
+	},
+	"zaraz": func(s *session.Session, back func()) core.Node {
+		return zaraz.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
 	},
 	"customhostnames": func(s *session.Session, back func()) core.Node {
 		return customhostnames.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}

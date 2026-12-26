@@ -250,6 +250,8 @@ var places = []struct {
 	{"zones", "monitors", []string{zone, "id:page-loadbalancing"}, "id:tab-monitors", "text:Website answers"},
 	{"zones", "custom hostnames", []string{zone}, "id:page-customhostnames", "text:shop.harborbooks.example"},
 	{"zones", "custom hostname", []string{zone, "id:page-customhostnames"}, "text:store.northwind-tea.example", "id:certificate-records"},
+	{"zones", "tools", []string{zone}, "id:page-zaraz", "text:Google Analytics 4"},
+	{"zones", "history of tools", []string{zone, "id:page-zaraz", "id:zaraz >> id:more"}, "id:history", "text:Segment visitors"},
 	{"registrar", "list", nil, "", "text:example.net"},
 	{"registrar", "domain", nil, "text:example.net", "id:expires"},
 	{"registrar", "search", []string{"id:find", "id:find-query <- acme"}, "id:find-submit", "id:offer"},

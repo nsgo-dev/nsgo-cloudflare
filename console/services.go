@@ -42,6 +42,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zaraz"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -158,5 +159,7 @@ func zonePages() []zones.Page {
 		return loadbalancing.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}}, zones.Page{ID: "customhostnames", Title: locales.CustomHostnames, Icon: lucide.Globe, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return customhostnames.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+	}}, zones.Page{ID: "zaraz", Title: func(*core.Scope) string { return "Zaraz" }, Icon: lucide.Blocks, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return zaraz.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}})
 }
