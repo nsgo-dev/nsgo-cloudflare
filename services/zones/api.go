@@ -1,4 +1,4 @@
-// Package zones shows and changes an account's websites, which Cloudflare calls zones: Client for a program's own use, View for an app's screen, ZoneView for one website, and its pages Caching, SSL and Speed for an app that wants only those.
+// Package zones shows and changes an account's websites, which Cloudflare calls zones: Client for a program's own use, View for an app's screen, ZoneView for one website, and its pages Caching, SSL, Security and Speed for an app that wants only those.
 package zones
 
 import (

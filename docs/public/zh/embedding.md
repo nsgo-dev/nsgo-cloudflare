@@ -51,12 +51,12 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 
 | 字段 | 界面 | 用途 |
 | --- | --- | --- |
-| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL` 和 `Speed` | 在标题前放一个返回按钮 |
+| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL`、`Security` 和 `Speed` | 在标题前放一个返回按钮 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
 | `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 
-`zones.Pages()` 有 DNS、缓存、SSL/TLS 和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个。
+`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个。
 
 ## 显示控制台
 

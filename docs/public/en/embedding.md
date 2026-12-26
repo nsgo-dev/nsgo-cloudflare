@@ -51,12 +51,12 @@ Some take more:
 
 | Field | Views | Purpose |
 | --- | --- | --- |
-| `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL` and `Speed` of `zones` | Puts a back button before the title |
+| `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL`, `Security` and `Speed` of `zones` | Puts a back button before the title |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
 | `Project` | `pages` | Opens the project of this name over the list |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
 
-`zones.Pages()` has DNS, caching, SSL/TLS and speed. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three.
+`zones.Pages()` has DNS, caching, SSL/TLS, security and speed. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three.
 
 ## Show the console
 
