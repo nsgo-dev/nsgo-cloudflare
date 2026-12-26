@@ -27,6 +27,7 @@ type queuePage struct {
 	name    *core.Signal[string]
 	queue   *core.Resource[Queue]
 	metrics *core.Resource[Metrics]
+	history *history
 	pausing *kit.Task
 
 	// held are the messages pulled and not settled, kept while the queue's page is open.
@@ -47,15 +48,16 @@ func (p *page) queue(cx *core.Scope, id, name string) base.NavPage {
 	q.metrics = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Metrics, error) {
 		return p.client.Metrics(ctx, p.AccountID, id)
 	})
+	q.history = newHistory(cx, p, id)
 	menu := core.NewSignal(cx, false)
 	unknown := func() bool { _, ok := q.queue.Get(); return !ok }
 	return kit.Page{TitleFunc: q.name.Get, Back: p.back, TestID: "queue-page",
 		Body: kit.Async[Queue]{Resource: q.queue, Then: func(cx *core.Scope, get func() Queue) core.Node {
-			return kit.Scroll(q.messagesSection(cx, get), core.Dynamic(func(cx *core.Scope) core.Node { return q.consumersSection(cx, get()) }),
+			return kit.Scroll(q.messagesSection(cx, get), q.history, core.Dynamic(func(cx *core.Scope) core.Node { return q.consumersSection(cx, get()) }),
 				core.Dynamic(func(cx *core.Scope) core.Node { return q.producersSection(cx, get()) }), q.settingsSection(cx, get))
 		}},
 		Actions: []core.Node{
-			kit.Refresh(cx, q.queue.Loading, func() { q.queue.Refetch(); q.metrics.Refetch() }),
+			kit.Refresh(cx, func() bool { return q.queue.Loading() || q.history.loading() }, func() { q.queue.Refetch(); q.metrics.Refetch(); q.history.refetch() }),
 			kit.More(menu, locales.More(cx),
 				ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, TestID: "edit", Disabled: unknown, OnSelect: q.edit},
 				ui.MenuItem{Text: locales.Purge(cx), Icon: lucide.Eraser, Variant: ui.MenuItemDanger, TestID: "purge", OnSelect: q.purge},
