@@ -82,6 +82,10 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 
 账户的第一个 AI 网关如果创建于 2026 年 9 月 24 日或之后，日志就在 Workers Logs 中。要查看它们，请加上 **Workers Observability: Read**，表单同样不会申请这项权限。
 
+### 查看和运行 Workers Builds
+
+预先填好的权限不包括这一项。请加上 **Account > Workers CI: Edit**，Cloudflare 的指南里也叫它 Workers Builds Configuration；**Read** 可以查看构建和日志，但不能开始构建。令牌必须属于用户，Cloudflare 在这里不接受属于账户的令牌。
+
 ### 管理 API 令牌
 
 预先填好的权限不允许 Flaredeck 改动 API 令牌，也不允许改动同样是令牌的 R2 访问密钥。要改动它们，请用有相应权限的令牌登录：

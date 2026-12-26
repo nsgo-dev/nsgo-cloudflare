@@ -87,6 +87,19 @@ func (c chunk[T]) with(items []T, more bool, key func(T) string) chunk[T] {
 	return chunk[T]{all, c.pages + 1, more}
 }
 
+// renewed is c with items, some of its newest or of those it has, as they are now: each in its place, and what is new at the front.
+func (c chunk[T]) renewed(items []T, key func(T) string) chunk[T] {
+	all, fresh := slices.Clone(c.items), []T{}
+	for _, item := range items {
+		if i := slices.IndexFunc(all, func(old T) bool { return key(old) == key(item) }); i >= 0 {
+			all[i] = item
+		} else {
+			fresh = append(fresh, item)
+		}
+	}
+	return chunk[T]{append(fresh, all...), max(c.pages, 1), c.more}
+}
+
 func (f *feed[T]) busy() bool { return f.next.Busy() }
 
 // failure is why the feed or a further page of it did not load.
