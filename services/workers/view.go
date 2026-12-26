@@ -41,6 +41,7 @@ type page struct {
 	client  *Client
 	nav     *base.Nav[route]
 	scripts *core.Resource[[]Script]
+	usage   *core.Resource[Usage]
 	query   *core.Signal[string]
 
 	// The dialog names the file that was picked.
@@ -56,6 +57,9 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.scripts = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
 		return client.List(ctx, v.AccountID)
 	})
+	p.usage = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Usage, error) {
+		return client.Usage(ctx, v.AccountID)
+	})
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		if r.script == "" {
 			return p.list(cx)
@@ -70,7 +74,10 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: p.pick, TestID: id}
 	}
 	return kit.Page{Title: locales.Title(cx), TestID: "workers",
-		Actions: []core.Node{kit.Refresh(cx, p.scripts.Loading, p.scripts.Refetch), add("add")},
+		Actions: []core.Node{kit.Refresh(cx, func() bool { return p.scripts.Loading() || p.usage.Loading() }, func() {
+			p.scripts.Refetch()
+			p.usage.Refetch()
+		}), add("add")},
 		Body: core.Group{
 			kit.Async[[]Script]{Resource: p.scripts, IsEmpty: func(l []Script) bool { return len(l) == 0 },
 				Empty: kit.Blank{Icon: lucide.Zap, Title: locales.None(cx), TestID: "empty"}, Then: p.table},
@@ -83,16 +90,87 @@ func (p *page) table(cx *core.Scope, get func() []Script) core.Node {
 		q := p.query.Get()
 		return slices.DeleteFunc(slices.Clone(get()), func(s Script) bool { return !kit.Matches(q, append([]string{s.Name}, s.Handlers...)...) })
 	}
-	return core.VStack(ui.FillRest,
-		kit.Bar(kit.Search(cx, p.query, locales.Search(cx))),
+	width := core.NewSignal(cx, core.Points(0))
+	compact := core.NewMemo(cx, func() bool {
+		w := width.Get()
+		if w == 0 {
+			w = cx.Env().Window().Width
+		}
+		return w < kit.CompactWidth
+	})
+	// traffic writes a number of the script, in words where no title is over it.
+	traffic := func(of func(Traffic) int, words func(n int) string) func(Script) string {
+		return func(s Script) string {
+			u, ok := p.usage.Get()
+			if !ok || p.usage.Err() != nil {
+				return ""
+			}
+			n := of(u.Scripts[s.Name])
+			if compact.Get() {
+				return words(n)
+			}
+			return kit.Count(cx, float64(n))
+		}
+	}
+	errorCount := traffic(func(t Traffic) int { return t.Errors }, func(n int) string {
+		if n == 0 {
+			return ""
+		}
+		return locales.ErrorCount(cx, n)
+	})
+	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			search, day := kit.Search(cx, p.query, locales.Search(cx)), p.day(cx)
+			if compact.Get() {
+				return core.Group{kit.Bar(search), core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}}, Children: []core.Node{day}}}
+			}
+			return kit.Bar(search, core.Spacer(), core.View{Style: core.Style{Width: core.Pt(300), FlexShrink: core.NoShrink}, Children: []core.Node{day}})
+		}),
+		kit.Trouble(cx, p.usage.Err, p.usage.Refetch),
 		kit.Table[Script]{TestID: "script", Label: locales.Title(cx), Rows: shown, Key: func(s Script) string { return s.Name }, OnOpen: func(s Script) { p.nav.Push(route{script: s.Name}) },
 			Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Script]{
 				{Title: locales.Name(cx), Flex: 2, Text: func(s Script) string { return s.Name }},
-				{Title: locales.Handlers(cx), Flex: 2, Text: func(s Script) string { return strings.Join(s.Handlers, ", ") }},
-				{Title: locales.UsageModel(cx), Width: 100, Wide: true, Text: func(s Script) string { return p.usageModel(s.UsageModel) }},
+				{Title: locales.Handlers(cx), Flex: 1, Text: func(s Script) string { return strings.Join(s.Handlers, ", ") }},
+				{Title: locales.RequestsDay(cx), Width: 104, End: true, Text: traffic(func(t Traffic) int { return t.Requests }, func(n int) string { return locales.RequestCount(cx, n) })},
+				{Title: locales.Errors(cx), Width: 72, End: true, Text: errorCount, Cell: func(cx *core.Scope, row func() Script) core.Node {
+					return core.Text{ContentFunc: func() string { return errorCount(row()) }, MaxLines: 1, StyleFunc: func() core.Style {
+						style := ui.TypeBody
+						if compact.Get() {
+							style = ui.TypeCaption
+						}
+						style.Color = core.ColorTextMuted
+						if u, _ := p.usage.Get(); u.Scripts[row().Name].failing() {
+							style.Color = core.ColorDanger
+						}
+						return style
+					}}
+				}},
 				{Title: locales.Modified(cx), Width: 110, Trailing: true, End: true, Text: func(s Script) string { return kit.Ago(cx, s.Modified) }},
-			}})
+			}},
+	}}
+}
+
+// failing reports whether errors are more than the odd one: a twentieth of the requests.
+func (t Traffic) failing() bool { return t.Errors > 0 && t.Errors*20 >= t.Requests }
+
+// day is today's requests against the Free plan's limit. A token for Workers does not read which plan the account has, so the limit shows for a paid one too.
+func (p *page) day(cx *core.Scope) core.Node {
+	today := func() int { u, _ := p.usage.Get(); return u.Today }
+	caption := ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})
+	return core.Show{When: func() bool { return p.usage.Err() == nil }, Then: func(cx *core.Scope) core.Node {
+		return core.View{TestID: "usage", Style: core.Style{Gap: 5}, Children: []core.Node{
+			core.HStack(core.Style{Gap: 8, JustifyContent: core.JustifySpaceBetween},
+				core.Text{Content: locales.RequestsToday(cx), MaxLines: 1, Style: caption},
+				core.Text{ContentFunc: func() string {
+					if _, ok := p.usage.Get(); !ok {
+						return ""
+					}
+					return locales.AgainstFree(cx, kit.Count(cx, float64(today())), kit.Count(cx, FreeDailyRequests))
+				}, MaxLines: 1, TestID: "today", Style: caption.Merge(core.Style{Color: core.ColorText, FontVariant: core.FontTabularNums})}),
+			ui.Progress{Label: locales.RequestsToday(cx), TestID: "free-plan", Value: func() float32 { return min(float32(today())*100/FreeDailyRequests, 100) }},
+		}}
+	}}
 }
 
 // usageModel names how a script is billed.

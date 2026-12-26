@@ -37,10 +37,18 @@ const metricsQuery = `query ($account: string, $script: string, $from: string, $
   }
 }`
 
+// errNoAnalytics is for an answer without the account, which would be wrong to read as no traffic.
+var errNoAnalytics = errors.New("Cloudflare returned no analytics for this account")
+
+// lastHours is the time of the last n hours up to now, the current one included.
+func lastHours(n int) (from, to time.Time) {
+	to = time.Now().UTC()
+	return to.Truncate(time.Hour).Add(-time.Duration(n-1) * time.Hour), to
+}
+
 // Metrics returns the script's numbers for the hours up to now: 24 for the last day, the current hour included. Cloudflare samples the requests of a busy script, so they are close rather than exact.
 func (c *Client) Metrics(ctx context.Context, accountID, script string, hours int) (Metrics, error) {
-	to := time.Now().UTC()
-	from := to.Truncate(time.Hour).Add(-time.Duration(hours-1) * time.Hour)
+	from, to := lastHours(hours)
 	type sum struct{ Requests, Errors, Subrequests int }
 	var got struct {
 		Viewer struct {
@@ -61,8 +69,7 @@ func (c *Client) Metrics(ctx context.Context, accountID, script string, hours in
 		return Metrics{}, err
 	}
 	if len(got.Viewer.Accounts) == 0 {
-		// Reading this as no traffic would be wrong.
-		return Metrics{}, errors.New("Cloudflare returned no analytics for this account")
+		return Metrics{}, errNoAnalytics
 	}
 	account := got.Viewer.Accounts[0]
 	m := Metrics{Hours: make([]Hour, hours)}

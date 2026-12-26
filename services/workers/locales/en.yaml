@@ -4,6 +4,15 @@ none: "No Workers"
 noMatch: "Nothing matches"
 name: "Name"
 handlers: "Handlers"
+requestsDay: "Requests, 24 h"
+requestCount:
+  message: "{n, plural, one {# request} other {# requests}}"
+errorCount:
+  message: "{n, plural, one {# error} other {# errors}}"
+requestsToday: "Requests today (UTC)"
+againstFree:
+  message: "{n} · Free plan: {limit}"
+  description: "n is the account's requests today, limit how many a day the Free plan takes."
 usageModel: "Usage model"
 modified: "Modified"
 standard: "Standard"
