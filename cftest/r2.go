@@ -47,9 +47,16 @@ type r2Bucket struct {
 	devOn                               bool
 	domains                             []map[string]any
 	cors, lifecycle                     []any
-	jobs                                map[string]*r2Job
+	// notices are the event notifications, each with the name of the queue it goes to.
+	notices []r2Notice
+	jobs    map[string]*r2Job
 	// catalog has Basin Catalog's tables in the bucket.
 	catalog bool
+}
+
+type r2Notice struct {
+	queue string
+	rule  map[string]any
 }
 
 type r2Job struct {
@@ -315,6 +322,78 @@ func r2Data(s *Server) {
 	})
 
 	r2Settings(s, handle, guarded)
+	r2Notices(s, buckets[0], find)
+}
+
+// r2Notices answers the event notifications of buckets, whose paths are apart from the rest of R2's. assets has one to start with.
+func r2Notices(s *Server, assets *r2Bucket, find func(r *Request, name string) *r2Bucket) {
+	assets.notices = []r2Notice{{queue: "image-uploads", rule: map[string]any{"ruleId": "8f3f1a52-6c0e-4d0b-9f57-2b7c5e90a1d4", "createdAt": demoTime.AddDate(0, -2, 0), "actions": []any{"PutObject", "CopyObject", "CompleteMultipartUpload"}, "prefix": "images/", "suffix": ".jpg", "description": "Thumbnails"}}}
+	handle := func(method, path string, h func(r *Request, b *r2Bucket, queue string) Response) {
+		s.Handle(method+" /accounts/{account}/event_notifications/r2/{bucket}/configuration"+path, func(r *Request) Response {
+			b := find(r, r.PathValue("bucket"))
+			if b == nil {
+				return Refuse(http.StatusNotFound, 10006, "The specified bucket does not exist.")
+			}
+			_, queue := s.queue(r.PathValue("account"), r.PathValue("queue"))
+			if queue == "" && r.PathValue("queue") != "" {
+				return Refuse(http.StatusNotFound, 11001, "The specified queue does not exist.")
+			}
+			return h(r, b, queue)
+		})
+	}
+	text := func(rule map[string]any, key string) string { t, _ := rule[key].(string); return t }
+	// clash reports whether an event could match both rules.
+	clash := func(a, b map[string]any) bool {
+		both := slices.ContainsFunc(a["actions"].([]any), func(action any) bool { return slices.Contains(b["actions"].([]any), action) })
+		p, q, x, y := text(a, "prefix"), text(b, "prefix"), text(a, "suffix"), text(b, "suffix")
+		return both && (strings.HasPrefix(p, q) || strings.HasPrefix(q, p)) && (strings.HasSuffix(x, y) || strings.HasSuffix(y, x))
+	}
+	handle("GET", "", func(r *Request, b *r2Bucket, _ string) Response {
+		list := []map[string]any{}
+		for _, n := range b.notices {
+			i := slices.IndexFunc(list, func(q map[string]any) bool { return q["queueName"] == n.queue })
+			if i < 0 {
+				id, _ := s.queue(r.PathValue("account"), n.queue)
+				i, list = len(list), append(list, map[string]any{"queueId": id, "queueName": n.queue, "rules": []any{}})
+			}
+			list[i]["rules"] = append(list[i]["rules"].([]any), n.rule)
+		}
+		return Result(map[string]any{"bucketName": b.name, "queues": list})
+	})
+	handle("PUT", "/queues/{queue}", func(r *Request, b *r2Bucket, queue string) Response {
+		var body struct{ Rules []map[string]any }
+		r.Decode(&body)
+		added := []r2Notice{}
+		for _, rule := range body.Rules {
+			actions, _ := rule["actions"].([]any)
+			if len(actions) == 0 || slices.ContainsFunc(actions, func(a any) bool {
+				return !slices.Contains([]any{"PutObject", "CopyObject", "DeleteObject", "CompleteMultipartUpload", "LifecycleDeletion"}, a)
+			}) {
+				return Refuse(http.StatusBadRequest, 11017, "The rules you provided did not validate against our published schema.")
+			}
+			// What the refusal says is not in the reference, only that there is one.
+			if slices.ContainsFunc(append(slices.Clone(b.notices), added...), func(n r2Notice) bool { return clash(n.rule, rule) }) {
+				return Refuse(http.StatusConflict, 11020, "The rule overlaps an existing event notification rule of this bucket.")
+			}
+			rule["ruleId"], rule["createdAt"] = s.ID(), demoTime
+			added = append(added, r2Notice{queue, rule})
+		}
+		b.notices = append(b.notices, added...)
+		return Result(map[string]any{})
+	})
+	handle("DELETE", "/queues/{queue}", func(r *Request, b *r2Bucket, queue string) Response {
+		var body struct{ RuleIDs []string }
+		r.Decode(&body)
+		before := len(b.notices)
+		// Without IDs all of the queue's go.
+		b.notices = slices.DeleteFunc(b.notices, func(n r2Notice) bool {
+			return n.queue == queue && (len(body.RuleIDs) == 0 || slices.Contains(body.RuleIDs, n.rule["ruleId"].(string)))
+		})
+		if len(b.notices) == before {
+			return Refuse(http.StatusNotFound, 11018, "The specified event notification rule does not exist.")
+		}
+		return Result(map[string]any{})
+	})
 }
 
 // r2List lists a bucket's keys as Cloudflare does: a page is so many keys and folders together.
