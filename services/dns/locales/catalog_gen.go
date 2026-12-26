@@ -336,8 +336,8 @@ Longitude, seconds
 Longitude, east or west
 Altitude (m)
 Size (m)
-Horizontal precision (m)
-Vertical precision (m)
+Horiz. precision (m)
+Vert. precision (m)
 Turn on
 Turn off
 Turn off DNSSEC?
@@ -1250,14 +1250,14 @@ func Size(cx *core.Scope) string { return textFor(cx, textSize) }
 // Size is the package's Size in the language of msgs.
 func (msgs Messages) Size() string { return msgs.text(textSize) }
 
-// PrecisionHorz says "Horizontal precision (m)"
+// PrecisionHorz says "Horiz. precision (m)"
 // in the language the app shows under cx.
 func PrecisionHorz(cx *core.Scope) string { return textFor(cx, textPrecisionHorz) }
 
 // PrecisionHorz is the package's PrecisionHorz in the language of msgs.
 func (msgs Messages) PrecisionHorz() string { return msgs.text(textPrecisionHorz) }
 
-// PrecisionVert says "Vertical precision (m)"
+// PrecisionVert says "Vert. precision (m)"
 // in the language the app shows under cx.
 func PrecisionVert(cx *core.Scope) string { return textFor(cx, textPrecisionVert) }
 
