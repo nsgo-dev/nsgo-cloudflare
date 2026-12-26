@@ -216,6 +216,7 @@ func (w *workflowPage) batchDialog(cx *core.Scope) core.Node {
 	kit.Hold(cx, going.Get)
 	close := func() { w.batching.Set(false) }
 	stopped := func() bool { b := w.batch.Get(); return !b.going && len(b.left) > 0 }
+	kit.Covers(cx, w.batching.Get)
 	return ui.Dialog{Open: w.batching.Get, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, TestID: "batch",
 		OnOpenChange: func(open bool, _ base.Reason) {
 			if !open && !going.GetUntracked() {

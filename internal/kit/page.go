@@ -46,7 +46,15 @@ type Page struct {
 
 // Screen makes p a page of a base.Nav, called from the function given to Stack.
 func (p Page) Screen(cx *core.Scope) base.NavPage {
-	page := base.NavPage{Title: p.Title, TitleFunc: p.TitleFunc, TestID: p.TestID, Children: []core.Node{below{p.Body}}}
+	openPage(cx)
+	leave := LeaveKey.Use(cx)
+	body := core.Node(below{p.Body})
+	if p.Back != nil {
+		body = goBack(cx, body, nil, p.Back)
+	} else if leave != nil {
+		body = goBack(cx, body, leave.When, leave.Go)
+	}
+	page := base.NavPage{Title: p.Title, TitleFunc: p.TitleFunc, TestID: p.TestID, Children: []core.Node{body}}
 	if p.Unsaved != nil {
 		page.NoPopOnBackFunc, page.NoPopOnSwipeFunc = p.Unsaved, p.Unsaved
 		page.OnBackPress = func() {
@@ -57,7 +65,6 @@ func (p Page) Screen(cx *core.Scope) base.NavPage {
 		Hold(cx, p.Unsaved)
 	}
 	header := ui.NavHeader{OnBack: p.Back, BackLabel: locales.Back(cx), Trailing: p.Actions}
-	leave := LeaveKey.Use(cx)
 	if outer := outermost.Use(cx); outer != nil && p.Back == nil && leave == outer {
 		takes := func() bool { return outer.When == nil || outer.When() }
 		cx.OnBackPressWith(func() bool {
@@ -105,7 +112,9 @@ func Scroll(children ...core.Node) core.Node {
 
 // Refresh is the action that loads a page's data again.
 func Refresh(cx *core.Scope, loading func() bool, refetch func()) core.Node {
-	return ui.IconButton{Icon: refreshIcon, Label: locales.Refresh(cx), Disabled: loading, OnPress: refetch, TestID: "refresh"}
+	label := locales.Refresh(cx)
+	return offered{Node: ui.IconButton{Icon: refreshIcon, Label: label, Shortcut: CommandRefresh.Shortcut(false), Disabled: loading, OnPress: refetch, TestID: "refresh"},
+		command: CommandRefresh, title: func() string { return label }, can: func() bool { return loading == nil || !loading() }, run: refetch}
 }
 
 // Single is a service of one page, as a stack of its own, so it has the platform's header. p.Back leads out of the service.

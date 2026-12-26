@@ -117,7 +117,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		core.Show{When: has, Then: func(cx *core.Scope) core.Node {
 			return kit.More(menu, locales.More(cx), ui.MenuItem{Text: locales.DeleteStore(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-store", OnSelect: p.deleteStore})
 		}},
-		ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", Disabled: func() bool { return !has() }, OnPress: func() { p.form.show(creates, Secret{Scopes: []string{Workers}}) }},
+		kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", Disabled: func() bool { return !has() }, OnPress: func() { p.form.show(creates, Secret{Scopes: []string{Workers}}) }}),
 	}}.Screen(cx)
 }
 

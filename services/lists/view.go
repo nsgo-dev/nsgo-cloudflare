@@ -105,11 +105,11 @@ func (p *page) first(cx *core.Scope) base.NavPage {
 		p.lists.Refetch()
 	}
 	add := core.Show{When: listed, Then: func(cx *core.Scope) core.Node {
-		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() { p.edit(List{Kind: IPs}) }}
+		return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() { p.edit(List{Kind: IPs}) }})
 	}, Else: func(cx *core.Scope) core.Node {
-		return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, TestID: "add-rule", OnPress: p.rule.add,
+		return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, TestID: "add-rule", OnPress: p.rule.add,
 			// A rule is made for one of the lists.
-			Disabled: func() bool { _, known := p.lists.Get(); return !known && p.lists.Err() == nil }}
+			Disabled: func() bool { _, known := p.lists.Get(); return !known && p.lists.Err() == nil }})
 	}}
 	return kit.Page{Title: locales.Title(cx), TestID: "lists", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
 }

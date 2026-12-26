@@ -40,6 +40,21 @@ The packages go to `dist/releases`. macOS and iOS packages need a Mac with Xcode
 - The repository names no signing files, so give yours before you hand a package out: see [Signing](https://nsgo.dev/docs/building/signing/).
 - The Android app does not run yet ([Limits](limits.md#android)).
 
+## Keyboard shortcuts
+
+They are in the menus too, and work on a tablet or phone with a keyboard.
+
+| For | macOS, iPadOS | Others |
+| --- | --- | --- |
+| Refresh the page | ⌘R | Ctrl+R |
+| Go to the page's filter | ⌘F | Ctrl+F |
+| Add something, such as a DNS record or a Worker | ⌘N | Ctrl+N |
+| Go back a page | ⌘[ | Alt+← |
+| Show one of the first nine services | ⌘1–⌘9 | Ctrl+1–Ctrl+9 |
+| Open the settings | ⌘, | Ctrl+, |
+
+The menu greys out what the page in front does not have. **Go** lists all services.
+
 ## Appearance and language
 
 - **Settings**, under the sidebar, switches between **System**, **Light** and **Dark**. On a desktop, **View > Appearance** does too.
