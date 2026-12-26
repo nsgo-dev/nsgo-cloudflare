@@ -31,7 +31,7 @@ func App(app *core.Scope) {
 }
 ```
 
-[`examples/embed`](../../../examples/embed/main.go) is a whole app with the console, which shows sample data when it has no token.
+[`examples/embed`](../../../examples/embed/main.go) is a whole app with the console, which shows sample data when it has no token. [`examples/service`](../../../examples/service/main.go) adds a service of its own to it: a client, a view and their tests.
 
 ## Add the module
 
@@ -59,6 +59,8 @@ Some take more:
 | `Open` | `home` | Opens what a row is about, given the ID of its service and that service's `Item`. The console sets it itself |
 | `Page` | `zones` | Opens the page with this ID over the overview of the website `Item` |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
+
+[An example that runs](../../../services/r2/example_test.go) has a bucket as a page of an app, with `Item` and `Back`.
 
 `zones.Pages()` has DNS, caching, SSL/TLS, security, speed, speed tests, health checks and AI crawlers. Append a `zones.Page` for others, such as `email`, `rules`, `firewall`, `loadbalancing`, `customhostnames`, `zaraz`, `waitingrooms`, `logpush` or your own; the console already shows those, and [takes yours](#add-a-page-to-each-website).
 
@@ -146,6 +148,7 @@ func myConsole(s *session.Session) core.Node {
 - `console.Hold(cx, lost)` has the console ask before it leaves a page while `lost` returns true, as with text not saved.
 - `Permissions` are those of a token that your page needs, such as `{Key: "stream", Type: "edit"}`, for [the sign-in page](#ask-for-the-credentials) to ask for.
 - `Section` and `Title` are functions so that they can follow the language. Services of one section stand together when they follow each other in the slice.
+- [`examples/service`](../../../examples/service/view.go) loads what its page shows, with a way to try again after a failure. [Two examples that run](../../../console/example_test.go) have a service and a website's page of an app's own.
 
 ## Add a page to each website
 

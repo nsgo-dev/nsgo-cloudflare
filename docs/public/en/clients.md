@@ -72,6 +72,8 @@ func printKeys(ctx context.Context, s *session.Session, accountID, namespaceID s
 }
 ```
 
+[The same as an example that runs](../../../services/kv/example_test.go) counts the keys of the sample account.
+
 ## Change something
 
 Many updates take a function. The client reads the thing again, has the function edit it and saves the result, so changes made elsewhere in the meantime stay:
@@ -197,6 +199,8 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 	return setting.Value, err
 }
 ```
+
+[An example that runs](../../../session/example_test.go) asks the analytics for a website's requests by day.
 
 ## Change how requests are sent
 
