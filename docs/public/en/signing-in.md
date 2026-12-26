@@ -79,7 +79,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Testing a policy of Access | **Access: Policy Test: Edit** |
 | Basin Catalog of an R2 bucket | **Workers R2 Data Catalog: Edit** |
 | Pipelines | **Workers Pipelines: Edit** |
-| Client certificates of Hyperdrive and Workers VPC | **Account: SSL and Certificates: Read** |
+| Certificates of Hyperdrive and Workers VPC | **Account: SSL and Certificates: Edit**, or **Read** to choose among those uploaded |
 | Containers | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |
 | Flagship | **Flagship: Edit**, and **Flagship: Evaluate** to try a flag |

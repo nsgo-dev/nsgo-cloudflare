@@ -28,7 +28,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS, lifecycle and lock rules, event notifications to a queue, Basin Catalog with its namespaces and tables, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, the statements that take the most and recommended indexes, import and export of SQL files, migrations, time travel, read replication, restoring a deleted database for 7 days |
 | | `kv` | Namespaces, keys and values, metrics, import and export in the JSON of `wrangler kv bulk put` |
-| | `hyperdrive` | Database configurations: connection, TLS, caching |
+| | `hyperdrive` | Database configurations: connection, TLS with certificates to upload, caching |
 | | `vectorize` | Indexes, vectors, queries, metadata indexes |
 | | `analyticsengine` | Datasets of Workers Analytics Engine, and SQL on their data points with examples, whose rows go to CSV |
 | | `pipelines` | Pipelines with their SQL, the streams they read and the sinks they write to, R2 buckets or tables of Basin Catalog |

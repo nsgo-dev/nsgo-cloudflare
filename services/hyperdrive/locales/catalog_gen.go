@@ -56,6 +56,7 @@ func For(cx *core.Scope) Messages {
 var Parameters = map[string][]string{
 	"Between":      {"min_", "max_"},
 	"AtLeast":      {"min_"},
+	"ChooseFileOf": {"field"},
 	"RestartTitle": {"name"},
 	"DeleteTitle":  {"name"},
 }
@@ -68,6 +69,7 @@ type Translation struct {
 	Texts        map[string]string
 	Between      func(min_ string, max_ string) string
 	AtLeast      func(min_ string) string
+	ChooseFileOf func(field string) string
 	RestartTitle func(name string) string
 	DeleteTitle  func(name string) string
 }
@@ -135,6 +137,15 @@ const (
 	textChooseCertificate
 	textNoCertificates
 	textCertificateId
+	textUpload
+	textUploadCa
+	textUploadClient
+	textCertificate
+	textPrivateKey
+	textChooseFile
+	textBadCertificate
+	textOneCa
+	textBadKey
 	textManaged
 	textBinding
 	textFormat
@@ -216,6 +227,15 @@ var keyOfText = [numTexts]string{
 	"chooseCertificate",
 	"noCertificates",
 	"certificateId",
+	"upload",
+	"uploadCa",
+	"uploadClient",
+	"certificate",
+	"privateKey",
+	"chooseFile",
+	"badCertificate",
+	"oneCa",
+	"badKey",
 	"managed",
 	"binding",
 	"format",
@@ -295,6 +315,15 @@ None
 Choose a certificate
 No certificates uploaded
 Certificate ID
+Upload
+Upload a CA certificate
+Upload a client certificate
+Certificate
+Private key
+Choose file
+Not a certificate in PEM format
+One CA certificate only, not a bundle
+Not this certificate's key, or locked with a password
 PlanetScale
 Wrangler binding
 Format
@@ -374,6 +403,15 @@ CA 证书
 选择证书
 没有已上传的证书
 证书 ID
+上传
+上传 CA 证书
+上传客户端证书
+证书
+私钥
+选择文件
+不是 PEM 格式的证书
+只能有一个 CA 证书，不能是证书包
+与证书不匹配，或私钥有密码保护
 PlanetScale
 Wrangler 绑定
 格式
@@ -466,6 +504,7 @@ func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "between", Params: []i18n.Param{{Name: "min", Kind: i18n.ParamString}, {Name: "max", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "atLeast", Params: []i18n.Param{{Name: "min", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "chooseFileOf", Params: []i18n.Param{{Name: "field", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "restartTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
@@ -506,6 +545,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.AtLeast != nil {
 		s.AtLeast = t.AtLeast
+	}
+	if t.ChooseFileOf != nil {
+		s.ChooseFileOf = t.ChooseFileOf
 	}
 	if t.RestartTitle != nil {
 		s.RestartTitle = t.RestartTitle
@@ -1029,6 +1071,114 @@ func CertificateId(cx *core.Scope) string { return textFor(cx, textCertificateId
 
 // CertificateId is the package's CertificateId in the language of msgs.
 func (msgs Messages) CertificateId() string { return msgs.text(textCertificateId) }
+
+// Upload says "Upload"
+// in the language the app shows under cx.
+func Upload(cx *core.Scope) string { return textFor(cx, textUpload) }
+
+// Upload is the package's Upload in the language of msgs.
+func (msgs Messages) Upload() string { return msgs.text(textUpload) }
+
+// UploadCa says "Upload a CA certificate"
+// in the language the app shows under cx.
+func UploadCa(cx *core.Scope) string { return textFor(cx, textUploadCa) }
+
+// UploadCa is the package's UploadCa in the language of msgs.
+func (msgs Messages) UploadCa() string { return msgs.text(textUploadCa) }
+
+// UploadClient says "Upload a client certificate"
+// in the language the app shows under cx.
+func UploadClient(cx *core.Scope) string { return textFor(cx, textUploadClient) }
+
+// UploadClient is the package's UploadClient in the language of msgs.
+func (msgs Messages) UploadClient() string { return msgs.text(textUploadClient) }
+
+// Certificate says "Certificate"
+// in the language the app shows under cx.
+func Certificate(cx *core.Scope) string { return textFor(cx, textCertificate) }
+
+// Certificate is the package's Certificate in the language of msgs.
+func (msgs Messages) Certificate() string { return msgs.text(textCertificate) }
+
+// PrivateKey says "Private key"
+// in the language the app shows under cx.
+func PrivateKey(cx *core.Scope) string { return textFor(cx, textPrivateKey) }
+
+// PrivateKey is the package's PrivateKey in the language of msgs.
+func (msgs Messages) PrivateKey() string { return msgs.text(textPrivateKey) }
+
+// ChooseFile says "Choose file"
+// in the language the app shows under cx.
+func ChooseFile(cx *core.Scope) string { return textFor(cx, textChooseFile) }
+
+// ChooseFile is the package's ChooseFile in the language of msgs.
+func (msgs Messages) ChooseFile() string { return msgs.text(textChooseFile) }
+
+// ChooseFileOf says "Choose a file: {field}"
+// in the language the app shows under cx.
+//
+// What a screen reader calls the button that reads a certificate or its key from a file.
+func ChooseFileOf(cx *core.Scope, field string) string { return For(cx).ChooseFileOf(field) }
+
+// ChooseFileOf is the package's ChooseFileOf in the language of msgs.
+func (msgs Messages) ChooseFileOf(field string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ChooseFileOf(field))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "chooseFileOf", field); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ChooseFileOf; f != nil {
+					return f(field)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "chooseFileOf", field); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ChooseFileOf; f != nil {
+					return f(field)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Choose a file: " + msgs.arg(field)
+		case "zh-Hans":
+			return "选择文件：" + field
+		}
+	}
+}
+
+// BadCertificate says "Not a certificate in PEM format"
+// in the language the app shows under cx.
+func BadCertificate(cx *core.Scope) string { return textFor(cx, textBadCertificate) }
+
+// BadCertificate is the package's BadCertificate in the language of msgs.
+func (msgs Messages) BadCertificate() string { return msgs.text(textBadCertificate) }
+
+// OneCa says "One CA certificate only, not a bundle"
+// in the language the app shows under cx.
+func OneCa(cx *core.Scope) string { return textFor(cx, textOneCa) }
+
+// OneCa is the package's OneCa in the language of msgs.
+func (msgs Messages) OneCa() string { return msgs.text(textOneCa) }
+
+// BadKey says "Not this certificate's key, or locked with a password"
+// in the language the app shows under cx.
+func BadKey(cx *core.Scope) string { return textFor(cx, textBadKey) }
+
+// BadKey is the package's BadKey in the language of msgs.
+func (msgs Messages) BadKey() string { return msgs.text(textBadKey) }
 
 // Managed says "PlanetScale"
 // in the language the app shows under cx.

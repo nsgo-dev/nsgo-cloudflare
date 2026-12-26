@@ -28,7 +28,7 @@ order: 2
 | 存储 | `r2` | 存储桶、对象浏览、公开链接与临时链接、S3 API 的访问密钥、公开访问、CORS、生命周期与锁定规则、发往队列的事件通知、Basin Catalog 及其命名空间与表、指标 |
 | | `d1` | 数据库、表与列、行的浏览与筛选、SQL 控制台、指标、开销最大的语句与推荐的索引、SQL 文件的导入与导出、迁移、时间回溯、只读副本、在 7 天内恢复已删除的数据库 |
 | | `kv` | 命名空间、键与值、指标，以 `wrangler kv bulk put` 的 JSON 格式导入和导出 |
-| | `hyperdrive` | 数据库配置：连接、TLS、缓存 |
+| | `hyperdrive` | 数据库配置：连接、TLS（可上传证书）、缓存 |
 | | `vectorize` | 索引、向量、查询、元数据索引 |
 | | `analyticsengine` | Workers Analytics Engine 的数据集，对其数据点运行 SQL，附有示例，结果可存为 CSV |
 | | `pipelines` | 流水线及其 SQL，流水线读取的流，以及写入的接收器：R2 存储桶或 Basin Catalog 的表 |

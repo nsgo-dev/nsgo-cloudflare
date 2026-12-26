@@ -1,6 +1,9 @@
 package cftest
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -26,6 +29,8 @@ func hyperdriveData(s *Server) {
 		{"id": "2458ce5a-0c35-4c7f-82c7-8e9487d3ff60", "name": "acme-database-ca", "ca": true, "type": "custom", "issuer": "CN=Acme Database CA", "uploaded_on": demoTime, "expires_on": demoTime.AddDate(5, 0, 0)},
 		{"id": "7b0c1f5e-93a4-4f0b-a1a5-0d5f3a4a6c11", "name": "hyperdrive-client", "ca": false, "type": "custom", "issuer": "CN=Acme Database CA", "uploaded_on": demoTime, "expires_on": demoTime.AddDate(1, 0, 0)},
 	}
+	// Hyperdrive takes the certificates that were enabled for it alone.
+	enabled := map[string]bool{"2458ce5a-0c35-4c7f-82c7-8e9487d3ff60": true, "7b0c1f5e-93a4-4f0b-a1a5-0d5f3a4a6c11": true}
 	add("acme-orders", object{"scheme": "postgres", "host": "orders.db.example.com", "port": 5432, "database": "orders", "user": "hyperdrive"}, object{"disabled": false}, nil, 60)["restarted_on"] = demoTime.Add(-5 * time.Hour)
 	add("acme-billing", object{"scheme": "postgresql", "host": "billing.db.example.com", "port": 5432, "database": "billing", "user": "billing_reader"}, object{"disabled": true},
 		object{"sslmode": "verify-full", "ca_certificate_id": certificates[0]["id"]}, 20)
@@ -90,7 +95,7 @@ func hyperdriveData(s *Server) {
 		}
 		i := slices.Index(names, mode)
 		known := func(id string, ca bool) bool {
-			return id == "" || slices.ContainsFunc(certificates, func(c object) bool { return c["id"] == id && c["ca"] == ca })
+			return id == "" || enabled[id] && slices.ContainsFunc(certificates, func(c object) bool { return c["id"] == id && c["ca"] == ca })
 		}
 		if i < 0 || (i >= 2) != (ca != "") || origin["service_id"] != nil || !known(ca, true) || !known(text(m, "mtls_certificate_id"), false) {
 			return refuse(1001, "Invalid mTLS configuration")
@@ -237,4 +242,42 @@ func hyperdriveData(s *Server) {
 		return Result(c)
 	})
 	s.Handle("GET /accounts/{account}/mtls_certificates", func(r *Request) Response { return Page(r, certificates) })
+	s.Handle("POST /accounts/{account}/mtls_certificates", func(r *Request) Response {
+		var in struct {
+			CA                 bool
+			Certificates, Name string
+			PrivateKey         string `json:"private_key"`
+		}
+		r.Decode(&in)
+		block, _ := pem.Decode([]byte(in.Certificates))
+		if block == nil {
+			return *refuse(1400, "The certificate is not valid PEM")
+		}
+		parsed, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return *refuse(1400, "The certificate could not be read")
+		}
+		if _, err := tls.X509KeyPair([]byte(in.Certificates), []byte(in.PrivateKey)); !in.CA && err != nil {
+			return *refuse(1400, "The private key does not belong to the certificate")
+		}
+		c := object{"id": s.ID(), "name": in.Name, "ca": in.CA, "type": "custom", "issuer": parsed.Issuer.String(), "certificates": in.Certificates, "uploaded_on": time.Now().UTC(), "expires_on": parsed.NotAfter}
+		certificates = append(certificates, c)
+		return Result(c)
+	})
+	s.Handle("POST /accounts/{account}/hyperdrive/mtls/bind", func(r *Request) Response {
+		var in struct {
+			ID      string `json:"mtls_certificate_id"`
+			Enabled bool
+		}
+		r.Decode(&in)
+		if !slices.ContainsFunc(certificates, func(c object) bool { return c["id"] == in.ID }) {
+			return Refuse(http.StatusNotFound, 2002, "Certificate not found")
+		}
+		enabled[in.ID] = in.Enabled
+		status := "pending_deployment"
+		if !in.Enabled {
+			status = "pending_deletion"
+		}
+		return Result(object{"id": in.ID, "mtls_certificate_id": in.ID, "binding_status": status})
+	})
 }

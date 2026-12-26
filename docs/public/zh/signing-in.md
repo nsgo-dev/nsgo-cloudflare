@@ -79,7 +79,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 测试 Access 策略 | **Access: Policy Test: Edit** |
 | R2 存储桶的 Basin Catalog | **Workers R2 Data Catalog: Edit** |
 | Pipelines | **Workers Pipelines: Edit** |
-| Hyperdrive 和 Workers VPC 的客户端证书 | **Account: SSL and Certificates: Read** |
+| Hyperdrive 和 Workers VPC 的证书 | **Account: SSL and Certificates: Edit**；只从已上传的证书中选择时，**Read** 即可 |
 | 容器 | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |
 | Flagship | **Flagship: Edit**，试算功能开关还需要 **Flagship: Evaluate** |
