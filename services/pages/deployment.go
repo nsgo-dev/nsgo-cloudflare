@@ -255,6 +255,12 @@ func (p *deploymentPage) facts(cx *core.Scope, get func() Deployment) core.Node 
 			return detail(locales.Commit(cx), detailHash(func() string { return get().Commit }), kit.CopyButton(cx, locales.Commit(cx), func() string { return get().Commit }))
 		}},
 		detail(locales.Created(cx), detailText(func() string { return kit.Time(cx, get().Created) })),
+		core.Show{When: func() bool { return get().State == Deployed && !get().NoFunctions }, Then: func(cx *core.Scope) core.Node {
+			return ui.FormRow{Title: locales.LiveLog(cx), Variant: ui.FormRowAccent, TestID: "live-log-row", OnPress: func() {
+				d := core.Untracked(cx, get)
+				p.nav.Push(route{Project: p.name, Deployment: d.ID, Short: d.ShortID, Live: true})
+			}}
+		}},
 	}}
 }
 

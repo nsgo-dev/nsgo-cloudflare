@@ -74,6 +74,8 @@ var Parameters = map[string][]string{
 	"UploadedOf":           {"sent", "total"},
 	"TooManyFiles":         {"most"},
 	"FileTooLarge":         {"name"},
+	"PausedWith":           {"n"},
+	"MoreLines":            {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -101,6 +103,8 @@ type Translation struct {
 	UploadedOf           func(sent string, total string) string
 	TooManyFiles         func(most string) string
 	FileTooLarge         func(name string) string
+	PausedWith           func(n int) string
+	MoreLines            func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -283,6 +287,31 @@ const (
 	textFunctionsLeft
 	textNoFiles
 	textWorkerFolder
+	textLiveLog
+	textSearchLogs
+	textAllStatuses
+	textFailed
+	textPause
+	textResume
+	textClear
+	textLiveNow
+	textPaused
+	textConnecting
+	textReconnecting
+	textDisconnected
+	textWaitingForRequests
+	textUnknownEvent
+	textTime
+	textOutcome
+	textCpuTime
+	textWallTime
+	textConsole
+	textExceptions
+	textOutcomeOk
+	textOutcomeException
+	textOutcomeCpu
+	textOutcomeMemory
+	textOutcomeCanceled
 	numTexts
 )
 
@@ -463,6 +492,31 @@ var keyOfText = [numTexts]string{
 	"functionsLeft",
 	"noFiles",
 	"workerFolder",
+	"liveLog",
+	"searchLogs",
+	"allStatuses",
+	"failed",
+	"pause",
+	"resume",
+	"clear",
+	"liveNow",
+	"paused",
+	"connecting",
+	"reconnecting",
+	"disconnected",
+	"waitingForRequests",
+	"unknownEvent",
+	"time",
+	"outcome",
+	"cpuTime",
+	"wallTime",
+	"console",
+	"exceptions",
+	"outcomeOk",
+	"outcomeException",
+	"outcomeCpu",
+	"outcomeMemory",
+	"outcomeCanceled",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -641,6 +695,31 @@ There is no index.html at the top.
 The functions folder is left out: only Wrangler can build it.
 The folder has no files to upload.
 The _worker.js is a folder, which only Wrangler can deploy.
+Functions log
+Search logs
+All
+Failed
+Pause
+Resume
+Clear
+Live
+Paused
+Connecting
+Reconnecting
+Disconnected
+Waiting for requests
+Unknown event
+Time
+Outcome
+CPU time
+Duration
+Console
+Exceptions
+OK
+Exception
+CPU limit
+Memory limit
+Canceled
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -819,6 +898,31 @@ Cloudflare 保留了 CPU 上限。
 不包含 functions 文件夹：只有 Wrangler 能构建它。
 这个文件夹里没有可上传的文件。
 _worker.js 是文件夹，只有 Wrangler 能部署。
+Functions 实时日志
+搜索日志
+全部
+失败
+暂停
+继续
+清空
+实时
+已暂停
+正在连接
+正在重新连接
+已断开
+等待请求
+未知事件
+时间
+结果
+CPU 时间
+耗时
+控制台
+异常
+成功
+异常
+CPU 超限
+内存超限
+已取消
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -910,6 +1014,8 @@ func init() {
 		i18n.MessageSpec{Key: "uploadedOf", Params: []i18n.Param{{Name: "sent", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "tooManyFiles", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "fileTooLarge", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "pausedWith", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "moreLines", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -999,6 +1105,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FileTooLarge != nil {
 		s.FileTooLarge = t.FileTooLarge
+	}
+	if t.PausedWith != nil {
+		s.PausedWith = t.PausedWith
+	}
+	if t.MoreLines != nil {
+		s.MoreLines = t.MoreLines
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3083,3 +3195,280 @@ func WorkerFolder(cx *core.Scope) string { return textFor(cx, textWorkerFolder) 
 
 // WorkerFolder is the package's WorkerFolder in the language of msgs.
 func (msgs Messages) WorkerFolder() string { return msgs.text(textWorkerFolder) }
+
+// LiveLog says "Functions log"
+// in the language the app shows under cx.
+func LiveLog(cx *core.Scope) string { return textFor(cx, textLiveLog) }
+
+// LiveLog is the package's LiveLog in the language of msgs.
+func (msgs Messages) LiveLog() string { return msgs.text(textLiveLog) }
+
+// SearchLogs says "Search logs"
+// in the language the app shows under cx.
+func SearchLogs(cx *core.Scope) string { return textFor(cx, textSearchLogs) }
+
+// SearchLogs is the package's SearchLogs in the language of msgs.
+func (msgs Messages) SearchLogs() string { return msgs.text(textSearchLogs) }
+
+// AllStatuses says "All"
+// in the language the app shows under cx.
+func AllStatuses(cx *core.Scope) string { return textFor(cx, textAllStatuses) }
+
+// AllStatuses is the package's AllStatuses in the language of msgs.
+func (msgs Messages) AllStatuses() string { return msgs.text(textAllStatuses) }
+
+// Failed says "Failed"
+// in the language the app shows under cx.
+func Failed(cx *core.Scope) string { return textFor(cx, textFailed) }
+
+// Failed is the package's Failed in the language of msgs.
+func (msgs Messages) Failed() string { return msgs.text(textFailed) }
+
+// Pause says "Pause"
+// in the language the app shows under cx.
+func Pause(cx *core.Scope) string { return textFor(cx, textPause) }
+
+// Pause is the package's Pause in the language of msgs.
+func (msgs Messages) Pause() string { return msgs.text(textPause) }
+
+// Resume says "Resume"
+// in the language the app shows under cx.
+func Resume(cx *core.Scope) string { return textFor(cx, textResume) }
+
+// Resume is the package's Resume in the language of msgs.
+func (msgs Messages) Resume() string { return msgs.text(textResume) }
+
+// Clear says "Clear"
+// in the language the app shows under cx.
+func Clear(cx *core.Scope) string { return textFor(cx, textClear) }
+
+// Clear is the package's Clear in the language of msgs.
+func (msgs Messages) Clear() string { return msgs.text(textClear) }
+
+// LiveNow says "Live"
+// in the language the app shows under cx.
+func LiveNow(cx *core.Scope) string { return textFor(cx, textLiveNow) }
+
+// LiveNow is the package's LiveNow in the language of msgs.
+func (msgs Messages) LiveNow() string { return msgs.text(textLiveNow) }
+
+// Paused says "Paused"
+// in the language the app shows under cx.
+func Paused(cx *core.Scope) string { return textFor(cx, textPaused) }
+
+// Paused is the package's Paused in the language of msgs.
+func (msgs Messages) Paused() string { return msgs.text(textPaused) }
+
+// PausedWith says "Paused, {n, number} new"
+// in the language the app shows under cx.
+func PausedWith(cx *core.Scope, n int) string { return For(cx).PausedWith(n) }
+
+// PausedWith is the package's PausedWith in the language of msgs.
+func (msgs Messages) PausedWith(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PausedWith(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "pausedWith", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PausedWith; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "pausedWith", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PausedWith; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Paused, " + msgs.arg(i18n.FormatNumber("en", float64(n))) + " new"
+		case "zh-Hans":
+			return "已暂停，" + i18n.FormatNumber("zh-Hans", float64(n)) + " 条新日志"
+		}
+	}
+}
+
+// Connecting says "Connecting"
+// in the language the app shows under cx.
+func Connecting(cx *core.Scope) string { return textFor(cx, textConnecting) }
+
+// Connecting is the package's Connecting in the language of msgs.
+func (msgs Messages) Connecting() string { return msgs.text(textConnecting) }
+
+// Reconnecting says "Reconnecting"
+// in the language the app shows under cx.
+func Reconnecting(cx *core.Scope) string { return textFor(cx, textReconnecting) }
+
+// Reconnecting is the package's Reconnecting in the language of msgs.
+func (msgs Messages) Reconnecting() string { return msgs.text(textReconnecting) }
+
+// Disconnected says "Disconnected"
+// in the language the app shows under cx.
+func Disconnected(cx *core.Scope) string { return textFor(cx, textDisconnected) }
+
+// Disconnected is the package's Disconnected in the language of msgs.
+func (msgs Messages) Disconnected() string { return msgs.text(textDisconnected) }
+
+// WaitingForRequests says "Waiting for requests"
+// in the language the app shows under cx.
+func WaitingForRequests(cx *core.Scope) string { return textFor(cx, textWaitingForRequests) }
+
+// WaitingForRequests is the package's WaitingForRequests in the language of msgs.
+func (msgs Messages) WaitingForRequests() string { return msgs.text(textWaitingForRequests) }
+
+// MoreLines says "{n, plural, one {# more line} other {# more lines}}"
+// in the language the app shows under cx.
+func MoreLines(cx *core.Scope, n int) string { return For(cx).MoreLines(n) }
+
+// MoreLines is the package's MoreLines in the language of msgs.
+func (msgs Messages) MoreLines(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreLines(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreLines", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreLines; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreLines", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreLines; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more line")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more lines")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("还有 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 行")
+			}
+			return b.String()
+		}
+	}
+}
+
+// UnknownEvent says "Unknown event"
+// in the language the app shows under cx.
+func UnknownEvent(cx *core.Scope) string { return textFor(cx, textUnknownEvent) }
+
+// UnknownEvent is the package's UnknownEvent in the language of msgs.
+func (msgs Messages) UnknownEvent() string { return msgs.text(textUnknownEvent) }
+
+// Time says "Time"
+// in the language the app shows under cx.
+func Time(cx *core.Scope) string { return textFor(cx, textTime) }
+
+// Time is the package's Time in the language of msgs.
+func (msgs Messages) Time() string { return msgs.text(textTime) }
+
+// Outcome says "Outcome"
+// in the language the app shows under cx.
+func Outcome(cx *core.Scope) string { return textFor(cx, textOutcome) }
+
+// Outcome is the package's Outcome in the language of msgs.
+func (msgs Messages) Outcome() string { return msgs.text(textOutcome) }
+
+// CpuTime says "CPU time"
+// in the language the app shows under cx.
+func CpuTime(cx *core.Scope) string { return textFor(cx, textCpuTime) }
+
+// CpuTime is the package's CpuTime in the language of msgs.
+func (msgs Messages) CpuTime() string { return msgs.text(textCpuTime) }
+
+// WallTime says "Duration"
+// in the language the app shows under cx.
+func WallTime(cx *core.Scope) string { return textFor(cx, textWallTime) }
+
+// WallTime is the package's WallTime in the language of msgs.
+func (msgs Messages) WallTime() string { return msgs.text(textWallTime) }
+
+// Console says "Console"
+// in the language the app shows under cx.
+func Console(cx *core.Scope) string { return textFor(cx, textConsole) }
+
+// Console is the package's Console in the language of msgs.
+func (msgs Messages) Console() string { return msgs.text(textConsole) }
+
+// Exceptions says "Exceptions"
+// in the language the app shows under cx.
+func Exceptions(cx *core.Scope) string { return textFor(cx, textExceptions) }
+
+// Exceptions is the package's Exceptions in the language of msgs.
+func (msgs Messages) Exceptions() string { return msgs.text(textExceptions) }
+
+// OutcomeOk says "OK"
+// in the language the app shows under cx.
+func OutcomeOk(cx *core.Scope) string { return textFor(cx, textOutcomeOk) }
+
+// OutcomeOk is the package's OutcomeOk in the language of msgs.
+func (msgs Messages) OutcomeOk() string { return msgs.text(textOutcomeOk) }
+
+// OutcomeException says "Exception"
+// in the language the app shows under cx.
+func OutcomeException(cx *core.Scope) string { return textFor(cx, textOutcomeException) }
+
+// OutcomeException is the package's OutcomeException in the language of msgs.
+func (msgs Messages) OutcomeException() string { return msgs.text(textOutcomeException) }
+
+// OutcomeCpu says "CPU limit"
+// in the language the app shows under cx.
+func OutcomeCpu(cx *core.Scope) string { return textFor(cx, textOutcomeCpu) }
+
+// OutcomeCpu is the package's OutcomeCpu in the language of msgs.
+func (msgs Messages) OutcomeCpu() string { return msgs.text(textOutcomeCpu) }
+
+// OutcomeMemory says "Memory limit"
+// in the language the app shows under cx.
+func OutcomeMemory(cx *core.Scope) string { return textFor(cx, textOutcomeMemory) }
+
+// OutcomeMemory is the package's OutcomeMemory in the language of msgs.
+func (msgs Messages) OutcomeMemory() string { return msgs.text(textOutcomeMemory) }
+
+// OutcomeCanceled says "Canceled"
+// in the language the app shows under cx.
+func OutcomeCanceled(cx *core.Scope) string { return textFor(cx, textOutcomeCanceled) }
+
+// OutcomeCanceled is the package's OutcomeCanceled in the language of msgs.
+func (msgs Messages) OutcomeCanceled() string { return msgs.text(textOutcomeCanceled) }
