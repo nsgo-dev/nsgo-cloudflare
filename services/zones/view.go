@@ -110,6 +110,9 @@ func (s *site) screen(cx *core.Scope, r route, back func()) base.NavPage {
 	if r.page == scanPage {
 		return kit.Embed(dns.View{Session: s.session, AccountID: r.zone.AccountID, ZoneID: r.zone.ID, ZoneName: r.zone.Name, Scan: true, Free: r.zone.Plan == freePlan, Back: back})
 	}
+	if r.page == plansPage {
+		return s.plans(cx, r.zone, back)
+	}
 	for _, p := range s.pages {
 		if p.ID == r.page {
 			return kit.Embed(p.View(s.session, r.zone, back))

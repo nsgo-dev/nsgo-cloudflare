@@ -362,3 +362,20 @@ firstPaint: "First Contentful Paint"
 speedIndex: "Speed Index"
 timeToInteractive: "Time to Interactive"
 firstByte: "Time to First Byte"
+plans: "Plans"
+noPlans: "Cloudflare names no plans for this website"
+currentPlan: "Current plan"
+nextBill: "Next bill"
+changePlan: "Change the plan in the dashboard"
+changePlanDetail: "A change is charged to the account"
+planClosed: "Not open to this website"
+planContract: "By contract"
+planFree: "Free"
+priceWeekly:
+  message: "{price} a week"
+priceMonthly:
+  message: "{price} a month"
+priceQuarterly:
+  message: "{price} a quarter"
+priceYearly:
+  message: "{price} a year"

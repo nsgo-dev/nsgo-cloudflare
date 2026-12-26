@@ -25,7 +25,7 @@ order: 5
 | 用于 | 键 |
 | --- | --- |
 | 首页 | `account_analytics`（read）、`zone`（read）、`analytics`（read）、`argotunnel`（read）、`page`（read） |
-| 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`、`analytics`（read） |
+| 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`、`analytics`（read）、`billing`（read） |
 | DNS | `dns` |
 | 电子邮件 | `email_routing_rule`、`email_routing_address`、`workers_scripts`（read） |
 | 规则 | `dynamic_redirect`、`zone_transform_rules`、`managed_headers`、`cache_settings`、`config_settings`、`origin`、`response_compression`、`page_rules` |

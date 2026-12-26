@@ -74,6 +74,9 @@ type Client struct {
 	clients     *client_certificates.ClientCertificateService
 	custom      *custom_certificates.CustomCertificateService
 	speed       *speed.SpeedService
+	// plans and subscriptions are what the zone could have and what it pays.
+	plans         *cfzones.PlanService
+	subscriptions *cfzones.SubscriptionService
 }
 
 // NewClient returns a client sending its requests as s.
@@ -82,7 +85,8 @@ func NewClient(s *session.Session) *Client {
 		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...),
 		validations: ssl.NewVerificationService(s.Options()...), universal: ssl.NewUniversalSettingService(s.Options()...),
 		origin: origin_ca_certificates.NewOriginCACertificateService(s.Options()...), health: healthchecks.NewHealthcheckService(s.Options()...),
-		clients: client_certificates.NewClientCertificateService(s.Options()...), custom: custom_certificates.NewCustomCertificateService(s.Options()...), speed: speed.NewSpeedService(s.Options()...)}
+		clients: client_certificates.NewClientCertificateService(s.Options()...), custom: custom_certificates.NewCustomCertificateService(s.Options()...), speed: speed.NewSpeedService(s.Options()...),
+		plans: cfzones.NewPlanService(s.Options()...), subscriptions: cfzones.NewSubscriptionService(s.Options()...)}
 }
 
 // zoneJSON decodes a zone directly without the SDK's reflection-heavy metadata structs.

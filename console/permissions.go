@@ -18,7 +18,7 @@ func edit(key string) Permission { return Permission{key, "edit"} }
 
 // The permissions of a website's pages. Cloudflare's form leaves out a key it does not know without a word, so only those it documents belong in this package (https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/), and the few found by trying, which TestDocumentedKeys lists.
 var (
-	websitePermissions  = []Permission{edit("zone"), edit("zone_settings"), {"cache", "purge"}, edit("ssl_and_certificates"), read("analytics")}
+	websitePermissions  = []Permission{edit("zone"), edit("zone_settings"), {"cache", "purge"}, edit("ssl_and_certificates"), read("analytics"), read("billing")}
 	dnsPermissions      = []Permission{edit("dns")}
 	emailPermissions    = []Permission{edit("email_routing_rule"), edit("email_routing_address"), read("workers_scripts")}
 	rulesPermissions    = []Permission{edit("dynamic_redirect"), edit("zone_transform_rules"), edit("managed_headers"), edit("cache_settings"), edit("config_settings"), edit("origin"), edit("response_compression"), edit("page_rules")}
