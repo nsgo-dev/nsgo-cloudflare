@@ -17,6 +17,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/user"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -329,7 +330,7 @@ func (c *Client) List(ctx context.Context, owner Owner) ([]Token, error) {
 		}
 	}
 	slices.SortStableFunc(list, func(a, b Token) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), a.Created.Compare(b.Created))
+		return cmp.Or(input.CompareFold(a.Name, b.Name), a.Created.Compare(b.Created))
 	})
 	return list, nil
 }
@@ -422,7 +423,7 @@ func (c *Client) Groups(ctx context.Context, owner Owner) ([]Group, error) {
 			list = append(list, Group{ID: g.ID, Name: g.Name, Scopes: g.Scopes})
 		}
 	}
-	slices.SortStableFunc(list, func(a, b Group) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Group) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 

@@ -36,12 +36,14 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 // page is the view's state.
 type page struct {
 	View
-	cx      *core.Scope
-	client  *Client
-	records *core.Resource[[]Record]
-	query   *core.Signal[string]
-	kind    *core.Signal[string]
-	task    *kit.Task
+	zoneASCII string
+	zoneDot   string
+	cx        *core.Scope
+	client    *Client
+	records   *core.Resource[[]Record]
+	query     *core.Signal[string]
+	kind      *core.Signal[string]
+	task      *kit.Task
 	// importing has a task of its own: one that is busy with something else would drop the picked file without a word.
 	importing *kit.Task
 	confirm   *kit.Confirm
@@ -55,7 +57,12 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
+	zoneASCII := input.ASCII(v.ZoneName)
+	zoneDot := ""
+	if zoneASCII != "" {
+		zoneDot = "." + zoneASCII
+	}
+	p := &page{View: v, zoneASCII: zoneASCII, zoneDot: zoneDot, cx: cx, client: client, query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Record{}), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
 		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), proxied: core.NewSignal(cx, true)}
 	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
@@ -76,26 +83,43 @@ func (v View) build(cx *core.Scope) core.Node {
 func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 	shown := func() []Record {
 		q, kind := p.query.Get(), p.kind.Get()
+		all := get()
+		m := kit.NewMatcher(q)
+		if m.Empty() && kind == "" {
+			return all
+		}
 		// Cloudflare gives the names in Punycode.
-		ascii := input.ASCII(q)
-		return slices.DeleteFunc(slices.Clone(get()), func(r Record) bool {
-			return kind != "" && r.Type != kind || !kit.Matches(q, r.Name, r.Content, r.Comment) && !kit.Matches(ascii, r.Name, r.Content)
-		})
-	}
-	types := func() []ui.Option[string] {
-		options := []ui.Option[string]{{Label: locales.AllTypes(cx)}}
-		var seen []string
-		for _, r := range get() {
-			if !slices.Contains(seen, r.Type) {
-				seen = append(seen, r.Type)
+		mASCII := kit.NewMatcher(input.ASCII(q))
+		sameASCII := mASCII == m
+		var out []Record
+		for _, r := range all {
+			if kind != "" && r.Type != kind {
+				continue
+			}
+			if m.Match(r.Name, r.Content, r.Comment) || (!sameASCII && mASCII.Match(r.Name, r.Content)) {
+				out = append(out, r)
 			}
 		}
-		slices.Sort(seen)
-		for _, t := range seen {
+		return out
+	}
+	types := core.NewMemoFunc(cx, func() []ui.Option[string] {
+		all := get()
+		seen := make(map[string]struct{}, 8)
+		var list []string
+		for _, r := range all {
+			if _, ok := seen[r.Type]; !ok {
+				seen[r.Type] = struct{}{}
+				list = append(list, r.Type)
+			}
+		}
+		slices.Sort(list)
+		options := make([]ui.Option[string], 0, len(list)+1)
+		options = append(options, ui.Option[string]{Label: locales.AllTypes(cx)})
+		for _, t := range list {
 			options = append(options, ui.Option[string]{Value: t, Label: t})
 		}
 		return options
-	}
+	}, nil).Get
 	return core.VStack(ui.FillRest,
 		kit.Bar(kit.Search(cx, p.query, locales.Filter(cx)),
 			ui.Select[string]{OptionsFunc: types, Value: p.kind.Get, OnChange: p.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pt(120)}, TestID: "type-filter"}),
@@ -129,14 +153,13 @@ func proxyText(cx *core.Scope, r Record) string {
 
 // short is r's name without the zone's, "@" for the zone itself, as DNS files write it.
 func (p *page) short(r Record) string {
-	if p.ZoneName == "" {
+	if p.zoneASCII == "" {
 		return r.Name
 	}
-	zone := input.ASCII(p.ZoneName)
-	if r.Name == zone {
+	if r.Name == p.zoneASCII {
 		return "@"
 	}
-	return strings.TrimSuffix(r.Name, "."+zone)
+	return strings.TrimSuffix(r.Name, p.zoneDot)
 }
 
 func (p *page) ttlText(ttl int) string {

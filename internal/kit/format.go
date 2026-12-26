@@ -8,11 +8,12 @@ import (
 	"github.com/nsgo-dev/nsgo/i18n"
 )
 
+var byteUnits = [...]string{"byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"}
+
 // Bytes writes a size in the largest binary unit that keeps it at 1 or above: "1.5 MB".
 func Bytes(cx *core.Scope, n float64) string {
-	units := []string{"byte", "kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"}
 	i := 0
-	for math.Abs(n) >= 1024 && i < len(units)-1 {
+	for math.Abs(n) >= 1024 && i < len(byteUnits)-1 {
 		n /= 1024
 		i++
 	}
@@ -25,20 +26,23 @@ func Bytes(cx *core.Scope, n float64) string {
 	if i == 0 {
 		width = i18n.LongWidth
 	}
-	return i18n.FormatUnit(cx.Env().Language(), math.Round(n*scale)/scale, units[i], width)
+	return i18n.FormatUnit(cx.Env().Language(), math.Round(n*scale)/scale, byteUnits[i], width)
 }
+
+var lengthUnits = [...]struct {
+	size time.Duration
+	name string
+}{{365 * 24 * time.Hour, "year"}, {24 * time.Hour, "day"}, {time.Hour, "hour"}, {time.Minute, "minute"}}
 
 // Length writes d in the largest unit that keeps it whole: "7 days".
 func Length(cx *core.Scope, d time.Duration) string {
-	const day = 24 * time.Hour
 	n, unit := d.Seconds(), "second"
-	for _, u := range []struct {
-		size time.Duration
-		name string
-	}{{365 * day, "year"}, {day, "day"}, {time.Hour, "hour"}, {time.Minute, "minute"}} {
-		if d > 0 && d%u.size == 0 {
-			n, unit = float64(d/u.size), u.name
-			break
+	if d > 0 {
+		for _, u := range lengthUnits {
+			if d%u.size == 0 {
+				n, unit = float64(d/u.size), u.name
+				break
+			}
 		}
 	}
 	return i18n.FormatUnit(cx.Env().Language(), n, unit, i18n.LongWidth)
@@ -48,7 +52,7 @@ func Length(cx *core.Scope, d time.Duration) string {
 func Count(cx *core.Scope, n float64) string { return i18n.FormatInteger(cx.Env().Language(), n) }
 
 // agoUnits are the units Ago writes in, largest first.
-var agoUnits = []struct {
+var agoUnits = [...]struct {
 	size time.Duration
 	unit i18n.RelativeUnit
 }{
@@ -58,11 +62,18 @@ var agoUnits = []struct {
 
 // Ago writes how long before now t was, in its largest whole unit; a time never set is empty.
 func Ago(cx *core.Scope, t time.Time) string {
-	// Cloudflare's clock and the user's differ by a little, and what was just made is not in the future.
-	if d := time.Until(t); d > 0 && d < time.Minute {
-		t = time.Now()
+	if t.IsZero() {
+		return ""
 	}
-	return FromNow(cx, t)
+	if tick := minutesKey.Use(cx); tick != nil {
+		tick.Get()
+	}
+	d := time.Since(t)
+	// Cloudflare's clock and the user's differ by a little, and what was just made is not in the future.
+	if d < 0 && -d < time.Minute {
+		d = 0
+	}
+	return formatRelativeDuration(cx, d)
 }
 
 // FromNow is Ago for a time that is to come, or was, such as when something expires.
@@ -73,10 +84,14 @@ func FromNow(cx *core.Scope, t time.Time) string {
 	if tick := minutesKey.Use(cx); tick != nil {
 		tick.Get()
 	}
-	d := time.Since(t)
+	return formatRelativeDuration(cx, time.Since(t))
+}
+
+func formatRelativeDuration(cx *core.Scope, d time.Duration) string {
 	value, unit := 0.0, i18n.Seconds
+	abs := d.Abs()
 	for _, u := range agoUnits {
-		if d.Abs() >= u.size {
+		if abs >= u.size {
 			value, unit = math.Trunc(float64(d)/float64(u.size)), u.unit
 			break
 		}

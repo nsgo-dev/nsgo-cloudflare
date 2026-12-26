@@ -1,6 +1,9 @@
 package input
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestHost(t *testing.T) {
 	for typed, want := range map[string]string{
@@ -29,6 +32,30 @@ func TestNumber(t *testing.T) {
 	for _, typed := range []string{"", " ", "1.5", "1e3", "ten", "99999999999999999999"} {
 		if _, ok := Number(typed); ok {
 			t.Errorf("Number(%q) is one", typed)
+		}
+	}
+}
+
+func TestCompareFold(t *testing.T) {
+	pairs := [][2]string{
+		{"", ""},
+		{"a", ""},
+		{"acme", "ACME"},
+		{"Alpha", "beta"},
+		{"worker-01", "Worker-02"},
+		{"worker-10", "worker-2"},
+		{"a", "a\u00c9"},
+		{"\u00c9cole", "\u00e9cole"},
+		{"B\u00fccher", "b\u00fccher"},
+		{"a-b", "a_b"},
+	}
+	for _, p := range pairs {
+		for _, pair := range [][2]string{p, {p[1], p[0]}} {
+			got := CompareFold(pair[0], pair[1])
+			want := strings.Compare(strings.ToLower(pair[0]), strings.ToLower(pair[1]))
+			if got != want {
+				t.Errorf("CompareFold(%q, %q) = %d, want %d", pair[0], pair[1], got, want)
+			}
 		}
 	}
 }

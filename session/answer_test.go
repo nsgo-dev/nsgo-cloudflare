@@ -60,9 +60,23 @@ func pause(t *testing.T, z *zones.ZoneService) error {
 
 // TestRefusedWithOK takes an answer for the refusal it says it is, whatever its status.
 func TestRefusedWithOK(t *testing.T) {
-	z, _ := in(reply{status: 200, contentType: "application/json", body: strings.NewReader(`{"success":false,"errors":[{"code":4711,"message":"Not today"}],"messages":[],"result":null}`)})
-	if err := pause(t, z); session.Message(err) != "Not today (4711)" {
-		t.Fatalf("a refusal reads as %v", err)
+	for name, body := range map[string]string{
+		"plain":         `{"success":false,"errors":[{"code":4711,"message":"Not today"}],"messages":[],"result":null}`,
+		"result first":  `{"result":{"note":"\"success\":true\\\\"},"errors":[{"code":4711,"message":"Not today"}],"success":false}`,
+		"escaped key":   `{"\u0073uccess":false,"errors":[{"code":4711,"message":"Not today"}]}`,
+		"duplicate key": `{"success":true,"success":false,"errors":[{"code":4711,"message":"Not today"}]}`,
+		"case fold key": `{"Success":false,"errors":[{"code":4711,"message":"Not today"}]}`,
+	} {
+		z, _ := in(reply{status: 200, contentType: "application/json", body: strings.NewReader(body)})
+		if err := pause(t, z); session.Message(err) != "Not today (4711)" {
+			t.Fatalf("%s: a refusal reads as %v", name, err)
+		}
+	}
+	// Nested "success":false inside result must not trigger a refusal when top-level success is true.
+	nested := `{"result":{"id":"z","name":"example.com","meta":{"text":"{\"success\":false}","inner":{"success":false}}},"success":true,"errors":[]}`
+	z, _ := in(reply{status: 200, contentType: "application/json", body: strings.NewReader(nested)})
+	if got, err := get(t, z); err != nil || got.Name != "example.com" {
+		t.Fatalf("nested false read as %v, %v", got, err)
 	}
 }
 

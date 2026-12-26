@@ -76,9 +76,21 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.ListOrdered, Title: locales.None(cx), TestID: "no-queues"},
 		Then: func(cx *core.Scope, get func() []Queue) core.Node {
 			shown := func() []Queue {
-				q := p.query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(one Queue) bool {
-					return !kit.Matches(q, append(append(consumerNames(cx, one), producerNames(one)...), one.Name, one.ID)...)
+				return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, one Queue) bool {
+					if m.Match(one.Name, one.ID) {
+						return true
+					}
+					for _, c := range one.Consumers {
+						if m.MatchOne(consumerName(cx, c)) {
+							return true
+						}
+					}
+					for _, pr := range one.Producers {
+						if m.MatchOne(pr.Name) {
+							return true
+						}
+					}
+					return false
 				})
 			}
 			return core.VStack(ui.FillRest,

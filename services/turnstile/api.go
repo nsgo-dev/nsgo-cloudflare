@@ -13,6 +13,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfturnstile "github.com/cloudflare/cloudflare-go/v7/turnstile"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -157,7 +158,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Widget, error) {
 	for _, w := range found {
 		list = append(list, Widget{Sitekey: w.Sitekey, Name: w.Name, Domains: w.Domains, Mode: Mode(w.Mode), Clearance: Clearance(w.ClearanceLevel), Region: string(w.Region), Created: w.CreatedOn, Modified: w.ModifiedOn})
 	}
-	slices.SortStableFunc(list, func(a, b Widget) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Widget) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 

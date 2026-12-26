@@ -219,7 +219,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
 	for _, t := range found {
 		list = append(list, tunnelOf(&t))
 	}
-	slices.SortStableFunc(list, func(a, b Tunnel) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Tunnel) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 

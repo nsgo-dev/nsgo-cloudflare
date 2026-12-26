@@ -60,11 +60,178 @@ type envelope struct {
 	Result  json.RawMessage `json:"result"`
 }
 
+// refusalEnvelope omits Result so error inspection avoids copying the payload.
+type refusalEnvelope struct {
+	Success *bool     `json:"success"`
+	Errors  []Problem `json:"errors"`
+}
+
 // refusal is what the envelope data says went wrong though its status says nothing did, nil for any other answer.
 func refusal(status int, data []byte) error {
-	var e envelope
+	if !maybeRefusal(data) {
+		return nil
+	}
+	var e refusalEnvelope
 	if json.Unmarshal(data, &e) != nil || e.Success == nil || *e.Success {
 		return nil
 	}
 	return &APIError{Status: status, Problems: e.Errors}
+}
+
+// maybeRefusal reports whether data could be a JSON object with a top-level "success": false field.
+// It returns true on any escaped top-level key or unexpected syntax so json.Unmarshal remains authoritative.
+func maybeRefusal(data []byte) bool {
+	i := skipWS(data, 0)
+	if i >= len(data) || data[i] != '{' {
+		return false
+	}
+	i = skipWS(data, i+1)
+	if i < len(data) && data[i] == '}' {
+		return false
+	}
+	for i < len(data) {
+		if data[i] != '"' {
+			return true
+		}
+		keyStart := i + 1
+		i++
+		escaped := false
+		for i < len(data) && data[i] != '"' {
+			if data[i] == '\\' {
+				escaped = true
+				i += 2
+				continue
+			}
+			i++
+		}
+		if i >= len(data) {
+			return true
+		}
+		keyEnd := i
+		i = skipWS(data, i+1)
+		if i >= len(data) || data[i] != ':' {
+			return true
+		}
+		i = skipWS(data, i+1)
+		if i >= len(data) {
+			return true
+		}
+		if escaped {
+			return true
+		}
+		if keyEnd-keyStart == len("success") && equalFoldASCIIBytes(data[keyStart:keyEnd], "success") && data[i] == 'f' {
+			return true
+		}
+		var ok bool
+		i, ok = skipJSONValue(data, i)
+		if !ok {
+			return true
+		}
+		i = skipWS(data, i)
+		if i >= len(data) {
+			return true
+		}
+		if data[i] == ',' {
+			i = skipWS(data, i+1)
+			continue
+		}
+		if data[i] == '}' {
+			return false
+		}
+		return true
+	}
+	return true
+}
+
+func skipWS(data []byte, i int) int {
+	for i < len(data) {
+		switch data[i] {
+		case ' ', '\t', '\n', '\r':
+			i++
+		default:
+			return i
+		}
+	}
+	return i
+}
+
+func skipJSONString(data []byte, i int) (int, bool) {
+	i++
+	for i < len(data) {
+		off := bytes.IndexByte(data[i:], '"')
+		if off < 0 {
+			return 0, false
+		}
+		end := i + off
+		bs := 0
+		for j := end - 1; j >= i && data[j] == '\\'; j-- {
+			bs++
+		}
+		if bs&1 == 0 {
+			return end + 1, true
+		}
+		i = end + 1
+	}
+	return 0, false
+}
+
+func skipJSONValue(data []byte, i int) (int, bool) {
+	if i >= len(data) {
+		return 0, false
+	}
+	switch data[i] {
+	case '"':
+		return skipJSONString(data, i)
+	case '{', '[':
+		depth := 1
+		i++
+		for i < len(data) && depth > 0 {
+			switch data[i] {
+			case '"':
+				var ok bool
+				i, ok = skipJSONString(data, i)
+				if !ok {
+					return 0, false
+				}
+			case '{', '[':
+				depth++
+				i++
+			case '}', ']':
+				depth--
+				i++
+			default:
+				i++
+			}
+		}
+		if depth != 0 {
+			return 0, false
+		}
+		return i, true
+	default:
+		start := i
+		for i < len(data) {
+			switch data[i] {
+			case ',', '}', ']', ' ', '\t', '\n', '\r':
+				return i, i > start
+			}
+			i++
+		}
+		return i, i > start
+	}
+}
+
+func equalFoldASCIIBytes(b []byte, lower string) bool {
+	if len(b) != len(lower) {
+		return false
+	}
+	for i := range b {
+		c := b[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != lower[i] {
+			return false
+		}
+	}
+	return true
 }

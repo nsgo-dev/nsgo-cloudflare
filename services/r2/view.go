@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -109,9 +108,8 @@ func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
 func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {
 	query := core.NewSignal(cx, "")
 	shown := func() []Bucket {
-		q := query.Get()
-		return slices.DeleteFunc(slices.Clone(get()), func(b Bucket) bool {
-			return !kit.Matches(q, b.Name, jurisdictionName(cx, b.Jurisdiction))
+		return kit.Filter(get(), query.Get(), func(m kit.Matcher, b Bucket) bool {
+			return m.Match(b.Name, jurisdictionName(cx, b.Jurisdiction))
 		})
 	}
 	return core.VStack(ui.FillRest,

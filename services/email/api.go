@@ -16,6 +16,7 @@ import (
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -350,6 +351,7 @@ func (c *Client) DeleteRule(ctx context.Context, zoneID, id string) error {
 // Addresses returns every destination address of the account, verified or not, by address.
 func (c *Client) Addresses(ctx context.Context, accountID string) ([]Address, error) {
 	var list []Address
+	index := map[string]int{}
 	// Left out, the filter means the verified ones, says the documentation. The others come first: one confirmed between the two requests is then in both answers rather than in none.
 	for _, verified := range []bool{false, true} {
 		found, err := session.All(ctx, c.addresses.ListAutoPaging(ctx, cfemail.AddressListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[float64](perPage), Verified: cloudflare.F(cfemail.AddressListParamsVerified(verified))}))
@@ -358,15 +360,16 @@ func (c *Client) Addresses(ctx context.Context, accountID string) ([]Address, er
 		}
 		for i := range found {
 			a := addressOf(&found[i])
-			if at := slices.IndexFunc(list, func(b Address) bool { return b.ID == a.ID }); at >= 0 {
+			if at, ok := index[a.ID]; ok {
 				list[at] = a
 			} else {
+				index[a.ID] = len(list)
 				list = append(list, a)
 			}
 		}
 	}
 	slices.SortFunc(list, func(a, b Address) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Email), strings.ToLower(b.Email)), strings.Compare(a.ID, b.ID))
+		return cmp.Or(input.CompareFold(a.Email, b.Email), strings.Compare(a.ID, b.ID))
 	})
 	return list, nil
 }

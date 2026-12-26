@@ -11,15 +11,50 @@ import (
 
 // Narrow is s with the full-width letters, digits, signs and spaces of Chinese and Japanese input methods as those of ASCII.
 func Narrow(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r >= '！' && r <= '～':
-			return r - '！' + '!'
-		case r == '\u3000' || r == '\u00a0':
-			return ' '
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return strings.Map(func(r rune) rune {
+				switch {
+				case r >= '！' && r <= '～':
+					return r - '！' + '!'
+				case r == '\u3000' || r == '\u00a0':
+					return ' '
+				}
+				return r
+			}, s)
 		}
-		return r
-	}, s)
+	}
+	return s
+}
+
+// CompareFold compares a and b by their lowercase forms without allocating for ASCII strings.
+func CompareFold(a, b string) int {
+	n := min(len(a), len(b))
+	for i := 0; i < n; i++ {
+		ca, cb := a[i], b[i]
+		if ca >= 0x80 || cb >= 0x80 {
+			return strings.Compare(strings.ToLower(a), strings.ToLower(b))
+		}
+		if ca >= 'A' && ca <= 'Z' {
+			ca += 'a' - 'A'
+		}
+		if cb >= 'A' && cb <= 'Z' {
+			cb += 'a' - 'A'
+		}
+		if ca != cb {
+			if ca < cb {
+				return -1
+			}
+			return 1
+		}
+	}
+	if len(a) < len(b) {
+		return -1
+	}
+	if len(a) > len(b) {
+		return 1
+	}
+	return 0
 }
 
 // Number reads a whole number, whatever spaces are around it, and reports false for anything else.
@@ -54,6 +89,16 @@ var names = idna.New(idna.MapForLookup(), idna.Transitional(false), idna.StrictD
 
 // ASCII is a domain name with the parts that are not ASCII in lower case and Punycode, which is how Cloudflare gives the names of records, and with its other parts as they are, among them the wildcards and underscores of DNS.
 func ASCII(name string) string {
+	nonASCII := false
+	for i := 0; i < len(name); i++ {
+		if name[i] > '~' {
+			nonASCII = true
+			break
+		}
+	}
+	if !nonASCII {
+		return name
+	}
 	parts := strings.Split(dots.Replace(name), ".")
 	for i, part := range parts {
 		if strings.IndexFunc(part, func(r rune) bool { return r > '~' }) >= 0 {

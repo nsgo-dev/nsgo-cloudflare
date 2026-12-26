@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,11 +55,21 @@ func NewClient(s *session.Session) *Client {
 
 func recordOf(r *cfdns.RecordResponse) Record {
 	// The SDK tells no types apart and reads every record as an A record, which has no priority.
-	var mx struct {
-		Priority float64 `json:"priority"`
+	priority := int(r.Priority)
+	if f, ok := r.JSON.ExtraFields["priority"]; ok && !f.IsNull() {
+		if n, err := strconv.ParseFloat(f.Raw(), 64); err == nil {
+			priority = int(n)
+		}
+	} else if priority == 0 {
+		if raw := r.JSON.RawJSON(); strings.Contains(raw, `"priority"`) {
+			var mx struct {
+				Priority float64 `json:"priority"`
+			}
+			_ = json.Unmarshal([]byte(raw), &mx)
+			priority = int(mx.Priority)
+		}
 	}
-	_ = json.Unmarshal([]byte(r.JSON.RawJSON()), &mx)
-	return Record{ID: r.ID, Type: string(r.Type), Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: int(mx.Priority),
+	return Record{ID: r.ID, Type: string(r.Type), Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: priority,
 		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Modified: r.ModifiedOn}
 }
 

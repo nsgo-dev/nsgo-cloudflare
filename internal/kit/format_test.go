@@ -64,9 +64,31 @@ func TestMatches(t *testing.T) {
 	for _, c := range []struct {
 		query, field string
 		want         bool
-	}{{" ACME ", "acme-api", true}, {"ａｐｉ", "acme-api", true}, {"api", "ＡＰＩ 网关", true}, {"网关", "ＡＰＩ 网关", true}, {"", "x", true}, {"web", "acme-api", false}} {
+	}{
+		{" ACME ", "acme-api", true},
+		{"ａｐｉ", "acme-api", true},
+		{"api", "ＡＰＩ 网关", true},
+		{"网关", "ＡＰＩ 网关", true},
+		{"", "x", true},
+		{"   ", "x", true},
+		{"web", "acme-api", false},
+		{"192.0.2", "192.0.2.10", true},
+		{"EXAMPLE.COM", "host-01.example.com", true},
+		{"host-01", "HOST-01.EXAMPLE.COM", true},
+		{"a\rb", "a-b", false},
+	} {
 		if kit.Matches(c.query, c.field) != c.want {
 			t.Errorf("Matches(%q, %q) is %v", c.query, c.field, !c.want)
 		}
+		if kit.NewMatcher(c.query).MatchOne(c.field) != c.want {
+			t.Errorf("Matcher(%q).MatchOne(%q) is %v", c.query, c.field, !c.want)
+		}
+	}
+	items := []string{"alpha", "Beta", "gamma"}
+	if got := kit.Filter(items, "", func(m kit.Matcher, s string) bool { return m.MatchOne(s) }); len(got) != 3 {
+		t.Errorf("Filter empty = %v", got)
+	}
+	if got := kit.Filter(items, "BETA", func(m kit.Matcher, s string) bool { return m.MatchOne(s) }); len(got) != 1 || got[0] != "Beta" {
+		t.Errorf("Filter BETA = %v", got)
 	}
 }

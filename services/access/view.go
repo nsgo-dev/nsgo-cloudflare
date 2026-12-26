@@ -2,7 +2,6 @@ package access
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -231,8 +230,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 // filtered is the items of get that match the search field, by the texts of each.
 func filtered[T any](p *page, get func() []T, texts func(T) []string) func() []T {
 	return func() []T {
-		q := p.query.Get()
-		return slices.DeleteFunc(slices.Clone(get()), func(item T) bool { return !kit.Matches(q, texts(item)...) })
+		return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, item T) bool { return m.MatchSlice(texts(item)) })
 	}
 }
 

@@ -73,13 +73,9 @@ func (s *service) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.PanelsTopLeft, Title: locales.NoProjects(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Project) core.Node {
 			shown := func() []Project {
-				var list []Project
-				for _, p := range get() {
-					if kit.Matches(query.Get(), append([]string{p.Name, sourceText(cx, p)}, p.Domains...)...) {
-						list = append(list, p)
-					}
-				}
-				return list
+				return kit.Filter(get(), query.Get(), func(m kit.Matcher, p Project) bool {
+					return m.Match(p.Name, sourceText(cx, p)) || m.MatchSlice(p.Domains)
+				})
 			}
 			return core.VStack(ui.FillRest,
 				kit.Bar(kit.Search(cx, query, locales.SearchProjects(cx))),

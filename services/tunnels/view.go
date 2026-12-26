@@ -2,7 +2,6 @@ package tunnels
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"time"
 
@@ -77,8 +76,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 	}
 	shown := func(get func() []Tunnel) func() []Tunnel {
 		return func() []Tunnel {
-			q := p.query.Get()
-			return slices.DeleteFunc(slices.Clone(get()), func(t Tunnel) bool { return !kit.Matches(q, t.Name, t.ID) })
+			return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, t Tunnel) bool { return m.Match(t.Name, t.ID) })
 		}
 	}
 	body := kit.Async[[]Tunnel]{Resource: p.tunnels, IsEmpty: func(l []Tunnel) bool { return len(l) == 0 },

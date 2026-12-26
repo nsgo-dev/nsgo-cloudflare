@@ -17,6 +17,7 @@ import (
 	cfhyperdrive "github.com/cloudflare/cloudflare-go/v7/hyperdrive"
 	cfmtls "github.com/cloudflare/cloudflare-go/v7/mtls_certificates"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -287,7 +288,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Config, error) {
 			return nil, err
 		}
 	}
-	slices.SortStableFunc(list, func(a, b Config) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Config) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 
@@ -455,6 +456,6 @@ func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certific
 	for i, one := range found {
 		list[i] = Certificate{ID: one.ID, Name: one.Name, CA: one.CA, Expires: one.ExpiresOn}
 	}
-	slices.SortStableFunc(list, func(a, b Certificate) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Certificate) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }

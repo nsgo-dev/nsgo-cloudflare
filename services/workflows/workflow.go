@@ -261,8 +261,7 @@ func (w *workflowPage) instanceList(cx *core.Scope) core.Node {
 
 func (w *workflowPage) instanceTable(cx *core.Scope, get func() chunk) core.Node {
 	rows := func() []Instance {
-		q := w.query.Get()
-		return slices.DeleteFunc(slices.Clone(get().items), func(one Instance) bool { return !kit.Matches(q, one.ID, one.Event) })
+		return kit.Filter(get().items, w.query.Get(), func(m kit.Matcher, one Instance) bool { return m.Match(one.ID, one.Event) })
 	}
 	return core.VStack(ui.FillRest,
 		kit.Trouble(cx, w.poll.failed.Get, w.instances.Refetch),

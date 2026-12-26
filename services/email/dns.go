@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
@@ -115,11 +116,22 @@ func cloudflares(host string) bool {
 
 // priorityOf reads what the SDK, which takes every record for an A record, leaves in the answer's own text.
 func priorityOf(r *cfdns.RecordResponse) int {
-	var mx struct {
-		Priority float64 `json:"priority"`
+	if f, ok := r.JSON.ExtraFields["priority"]; ok && !f.IsNull() {
+		if n, err := strconv.ParseFloat(f.Raw(), 64); err == nil {
+			return int(n)
+		}
 	}
-	_ = json.Unmarshal([]byte(r.JSON.RawJSON()), &mx)
-	return int(mx.Priority)
+	if r.Priority != 0 {
+		return int(r.Priority)
+	}
+	if raw := r.JSON.RawJSON(); strings.Contains(raw, `"priority"`) {
+		var mx struct {
+			Priority float64 `json:"priority"`
+		}
+		_ = json.Unmarshal([]byte(raw), &mx)
+		return int(mx.Priority)
+	}
+	return 0
 }
 
 // compare sets the state of the needed record r in a zone that has these.

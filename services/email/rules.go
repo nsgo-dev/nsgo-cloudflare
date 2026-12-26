@@ -58,9 +58,20 @@ func (p *page) rulesView(cx *core.Scope) core.Node {
 		last := func(r Rule) bool { return r.ID == get().CatchAll.ID }
 		shown := func() []Rule {
 			q, all := p.query.Get(), get()
-			return slices.DeleteFunc(append(slices.Clone(all.List), all.CatchAll), func(r Rule) bool {
-				return !kit.Matches(q, matchText(cx, r, r.ID == all.CatchAll.ID), actionText(cx, r), r.Name)
-			})
+			m := kit.NewMatcher(q)
+			if m.Empty() {
+				return append(slices.Clone(all.List), all.CatchAll)
+			}
+			var out []Rule
+			for _, r := range all.List {
+				if m.Match(matchText(cx, r, false), actionText(cx, r), r.Name) {
+					out = append(out, r)
+				}
+			}
+			if m.Match(matchText(cx, all.CatchAll, true), actionText(cx, all.CatchAll), all.CatchAll.Name) {
+				out = append(out, all.CatchAll)
+			}
+			return out
 		}
 		// A rule that is off is written like one that is not there.
 		text := func(style core.Style, row func() Rule, write func(Rule) string) core.Node {

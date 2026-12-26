@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -80,8 +79,9 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 
 func (p *page) table(cx *core.Scope, get func() []Script) core.Node {
 	shown := func() []Script {
-		q := p.query.Get()
-		return slices.DeleteFunc(slices.Clone(get()), func(s Script) bool { return !kit.Matches(q, append([]string{s.Name}, s.Handlers...)...) })
+		return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, s Script) bool {
+			return m.MatchOne(s.Name) || m.MatchSlice(s.Handlers)
+		})
 	}
 	return core.VStack(ui.FillRest,
 		kit.Bar(kit.Search(cx, p.query, locales.Search(cx))),

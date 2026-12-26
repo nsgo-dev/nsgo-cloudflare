@@ -136,20 +136,28 @@ func (c Column[T]) box() core.Style {
 }
 
 func (t Table[T]) header() core.Node {
-	var cells []core.Node
-	for _, c := range t.Columns {
-		cells = append(cells, core.View{Style: c.box(), Children: []core.Node{
+	cells := make([]core.Node, len(t.Columns))
+	for i, c := range t.Columns {
+		cells[i] = core.View{Style: c.box(), Children: []core.Node{
 			core.Text{Content: c.Title, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
-		}})
+		}}
 	}
 	return core.HStack(core.Style{Gap: 16, Padding: core.Symmetric(8, Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, cells...)
 }
 
 // spoken is what assistive technology reads for a row, which hears nothing of its cells: what they show, after their columns' titles where those show too.
 func (t Table[T]) spoken(item T, compact bool) string {
-	var parts []string
+	var b strings.Builder
+	wrote := false
+	add := func(s string) {
+		if wrote {
+			b.WriteString(", ")
+		}
+		b.WriteString(s)
+		wrote = true
+	}
 	if t.Name != nil {
-		parts = append(parts, t.Name(item))
+		add(t.Name(item))
 	}
 	named := false
 	for _, c := range t.Columns {
@@ -162,16 +170,28 @@ func (t Table[T]) spoken(item T, compact bool) string {
 			// The first column names the row unless Name does; one before it without a title holds a checkbox.
 			named = true
 			if t.Name == nil {
-				parts = append(parts, text)
+				add(text)
 			}
 		case text == "" || compact && c.Wide:
 		case compact:
-			parts = append(parts, text)
+			add(text)
 		default:
-			parts = append(parts, strings.TrimSpace(c.Title+" "+text))
+			if strings.TrimSpace(c.Title) == "" {
+				add(strings.TrimSpace(text))
+			} else if strings.TrimSpace(text) == "" {
+				add(strings.TrimSpace(c.Title))
+			} else {
+				if wrote {
+					b.WriteString(", ")
+				}
+				b.WriteString(strings.TrimLeft(c.Title, " \t\n\r"))
+				b.WriteByte(' ')
+				b.WriteString(strings.TrimRight(text, " \t\n\r"))
+				wrote = true
+			}
 		}
 	}
-	return strings.Join(parts, ", ")
+	return b.String()
 }
 
 // focus keeps the keyboard's place in a table: when the row that had it goes, as one just deleted, the one that takes its place has it next. Without that the user would start over from the window's first control.
@@ -299,7 +319,7 @@ func (c Column[T]) cell(cx *core.Scope, item func() T, style core.Style) core.No
 }
 
 func (t Table[T]) wideRow(cx *core.Scope, item func() T) []core.Node {
-	var cells []core.Node
+	cells := make([]core.Node, len(t.Columns))
 	for i, c := range t.Columns {
 		style := ui.TypeBody
 		if i == 0 {
@@ -307,7 +327,7 @@ func (t Table[T]) wideRow(cx *core.Scope, item func() T) []core.Node {
 		} else {
 			style = style.Merge(core.Style{Color: core.ColorTextMuted})
 		}
-		cells = append(cells, core.View{Style: c.box(), Children: []core.Node{c.cell(cx, item, style)}})
+		cells[i] = core.View{Style: c.box(), Children: []core.Node{c.cell(cx, item, style)}}
 	}
 	return cells
 }

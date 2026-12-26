@@ -16,6 +16,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfd1 "github.com/cloudflare/cloudflare-go/v7/d1"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -73,7 +74,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Database, error)
 		list = append(list, Database{ID: d.UUID, Name: d.Name, Version: d.Version, Size: int64(d.FileSize), Created: d.CreatedAt, Jurisdiction: string(d.Jurisdiction)})
 	}
 	slices.SortFunc(list, func(a, b Database) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
+		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.ID, b.ID))
 	})
 	return list, nil
 }

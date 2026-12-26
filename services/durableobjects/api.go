@@ -13,6 +13,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdo "github.com/cloudflare/cloudflare-go/v7/durable_objects"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -89,7 +90,7 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 		list[i] = Namespace{ID: n.ID, Name: n.Name, Script: n.Script, Class: n.Class, SQLite: n.UseSqlite}
 	}
 	slices.SortFunc(list, func(a, b Namespace) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
+		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.ID, b.ID))
 	})
 	return list, nil
 }

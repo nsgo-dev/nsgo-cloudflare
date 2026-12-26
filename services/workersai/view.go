@@ -80,9 +80,21 @@ func (c *catalogue) page(cx *core.Scope) base.NavPage {
 func (c *catalogue) table(cx *core.Scope, get func() []Model) core.Node {
 	shown := func() []Model {
 		q, task := c.query.Get(), c.task.Get()
-		return slices.DeleteFunc(slices.Clone(get()), func(m Model) bool {
-			return task != "" && m.Task != task || !kit.Matches(q, append(skills(cx, m), m.Name, m.Description, taskName(cx, m.Task))...)
-		})
+		all := get()
+		m := kit.NewMatcher(q)
+		if m.Empty() && task == "" {
+			return all
+		}
+		var out []Model
+		for _, item := range all {
+			if task != "" && item.Task != task {
+				continue
+			}
+			if m.Match(item.Name, item.Description, taskName(cx, item.Task)) || m.MatchSlice(skills(cx, item)) {
+				out = append(out, item)
+			}
+		}
+		return out
 	}
 	tasks := func() []ui.Option[string] {
 		options := []ui.Option[string]{}

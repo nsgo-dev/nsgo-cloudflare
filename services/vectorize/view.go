@@ -2,7 +2,6 @@ package vectorize
 
 import (
 	"context"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -74,8 +73,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.Radar, Title: locales.None(cx), TestID: "no-indexes"},
 		Then: func(cx *core.Scope, get func() []Index) core.Node {
 			shown := func() []Index {
-				q := query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(i Index) bool { return !kit.Matches(q, i.Name, i.Description, i.Preset) })
+				return kit.Filter(get(), query.Get(), func(m kit.Matcher, i Index) bool { return m.Match(i.Name, i.Description, i.Preset) })
 			}
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, query, locales.Filter(cx))),
 				sized(cx, func(cx *core.Scope, narrow bool) core.Node { return p.table(cx, shown, narrow) }))

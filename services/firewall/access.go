@@ -3,7 +3,6 @@ package firewall
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -52,8 +51,7 @@ func (a *accessTab) view(cx *core.Scope) core.Node {
 		Empty: kit.Blank{Icon: lucide.Shield, Title: locales.NoAccess(cx), TestID: "no-access"},
 		Then: func(cx *core.Scope, get func() []AccessRule) core.Node {
 			shown := func() []AccessRule {
-				q := a.query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(r AccessRule) bool { return !kit.Matches(q, r.Value, r.Notes, actionText(cx, r.Mode)) })
+				return kit.Filter(get(), a.query.Get(), func(m kit.Matcher, r AccessRule) bool { return m.Match(r.Value, r.Notes, actionText(cx, r.Mode)) })
 			}
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, a.query, locales.FilterAccess(cx))),
 				kit.Table[AccessRule]{TestID: "access", Label: locales.AccessRules(cx), Rows: shown, Key: func(r AccessRule) string { return r.ID }, OnOpen: a.edit,

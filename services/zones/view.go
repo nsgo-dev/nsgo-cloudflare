@@ -2,7 +2,6 @@ package zones
 
 import (
 	"context"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -155,8 +154,7 @@ func (l *list) root(cx *core.Scope) base.NavPage {
 
 func (l *list) table(cx *core.Scope, get func() []Zone) core.Node {
 	shown := func() []Zone {
-		q := l.query.Get()
-		return slices.DeleteFunc(slices.Clone(get()), func(z Zone) bool { return !kit.Matches(q, z.Name) })
+		return kit.Filter(get(), l.query.Get(), func(m kit.Matcher, z Zone) bool { return m.MatchOne(z.Name) })
 	}
 	return core.VStack(ui.FillRest,
 		kit.Bar(kit.Search(cx, l.query, locales.Filter(cx))),

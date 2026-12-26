@@ -176,8 +176,11 @@ func ruleName(cx *core.Scope, r Rule) string {
 
 // called is what a rule goes by in a sentence: its name, or without one the place the table numbers it with.
 func (t *phaseTab) called(cx *core.Scope, r Rule) string {
+	if r.Description != "" {
+		return r.Description
+	}
 	set, _ := t.rules.Get()
-	if i := slices.IndexFunc(set.Rules, func(o Rule) bool { return o.ID == r.ID }); r.Description == "" && i >= 0 {
+	if i := slices.IndexFunc(set.Rules, func(o Rule) bool { return o.ID == r.ID }); i >= 0 {
 		return locales.Numbered(cx, strconv.Itoa(i+1))
 	}
 	return ruleName(cx, r)
@@ -188,7 +191,20 @@ func (t *phaseTab) view(cx *core.Scope) core.Node {
 	return kit.Async[Ruleset]{Resource: t.rules, IsEmpty: func(s Ruleset) bool { return len(s.Rules) == 0 },
 		Empty: kit.Blank{Icon: lucide.Route, Title: locales.NoRules(cx), TestID: "no-rules"},
 		Then: func(cx *core.Scope, get func() Ruleset) core.Node {
-			index := func(r Rule) int { return slices.IndexFunc(get().Rules, func(o Rule) bool { return o.ID == r.ID }) }
+			indexByID := core.NewMemoFunc(cx, func() map[string]int {
+				rules := get().Rules
+				m := make(map[string]int, len(rules))
+				for i, o := range rules {
+					m[o.ID] = i
+				}
+				return m
+			}, nil)
+			index := func(r Rule) int {
+				if i, ok := indexByID.Get()[r.ID]; ok {
+					return i
+				}
+				return -1
+			}
 			return kit.Table[Rule]{TestID: "rule", Label: phaseName(cx, t.phase), Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID },
 				OnOpen: t.open, Name: func(r Rule) string { return t.called(cx, r) },
 				Acts: func(r Rule) []kit.Act {
