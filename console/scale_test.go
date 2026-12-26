@@ -56,6 +56,7 @@ func TestLargeAccount(t *testing.T) {
 		"tunnels":        {account + "cfd_tunnel", "id", "name", "tunnel", 500, 100},
 		"turnstile":      {account + "challenges/widgets", "sitekey", "name", "widget", 1000, 100},
 		"members":        {account + "members", "id", "email", "member", 500, 50},
+		"lists":          {account + "rules/lists", "id", "name", "list", 1000, 0},
 		"tokens":         {"/user/tokens", "id", "name", "token", 500, 50},
 		"notifications":  {account + "alerting/v3/policies", "id", "name", "policy", 1000, 0},
 	} {

@@ -45,6 +45,7 @@ func TestRules(t *testing.T) {
 		bucket   = buckets + "/acme-assets"
 		kv       = account + "/storage/kv/namespaces"
 		widgets  = account + "/challenges/widgets"
+		filters  = account + "/rules/lists"
 		tunnels  = account + "/cfd_tunnel"
 		gateways = account + "/ai-gateway/gateways"
 		configs  = account + "/hyperdrive/configs"
@@ -74,6 +75,9 @@ func TestRules(t *testing.T) {
 		"Turnstile mode":              {http.MethodPost, widgets, with(widget, "mode", "visible"), with(widget, "mode", "invisible")},
 		"Turnstile clearance":         {http.MethodPost, widgets, with(widget, "clearance_level", "all"), with(widget, "clearance_level", "interactive")},
 		"Turnstile domains":           {http.MethodPost, widgets, with(widget, "domains", slices.Repeat([]string{"example.com"}, 11)), with(widget, "domains", []string{"example.com", "2001:db8::1"})},
+		"list name":                   {http.MethodPost, filters, object{"name": "my-list", "kind": "ip"}, object{"name": "my_list", "kind": "ip"}},
+		"list kind":                   {http.MethodPost, filters, object{"name": "a", "kind": "country"}, object{"name": "a", "kind": "asn"}},
+		"list description":            {http.MethodPost, filters, object{"name": "a", "kind": "ip", "description": long(501)}, object{"name": "a", "kind": "ip", "description": long(500)}},
 		"tunnel without a name":       {http.MethodPost, tunnels, object{"config_src": "cloudflare"}, object{"name": "t"}},
 		"tunnel secret":               {http.MethodPost, tunnels, object{"name": "t", "tunnel_secret": "c2hvcnQ="}, object{"name": "t", "tunnel_secret": "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="}},
 		"gateway retries":             {http.MethodPost, gateways, with(gateway, "retry_max_attempts", 6), with(gateway, "retry_max_attempts", 5)},

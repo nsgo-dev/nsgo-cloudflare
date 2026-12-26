@@ -42,6 +42,7 @@ order: 5
 | Access | `access`、`access_acct`、`access_service_token`、`access_audit_log`（read） |
 | 隧道 | `argotunnel` |
 | Turnstile | `challenge_widgets` |
+| 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
 | 账户的 API 令牌 | `account_api_tokens`（read） |
 
 ### 管理 API 令牌

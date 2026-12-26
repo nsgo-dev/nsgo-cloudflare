@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
@@ -262,7 +263,7 @@ func TestWrite(t *testing.T) {
 	name := prefix + strings.ToLower(rand.Text()[:8])
 	for service, write := range map[string]func(*bench, context.Context){
 		"rules": writeRules, "pagerules": writePageRules, "email": writeEmail, "access": writeAccess, "tokens": writeTokens, "hyperdrive": writeHyperdrive, "vectorize": writeVectorize, "durableobjects": writeDurableObjects, "workflows": writeWorkflows,
-		"kv": writeKV, "d1": writeD1, "r2": writeR2, "queues": writeQueues, "workers": writeWorkers, "tunnels": writeTunnels, "turnstile": writeTurnstile, "aigateway": writeGateway, "firewall": writeFirewall,
+		"kv": writeKV, "d1": writeD1, "r2": writeR2, "queues": writeQueues, "workers": writeWorkers, "tunnels": writeTunnels, "turnstile": writeTurnstile, "lists": writeLists, "aigateway": writeGateway, "firewall": writeFirewall,
 		"dns": writeDNS, "zone": writeZone, "pages": writePages, "workersai": writeAI,
 	} {
 		t.Run(service, func(t *testing.T) {
@@ -486,6 +487,24 @@ func writeTurnstile(b *bench, ctx context.Context) {
 	rotated, err := c.RotateSecret(ctx, b.account, w.Sitekey, true)
 	b.do("rotate secret", err)
 	b.is("rotate secret", rotated.Secret != "" && rotated.Secret != w.Secret)
+}
+
+func writeLists(b *bench, ctx context.Context) {
+	c := lists.NewClient(b.s)
+	// A name takes no hyphens, so the description is what tells the fence whose the list is.
+	l, err := c.Create(ctx, b.account, lists.List{Name: strings.ReplaceAll(b.name, "-", "_"), Kind: lists.IPs, Description: b.name})
+	b.begin("create list", err)
+	b.later("list", func(ctx context.Context) error { return c.Delete(ctx, b.account, l.ID) })
+	b.do("add items", c.Add(ctx, b.account, l.ID, l.Kind, []lists.Item{{Value: "192.0.2.1", Comment: "one"}, {Value: "2001:db8::/32"}}))
+	page, err := c.Items(ctx, b.account, l.ID, lists.Query{Search: "192.0.2."})
+	b.do("items", err)
+	b.is("search", len(page.Items) == 1 && page.Items[0].Comment == "one")
+	b.do("update item", c.Update(ctx, b.account, l.ID, l.Kind, page.Items[0].ID, func(i *lists.Item) error { i.Comment = "two"; return nil }))
+	page, err = c.Items(ctx, b.account, l.ID, lists.Query{})
+	b.do("items", err)
+	b.is("update item", len(page.Items) == 2 && slices.ContainsFunc(page.Items, func(i lists.Item) bool { return i.Comment == "two" }))
+	b.do("delete items", c.Remove(ctx, b.account, l.ID, []string{page.Items[0].ID}))
+	b.do("describe", c.Describe(ctx, b.account, l.ID, b.name+" once more"))
 }
 
 func writeGateway(b *bench, ctx context.Context) {
