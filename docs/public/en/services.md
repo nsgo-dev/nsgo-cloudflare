@@ -29,6 +29,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `aigateway` | Gateways and their logs |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
 | | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists |
+| | `devices` | Devices with the client, whose they are, revoking one, client profiles with split tunnels and local domains |
 | | `tunnels` | Cloudflare Tunnel: status, hostnames with their DNS records and origin settings, private routes and virtual networks, connectors and their live logs, tokens |
 | | `turnstile` | Widgets and their secrets |
 | | `lists` | Lists of IP addresses, hostnames, AS numbers and redirects, CSV import, bulk redirects |
