@@ -100,7 +100,7 @@ func (p *page) instancePage(cx *core.Scope, first Instance) base.NavPage {
 		core.Show{When: shows(tabPlayground), Then: g.clearButton, Else: func(cx *core.Scope) core.Node {
 			return kit.Refresh(cx, func() bool { return x.instance.Loading() || x.stats.Loading() || x.jobs.Loading() || x.items.Loading() }, x.reload)
 		}},
-		kit.More(menu, locales.More(cx), ui.MenuItem{Text: locales.DeleteInstance(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-instance", OnSelect: x.remove}),
+		kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashAISearch.In(p.AccountID)), ui.MenuItem{Text: locales.DeleteInstance(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-instance", OnSelect: x.remove}),
 	}
 	if first.Type != "" {
 		actions = append(actions, ui.Button{Text: locales.SyncNow(cx), Icon: lucide.RefreshCw, Busy: x.syncing.Busy, Disabled: func() bool { return x.active() != "" }, OnPress: x.sync, TestID: "sync"})

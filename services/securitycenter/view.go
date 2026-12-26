@@ -116,7 +116,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 			}
 			return kit.Async[[]Insight]{Resource: shown(), IsEmpty: func(l []Insight) bool { return len(l) == 0 }, Empty: kit.Blank{Icon: icon, Title: none, TestID: "empty"}, Then: p.table}
 		}))
-	return kit.Page{Title: locales.Title(cx), TestID: "insights", Body: body, Actions: []core.Node{kit.Refresh(cx, func() bool { return shown().Loading() }, func() { core.Untracked(cx, shown).Refetch() })}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "insights", Body: body, Actions: []core.Node{kit.Refresh(cx, func() bool { return shown().Loading() }, func() { core.Untracked(cx, shown).Refetch() }), kit.DashboardMenu(cx, kit.DashInsights.In(p.AccountID))}}.Screen(cx)
 }
 
 func (p *page) table(cx *core.Scope, get func() []Insight) core.Node {
@@ -258,7 +258,7 @@ func (p *page) detail(cx *core.Scope, i Insight) base.NavPage {
 	if i.More {
 		sections = append(sections, p.context(cx, i.ID))
 	}
-	return kit.Page{Title: i.Title(), TestID: "insight-page", Back: func() { p.nav.Pop(1) }, Actions: []core.Node{put}, Body: kit.Scroll(sections...)}.Screen(cx)
+	return kit.Page{Title: i.Title(), TestID: "insight-page", Back: func() { p.nav.Pop(1) }, Actions: []core.Node{kit.DashboardMenu(cx, kit.DashInsights.In(p.AccountID)), put}, Body: kit.Scroll(sections...)}.Screen(cx)
 }
 
 // adviceRow is what Cloudflare says to do, and leads there when it says where.

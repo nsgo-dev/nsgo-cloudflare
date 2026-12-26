@@ -153,7 +153,13 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	add := core.Show{When: profiles, Then: func(cx *core.Scope) core.Node {
 		return kit.New(ui.Button{Text: locales.AddProfile(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.addProfile})
 	}}
-	return kit.Page{Title: locales.Title(cx), TestID: "devices-page", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		if profiles() {
+			return kit.DashboardMenu(cx, kit.DashProfiles.In(p.AccountID))
+		}
+		return kit.DashboardMenu(cx, kit.DashDevices.In(p.AccountID))
+	})
+	return kit.Page{Title: locales.Title(cx), TestID: "devices-page", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 
 // devicesView is the table of the devices, those seen last in front.

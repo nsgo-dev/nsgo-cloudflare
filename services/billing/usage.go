@@ -163,5 +163,5 @@ func (p *page) product(cx *core.Scope, at route) base.NavPage {
 					ui.FormSection{Title: locales.Days(cx), Children: days})
 			}))
 	}))
-	return kit.Page{Title: at.name, TestID: "product-page", Body: body, Back: func() { p.nav.Pop(1) }, Actions: []core.Node{kit.Refresh(cx, p.loadingUsage, p.refreshUsage)}}.Screen(cx)
+	return kit.Page{Title: at.name, TestID: "product-page", Body: body, Back: func() { p.nav.Pop(1) }, Actions: []core.Node{kit.Refresh(cx, p.loadingUsage, p.refreshUsage), kit.DashboardMenu(cx, kit.DashBilling.In(p.AccountID))}}.Screen(cx)
 }

@@ -173,5 +173,5 @@ func (p *page) recordPage(cx *core.Scope, r Record) base.NavPage {
 			core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(8, kit.Gutter)}, Children: []core.Node{
 				core.Text{Content: r.Body, Label: title, Selectable: core.SelectableOn, Style: ui.TypeCode, TestID: "record-body"}}}))
 	}
-	return kit.Page{Title: cmp.Or(r.Name, p.typeText(r.Type)), Back: func() { p.nav.Pop(1) }, TestID: "record-page", Body: kit.Scroll(parts...)}.Screen(cx)
+	return kit.Page{Title: cmp.Or(r.Name, p.typeText(r.Type)), Back: func() { p.nav.Pop(1) }, TestID: "record-page", Actions: []core.Node{kit.DashboardMenu(cx, kit.DashNotifications.In(p.AccountID))}, Body: kit.Scroll(parts...)}.Screen(cx)
 }

@@ -39,19 +39,22 @@ func TestDashboard(t *testing.T) {
 		"zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "pages": dash + "workers-and-pages",
 		"queues": dash + "workers/queues", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize",
 		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log",
+		"registrar": dash + "domains/registrations", "webanalytics": dash + "web-analytics", "secretsstore": dash + "secrets-store", "aisearch": dash + "ai/ai-search", "gateway": one + "gateway/policies", "devices": one + "team-resources/devices", "lists": dash + "configurations", "securitycenter": dash + "security-center",
+		"account": dash + "configurations", "members": dash + "members", "notifications": dash + "notifications", "billing": dash + "billing",
 	}
 	for _, width := range []core.Points{1000, 360} {
 		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
 		for _, s := range console.Services() {
 			if want[s.ID] == "" {
+				t.Errorf("nothing says where %s leads", s.ID)
 				continue
 			}
 			app.WaitFor("id:service-"+s.ID, 5*time.Second)
 			app.Press("id:service-" + s.ID)
 			app.Advance(time.Second)
 			menu := "id:menu"
-			if s.ID == "r2" {
-				// Its menu has more than the link.
+			if s.ID == "r2" || s.ID == "secretsstore" {
+				// These menus have more than the link.
 				menu = "id:more"
 			}
 			opens(t, app, menu, want[s.ID])
@@ -83,13 +86,56 @@ func TestDashboardDetail(t *testing.T) {
 		{"tunnels", "text:office-gateway", "id:tunnel-page >> id:more", dash + "tunnels/" + id},
 		{"turnstile", "text:Checkout", "id:widget-page >> id:more", dash + "turnstile/widget/0x4[0-9A-Za-z_-]+"},
 		{"tokens", "text:DNS automation", "id:token-page >> id:more", `^https://dash\.cloudflare\.com/profile/api-tokens`},
+		{"registrar", "text:example.net", "id:domain-page >> id:menu", dash + "domains/registrations"},
+		{"registrar", "id:find", "id:find-page >> id:menu", dash + "registrar/register"},
+		{"webanalytics", "text:example.com", "id:site-page >> id:more", dash + "web-analytics"},
+		{"secretsstore", "id:secret >> text:STRIPE_API_KEY", "id:secret-page >> id:more", dash + "secrets-store"},
+		{"aisearch", "id:instance >> text:acme-docs", "id:instance-page >> id:more", dash + "ai/ai-search"},
+		{"devices", "text:ACME-LT-014", "id:device-page >> id:more", one + "team-resources/devices"},
+		{"lists", "text:office_ips", "id:items >> id:more", dash + "configurations"},
+		{"securitycenter", "text:old.example.com", "id:insight-page >> id:menu", dash + "security-center"},
+		{"members", "text:Lee Park", "id:member-page >> id:more", dash + "members"},
+		{"notifications", "id:add", "id:types >> id:menu", dash + "notifications"},
+		{"billing", "id:product-Workers AI Neurons", "id:product-page >> id:menu", dash + "billing"},
 	} {
-		t.Run(c.service, func(t *testing.T) {
+		t.Run(c.service+" "+c.row, func(t *testing.T) {
 			app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
 			app.WaitFor("id:service-"+c.service, 5*time.Second)
 			app.Press("id:service-" + c.service)
 			app.WaitFor(c.row, 5*time.Second)
 			app.Press(c.row)
+			opens(t, app, c.menu, c.want)
+		})
+	}
+}
+
+// TestDashboardTabs follows the tabs of the services whose parts have places of their own in Cloudflare's dashboard, and what they open.
+func TestDashboardTabs(t *testing.T) {
+	for _, c := range []struct {
+		service    string
+		steps      []string
+		menu, want string
+	}{
+		{"account", []string{"id:tab-profile"}, "id:menu", `^https://dash\.cloudflare\.com/profile`},
+		{"account", []string{"id:tab-memberships"}, "id:menu", `^https://dash\.cloudflare\.com/`},
+		{"lists", []string{"id:tab-rules"}, "id:menu", dash + "bulk-redirects"},
+		{"lists", []string{"text:old_shop"}, "id:items >> id:more", dash + "bulk-redirects"},
+		{"notifications", []string{"id:tab-history", "id:record >> role:button >> nth=0"}, "id:record-page >> id:menu", dash + "notifications"},
+		{"gateway", []string{"id:tab-http"}, "id:menu", one + "gateway/policies"},
+		{"gateway", []string{"id:tab-locations"}, "id:menu", one + "gateway/locations"},
+		{"gateway", []string{"id:tab-locations", "text:Berlin office"}, "id:location-page >> id:more", one + "gateway/locations"},
+		{"gateway", []string{"id:tab-lists"}, "id:menu", one + "team/lists"},
+		{"gateway", []string{"id:tab-lists", "text:Office networks"}, "id:list-page >> id:more", one + "team/lists"},
+		{"gateway", []string{"id:tab-activity"}, "id:menu", one + "analytics/dashboards/dns-query"},
+		{"devices", []string{"id:tab-profiles"}, "id:menu", one + "team-resources/devices/device-profiles"},
+		{"devices", []string{"id:tab-profiles", "text:Engineers"}, "id:profile-page >> id:more", one + "team-resources/devices/device-profiles"},
+		{"devices", []string{"id:tab-profiles", "text:Default"}, "id:profile-page >> id:menu", one + "team-resources/devices/device-profiles"},
+		{"devices", []string{"id:tab-profiles", "text:Engineers", "id:split"}, "id:split-page >> id:more", one + "team-resources/devices/device-profiles"},
+		{"devices", []string{"id:tab-profiles", "text:Engineers", "id:locals"}, "id:locals-page >> id:menu", one + "team-resources/devices/device-profiles"},
+	} {
+		t.Run(c.service+" "+c.steps[len(c.steps)-1], func(t *testing.T) {
+			app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+			walk(app, append([]string{"id:service-" + c.service}, c.steps...)...)
 			opens(t, app, c.menu, c.want)
 		})
 	}
