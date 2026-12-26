@@ -1,4 +1,4 @@
-// Package rules shows and changes what a zone does to requests beside protecting itself: redirects, URL rewrites, header changes, and cache, origin, configuration and compression rules, with Cloudflare's managed transforms, URL normalization and the older page rules. Client is for a program's own use, View for an app's screen. Package firewall has the WAF's rules.
+// Package rules shows and changes what a zone does to requests beside protecting itself: redirects, URL rewrites, header changes, and cache, origin, configuration and compression rules and snippets, with Cloudflare's managed transforms, URL normalization and the older page rules. Client is for a program's own use, View for an app's screen. Package firewall has the WAF's rules.
 package rules
 
 import (
@@ -17,6 +17,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/managed_transforms"
 	"github.com/cloudflare/cloudflare-go/v7/page_rules"
+	"github.com/cloudflare/cloudflare-go/v7/snippets"
 	"github.com/cloudflare/cloudflare-go/v7/url_normalization"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -806,12 +807,13 @@ type Client struct {
 	transforms    *managed_transforms.ManagedTransformService
 	normalization *url_normalization.URLNormalizationService
 	pageRules     *page_rules.PageRuleService
+	snippets      *snippets.SnippetService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
 	o := s.Options()
-	return &Client{session: s, transforms: managed_transforms.NewManagedTransformService(o...), normalization: url_normalization.NewURLNormalizationService(o...), pageRules: page_rules.NewPageRuleService(o...)}
+	return &Client{session: s, transforms: managed_transforms.NewManagedTransformService(o...), normalization: url_normalization.NewURLNormalizationService(o...), pageRules: page_rules.NewPageRuleService(o...), snippets: snippets.NewSnippetService(o...)}
 }
 
 // rulesets sends a request about a zone's rulesets, path under them, and reads the ruleset it answers. The SDK's types know only some of a rule's parts and would drop the others from what is written back, so rules travel as they are.

@@ -21,5 +21,8 @@ func readRules(t *testing.T, ctx context.Context, s *session.Session, account st
 		report(t, "managed transforms", many[rules.ManagedTransform])(c.ManagedTransforms(ctx, z.ID))
 		report[rules.Normalization](t, "normalization", nil)(c.Normalization(ctx, z.ID))
 		report(t, "page rules", many[rules.PageRule])(c.PageRules(ctx, z.ID))
+		for _, one := range first(report(t, "snippets", many[rules.Snippet])(c.Snippets(ctx, z.ID))) {
+			report[rules.SnippetCode](t, "snippet", nil)(c.SnippetCode(ctx, z.ID, one.Name))
+		}
 	}
 }

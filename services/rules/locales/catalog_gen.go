@@ -57,6 +57,7 @@ var Parameters = map[string][]string{
 	"Numbered":      {"number"},
 	"EnableRule":    {"name"},
 	"DeleteTitle":   {"name"},
+	"Redirected":    {"from", "to"},
 	"Named":         {"name", "value"},
 	"PathTo":        {"path"},
 	"QueryTo":       {"query"},
@@ -81,6 +82,7 @@ type Translation struct {
 	Numbered      func(number string) string
 	EnableRule    func(name string) string
 	DeleteTitle   func(name string) string
+	Redirected    func(from string, to string) string
 	Named         func(name string, value string) string
 	PathTo        func(path string) string
 	QueryTo       func(query string) string
@@ -114,6 +116,23 @@ const (
 	textCompression
 	textManaged
 	textPageRules
+	textSnippets
+	textSnippet
+	textNoSnippets
+	textAddSnippet
+	textSnippetNameRule
+	textSnippetTaken
+	textSnippetIdle
+	textSnippetIdleText
+	textSnippetFile
+	textSnippetCode
+	textSnippetSaved
+	textSnippetDeleted
+	textSnippetChanged
+	textSnippetGone
+	textSnippetDeleteText
+	textDescription
+	textModified
 	textEdit
 	textName
 	textExpression
@@ -141,6 +160,21 @@ const (
 	textGone
 	textDiscardTitle
 	textDiscard
+	textTemplates
+	textMovedPage
+	textMovedSection
+	textStaticNoQuery
+	textCountryHeader
+	textCorsHeaders
+	textSecureHeaders
+	textHideSoftware
+	textStaticMonth
+	textSameQuery
+	textNoAdminCache
+	textNoSessionCache
+	textOtherPort
+	textAttackLogin
+	textPlainAdmin
 	textKept
 	textQueryDropped
 	textEligible
@@ -278,6 +312,23 @@ var keyOfText = [numTexts]string{
 	"compression",
 	"managed",
 	"pageRules",
+	"snippets",
+	"snippet",
+	"noSnippets",
+	"addSnippet",
+	"snippetNameRule",
+	"snippetTaken",
+	"snippetIdle",
+	"snippetIdleText",
+	"snippetFile",
+	"snippetCode",
+	"snippetSaved",
+	"snippetDeleted",
+	"snippetChanged",
+	"snippetGone",
+	"snippetDeleteText",
+	"description",
+	"modified",
 	"edit",
 	"name",
 	"expression",
@@ -305,6 +356,21 @@ var keyOfText = [numTexts]string{
 	"gone",
 	"discardTitle",
 	"discard",
+	"templates",
+	"movedPage",
+	"movedSection",
+	"staticNoQuery",
+	"countryHeader",
+	"corsHeaders",
+	"secureHeaders",
+	"hideSoftware",
+	"staticMonth",
+	"sameQuery",
+	"noAdminCache",
+	"noSessionCache",
+	"otherPort",
+	"attackLogin",
+	"plainAdmin",
 	"kept",
 	"queryDropped",
 	"eligible",
@@ -440,6 +506,23 @@ Configuration
 Compression
 Managed
 Page rules
+Snippets
+Snippet
+No snippets
+Add snippet
+Only a-z, 0-9 and _
+The website has a snippet of this name.
+Not in use
+Without an expression the snippet is saved and does not run.
+File
+Code
+Snippet saved
+Snippet deleted
+This snippet was changed elsewhere. Go back, refresh and try again.
+This snippet was deleted elsewhere. Go back and refresh.
+Its code and its rule are deleted. This cannot be undone.
+Description
+Changed
 Edit
 Name
 Expression
@@ -467,6 +550,21 @@ This rule was changed elsewhere. Go back, refresh and try again.
 This rule was deleted elsewhere. Go back and refresh.
 Discard changes?
 Discard
+Templates
+Old page to a new one
+Section at a new path
+Static files without query string
+Visitor's country for the origin
+CORS headers for the API
+Security headers
+Hide the server's software
+Static files for a month
+Images whatever the query string
+Admin area not cached
+Signed-in visitors not cached
+Subdomain on another port
+Under Attack mode for the login page
+No page changes in the admin area
 Other settings
 No query
 Cached
@@ -602,6 +700,23 @@ URL 重写
 压缩
 托管
 页面规则
+代码片段
+代码片段
+没有代码片段
+添加代码片段
+只能用 a-z、0-9 和 _
+网站已有同名的代码片段。
+未使用
+不填表达式时，代码片段会保存，但不会运行。
+文件
+代码
+代码片段已保存
+代码片段已删除
+此代码片段已在别处更改。请返回，刷新后重试。
+此代码片段已在别处删除。请返回并刷新。
+代码和规则会一起删除，无法撤销。
+描述
+更改时间
 编辑
 名称
 表达式
@@ -629,6 +744,21 @@ URL 重写
 此规则已在别处删除。请返回并刷新。
 放弃更改？
 放弃
+模板
+旧页面到新页面
+栏目换了新路径
+静态文件去掉查询字符串
+把访问者所在国家/地区告诉源站
+API 的 CORS 标头
+安全标头
+隐藏服务器软件
+静态文件缓存一个月
+图片不区分查询字符串
+管理后台不缓存
+已登录的访问者不缓存
+子域名使用其他端口
+登录页开启 Under Attack 模式
+管理后台不改写页面
 其他设置
 去掉查询字符串
 缓存
@@ -823,6 +953,7 @@ func init() {
 		i18n.MessageSpec{Key: "numbered", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "enableRule", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "redirected", Params: []i18n.Param{{Name: "from", Kind: i18n.ParamString}, {Name: "to", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "named", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "pathTo", Params: []i18n.Param{{Name: "path", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "queryTo", Params: []i18n.Param{{Name: "query", Kind: i18n.ParamString}}},
@@ -877,6 +1008,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteTitle != nil {
 		s.DeleteTitle = t.DeleteTitle
+	}
+	if t.Redirected != nil {
+		s.Redirected = t.Redirected
 	}
 	if t.Named != nil {
 		s.Named = t.Named
@@ -1016,6 +1150,125 @@ func PageRules(cx *core.Scope) string { return textFor(cx, textPageRules) }
 
 // PageRules is the package's PageRules in the language of msgs.
 func (msgs Messages) PageRules() string { return msgs.text(textPageRules) }
+
+// Snippets says "Snippets"
+// in the language the app shows under cx.
+func Snippets(cx *core.Scope) string { return textFor(cx, textSnippets) }
+
+// Snippets is the package's Snippets in the language of msgs.
+func (msgs Messages) Snippets() string { return msgs.text(textSnippets) }
+
+// Snippet says "Snippet"
+// in the language the app shows under cx.
+func Snippet(cx *core.Scope) string { return textFor(cx, textSnippet) }
+
+// Snippet is the package's Snippet in the language of msgs.
+func (msgs Messages) Snippet() string { return msgs.text(textSnippet) }
+
+// NoSnippets says "No snippets"
+// in the language the app shows under cx.
+func NoSnippets(cx *core.Scope) string { return textFor(cx, textNoSnippets) }
+
+// NoSnippets is the package's NoSnippets in the language of msgs.
+func (msgs Messages) NoSnippets() string { return msgs.text(textNoSnippets) }
+
+// AddSnippet says "Add snippet"
+// in the language the app shows under cx.
+func AddSnippet(cx *core.Scope) string { return textFor(cx, textAddSnippet) }
+
+// AddSnippet is the package's AddSnippet in the language of msgs.
+func (msgs Messages) AddSnippet() string { return msgs.text(textAddSnippet) }
+
+// SnippetNameRule says "Only a-z, 0-9 and _"
+// in the language the app shows under cx.
+func SnippetNameRule(cx *core.Scope) string { return textFor(cx, textSnippetNameRule) }
+
+// SnippetNameRule is the package's SnippetNameRule in the language of msgs.
+func (msgs Messages) SnippetNameRule() string { return msgs.text(textSnippetNameRule) }
+
+// SnippetTaken says "The website has a snippet of this name."
+// in the language the app shows under cx.
+func SnippetTaken(cx *core.Scope) string { return textFor(cx, textSnippetTaken) }
+
+// SnippetTaken is the package's SnippetTaken in the language of msgs.
+func (msgs Messages) SnippetTaken() string { return msgs.text(textSnippetTaken) }
+
+// SnippetIdle says "Not in use"
+// in the language the app shows under cx.
+func SnippetIdle(cx *core.Scope) string { return textFor(cx, textSnippetIdle) }
+
+// SnippetIdle is the package's SnippetIdle in the language of msgs.
+func (msgs Messages) SnippetIdle() string { return msgs.text(textSnippetIdle) }
+
+// SnippetIdleText says "Without an expression the snippet is saved and does not run."
+// in the language the app shows under cx.
+func SnippetIdleText(cx *core.Scope) string { return textFor(cx, textSnippetIdleText) }
+
+// SnippetIdleText is the package's SnippetIdleText in the language of msgs.
+func (msgs Messages) SnippetIdleText() string { return msgs.text(textSnippetIdleText) }
+
+// SnippetFile says "File"
+// in the language the app shows under cx.
+func SnippetFile(cx *core.Scope) string { return textFor(cx, textSnippetFile) }
+
+// SnippetFile is the package's SnippetFile in the language of msgs.
+func (msgs Messages) SnippetFile() string { return msgs.text(textSnippetFile) }
+
+// SnippetCode says "Code"
+// in the language the app shows under cx.
+func SnippetCode(cx *core.Scope) string { return textFor(cx, textSnippetCode) }
+
+// SnippetCode is the package's SnippetCode in the language of msgs.
+func (msgs Messages) SnippetCode() string { return msgs.text(textSnippetCode) }
+
+// SnippetSaved says "Snippet saved"
+// in the language the app shows under cx.
+func SnippetSaved(cx *core.Scope) string { return textFor(cx, textSnippetSaved) }
+
+// SnippetSaved is the package's SnippetSaved in the language of msgs.
+func (msgs Messages) SnippetSaved() string { return msgs.text(textSnippetSaved) }
+
+// SnippetDeleted says "Snippet deleted"
+// in the language the app shows under cx.
+func SnippetDeleted(cx *core.Scope) string { return textFor(cx, textSnippetDeleted) }
+
+// SnippetDeleted is the package's SnippetDeleted in the language of msgs.
+func (msgs Messages) SnippetDeleted() string { return msgs.text(textSnippetDeleted) }
+
+// SnippetChanged says "This snippet was changed elsewhere. Go back, refresh and try again."
+// in the language the app shows under cx.
+func SnippetChanged(cx *core.Scope) string { return textFor(cx, textSnippetChanged) }
+
+// SnippetChanged is the package's SnippetChanged in the language of msgs.
+func (msgs Messages) SnippetChanged() string { return msgs.text(textSnippetChanged) }
+
+// SnippetGone says "This snippet was deleted elsewhere. Go back and refresh."
+// in the language the app shows under cx.
+func SnippetGone(cx *core.Scope) string { return textFor(cx, textSnippetGone) }
+
+// SnippetGone is the package's SnippetGone in the language of msgs.
+func (msgs Messages) SnippetGone() string { return msgs.text(textSnippetGone) }
+
+// SnippetDeleteText says "Its code and its rule are deleted. This cannot be undone."
+// in the language the app shows under cx.
+func SnippetDeleteText(cx *core.Scope) string { return textFor(cx, textSnippetDeleteText) }
+
+// SnippetDeleteText is the package's SnippetDeleteText in the language of msgs.
+func (msgs Messages) SnippetDeleteText() string { return msgs.text(textSnippetDeleteText) }
+
+// Description says "Description"
+// in the language the app shows under cx.
+func Description(cx *core.Scope) string { return textFor(cx, textDescription) }
+
+// Description is the package's Description in the language of msgs.
+func (msgs Messages) Description() string { return msgs.text(textDescription) }
+
+// Modified says "Changed"
+// in the language the app shows under cx.
+func Modified(cx *core.Scope) string { return textFor(cx, textModified) }
+
+// Modified is the package's Modified in the language of msgs.
+func (msgs Messages) Modified() string { return msgs.text(textModified) }
 
 // Edit says "Edit"
 // in the language the app shows under cx.
@@ -1338,6 +1591,156 @@ func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
 
 // Discard is the package's Discard in the language of msgs.
 func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// Templates says "Templates"
+// in the language the app shows under cx.
+func Templates(cx *core.Scope) string { return textFor(cx, textTemplates) }
+
+// Templates is the package's Templates in the language of msgs.
+func (msgs Messages) Templates() string { return msgs.text(textTemplates) }
+
+// Redirected says "{from} to {to}"
+// in the language the app shows under cx.
+//
+// Names a rule that redirects one host or scheme to another, such as www.example.com to example.com.
+func Redirected(cx *core.Scope, from string, to string) string { return For(cx).Redirected(from, to) }
+
+// Redirected is the package's Redirected in the language of msgs.
+func (msgs Messages) Redirected(from string, to string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Redirected(from, to))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "redirected", from, to); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Redirected; f != nil {
+					return f(from, to)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "redirected", from, to); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Redirected; f != nil {
+					return f(from, to)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(from) + " to " + msgs.arg(to)
+		case "zh-Hans":
+			return from + " 到 " + to
+		}
+	}
+}
+
+// MovedPage says "Old page to a new one"
+// in the language the app shows under cx.
+func MovedPage(cx *core.Scope) string { return textFor(cx, textMovedPage) }
+
+// MovedPage is the package's MovedPage in the language of msgs.
+func (msgs Messages) MovedPage() string { return msgs.text(textMovedPage) }
+
+// MovedSection says "Section at a new path"
+// in the language the app shows under cx.
+func MovedSection(cx *core.Scope) string { return textFor(cx, textMovedSection) }
+
+// MovedSection is the package's MovedSection in the language of msgs.
+func (msgs Messages) MovedSection() string { return msgs.text(textMovedSection) }
+
+// StaticNoQuery says "Static files without query string"
+// in the language the app shows under cx.
+func StaticNoQuery(cx *core.Scope) string { return textFor(cx, textStaticNoQuery) }
+
+// StaticNoQuery is the package's StaticNoQuery in the language of msgs.
+func (msgs Messages) StaticNoQuery() string { return msgs.text(textStaticNoQuery) }
+
+// CountryHeader says "Visitor's country for the origin"
+// in the language the app shows under cx.
+func CountryHeader(cx *core.Scope) string { return textFor(cx, textCountryHeader) }
+
+// CountryHeader is the package's CountryHeader in the language of msgs.
+func (msgs Messages) CountryHeader() string { return msgs.text(textCountryHeader) }
+
+// CorsHeaders says "CORS headers for the API"
+// in the language the app shows under cx.
+func CorsHeaders(cx *core.Scope) string { return textFor(cx, textCorsHeaders) }
+
+// CorsHeaders is the package's CorsHeaders in the language of msgs.
+func (msgs Messages) CorsHeaders() string { return msgs.text(textCorsHeaders) }
+
+// SecureHeaders says "Security headers"
+// in the language the app shows under cx.
+func SecureHeaders(cx *core.Scope) string { return textFor(cx, textSecureHeaders) }
+
+// SecureHeaders is the package's SecureHeaders in the language of msgs.
+func (msgs Messages) SecureHeaders() string { return msgs.text(textSecureHeaders) }
+
+// HideSoftware says "Hide the server's software"
+// in the language the app shows under cx.
+func HideSoftware(cx *core.Scope) string { return textFor(cx, textHideSoftware) }
+
+// HideSoftware is the package's HideSoftware in the language of msgs.
+func (msgs Messages) HideSoftware() string { return msgs.text(textHideSoftware) }
+
+// StaticMonth says "Static files for a month"
+// in the language the app shows under cx.
+func StaticMonth(cx *core.Scope) string { return textFor(cx, textStaticMonth) }
+
+// StaticMonth is the package's StaticMonth in the language of msgs.
+func (msgs Messages) StaticMonth() string { return msgs.text(textStaticMonth) }
+
+// SameQuery says "Images whatever the query string"
+// in the language the app shows under cx.
+func SameQuery(cx *core.Scope) string { return textFor(cx, textSameQuery) }
+
+// SameQuery is the package's SameQuery in the language of msgs.
+func (msgs Messages) SameQuery() string { return msgs.text(textSameQuery) }
+
+// NoAdminCache says "Admin area not cached"
+// in the language the app shows under cx.
+func NoAdminCache(cx *core.Scope) string { return textFor(cx, textNoAdminCache) }
+
+// NoAdminCache is the package's NoAdminCache in the language of msgs.
+func (msgs Messages) NoAdminCache() string { return msgs.text(textNoAdminCache) }
+
+// NoSessionCache says "Signed-in visitors not cached"
+// in the language the app shows under cx.
+func NoSessionCache(cx *core.Scope) string { return textFor(cx, textNoSessionCache) }
+
+// NoSessionCache is the package's NoSessionCache in the language of msgs.
+func (msgs Messages) NoSessionCache() string { return msgs.text(textNoSessionCache) }
+
+// OtherPort says "Subdomain on another port"
+// in the language the app shows under cx.
+func OtherPort(cx *core.Scope) string { return textFor(cx, textOtherPort) }
+
+// OtherPort is the package's OtherPort in the language of msgs.
+func (msgs Messages) OtherPort() string { return msgs.text(textOtherPort) }
+
+// AttackLogin says "Under Attack mode for the login page"
+// in the language the app shows under cx.
+func AttackLogin(cx *core.Scope) string { return textFor(cx, textAttackLogin) }
+
+// AttackLogin is the package's AttackLogin in the language of msgs.
+func (msgs Messages) AttackLogin() string { return msgs.text(textAttackLogin) }
+
+// PlainAdmin says "No page changes in the admin area"
+// in the language the app shows under cx.
+func PlainAdmin(cx *core.Scope) string { return textFor(cx, textPlainAdmin) }
+
+// PlainAdmin is the package's PlainAdmin in the language of msgs.
+func (msgs Messages) PlainAdmin() string { return msgs.text(textPlainAdmin) }
 
 // Kept says "Other settings"
 // in the language the app shows under cx.
