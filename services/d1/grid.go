@@ -27,8 +27,10 @@ type grid struct {
 	onSort  func(datatable.Sort)
 	hasMore func() bool
 	onMore  func()
-	label   string
-	testID  string
+	// empty is what stands in place of rows where there are none, NoRows when nil.
+	empty  func() string
+	label  string
+	testID string
 }
 
 // gridColumn is a column's name, over its type and whether it is part of the primary key where those are known.
@@ -133,6 +135,10 @@ func (g grid) table(cx *core.Scope, ref *datatable.Ref, at func(row, column int)
 			header = 44
 		}
 	}
+	empty := g.empty
+	if empty == nil {
+		empty = func() string { return locales.NoRows(cx) }
+	}
 	numbers := func(column int) bool {
 		return column >= 0 && column < len(columns) && columns[column].Align == datatable.AlignEndColumn
 	}
@@ -194,7 +200,7 @@ func (g grid) table(cx *core.Scope, ref *datatable.Ref, at func(row, column int)
 			}
 			return s
 		},
-		Empty: core.VStack(core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, core.Text{Content: locales.NoRows(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "no-rows"}),
+		Empty: core.VStack(core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, core.Text{ContentFunc: empty, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "no-rows"}),
 	}
 }
 
@@ -300,6 +306,8 @@ type valueView struct {
 	value  Value
 	// note says why it cannot be edited, where others can.
 	note string
+	// more is a button before the others, if any.
+	more core.Node
 }
 
 // Render implements core.Node.
@@ -307,6 +315,9 @@ func (w valueView) Render(cx *core.Scope) core.Node {
 	v := w.value
 	text, note := v.Text, w.note
 	var actions []core.Node
+	if w.more != nil {
+		actions = append(actions, w.more)
+	}
 	switch v.Kind {
 	case Null:
 		text = "NULL"

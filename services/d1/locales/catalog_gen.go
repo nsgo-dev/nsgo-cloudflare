@@ -57,6 +57,8 @@ func For(cx *core.Scope) Messages {
 var Parameters = map[string][]string{
 	"RowCount":          {"n"},
 	"FirstRows":         {"n"},
+	"RemoveFilter":      {"filter"},
+	"FilterBy":          {"column"},
 	"Row":               {"key"},
 	"IsNull":            {"column"},
 	"Bytes":             {"size"},
@@ -90,6 +92,8 @@ type Translation struct {
 	Texts             map[string]string
 	RowCount          func(n int) string
 	FirstRows         func(n int) string
+	RemoveFilter      func(filter string) string
+	FilterBy          func(column string) string
 	Row               func(key string) string
 	IsNull            func(column string) string
 	Bytes             func(size string) string
@@ -164,6 +168,21 @@ const (
 	textReadOnly
 	textLoadMore
 	textNoRows
+	textNoRowMatch
+	textFilterRows
+	textColumn
+	textComparison
+	textValue
+	textOpEqual
+	textOpNot
+	textOpContains
+	textOpStarts
+	textOpLess
+	textOpAtMost
+	textOpMore
+	textOpAtLeast
+	textOpNull
+	textOpNotNull
 	textMore
 	textDefinition
 	textOpenConsole
@@ -289,6 +308,21 @@ var keyOfText = [numTexts]string{
 	"readOnly",
 	"loadMore",
 	"noRows",
+	"noRowMatch",
+	"filterRows",
+	"column",
+	"comparison",
+	"value",
+	"opEqual",
+	"opNot",
+	"opContains",
+	"opStarts",
+	"opLess",
+	"opAtMost",
+	"opMore",
+	"opAtLeast",
+	"opNull",
+	"opNotNull",
 	"more",
 	"definition",
 	"openConsole",
@@ -368,29 +402,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90Copy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
+var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsNo rows matchFilterColumnComparisonValueisis notcontainsstarts withis less thanis at mostis more thanis at leastis NULLis not NULLMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90Copy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
 	[]uint16{
 		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
 		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 7, 8, 7, 13,
-		9, 15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 4, 10, 16, 8, 21,
-		9, 11, 68, 16, 14, 3, 13, 17, 6, 14, 9, 12, 12, 13, 12, 11,
-		11, 6, 7, 2, 12, 6, 8, 64, 53, 35, 15, 11, 9, 9, 6, 15,
-		9, 6, 105, 16, 22, 72, 31, 53, 102, 10, 7, 21, 8, 31, 6, 5,
-		126, 7, 6, 8, 11, 22, 26, 11, 16, 9, 13, 4, 10, 7, 72, 17,
-		23, 7, 11, 15, 79, 16, 12,
+		9, 15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 13, 6, 6, 10, 5,
+		2, 6, 8, 11, 12, 10, 12, 11, 7, 11, 4, 10, 16, 8, 21, 9,
+		11, 68, 16, 14, 3, 13, 17, 6, 14, 9, 12, 12, 13, 12, 11, 11,
+		6, 7, 2, 12, 6, 8, 64, 53, 35, 15, 11, 9, 9, 6, 15, 9,
+		6, 105, 16, 22, 72, 31, 53, 102, 10, 7, 21, 8, 31, 6, 5, 126,
+		7, 6, 8, 11, 22, 26, 11, 16, 9, 13, 4, 10, 7, 72, 17, 23,
+		7, 11, 15, 79, 16, 12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
+var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据没有匹配的行筛选列比较值等于不等于包含开头是小于小于等于大于大于等于为 NULL不为 NULL更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
 	[]uint16{
 		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
 		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 6, 9,
-		9, 18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 6, 6, 21, 12, 33,
-		12, 12, 66, 18, 10, 6, 12, 15, 6, 15, 12, 12, 9, 9, 12, 13,
-		13, 9, 9, 2, 9, 6, 10, 57, 50, 30, 15, 9, 9, 9, 6, 17,
-		9, 6, 105, 18, 18, 68, 21, 50, 96, 6, 12, 24, 9, 30, 6, 6,
-		132, 9, 6, 12, 9, 18, 18, 12, 12, 18, 18, 6, 9, 6, 66, 18,
-		18, 9, 12, 15, 77, 18, 15,
+		9, 18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 18, 6, 3, 6, 3,
+		6, 9, 6, 9, 6, 12, 6, 12, 8, 11, 6, 6, 21, 12, 33, 12,
+		12, 66, 18, 10, 6, 12, 15, 6, 15, 12, 12, 9, 9, 12, 13, 13,
+		9, 9, 2, 9, 6, 10, 57, 50, 30, 15, 9, 9, 9, 6, 17, 9,
+		6, 105, 18, 18, 68, 21, 50, 96, 6, 12, 24, 9, 30, 6, 6, 132,
+		9, 6, 12, 9, 18, 18, 12, 12, 18, 18, 6, 9, 6, 66, 18, 18,
+		9, 12, 15, 77, 18, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -465,6 +501,8 @@ func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "rowCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "firstRows", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removeFilter", Params: []i18n.Param{{Name: "filter", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "filterBy", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "row", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "isNull", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "bytes", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
@@ -526,6 +564,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FirstRows != nil {
 		s.FirstRows = t.FirstRows
+	}
+	if t.RemoveFilter != nil {
+		s.RemoveFilter = t.RemoveFilter
+	}
+	if t.FilterBy != nil {
+		s.FilterBy = t.FilterBy
 	}
 	if t.Row != nil {
 		s.Row = t.Row
@@ -1027,6 +1071,197 @@ func NoRows(cx *core.Scope) string { return textFor(cx, textNoRows) }
 
 // NoRows is the package's NoRows in the language of msgs.
 func (msgs Messages) NoRows() string { return msgs.text(textNoRows) }
+
+// NoRowMatch says "No rows match"
+// in the language the app shows under cx.
+func NoRowMatch(cx *core.Scope) string { return textFor(cx, textNoRowMatch) }
+
+// NoRowMatch is the package's NoRowMatch in the language of msgs.
+func (msgs Messages) NoRowMatch() string { return msgs.text(textNoRowMatch) }
+
+// FilterRows says "Filter"
+// in the language the app shows under cx.
+func FilterRows(cx *core.Scope) string { return textFor(cx, textFilterRows) }
+
+// FilterRows is the package's FilterRows in the language of msgs.
+func (msgs Messages) FilterRows() string { return msgs.text(textFilterRows) }
+
+// Column says "Column"
+// in the language the app shows under cx.
+func Column(cx *core.Scope) string { return textFor(cx, textColumn) }
+
+// Column is the package's Column in the language of msgs.
+func (msgs Messages) Column() string { return msgs.text(textColumn) }
+
+// Comparison says "Comparison"
+// in the language the app shows under cx.
+func Comparison(cx *core.Scope) string { return textFor(cx, textComparison) }
+
+// Comparison is the package's Comparison in the language of msgs.
+func (msgs Messages) Comparison() string { return msgs.text(textComparison) }
+
+// Value says "Value"
+// in the language the app shows under cx.
+func Value(cx *core.Scope) string { return textFor(cx, textValue) }
+
+// Value is the package's Value in the language of msgs.
+func (msgs Messages) Value() string { return msgs.text(textValue) }
+
+// OpEqual says "is"
+// in the language the app shows under cx.
+func OpEqual(cx *core.Scope) string { return textFor(cx, textOpEqual) }
+
+// OpEqual is the package's OpEqual in the language of msgs.
+func (msgs Messages) OpEqual() string { return msgs.text(textOpEqual) }
+
+// OpNot says "is not"
+// in the language the app shows under cx.
+func OpNot(cx *core.Scope) string { return textFor(cx, textOpNot) }
+
+// OpNot is the package's OpNot in the language of msgs.
+func (msgs Messages) OpNot() string { return msgs.text(textOpNot) }
+
+// OpContains says "contains"
+// in the language the app shows under cx.
+func OpContains(cx *core.Scope) string { return textFor(cx, textOpContains) }
+
+// OpContains is the package's OpContains in the language of msgs.
+func (msgs Messages) OpContains() string { return msgs.text(textOpContains) }
+
+// OpStarts says "starts with"
+// in the language the app shows under cx.
+func OpStarts(cx *core.Scope) string { return textFor(cx, textOpStarts) }
+
+// OpStarts is the package's OpStarts in the language of msgs.
+func (msgs Messages) OpStarts() string { return msgs.text(textOpStarts) }
+
+// OpLess says "is less than"
+// in the language the app shows under cx.
+func OpLess(cx *core.Scope) string { return textFor(cx, textOpLess) }
+
+// OpLess is the package's OpLess in the language of msgs.
+func (msgs Messages) OpLess() string { return msgs.text(textOpLess) }
+
+// OpAtMost says "is at most"
+// in the language the app shows under cx.
+func OpAtMost(cx *core.Scope) string { return textFor(cx, textOpAtMost) }
+
+// OpAtMost is the package's OpAtMost in the language of msgs.
+func (msgs Messages) OpAtMost() string { return msgs.text(textOpAtMost) }
+
+// OpMore says "is more than"
+// in the language the app shows under cx.
+func OpMore(cx *core.Scope) string { return textFor(cx, textOpMore) }
+
+// OpMore is the package's OpMore in the language of msgs.
+func (msgs Messages) OpMore() string { return msgs.text(textOpMore) }
+
+// OpAtLeast says "is at least"
+// in the language the app shows under cx.
+func OpAtLeast(cx *core.Scope) string { return textFor(cx, textOpAtLeast) }
+
+// OpAtLeast is the package's OpAtLeast in the language of msgs.
+func (msgs Messages) OpAtLeast() string { return msgs.text(textOpAtLeast) }
+
+// OpNull says "is NULL"
+// in the language the app shows under cx.
+func OpNull(cx *core.Scope) string { return textFor(cx, textOpNull) }
+
+// OpNull is the package's OpNull in the language of msgs.
+func (msgs Messages) OpNull() string { return msgs.text(textOpNull) }
+
+// OpNotNull says "is not NULL"
+// in the language the app shows under cx.
+func OpNotNull(cx *core.Scope) string { return textFor(cx, textOpNotNull) }
+
+// OpNotNull is the package's OpNotNull in the language of msgs.
+func (msgs Messages) OpNotNull() string { return msgs.text(textOpNotNull) }
+
+// RemoveFilter says "Remove {filter}"
+// in the language the app shows under cx.
+func RemoveFilter(cx *core.Scope, filter string) string { return For(cx).RemoveFilter(filter) }
+
+// RemoveFilter is the package's RemoveFilter in the language of msgs.
+func (msgs Messages) RemoveFilter(filter string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveFilter(filter))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeFilter", filter); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveFilter; f != nil {
+					return f(filter)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeFilter", filter); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveFilter; f != nil {
+					return f(filter)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(filter)
+		case "zh-Hans":
+			return "移除 " + filter
+		}
+	}
+}
+
+// FilterBy says "Filter by this {column}"
+// in the language the app shows under cx.
+func FilterBy(cx *core.Scope, column string) string { return For(cx).FilterBy(column) }
+
+// FilterBy is the package's FilterBy in the language of msgs.
+func (msgs Messages) FilterBy(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FilterBy(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "filterBy", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FilterBy; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "filterBy", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FilterBy; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Filter by this " + msgs.arg(column)
+		case "zh-Hans":
+			return "按这个 " + column + " 筛选"
+		}
+	}
+}
 
 // More says "More"
 // in the language the app shows under cx.
