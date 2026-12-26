@@ -104,6 +104,8 @@ func TestRules(t *testing.T) {
 		"gateway retries":             {http.MethodPost, gateways, with(gateway, "retry_max_attempts", 6), with(gateway, "retry_max_attempts", 5)},
 		"gateway kept logs":           {http.MethodPost, gateways, with(gateway, "log_management", 9999), with(gateway, "log_management", 10000)},
 		"gateway technique":           {http.MethodPost, gateways, with(gateway, "rate_limiting_technique", "leaky"), with(gateway, "rate_limiting_technique", "sliding")},
+		"instances of a container":    {http.MethodPatch, account + "/containers/applications/" + cftest.ContainerID, object{"max_instances": -1}, object{"max_instances": 20}},
+		"registry's password":         {http.MethodPost, account + "/containers/registries/registry.cloudflare.com/credentials", object{"permissions": []string{"pull"}}, object{"permissions": []string{"pull"}, "expiration_minutes": 5}},
 		"Hyperdrive scheme":           {http.MethodPost, configs, with(config, "origin", with(origin, "scheme", "oracle")), with(config, "origin", with(origin, "scheme", "postgresql"))},
 		"Hyperdrive user":             {http.MethodPost, configs, with(config, "origin", with(origin, "user", long(64))), with(config, "origin", with(origin, "user", long(63)))},
 		"Hyperdrive database":         {http.MethodPost, configs, with(config, "origin", with(origin, "database", long(64))), with(config, "origin", with(origin, "database", long(63)))},

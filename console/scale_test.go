@@ -47,6 +47,7 @@ func TestLargeAccount(t *testing.T) {
 		"workers":        {account + "workers/scripts", "id", "id", "script", 1000, 0},
 		"durableobjects": {account + "workers/durable_objects/namespaces", "id", "name", "namespace", 2000, 1000},
 		"workflows":      {account + "workflows", "id", "name", "workflow", 500, 100},
+		"containers":     {account + "containers/applications", "id", "name", "app", 500, 0},
 		"pages":          {account + "pages/projects", "id", "name", "project", 300, 10},
 		"queues":         {account + "queues", "queue_id", "queue_name", "queue", 1000, 100},
 		"r2":             {account + "r2/buckets", "id", "name", "bucket", 1000, 1000},

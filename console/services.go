@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/containers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
@@ -72,6 +73,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "workflows", Section: locales.Compute, Title: locales.Workflows, Icon: lucide.Workflow, Permissions: []Permission{edit("workers_scripts"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return workflows.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "containers", Section: locales.Compute, Title: locales.Containers, Icon: lucide.Container, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"Containers"}, containers.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "pages", Section: locales.Compute, Title: locales.Pages, Icon: lucide.PanelsTopLeft, Permissions: []Permission{edit("page")}, items: projectItems, View: func(s *session.Session, a session.Account) core.Node {
 			return pages.View{Session: s, AccountID: a.ID}

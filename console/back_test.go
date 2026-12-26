@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/containers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
@@ -73,6 +74,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"workflows": func(s *session.Session, item string, back func()) core.Node {
 		return workflows.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"containers": func(s *session.Session, item string, back func()) core.Node {
+		return containers.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"pages": func(s *session.Session, item string, back func()) core.Node {
 		return pages.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

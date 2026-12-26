@@ -134,6 +134,9 @@ func New() *Server {
 // base is where the fake's sessions send requests; nothing listens there.
 const base = "https://cloudflare.invalid/client/v4"
 
+// imageRegistry is where the images of containers are, which Session reaches as it does the API.
+const imageRegistry = "registry.cloudflare.com"
+
 // Handle answers pattern, a method and a path in net/http's form relative to the API's base, such as "GET /zones/{zone}/dns_records". Handling a pattern again, whatever its wildcards are called, replaces what answered it, so a test changes one answer of Demo's.
 func (s *Server) Handle(pattern string, h Handler) {
 	s.mu.Lock()
@@ -238,6 +241,10 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.requests = append(s.requests, r.Method+" "+strings.TrimPrefix(r.URL.RequestURI(), "/client/v4"))
 	in := r.Clone(r.Context())
 	in.Body = io.NopCloser(bytes.NewReader(body))
+	if in.URL.Host == imageRegistry {
+		// It is a host of its own; its patterns begin with its name.
+		in.URL.Path, in.URL.RawPath = "/client/v4/"+imageRegistry+in.URL.Path, ""
+	}
 	w := &recorder{header: http.Header{"Cf-Ray": {fmt.Sprintf("%016x-NRT", 0x8c10d00000000000+uint64(len(s.requests)))}}}
 	refuse := func(resp Response) {
 		w.header.Set("Content-Type", resp.ContentType)
@@ -247,7 +254,7 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	// A signed URL is its own credential, as R2's downloads are.
 	signed := strings.HasPrefix(r.URL.Path, "/client/v4/signed/")
 	grant := s.grants[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
-	granted := grant != "" && strings.HasPrefix(strings.TrimPrefix(r.URL.Path, "/client/v4"), grant)
+	granted := grant != "" && strings.HasPrefix(strings.TrimPrefix(in.URL.Path, "/client/v4"), grant)
 	if _, pattern := s.mux.Handler(in); !signed && !granted && r.Header.Get("Authorization") != "Bearer "+Token && r.Header.Get("X-Auth-Key") != Token {
 		refuse(Refuse(http.StatusUnauthorized, 10000, "Authentication error"))
 	} else if p := r.URL.EscapedPath(); path.Clean(p) != strings.TrimSuffix(p, "/") {

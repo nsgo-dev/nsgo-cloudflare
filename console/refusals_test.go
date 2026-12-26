@@ -28,6 +28,11 @@ func startRefused(t *testing.T, width core.Points, locale string, services []con
 	}, nsgotest.Size(width, 760), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale})), s, rule
 }
 
+// unlisted are the permissions of the services whose token has to be given them by hand, since the form has no key for them.
+var unlisted = map[string]string{
+	"containers": "Containers",
+}
+
 // TestRefusedServices marks every service that Cloudflare refuses, with what it needs on its page, and none that was not opened. The mark goes once the service loads.
 func TestRefusedServices(t *testing.T) {
 	headless(t)
@@ -50,8 +55,11 @@ func TestRefusedServices(t *testing.T) {
 			}
 			app.WaitFor("id:edit-token", wait)
 			// These two say in their own words what they need.
-			if says := app.Exists("id:needs") || app.Exists("id:locked"); says != (len(s.Permissions) > 0) {
+			if says := app.Exists("id:needs") || app.Exists("id:locked"); says != (len(s.Permissions) > 0 || unlisted[s.ID] != "") {
 				t.Errorf("it says which permissions it needs: %v", says)
+			}
+			if name := unlisted[s.ID]; name != "" && !app.Exists("text:Permissions used here: "+name) {
+				t.Errorf("it does not say that it needs %s", name)
 			}
 			walk(app, "id:service-"+other)
 			app.WaitFor("id:refused-"+other, wait)
