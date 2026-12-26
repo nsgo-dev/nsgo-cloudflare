@@ -29,7 +29,7 @@ type Service struct {
 	View func(s *session.Session, account session.Account) core.Node
 }
 
-// View is the console. It fills what holds it, and shows one column at a time in a narrow window.
+// View is the console. It fills what holds it, and shows one column at a time in a narrow window. With a session that is read-only it leaves out the buttons that add something, and its forms only show what they hold.
 type View struct {
 	Session *session.Session
 	// Services are the sidebar's: Services() when nil, and none when empty.
@@ -59,6 +59,9 @@ const compactWidth core.Points = 720
 
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node {
+	if v.Session.ReadOnly() {
+		kit.ReadOnlyKey.Provide(cx, true)
+	}
 	if v.Services == nil {
 		v.Services = Services()
 	}

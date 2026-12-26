@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
+// ReadOnlyKey says that the views inside are for looking alone, as those of a session that is read-only: New shows nothing, a Form and a Confirm that asks for a name send nothing.
+var ReadOnlyKey = core.NewKey("nsgo-cloudflare read-only", false)
+
 var toasterKey = core.NewKey[*ui.Toaster]("nsgo-cloudflare toaster", nil)
 
 // minutesKey has the count of minutes a view has shown, whose change writes its relative times anew.
@@ -163,6 +166,8 @@ func Explain(cx *core.Scope, err error) string {
 			return locales.RateLimitedBecause(cx, detail)
 		}
 		return locales.RateLimited(cx)
+	case session.KindReadOnly:
+		return locales.ReadOnly(cx)
 	}
 	return detail
 }

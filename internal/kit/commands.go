@@ -188,6 +188,9 @@ type offered struct {
 
 // Render implements core.Node.
 func (o offered) Render(cx *core.Scope) core.Node {
+	if o.command == CommandNew && ReadOnlyKey.Use(cx) {
+		return core.Group{}
+	}
 	run := func() {
 		if o.can == nil || core.Untracked(cx, o.can) {
 			o.run()
@@ -212,7 +215,7 @@ func (o offered) Render(cx *core.Scope) core.Node {
 	return o.Node
 }
 
-// New is the button that adds to what its page shows, which the shortcut for something new presses too. A page has one.
+// New is the button that adds to what its page shows, which the shortcut for something new presses too. A page has one. It is not there where nothing may be changed.
 func New(b ui.Button) core.Node {
 	can := func() bool { return (b.Disabled == nil || !b.Disabled()) && (b.Busy == nil || !b.Busy()) }
 	title := b.TextFunc

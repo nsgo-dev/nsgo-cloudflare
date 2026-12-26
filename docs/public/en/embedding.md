@@ -137,6 +137,22 @@ func myConsole(s *session.Session) core.Node {
 - `Back` of `console.Page` is what the page was given, and puts a back button before the title. If you draw your own title bar, call it from there.
 - To leave some of the console's own out, show `zones.View` as a service of your own, with the `Pages` you choose.
 
+## Show it without changes
+
+Give the console a session that [only reads](clients.md#only-read), and it shows everything but offers no change:
+
+```go
+func look(credentials session.Credentials) core.Node {
+	return console.View{Session: session.New(credentials, session.Config{ReadOnly: true})}
+}
+```
+
+- The buttons that add something are gone. A form shows what it holds and only closes, and what asks for a name before it deletes cannot be confirmed.
+- Other buttons and switches stay. Pressing one changes nothing, and the page says so.
+- A service's own view, such as `dns.View`, refuses the same requests but still shows its forms and buttons.
+- A page of your own learns of it from `Session.ReadOnly()`.
+- `console.SignIn` with the same `Config` asks for a token that only reads.
+
 ## Match your app
 
 - **Theme:** the views take colours, radii and type from your app's theme.
