@@ -18,9 +18,12 @@ import (
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
+// alone is App without the questions to Cloudflare's status page, which would go out to the network.
+func alone(app *core.Scope) { open(app, session.Config{}, app.Secrets()) }
+
 func TestDemo(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:services", 5*time.Second)
@@ -32,7 +35,7 @@ func TestDemo(t *testing.T) {
 // TestLeaveUnsaved asks before signing out takes away what a page of the console holds.
 func TestLeaveUnsaved(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:service-tokens", 5*time.Second)
@@ -61,7 +64,7 @@ func TestLeaveUnsaved(t *testing.T) {
 // TestQuitUnsaved asks before quitting takes away what is not saved, unless the system ends the session.
 func TestQuitUnsaved(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:service-tokens", 5*time.Second)
@@ -180,7 +183,7 @@ func TestRestored(t *testing.T) {
 // TestLook saves how the app looks; only a run on a platform draws, as `nsgo test -target macos -run Look ./apps/flaredeck`.
 func TestLook(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Screenshot("sign-in")
 	app.Press("id:use-key")

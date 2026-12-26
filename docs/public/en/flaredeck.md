@@ -77,4 +77,8 @@ The menu greys out what the page in front does not have. **Go** lists all servic
 
 Flaredeck does not read the proxy of the system's network settings.
 
+## When Cloudflare has a problem
+
+While Cloudflare is working on an incident, a line at the top of the window names it and leads to [its status page](https://www.cloudflarestatus.com). Closing the line hides it until there is another one. Flaredeck asks the status page every five minutes while it is in front, without your credentials.
+
 Next: [sign in](signing-in.md) to your own account.

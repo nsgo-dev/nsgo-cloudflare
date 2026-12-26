@@ -39,6 +39,9 @@ type state struct {
 	loading *core.Signal[bool]
 	// notice is what the app says once about the keychain, such as that it refused the credentials.
 	notice *core.Signal[string]
+	// incidents are those that Cloudflare works on, and known the IDs of those that the user closed.
+	incidents *core.Signal[[]incident]
+	known     *core.Signal[[]string]
 	// holds is what the console would lose by going away, which confirm asks about before the user signs out.
 	holds   *kit.Holds
 	confirm *kit.Confirm
@@ -61,7 +64,10 @@ type state struct {
 }
 
 // App runs once as the app starts.
-func App(app *core.Scope) { open(app, session.Config{}, app.Secrets()) }
+func App(app *core.Scope) {
+	s := open(app, session.Config{}, app.Secrets())
+	s.followStatus(&http.Client{Transport: s.proxy.road})
+}
 
 // keychain is what the app uses of core.Secrets.
 type keychain interface {
@@ -71,12 +77,12 @@ type keychain interface {
 }
 
 // open starts the app with sessions of config and the credentials of secrets, a fake's in tests.
-func open(app *core.Scope, config session.Config, secrets keychain) {
+func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	app.SetTheme(theme())
 	selected := core.NewPersisted(app, "console.service", "", core.PersistOptions{})
 	account := core.NewPersisted(app, "console.account", "", core.PersistOptions{})
 	saved := core.NewPersisted(app, "logins", logins{}, core.PersistOptions{})
-	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), holds: &kit.Holds{}, confirm: kit.NewConfirm(app),
+	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), holds: &kit.Holds{}, confirm: kit.NewConfirm(app),
 		commands: kit.NewCommands(app), all: console.Services(),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
@@ -105,6 +111,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	}
 	s.watch()
 	nsgo.SetMainView(app, s.root)
+	return s
 }
 
 // appearances are the choices of the View menu by the name storage keeps.
@@ -171,19 +178,39 @@ func (s *state) view(cx *core.Scope) core.Node {
 	if s.loading.Get() {
 		return nil
 	}
-	notice := core.Show{When: func() bool { return s.notice.Get() != "" }, Then: s.noticeBar}
+	noticed, troubled := func() bool { return s.notice.Get() != "" }, func() bool { return len(s.news()) > 0 }
+	bars := core.Group{core.Show{When: noticed, Then: s.noticeBar}, below(noticed, core.Show{When: troubled, Then: s.incidentBar})}
+	under := func() bool { return noticed() || troubled() }
 	ses := s.session.Get()
 	if ses == nil {
-		return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: core.VStack(core.Style{Gap: 16}, core.Func(s.savedLogins), core.HStack(core.Style{JustifyContent: core.JustifyCenter}, core.Func(s.settingsButton))), Config: s.config})
+		return core.VStack(ui.FillRest, bars, below(under, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: core.VStack(core.Style{Gap: 16}, core.Func(s.savedLogins), core.HStack(core.Style{JustifyContent: core.JustifyCenter}, core.Func(s.settingsButton))), Config: s.config}))
 	}
 	opened := s.opening
 	s.opening = false
-	return core.VStack(ui.FillRest, notice,
-		console.View{Session: ses, ServicesFunc: s.services, Selected: s.selected, Account: s.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(s.settingsButton)}})
+	return core.VStack(ui.FillRest, bars,
+		below(under, console.View{Session: ses, ServicesFunc: s.services, Selected: s.selected, Account: s.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(s.settingsButton)}}))
 }
 
+// below is content under a bar that shows while shown holds, and has the top of the safe area to itself then.
+func below(shown func() bool, content core.Node) core.Node {
+	return core.Func(func(cx *core.Scope) core.Node {
+		insets := core.InsetsFunc(cx)
+		core.ProvideInsets(cx, func() core.Edges {
+			e := insets()
+			if shown() {
+				e.Top = 0
+			}
+			return e
+		})
+		return content
+	})
+}
+
+// bar is the style of a line over all else.
+var bar = core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(8, 16), PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}, Background: ui.ColorInset}
+
 func (s *state) noticeBar(cx *core.Scope) core.Node {
-	return core.View{Role: core.RoleStatus, TestID: "notice", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, Padding: core.Symmetric(8, 16), PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}, Background: ui.ColorInset},
+	return core.View{Role: core.RoleStatus, TestID: "notice", Style: bar,
 		Children: []core.Node{
 			core.Text{ContentFunc: s.notice.Get, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1)})},
 			ui.IconButton{Icon: lucide.X, Label: locales.Close(cx), OnPress: func() { s.notice.Set("") }},
