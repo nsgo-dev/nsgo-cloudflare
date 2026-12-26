@@ -296,7 +296,7 @@ func (n *namespacePage) openForm(cx *core.Scope) core.Node {
 	for i, j := range Jurisdictions {
 		places[i] = ui.Option[string]{Value: j, Label: jurisdiction(cx, j)}
 	}
-	return kit.Form{Open: n.open, Title: locales.OpenObject(cx), Action: locales.Open(cx), TestID: "object-form", Valid: func() bool { return typed() != "" },
+	return kit.Form{Open: n.open, Title: locales.OpenObject(cx), Action: locales.Open(cx), TestID: "object-form", Reads: true, Valid: func() bool { return typed() != "" },
 		Fields: []core.Node{
 			kit.TextField(locales.IdOrName(cx), n.name, ui.Input{AutoFocus: true, TestID: "object-name"}),
 			// An ID says its jurisdiction itself.

@@ -461,7 +461,7 @@ func (p *folder) menu(cx *core.Scope, shareUpload func()) core.Node {
 	}
 	return core.Group{kit.More(open, locales.More(cx), items...), p.folderForm(cx, making), p.uploadForm(cx, storing),
 		// A folder is only the start of its objects' keys, so any may be opened, and the first upload makes it.
-		kit.Form{Open: going, Title: locales.GoToTitle(cx), Action: locales.Open(cx), TestID: "go-form",
+		kit.Form{Open: going, Title: locales.GoToTitle(cx), Action: locales.Open(cx), TestID: "go-form", Reads: true,
 			Submit: func() func(context.Context) error { return func(context.Context) error { return nil } },
 			Done:   func() { p.view.open(p.bucket, core.Untracked(cx, target)) },
 			Fields: []core.Node{kit.TextField(locales.Path(cx), path, ui.Input{Placeholder: "images/2026/", TestID: "go-path"})}}}
