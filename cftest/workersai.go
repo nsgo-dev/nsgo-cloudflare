@@ -3,6 +3,7 @@ package cftest
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -75,11 +76,15 @@ var aiModels = []aiModel{
 	{"@cf/openai/whisper-large-v3-turbo", "Automatic Speech Recognition", "Whisper is a pre-trained model for automatic speech recognition (ASR) and speech translation. ", "2024-05-22 00:02:18.656",
 		map[string]any{"price": []map[string]any{{"unit": "per audio minute", "price": 0.000513, "currency": "USD"}}, "async_queue": "true"}, `{"type":"object","properties":{"audio":{"anyOf":[{"type":"string"},{"type":"object"}]},"language":{"type":"string"},"task":{"type":"string","default":"transcribe"}},"required":["audio"]}`},
 	{"@cf/deepgram/nova-3", "Automatic Speech Recognition", "Transcribe audio using Deepgram’s speech-to-text model", "2025-06-05 16:05:15.199",
-		map[string]any{"price": []map[string]any{{"unit": "per audio minute", "price": 0.0052, "currency": "USD"}}, "partner": "true"}, `{"type":"object","properties":{"audio":{"type":"object","properties":{"body":{"type":"object"},"contentType":{"type":"string"}}},"detect_language":{"type":"boolean"},"language":{"type":"string"}},"required":["audio"]}`},
+		map[string]any{"price": []map[string]any{{"unit": "per audio minute", "price": 0.0052, "currency": "USD"}}, "partner": "true", "realtime": "true"}, `{"type":"object","properties":{"audio":{"type":"object","properties":{"body":{"type":"object"},"contentType":{"type":"string"}}},"detect_language":{"type":"boolean"},"language":{"type":"string"}},"required":["audio"]}`},
 	{"@cf/deepgram/flux", "Automatic Speech Recognition", "Flux is the first conversational speech recognition model built specifically for voice agents.", "2025-09-29 21:07:55.114",
 		map[string]any{"price": []map[string]any{{"unit": "per audio minute (websocket)", "price": 0.0077, "currency": "USD"}}, "partner": "true", "realtime": "true"}, `{"type":"object","properties":{"encoding":{"type":"string"},"sample_rate":{"type":"string"}}}`},
 	{"@cf/deepgram/aura-2-en", "Text-to-Speech", "Aura-2 is a context-aware text-to-speech (TTS) model that applies natural pacing, expressiveness, and fillers based on the context of the provided text.", "2025-10-09 22:19:34.483",
-		map[string]any{"price": []map[string]any{{"unit": "per 1k characters", "price": 0.03, "currency": "USD"}}, "partner": "true"}, `{"type":"object","properties":{"text":{"type":"string"},"speaker":{"type":"string"}},"required":["text"]}`},
+		map[string]any{"price": []map[string]any{{"unit": "per 1k characters", "price": 0.03, "currency": "USD"}}, "partner": "true", "realtime": "true"}, `{"type":"object","properties":{"text":{"type":"string"},"speaker":{"type":"string","enum":["andromeda","apollo","arcas","aries","asteria","athena","atlas","aurora","draco","harmonia","helena","hermes","iris","juno","luna","orion","thalia","zeus"],"default":"luna"}},"required":["text"]}`},
+	{"@cf/moondream/moondream3.1-9B-A2B", "Image-to-Text", "Moondream 3.1 is a vision language model that answers questions about an image, captions it, and finds objects in it.", "2026-07-08 13:20:41.310",
+		map[string]any{"context_window": "32768", "price": aiPrice(0.3, 1), "vision": "true", "reasoning": "true"}, `{"type":"object","properties":{"task":{"type":"string","enum":["query","caption","point","detect"],"default":"query"},"image":{"type":"string"},"question":{"type":"string","default":"What's in this image?"},"target":{"type":"string","default":"person"},"stream":{"type":"boolean","default":false}}}`},
+	{"@cf/microsoft/resnet-50", "Image Classification", "50 layers deep image classification CNN trained on more than 1M images from ImageNet", "2023-09-25 19:21:11.898",
+		map[string]any{"price": []map[string]any{{"unit": "per inference request", "price": 0.00000251, "currency": "USD"}}}, `{"oneOf":[{"type":"string","format":"binary"},{"type":"object","properties":{"image":{"type":"array"}},"required":["image"]}]}`},
 	{"@cf/facebook/bart-large-cnn", "Summarization", "BART is a transformer encoder-encoder (seq2seq) model with a bidirectional (BERT-like) encoder and an autoregressive (GPT-like) decoder. You can use this model for text summarization.", "2023-11-27 18:25:35.359",
 		map[string]any{}, `{"type":"object","properties":{"input_text":{"type":"string"},"max_length":{"type":"integer","default":1024}},"required":["input_text"]}`},
 }
@@ -88,6 +93,9 @@ var aiModels = []aiModel{
 const aiAnswer = "Workers run **close to the reader**, so the first byte leaves within a few milliseconds.\n\n" +
 	"| Step | Time |\n|---|---|\n| TLS handshake | 9 ms |\n| Worker | 3 ms |\n\n" +
 	"```js\nexport default {\n  fetch: () => new Response(\"Hello\"),\n};\n```\n"
+
+// aiSeen is what every model of the fake sees in a picture.
+const aiSeen = "Sand dunes at dusk under a low, pale sun. The ridges lie in three layers, the nearest one the darkest."
 
 // workersAIData answers the model catalogue and runs of its models.
 func workersAIData(s *Server) {
@@ -128,6 +136,12 @@ func workersAIData(s *Server) {
 // run answers as m's task does.
 func (m *aiModel) run(r *Request) Response {
 	in := map[string]any{}
+	if m.task == "Image Classification" {
+		if len(r.Body) == 0 {
+			return Refuse(http.StatusBadRequest, 5006, "Error: required properties at '/' are 'image'")
+		}
+		return Result([]map[string]any{{"label": "SANDBAR", "score": 0.6127}, {"label": "SEASHORE", "score": 0.1894}, {"label": "VALLEY", "score": 0.0712}, {"label": "VOLCANO", "score": 0.0381}, {"label": "LAKESIDE", "score": 0.0204}})
+	}
 	r.Decode(&in)
 	bad := func(field string) Response {
 		return Refuse(http.StatusBadRequest, 5006, "Error: required properties at '/' are '"+field+"'")
@@ -139,7 +153,32 @@ func (m *aiModel) run(r *Request) Response {
 		if in["messages"] == nil {
 			return bad("messages")
 		}
-		return m.chat(in["stream"] == true, whole("max_tokens"))
+		answer := aiAnswer
+		if messages, _ := in["messages"].([]any); len(messages) > 0 {
+			if last, _ := messages[len(messages)-1].(map[string]any); aiPictured(last["content"]) {
+				answer = aiSeen
+			}
+		}
+		return m.chat(answer, in["stream"] == true, whole("max_tokens"))
+	case "Text-to-Speech":
+		if text("text") == "" {
+			return bad("text")
+		}
+		return Raw("audio/wav", aiSpeech())
+	case "Image-to-Text":
+		metrics := map[string]any{"input_tokens": 742, "output_tokens": 28}
+		if text("image") == "" && text("task") != "query" {
+			return bad("image")
+		}
+		switch text("task") {
+		case "caption":
+			return Result(map[string]any{"caption": aiSeen, "finish_reason": "stop", "metrics": metrics})
+		case "detect":
+			return Result(map[string]any{"objects": []map[string]any{{"x_min": 0.59, "y_min": 0.27, "x_max": 0.77, "y_max": 0.57}}, "metrics": metrics})
+		case "point":
+			return Result(map[string]any{"points": []map[string]any{{"x": 0.68, "y": 0.42}}, "metrics": metrics})
+		}
+		return Result(map[string]any{"answer": aiSeen, "reasoning": map[string]any{"text": "The light is low and the sky is still blue, so it is dusk."}, "finish_reason": "stop", "metrics": metrics})
 	case "Text-to-Image":
 		width, height, prompt := whole("width"), whole("height"), text("prompt")
 		if strings.Contains(m.name, "flux-2") {
@@ -218,11 +257,17 @@ func (m *aiModel) run(r *Request) Response {
 		}
 		return Result(map[string]any{"text": " " + said, "word_count": 14, "vtt": "WEBVTT\n\n00:00.000 --> 00:04.200\n" + said + "\n", "transcription_info": map[string]any{"language": "en", "duration": 4.2}})
 	}
-	return Raw("audio/mpeg", []byte("ID3"))
+	return Refuse(http.StatusBadRequest, 5006, "Error: this model takes another input")
 }
 
-// chat answers in the form m streams in: OpenAI's for the models that came from there, Cloudflare's own for the others.
-func (m *aiModel) chat(stream bool, limit int) Response {
+// aiPictured reports whether a message's content has a picture among its parts.
+func aiPictured(content any) bool {
+	parts, _ := content.([]any)
+	return slices.ContainsFunc(parts, func(p any) bool { part, _ := p.(map[string]any); return part["type"] == "image_url" })
+}
+
+// chat gives answer in the form m streams in: OpenAI's for the models that came from there, Cloudflare's own for the others.
+func (m *aiModel) chat(answer string, stream bool, limit int) Response {
 	openAI := strings.Contains(m.name, "gpt-oss")
 	usage := map[string]any{"prompt_tokens": 24, "completion_tokens": 96, "total_tokens": 120}
 	if limit > 0 && limit < 96 {
@@ -231,9 +276,9 @@ func (m *aiModel) chat(stream bool, limit int) Response {
 	const thought = "The user asks about latency. I should name the two steps that matter and show a minimal Worker."
 	if !stream {
 		if openAI {
-			return Result(map[string]any{"choices": []map[string]any{{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": aiAnswer, "reasoning_content": thought}}}, "usage": usage})
+			return Result(map[string]any{"choices": []map[string]any{{"index": 0, "finish_reason": "stop", "message": map[string]any{"role": "assistant", "content": answer, "reasoning_content": thought}}}, "usage": usage})
 		}
-		return Result(map[string]any{"response": aiAnswer, "usage": usage})
+		return Result(map[string]any{"response": answer, "usage": usage})
 	}
 	var b bytes.Buffer
 	send := func(v any) {
@@ -248,7 +293,7 @@ func (m *aiModel) chat(stream bool, limit int) Response {
 			delta(map[string]any{"reasoning_content": w}, nil)
 		}
 	}
-	for _, w := range strings.SplitAfter(aiAnswer, " ") {
+	for _, w := range strings.SplitAfter(answer, " ") {
 		if openAI {
 			delta(map[string]any{"content": w}, nil)
 		} else {
@@ -300,5 +345,29 @@ func aiPicture(width, height int) []byte {
 	}
 	var b bytes.Buffer
 	_ = png.Encode(&b, img)
+	return b.Bytes()
+}
+
+// aiSpeech is three soft notes as a WAV file.
+func aiSpeech() []byte {
+	const rate, seconds = 8000, 3
+	var b bytes.Buffer
+	size := uint32(rate * seconds * 2)
+	b.WriteString("RIFF")
+	write := func(values ...any) {
+		for _, v := range values {
+			_ = binary.Write(&b, binary.LittleEndian, v)
+		}
+	}
+	write(36 + size)
+	b.WriteString("WAVEfmt ")
+	write(uint32(16), uint16(1), uint16(1), uint32(rate), uint32(rate*2), uint16(2), uint16(16))
+	b.WriteString("data")
+	write(size)
+	notes := []float64{392, 440, 523.25}
+	for i := range rate * seconds {
+		t := float64(i%rate) / rate
+		write(int16(6000 * math.Sin(2*math.Pi*notes[i/rate]*t) * math.Sin(math.Pi*t)))
+	}
 	return b.Bytes()
 }

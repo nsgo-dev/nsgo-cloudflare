@@ -51,7 +51,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 
 **Open in dashboard**, in the menu of each service and of what it opens, leads to the same place there in your browser.
 
-Models of Workers AI that only answer over a WebSocket do not run in the playground.
+Models of Workers AI that only answer over a WebSocket, or whose input is their own, such as decision models, do not run in the playground. It sends no pictures to image generation or embedding models, and no tools to text models.
 
 ## Sizes
 

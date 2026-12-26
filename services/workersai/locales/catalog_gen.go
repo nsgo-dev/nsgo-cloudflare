@@ -55,14 +55,18 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"PriceBoth":    {"input", "output"},
-	"PriceIn":      {"input"},
-	"NoPlayground": {"task"},
-	"TooLarge":     {"size"},
-	"UpTo":         {"label", "max_"},
-	"Tokens":       {"input", "output"},
-	"TokenCount":   {"n"},
-	"Dimensions":   {"n"},
+	"PriceBoth":     {"input", "output"},
+	"PriceIn":       {"input"},
+	"NoPlayground":  {"task"},
+	"TooLarge":      {"size"},
+	"UpTo":          {"label", "max_"},
+	"Tokens":        {"input", "output"},
+	"TokenCount":    {"n"},
+	"Dimensions":    {"n"},
+	"PictureNumber": {"n"},
+	"RemovePicture": {"n"},
+	"Found":         {"n"},
+	"TaskFor":       {"task", "what"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -70,15 +74,19 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	PriceBoth    func(input string, output string) string
-	PriceIn      func(input string) string
-	NoPlayground func(task string) string
-	TooLarge     func(size string) string
-	UpTo         func(label string, max_ string) string
-	Tokens       func(input int, output int) string
-	TokenCount   func(n int) string
-	Dimensions   func(n int) string
+	Texts         map[string]string
+	PriceBoth     func(input string, output string) string
+	PriceIn       func(input string) string
+	NoPlayground  func(task string) string
+	TooLarge      func(size string) string
+	UpTo          func(label string, max_ string) string
+	Tokens        func(input int, output int) string
+	TokenCount    func(n int) string
+	Dimensions    func(n int) string
+	PictureNumber func(n int) string
+	RemovePicture func(n int) string
+	Found         func(n int) string
+	TaskFor       func(task string, what string) string
 }
 
 var supplyMu sync.Mutex
@@ -176,6 +184,27 @@ const (
 	textTerms
 	textWholeRule
 	textNumberRule
+	textPictures
+	textAddPicture
+	textChoosePicture
+	textNotPicture
+	textInviteSpeak
+	textInviteClassifyPicture
+	textInviteLook
+	textLookAsk
+	textLookDescribe
+	textLookFind
+	textLookPoint
+	textQuestion
+	textWhatToFind
+	textNoText
+	textSpeak
+	textVoice
+	textPlay
+	textPause
+	textPosition
+	textSaveSpeech
+	textCannotPlay
 	numTexts
 )
 
@@ -271,6 +300,27 @@ var keyOfText = [numTexts]string{
 	"terms",
 	"wholeRule",
 	"numberRule",
+	"pictures",
+	"addPicture",
+	"choosePicture",
+	"notPicture",
+	"inviteSpeak",
+	"inviteClassifyPicture",
+	"inviteLook",
+	"lookAsk",
+	"lookDescribe",
+	"lookFind",
+	"lookPoint",
+	"question",
+	"whatToFind",
+	"noText",
+	"speak",
+	"voice",
+	"play",
+	"pause",
+	"position",
+	"saveSpeech",
+	"cannotPlay",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -364,6 +414,27 @@ Model card
 Terms
 Enter a whole number within the limit.
 Enter a number within the limit.
+Pictures
+Add picture
+Choose picture…
+This is not a PNG or JPEG picture.
+Hear text read aloud
+Find out what a picture shows
+Ask about a picture
+Ask
+Describe
+Find
+Point at
+Question
+What to find
+Needs no text
+Speak
+Voice
+Play
+Pause
+Position
+Save audio
+Audio cannot play here. Save it to listen.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -457,6 +528,27 @@ LoRA
 条款
 请输入不超过上限的整数。
 请输入不超过上限的数字。
+图片
+添加图片
+选择图片…
+这不是 PNG 或 JPEG 图片。
+把文字读出来
+识别图片内容
+就图片提问
+提问
+描述
+查找
+指出位置
+问题
+要查找什么
+不需要文字
+朗读
+声音
+播放
+暂停
+播放位置
+保存音频
+这里无法播放音频，请保存后收听。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -537,6 +629,10 @@ func init() {
 		i18n.MessageSpec{Key: "tokens", Params: []i18n.Param{{Name: "input", Kind: i18n.ParamInt}, {Name: "output", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "tokenCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "dimensions", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "pictureNumber", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removePicture", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "found", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "taskFor", Params: []i18n.Param{{Name: "task", Kind: i18n.ParamString}, {Name: "what", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -593,6 +689,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Dimensions != nil {
 		s.Dimensions = t.Dimensions
+	}
+	if t.PictureNumber != nil {
+		s.PictureNumber = t.PictureNumber
+	}
+	if t.RemovePicture != nil {
+		s.RemovePicture = t.RemovePicture
+	}
+	if t.Found != nil {
+		s.Found = t.Found
+	}
+	if t.TaskFor != nil {
+		s.TaskFor = t.TaskFor
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1594,3 +1702,348 @@ func NumberRule(cx *core.Scope) string { return textFor(cx, textNumberRule) }
 
 // NumberRule is the package's NumberRule in the language of msgs.
 func (msgs Messages) NumberRule() string { return msgs.text(textNumberRule) }
+
+// Pictures says "Pictures"
+// in the language the app shows under cx.
+func Pictures(cx *core.Scope) string { return textFor(cx, textPictures) }
+
+// Pictures is the package's Pictures in the language of msgs.
+func (msgs Messages) Pictures() string { return msgs.text(textPictures) }
+
+// AddPicture says "Add picture"
+// in the language the app shows under cx.
+func AddPicture(cx *core.Scope) string { return textFor(cx, textAddPicture) }
+
+// AddPicture is the package's AddPicture in the language of msgs.
+func (msgs Messages) AddPicture() string { return msgs.text(textAddPicture) }
+
+// ChoosePicture says "Choose picture…"
+// in the language the app shows under cx.
+func ChoosePicture(cx *core.Scope) string { return textFor(cx, textChoosePicture) }
+
+// ChoosePicture is the package's ChoosePicture in the language of msgs.
+func (msgs Messages) ChoosePicture() string { return msgs.text(textChoosePicture) }
+
+// NotPicture says "This is not a PNG or JPEG picture."
+// in the language the app shows under cx.
+func NotPicture(cx *core.Scope) string { return textFor(cx, textNotPicture) }
+
+// NotPicture is the package's NotPicture in the language of msgs.
+func (msgs Messages) NotPicture() string { return msgs.text(textNotPicture) }
+
+// PictureNumber says "Picture {n, number}"
+// in the language the app shows under cx.
+func PictureNumber(cx *core.Scope, n int) string { return For(cx).PictureNumber(n) }
+
+// PictureNumber is the package's PictureNumber in the language of msgs.
+func (msgs Messages) PictureNumber(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PictureNumber(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "pictureNumber", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PictureNumber; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "pictureNumber", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PictureNumber; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Picture " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "图片 " + i18n.FormatNumber("zh-Hans", float64(n))
+		}
+	}
+}
+
+// RemovePicture says "Remove picture {n, number}"
+// in the language the app shows under cx.
+func RemovePicture(cx *core.Scope, n int) string { return For(cx).RemovePicture(n) }
+
+// RemovePicture is the package's RemovePicture in the language of msgs.
+func (msgs Messages) RemovePicture(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemovePicture(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removePicture", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemovePicture; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removePicture", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemovePicture; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove picture " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "移除图片 " + i18n.FormatNumber("zh-Hans", float64(n))
+		}
+	}
+}
+
+// InviteSpeak says "Hear text read aloud"
+// in the language the app shows under cx.
+func InviteSpeak(cx *core.Scope) string { return textFor(cx, textInviteSpeak) }
+
+// InviteSpeak is the package's InviteSpeak in the language of msgs.
+func (msgs Messages) InviteSpeak() string { return msgs.text(textInviteSpeak) }
+
+// InviteClassifyPicture says "Find out what a picture shows"
+// in the language the app shows under cx.
+func InviteClassifyPicture(cx *core.Scope) string { return textFor(cx, textInviteClassifyPicture) }
+
+// InviteClassifyPicture is the package's InviteClassifyPicture in the language of msgs.
+func (msgs Messages) InviteClassifyPicture() string { return msgs.text(textInviteClassifyPicture) }
+
+// InviteLook says "Ask about a picture"
+// in the language the app shows under cx.
+func InviteLook(cx *core.Scope) string { return textFor(cx, textInviteLook) }
+
+// InviteLook is the package's InviteLook in the language of msgs.
+func (msgs Messages) InviteLook() string { return msgs.text(textInviteLook) }
+
+// LookAsk says "Ask"
+// in the language the app shows under cx.
+func LookAsk(cx *core.Scope) string { return textFor(cx, textLookAsk) }
+
+// LookAsk is the package's LookAsk in the language of msgs.
+func (msgs Messages) LookAsk() string { return msgs.text(textLookAsk) }
+
+// LookDescribe says "Describe"
+// in the language the app shows under cx.
+func LookDescribe(cx *core.Scope) string { return textFor(cx, textLookDescribe) }
+
+// LookDescribe is the package's LookDescribe in the language of msgs.
+func (msgs Messages) LookDescribe() string { return msgs.text(textLookDescribe) }
+
+// LookFind says "Find"
+// in the language the app shows under cx.
+func LookFind(cx *core.Scope) string { return textFor(cx, textLookFind) }
+
+// LookFind is the package's LookFind in the language of msgs.
+func (msgs Messages) LookFind() string { return msgs.text(textLookFind) }
+
+// LookPoint says "Point at"
+// in the language the app shows under cx.
+func LookPoint(cx *core.Scope) string { return textFor(cx, textLookPoint) }
+
+// LookPoint is the package's LookPoint in the language of msgs.
+func (msgs Messages) LookPoint() string { return msgs.text(textLookPoint) }
+
+// Question says "Question"
+// in the language the app shows under cx.
+func Question(cx *core.Scope) string { return textFor(cx, textQuestion) }
+
+// Question is the package's Question in the language of msgs.
+func (msgs Messages) Question() string { return msgs.text(textQuestion) }
+
+// WhatToFind says "What to find"
+// in the language the app shows under cx.
+func WhatToFind(cx *core.Scope) string { return textFor(cx, textWhatToFind) }
+
+// WhatToFind is the package's WhatToFind in the language of msgs.
+func (msgs Messages) WhatToFind() string { return msgs.text(textWhatToFind) }
+
+// NoText says "Needs no text"
+// in the language the app shows under cx.
+func NoText(cx *core.Scope) string { return textFor(cx, textNoText) }
+
+// NoText is the package's NoText in the language of msgs.
+func (msgs Messages) NoText() string { return msgs.text(textNoText) }
+
+// Found says "{n, plural, =0 {Nothing found} one {# found} other {# found}}"
+// in the language the app shows under cx.
+func Found(cx *core.Scope, n int) string { return For(cx).Found(n) }
+
+// Found is the package's Found in the language of msgs.
+func (msgs Messages) Found(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Found(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "found", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Found; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "found", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Found; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("Nothing found")
+			default:
+				switch i18n.Cardinal("en", float64(n)) {
+				case i18n.One:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" found")
+				default:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" found")
+				}
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("没有找到")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString("找到 ")
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 处")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// Speak says "Speak"
+// in the language the app shows under cx.
+func Speak(cx *core.Scope) string { return textFor(cx, textSpeak) }
+
+// Speak is the package's Speak in the language of msgs.
+func (msgs Messages) Speak() string { return msgs.text(textSpeak) }
+
+// Voice says "Voice"
+// in the language the app shows under cx.
+func Voice(cx *core.Scope) string { return textFor(cx, textVoice) }
+
+// Voice is the package's Voice in the language of msgs.
+func (msgs Messages) Voice() string { return msgs.text(textVoice) }
+
+// Play says "Play"
+// in the language the app shows under cx.
+func Play(cx *core.Scope) string { return textFor(cx, textPlay) }
+
+// Play is the package's Play in the language of msgs.
+func (msgs Messages) Play() string { return msgs.text(textPlay) }
+
+// Pause says "Pause"
+// in the language the app shows under cx.
+func Pause(cx *core.Scope) string { return textFor(cx, textPause) }
+
+// Pause is the package's Pause in the language of msgs.
+func (msgs Messages) Pause() string { return msgs.text(textPause) }
+
+// Position says "Position"
+// in the language the app shows under cx.
+func Position(cx *core.Scope) string { return textFor(cx, textPosition) }
+
+// Position is the package's Position in the language of msgs.
+func (msgs Messages) Position() string { return msgs.text(textPosition) }
+
+// SaveSpeech says "Save audio"
+// in the language the app shows under cx.
+func SaveSpeech(cx *core.Scope) string { return textFor(cx, textSaveSpeech) }
+
+// SaveSpeech is the package's SaveSpeech in the language of msgs.
+func (msgs Messages) SaveSpeech() string { return msgs.text(textSaveSpeech) }
+
+// CannotPlay says "Audio cannot play here. Save it to listen."
+// in the language the app shows under cx.
+func CannotPlay(cx *core.Scope) string { return textFor(cx, textCannotPlay) }
+
+// CannotPlay is the package's CannotPlay in the language of msgs.
+func (msgs Messages) CannotPlay() string { return msgs.text(textCannotPlay) }
+
+// TaskFor says "{task}: {what}"
+// in the language the app shows under cx.
+func TaskFor(cx *core.Scope, task string, what string) string { return For(cx).TaskFor(task, what) }
+
+// TaskFor is the package's TaskFor in the language of msgs.
+func (msgs Messages) TaskFor(task string, what string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TaskFor(task, what))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "taskFor", task, what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TaskFor; f != nil {
+					return f(task, what)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "taskFor", task, what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TaskFor; f != nil {
+					return f(task, what)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(task) + ": " + msgs.arg(what)
+		case "zh-Hans":
+			return task + "：" + what
+		}
+	}
+}
