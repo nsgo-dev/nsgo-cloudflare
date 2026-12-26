@@ -256,7 +256,7 @@ Audit log
 Notifications
 Billing
 Manage account
-Email Routing
+Email
 Rules
 Leave without saving?
 Files on their way stop, and what is not saved is lost.
@@ -327,7 +327,7 @@ API 令牌
 通知
 账单
 管理账户
-电子邮件路由
+电子邮件
 规则
 不保存就离开？
 正在传输的文件会停止，没有保存的内容会丢失。
@@ -757,7 +757,7 @@ func Manage(cx *core.Scope) string { return textFor(cx, textManage) }
 // Manage is the package's Manage in the language of msgs.
 func (msgs Messages) Manage() string { return msgs.text(textManage) }
 
-// Email says "Email Routing"
+// Email says "Email"
 // in the language the app shows under cx.
 func Email(cx *core.Scope) string { return textFor(cx, textEmail) }
 
