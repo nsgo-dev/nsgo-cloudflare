@@ -130,6 +130,16 @@ func TestUploadEnds(t *testing.T) {
 	ends(t, app, told, "images", "Upload of cat.jpg finished", false)
 }
 
+// TestVideoEnds hears of a video that Cloudflare took, and that it is encoded, on the page that waits for it.
+func TestVideoEnds(t *testing.T) {
+	app, told, _ := follow(t, faulty.New(cftest.Demo()), "stream", true)
+	walk(app, "id:add", "id:from-address", "id:upload-address <- https://example.com/cat.mp4?signature=1f0c", "id:upload-name <- Cat", "id:upload-form-submit")
+	ends(t, app, told, "stream", "Upload of Cat finished", false)
+	*told = nil
+	walk(app, "id:video >> label:/^Cat/")
+	ends(t, app, told, "stream", "Encoding of Cat finished", false)
+}
+
 // TestFilesEnd hears of an upload to a bucket, one that fails and one that does not, and of an export.
 func TestFilesEnd(t *testing.T) {
 	s := faulty.New(cftest.Demo())

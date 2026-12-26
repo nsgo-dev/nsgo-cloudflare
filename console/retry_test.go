@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -35,6 +36,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/stream"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
@@ -258,6 +260,18 @@ func TestOnce(t *testing.T) {
 		},
 		"image's change": func() error { _, err := images.NewClient(s).Edit(ctx, "a", "i", images.Change{}); return err },
 		"variant":        func() error { return images.NewClient(s).CreateVariant(ctx, "a", images.Variant{ID: "small"}) },
+		"video": func() error {
+			_, err := stream.NewClient(s).Upload(ctx, "a", stream.Upload{File: strings.NewReader("x"), Size: 1, Name: "a.mp4"})
+			return err
+		},
+		"fetched video": func() error {
+			_, err := stream.NewClient(s).Fetch(ctx, "a", stream.Fetch{Address: "https://example.com/a.mp4"})
+			return err
+		},
+		"live input":       func() error { _, err := stream.NewClient(s).CreateInput(ctx, "a", stream.Input{Name: "i"}); return err },
+		"live input's key": func() error { _, err := stream.NewClient(s).RotateKeys(ctx, "a", "i"); return err },
+		"captions":         func() error { return stream.NewClient(s).Generate(ctx, "a", "v", "en") },
+		"download":         func() error { return stream.NewClient(s).CreateDownload(ctx, "a", "v", stream.SoundOnly) },
 	} {
 		asked.Store(0)
 		if err := create(); err == nil {
@@ -321,6 +335,10 @@ func TestGone(t *testing.T) {
 		"secret":        func() error { return secretsstore.NewClient(s).Delete(ctx, "a", "s", "k") },
 		"image":         func() error { return images.NewClient(s).Delete(ctx, "a", "i") },
 		"variant":       func() error { return images.NewClient(s).DeleteVariant(ctx, "a", "v") },
+		"video":         func() error { return stream.NewClient(s).Delete(ctx, "a", "v") },
+		"captions":      func() error { return stream.NewClient(s).DeleteCaptions(ctx, "a", "v", "en") },
+		"download":      func() error { return stream.NewClient(s).DeleteDownload(ctx, "a", "v", stream.SoundOnly) },
+		"live input":    func() error { return stream.NewClient(s).DeleteInput(ctx, "a", "i") },
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
 		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
 		"membership":    func() error { return account.NewClient(s).Leave(ctx, "m") },

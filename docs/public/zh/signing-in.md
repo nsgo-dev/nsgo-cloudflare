@@ -45,6 +45,7 @@ order: 5
 | Workers AI | `ai` |
 | AI Gateway | `aig` |
 | Images | `images` |
+| Stream | `stream` |
 | Access | `access`、`access_acct`、`access_service_token`、`access_audit_log`（read）、`teams`（read） |
 | Gateway | `teams`、`account_analytics`（read） |
 | 设备 | `teams` |

@@ -89,6 +89,7 @@ var anew = map[string][]string{
 	"r2":             {"bucket", "folder", "object", "catalog", "migration", "metrics", "access keys"},
 	"registrar":      {"search", "offer"},
 	"securitycenter": {"insight"},
+	"stream":         {"input"},
 	"tokens":         {"new"},
 	"tunnels":        {"private routes"},
 	"vectorize":      {"vectors", "vector"},

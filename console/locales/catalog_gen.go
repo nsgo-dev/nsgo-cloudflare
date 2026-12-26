@@ -118,6 +118,7 @@ const (
 	textPipelines
 	textSecretsStore
 	textImages
+	textStream
 	textAccess
 	textAccountProfile
 	textMembers
@@ -215,6 +216,7 @@ var keyOfText = [numTexts]string{
 	"pipelines",
 	"secretsStore",
 	"images",
+	"stream",
 	"access",
 	"accountProfile",
 	"members",
@@ -310,6 +312,7 @@ Analytics Engine
 Pipelines
 Secrets Store
 Images
+Stream
 Access
 Account and profile
 Members
@@ -405,6 +408,7 @@ Analytics Engine
 Pipelines
 Secrets Store
 Images
+Stream
 Access
 账户与个人资料
 成员
@@ -870,6 +874,13 @@ func Images(cx *core.Scope) string { return textFor(cx, textImages) }
 
 // Images is the package's Images in the language of msgs.
 func (msgs Messages) Images() string { return msgs.text(textImages) }
+
+// Stream says "Stream"
+// in the language the app shows under cx.
+func Stream(cx *core.Scope) string { return textFor(cx, textStream) }
+
+// Stream is the package's Stream in the language of msgs.
+func (msgs Messages) Stream() string { return msgs.text(textStream) }
 
 // Access says "Access"
 // in the language the app shows under cx.

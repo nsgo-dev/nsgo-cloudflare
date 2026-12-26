@@ -32,7 +32,7 @@ var formNames = map[string]string{
 	"account_analytics": "Account Analytics", "account_api_tokens": "Account API Tokens", "account_settings": "Account Settings", "ai": "Workers AI", "aig": "AI Gateway", "analytics": "Analytics", "argotunnel": "Cloudflare Tunnel",
 	"billing": "Billing", "cache": "Cache Purge", "cache_settings": "Cache Rules", "challenge_widgets": "Turnstile", "config_settings": "Config Rules", "d1": "D1", "dns": "DNS", "dynamic_redirect": "Single Redirect",
 	"email_routing_address": "Email Routing Addresses", "email_routing_rule": "Email Routing Rules", "firewall_services": "Firewall Services", "account_logs": "Logs", "logs": "Logs", "managed_headers": "Managed Headers", "origin": "Origin Rules", "page": "Cloudflare Pages", "page_rules": "Page Rules",
-	"images": "Cloudflare Images", "query_cache": "Hyperdrive", "queues": "Queues", "response_compression": "Response Compression", "ssl_and_certificates": "SSL and Certificates", "teams": "Zero Trust", "vectorize": "Vectorize",
+	"images": "Cloudflare Images", "query_cache": "Hyperdrive", "queues": "Queues", "response_compression": "Response Compression", "ssl_and_certificates": "SSL and Certificates", "stream": "Stream", "teams": "Zero Trust", "vectorize": "Vectorize",
 	"workers_kv_storage": "Workers KV Storage", "workers_r2": "Workers R2 Storage", "workers_routes": "Workers Routes", "workers_scripts": "Workers Scripts", "zone": "Zone", "zone_settings": "Zone Settings", "zone_transform_rules": "Transform Rules", "zone_waf": "Zone WAF",
 }
 

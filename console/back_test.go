@@ -44,6 +44,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/securitycenter"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/stream"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
@@ -132,6 +133,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"images": func(s *session.Session, item string, back func()) core.Node {
 		return images.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"stream": func(s *session.Session, item string, back func()) core.Node {
+		return stream.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"access": func(s *session.Session, item string, back func()) core.Node {
 		return access.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

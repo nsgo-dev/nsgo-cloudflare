@@ -37,6 +37,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `aigateway` | Gateways, their settings such as guardrails and retries, their provider keys, custom providers, their dynamic routes with their versions, their logs, those in Workers Logs among them, which can be deleted and their answers rated outside Workers Logs, and their requests, tokens, cost, errors and cache rate |
 | | `aisearch` | Instances made from a bucket or a website, their syncs and items, and a playground |
 | Media | `images` | Images stored in Cloudflare Images with their addresses, metadata and privacy, upload from files and from the web, variants, how many the account may store |
+| | `stream` | Videos in Cloudflare Stream with their status, addresses and embed code, who may watch them, signed addresses, captions and downloads, upload from a file or an address, live inputs with their keys, the minutes stored |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
 | | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists, DNS queries over time and by domain, decision and policy |
 | | `devices` | Devices with the client, whose they are, revoking one, client profiles with split tunnels and local domains |

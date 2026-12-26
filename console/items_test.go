@@ -38,6 +38,7 @@ var items = map[string]struct{ row, page string }{
 	"aigateway":       {"id:gateway-production", "id:gateway-page"},
 	"aisearch":        {"id:instance >> text:acme-docs", "id:instance-page"},
 	"images":          {"label:/^logo.png/", "id:image-page"},
+	"stream":          {"id:video >> label:/^Product launch/", "id:video-page"},
 	"access":          {"text:Grafana", "id:app-page"},
 	"gateway":         {"text:/^Blocked domains$/", "id:policy-form"},
 	"devices":         {"text:ACME-LT-014", "id:device-page"},
@@ -121,6 +122,7 @@ func TestItemsFar(t *testing.T) {
 		{"gateway", []string{"id:tab-lists", "text:Office networks"}, "id:list-page", ""},
 		{"pipelines", []string{"id:tab-streams", "id:stream-app_logs"}, "id:stream-page", ""},
 		{"pipelines", []string{"id:tab-sinks", "id:sink-logs_archive"}, "id:sink-page", ""},
+		{"stream", []string{"id:tab-live", "id:input >> label:/^Studio A/"}, "id:input-page", ""},
 	} {
 		t.Run(c.service, func(t *testing.T) {
 			var place console.Place
