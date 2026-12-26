@@ -386,7 +386,10 @@ func TestLookLog(t *testing.T) {
 	app.WaitFor("text:/Unable to reach the origin service/", 5*time.Second)
 	app.Press("id:log-level")
 	app.Press("role:option >> text:All levels")
+	// The new connection sends the lines from just before once more, which would stand under those that came.
+	app.Press("id:log-clear")
 	app.WaitFor("text:/GET https:/", 5*time.Second)
+	app.WaitFor("text:/Unable to reach the origin service/", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("live-log")
 	app.Press("text:/Unable to reach the origin service/ >> nth=0")
