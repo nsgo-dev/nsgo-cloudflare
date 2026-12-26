@@ -62,6 +62,7 @@ func TestStoredLogFlow(t *testing.T) {
 	any("id:stored >> text:Error: D1_ERROR: database is locked")
 
 	choose("log-level", "log-level-all")
+	any("id:stored >> text:/digest queued/")
 	asked := len(sent(s, telemetry))
 	app.Type("id:stored-search", "c_0193")
 	app.Settle()
