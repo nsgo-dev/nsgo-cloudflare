@@ -93,6 +93,12 @@ not: "is not"
 isNot:
   message: "{what} not {values}"
   description: "A condition of a policy, such as: Domain not example.com."
+bothOf:
+  message: "{first} and {second}"
+  description: "Conditions of a policy that all hold, such as: Application type File Sharing and Application not Dropbox."
+eitherOf:
+  message: "{first} or {second}"
+  description: "Conditions of a policy of which one is enough."
 domain: "Domain"
 host: "Host"
 domainList: "Domain in list"
