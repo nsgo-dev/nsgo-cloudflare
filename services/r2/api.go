@@ -85,6 +85,7 @@ type Client struct {
 	session  *session.Session
 	buckets  *cfr2.BucketService
 	catalogs *basin_catalog.BasinCatalogService
+	slurper  *cfr2.SuperSlurperService
 	zones    *zones.ZoneService
 	tokens   *tokens.Client
 	// pastCatalog leaves out the question of checked.
@@ -95,7 +96,7 @@ type Client struct {
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), catalogs: basin_catalog.NewBasinCatalogService(s.Options()...), zones: zones.NewZoneService(s.Options()...), tokens: tokens.NewClient(s), changing: make(chan struct{}, 1)}
+	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), catalogs: basin_catalog.NewBasinCatalogService(s.Options()...), slurper: cfr2.NewSuperSlurperService(s.Options()...), zones: zones.NewZoneService(s.Options()...), tokens: tokens.NewClient(s), changing: make(chan struct{}, 1)}
 }
 
 // in adds to opts what every request about a bucket of a jurisdiction needs, without which Cloudflare answers that there is no such bucket.

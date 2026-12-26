@@ -179,6 +179,7 @@ func TestDashboardTabs(t *testing.T) {
 		{"account", []string{"id:tab-profile"}, "id:menu", `^https://dash\.cloudflare\.com/profile`},
 		{"account", []string{"id:tab-memberships"}, "id:menu", `^https://dash\.cloudflare\.com/`},
 		{"pipelines", []string{"id:tab-sinks"}, "id:menu", dash + "pipelines/sinks"},
+		{"r2", []string{"id:more", "id:migrations"}, "id:migrations >> id:menu", dash + "r2/slurper"},
 		{"lists", []string{"id:tab-rules"}, "id:menu", dash + "bulk-redirects"},
 		{"lists", []string{"text:old_shop"}, "id:items >> id:more", dash + "bulk-redirects"},
 		{"notifications", []string{"id:tab-history", "id:record >> role:button >> nth=0"}, "id:record-page >> id:menu", dash + "notifications"},

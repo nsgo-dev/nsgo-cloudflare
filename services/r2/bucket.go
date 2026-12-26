@@ -60,6 +60,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 	catalog := core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, b.Jurisdiction == "" }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Catalog, error) {
 		return v.client.Catalog(ctx, v.AccountID, b.Name)
 	})
+	sippy, fetching := resource(cx, func(ctx context.Context) (Sippy, error) { return v.client.Sippy(ctx, v.AccountID, b.Ref) }), core.NewSignal(cx, false)
 	locking := core.NewSignal(cx, false)
 	told := p.newNotices(cx)
 	adding := core.NewSignal(cx, false)
@@ -104,6 +105,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 		}},
 		p.lockSection(cx, locks, locking, edit(locales.Locks(cx), pageLocks)),
 		told.section(cx),
+		p.sippySection(cx, sippy, func() { fetching.Set(true) }),
 		p.catalogSection(cx, catalog),
 		ui.FormSection{TestID: "danger", Children: []core.Node{
 			ui.FormRow{Title: locales.EmptyBucket(cx), Variant: ui.FormRowDanger, OnPress: p.empty, TestID: "empty-bucket"},
@@ -111,9 +113,9 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 		}},
 	)
 	loading := func() bool {
-		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || locks.Loading() || told.list.Loading() || catalog.Loading()
+		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || locks.Loading() || told.list.Loading() || sippy.Loading() || catalog.Loading()
 	}
-	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), p.lockForm(cx, locking, locks.Refetch), told.form(cx), p.confirm},
+	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), p.lockForm(cx, locking, locks.Refetch), told.form(cx), p.sippyForm(cx, fetching, sippy), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, loading, func() {
 			usage.Refetch()
 			p.about.Refetch()
@@ -123,6 +125,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			lifecycle.Refetch()
 			locks.Refetch()
 			told.list.Refetch()
+			sippy.Refetch()
 			catalog.Refetch()
 		}), kit.DashboardMenu(cx, kit.DashBucketSettings.In(v.AccountID, cmp.Or(b.Jurisdiction, "default"), b.Name))}}.Screen(cx)
 }

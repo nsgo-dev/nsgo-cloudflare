@@ -50,6 +50,7 @@ const (
 	DashR2             Place = "r2/overview"
 	DashBucket         Place = "r2/{}/buckets/{}"
 	DashBucketSettings Place = "r2/{}/buckets/{}/settings"
+	DashMigrations     Place = "r2/slurper"
 	DashD1             Place = "workers/d1"
 	DashDatabase       Place = "workers/d1/databases/{}"
 	DashKV             Place = "workers/kv/namespaces"

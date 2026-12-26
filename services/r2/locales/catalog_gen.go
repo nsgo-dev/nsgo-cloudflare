@@ -103,6 +103,7 @@ var Parameters = map[string][]string{
 	"RemoveNotification":      {"queue", "keys"},
 	"RemoveNotificationTitle": {"queue"},
 	"CatalogOffTitle":         {"bucket"},
+	"SippyOffTitle":           {"name"},
 	"BadJson":                 {"line", "error_"},
 	"EmptyTitle":              {"name"},
 	"Emptying":                {"name"},
@@ -164,6 +165,7 @@ type Translation struct {
 	RemoveNotification      func(queue string, keys string) string
 	RemoveNotificationTitle func(queue string) string
 	CatalogOffTitle         func(bucket string) string
+	SippyOffTitle           func(name string) string
 	BadJson                 func(line int, error_ string) string
 	EmptyTitle              func(name string) string
 	Emptying                func(name string) string
@@ -360,6 +362,53 @@ const (
 	textMetadataFile
 	textTurnOff
 	textCatalogOffText
+	textMigrations
+	textNewMigration
+	textNoMigrations
+	textStartMigration
+	textS3Compatible
+	textFrom
+	textInto
+	textProvider
+	textBucket
+	textChooseBucket
+	textContainer
+	textRegion
+	textOptional
+	textEndpointRule
+	textBucketUrl
+	textStorageAccount
+	textAccountKey
+	textServiceAccount
+	textServiceAccountRule
+	textChooseFile
+	textOverwrite
+	textSkipExisting
+	textExisting
+	textRunning
+	textPaused
+	textAborted
+	textCompleted
+	textProgress
+	textCopiedObjects
+	textSkipped
+	textFailedObjects
+	textFinished
+	textPause
+	textResume
+	textAbort
+	textAbortAction
+	textAbortTitle
+	textAbortText
+	textSourceRefused
+	textTargetRefused
+	textOnDemand
+	textTurnOnSippy
+	textSippyNote
+	textTurnOn
+	textTurnOffSippy
+	textChangeSource
+	textSippyOffText
 	textEditJson
 	textAddRule
 	textNotRules
@@ -563,6 +612,53 @@ var keyOfText = [numTexts]string{
 	"metadataFile",
 	"turnOff",
 	"catalogOffText",
+	"migrations",
+	"newMigration",
+	"noMigrations",
+	"startMigration",
+	"s3Compatible",
+	"from",
+	"into",
+	"provider",
+	"bucket",
+	"chooseBucket",
+	"container",
+	"region",
+	"optional",
+	"endpointRule",
+	"bucketUrl",
+	"storageAccount",
+	"accountKey",
+	"serviceAccount",
+	"serviceAccountRule",
+	"chooseFile",
+	"overwrite",
+	"skipExisting",
+	"existing",
+	"running",
+	"paused",
+	"aborted",
+	"completed",
+	"progress",
+	"copiedObjects",
+	"skipped",
+	"failedObjects",
+	"finished",
+	"pause",
+	"resume",
+	"abort",
+	"abortAction",
+	"abortTitle",
+	"abortText",
+	"sourceRefused",
+	"targetRefused",
+	"onDemand",
+	"turnOnSippy",
+	"sippyNote",
+	"turnOn",
+	"turnOffSippy",
+	"changeSource",
+	"sippyOffText",
 	"editJson",
 	"addRule",
 	"notRules",
@@ -764,6 +860,53 @@ Search tables
 Metadata file
 Turn off
 Query engines and pipelines no longer reach its tables, at once. Their files stay in the bucket, and the tables are back when the catalog is on again.
+Data migration
+New migration
+No migrations
+Start
+S3-compatible
+From
+Into
+Provider
+Bucket
+Choose a bucket
+Container
+Region
+Optional
+An address that starts with https://
+Bucket URL
+Storage account
+Account key
+Service account key
+The JSON file Google Cloud makes for the key
+Choose file
+Overwrite existing objects
+Skip
+Existing objects
+Running
+Paused
+Aborted
+Completed
+Progress
+Copied
+Skipped
+Failed
+Finished
+Pause
+Resume
+Abort…
+Abort
+Abort this migration?
+It cannot go on later. What it copied stays in the bucket.
+The source cannot be read with this key.
+The R2 bucket cannot be written to with this key.
+On-demand migration
+Fetch missing objects from elsewhere…
+An object that is asked for and not in this bucket comes from another store, and a copy stays here.
+Turn on
+Turn off on-demand migration
+Change source…
+Objects that were not copied yet are no longer found here.
 Edit as JSON
 Add rule
 The rules are a JSON array.
@@ -965,6 +1108,53 @@ Apache Iceberg 目录
 元数据文件
 关闭
 查询引擎和流水线会立即无法访问其中的表。表的文件仍保留在存储桶中，重新开启目录后即可恢复访问。
+数据迁移
+新建迁移
+没有迁移
+开始
+S3 兼容存储
+来源
+目标
+提供商
+存储桶
+选择存储桶
+容器
+区域
+选填
+以 https:// 开头的地址
+存储桶 URL
+存储账户
+账户密钥
+服务账号密钥
+Google Cloud 为该密钥生成的 JSON 文件
+选择文件
+覆盖已有对象
+跳过
+已有对象
+进行中
+已暂停
+已中止
+已完成
+进度
+已复制
+已跳过
+失败
+结束时间
+暂停
+继续
+中止…
+中止
+中止此迁移？
+中止后无法继续。已复制的对象会留在存储桶里。
+无法用此密钥读取来源。
+无法用此密钥写入 R2 存储桶。
+按需迁移
+从别处获取缺少的对象…
+请求的对象不在此存储桶时，会从另一个存储读取，并在这里留下副本。
+开启
+关闭按需迁移
+更改来源…
+尚未复制的对象在这里将无法找到。
 以 JSON 编辑
 添加规则
 规则应为 JSON 数组。
@@ -1099,6 +1289,7 @@ func init() {
 		i18n.MessageSpec{Key: "removeNotification", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}, {Name: "keys", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotificationTitle", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "catalogOffTitle", Params: []i18n.Param{{Name: "bucket", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "sippyOffTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badJson", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}, {Name: "error", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "emptyTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "emptying", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -1280,6 +1471,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.CatalogOffTitle != nil {
 		s.CatalogOffTitle = t.CatalogOffTitle
+	}
+	if t.SippyOffTitle != nil {
+		s.SippyOffTitle = t.SippyOffTitle
 	}
 	if t.BadJson != nil {
 		s.BadJson = t.BadJson
@@ -4713,6 +4907,380 @@ func CatalogOffText(cx *core.Scope) string { return textFor(cx, textCatalogOffTe
 
 // CatalogOffText is the package's CatalogOffText in the language of msgs.
 func (msgs Messages) CatalogOffText() string { return msgs.text(textCatalogOffText) }
+
+// Migrations says "Data migration"
+// in the language the app shows under cx.
+func Migrations(cx *core.Scope) string { return textFor(cx, textMigrations) }
+
+// Migrations is the package's Migrations in the language of msgs.
+func (msgs Messages) Migrations() string { return msgs.text(textMigrations) }
+
+// NewMigration says "New migration"
+// in the language the app shows under cx.
+func NewMigration(cx *core.Scope) string { return textFor(cx, textNewMigration) }
+
+// NewMigration is the package's NewMigration in the language of msgs.
+func (msgs Messages) NewMigration() string { return msgs.text(textNewMigration) }
+
+// NoMigrations says "No migrations"
+// in the language the app shows under cx.
+func NoMigrations(cx *core.Scope) string { return textFor(cx, textNoMigrations) }
+
+// NoMigrations is the package's NoMigrations in the language of msgs.
+func (msgs Messages) NoMigrations() string { return msgs.text(textNoMigrations) }
+
+// StartMigration says "Start"
+// in the language the app shows under cx.
+func StartMigration(cx *core.Scope) string { return textFor(cx, textStartMigration) }
+
+// StartMigration is the package's StartMigration in the language of msgs.
+func (msgs Messages) StartMigration() string { return msgs.text(textStartMigration) }
+
+// S3Compatible says "S3-compatible"
+// in the language the app shows under cx.
+func S3Compatible(cx *core.Scope) string { return textFor(cx, textS3Compatible) }
+
+// S3Compatible is the package's S3Compatible in the language of msgs.
+func (msgs Messages) S3Compatible() string { return msgs.text(textS3Compatible) }
+
+// From says "From"
+// in the language the app shows under cx.
+func From(cx *core.Scope) string { return textFor(cx, textFrom) }
+
+// From is the package's From in the language of msgs.
+func (msgs Messages) From() string { return msgs.text(textFrom) }
+
+// Into says "Into"
+// in the language the app shows under cx.
+func Into(cx *core.Scope) string { return textFor(cx, textInto) }
+
+// Into is the package's Into in the language of msgs.
+func (msgs Messages) Into() string { return msgs.text(textInto) }
+
+// Provider says "Provider"
+// in the language the app shows under cx.
+func Provider(cx *core.Scope) string { return textFor(cx, textProvider) }
+
+// Provider is the package's Provider in the language of msgs.
+func (msgs Messages) Provider() string { return msgs.text(textProvider) }
+
+// Bucket says "Bucket"
+// in the language the app shows under cx.
+func Bucket(cx *core.Scope) string { return textFor(cx, textBucket) }
+
+// Bucket is the package's Bucket in the language of msgs.
+func (msgs Messages) Bucket() string { return msgs.text(textBucket) }
+
+// ChooseBucket says "Choose a bucket"
+// in the language the app shows under cx.
+func ChooseBucket(cx *core.Scope) string { return textFor(cx, textChooseBucket) }
+
+// ChooseBucket is the package's ChooseBucket in the language of msgs.
+func (msgs Messages) ChooseBucket() string { return msgs.text(textChooseBucket) }
+
+// Container says "Container"
+// in the language the app shows under cx.
+func Container(cx *core.Scope) string { return textFor(cx, textContainer) }
+
+// Container is the package's Container in the language of msgs.
+func (msgs Messages) Container() string { return msgs.text(textContainer) }
+
+// Region says "Region"
+// in the language the app shows under cx.
+func Region(cx *core.Scope) string { return textFor(cx, textRegion) }
+
+// Region is the package's Region in the language of msgs.
+func (msgs Messages) Region() string { return msgs.text(textRegion) }
+
+// Optional says "Optional"
+// in the language the app shows under cx.
+func Optional(cx *core.Scope) string { return textFor(cx, textOptional) }
+
+// Optional is the package's Optional in the language of msgs.
+func (msgs Messages) Optional() string { return msgs.text(textOptional) }
+
+// EndpointRule says "An address that starts with https://"
+// in the language the app shows under cx.
+func EndpointRule(cx *core.Scope) string { return textFor(cx, textEndpointRule) }
+
+// EndpointRule is the package's EndpointRule in the language of msgs.
+func (msgs Messages) EndpointRule() string { return msgs.text(textEndpointRule) }
+
+// BucketUrl says "Bucket URL"
+// in the language the app shows under cx.
+func BucketUrl(cx *core.Scope) string { return textFor(cx, textBucketUrl) }
+
+// BucketUrl is the package's BucketUrl in the language of msgs.
+func (msgs Messages) BucketUrl() string { return msgs.text(textBucketUrl) }
+
+// StorageAccount says "Storage account"
+// in the language the app shows under cx.
+func StorageAccount(cx *core.Scope) string { return textFor(cx, textStorageAccount) }
+
+// StorageAccount is the package's StorageAccount in the language of msgs.
+func (msgs Messages) StorageAccount() string { return msgs.text(textStorageAccount) }
+
+// AccountKey says "Account key"
+// in the language the app shows under cx.
+func AccountKey(cx *core.Scope) string { return textFor(cx, textAccountKey) }
+
+// AccountKey is the package's AccountKey in the language of msgs.
+func (msgs Messages) AccountKey() string { return msgs.text(textAccountKey) }
+
+// ServiceAccount says "Service account key"
+// in the language the app shows under cx.
+func ServiceAccount(cx *core.Scope) string { return textFor(cx, textServiceAccount) }
+
+// ServiceAccount is the package's ServiceAccount in the language of msgs.
+func (msgs Messages) ServiceAccount() string { return msgs.text(textServiceAccount) }
+
+// ServiceAccountRule says "The JSON file Google Cloud makes for the key"
+// in the language the app shows under cx.
+func ServiceAccountRule(cx *core.Scope) string { return textFor(cx, textServiceAccountRule) }
+
+// ServiceAccountRule is the package's ServiceAccountRule in the language of msgs.
+func (msgs Messages) ServiceAccountRule() string { return msgs.text(textServiceAccountRule) }
+
+// ChooseFile says "Choose file"
+// in the language the app shows under cx.
+func ChooseFile(cx *core.Scope) string { return textFor(cx, textChooseFile) }
+
+// ChooseFile is the package's ChooseFile in the language of msgs.
+func (msgs Messages) ChooseFile() string { return msgs.text(textChooseFile) }
+
+// Overwrite says "Overwrite existing objects"
+// in the language the app shows under cx.
+func Overwrite(cx *core.Scope) string { return textFor(cx, textOverwrite) }
+
+// Overwrite is the package's Overwrite in the language of msgs.
+func (msgs Messages) Overwrite() string { return msgs.text(textOverwrite) }
+
+// SkipExisting says "Skip"
+// in the language the app shows under cx.
+func SkipExisting(cx *core.Scope) string { return textFor(cx, textSkipExisting) }
+
+// SkipExisting is the package's SkipExisting in the language of msgs.
+func (msgs Messages) SkipExisting() string { return msgs.text(textSkipExisting) }
+
+// Existing says "Existing objects"
+// in the language the app shows under cx.
+func Existing(cx *core.Scope) string { return textFor(cx, textExisting) }
+
+// Existing is the package's Existing in the language of msgs.
+func (msgs Messages) Existing() string { return msgs.text(textExisting) }
+
+// Running says "Running"
+// in the language the app shows under cx.
+func Running(cx *core.Scope) string { return textFor(cx, textRunning) }
+
+// Running is the package's Running in the language of msgs.
+func (msgs Messages) Running() string { return msgs.text(textRunning) }
+
+// Paused says "Paused"
+// in the language the app shows under cx.
+func Paused(cx *core.Scope) string { return textFor(cx, textPaused) }
+
+// Paused is the package's Paused in the language of msgs.
+func (msgs Messages) Paused() string { return msgs.text(textPaused) }
+
+// Aborted says "Aborted"
+// in the language the app shows under cx.
+func Aborted(cx *core.Scope) string { return textFor(cx, textAborted) }
+
+// Aborted is the package's Aborted in the language of msgs.
+func (msgs Messages) Aborted() string { return msgs.text(textAborted) }
+
+// Completed says "Completed"
+// in the language the app shows under cx.
+func Completed(cx *core.Scope) string { return textFor(cx, textCompleted) }
+
+// Completed is the package's Completed in the language of msgs.
+func (msgs Messages) Completed() string { return msgs.text(textCompleted) }
+
+// Progress says "Progress"
+// in the language the app shows under cx.
+func Progress(cx *core.Scope) string { return textFor(cx, textProgress) }
+
+// Progress is the package's Progress in the language of msgs.
+func (msgs Messages) Progress() string { return msgs.text(textProgress) }
+
+// CopiedObjects says "Copied"
+// in the language the app shows under cx.
+//
+// How many objects a migration has copied.
+func CopiedObjects(cx *core.Scope) string { return textFor(cx, textCopiedObjects) }
+
+// CopiedObjects is the package's CopiedObjects in the language of msgs.
+func (msgs Messages) CopiedObjects() string { return msgs.text(textCopiedObjects) }
+
+// Skipped says "Skipped"
+// in the language the app shows under cx.
+func Skipped(cx *core.Scope) string { return textFor(cx, textSkipped) }
+
+// Skipped is the package's Skipped in the language of msgs.
+func (msgs Messages) Skipped() string { return msgs.text(textSkipped) }
+
+// FailedObjects says "Failed"
+// in the language the app shows under cx.
+func FailedObjects(cx *core.Scope) string { return textFor(cx, textFailedObjects) }
+
+// FailedObjects is the package's FailedObjects in the language of msgs.
+func (msgs Messages) FailedObjects() string { return msgs.text(textFailedObjects) }
+
+// Finished says "Finished"
+// in the language the app shows under cx.
+func Finished(cx *core.Scope) string { return textFor(cx, textFinished) }
+
+// Finished is the package's Finished in the language of msgs.
+func (msgs Messages) Finished() string { return msgs.text(textFinished) }
+
+// Pause says "Pause"
+// in the language the app shows under cx.
+func Pause(cx *core.Scope) string { return textFor(cx, textPause) }
+
+// Pause is the package's Pause in the language of msgs.
+func (msgs Messages) Pause() string { return msgs.text(textPause) }
+
+// Resume says "Resume"
+// in the language the app shows under cx.
+func Resume(cx *core.Scope) string { return textFor(cx, textResume) }
+
+// Resume is the package's Resume in the language of msgs.
+func (msgs Messages) Resume() string { return msgs.text(textResume) }
+
+// Abort says "Abort…"
+// in the language the app shows under cx.
+func Abort(cx *core.Scope) string { return textFor(cx, textAbort) }
+
+// Abort is the package's Abort in the language of msgs.
+func (msgs Messages) Abort() string { return msgs.text(textAbort) }
+
+// AbortAction says "Abort"
+// in the language the app shows under cx.
+func AbortAction(cx *core.Scope) string { return textFor(cx, textAbortAction) }
+
+// AbortAction is the package's AbortAction in the language of msgs.
+func (msgs Messages) AbortAction() string { return msgs.text(textAbortAction) }
+
+// AbortTitle says "Abort this migration?"
+// in the language the app shows under cx.
+func AbortTitle(cx *core.Scope) string { return textFor(cx, textAbortTitle) }
+
+// AbortTitle is the package's AbortTitle in the language of msgs.
+func (msgs Messages) AbortTitle() string { return msgs.text(textAbortTitle) }
+
+// AbortText says "It cannot go on later. What it copied stays in the bucket."
+// in the language the app shows under cx.
+func AbortText(cx *core.Scope) string { return textFor(cx, textAbortText) }
+
+// AbortText is the package's AbortText in the language of msgs.
+func (msgs Messages) AbortText() string { return msgs.text(textAbortText) }
+
+// SourceRefused says "The source cannot be read with this key."
+// in the language the app shows under cx.
+func SourceRefused(cx *core.Scope) string { return textFor(cx, textSourceRefused) }
+
+// SourceRefused is the package's SourceRefused in the language of msgs.
+func (msgs Messages) SourceRefused() string { return msgs.text(textSourceRefused) }
+
+// TargetRefused says "The R2 bucket cannot be written to with this key."
+// in the language the app shows under cx.
+func TargetRefused(cx *core.Scope) string { return textFor(cx, textTargetRefused) }
+
+// TargetRefused is the package's TargetRefused in the language of msgs.
+func (msgs Messages) TargetRefused() string { return msgs.text(textTargetRefused) }
+
+// OnDemand says "On-demand migration"
+// in the language the app shows under cx.
+func OnDemand(cx *core.Scope) string { return textFor(cx, textOnDemand) }
+
+// OnDemand is the package's OnDemand in the language of msgs.
+func (msgs Messages) OnDemand() string { return msgs.text(textOnDemand) }
+
+// TurnOnSippy says "Fetch missing objects from elsewhere…"
+// in the language the app shows under cx.
+func TurnOnSippy(cx *core.Scope) string { return textFor(cx, textTurnOnSippy) }
+
+// TurnOnSippy is the package's TurnOnSippy in the language of msgs.
+func (msgs Messages) TurnOnSippy() string { return msgs.text(textTurnOnSippy) }
+
+// SippyNote says "An object that is asked for and not in this bucket comes from another store, and a copy stays here."
+// in the language the app shows under cx.
+func SippyNote(cx *core.Scope) string { return textFor(cx, textSippyNote) }
+
+// SippyNote is the package's SippyNote in the language of msgs.
+func (msgs Messages) SippyNote() string { return msgs.text(textSippyNote) }
+
+// TurnOn says "Turn on"
+// in the language the app shows under cx.
+func TurnOn(cx *core.Scope) string { return textFor(cx, textTurnOn) }
+
+// TurnOn is the package's TurnOn in the language of msgs.
+func (msgs Messages) TurnOn() string { return msgs.text(textTurnOn) }
+
+// TurnOffSippy says "Turn off on-demand migration"
+// in the language the app shows under cx.
+func TurnOffSippy(cx *core.Scope) string { return textFor(cx, textTurnOffSippy) }
+
+// TurnOffSippy is the package's TurnOffSippy in the language of msgs.
+func (msgs Messages) TurnOffSippy() string { return msgs.text(textTurnOffSippy) }
+
+// ChangeSource says "Change source…"
+// in the language the app shows under cx.
+func ChangeSource(cx *core.Scope) string { return textFor(cx, textChangeSource) }
+
+// ChangeSource is the package's ChangeSource in the language of msgs.
+func (msgs Messages) ChangeSource() string { return msgs.text(textChangeSource) }
+
+// SippyOffTitle says "Turn off on-demand migration for {name}?"
+// in the language the app shows under cx.
+func SippyOffTitle(cx *core.Scope, name string) string { return For(cx).SippyOffTitle(name) }
+
+// SippyOffTitle is the package's SippyOffTitle in the language of msgs.
+func (msgs Messages) SippyOffTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SippyOffTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "sippyOffTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SippyOffTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "sippyOffTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SippyOffTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Turn off on-demand migration for " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "关闭 " + name + " 的按需迁移？"
+		}
+	}
+}
+
+// SippyOffText says "Objects that were not copied yet are no longer found here."
+// in the language the app shows under cx.
+func SippyOffText(cx *core.Scope) string { return textFor(cx, textSippyOffText) }
+
+// SippyOffText is the package's SippyOffText in the language of msgs.
+func (msgs Messages) SippyOffText() string { return msgs.text(textSippyOffText) }
 
 // EditJson says "Edit as JSON"
 // in the language the app shows under cx.

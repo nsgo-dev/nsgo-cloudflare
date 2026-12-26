@@ -53,6 +53,8 @@ type r2Bucket struct {
 	// catalog has Basin Catalog on, and cataloged says that it once was. tables are the catalog's.
 	catalog, cataloged bool
 	tables             []r2Table
+	// sippy is what Cloudflare answers of the bucket's Sippy, nil while it is off.
+	sippy map[string]any
 }
 
 type r2Notice struct {
@@ -167,7 +169,8 @@ func r2Demo() []*r2Bucket {
 	add(assets, "tmp/été/日本語 メモ.txt", "text/plain", 0, "Notes from the Kyoto shoot.\n", 1)
 	add(assets, "video/launch-teaser-final-cut-with-subtitles-and-music-1080p-for-the-spring-campaign.mp4", "video/mp4", 48_318_382, "", 9)
 
-	backups := &r2Bucket{name: "acme-backups", location: "enam", jurisdiction: "default", class: "InfrequentAccess", created: day(300)}
+	backups := &r2Bucket{name: "acme-backups", location: "enam", jurisdiction: "default", class: "InfrequentAccess", created: day(300),
+		sippy: map[string]any{"enabled": true, "source": map[string]any{"provider": "aws", "bucket": "acme-nightly", "region": "us-east-1"}, "destination": map[string]any{"provider": "r2", "account": AccountID, "bucket": "acme-backups", "accessKeyId": "7a1f0c62d95e4b38a40bd1e6f2c7935d"}}}
 	for i := range 640 {
 		add(backups, "db/"+demoTime.AddDate(0, 0, -i).Format("2006-01-02")+".sql.gz", "application/gzip", 2_100_000+int64(i%17)*31_337, "", i)
 	}
@@ -371,6 +374,7 @@ func r2Data(s *Server) {
 	r2Settings(s, handle, guarded)
 	r2Notices(s, buckets[0], find)
 	r2Catalogs(s, find)
+	r2Migration(s, find)
 }
 
 // r2Notices answers the event notifications of buckets, whose paths are apart from the rest of R2's. assets has one to start with.

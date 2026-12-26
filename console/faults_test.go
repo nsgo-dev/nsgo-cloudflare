@@ -188,6 +188,20 @@ func TestLostImport(t *testing.T) {
 	app.WaitFor("text:192.0.2.99", wait)
 }
 
+// TestLostMigration starts a migration whose answer is lost: the list has it, or the user would start another.
+func TestLostMigration(t *testing.T) {
+	headless(t)
+	s := faulty.New(cftest.Demo())
+	app := startService(t, s, "r2")
+	walk(app, "id:more", "id:migrations", "id:add-migration", "id:from-bucket <- acme-raw", "id:from-key-id <- AKIAEXAMPLE", "id:from-secret <- s3cret", "id:target-bucket", "id:target-bucket-acme-assets",
+		"id:target-key-id <- "+strings.Repeat("0a", 16), "id:target-secret <- "+strings.Repeat("0b", 32))
+	s.FailNext(faulty.At(http.MethodPost, "/slurper/jobs"), faulty.Lost)
+	walk(app, "id:migration-form-submit")
+	app.WaitFor("text:/It may have been done all the same/", wait)
+	walk(app, "id:migration-form-cancel", "id:confirm-action")
+	app.WaitFor("text:acme-raw", wait)
+}
+
 // TestHostnameAgain saves a hostname again after the answer was lost, which leaves it once.
 func TestHostnameAgain(t *testing.T) {
 	s := faulty.New(cftest.Demo())
@@ -323,6 +337,8 @@ var places = []struct {
 	{"r2", "object", []string{"id:bucket-acme-assets"}, "id:object-robots.txt", "id:object-download"},
 	{"r2", "settings", []string{"id:bucket-acme-assets"}, "id:settings", "id:edit-lifecycle"},
 	{"r2", "catalog", []string{"id:bucket-acme-lakehouse", "id:settings", "below id:catalog-tables"}, "id:entry-sales/", "id:entry-orders"},
+	{"r2", "migrations", []string{"id:more"}, "id:migrations", "text:acme-exports"},
+	{"r2", "migration", []string{"id:more", "id:migrations"}, "text:acme-exports", "id:progress-bar"},
 	{"r2", "metrics", []string{"id:bucket-acme-assets"}, "id:tab-metrics", "id:chart"},
 	{"r2", "access keys", []string{"id:more"}, "id:access-keys", "text:Contract archive"},
 	{"d1", "list", nil, "", "text:acme-prod"},
@@ -463,7 +479,7 @@ func TestUnreadPages(t *testing.T) {
 				app.WaitUntil(wait, func() bool { return app.Exists("text:/"+why+"/") || app.Exists(p.has) })
 				rule.Stop()
 				app.WaitUntil(wait, func() bool {
-					for _, again := range []string{"id:retry", "id:try-again"} {
+					for _, again := range []string{"id:retry", "id:try-again", "id:row-retry"} {
 						if app.Exists(again) {
 							app.Press(again + " >> nth=0")
 							return false

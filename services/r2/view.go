@@ -33,14 +33,16 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
 // The kinds of pages a route leads to.
 const (
-	pageBuckets   = ""
-	pageObjects   = "objects"
-	pageSettings  = "settings"
-	pageCORS      = "cors"
-	pageLifecycle = "lifecycle"
-	pageLocks     = "locks"
-	pageKeys      = "keys"
-	pageCatalog   = "catalog"
+	pageBuckets    = ""
+	pageObjects    = "objects"
+	pageSettings   = "settings"
+	pageCORS       = "cors"
+	pageLifecycle  = "lifecycle"
+	pageLocks      = "locks"
+	pageKeys       = "keys"
+	pageCatalog    = "catalog"
+	pageMigrations = "migrations"
+	pageMigration  = "migration"
 )
 
 type route struct {
@@ -51,10 +53,12 @@ type route struct {
 	Prefix string
 	// Namespace is what a page of the bucket's catalog shows, as joinNamespace writes it.
 	Namespace string
+	// Migration is what its own page shows until that is loaded.
+	Migration Migration
 }
 
 func (r route) same(o route) bool {
-	return r.Page == o.Page && r.Bucket.Ref == o.Bucket.Ref && r.Prefix == o.Prefix && r.Namespace == o.Namespace
+	return r.Page == o.Page && r.Bucket.Ref == o.Bucket.Ref && r.Prefix == o.Prefix && r.Namespace == o.Namespace && r.Migration.ID == o.Migration.ID
 }
 
 // view is what the pages share.
@@ -65,8 +69,8 @@ type view struct {
 	nav     *base.Nav[route]
 	buckets *core.Resource[[]Bucket]
 	files   *transfers
-	// objects and rules count the app's own changes, for the pages that show them to load again.
-	objects, rules *core.Signal[int]
+	// objects, rules and migrations count the app's own changes, for the pages that show them to load again.
+	objects, rules, migrations *core.Signal[int]
 	// s3 is the key the last link was signed with, for the next one. It is kept nowhere else.
 	s3 S3Key
 	// made is a new key while the dialog with its secret shows, which revealing says.
@@ -75,7 +79,7 @@ type view struct {
 }
 
 func (v View) build(cx *core.Scope) core.Node {
-	p := &view{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), objects: core.NewSignal(cx, 0), rules: core.NewSignal(cx, 0),
+	p := &view{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), objects: core.NewSignal(cx, 0), rules: core.NewSignal(cx, 0), migrations: core.NewSignal(cx, 0),
 		made: core.NewSignalFunc(cx, issued{}, nil), revealing: core.NewSignal(cx, false)}
 	p.buckets = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Bucket, error) {
 		return p.client.Buckets(ctx, v.AccountID)
@@ -83,7 +87,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.files = newTransfers(cx, p.client, func() { bump(p.objects) })
 	kit.Hold(cx, p.revealing.Get)
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.buckets, func(b Bucket) route { return route{Page: pageObjects, Bucket: b} }), func(r route) kit.Item { return kit.Item{ID: r.Bucket.key(), Name: r.Bucket.Name} })
-	pages := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
+	pages := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, depth func() int) base.NavPage {
 		switch r.Page {
 		case pageObjects:
 			return p.objectsPage(cx, r)
@@ -95,6 +99,10 @@ func (v View) build(cx *core.Scope) core.Node {
 			return p.keysPage(cx, r.Bucket.Ref)
 		case pageCatalog:
 			return p.catalogPage(cx, r)
+		case pageMigrations:
+			return p.migrationsPage(cx)
+		case pageMigration:
+			return p.migrationPage(cx, r.Migration, func() bool { return depth() == p.nav.Depth() })
 		}
 		if v.Back != nil {
 			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -142,7 +150,8 @@ func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.Cylinder, Title: locales.NoBuckets(cx), TestID: "empty"},
 		Then:  func(cx *core.Scope, _ func() []Bucket) core.Node { return v.bucketsTable(cx, query, shown) }}
 	return kit.Page{Title: locales.Title(cx), TestID: "r2", Body: core.Group{list, v.createForm(cx, open)},
-		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }}, export, kit.InDashboard(cx, kit.DashR2.In(v.AccountID))), add()}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }},
+			ui.MenuItem{Text: locales.Migrations(cx), Icon: lucide.FolderInput, TestID: "migrations", OnSelect: func() { v.nav.Push(route{Page: pageMigrations}) }}, export, kit.InDashboard(cx, kit.DashR2.In(v.AccountID))), add()}}.Screen(cx)
 }
 
 func (v *view) bucketsTable(cx *core.Scope, query *core.Signal[string], shown func() []Bucket) core.Node {
