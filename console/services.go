@@ -32,6 +32,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
@@ -47,6 +48,9 @@ func Services() []Service {
 		}},
 		{ID: "registrar", Section: locales.Domains, Title: locales.Registrar, Icon: lucide.BadgeCheck, View: func(s *session.Session, a session.Account) core.Node {
 			return registrar.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "webanalytics", Section: locales.Domains, Title: locales.WebAnalytics, Icon: lucide.ChartColumn, View: func(s *session.Session, a session.Account) core.Node {
+			return webanalytics.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "workers", Section: locales.Compute, Title: locales.Workers, Icon: lucide.Zap, View: func(s *session.Session, a session.Account) core.Node {
 			return workers.View{Session: s, AccountID: a.ID}
