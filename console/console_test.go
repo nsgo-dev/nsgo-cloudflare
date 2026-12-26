@@ -188,6 +188,23 @@ func TestZonePages(t *testing.T) {
 	}
 }
 
+// TestEmailName calls the email page of a zone by its own title.
+func TestEmailName(t *testing.T) {
+	for locale, name := range map[string]string{"en-US": "Email", "zh-CN": "电子邮件"} {
+		app := nsgotest.Start(t, func(*core.Scope) core.Node {
+			return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
+		}, nsgotest.Size(1000, 760), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
+		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+		app.Press("id:zone-" + cftest.ZoneID)
+		app.WaitFor("id:page-email", 5*time.Second)
+		if label := app.Find("id:page-email").Props.Label; label != name {
+			t.Errorf("the page is called %q", label)
+		}
+		app.Press("id:page-email")
+		app.WaitFor("id:email >> text:/^"+name+"$/", 5*time.Second)
+	}
+}
+
 // TestLook saves each service's first page in the console; only a run on a platform draws.
 func TestLook(t *testing.T) {
 	look := func(name string, width core.Points, locale string, dark bool, only ...string) {
@@ -231,6 +248,21 @@ func TestLook(t *testing.T) {
 	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")
 	look("phone", 390, "en-US", false, "zones", "workers", "tunnels", "access", "tokens")
 
+	for name, width := range map[string]core.Points{"website": 1000, "phone-website": 360} {
+		t.Run(name, func(t *testing.T) {
+			app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+			if width < 720 {
+				app.WaitFor("id:service-zones", 5*time.Second)
+				app.Press("id:service-zones")
+			}
+			app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+			app.Press("id:zone-" + cftest.ZoneID)
+			app.WaitFor("id:page-email", 5*time.Second)
+			app.ScrollIntoView("id:page-email")
+			app.Advance(time.Second)
+			app.Screenshot(name)
+		})
+	}
 	for name, width := range map[string]core.Points{"details": 1000, "phone-details": 360} {
 		t.Run(name, func(t *testing.T) {
 			s := cftest.Demo()
