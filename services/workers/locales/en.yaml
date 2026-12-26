@@ -301,3 +301,18 @@ limitRule:
   message: "From 1 to {most}, or nothing for the plan’s own."
 runtimeSaved: "Runtime saved and deployed"
 settingKept: "Cloudflare kept the placement or the limit that was cleared. Clear it in its dashboard."
+
+importEnv: "Import .env"
+chooseFile: "Choose file…"
+envLine:
+  message: "Line {n, number} is not NAME=value."
+secretNamed:
+  message: "{name} is a secret"
+replaces:
+  message: "Replaces: {kind}"
+  description: "kind is what the name is now, such as Secret or Variable."
+takenBy:
+  message: "In use: {kind}"
+  description: "kind is what the name is now, such as D1 database; it cannot be replaced here."
+namesTaken: "Another binding or a secret has one of these names by now."
+envSaved: "Variables and secrets saved and deployed"

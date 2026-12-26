@@ -64,7 +64,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	for t := range s.seen {
 		s.seen[t] = core.NewSignal(cx, tab(t) == r.tab)
 	}
-	s.settings = load(s, p.client.Settings, tabOverview)
+	s.settings = load(s, p.client.Settings, tabOverview, tabSecrets)
 	s.observed = load(s, p.client.Observability, tabOverview, tabLogs)
 	s.metrics = load(s, func(ctx context.Context, account, script string) (Metrics, error) {
 		return p.client.Metrics(ctx, account, script, 24)
@@ -86,7 +86,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first},
 		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
-		tabSecrets:     {s.secrets},
+		tabSecrets:     {s.secrets, s.settings},
 		tabCode:        {s.modules},
 	}
 	loading := func() bool {
