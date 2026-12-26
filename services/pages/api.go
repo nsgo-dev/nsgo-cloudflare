@@ -1,9 +1,10 @@
-// Package pages shows and runs an account's Cloudflare Pages projects: their deployments with build logs, custom domains, variables and build settings. Client is for a program's own use, View for an app's screen.
+// Package pages shows and runs an account's Cloudflare Pages projects: their deployments with build logs, custom domains, variables, build settings and what their Functions run with. Client is for a program's own use, View for an app's screen.
 package pages
 
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -119,7 +120,10 @@ type BuildSettings struct {
 type Config struct {
 	// Variables are by name.
 	Variables []Variable
-	// FromFile is whether a Wrangler file in the repository sets the environment. The file then owns the plain variables, and only secrets are changed outside it.
+	// Bindings are by name.
+	Bindings []Binding
+	Runtime  Runtime
+	// FromFile is whether a Wrangler file in the repository sets the environment. The file then owns all of it, and only secrets are changed outside it.
 	FromFile bool
 }
 
@@ -194,8 +198,8 @@ type Domain struct {
 }
 
 var (
-	// ErrVariableExists is AddVariable's for a name in use.
-	ErrVariableExists = errors.New("a variable with this name exists already")
+	// ErrVariableExists is AddVariable's for a name that a variable or a binding has.
+	ErrVariableExists = errors.New("a variable or a binding with this name exists already")
 	// ErrEmptySecret refuses to replace a secret by nothing, which is what a secret read from Cloudflare holds.
 	ErrEmptySecret = errors.New("a secret needs a value")
 	// ErrNoSource is SetGit's for a project that takes uploads.
@@ -271,6 +275,13 @@ func projectOf(p *cfpages.Project) Project {
 		preview.add(name, string(v.Type), v.Value)
 	}
 	for env, c := range map[Environment]Config{Production: production, Preview: preview} {
+		raw := p.DeploymentConfigs.Production.JSON.RawJSON()
+		if env == Preview {
+			raw = p.DeploymentConfigs.Preview.JSON.RawJSON()
+		}
+		var now envConfig
+		_ = json.Unmarshal([]byte(raw), &now)
+		c.Bindings, c.Runtime = now.bindings(), now.runtime()
 		slices.SortFunc(c.Variables, func(a, b Variable) int { return strings.Compare(a.Name, b.Name) })
 		out.Configs[env] = c
 	}
@@ -443,7 +454,7 @@ func (c *Client) DeleteVariable(ctx context.Context, accountID, project string, 
 	return c.changeVariable(ctx, accountID, project, env, name, nil, false)
 }
 
-// changeVariable sends the one variable that changes: Cloudflare leaves names it is not sent as they are, and removes one sent as null. The others are never sent back, since a secret among them would be replaced by the nothing it reads as.
+// changeVariable sends the one variable that changes.
 func (c *Client) changeVariable(ctx context.Context, accountID, project string, env Environment, name string, v *Variable, adding bool) error {
 	var change any
 	if v != nil {
@@ -456,25 +467,20 @@ func (c *Client) changeVariable(ctx context.Context, accountID, project string, 
 		}
 		change = map[string]string{"type": kind, "value": v.Value}
 	}
-	var now struct {
-		Configs map[Environment]struct {
-			Variables map[string]any `json:"env_vars"`
-			Hash      string         `json:"wrangler_config_hash"`
-		} `json:"deployment_configs"`
-	}
-	path := projectPath(accountID, project)
-	if err := c.session.JSON(ctx, http.MethodGet, path, nil, nil, &now); err != nil {
+	now, err := c.config(ctx, accountID, project, env)
+	if err != nil {
 		return err
 	}
-	if _, exists := now.Configs[env].Variables[name]; exists && adding {
+	if adding && len(now.kinds(name)) > 0 {
 		return ErrVariableExists
 	}
-	config := map[string]any{"env_vars": map[string]any{name: change}}
-	if hash := now.Configs[env].Hash; hash != "" {
+	config := map[string]any{variablesKey: map[string]any{name: change}}
+	if hash := now.text(hashKey); hash != "" {
 		// Wrangler sends the hash of the project's file back with each such change, so the environment stays the file's.
-		config["wrangler_config_hash"] = hash
+		config[hashKey] = hash
 	}
-	return c.session.JSON(ctx, http.MethodPatch, path, nil, map[string]any{"deployment_configs": map[Environment]any{env: config}}, nil)
+	_, err = c.patch(ctx, accountID, project, env, config)
+	return err
 }
 
 // deploymentsPerPage is Cloudflare's own page size.
