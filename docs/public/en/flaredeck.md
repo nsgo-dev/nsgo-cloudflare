@@ -97,6 +97,16 @@ After a crash, Flaredeck offers to save the report of it, which the settings kee
 
 On Windows and Linux, **File > New window** opens another window with the same sign-in, at the page of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.
 
+## In the menu bar and the Dock
+
+**Settings > Show in the menu bar**, or **Show in the system tray** on Windows and Linux, adds an icon that is off until you turn it on. Its first line says how the account in use is, as the home page counts it: how many tunnels lost connections, how many websites are not active, and how many projects' latest deployment failed. While one of them is not zero, the icon has an exclamation mark. Like the home page, it leaves out a service that is not in the sidebar. Flaredeck asks for the three lists once for all its windows and no more often than every five minutes, only while the icon is on and you are signed in and past the lock.
+
+The menu has what you pinned, **Purge cache** for a pinned website, which asks first, and **Quit Flaredeck**. While Flaredeck is locked or signed out, it says so and names nothing of the account.
+
+With the icon on, Flaredeck keeps running when you close its last window, and opens one again from the icon, the Dock or the Start menu. A Linux desktop without a place for such icons, such as GNOME without an extension, shows none, and Flaredeck then quits with its last window as before.
+
+The menu of Flaredeck's own icon in the Dock or the taskbar has what you pinned too, and **New window** on Windows and Linux. Windows keeps that menu while Flaredeck does not run, so there the pins are left out while **Lock when away** is on, and of a sign-in that is not saved.
+
 ## Settings
 
 **Settings** is under the sidebar and on the sign-in page, and on macOS in the Flaredeck menu.
@@ -105,6 +115,7 @@ On Windows and Linux, **File > New window** opens another window with the same s
 - **Language**: the system's, English or Simplified Chinese.
 - **Open with**: the service that Flaredeck starts with, or the one you left. On a phone, it starts with the list of services unless you choose one here.
 - **Lock when away**: Flaredeck asks for [who you are](signing-in.md#lock-flaredeck) at launch and after that long away.
+- **Show in the menu bar** or **Show in the system tray**: [an icon](#in-the-menu-bar-and-the-dock) with the account's state and what you pinned.
 - **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
 - **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
 - **Network**: a [proxy](#use-a-proxy).

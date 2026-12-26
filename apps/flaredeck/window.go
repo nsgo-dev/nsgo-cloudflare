@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 
@@ -41,6 +42,44 @@ func (s *state) newWindow(cx *core.Scope, place console.Place, account string) *
 	w := &window{state: s, number: s.numbered, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
 	s.windows = append(s.windows, w)
 	return w
+}
+
+// openFirst opens the main window where the last one was, and has then go on with it.
+func (s *state) openFirst(then func(w *window)) {
+	place, account := s.storedPlace.GetUntracked(), s.storedAccount.GetUntracked()
+	if place.Service == "" {
+		// Versions before links kept no more than the service.
+		place.Service = core.NewPersisted(s.app, "console.service", "", core.PersistOptions{}).GetUntracked()
+	}
+	place, chosen := s.firstPage(place)
+	nsgo.SetMainView(s.app, func(cx *core.Scope) core.Node {
+		w := s.newWindow(cx, place, account)
+		w.opening = chosen
+		s.app.Post(func() { then(w) })
+		return w.root(cx)
+	})
+}
+
+// front is the window in front, nil while the app has none.
+func (s *state) front() *window {
+	if len(s.windows) == 0 {
+		return nil
+	}
+	m := desktop.MainWindow(s.app)
+	return s.windows[max(slices.IndexFunc(s.windows, func(w *window) bool { return m != nil && w.self == m }), 0)]
+}
+
+// present brings the window in front before the user, or opens one where the tray has kept the app without any, and has then go on with it.
+func (s *state) present(then func(w *window)) {
+	w := s.front()
+	if w == nil {
+		s.openFirst(then)
+		return
+	}
+	if w.self != nil {
+		w.self.Focus()
+	}
+	then(w)
 }
 
 // more reports whether the app can have more windows. A Mac has one menu bar for all of them, whose shortcuts must act on the window in front, and NSGo does not tell which one that is.
@@ -93,17 +132,16 @@ func (w *window) follow(cx *core.Scope) {
 	if w.self == nil {
 		return
 	}
-	if !core.Untracked(cx, w.more) {
-		return
+	if core.Untracked(cx, w.more) {
+		cx.OnKeyWith(windowShortcut, core.KeyOptions{YieldsToMenu: true, Title: func() string { return locales.NewWindow(cx) }}, func() {
+			if w.session.GetUntracked() != nil && !w.lock.locked.GetUntracked() {
+				w.openAnother()
+			}
+		})
 	}
-	cx.OnKeyWith(windowShortcut, core.KeyOptions{YieldsToMenu: true, Title: func() string { return locales.NewWindow(cx) }}, func() {
-		if w.session.GetUntracked() != nil && !w.lock.locked.GetUntracked() {
-			w.openAnother()
-		}
-	})
 	w.self.OnClosing(cx, func(c *desktop.WindowClosing) {
-		// The last one ends the app, which quit asks about.
-		if len(w.windows) == 1 || !w.holding() {
+		// The last one ends the app where the tray does not keep it, which quit asks about.
+		if len(w.windows) == 1 && !w.tray.keeps || !w.holding() {
 			return
 		}
 		c.Cancel()

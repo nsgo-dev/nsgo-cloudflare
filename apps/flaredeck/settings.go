@@ -5,6 +5,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -139,6 +140,15 @@ func (w *window) general(cx *core.Scope, narrow func() bool, signedIn, lockable 
 		}}})
 	}
 	groups[0].Items = append(groups[0].Items, w.noticesSetting(cx))
+	if desktop.IsAvailable(cx) {
+		title, text := locales.TraySystem(cx), locales.TrayStays(cx)
+		if cx.Env().OS() == core.OSMacOS {
+			title = locales.TrayMenuBar(cx)
+		} else if w.tray.missing.Get() {
+			text = locales.TrayMissing(cx)
+		}
+		groups[0].Items = append(groups[0].Items, ui.SettingsItem{ID: "tray", Title: title, Description: text, Control: ui.Switch{Checked: w.tray.on.Get, OnChange: w.tray.on.Set, Label: title, TestID: "tray"}})
+	}
 	if signedIn {
 		groups = append(groups, ui.SettingsGroup{ID: "sign-ins", Title: locales.SignIns(cx), Items: []ui.SettingsItem{{ID: "sign-ins", Content: inCard(narrow, w.signIns)}}})
 	}
