@@ -1,4 +1,4 @@
-// Package rules shows and changes what a zone does to requests beside protecting itself: redirects, URL rewrites, header changes, and cache, origin, configuration and compression rules and snippets, with Cloudflare's managed transforms, URL normalization and the older page rules. Client is for a program's own use, View for an app's screen. Package firewall has the WAF's rules.
+// Package rules shows and changes what a zone does to requests beside protecting itself: redirects, URL rewrites, header changes, and cache, origin, configuration and compression rules, custom errors and snippets, with Cloudflare's managed transforms, URL normalization and the older page rules. Client is for a program's own use, View for an app's screen. Package firewall has the WAF's rules.
 package rules
 
 import (
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/custom_pages"
 	"github.com/cloudflare/cloudflare-go/v7/managed_transforms"
 	"github.com/cloudflare/cloudflare-go/v7/page_rules"
 	"github.com/cloudflare/cloudflare-go/v7/snippets"
@@ -34,12 +35,13 @@ const (
 	Origins         Phase = "http_request_origin"
 	RequestHeaders  Phase = "http_request_late_transform"
 	CacheRules      Phase = "http_request_cache_settings"
+	CustomErrors    Phase = "http_custom_errors"
 	ResponseHeaders Phase = "http_response_headers_transform"
 	Compression     Phase = "http_response_compression"
 )
 
 // Phases are all the phases of this package.
-var Phases = []Phase{Redirects, Rewrites, Configuration, Origins, RequestHeaders, CacheRules, ResponseHeaders, Compression}
+var Phases = []Phase{Redirects, Rewrites, Configuration, Origins, RequestHeaders, CacheRules, CustomErrors, ResponseHeaders, Compression}
 
 // The actions of the phases' rules, as Cloudflare names them.
 const (
@@ -49,6 +51,7 @@ const (
 	actionCache     = "set_cache_settings"
 	actionConfigure = "set_config"
 	actionCompress  = "compress_response"
+	actionAnswer    = "serve_error"
 )
 
 // Action is what the rules of p do, as Cloudflare names it.
@@ -66,6 +69,8 @@ func (p Phase) Action() string {
 		return actionCache
 	case Compression:
 		return actionCompress
+	case CustomErrors:
+		return actionAnswer
 	}
 	return ""
 }
@@ -187,6 +192,16 @@ type Origin struct {
 	Port int
 }
 
+// Answer is what a visitor gets in the place of an error, a response of the status 400 or above.
+type Answer struct {
+	// ContentType is "text/html", "text/plain", "application/json" or "text/xml".
+	ContentType string
+	// Content is the body, where Cloudflare fills in "::RAY_ID::", "::CLIENT_IP::" and "::GEO::". It is empty with Asset, the name of a page the zone keeps with Cloudflare for its rules.
+	Content, Asset string
+	// Status is 400 to 999, or zero for that of the error.
+	Status int
+}
+
 // The values of a setting that is on or off.
 const (
 	On  = "true"
@@ -235,7 +250,7 @@ var CacheOptions = []Configurable{
 	{"origin_error_page_passthru", []string{On, Off}},
 }
 
-// Rule is a rule of a phase. Which of Redirect to Compression mean something depends on the phase's action.
+// Rule is a rule of a phase. Which of Redirect to Answer mean something depends on the phase's action.
 type Rule struct {
 	ID          string
 	Description string
@@ -256,7 +271,9 @@ type Rule struct {
 	Config map[string]string
 	// Compression are algorithms, the preferred one first: "zstd", "brotli", "gzip", and one of "auto", "default" and "none" at the end.
 	Compression []string
-	Modified    time.Time
+	// Answer belongs to CustomErrors.
+	Answer   Answer
+	Modified time.Time
 	// fields are the rule as Cloudflare keeps it, with what Rule does not show.
 	fields map[string]json.RawMessage
 }
@@ -268,7 +285,7 @@ func (r Rule) Same(o Rule) bool {
 
 func (r Rule) sameAction(o Rule) bool {
 	return r.Action == o.Action && r.Redirect == o.Redirect && sameValue(r.Path, o.Path) && sameValue(r.Query, o.Query) && slices.Equal(r.Headers, o.Headers) && r.Cache.same(o.Cache) && r.Origin == o.Origin &&
-		maps.Equal(r.Config, o.Config) && slices.Equal(r.Compression, o.Compression)
+		maps.Equal(r.Config, o.Config) && slices.Equal(r.Compression, o.Compression) && r.Answer == o.Answer
 }
 
 func sameValue(a, b *Value) bool { return a == b || a != nil && b != nil && *a == *b }
@@ -308,6 +325,8 @@ func (r Rule) known() []string {
 		return slices.Collect(maps.Keys(r.Config))
 	case actionCompress:
 		return []string{"algorithms"}
+	case actionAnswer:
+		return []string{"content_type", "content", "asset_name", "status_code"}
 	}
 	return nil
 }
@@ -634,6 +653,10 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 		for _, a := range algorithms {
 			r.Compression = append(r.Compression, a.Name)
 		}
+	case actionAnswer:
+		for name, to := range map[string]any{"content_type": &r.Answer.ContentType, "content": &r.Answer.Content, "asset_name": &r.Answer.Asset, "status_code": &r.Answer.Status} {
+			_ = json.Unmarshal(params[name], to)
+		}
 	}
 	return r
 }
@@ -797,6 +820,17 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 		}
 		params["algorithms"] = encode(algorithms)
 	}
+	for name, v := range map[string][2]string{"content_type": {before.Answer.ContentType, r.Answer.ContentType}, "content": {before.Answer.Content, r.Answer.Content}, "asset_name": {before.Answer.Asset, r.Answer.Asset}} {
+		if v[0] != v[1] {
+			text(params, name, v[1])
+		}
+	}
+	if status := r.Answer.Status; status != before.Answer.Status {
+		delete(params, "status_code")
+		if status != 0 {
+			params["status_code"] = encode(status)
+		}
+	}
 	fields["action_parameters"] = encode(params)
 	return fields
 }
@@ -808,12 +842,13 @@ type Client struct {
 	normalization *url_normalization.URLNormalizationService
 	pageRules     *page_rules.PageRuleService
 	snippets      *snippets.SnippetService
+	errorPages    *custom_pages.CustomPageService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
 	o := s.Options()
-	return &Client{session: s, transforms: managed_transforms.NewManagedTransformService(o...), normalization: url_normalization.NewURLNormalizationService(o...), pageRules: page_rules.NewPageRuleService(o...), snippets: snippets.NewSnippetService(o...)}
+	return &Client{session: s, transforms: managed_transforms.NewManagedTransformService(o...), normalization: url_normalization.NewURLNormalizationService(o...), pageRules: page_rules.NewPageRuleService(o...), snippets: snippets.NewSnippetService(o...), errorPages: custom_pages.NewCustomPageService(o...)}
 }
 
 // rulesets sends a request about a zone's rulesets, path under them, and reads the ruleset it answers. The SDK's types know only some of a rule's parts and would drop the others from what is written back, so rules travel as they are.
