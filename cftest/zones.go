@@ -135,7 +135,8 @@ func zonesData(s *Server) {
 				"ssl": "full", "always_use_https": "on", "automatic_https_rewrites": "on", "min_tls_version": "1.2", "tls_1_3": "on",
 				"opportunistic_encryption": "on", "security_header": map[string]any{"strict_transport_security": map[string]any{"enabled": false, "max_age": 0, "include_subdomains": false, "preload": false, "nosniff": false}},
 				"brotli": "on", "http3": "on", "0rtt": "off", "early_hints": "on", "websockets": "on", "ipv6": "on",
-				"challenge_ttl": 1800, "ciphers": []string{}, "origin_max_http_version": "2",
+				"browser_check": "on", "challenge_ttl": 1800, "email_obfuscation": "on", "hotlink_protection": "off",
+				"ciphers": []string{}, "origin_max_http_version": "2",
 			} {
 				of[id] = map[string]any{"id": id, "value": value, "editable": true, "modified_on": demoTime}
 			}
@@ -302,6 +303,9 @@ func settable(id string, value any) bool {
 		}
 		return slices.Contains(list, v)
 	case float64:
+		if id == "challenge_ttl" {
+			return slices.Contains([]float64{300, 900, 1800, 2700, 3600, 7200, 10800, 14400, 28800, 57600, 86400, 604800, 2592000, 31536000}, v)
+		}
 		return v >= 0 && v <= 31536000
 	case map[string]any:
 		header, ok := v["strict_transport_security"].(map[string]any)
