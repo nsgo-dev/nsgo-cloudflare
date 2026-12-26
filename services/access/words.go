@@ -55,13 +55,13 @@ func destinationText(cx *core.Scope, kind string) string {
 		return locales.PublicHost(cx)
 	case "private":
 		return locales.PrivateHost(cx)
-	case "worker":
+	case Worker:
 		return "Worker"
-	case "preview_worker":
+	case WorkerPreviews:
 		return locales.WorkerPreviews(cx)
-	case "all_workers":
+	case AllWorkers:
 		return locales.AllWorkers(cx)
-	case "all_preview_workers":
+	case AllWorkerPreviews:
 		return locales.AllPreviews(cx)
 	case "via_mcp_server_portal":
 		return locales.Mcp(cx)
