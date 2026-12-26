@@ -336,6 +336,12 @@ func TestNextVersion(t *testing.T) {
 	app.WaitFor("id:version-info >> text:Upgrade the runtime", wait)
 }
 
+// toOldest scrolls the deployments to their end once more of them are there than the 25 of a page, in rows 40 points high. The first page's end is so near that the next comes by itself.
+func toOldest(app *nsgotest.App) {
+	app.WaitUntil(wait, func() bool { return app.Find("id:deployment").Children[0].Content.Height > 25*40 })
+	app.Scroll("id:deployment", 5000)
+}
+
 // TestVersionsLate loads the versions that name the older deployments when the list's end was reached before the first of them came.
 func TestVersionsLate(t *testing.T) {
 	s := cftest.Demo()
@@ -348,11 +354,8 @@ func TestVersionsLate(t *testing.T) {
 	}}.session(), 900, desktop)
 	open(t, app, "acme-api", "deployments")
 	app.WaitFor("text:Active", wait)
-	app.ScrollTo("id:deployment", core.Point{Y: 5000})
-	app.Settle()
+	toOldest(app)
 	close(first)
-	app.WaitFor("text:/^v30$/", wait)
-	app.ScrollTo("id:deployment", core.Point{Y: 5000})
 	app.WaitFor("text:/^v3$/", wait)
 }
 
@@ -368,12 +371,11 @@ func TestVersionsFailure(t *testing.T) {
 	}}.session(), 900, desktop)
 	open(t, app, "acme-api", "deployments")
 	app.WaitFor("text:Active", wait)
-	app.ScrollTo("id:deployment", core.Point{Y: 5000})
 	app.WaitFor("id:trouble >> text:/no route to host/", wait)
 	fail.Store(false)
 	app.Press("id:try-again")
 	app.WaitForGone("id:trouble", wait)
-	app.ScrollTo("id:deployment", core.Point{Y: 5000})
+	toOldest(app)
 	app.WaitFor("text:/^v3$/", wait)
 }
 
