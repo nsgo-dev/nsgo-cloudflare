@@ -129,7 +129,7 @@ func (d *listDialogs) render(cx *core.Scope) core.Node {
 			for i, t := range typesOf {
 				options[i] = ui.Option[string]{Value: t, Label: typeText(cx, t), TestID: "type-" + t}
 			}
-			fields = append(fields, kit.Field{Label: locales.Type(cx), Control: ui.Select[string]{Options: options, Value: d.kind.Get, OnChange: d.kind.Set, Label: locales.Type(cx), Style: selectStyle, TestID: "list-type"}})
+			fields = append(fields, kit.Field{Label: locales.Type(cx), Control: ui.Select[string]{Options: options, Value: d.kind.Get, OnChange: d.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "list-type"}})
 		} else {
 			title = locales.EditList(cx)
 		}

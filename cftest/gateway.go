@@ -61,6 +61,7 @@ func gatewayData(s *Server) {
 	categories := parse(`[
 		{"id":1,"name":"Ads","class":"free","beta":false,"subcategories":[{"id":66,"name":"Advertisements","class":"free"}]},
 		{"id":2,"name":"Adult Themes","class":"free","subcategories":[{"id":67,"name":"Adult Themes","class":"free"},{"id":125,"name":"Nudity","class":"free"},{"id":133,"name":"Pornography","class":"free"}]},
+		{"id":3,"name":"Business & Economy","class":"free","subcategories":[{"id":75,"name":"Business","class":"free"},{"id":89,"name":"Economy & Finance","class":"free"}]},
 		{"id":7,"name":"Entertainment","class":"free","subcategories":[{"id":100,"name":"Gaming","class":"free"},{"id":164,"name":"Video Streaming","class":"free"}]},
 		{"id":8,"name":"Gambling","class":"free","subcategories":[{"id":99,"name":"Gambling","class":"free"}]},
 		{"id":21,"name":"Security threats","class":"premium","subcategories":[{"id":68,"name":"Anonymizer","class":"premium"},{"id":80,"name":"Command and Control & Botnet","class":"premium"},{"id":83,"name":"Cryptomining","class":"premium"},{"id":117,"name":"Malware","class":"premium"},{"id":131,"name":"Phishing","class":"premium"},{"id":151,"name":"Spam","class":"premium"},{"id":175,"name":"DNS Tunneling","class":"premium"}]},
