@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's Email Routing and changes it: the rules, the account's destination addresses, and whether it is on with the DNS records it needs. It fills what holds it.
+// View shows a zone's Email Routing and changes it: the rules, the account's destination addresses, the mail that came, and whether it is on with the DNS records it needs. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -32,6 +32,7 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 const (
 	tabRules        = "rules"
 	tabDestinations = "destinations"
+	tabActivity     = "activity"
 	tabSettings     = "settings"
 )
 
@@ -49,6 +50,7 @@ type page struct {
 	addresses *core.Resource[[]Address]
 	scripts   *core.Resource[[]Script]
 	wanted    *core.Signal[string]
+	activity  *activity
 
 	query *core.Signal[string]
 	// saving changes a rule, routing the settings.
@@ -76,6 +78,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.scripts = core.NewResource(cx, p.when(wantScripts), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
 		return p.client.Scripts(ctx, v.AccountID)
 	})
+	p.activity = newActivity(p)
 	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Back: v.Back, TestID: "email", Body: p.body(cx), Actions: []core.Node{kit.Refresh(cx, p.loading, p.refresh), p.add(cx)}})
 }
 
@@ -84,6 +87,7 @@ const (
 	wantDNS       = "dns"
 	wantAddresses = "addresses"
 	wantScripts   = "scripts"
+	wantActivity  = "activity"
 )
 
 func (p *page) when(what string) func() (struct{}, bool) {
@@ -103,32 +107,51 @@ func (p *page) show(tab string) {
 	switch tab {
 	case tabDestinations:
 		p.want(wantAddresses)
+	case tabActivity:
+		p.want(wantActivity)
 	case tabSettings:
 		p.want(wantDNS)
 	}
 	p.tab.Set(tab)
 }
 
+// tabs scroll sideways where they do not fit, as on a phone.
+func (p *page) tabs(cx *core.Scope) core.Node {
+	labels := map[string]*core.Ref{}
+	option := func(tab, label string) ui.Option[string] {
+		labels[tab] = &core.Ref{}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+	}
+	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
+		option(tabRules, locales.Rules(cx)), option(tabDestinations, locales.Destinations(cx)), option(tabActivity, locales.Activity(cx)), option(tabSettings, locales.Settings(cx))}}
+	cx.Effect(func() {
+		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
+	})
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
+		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
+}
+
 func (p *page) body(cx *core.Scope) core.Node {
-	tabs := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		{Value: tabRules, Label: locales.Rules(cx), TestID: "tab-rules"}, {Value: tabDestinations, Label: locales.Destinations(cx), TestID: "tab-destinations"}, {Value: tabSettings, Label: locales.Settings(cx), TestID: "tab-settings"}}}
-	return core.Group{core.VStack(ui.FillRest,
-		core.View{Style: core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine, FlexShrink: core.NoShrink}, Children: []core.Node{tabs}},
+	return core.Group{core.VStack(ui.FillRest, p.tabs(cx),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch p.tab.Get() {
 			case tabDestinations:
 				return p.destinationsView(cx)
+			case tabActivity:
+				return p.activity.view(cx)
 			case tabSettings:
 				return p.settingsView(cx)
 			}
 			return core.VStack(ui.FillRest, p.notice(cx), p.rulesView(cx))
-		})), core.Dynamic(p.ruleDialog), p.addressDialog(cx), core.Dynamic(p.addressInfo), p.confirm}
+		})), core.Dynamic(p.ruleDialog), p.addressDialog(cx), core.Dynamic(p.addressInfo), core.Dynamic(p.activity.info), p.confirm}
 }
 
 func (p *page) loading() bool {
 	switch p.tab.Get() {
 	case tabDestinations:
 		return p.addresses.Loading()
+	case tabActivity:
+		return p.activity.loading()
 	case tabSettings:
 		return p.settings.Loading() || p.dns.Loading()
 	}
@@ -139,6 +162,8 @@ func (p *page) refresh() {
 	switch p.tab.GetUntracked() {
 	case tabDestinations:
 		p.addresses.Refetch()
+	case tabActivity:
+		p.activity.refetch()
 	case tabSettings:
 		p.settings.Refetch()
 		p.dns.Refetch()
@@ -202,6 +227,11 @@ func (p *page) notice(cx *core.Scope) core.Node {
 			core.Icon{SVGFunc: lucide.TriangleAlert, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Color: core.ColorWarning, FlexShrink: core.NoShrink}},
 			core.Text{Content: text, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}, button}}
 	})
+}
+
+// tall is the content of a dialog that a short window has no room for, which scrolls between its title and its buttons.
+func tall(children ...core.Node) []core.Node {
+	return []core.Node{core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.VStack(core.Style{Gap: 16}, children...)}}}
 }
 
 // caption is a muted line under a control.

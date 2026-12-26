@@ -1,4 +1,4 @@
-// Package email shows and changes the Email Routing of a zone: whether it is on, the DNS records it needs, its rules and the account's destination addresses. Client is for a program's own use, View for an app's screen.
+// Package email shows and changes the Email Routing of a zone: whether it is on, the DNS records it needs, its rules, the account's destination addresses and the mail that came. Client is for a program's own use, View for an app's screen.
 package email
 
 import (
