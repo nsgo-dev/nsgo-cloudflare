@@ -96,7 +96,7 @@ type site struct {
 // screen is the page of r, a zone's.
 func (s *site) screen(cx *core.Scope, r route, back func()) base.NavPage {
 	if r.page == scanPage {
-		return kit.Embed(dns.View{Session: s.session, ZoneID: r.zone.ID, ZoneName: r.zone.Name, Scan: true, Free: r.zone.Plan == freePlan, Back: back})
+		return kit.Embed(dns.View{Session: s.session, AccountID: r.zone.AccountID, ZoneID: r.zone.ID, ZoneName: r.zone.Name, Scan: true, Free: r.zone.Plan == freePlan, Back: back})
 	}
 	for _, p := range s.pages {
 		if p.ID == r.page {
