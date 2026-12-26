@@ -60,6 +60,7 @@ func TestLargeAccount(t *testing.T) {
 		"turnstile":      {account + "challenges/widgets", "sitekey", "name", "widget", 1000, 100},
 		"members":        {account + "members", "id", "email", "member", 500, 50},
 		"lists":          {account + "rules/lists", "id", "name", "list", 1000, 0},
+		"securitycenter": {account + "security-center/insights", "id", "subject", "insight", 3000, 1000},
 		"tokens":         {"/user/tokens", "id", "name", "token", 500, 50},
 		"notifications":  {account + "alerting/v3/policies", "id", "name", "policy", 1000, 0},
 	} {
@@ -70,6 +71,11 @@ func TestLargeAccount(t *testing.T) {
 				all = make([]map[string]any, c.n)
 				for i := range all {
 					all[i] = map[string]any{"name": fmt.Sprintf("scale-%05d", i), "creation_date": "2026-01-02T03:04:05Z"}
+				}
+			} else if service == "securitycenter" {
+				all = make([]map[string]any, c.n)
+				for i := range all {
+					all[i] = map[string]any{"id": fmt.Sprintf("%032d", i), "issue_class": "a_record_dangling", "severity": "Low", "subject": fmt.Sprintf("scale-%05d", i)}
 				}
 			} else {
 				all = grow(t, s, strings.Replace(c.path[1:], "{account}", cftest.AccountID, 1), c.n, c.id, c.name)
@@ -84,6 +90,12 @@ func TestLargeAccount(t *testing.T) {
 					}
 					_ = json.Unmarshal(cftest.Page(r, all).Body, &body)
 					return cftest.Result(map[string]any{"buckets": body.Result})
+				case service == "securitycenter":
+					var body struct {
+						Result []json.RawMessage `json:"result"`
+					}
+					_ = json.Unmarshal(cftest.Page(r, all).Body, &body)
+					return cftest.Result(map[string]any{"count": len(all), "issues": body.Result})
 				case c.page == 0:
 					return cftest.Result(all)
 				}
