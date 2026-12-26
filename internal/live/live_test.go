@@ -29,6 +29,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/securitycenter"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
@@ -166,7 +167,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling,
+	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling,
 }
 
 func TestRead(t *testing.T) {
@@ -334,6 +335,17 @@ func readLists(t *testing.T, ctx context.Context, s *session.Session, account st
 		report(t, "items", func(p lists.Page) int { return len(p.Items) })(c.Items(ctx, account, l.ID, lists.Query{}))
 	}
 	report(t, "bulk redirects", func(s lists.Ruleset) int { return len(s.Rules) })(c.Rules(ctx, account))
+}
+
+func readSecurityCenter(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := securitycenter.NewClient(s)
+	report(t, "archived insights", many[securitycenter.Insight])(c.List(ctx, account, true))
+	for _, i := range report(t, "insights", many[securitycenter.Insight])(c.List(ctx, account, false)) {
+		if i.More {
+			report(t, "context", func(s string) int { return len(s) })(c.Context(ctx, account, i.ID))
+			break
+		}
+	}
 }
 
 func readWebAnalytics(t *testing.T, ctx context.Context, s *session.Session, account string) {

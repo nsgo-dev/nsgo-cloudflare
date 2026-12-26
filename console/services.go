@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/securitycenter"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
@@ -105,6 +106,9 @@ func Services() []Service {
 		}},
 		{ID: "lists", Section: locales.Security, Title: locales.Lists, Icon: lucide.ListChecks, View: func(s *session.Session, a session.Account) core.Node {
 			return lists.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "securitycenter", Section: locales.Security, Title: locales.SecurityInsights, Icon: lucide.Siren, View: func(s *session.Session, a session.Account) core.Node {
+			return securitycenter.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "account", Section: locales.Manage, Title: locales.AccountProfile, Icon: lucide.Settings, View: func(s *session.Session, a session.Account) core.Node {
 			return account.View{Session: s, AccountID: a.ID}
