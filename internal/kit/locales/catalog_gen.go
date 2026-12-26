@@ -977,7 +977,7 @@ func Comma(cx *core.Scope) string { return textFor(cx, textComma) }
 // Comma is the package's Comma in the language of msgs.
 func (msgs Messages) Comma() string { return msgs.text(textComma) }
 
-// Ended says "{work, select, deployment {Deployment} build {Build} upload {Upload} import {Import} other {Export}} of {name} {how, select, badly {failed} other {finished}}"
+// Ended says "{work, select, deployment {Deployment} build {Build} upload {Upload} import {Import} encoding {Encoding} other {Export}} of {name} {how, select, badly {failed} other {finished}}"
 // in the language the app shows under cx.
 //
 // The title of a system notification; name is a project's, a file's or the like. The keys of work and how are not to be translated.
@@ -1027,6 +1027,8 @@ func (msgs Messages) Ended(work string, name string, how string) string {
 				b.WriteString("Upload")
 			case "import":
 				b.WriteString("Import")
+			case "encoding":
+				b.WriteString("Encoding")
 			default:
 				b.WriteString("Export")
 			}
@@ -1053,6 +1055,8 @@ func (msgs Messages) Ended(work string, name string, how string) string {
 				b.WriteString("上传")
 			case "import":
 				b.WriteString("导入")
+			case "encoding":
+				b.WriteString("编码")
 			default:
 				b.WriteString("导出")
 			}

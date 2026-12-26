@@ -42,6 +42,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/securitycenter"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/stream"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
@@ -131,6 +132,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "images", Section: locales.Media, Title: locales.Images, Icon: lucide.Images, Permissions: []Permission{edit("images")}, View: func(s *session.Session, a session.Account) core.Node {
 			return images.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "stream", Section: locales.Media, Title: locales.Stream, Icon: lucide.Clapperboard, Permissions: []Permission{edit("stream")}, View: func(s *session.Session, a session.Account) core.Node {
+			return stream.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, Permissions: []Permission{edit("access"), edit("access_acct"), edit("access_service_token"), read("access_audit_log"), read("teams")}, View: func(s *session.Session, a session.Account) core.Node {
 			return access.View{Session: s, AccountID: a.ID}

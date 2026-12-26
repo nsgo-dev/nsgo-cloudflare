@@ -54,6 +54,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Rules | Adding page rules and editing what they do, since newer rules replace them; those there can be turned on and off, moved and deleted. In a cache rule: Cache Reserve, extra ports, the read timeout, range requests, `Vary` and header values in the cache key, which show and stay as they are. Adding files to a snippet, and trying one out before saving it. Custom error assets, which a rule can name; the headers of a custom error, which stay as they are; and previews of Cloudflare's own error pages. |
 | Security insights | Starting a scan and marking an insight as a false positive or an accepted risk. |
 | Waiting rooms | The page visitors wait on, its language, the queueing method, further hosts and paths, events and rules, which stay as they are. How many wait right now. |
+| Stream | Files over 200 MB, which go up in parts: upload them from an address or in the dashboard. Playing a video, whose page opens in the browser. Signing keys, watermarks, clips, more audio tracks, webhooks, simulcasting, links for others to upload with, and analytics. |
 | Web Analytics | Changing how a site gets its snippet, turning a site off and leaving out visitors from the EU. |
 | Workers | Editing the code of a Worker of several modules, which is read only here. Adding and editing bindings of the rarer types, such as rate limits, mTLS certificates and Secrets Store, which can be viewed and deleted. Splitting traffic between more than two versions. Counting and charting stored logs, saved queries, and looking at traces. Connecting a Worker to a repository, the build token, deploy hooks, and the build settings of a single preview. Requiring sign-in for all Workers at once, or on a single hostname of one, though the applications that do show here. Uploading a script to a dispatch namespace, and the settings of one there. |
 | Websites | Changing the plan, which charges the account and is led to in the dashboard. Traffic from more than 30 days ago, and narrowing it to one country, path or host. Ordering an advanced certificate, which costs money and is led to in the dashboard, deleting one, and where the private key of your own certificate may be kept. An origin or client certificate from a signing request of your own, and client certificates of your own authority. Image transformations, and buying Automatic Platform Optimization for a website on the free plan. Network speed tests, what visitors measured beside a speed test, which Web Analytics has, the advice of Lighthouse, and deleting tests. What a health check saw over time. AI crawlers by host, country or type of content, which of them ignore `robots.txt`, and charging them for visits. |
@@ -72,6 +73,7 @@ Models of Workers AI that only answer over a WebSocket, or whose input is their 
 | --- | --- |
 | Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. |
 | Image uploaded to Images | 10 MB |
+| Video uploaded to Stream | 200 MB. Cloudflare fetches up to 30 GB from an address. |
 | Value in KV | 25 MiB |
 | Value in Secrets Store | 64 KiB |
 | SQL file imported into D1 | 5 GiB |

@@ -42,7 +42,7 @@ comma:
   message: ", "
   description: "Stands between the items of a list."
 ended:
-  message: "{work, select, deployment {Deployment} build {Build} upload {Upload} import {Import} other {Export}} of {name} {how, select, badly {failed} other {finished}}"
+  message: "{work, select, deployment {Deployment} build {Build} upload {Upload} import {Import} encoding {Encoding} other {Export}} of {name} {how, select, badly {failed} other {finished}}"
   description: "The title of a system notification; name is a project's, a file's or the like. The keys of work and how are not to be translated."
 typeName:
   message: "Type {name} to confirm."
