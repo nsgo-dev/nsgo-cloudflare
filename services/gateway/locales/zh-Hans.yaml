@@ -91,6 +91,10 @@ is: "是"
 not: "不是"
 isNot:
   message: "{what}不是 {values}"
+bothOf:
+  message: "{first}，且{second}"
+eitherOf:
+  message: "{first}，或{second}"
 domain: "域名"
 host: "主机名"
 domainList: "列表中的域名"
