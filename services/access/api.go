@@ -298,16 +298,6 @@ func (a App) links() []link {
 	return list
 }
 
-// LoginMethod is an identity provider of the account.
-type LoginMethod struct {
-	ID, Name string
-	// Type is Cloudflare's name of it, such as "google-apps" or OneTimePIN.
-	Type string
-}
-
-// OneTimePIN is the type of the login method that emails a code.
-const OneTimePIN = "onetimepin"
-
 // Client reads and changes the Access settings of accounts.
 type Client struct {
 	session   *session.Session
@@ -474,56 +464,4 @@ func (c *Client) DeleteApp(ctx context.Context, accountID, id string) error {
 func (c *Client) RevokeSessions(ctx context.Context, accountID, id string) error {
 	_, err := c.apps.RevokeTokens(ctx, id, zero_trust.AccessApplicationRevokeTokensParams{AccountID: cloudflare.F(accountID)}, session.Once())
 	return err
-}
-
-// LoginMethods returns the account's identity providers by name.
-func (c *Client) LoginMethods(ctx context.Context, accountID string) ([]LoginMethod, error) {
-	var list []LoginMethod
-	var seen map[string]struct{}
-	for pageNum := int64(1); ; pageNum++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		var page struct {
-			Result []struct {
-				ID   string `json:"id"`
-				Name string `json:"name"`
-				Type string `json:"type"`
-			} `json:"result"`
-			Info struct {
-				TotalCount int   `json:"total_count"`
-				TotalPages int64 `json:"total_pages"`
-			} `json:"result_info"`
-		}
-		if _, err := c.providers.List(ctx, zero_trust.IdentityProviderListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(&page)); err != nil {
-			return nil, err
-		}
-		if len(page.Result) == 0 {
-			break
-		}
-		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
-			list = make([]LoginMethod, 0, min(page.Info.TotalCount, 100000))
-		}
-		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
-			seen = make(map[string]struct{}, len(page.Result))
-		}
-		added := 0
-		for _, p := range page.Result {
-			if seen != nil {
-				if _, dup := seen[p.ID]; dup {
-					continue
-				}
-				seen[p.ID] = struct{}{}
-			}
-			list = append(list, LoginMethod{ID: p.ID, Name: p.Name, Type: p.Type})
-			added++
-		}
-		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
-			break
-		}
-	}
-	if list == nil {
-		list = []LoginMethod{}
-	}
-	return byName(list, func(m LoginMethod) string { return cmp.Or(m.Name, m.Type) }), nil
 }

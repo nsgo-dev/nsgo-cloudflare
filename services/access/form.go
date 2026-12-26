@@ -134,7 +134,7 @@ func publicHosts(a App) []string {
 }
 
 func newAppForm(p *page, cx *core.Scope, a App, saved func(App)) *appForm {
-	p.want(tabPolicies, tabGroups, tabTokens, methods)
+	p.want(tabPolicies, tabGroups, tabTokens, tabMethods)
 	list := func(of []string) *core.Signal[[]string] { return core.NewSignalFunc(cx, of, slices.Equal[[]string]) }
 	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form", reload: p.apps.Refetch}, old: a, saved: saved, name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), hosts: kit.NewTags(cx, publicHosts(a), func(tags, before []string) []string { return cleaned(tags, before, cleanAddress) }),
 		anyMethod: core.NewSignal(cx, len(a.LoginMethods) == 0), chosen: list(a.LoginMethods), redirect: core.NewSignal(cx, a.AutoRedirect), launcher: core.NewSignal(cx, a.Launcher), policies: core.NewSignalFunc(cx, a.Policies, nil)}
