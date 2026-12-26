@@ -18,7 +18,7 @@ import (
 
 // overview is the script's numbers, what takes its traffic and what it runs with.
 func (s *scriptPage) overview(cx *core.Scope) core.Node {
-	bindings := newBindingPart(s, cx)
+	bindings, runtime := newBindingPart(s, cx), newRuntimeForm(s, cx)
 	observability, sampling := s.observability(cx)
 	return core.Group{
 		kit.Scroll(
@@ -27,13 +27,12 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 			ui.FormSection{Title: locales.ActiveDeployment(cx), TestID: "active", Children: []core.Node{
 				kit.Async[chunk[Deployment]]{Resource: s.deployments.first, IsEmpty: func(c chunk[Deployment]) bool { return len(c.items) == 0 },
 					Empty: ui.FormRow{Title: locales.NotDeployed(cx)}, Then: s.active, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx)}},
-			ui.FormSection{Title: locales.Runtime(cx), TestID: "runtime", Children: []core.Node{
-				kit.Async[Settings]{Resource: s.settings, Then: s.runtime, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx)}},
+			runtime.section(cx),
 			observability,
 			// The settings' failure shows once, above.
 			core.Show{When: func() bool { _, ok := s.settings.Get(); return ok && s.settings.Err() == nil }, Then: bindings.section},
 		),
-		bindings.dialogs(cx),
+		runtime.dialog(cx), bindings.dialogs(cx),
 		sampling,
 	}
 }
@@ -188,7 +187,7 @@ func (s *scriptPage) runtime(cx *core.Scope, get func() Settings) core.Node {
 		v := get()
 		rows := core.Group{}
 		for _, row := range [][2]string{{locales.CompatibilityDate(cx), v.CompatibilityDate}, {locales.CompatibilityFlags(cx), strings.Join(v.CompatibilityFlags, ", ")},
-			{locales.UsageModel(cx), s.usageModel(v.UsageModel)}, {locales.Placement(cx), placementName(cx, v.Placement)}} {
+			{locales.UsageModel(cx), s.usageModel(v.UsageModel)}, {locales.Placement(cx), placementName(cx, v.Placement)}, {locales.CpuLimit(cx), limitText(cx, v.CPULimit)}} {
 			if row[1] != "" {
 				rows = append(rows, ui.FormRow{Title: row[0], Value: func() string { return row[1] }})
 			}
@@ -198,6 +197,14 @@ func (s *scriptPage) runtime(cx *core.Scope, get func() Settings) core.Node {
 		}
 		return rows
 	})
+}
+
+// limitText is a limit of CPU time, empty for none.
+func limitText(cx *core.Scope, d time.Duration) string {
+	if d == 0 {
+		return ""
+	}
+	return i18n.FormatUnit(cx.Env().Language(), float64(d.Milliseconds()), "millisecond", i18n.ShortWidth)
 }
 
 func placementName(cx *core.Scope, mode string) string {

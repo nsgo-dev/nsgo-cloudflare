@@ -155,7 +155,8 @@ func (c *Client) bind(ctx context.Context, accountID, script string, set []Bindi
 			return err
 		}
 	}
-	return c.revise(ctx, accountID, script, map[string]any{}, kept, definitions...)
+	_, err = c.revise(ctx, accountID, script, map[string]any{}, kept, definitions...)
+	return err
 }
 
 // DeleteBinding takes away the binding name, a variable or a secret too, and deploys the script without it, as AddBindings does. What it leads to stays. One that is not there counts as deleted.
@@ -168,7 +169,8 @@ func (c *Client) DeleteBinding(ctx context.Context, accountID, script, name stri
 	if len(kept) == len(now) {
 		return nil
 	}
-	return c.revise(ctx, accountID, script, map[string]any{}, kept)
+	_, err = c.revise(ctx, accountID, script, map[string]any{}, kept)
+	return err
 }
 
 // bound returns the bindings of the script's newest version, which are those a change can keep: Cloudflare drops the name of any other without a word.
@@ -188,8 +190,8 @@ func (c *Client) bound(ctx context.Context, accountID, script string) ([]Binding
 	return s.Bindings, err
 }
 
-// revise changes settings of the script and deploys it with kept, bindings it has, and set, new ones. The list Cloudflare gets takes the place of the one before, so what is in neither is gone, and it has no condition to hold the change to the version kept was read from: one that somebody else adds in between is lost.
-func (c *Client) revise(ctx context.Context, accountID, script string, settings map[string]any, kept []Binding, set ...map[string]any) error {
+// revise changes settings of the script and deploys it with kept, bindings it has, and set, new ones, and returns what it then runs with. The list Cloudflare gets takes the place of the one before, so what is in neither is gone, and it has no condition to hold the change to the version kept was read from: one that somebody else adds in between is lost.
+func (c *Client) revise(ctx context.Context, accountID, script string, settings map[string]any, kept []Binding, set ...map[string]any) (Settings, error) {
 	bound := []map[string]any{}
 	for _, b := range kept {
 		typ := "inherit"
@@ -202,7 +204,7 @@ func (c *Client) revise(ctx context.Context, accountID, script string, settings 
 	settings["bindings"] = append(bound, set...)
 	data, err := json.Marshal(settings)
 	if err != nil {
-		return err
+		return Settings{}, err
 	}
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -211,35 +213,31 @@ func (c *Client) revise(ctx context.Context, accountID, script string, settings 
 	_ = form.Close()
 	resp, err := c.session.Do(ctx, http.MethodPatch, scriptPath(accountID, script, "settings"), nil, form.FormDataContentType(), &body)
 	if err != nil {
-		return err
+		return Settings{}, err
 	}
 	var got struct {
-		Result struct {
-			Bindings bindings `json:"bindings"`
-		} `json:"result"`
+		Result scriptSettings `json:"result"`
 	}
 	if err := session.Read(resp, &got); err != nil {
-		return err
+		return Settings{}, err
 	}
-	now := []Binding(got.Result.Bindings)
-	if now == nil && len(kept) > 0 {
+	now := got.Result.settings()
+	if now.Bindings == nil && len(kept) > 0 {
 		// The answer does not tell whether they are still there.
-		s, err := c.Settings(ctx, accountID, script)
-		if err != nil {
-			return err
+		if now, err = c.Settings(ctx, accountID, script); err != nil {
+			return Settings{}, err
 		}
-		now = s.Bindings
 	}
 	var dropped []string
 	for _, b := range kept {
-		if !slices.ContainsFunc(now, func(o Binding) bool { return o.Name == b.Name }) {
+		if !slices.ContainsFunc(now.Bindings, func(o Binding) bool { return o.Name == b.Name }) {
 			dropped = append(dropped, b.Name)
 		}
 	}
 	if len(dropped) > 0 {
-		return &DroppedError{dropped}
+		return now, &DroppedError{dropped}
 	}
-	return nil
+	return now, nil
 }
 
 // NotDeployed reports whether err is Cloudflare refusing to change settings or secrets because the script's newest version, the only one it changes, takes no traffic. Deploying that one, or uploading another, makes way.

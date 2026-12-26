@@ -46,7 +46,9 @@ type Settings struct {
 	UsageModel         string
 	// Placement is "smart" when Cloudflare chooses where the script runs by what it talks to, or else what the script is to run near: a cloud region such as "aws:us-east-1", a host with its port, or a hostname. It is empty for a script that runs where its visitor is.
 	Placement string
-	Bindings  []Binding
+	// CPULimit is the CPU time a request can take, zero for what the plan gives.
+	CPULimit time.Duration
+	Bindings []Binding
 }
 
 // Binding is something a script reaches by name in its env.
@@ -321,17 +323,24 @@ func moduleType(name string) string {
 // Settings returns what the script's latest version runs with.
 func (c *Client) Settings(ctx context.Context, accountID, script string) (Settings, error) {
 	// The SDK's binding is a union that drops what it does not know; every field of it is wanted here.
-	var got struct {
-		runtime
-		Bindings  bindings  `json:"bindings"`
-		Placement placement `json:"placement"`
-	}
+	var got scriptSettings
 	if err := c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, script, "settings"), nil, nil, &got); err != nil {
 		return Settings{}, err
 	}
-	s := got.settings(got.Bindings)
-	s.Placement = got.Placement.String()
-	return s, nil
+	return got.settings(), nil
+}
+
+// scriptSettings are a script's settings as the API gives them.
+type scriptSettings struct {
+	runtime
+	Bindings  bindings  `json:"bindings"`
+	Placement placement `json:"placement"`
+}
+
+func (g scriptSettings) settings() Settings {
+	s := g.runtime.settings(g.Bindings)
+	s.Placement = g.Placement.String()
+	return s
 }
 
 // placement is where a script is to run: a mode, or places to run near, which stand on their own or in a list.
@@ -358,10 +367,13 @@ type runtime struct {
 	CompatibilityDate  string   `json:"compatibility_date"`
 	CompatibilityFlags []string `json:"compatibility_flags"`
 	UsageModel         string   `json:"usage_model"`
+	Limits             struct {
+		CPUMillis int64 `json:"cpu_ms"`
+	} `json:"limits"`
 }
 
 func (r runtime) settings(b bindings) Settings {
-	return Settings{CompatibilityDate: r.CompatibilityDate, CompatibilityFlags: r.CompatibilityFlags, UsageModel: r.UsageModel, Bindings: b}
+	return Settings{CompatibilityDate: r.CompatibilityDate, CompatibilityFlags: r.CompatibilityFlags, UsageModel: r.UsageModel, CPULimit: time.Duration(r.Limits.CPUMillis) * time.Millisecond, Bindings: b}
 }
 
 // bindings decodes a script's bindings, those of types newer than this package too.
