@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,7 +42,7 @@ func firewallData(s *Server) {
 		rule(map[string]any{"description": "API", "action": "block", "expression": `starts_with(http.request.uri.path, "/api/")`,
 			"ratelimit": map[string]any{"characteristics": []string{"cf.colo.id", "ip.src"}, "period": 60, "requests_per_period": 300, "mitigation_timeout": 600}}),
 		rule(map[string]any{"description": "Sign-in attempts", "action": "managed_challenge", "expression": `http.request.uri.path eq "/login"`,
-			"ratelimit": map[string]any{"characteristics": []string{"cf.colo.id", "ip.src"}, "period": 10, "requests_per_period": 5, "mitigation_timeout": 0, "counting_expression": `http.request.uri.path eq "/login" and http.response.code eq 401`}}),
+			"ratelimit": map[string]any{"characteristics": []string{"cf.colo.id", "ip.src"}, "period": 10, "requests_per_period": 5, "mitigation_timeout": 0}}),
 	}}
 	sets[ZoneID] = []*ruleset{custom, limits}
 
@@ -49,7 +50,7 @@ func firewallData(s *Server) {
 		return Result(map[string]any{"id": set.id, "name": "default", "kind": "zone", "phase": set.phase, "version": "4", "last_updated": demoTime, "rules": set.rules})
 	}
 	// check refuses what Cloudflare would.
-	check := func(r map[string]any) *Response {
+	check := func(zone, phase string, r map[string]any) *Response {
 		expression, _ := r["expression"].(string)
 		if strings.TrimSpace(expression) == "" || strings.Count(expression, `"`)%2 != 0 || strings.Count(expression, "(") != strings.Count(expression, ")") {
 			no := Refuse(http.StatusBadRequest, 10020, fmt.Sprintf("invalid JSON: rules[0].expression: parse error in %q", expression))
@@ -57,6 +58,17 @@ func firewallData(s *Server) {
 		}
 		if action, _ := r["action"].(string); action == "" {
 			no := Refuse(http.StatusBadRequest, 20120, "rules[0].action: an action is required")
+			return &no
+		}
+		if phase == "http_ratelimit" {
+			return checkLimit(s.plan(zone), r)
+		}
+		return nil
+	}
+	// room refuses a rate limiting rule more than the plan has.
+	room := func(zone, phase string, rules int) *Response {
+		if most := limitPlans[s.plan(zone)].rules; phase == "http_ratelimit" && most > 0 && rules > most {
+			no := Refuse(http.StatusBadRequest, 50001, fmt.Sprintf("exceeded the maximum number of rules in the phase http_ratelimit: %d out of %d", rules, most))
 			return &no
 		}
 		return nil
@@ -76,14 +88,18 @@ func firewallData(s *Server) {
 			Rules []map[string]any
 		}
 		r.Decode(&in)
+		zone := r.PathValue("zone")
+		if slices.ContainsFunc(sets[zone], func(set *ruleset) bool { return set.phase == in.Phase }) {
+			return Refuse(http.StatusBadRequest, 20217, fmt.Sprintf("a similar configuration with rules already exists: a ruleset of the phase %q", in.Phase))
+		}
 		set := &ruleset{id: s.ID(), phase: in.Phase}
 		for _, fields := range in.Rules {
-			if no := check(fields); no != nil {
+			if no := cmp.Or(check(zone, in.Phase, fields), room(zone, in.Phase, len(in.Rules))); no != nil {
 				return *no
 			}
 			set.rules = append(set.rules, rule(fields))
 		}
-		sets[r.PathValue("zone")] = append(sets[r.PathValue("zone")], set)
+		sets[zone] = append(sets[zone], set)
 		return answer(set)
 	})
 	// on answers with what do returns for the ruleset the path names, and the place of its rule.
@@ -105,7 +121,7 @@ func firewallData(s *Server) {
 	on("POST /zones/{zone}/rulesets/{ruleset}/rules", func(r *Request, set *ruleset, _ int) Response {
 		fields := map[string]any{}
 		r.Decode(&fields)
-		if no := check(fields); no != nil {
+		if no := cmp.Or(check(r.PathValue("zone"), set.phase, fields), room(r.PathValue("zone"), set.phase, len(set.rules)+1)); no != nil {
 			return *no
 		}
 		set.rules = append(set.rules, rule(fields))
@@ -117,7 +133,7 @@ func firewallData(s *Server) {
 		position, moves := fields["position"].(map[string]any)
 		delete(fields, "position")
 		if len(fields) > 0 {
-			if no := check(fields); no != nil {
+			if no := check(r.PathValue("zone"), set.phase, fields); no != nil {
 				return *no
 			}
 			fields["id"], fields["last_updated"] = set.rules[i]["id"], time.Now().UTC()
@@ -228,6 +244,95 @@ func firewallData(s *Server) {
 	})
 
 	firewallEvents(s, custom.rules, limits.rules)
+}
+
+// plan is the plan of zone as GET /zones/{zone} answers it now, empty when it knows no such zone. Only a handler may ask.
+func (s *Server) plan(zone string) string {
+	r := &http.Request{Method: http.MethodGet, URL: &url.URL{Path: "/zones/" + zone}}
+	r.SetPathValue("zone", zone)
+	var in struct {
+		Result struct {
+			Plan struct {
+				ID string `json:"legacy_id"`
+			}
+		}
+	}
+	_ = json.Unmarshal(s.override["GET /zones/{}"].h(&Request{Request: r}).Body, &in)
+	return in.Result.Plan.ID
+}
+
+// limitPlan is what a plan lets rate limiting rules have; period and timeout are the longest.
+type limitPlan struct{ rules, period, timeout int }
+
+// limitPlans are the plans with less than everything.
+var limitPlans = map[string]limitPlan{"free": {1, 10, 10}, "pro": {2, 60, 3600}, "business": {5, 600, 86400}}
+
+// limitTimes are the seconds a rate limiting rule's period and timeout can be.
+var limitTimes = []int{10, 15, 20, 30, 40, 45, 60, 90, 120, 180, 240, 300, 480, 600, 900, 1200, 1800, 2400, 3600, 65535, 86400}
+
+// checkLimit refuses the rate limiting rule fields where Cloudflare would on plan.
+func checkLimit(plan string, fields map[string]any) *Response {
+	refuse := func(code int, format string, args ...any) *Response {
+		no := Refuse(http.StatusBadRequest, code, fmt.Sprintf(format, args...))
+		return &no
+	}
+	// Refusals over the plan have no code.
+	entitled := func(format string, args ...any) *Response {
+		no := envelope(http.StatusBadRequest, map[string]any{"success": false, "result": nil, "errors": []map[string]any{{"code": nil, "message": "not entitled to use " + fmt.Sprintf(format, args...)}}})
+		return &no
+	}
+	var l *struct {
+		Characteristics []string `json:"characteristics"`
+		Period          int      `json:"period"`
+		Requests        int      `json:"requests_per_period"`
+		Score           int      `json:"score_per_period"`
+		Timeout         int      `json:"mitigation_timeout"`
+		Counting        string   `json:"counting_expression"`
+		Origin          bool     `json:"requests_to_origin"`
+	}
+	raw, _ := json.Marshal(fields["ratelimit"])
+	_ = json.Unmarshal(raw, &l)
+	if l == nil {
+		return refuse(20132, "rules[0]: a rule of the phase http_ratelimit needs ratelimit")
+	}
+	action, _ := fields["action"].(string)
+	most, bounded := limitPlans[plan]
+	within := func(longest int) []int {
+		return slices.DeleteFunc(slices.Clone(limitTimes), func(n int) bool { return n > longest })
+	}
+	switch {
+	case !slices.Contains(l.Characteristics, "cf.colo.id") || len(l.Characteristics) < 2:
+		return refuse(20155, "rules[0].ratelimit.characteristics: must have cf.colo.id and at least one other characteristic")
+	case slices.Contains(l.Characteristics, "ip.src") && slices.Contains(l.Characteristics, "cf.unique_visitor_id"):
+		return refuse(20155, "rules[0].ratelimit.characteristics: ip.src and cf.unique_visitor_id cannot be used together")
+	case l.Timeout != 0 && l.Timeout < l.Period:
+		return refuse(20156, "rules[0].ratelimit.mitigation_timeout: must be 0 or at least the period")
+	case !slices.Contains(limitTimes[:len(limitTimes)-1], l.Period):
+		return refuse(20157, "rules[0].ratelimit.period: %d is not one of the periods", l.Period)
+	case l.Score == 0 && (l.Requests < 1 || l.Requests > 1_000_000):
+		return refuse(20158, "rules[0].ratelimit.requests_per_period: must be between 1 and 1000000")
+	case !bounded:
+		return nil
+	case l.Period > most.period:
+		return entitled("the period %d, can only use a period among %s", l.Period, strings.ReplaceAll(fmt.Sprint(within(most.period)), " ", ", "))
+	case plan == "free" && action != "block":
+		return entitled("the %s action in ratelimiting", action)
+	case action == "log":
+		return entitled("the log action in ratelimiting")
+	case action == "block" && l.Timeout == 0 || action != "block" && l.Timeout > 0:
+		return entitled("throttle behaviour")
+	case l.Timeout > most.timeout:
+		return entitled("a mitigation timeout different from %s", strings.Trim(strings.ReplaceAll(fmt.Sprint(within(most.timeout)), " ", ", "), "[]"))
+	case l.Score > 0:
+		return entitled("score fields in ratelimiting")
+	case plan != "business" && (l.Counting != "" || l.Origin):
+		return entitled("a counting expression in ratelimiting")
+	case slices.ContainsFunc(l.Characteristics, func(key string) bool {
+		return key != "cf.colo.id" && key != "ip.src" && (plan != "business" || key != "cf.unique_visitor_id")
+	}):
+		return entitled("these characteristics in ratelimiting")
+	}
+	return nil
 }
 
 // firewallEvents answers the queries of security events, and leaves other queries to what answered them before. The events end now, as real ones do.

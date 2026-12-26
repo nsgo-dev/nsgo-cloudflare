@@ -20,7 +20,7 @@ func zonesData(s *Server) {
 			"name_servers": []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"}, "original_name_servers": []string{"ns1.example.net", "ns2.example.net"}, "original_registrar": nil, "original_dnshost": nil,
 			"created_on": demoTime.AddDate(-2, 0, 0), "modified_on": demoTime, "activated_on": demoTime.AddDate(-2, 0, 1),
 			"meta": map[string]any{"page_rule_quota": 3}, "owner": map[string]any{"id": nil, "type": "user", "email": nil},
-			"account": map[string]any{"id": AccountID, "name": "Acme Labs"}, "plan": map[string]any{"id": strings.ToLower(plan), "name": plan + " Website", "is_subscribed": plan != "Free"}, "permissions": []string{"#zone:read", "#zone:edit"}}
+			"account": map[string]any{"id": AccountID, "name": "Acme Labs"}, "plan": map[string]any{"id": strings.ToLower(plan), "legacy_id": strings.ToLower(plan), "name": plan + " Website", "is_subscribed": plan != "Free"}, "permissions": []string{"#zone:read", "#zone:edit"}}
 		if status == "pending" {
 			m["activated_on"] = nil
 		}

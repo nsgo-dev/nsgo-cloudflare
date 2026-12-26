@@ -16,8 +16,21 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall/locales"
 )
 
-func (p *page) addButton(cx *core.Scope, press func()) core.Node {
-	return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: press, TestID: "add"}
+// ruleList is the tab of a zone's rules of one phase: the custom rules, or the rate limiting ones.
+type ruleList struct {
+	*page
+	phase string
+	rules *core.Resource[Ruleset]
+}
+
+func newRuleList(p *page, phase string, source func() (struct{}, bool)) *ruleList {
+	return &ruleList{page: p, phase: phase, rules: core.NewResource(p.cx, source, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
+		return p.client.entry(ctx, p.ZoneID, phase)
+	})}
+}
+
+func (p *page) addButton(cx *core.Scope, press func(), disabled func() bool) core.Node {
+	return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: press, Disabled: disabled, TestID: "add"}
 }
 
 func ruleName(cx *core.Scope, r Rule) string {
@@ -27,27 +40,30 @@ func ruleName(cx *core.Scope, r Rule) string {
 	return r.Description
 }
 
-// called is what a custom rule goes by in a sentence: its name, or without one the place the table numbers it with.
-func (p *page) called(cx *core.Scope, r Rule) string {
-	set, _ := p.rules.Get()
+// called is what a rule goes by in a sentence: its name, or without one the place the table numbers it with.
+func (l *ruleList) called(cx *core.Scope, r Rule) string {
+	set, _ := l.rules.Get()
 	if i := slices.IndexFunc(set.Rules, func(o Rule) bool { return o.ID == r.ID }); r.Description == "" && i >= 0 {
 		return locales.Numbered(cx, strconv.Itoa(i+1))
 	}
 	return ruleName(cx, r)
 }
 
-// rulesView is the custom rules in the order they run.
-func (p *page) rulesView(cx *core.Scope) core.Node {
-	return kit.Async[Ruleset]{Resource: p.rules, IsEmpty: func(s Ruleset) bool { return len(s.Rules) == 0 },
-		Empty: kit.Blank{Icon: lucide.Shield, Title: locales.NoRules(cx), TestID: "no-rules"},
+// view is the rules in the order they run.
+func (l *ruleList) view(cx *core.Scope) core.Node {
+	empty, testID, label := kit.Blank{Icon: lucide.Shield, Title: locales.NoRules(cx), TestID: "no-rules"}, "rule", locales.CustomRules(cx)
+	if l.phase == RateLimiting {
+		empty, testID, label = kit.Blank{Icon: lucide.Gauge, Title: locales.NoLimits(cx), TestID: "no-limits"}, "limit", locales.RateLimits(cx)
+	}
+	return kit.Async[Ruleset]{Resource: l.rules, IsEmpty: func(s Ruleset) bool { return len(s.Rules) == 0 }, Empty: empty,
 		Then: func(cx *core.Scope, get func() Ruleset) core.Node {
 			index := func(r Rule) int { return slices.IndexFunc(get().Rules, func(o Rule) bool { return o.ID == r.ID }) }
-			return kit.Table[Rule]{TestID: "rule", Label: locales.CustomRules(cx), Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID },
-				OnOpen: func(r Rule) { p.nav.Push(route{form: true, rule: r}) }, Name: func(r Rule) string { return p.called(cx, r) },
+			table := kit.Table[Rule]{TestID: testID, Label: label, Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID },
+				OnOpen: func(r Rule) { l.nav.Push(route{l.phase, r}) }, Name: func(r Rule) string { return l.called(cx, r) },
 				Acts: func(r Rule) []kit.Act {
-					acts := kit.Acts(p.ruleItems(cx, func() Rule { return r }, get, index)...)
-					if !p.task.Busy() {
-						acts = append(acts, kit.Switching(cx, r.Enabled, func(on bool) { p.enable(r, on) }))
+					acts := kit.Acts(l.ruleItems(cx, func() Rule { return r }, get, index)...)
+					if !l.task.Busy() {
+						acts = append(acts, kit.Switching(cx, r.Enabled, func(on bool) { l.enable(r, on) }))
 					}
 					return acts
 				},
@@ -66,22 +82,26 @@ func (p *page) rulesView(cx *core.Scope) core.Node {
 					{Title: locales.Action(cx), Width: 158, Text: func(r Rule) string { return actionText(cx, r.Action) }, Cell: func(cx *core.Scope, row func() Rule) core.Node {
 						return actionBadge(cx, func() string { return row().Action })
 					}},
-					{Title: locales.Expression(cx), Flex: 3, Mono: true, Text: func(r Rule) string { return oneLine(r.Expression) }},
+					{Title: locales.Expression(cx), Flex: 3, Mono: true, Wide: l.phase == RateLimiting, Text: func(r Rule) string { return oneLine(r.Expression) }},
 					{Title: locales.Enabled(cx), Width: 52, Trailing: true, Text: func(r Rule) string { return kit.OnOff(cx, r.Enabled) }, Cell: func(cx *core.Scope, row func() Rule) core.Node {
-						return ui.Switch{LabelFunc: func() string { return locales.EnableRule(cx, p.called(cx, row())) }, Disabled: p.task.Busy, Checked: func() bool { return row().Enabled }, Size: ui.SizeSmall, TestID: "rule-enabled",
-							OnChange: func(on bool) { p.enable(core.Untracked(cx, row), on) }}
+						return ui.Switch{LabelFunc: func() string { return locales.EnableRule(cx, l.called(cx, row())) }, Disabled: l.task.Busy, Checked: func() bool { return row().Enabled }, Size: ui.SizeSmall, TestID: "rule-enabled",
+							OnChange: func(on bool) { l.enable(core.Untracked(cx, row), on) }}
 					}},
-					{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() Rule) core.Node { return p.ruleMenu(cx, row, get, index) }},
+					{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() Rule) core.Node { return l.ruleMenu(cx, row, get, index) }},
 				}}
+			if l.phase == RateLimiting {
+				table.Columns = slices.Insert(table.Columns, 1, kit.Column[Rule]{Title: locales.Limit(cx), Flex: 2, Text: func(r Rule) string { return limitText(cx, r) }})
+			}
+			return table
 		}}
 }
 
 // ruleItems is what the menu of row does.
-func (p *page) ruleItems(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) []core.Node {
+func (l *ruleList) ruleItems(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) []core.Node {
 	rule := func() Rule { return core.Untracked(cx, row) }
 	// Changes go one at a time, since each answers with all the rules.
-	first := func() bool { return index(row()) <= 0 || p.task.Busy() }
-	last := func() bool { return index(row()) >= len(get().Rules)-1 || p.task.Busy() }
+	first := func() bool { return index(row()) <= 0 || l.task.Busy() }
+	last := func() bool { return index(row()) >= len(get().Rules)-1 || l.task.Busy() }
 	// to moves the rule before the one that stands places after it, or last when there is none.
 	to := func(places int) func() {
 		return func() {
@@ -92,45 +112,45 @@ func (p *page) ruleItems(cx *core.Scope, row func() Rule, get func() Ruleset, in
 				}
 				return ""
 			})
-			p.move(rule(), before)
+			l.move(rule(), before)
 		}
 	}
 	const end = 1 << 20
 	return []core.Node{
-		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { p.nav.Push(route{form: true, rule: rule()}) }, TestID: "rule-edit"},
+		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { l.nav.Push(route{l.phase, rule()}) }, TestID: "rule-edit"},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: locales.MoveTop(cx), Icon: lucide.ArrowUpToLine, Disabled: first, OnSelect: to(-end), TestID: "rule-top"},
 		ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: first, OnSelect: to(-1), TestID: "rule-up"},
 		ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: last, OnSelect: to(2), TestID: "rule-down"},
 		ui.MenuItem{Text: locales.MoveBottom(cx), Icon: lucide.ArrowDownToLine, Disabled: last, OnSelect: to(end), TestID: "rule-bottom"},
 		ui.MenuSeparator{},
-		ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { p.remove(p.confirm, rule(), nil) }, TestID: "rule-delete"},
+		ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { l.remove(l.confirm, rule(), nil) }, TestID: "rule-delete"},
 	}
 }
 
-func (p *page) ruleMenu(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) core.Node {
+func (l *ruleList) ruleMenu(cx *core.Scope, row func() Rule, get func() Ruleset, index func(Rule) int) core.Node {
 	open := core.NewSignal(cx, false)
-	label := func() string { return locales.MoreFor(cx, p.called(cx, row())) }
+	label := func() string { return locales.MoreFor(cx, l.called(cx, row())) }
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, LabelFunc: label, TestID: "rule-menu",
 		Trigger: ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
-		Children: p.ruleItems(cx, row, get, index)}
+		Children: l.ruleItems(cx, row, get, index)}
 }
 
-// current is the custom rules as they show.
-func (p *page) current() Ruleset {
-	return core.Untracked(p.cx, func() Ruleset { s, _ := p.rules.Get(); return s })
+// current is the rules as they show.
+func (l *ruleList) current() Ruleset {
+	return core.Untracked(l.cx, func() Ruleset { s, _ := l.rules.Get(); return s })
 }
 
-// change runs a request that answers with the custom rules as they then are, and shows them; when it fails, the rules load again, since what shows may be what was asked for.
-func (p *page) change(work func(ctx context.Context) (Ruleset, error), done func()) {
+// change runs a request that answers with all the rules as they then are, and shows them; when it fails, the rules load again, since what shows may be what was asked for.
+func (l *ruleList) change(work func(ctx context.Context) (Ruleset, error), done func()) {
 	var set Ruleset
-	p.task.Run(func(ctx context.Context) (err error) {
+	l.task.Run(func(ctx context.Context) (err error) {
 		if set, err = work(ctx); err != nil {
-			p.cx.Post(p.rules.Refetch)
+			l.cx.Post(l.rules.Refetch)
 		}
 		return err
 	}, func() {
-		kit.Settle(p.cx, p.rules, set)
+		kit.Settle(l.cx, l.rules, set)
 		if done != nil {
 			done()
 		}
@@ -138,39 +158,39 @@ func (p *page) change(work func(ctx context.Context) (Ruleset, error), done func
 }
 
 // enable turns r on or off, and shows it at once.
-func (p *page) enable(r Rule, on bool) {
-	if core.Untracked(p.cx, p.task.Busy) {
+func (l *ruleList) enable(r Rule, on bool) {
+	if core.Untracked(l.cx, l.task.Busy) {
 		return
 	}
-	set := p.current()
+	set := l.current()
 	set.Rules = slices.Clone(set.Rules)
 	if i := slices.IndexFunc(set.Rules, func(o Rule) bool { return o.ID == r.ID }); i >= 0 {
 		set.Rules[i].Enabled = on
-		p.rules.Mutate(set)
+		l.rules.Mutate(set)
 	}
-	p.change(func(ctx context.Context) (Ruleset, error) {
-		return p.client.EditRule(ctx, p.ZoneID, r.ID, func(r *Rule) error { r.Enabled = on; return nil })
+	l.change(func(ctx context.Context) (Ruleset, error) {
+		return l.client.edit(ctx, l.ZoneID, l.phase, r.ID, func(r *Rule) error { r.Enabled = on; return nil })
 	}, nil)
 }
 
-func (p *page) move(r Rule, before string) {
-	set := p.current()
-	p.change(func(ctx context.Context) (Ruleset, error) {
-		return p.client.MoveRule(ctx, p.ZoneID, set.ID, r.ID, before)
+func (l *ruleList) move(r Rule, before string) {
+	set := l.current()
+	l.change(func(ctx context.Context) (Ruleset, error) {
+		return l.client.MoveRule(ctx, l.ZoneID, set.ID, r.ID, before)
 	}, nil)
 }
 
 // remove asks through confirm, which is the form's when it asks: a question must not outlive its page.
-func (p *page) remove(confirm *kit.Confirm, r Rule, done func()) {
-	set := p.current()
+func (l *ruleList) remove(confirm *kit.Confirm, r Rule, done func()) {
+	set := l.current()
 	var left Ruleset
-	name := core.Untracked(p.cx, func() string { return p.called(p.cx, r) })
-	confirm.Ask(locales.DeleteTitle(p.cx, name), locales.DeleteText(p.cx), kit.DeleteLabel(p.cx), func(ctx context.Context) (err error) {
-		left, err = p.client.DeleteRule(ctx, p.ZoneID, set.ID, r.ID)
+	name := core.Untracked(l.cx, func() string { return l.called(l.cx, r) })
+	confirm.Ask(locales.DeleteTitle(l.cx, name), locales.DeleteText(l.cx), kit.DeleteLabel(l.cx), func(ctx context.Context) (err error) {
+		left, err = l.client.remove(ctx, l.ZoneID, l.phase, set.ID, r.ID)
 		return err
 	}, func() {
-		kit.Settle(p.cx, p.rules, left)
-		kit.Notify(p.cx, locales.Deleted(p.cx))
+		kit.Settle(l.cx, l.rules, left)
+		kit.Notify(l.cx, locales.Deleted(l.cx))
 		if done != nil {
 			done()
 		}
@@ -188,22 +208,28 @@ var skips = []struct {
 	{"securityLevel", false, locales.SecurityLevel}, {"rateLimit", false, locales.RateLimit}, {"waf", false, locales.Waf},
 }
 
-// rulePage is the form of a custom rule.
+// rulePage is the form of a rule of a list.
 type rulePage struct {
-	*page
+	*ruleList
 	cx                       *core.Scope
 	old                      Rule
 	name, expression, action *core.Signal[string]
 	enabled                  *core.Signal[bool]
 	skip                     *core.Signal[Skip]
-	saving                   *kit.Task
+	// limit is what a rate limiting rule has besides, nil for a custom one.
+	limit  *limitPart
+	saving *kit.Task
 	// confirm is the form's own: a save that ends takes the form off, and what it asks with it.
 	confirm *kit.Confirm
 }
 
-func newRulePage(p *page, cx *core.Scope, r Rule) *rulePage {
-	return &rulePage{page: p, cx: cx, old: r, name: core.NewSignal(cx, r.Description), expression: core.NewSignal(cx, r.Expression), action: core.NewSignal(cx, r.Action), enabled: core.NewSignal(cx, r.Enabled),
+func newRulePage(l *ruleList, cx *core.Scope, r Rule) *rulePage {
+	f := &rulePage{ruleList: l, cx: cx, old: r, name: core.NewSignal(cx, r.Description), expression: core.NewSignal(cx, r.Expression), action: core.NewSignal(cx, r.Action), enabled: core.NewSignal(cx, r.Enabled),
 		skip: core.NewSignalFunc(cx, r.Skip, nil), saving: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
+	if r.Limit != nil {
+		f.limit = newLimitPart(f, cx)
+	}
+	return f
 }
 
 // typed is text without the spaces around it, or was when nobody touched it: another tool's line break at its end is no change.
@@ -217,13 +243,17 @@ func typed(text, was string) string {
 // apply sets the parts of r the form has.
 func (f *rulePage) apply(r *Rule) {
 	r.Description, r.Expression, r.Action, r.Enabled, r.Skip = typed(f.name.Get(), f.old.Description), typed(f.expression.Get(), f.old.Expression), f.action.Get(), f.enabled.Get(), f.skip.Get()
+	if f.limit != nil {
+		limit := f.limit.value()
+		r.Limit = &limit
+	}
 }
 
 func (f *rulePage) changed() bool {
 	r := f.old
 	f.apply(&r)
 	o := f.old
-	return r.Description != o.Description || r.Expression != o.Expression || r.Enabled != o.Enabled || !sameAction(r, o)
+	return r.Description != o.Description || r.Expression != o.Expression || r.Enabled != o.Enabled || !sameAction(r, o) || f.limit != nil && !sameLimit(*r.Limit, *o.Limit)
 }
 
 // sameAction reports whether a and b do the same to a request, as far as Rule shows it.
@@ -238,6 +268,9 @@ func merge(now *Rule, old, next Rule) bool {
 			return false
 		}
 		now.Action, now.Skip = next.Action, next.Skip
+	}
+	if next.Limit != nil && !mergeLimit(now, *old.Limit, *next.Limit) {
+		return false
 	}
 	return set(&now.Description, old.Description, next.Description) && set(&now.Expression, old.Expression, next.Expression) && set(&now.Enabled, old.Enabled, next.Enabled)
 }
@@ -254,7 +287,7 @@ func set[T comparable](now *T, old, next T) bool {
 }
 
 func (f *rulePage) valid() bool {
-	return strings.TrimSpace(f.expression.Get()) != "" && (f.action.Get() != SkipRules || f.skip.Get().Any() || f.old.Action == SkipRules && len(f.old.Settings()) > 0)
+	return (f.limit == nil || f.limit.valid()) && strings.TrimSpace(f.expression.Get()) != "" && (f.action.Get() != SkipRules || f.skip.Get().Any() || f.old.Action == SkipRules && len(f.old.Settings()) > 0)
 }
 
 func (f *rulePage) save() {
@@ -267,10 +300,10 @@ func (f *rulePage) save() {
 	var set Ruleset
 	f.saving.RunQuiet(func(ctx context.Context) (err error) {
 		if f.old.ID == "" {
-			set, err = f.client.AddRule(ctx, f.ZoneID, next)
+			set, err = f.client.add(ctx, f.ZoneID, f.phase, next)
 			return err
 		}
-		set, err = f.client.EditRule(ctx, f.ZoneID, f.old.ID, func(now *Rule) error {
+		set, err = f.client.edit(ctx, f.ZoneID, f.phase, f.old.ID, func(now *Rule) error {
 			if !merge(now, f.old, next) {
 				return errors.New(changed)
 			}
@@ -316,21 +349,38 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 	if zone == "" {
 		zone = "example.com"
 	}
-	options := make([]ui.Option[string], 0, 7)
-	for _, a := range []string{ManagedChallenge, NonInteractive, InteractiveChallenge, Block, SkipRules, Log} {
-		options = append(options, ui.Option[string]{Value: a, Label: actionText(cx, a)})
+	actionsOf := func() []string {
+		return []string{ManagedChallenge, NonInteractive, InteractiveChallenge, Block, SkipRules, Log}
 	}
-	// An action the form does not know stays one of the choices, with its parameters.
-	if !slices.ContainsFunc(options, func(o ui.Option[string]) bool { return o.Value == f.old.Action }) {
-		options = append(options, ui.Option[string]{Value: f.old.Action, Label: f.old.Action})
+	example, names := `http.host eq "`+zone+`" and http.request.uri.path eq "/login"`, func() []string { return fields }
+	if f.limit != nil {
+		// The Free plan's limits can ask about little more than the path.
+		example, names = `http.request.uri.path eq "/login"`, f.limit.fields
+		actionsOf = func() []string { return f.allowed().Actions }
+	}
+	options := func() []ui.Option[string] {
+		list := actionsOf()
+		// An action the form does not know stays one of the choices, with its parameters, as does one picked before the plan was known.
+		for _, a := range []string{f.old.Action, f.action.Get()} {
+			if !slices.Contains(list, a) {
+				list = append(slices.Clone(list), a)
+			}
+		}
+		options := make([]ui.Option[string], len(list))
+		for i, a := range list {
+			options[i] = ui.Option[string]{Value: a, Label: actionText(cx, a)}
+		}
+		return options
 	}
 	body := kit.Scroll(
 		core.Show{When: func() bool { return f.saving.Err() != nil }, Then: func(cx *core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { return kit.Explain(cx, f.saving.Err()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "form-error"}
 		}},
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
-		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(cx, f.expression, locales.Expression(cx), `http.host eq "`+zone+`" and http.request.uri.path eq "/login"`)},
-		kit.Field{Label: locales.Action(cx), Control: ui.Select[string]{Options: options, Value: f.action.Get, OnChange: f.action.Set, Label: locales.Action(cx), Style: core.Style{Width: core.Pt(280)}, TestID: "form-action"}},
+		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(cx, f.expression, locales.Expression(cx), example, "expression", names)},
+		core.Show{When: func() bool { return f.limit != nil }, Then: func(cx *core.Scope) core.Node { return f.limit.count(cx) }},
+		kit.Field{Label: locales.Action(cx), Control: ui.Select[string]{OptionsFunc: options, Value: f.action.Get, OnChange: f.action.Set, Label: locales.Action(cx), Style: core.Style{Width: core.Pt(280)}, TestID: "form-action"}},
+		core.Show{When: func() bool { return f.limit != nil && f.limit.lasts() }, Then: func(cx *core.Scope) core.Node { return f.limit.duration(cx) }},
 		core.Show{When: func() bool { return f.action.Get() == SkipRules }, Then: f.skipChoices},
 		core.Show{When: func() bool { return f.action.Get() == f.old.Action && len(f.old.Settings()) > 0 }, Then: func(cx *core.Scope) core.Node {
 			lines := make([]string, 0, 4)
@@ -381,68 +431,4 @@ func (f *rulePage) skipChoices(cx *core.Scope) core.Node {
 		kit.Field{Label: locales.SkipWhat(cx), Control: core.HStack(core.Style{Gap: 8, Wrap: core.Wrap, MaxWidth: core.Pt(620)}, boxes...)},
 		core.HStack(core.Style{Gap: 12}, ui.Switch{Label: locales.LogMatches(cx), Checked: func() bool { return !f.skip.Get().Quiet }, OnChange: func(on bool) { set(func(s *Skip) { s.Quiet = !on }) }, TestID: "skip-log"},
 			core.Text{Content: locales.LogMatches(cx), Style: ui.TypeBody}))
-}
-
-// limitsView is the rate limiting rules, to read.
-func (p *page) limitsView(cx *core.Scope) core.Node {
-	open, shown := core.NewSignal(cx, false), core.NewSignalFunc(cx, Rule{}, nil)
-	limit := func(r Rule) string {
-		if r.Limit == nil {
-			return ""
-		}
-		if r.Limit.Score > 0 {
-			return locales.ScoreText(cx, r.Limit.Score, duration(cx, r.Limit.Period))
-		}
-		return locales.LimitText(cx, r.Limit.Requests, duration(cx, r.Limit.Period))
-	}
-	table := kit.Async[Ruleset]{Resource: p.limits, IsEmpty: func(s Ruleset) bool { return len(s.Rules) == 0 },
-		Empty: kit.Blank{Icon: lucide.Gauge, Title: locales.NoLimits(cx), TestID: "no-limits"},
-		Then: func(cx *core.Scope, get func() Ruleset) core.Node {
-			return kit.Table[Rule]{TestID: "limit", Label: locales.RateLimits(cx), Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID }, Name: func(r Rule) string { return ruleName(cx, r) },
-				OnOpen: func(r Rule) {
-					shown.Set(r)
-					open.Set(true)
-				},
-				Columns: []kit.Column[Rule]{
-					{Title: locales.Rule(cx), Flex: 2, Text: func(r Rule) string { return ruleName(cx, r) }},
-					{Title: locales.Limit(cx), Flex: 2, Text: limit},
-					{Title: locales.Expression(cx), Flex: 3, Mono: true, Wide: true, Text: func(r Rule) string { return oneLine(r.Expression) }},
-					{Title: locales.Action(cx), Width: 158, Trailing: true, Text: func(r Rule) string {
-						if !r.Enabled {
-							return locales.Off(cx)
-						}
-						return actionText(cx, r.Action)
-					}, Cell: func(cx *core.Scope, row func() Rule) core.Node {
-						return core.Dynamic(func(cx *core.Scope) core.Node {
-							if !row().Enabled {
-								return core.View{Children: []core.Node{ui.Badge{Text: locales.Off(cx)}}}
-							}
-							return actionBadge(cx, func() string { return row().Action })
-						})
-					}},
-				}}
-		}}
-	info := core.Dynamic(func(cx *core.Scope) core.Node {
-		r := shown.Get()
-		rows := []core.Node{ui.FormRow{Title: locales.Action(cx), Value: func() string { return actionText(cx, r.Action) }}}
-		children := []core.Node{}
-		if r.Limit != nil {
-			rows = append(rows, ui.FormRow{Title: locales.Limit(cx), Value: func() string { return limit(r) }})
-			if r.Limit.ScoreHeader != "" {
-				rows = append(rows, ui.FormRow{Title: locales.ScoreHeader(cx), Value: func() string { return r.Limit.ScoreHeader }})
-			}
-			if r.Limit.Timeout > 0 {
-				rows = append(rows, ui.FormRow{Title: locales.Timeout(cx), Value: func() string { return duration(cx, r.Limit.Timeout) }})
-			}
-		}
-		children = append(children, ui.FormSection{Children: rows}, kit.Field{Label: locales.Expression(cx), Control: code(r.Expression, "limit-expression")})
-		if r.Limit != nil && r.Limit.Counting != "" {
-			children = append(children, kit.Field{Label: locales.Counting(cx), Control: code(r.Limit.Counting, "limit-counting")})
-		}
-		if r.Limit != nil && len(r.Limit.Characteristics) > 0 {
-			children = append(children, kit.Field{Label: locales.Counts(cx), Control: code(strings.Join(r.Limit.Characteristics, "\n"), "limit-counts")})
-		}
-		return kit.Info{Open: open, Title: ruleName(cx, r), Children: children, TestID: "limit-info"}
-	})
-	return core.VStack(ui.FillRest, table, info)
 }
