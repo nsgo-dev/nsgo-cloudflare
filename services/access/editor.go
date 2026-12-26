@@ -219,7 +219,24 @@ func (e *rulesEditor) part(cx *core.Scope, p *rulesPart, title string) core.Node
 func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, title string, item func() ruleRow, index func() int) core.Node {
 	first := core.Untracked(cx, item)
 	key := first.key
-	remove := ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return title + ": " + locales.Remove(cx, kindText(cx, item().kind)) }, TestID: p.name + "-remove", OnPress: func() {
+	// name tells the rows of one kind apart for a screen reader.
+	name := func() string {
+		kind, same := item().kind, 0
+		for _, r := range p.rows.Get() {
+			if r.kind == kind {
+				same++
+			}
+			if r.key == key {
+				break
+			}
+		}
+		text := kindText(cx, kind)
+		if same > 1 {
+			text += " " + kit.Count(cx, float64(same))
+		}
+		return text
+	}
+	remove := ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return title + ": " + locales.Remove(cx, name()) }, TestID: p.name + "-remove", OnPress: func() {
 		p.rows.Set(slices.DeleteFunc(slices.Clone(p.rows.GetUntracked()), func(r ruleRow) bool { return r.key == key }))
 	}}
 	box := core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.All(10), Gap: 8}
@@ -247,11 +264,11 @@ func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, title string, item func(
 			case Everyone, AnyToken:
 				return core.Group{}
 			case InGroup:
-				return e.picker(cx, p, title, key, k, item, e.p.groups.Err, func() []string {
+				return e.picker(cx, p, title, name, key, k, item, e.p.groups.Err, func() []string {
 					return ids(e.p.groups, func(g Group) string { return g.ID }, e.self)
 				})
 			case OnEmailList, OnIPList:
-				return e.picker(cx, p, title, key, k, item, e.p.lists.Err, func() []string {
+				return e.picker(cx, p, title, name, key, k, item, e.p.lists.Err, func() []string {
 					return ids(e.p.lists, func(l List) string {
 						if l.Type != listType[k] {
 							return ""
@@ -260,22 +277,22 @@ func (e *rulesEditor) row(cx *core.Scope, p *rulesPart, title string, item func(
 					}, "")
 				})
 			case WithPosture:
-				return e.picker(cx, p, title, key, k, item, e.p.postures.Err, func() []string { return ids(e.p.postures, func(o Posture) string { return o.ID }, "") })
+				return e.picker(cx, p, title, name, key, k, item, e.p.postures.Err, func() []string { return ids(e.p.postures, func(o Posture) string { return o.ID }, "") })
 			case InGitHub, InWorkspace:
-				return core.VStack(core.Style{Gap: 8}, e.methodField(cx, p, title, key, k, item), e.words(cx, p, title, key, k, item))
+				return core.VStack(core.Style{Gap: 8}, e.methodField(cx, p, title, name, key, k, item), e.words(cx, p, title, name, key, k, item))
 			case WithToken:
-				return e.picker(cx, p, title, key, k, item, e.p.tokens.Err, func() []string { return ids(e.p.tokens, func(t ServiceToken) string { return t.ID }, "") })
+				return e.picker(cx, p, title, name, key, k, item, e.p.tokens.Err, func() []string { return ids(e.p.tokens, func(t ServiceToken) string { return t.ID }, "") })
 			case LoggedInWith:
-				return e.picker(cx, p, title, key, k, item, e.p.methods.Err, func() []string { return ids(e.p.methods, func(m LoginMethod) string { return m.ID }, "") })
+				return e.picker(cx, p, title, name, key, k, item, e.p.methods.Err, func() []string { return ids(e.p.methods, func(m LoginMethod) string { return m.ID }, "") })
 			default:
-				return e.words(cx, p, title, key, k, item)
+				return e.words(cx, p, title, name, key, k, item)
 			}
 		}),
 	}}
 }
 
 // methodField chooses the login method of a kind that is about one, where there is a choice.
-func (e *rulesEditor) methodField(cx *core.Scope, p *rulesPart, title string, key int, kind string, item func() ruleRow) core.Node {
+func (e *rulesEditor) methodField(cx *core.Scope, p *rulesPart, title string, name func() string, key int, kind string, item func() ruleRow) core.Node {
 	now := func() string { return e.method(item()) }
 	options := func() []ui.Option[string] {
 		list := e.p.methodsFor(kind)
@@ -291,7 +308,7 @@ func (e *rulesEditor) methodField(cx *core.Scope, p *rulesPart, title string, ke
 	}
 	return core.Group{
 		core.Show{When: func() bool { return len(options()) > 1 }, Then: func(cx *core.Scope) core.Node {
-			return ui.Select[string]{OptionsFunc: options, Value: now, Label: title + ": " + locales.Method(cx), Style: core.Style{Width: core.Pt(220), FlexShrink: core.Shrink(1)}, TestID: p.name + "-method",
+			return ui.Select[string]{OptionsFunc: options, Value: now, LabelFunc: func() string { return title + ": " + name() + ": " + locales.Method(cx) }, Style: core.Style{Width: core.Pt(220), FlexShrink: core.Shrink(1)}, TestID: p.name + "-method",
 				OnChange: func(id string) { p.change(key, func(r *ruleRow) { r.method = id }) }}
 		}},
 		core.Show{When: func() bool { return now() == "" && !e.p.methods.Loading() }, Then: func(cx *core.Scope) core.Node {
@@ -337,10 +354,10 @@ func cleanValues(kind string, tags, before []string) []string {
 }
 
 // words is the field of a kind whose values are typed.
-func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, title string, key int, kind string, item func() ruleRow) core.Node {
+func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, title string, name func() string, key int, kind string, item func() ruleRow) core.Node {
 	hints := map[string]string{Email: "ana@example.com", EmailDomain: "example.com", IP: "203.0.113.0/24", Country: "DE, FR", InGitHub: "acme, acme/platform", InWorkspace: "staff@example.com"}
 	return core.VStack(core.Style{Gap: 6},
-		ui.TagInput{Tags: func() []string { return item().values }, Placeholder: hints[kind], Label: title + ": " + kindText(cx, kind), Style: core.Style{Width: core.Pct(100)}, TestID: p.name + "-values", RemoveLabel: func(v string) string { return locales.Remove(cx, v) },
+		ui.TagInput{Tags: func() []string { return item().values }, Placeholder: hints[kind], Label: title + ": " + core.Untracked(cx, name), Style: core.Style{Width: core.Pct(100)}, TestID: p.name + "-values", RemoveLabel: func(v string) string { return locales.Remove(cx, v) },
 			OnChange: func(tags []string) {
 				p.change(key, func(r *ruleRow) {
 					r.values = cleanValues(kind, tags, r.values)
@@ -365,7 +382,7 @@ func (e *rulesEditor) words(cx *core.Scope, p *rulesPart, title string, key int,
 }
 
 // picker is the field of a kind whose values are other things of the account, by name.
-func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, title string, key int, kind string, item func() ruleRow, failed func() error, all func() []string) core.Node {
+func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, title string, row func() string, key int, kind string, item func() ruleRow, failed func() error, all func() []string) core.Node {
 	name := func(id string) string { return e.p.nameOf(cx, kind, id) }
 	options := func() []ui.Option[string] {
 		var list []ui.Option[string]
@@ -391,7 +408,7 @@ func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, title string, key int
 			return core.HStack(core.Style{Gap: 6, Wrap: core.Wrap}, core.Each(func() []string { return item().values }, func(id string) string { return id }, chip))
 		}},
 		core.Show{When: func() bool { return len(options()) > 0 }, Then: func(cx *core.Scope) core.Node {
-			return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.Pick(cx), Label: title + ": " + kindText(cx, kind) + ": " + locales.Pick(cx), Style: core.Style{Width: core.Pt(220)}, TestID: p.name + "-pick",
+			return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.Pick(cx), LabelFunc: func() string { return title + ": " + row() + ": " + locales.Pick(cx) }, Style: core.Style{Width: core.Pt(220)}, TestID: p.name + "-pick",
 				OnChange: func(id string) { p.change(key, func(r *ruleRow) { r.values = append(slices.Clone(r.values), id) }) }}
 		}},
 		core.Show{When: func() bool { return failed() != nil }, Then: func(cx *core.Scope) core.Node {
