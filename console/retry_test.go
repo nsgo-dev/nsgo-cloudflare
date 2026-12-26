@@ -26,6 +26,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
@@ -148,6 +149,16 @@ func TestOnce(t *testing.T) {
 			_, err := webanalytics.NewClient(s).CreateRule(ctx, "a", "r", webanalytics.Rule{Host: "example.com"})
 			return err
 		},
+		"store": func() error { _, err := secretsstore.NewClient(s).CreateStore(ctx, "a", "main"); return err },
+		"secret": func() error {
+			_, err := secretsstore.NewClient(s).Create(ctx, "a", "s", secretsstore.Secret{Name: "KEY"}, "v")
+			return err
+		},
+		"secret's copy": func() error {
+			_, err := secretsstore.NewClient(s).Duplicate(ctx, "a", "s", "k", secretsstore.Secret{Name: "COPY"})
+			return err
+		},
+		"secret's value": func() error { _, err := secretsstore.NewClient(s).Rotate(ctx, "a", "s", "k", "v"); return err },
 	} {
 		asked.Store(0)
 		if err := create(); err == nil {
@@ -190,6 +201,8 @@ func TestGone(t *testing.T) {
 		"workflow":      func() error { return workflows.NewClient(s).Delete(ctx, "a", "w") },
 		"configuration": func() error { return hyperdrive.NewClient(s).Delete(ctx, "a", "c") },
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
+		"store":         func() error { return secretsstore.NewClient(s).DeleteStore(ctx, "a", "s") },
+		"secret":        func() error { return secretsstore.NewClient(s).Delete(ctx, "a", "s", "k") },
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
 		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
 		"membership":    func() error { return account.NewClient(s).Leave(ctx, "m") },
