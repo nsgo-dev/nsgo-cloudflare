@@ -155,7 +155,7 @@ func (s *state) show(ses *session.Session, demo bool) {
 	s.asked++
 	s.notice.Set("")
 	if s.demo.GetUntracked() && !demo {
-		s.account.Set("")
+		s.leaveAccount()
 	}
 	s.demo.Set(demo)
 	s.session.Set(ses)
@@ -203,38 +203,38 @@ func (s *state) signedIn(ses *session.Session, c session.Credentials) {
 }
 
 // use switches to the login key, once the user agrees to lose what is not saved.
-func (s *state) use(key string) {
-	if core.Untracked(s.app, s.using) == key {
+func (w *window) use(key string) {
+	if core.Untracked(w.app, w.using) == key {
 		return
 	}
-	if ses := s.opened[key]; ses != nil {
-		s.ask(locales.Leave(s.app), func() { s.enter(key, ses, false) })
+	if ses := w.opened[key]; ses != nil {
+		w.ask(locales.Leave(w.app), func() { w.enter(key, ses, false) })
 		return
 	}
-	s.asked++
-	asked := s.asked
-	s.read(key, func(c session.Credentials, err error) {
+	w.asked++
+	asked := w.asked
+	w.read(key, func(c session.Credentials, err error) {
 		switch {
-		case s.asked != asked:
+		case w.asked != asked:
 		case err != nil:
-			s.notice.Set(locales.NotRead(s.app, session.Message(err)))
+			w.notice.Set(locales.NotRead(w.app, session.Message(err)))
 		case !c.Valid():
-			s.change(func(l *logins) { l.remove(key) })
-			s.notice.Set(locales.Gone(s.app))
+			w.change(func(l *logins) { l.remove(key) })
+			w.notice.Set(locales.Gone(w.app))
 		default:
-			s.ask(locales.Leave(s.app), func() { s.enter(key, session.New(c, s.config), false) })
+			w.ask(locales.Leave(w.app), func() { w.enter(key, session.New(c, w.config), false) })
 		}
 	})
 }
 
 // another shows the sign-in page, and keeps the login in use among the saved ones.
-func (s *state) another() {
-	s.ask(locales.Leave(s.app), func() { s.show(nil, false) })
+func (w *window) another() {
+	w.ask(locales.Leave(w.app), func() { w.show(nil, false) })
 }
 
 func (s *state) signOut() {
 	demo, key := s.demo.GetUntracked(), core.Untracked(s.app, s.using)
-	s.account.Set("")
+	s.leaveAccount()
 	s.show(nil, false)
 	if !demo {
 		s.forget(key)
@@ -356,23 +356,23 @@ func (s *state) label(cx *core.Scope, key string) string {
 func keyOf(l login) string { return l.Key }
 
 // savedLogins lists the logins under the sign-in form.
-func (s *state) savedLogins(cx *core.Scope) core.Node {
-	return core.Show{When: func() bool { return len(s.logins.Get().All) > 0 }, Then: func(cx *core.Scope) core.Node {
+func (w *window) savedLogins(cx *core.Scope) core.Node {
+	return core.Show{When: func() bool { return len(w.logins.Get().All) > 0 }, Then: func(cx *core.Scope) core.Node {
 		return core.VStack(core.Style{Gap: 6}, core.Text{Content: locales.SavedSignIns(cx), Role: core.RoleHeader, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
 			core.VStack(core.Style{Gap: 2, BorderWidth: 1, BorderColor: ui.ColorLine, CornerRadius: ui.RadiusControl, Padding: core.All(4)},
-				core.Each(func() []login { return s.logins.Get().All }, keyOf, func(cx *core.Scope, l func() login, _ func() int) core.Node {
+				core.Each(func() []login { return w.logins.Get().All }, keyOf, func(cx *core.Scope, l func() login, _ func() int) core.Node {
 					key := core.Untracked(cx, l).Key
 					return core.HStack(core.Style{Gap: 4, AlignItems: core.AlignCenter},
-						ui.ListRow{TitleFunc: func() string { name, _ := s.called(cx, key); return name }, SubtitleFunc: func() string { _, detail := s.called(cx, key); return detail }, LabelFunc: func() string { return s.label(cx, key) },
-							OnPress: func() { s.use(key) }, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, TestID: "use-" + key},
-						ui.IconButton{Icon: lucide.Trash, LabelFunc: func() string { return locales.Remove(cx) + " " + s.label(cx, key) }, OnPress: func() { s.remove(key) }, TestID: "remove-" + key})
+						ui.ListRow{TitleFunc: func() string { name, _ := w.called(cx, key); return name }, SubtitleFunc: func() string { _, detail := w.called(cx, key); return detail }, LabelFunc: func() string { return w.label(cx, key) },
+							OnPress: func() { w.use(key) }, Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, TestID: "use-" + key},
+						ui.IconButton{Icon: lucide.Trash, LabelFunc: func() string { return locales.Remove(cx) + " " + w.label(cx, key) }, OnPress: func() { w.remove(key) }, TestID: "remove-" + key})
 				})),
 		)
 	}}
 }
 
 // remove forgets the login key once the user agrees.
-func (s *state) remove(key string) {
-	name := core.Untracked(s.app, func() string { return s.label(s.app, key) })
-	s.confirm.Ask(locales.RemoveTitle(s.app), name+"\n"+locales.RemoveText(s.app), locales.Remove(s.app), func(context.Context) error { return nil }, func() { s.forget(key) })
+func (w *window) remove(key string) {
+	name := core.Untracked(w.app, func() string { return w.label(w.app, key) })
+	w.confirm.Ask(locales.RemoveTitle(w.app), name+"\n"+locales.RemoveText(w.app), locales.Remove(w.app), func(context.Context) error { return nil }, func() { w.forget(key) })
 }

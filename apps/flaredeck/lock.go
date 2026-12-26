@@ -29,8 +29,6 @@ type lock struct {
 	asking  *core.Signal[bool]
 	asked   bool
 	refusal *core.Signal[string]
-	// confirm asks over the lock, where the window's own may wait under it.
-	confirm *kit.Confirm
 	// begun says that the app has opened the last sign-in, which it does not before the first unlocking.
 	begun bool
 }
@@ -39,7 +37,7 @@ type lock struct {
 var lockMinutes = []int{1, 5, 15}
 
 func newLock(app *core.Scope) lock {
-	return lock{after: newPreference[int](app, "lock"), offered: core.NewSignal(app, false), locked: core.NewSignal(app, false), asking: core.NewSignal(app, false), refusal: core.NewSignal(app, ""), confirm: kit.NewConfirm(app)}
+	return lock{after: newPreference[int](app, "lock"), offered: core.NewSignal(app, false), locked: core.NewSignal(app, false), asking: core.NewSignal(app, false), refusal: core.NewSignal(app, "")}
 }
 
 func (l *lock) close() {
@@ -167,7 +165,7 @@ func (s *state) abandon() {
 			return
 		}
 		clear(s.opened)
-		s.account.Set("")
+		s.leaveAccount()
 		s.lock.begun = true
 		s.show(nil, false)
 		s.readProxy(func() { s.loading.Set(false) })
@@ -177,13 +175,13 @@ func (s *state) abandon() {
 }
 
 // lockScreen covers the window, dialogs and all, and has the system ask as soon as the user is there.
-func (s *state) lockScreen(cx *core.Scope) core.Node {
-	l := &s.lock
+func (w *window) lockScreen(cx *core.Scope) core.Node {
+	l := &w.lock
 	kit.Covers(cx, l.locked.Get)
 	cx.Effect(func() {
 		if l.locked.Get() && cx.Env().Lifecycle() == core.LifecycleActive && !l.asked {
 			l.asked = true
-			cx.Untrack(s.unlock)
+			cx.Untrack(w.unlock)
 		}
 	})
 	return base.Dialog{Open: l.locked.Get, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, Animation: core.ModalNone, LabelFunc: func() string { return locales.Locked(cx) }, TestID: "lock",
@@ -192,16 +190,16 @@ func (s *state) lockScreen(cx *core.Scope) core.Node {
 		Children: []core.Node{core.Func(func(dialog *core.Scope) core.Node {
 			return kit.Root(dialog, func(*core.Scope) core.Node {
 				return core.VStack(ui.FillRest.Merge(core.Style{AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 16, Padding: core.All(24)}),
-					l.confirm,
+					w.overLock,
 					core.Icon{SVGFunc: lucide.Lock, Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: core.ColorTextMuted}},
 					core.Text{Content: locales.Locked(cx), Role: core.RoleHeader, Style: ui.TypeTitle.Merge(core.Style{TextAlign: core.TextAlignCenter})},
 					core.Show{When: func() bool { return l.refusal.Get() != "" }, Then: func(*core.Scope) core.Node {
 						return core.Text{ContentFunc: l.refusal.Get, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(360)}), TestID: "lock-refusal"}
 					}},
 					core.VStack(core.Style{Gap: 8, Width: core.Pct(100), MaxWidth: core.Pt(240)},
-						ui.Button{Text: locales.Unlock(cx), Busy: l.asking.Get, OnPress: s.unlock, Style: core.Style{Width: core.Pct(100)}, TestID: "unlock"},
+						ui.Button{Text: locales.Unlock(cx), Busy: l.asking.Get, OnPress: w.unlock, Style: core.Style{Width: core.Pct(100)}, TestID: "unlock"},
 						ui.Button{Text: locales.SignOut(cx), Variant: ui.ButtonGhost, Style: core.Style{Width: core.Pct(100)}, TestID: "lock-sign-out", OnPress: func() {
-							l.confirm.Ask(locales.AbandonTitle(cx), locales.AbandonText(cx), locales.SignOut(cx), func(context.Context) error { return nil }, s.abandon)
+							w.overLock.Ask(locales.AbandonTitle(cx), locales.AbandonText(cx), locales.SignOut(cx), func(context.Context) error { return nil }, w.abandon)
 						}}))
 			})
 		})}}

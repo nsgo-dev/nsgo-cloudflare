@@ -67,32 +67,32 @@ func orderOf(sections []section) []string {
 }
 
 // choosePage has the console open with the service that the user chose for it, else with the last one, else with the first of the sidebar.
-func (s *state) choosePage() {
-	shown := core.Untracked(s.app, func() []string {
-		return slices.DeleteFunc(orderOf(s.sidebar.Get().sections(s.app, s.all)), func(id string) bool { return !s.has(id) })
+func (w *window) choosePage() {
+	shown := core.Untracked(w.app, func() []string {
+		return slices.DeleteFunc(orderOf(w.sidebar.Get().sections(w.app, w.all)), func(id string) bool { return !w.has(id) })
 	})
 	if len(shown) == 0 {
 		// The only ones shown are gone from this version.
-		s.sidebar.Set(arrangement{})
-		shown = orderOf(core.Untracked(s.app, func() []section { return arrangement{}.sections(s.app, s.all) }))
+		w.sidebar.Set(arrangement{})
+		shown = orderOf(core.Untracked(w.app, func() []section { return arrangement{}.sections(w.app, w.all) }))
 	}
-	start := s.start.GetUntracked()
-	s.opening = slices.Contains(shown, start)
+	start := w.start.GetUntracked()
+	w.opening = slices.Contains(shown, start)
 	switch {
-	case s.opening:
-		s.selected.Set(start)
-	case !slices.Contains(shown, s.selected.GetUntracked()):
-		s.selected.Set(shown[0])
+	case w.opening:
+		w.selected.Set(start)
+	case !slices.Contains(shown, w.selected.GetUntracked()):
+		w.selected.Set(shown[0])
 	}
 }
 
 // services are those of the sidebar. One that the user leaves out stays while it is in front, with what its pages hold, and goes once another is.
-func (s *state) services() []console.Service {
-	a := s.sidebar.Get()
+func (w *window) services() []console.Service {
+	a := w.sidebar.Get()
 	var shown []console.Service
-	for _, section := range a.sections(s.app, s.all) {
+	for _, section := range a.sections(w.app, w.all) {
 		for _, v := range section.services {
-			if !slices.Contains(a.Hidden, v.ID) || v.ID == s.selected.Get() {
+			if !slices.Contains(a.Hidden, v.ID) || v.ID == w.selected.Get() {
 				shown = append(shown, v)
 			}
 		}
