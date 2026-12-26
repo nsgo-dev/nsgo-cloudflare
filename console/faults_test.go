@@ -94,6 +94,8 @@ func TestLostCreation(t *testing.T) {
 		{"members", "invitation", []string{"id:invite", "id:form-email <- ana@example.net", "label:/^Billing/"}, "id:form-save", "id:form-email", []string{"label:Back", "id:confirm-action"}, "text:ana@example.net"},
 		{"tokens", "token", []string{"id:add", "id:form-name <- Night shift", "id:choose", "label:D1 Read", "id:permissions-done"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Night shift"},
 		{"access", "policy", []string{"id:tab-policies", "id:add", "id:policy-name <- Partners", "id:include-add", "id:include-values <- lee@example.net,"}, "id:form-save", "id:policy-name", []string{"label:Back", "id:confirm-action"}, "text:Partners"},
+		{"notifications", "notification", []string{"id:add", "text:Universal SSL Alert", "id:form-name <- After hours", "id:form-emails <- lee@example.net,"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action", "id:types >> label:Back"}, "text:After hours"},
+		{"notifications", "webhook", []string{"id:tab-webhooks", "id:add", "id:webhook-name <- Relay", "id:webhook-address <- https://pager.example.com/x"}, "id:webhook-form-submit", "id:webhook-name", []string{"id:webhook-form-cancel"}, "text:Relay"},
 		{"kv", "key", []string{"text:feature-flags", "id:add-key", "id:entry-name <- alpha", "label:Value <- 1"}, "id:save", "id:entry-name", []string{"label:Back", "id:confirm-action"}, "id:key >> text:alpha"},
 		{"r2", "lifecycle rule", []string{"id:bucket-acme-assets", "id:settings", "below id:edit-lifecycle", "id:add-rule"}, "id:save-rules", "id:rules-json", []string{"label:Back", "id:confirm-action"}, "text:New rule"},
 	} {
@@ -255,6 +257,13 @@ var places = []struct {
 	{"tokens", "new", nil, "id:add", "id:choose"},
 	{"tokens", "account", nil, "text:Account tokens", "id:add"},
 	{"audit", "list", nil, "", "id:entry"},
+	{"notifications", "list", nil, "", "text:Certificates"},
+	{"notifications", "types", nil, "id:add", "text:Universal SSL Alert"},
+	{"notifications", "new", []string{"id:add"}, "text:Expiring Access Service Token Alert", "id:filter-token_id"},
+	{"notifications", "edit", nil, "text:Certificates", "id:form-name"},
+	{"notifications", "webhooks", nil, "id:tab-webhooks", "text:Ops chat"},
+	{"notifications", "PagerDuty", nil, "id:tab-pagerduty", "text:Website on call"},
+	{"notifications", "history", nil, "id:tab-history", "id:record"},
 }
 
 // TestUnreadPages opens each page while Cloudflare fails, which it says, in its own words and with a way to try again that brings the page; and with nulls for what Cloudflare may leave out, which no page may break on or wait for.

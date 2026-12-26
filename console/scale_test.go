@@ -57,6 +57,7 @@ func TestLargeAccount(t *testing.T) {
 		"turnstile":      {account + "challenges/widgets", "sitekey", "name", "widget", 1000, 100},
 		"members":        {account + "members", "id", "email", "member", 500, 50},
 		"tokens":         {"/user/tokens", "id", "name", "token", 500, 50},
+		"notifications":  {account + "alerting/v3/policies", "id", "name", "policy", 1000, 0},
 	} {
 		t.Run(service, func(t *testing.T) {
 			s := cftest.Demo()

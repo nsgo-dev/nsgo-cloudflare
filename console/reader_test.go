@@ -58,6 +58,7 @@ func TestReaderForms(t *testing.T) {
 		{"tokens", "text:Backup to R2", "id:edit"},
 		{"r2", "text:acme-assets", "id:settings"},
 		{"queues", "text:image-uploads", "id:browse"},
+		{"notifications", "text:Origin errors on example.com"},
 	} {
 		t.Run(way[0], func(t *testing.T) {
 			t.Parallel()
