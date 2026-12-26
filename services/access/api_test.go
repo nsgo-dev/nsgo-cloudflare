@@ -119,7 +119,7 @@ func TestApps(t *testing.T) {
 
 // TestAppKeepsSettings changes a name, and nothing else of what Cloudflare keeps.
 func TestAppKeepsSettings(t *testing.T) {
-	for _, name := range []string{"Admin", "Grafana", "Deploy hooks"} {
+	for _, name := range []string{"Admin", "Grafana", "Deploy hooks", "Notion", "Outline", "Runbooks"} {
 		s := cftest.Demo()
 		id := app(t, s, name).ID
 		before := kept(t, s, "apps/"+id)
@@ -391,7 +391,7 @@ func TestEnableToken(t *testing.T) {
 // TestOtherTypes refuses to save an application of a type whose settings App does not know, before anything is sent.
 func TestOtherTypes(t *testing.T) {
 	s := cftest.Demo()
-	for _, name := range []string{"Notion", "Production SSH", "App Launcher"} {
+	for _, name := range []string{"Production SSH", "App Launcher"} {
 		id := app(t, s, name).ID
 		before := kept(t, s, "apps/"+id)
 		if _, err := client(s).UpdateApp(t.Context(), cftest.AccountID, id, func(a *access.App) error { a.Name += "!"; return nil }); err == nil {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -21,13 +22,22 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// SelfHosted is the type of the applications Create and Update take: sites on the account's own domains, with Access in front. Applications of the other types list, show and delete, but are edited in Cloudflare's dashboard.
-const SelfHosted = "self_hosted"
+// The types of the applications CreateApp and UpdateApp take. Those of the other types list, show and delete, but are edited in Cloudflare's dashboard.
+const (
+	// SelfHosted is a site on the account's own domains, or a host of a private network, with Access in front.
+	SelfHosted = "self_hosted"
+	// SaaS is somebody else's service that has Access sign people in.
+	SaaS = "saas"
+	// Bookmark is a tile of the App Launcher, which guards nothing.
+	Bookmark = "bookmark"
+)
 
 // The types of a Destination that a new one can have.
 const (
 	// Public is a hostname with an optional path.
 	Public = "public"
+	// Private is a hostname, IP address or range of a private network, which people reach with Cloudflare's client.
+	Private = "private"
 	// Worker is a Workers script with every address that leads to it, and WorkerPreviews the URLs of its versions alone. The Address is the script's ID, which stays when its name changes.
 	Worker         = "worker"
 	WorkerPreviews = "preview_worker"
@@ -38,10 +48,14 @@ const (
 
 // Destination is a place an application guards.
 type Destination struct {
-	// Type is one of the types above, or another that changes keep and never add, such as "private".
+	// Type is one of the types above, or another that changes keep and never add, such as "via_mcp_server_portal".
 	Type string
-	// Address is a Public destination's hostname and path, such as "app.example.com/admin", and what names one of another type. It is empty for a type that is one place alone, such as AllWorkers.
+	// Address is a Public destination's hostname and path, such as "app.example.com/admin", a Private one's hostname, IP address or range, such as "10.0.0.0/24", and what names one of another type. It is empty for a type that is one place alone, such as AllWorkers.
 	Address string
+	// Ports are the port of a Private destination, or a range such as "8000-8099", empty for all.
+	Ports string
+	// Protocol is "tcp" or "udp" for a Private destination, empty for both.
+	Protocol string
 	// fields are the destination as Cloudflare keeps it.
 	fields fields
 }
@@ -49,11 +63,13 @@ type Destination struct {
 // App is an application Access guards.
 type App struct {
 	ID, Name string
-	// Type is SelfHosted or another of Cloudflare's names, such as "saas" or "infrastructure".
+	// Type is SelfHosted, SaaS, Bookmark or another of Cloudflare's names, such as "infrastructure".
 	Type string
-	// Domain is the primary address, which the App Launcher opens. An application made from Destinations alone has none.
+	// Domain is the primary address, which the App Launcher opens, and all there is of a Bookmark's. An application made from Destinations alone has none.
 	Domain       string
 	Destinations []Destination
+	// SignOn is how a SaaS application's service has Access sign people in.
+	SignOn SignOn
 	// Session is how long a sign-in lasts, such as "24h", empty for Cloudflare's default.
 	Session string
 	// LoginMethods are the IDs of the identity providers people can use, empty for all of the account's.
@@ -62,7 +78,9 @@ type App struct {
 	AutoRedirect bool
 	// Launcher is whether the App Launcher shows the application.
 	Launcher bool
-	// Policies decide who gets in, the first one that matches; without any, nobody does. Update can add, remove and reorder reusable ones, and leaves the rest of the application's policies alone.
+	// Logo is the address of the picture the App Launcher shows, empty for none.
+	Logo string
+	// Policies decide who gets in, the first one that matches; without any, nobody does, but everyone sees a Bookmark. UpdateApp can add, remove and reorder reusable ones, and reorder those that are the application's own.
 	Policies []Policy
 	// Audience is the "aud" claim of the tokens the application's server receives.
 	Audience         string
@@ -76,23 +94,45 @@ func (a App) Label() string { return cmp.Or(a.Name, a.Address(), a.ID) }
 // Address is the primary address, or without one the first destination's.
 func (a App) Address() string {
 	if a.Domain == "" && len(a.Destinations) > 0 {
-		return a.Destinations[0].Address
+		return a.Destinations[0].Label()
 	}
 	return a.Domain
 }
 
+// Label is the destination's address, with its ports.
+func (d Destination) Label() string {
+	switch {
+	case d.Ports == "":
+		return d.Address
+	case strings.Contains(d.Address, ":"):
+		return "[" + d.Address + "]:" + d.Ports
+	}
+	return d.Address + ":" + d.Ports
+}
+
 // Editable reports whether Update takes the application.
-func (a App) Editable() bool { return a.Type == SelfHosted }
+func (a App) Editable() bool {
+	return a.Type == SelfHosted || a.Type == Bookmark || a.Type == SaaS && (a.SignOn.Protocol == OIDC || a.SignOn.Protocol == SAML)
+}
 
 // shownApp are the fields App holds, or that nobody has to read.
-var shownApp = []string{"id", "uid", "aud", "name", "type", "domain", "destinations", "self_hosted_domains", "session_duration", "allowed_idps", "auto_redirect_to_identity", "app_launcher_visible", "policies", "created_at", "updated_at"}
+var shownApp = []string{"id", "uid", "aud", "name", "type", "domain", "destinations", "self_hosted_domains", "session_duration", "allowed_idps", "auto_redirect_to_identity", "app_launcher_visible", "logo_url", "policies", "created_at", "updated_at"}
 
 // shownDestination are the fields Destination holds.
-var shownDestination = []string{"type", "uri", "hostname", "cidr", "port_range", "worker_id", "mcp_server_id"}
+var shownDestination = []string{"type", "uri", "hostname", "cidr", "port_range", "l4_protocol", "worker_id", "mcp_server_id"}
 
 // Settings returns what App has no field for, such as the attributes of the cookie and the paths of a destination that are open to everyone, by name. Update keeps them.
 func (a App) Settings() []Setting {
-	list := a.fields.settings(shownApp...)
+	hidden := shownApp
+	if a.Type == SaaS && a.Editable() {
+		hidden = append([]string{"saas_app"}, hidden...)
+	}
+	list := a.fields.settings(hidden...)
+	if a.Type == SaaS && a.Editable() {
+		for _, s := range a.SignOn.fields.settings(shownSignOn...) {
+			list = append(list, Setting{"saas_app." + s.Name, s.Value})
+		}
+	}
 	for i, d := range a.Destinations {
 		for _, s := range d.fields.settings(shownDestination...) {
 			list = append(list, Setting{"destinations[" + strconv.Itoa(i) + "]." + s.Name, s.Value})
@@ -201,11 +241,18 @@ func destinationOf(f fields) Destination {
 			f.get(name, &d.Address)
 		}
 	}
-	port := ""
-	if f.get("port_range", &port); port != "" {
-		d.Address += ":" + port
-	}
+	f.get("port_range", &d.Ports)
+	f.get("l4_protocol", &d.Protocol)
 	return d
+}
+
+// isRange reports whether text is an IP address or a range of them.
+func isRange(text string) bool {
+	if _, err := netip.ParseAddr(text); err == nil {
+		return true
+	}
+	_, err := netip.ParsePrefix(text)
+	return err == nil
 }
 
 // body is d as Cloudflare takes it.
@@ -220,6 +267,19 @@ func (d Destination) body() fields {
 		f.set("worker_id", d.Address)
 	case AllWorkers, AllWorkerPreviews:
 		f.set("type", d.Type)
+	case Private:
+		f.set("type", Private)
+		if d.Address != destinationOf(d.fields).Address {
+			delete(f, "hostname")
+			delete(f, "cidr")
+			name := "hostname"
+			if isRange(d.Address) {
+				name = "cidr"
+			}
+			f.set(name, d.Address)
+		}
+		f.setOrDrop("port_range", d.Ports)
+		f.setOrDrop("l4_protocol", d.Protocol)
 	}
 	return f
 }
@@ -236,6 +296,12 @@ func appOf(f fields) App {
 	f.get("allowed_idps", &a.LoginMethods)
 	f.get("auto_redirect_to_identity", &a.AutoRedirect)
 	f.get("app_launcher_visible", &a.Launcher)
+	f.get("logo_url", &a.Logo)
+	if a.Type == SaaS {
+		var on fields
+		f.get("saas_app", &on)
+		a.SignOn = signOnOf(on)
+	}
 	var destinations, policies []fields
 	f.get("destinations", &destinations)
 	for _, d := range destinations {
@@ -278,10 +344,19 @@ func (a App) body() fields {
 	f := a.fields.writable("id", "uid", "aud", "created_at", "updated_at", "policies", "self_hosted_domains")
 	f.set("name", a.Name)
 	f.set("type", cmp.Or(a.Type, SelfHosted))
+	f.set("app_launcher_visible", a.Launcher)
+	f.setOrDrop("logo_url", a.Logo)
+	if a.Type == Bookmark {
+		f.set("domain", a.Domain)
+		return f
+	}
 	f.setOrDrop("session_duration", a.Session)
 	f.set("allowed_idps", append([]string{}, a.LoginMethods...))
 	f.set("auto_redirect_to_identity", a.AutoRedirect)
-	f.set("app_launcher_visible", a.Launcher)
+	if a.Type == SaaS {
+		f.set("saas_app", a.SignOn.body())
+		return f
+	}
 	destinations := make([]fields, len(a.Destinations))
 	for i, d := range a.Destinations {
 		destinations[i] = d.body()
@@ -333,6 +408,7 @@ type Client struct {
 	lists     *zero_trust.GatewayListService
 	postures  *zero_trust.DevicePostureService
 	tested    *zero_trust.AccessApplicationPolicyTestUserService
+	own       *zero_trust.AccessApplicationPolicyService
 }
 
 // NewClient returns a client sending its requests as s.
@@ -340,7 +416,7 @@ func NewClient(s *session.Session) *Client {
 	o := s.Options()
 	return &Client{session: s, apps: zero_trust.NewAccessApplicationService(o...), policies: zero_trust.NewAccessPolicyService(o...), groups: zero_trust.NewAccessGroupService(o...),
 		tokens: zero_trust.NewAccessServiceTokenService(o...), providers: zero_trust.NewIdentityProviderService(o...), logs: zero_trust.NewAccessLogAccessRequestService(o...),
-		users: zero_trust.NewAccessUserService(o...), lists: zero_trust.NewGatewayListService(o...), postures: zero_trust.NewDevicePostureService(o...), tested: zero_trust.NewAccessApplicationPolicyTestUserService(o...)}
+		users: zero_trust.NewAccessUserService(o...), lists: zero_trust.NewGatewayListService(o...), postures: zero_trust.NewDevicePostureService(o...), tested: zero_trust.NewAccessApplicationPolicyTestUserService(o...), own: zero_trust.NewAccessApplicationPolicyService(o...)}
 }
 
 // NotEnabled reports whether err is an account without a Zero Trust organization, which every request here answers with. Someone sets it up in Cloudflare's dashboard.
@@ -441,11 +517,14 @@ func (c *Client) App(ctx context.Context, accountID, id string) (App, error) {
 	return appOf(f), nil
 }
 
-// CreateApp adds a self-hosted application with a's destinations, the first public one of which is its primary address, and its policies: reusable ones by their IDs, and those without an ID as the application's own.
+// CreateApp adds an application of a's type, SelfHosted when it names none, and its policies: reusable ones by their IDs, and those without an ID as the application's own. The first public destination of a self-hosted one is its primary address. The answer for a SaaS application with OIDC has the client secret, which Cloudflare never gives again.
 func (c *Client) CreateApp(ctx context.Context, accountID string, a App) (App, error) {
-	a.Type, a.fields = SelfHosted, nil
-	if a.Domain == "" && len(a.Destinations) > 0 {
-		a.Domain = a.Destinations[0].Address
+	a.Type, a.fields, a.SignOn.fields = cmp.Or(a.Type, SelfHosted), nil, nil
+	if !a.Editable() {
+		return App{}, notEditable(a)
+	}
+	if i := slices.IndexFunc(a.Destinations, func(d Destination) bool { return d.Type == Public }); a.Type == SelfHosted && a.Domain == "" && i >= 0 {
+		a.Domain = a.Destinations[i].Address
 	}
 	body := a.body()
 	body.set("policies", a.links())
@@ -453,7 +532,16 @@ func (c *Client) CreateApp(ctx context.Context, accountID string, a App) (App, e
 	if err := c.session.JSON(ctx, http.MethodPost, path(accountID, "apps"), nil, body, &f); err != nil {
 		return App{}, err
 	}
-	return appOf(f), nil
+	made := appOf(f)
+	if made.Type == SaaS {
+		made.SignOn.takeSecret()
+		made.fields.set("saas_app", made.SignOn.fields)
+	}
+	return made, nil
+}
+
+func notEditable(a App) error {
+	return fmt.Errorf("access: %s is an application of the type %s, which is edited in Cloudflare's dashboard", a.Label(), a.Type)
 }
 
 // UpdateApp reads the application id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does every setting App does not hold. An error of change saves nothing, and neither does an application that is not Editable.
@@ -463,16 +551,27 @@ func (c *Client) UpdateApp(ctx context.Context, accountID, id string, change fun
 		return App{}, err
 	}
 	if !a.Editable() {
-		return App{}, fmt.Errorf("access: %s is an application of the type %s, not %s", a.Label(), a.Type, SelfHosted)
+		return App{}, notEditable(a)
 	}
 	before := policyIDs(a.Policies)
 	if err := change(&a); err != nil {
 		return App{}, err
 	}
 	body := a.body()
-	// Without policies in the request the application keeps those it has, which may be its own rather than reusable ones.
+	// Without policies in the request the application keeps those it has.
 	if !slices.Equal(before, policyIDs(a.Policies)) {
-		body.set("policies", a.links())
+		reusable, err := c.Policies(ctx, accountID)
+		if err != nil {
+			return App{}, err
+		}
+		list := make([]any, len(a.Policies))
+		for i, l := range a.links() {
+			list[i] = l
+			if known, ok := l.(link); ok && !slices.ContainsFunc(reusable, func(p Policy) bool { return p.ID == known.ID }) {
+				list[i] = a.Policies[i].own(known)
+			}
+		}
+		body.set("policies", list)
 	}
 	var f fields
 	if err := c.session.JSON(ctx, http.MethodPut, path(accountID, "apps", id), nil, body, &f); err != nil {

@@ -20,7 +20,7 @@ func typeText(cx *core.Scope, kind string) string {
 	switch kind {
 	case SelfHosted:
 		return locales.SelfHosted(cx)
-	case "saas":
+	case SaaS:
 		return "SaaS"
 	case "ssh", "vnc", "rdp":
 		return strings.ToUpper(kind)
@@ -30,7 +30,7 @@ func typeText(cx *core.Scope, kind string) string {
 		return "WARP"
 	case "biso":
 		return locales.Isolation(cx)
-	case "bookmark":
+	case Bookmark:
 		return locales.Bookmark(cx)
 	case "dash_sso":
 		return locales.DashSso(cx)
@@ -53,7 +53,7 @@ func destinationText(cx *core.Scope, kind string) string {
 	switch kind {
 	case Public:
 		return locales.PublicHost(cx)
-	case "private":
+	case Private:
 		return locales.PrivateHost(cx)
 	case Worker:
 		return "Worker"

@@ -46,6 +46,8 @@ type route struct {
 	app    *App
 	form   *App
 	policy *Policy
+	// of is the application that policy belongs to, empty for a reusable one.
+	of string
 	// test is a policy to try on the account's users.
 	test   *Policy
 	group  *Group
@@ -109,7 +111,7 @@ func (v View) build(cx *core.Scope) core.Node {
 			case r.form != nil:
 				return newAppForm(p, cx, *r.form, r.saved).screen(cx)
 			case r.policy != nil:
-				return newPolicyForm(p, cx, *r.policy).screen(cx)
+				return newPolicyForm(p, cx, r.policy, r.of).screen(cx)
 			case r.test != nil:
 				return p.testScreen(cx, *r.test)
 			case r.group != nil:

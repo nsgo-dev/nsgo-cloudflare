@@ -13,18 +13,22 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access/locales"
 )
 
-// policyForm is the page that adds and edits a reusable policy.
+// policyForm is the page that adds and edits a reusable policy, and edits one that belongs to an application.
 type policyForm struct {
 	form
-	old                   Policy
+	old Policy
+	// reuse, when set, asks to make the application's own policy a reusable one.
+	reuse                 func()
 	name, action, session *core.Signal[string]
 	rules                 *rulesEditor
 	// next is the policy the fields describe.
 	next func() Policy
 }
 
-func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
+// newPolicyForm edits what policy points to, which belongs to the application of, or is reusable when that is empty.
+func newPolicyForm(p *page, cx *core.Scope, policy *Policy, of string) *policyForm {
 	p.wantRules()
+	o := *policy
 	f := &policyForm{form: form{page: p, cx: cx, title: locales.AddPolicy(cx), testID: "policy-form", reload: p.policies.Refetch}, old: o, name: core.NewSignal(cx, o.Name), action: core.NewSignal(cx, o.Action), session: core.NewSignal(cx, o.Session), rules: newRulesEditor(p, cx, o.Rules, "")}
 	f.next = func() Policy {
 		n := o
@@ -44,12 +48,17 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 					saved, err = p.client.CreatePolicy(ctx, p.AccountID, n)
 					return err
 				}
-				saved, err = p.client.UpdatePolicy(ctx, p.AccountID, o.ID, func(now *Policy) error {
+				change := func(now *Policy) error {
 					if !set(&now.Name, o.Name, n.Name) || !set(&now.Action, o.Action, n.Action) || !set(&now.Session, o.Session, n.Session) || !now.Rules.merge(o.Rules, n.Rules) {
 						return errors.New(changed)
 					}
 					return nil
-				})
+				}
+				if of != "" {
+					saved, err = p.client.UpdateAppPolicy(ctx, p.AccountID, of, o.ID, change)
+				} else {
+					saved, err = p.client.UpdatePolicy(ctx, p.AccountID, o.ID, change)
+				}
 				return err
 			}, func() {
 				kit.Put(p.cx, p.policies, saved, func(o Policy) string { return o.ID })
@@ -58,6 +67,10 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 				p.reopen()
 			}
 	}
+	// about finds the pages of this policy, the one that tests it too.
+	about := func(r route) bool {
+		return r.policy != nil && r.policy.ID == o.ID || r.test != nil && r.test.ID == o.ID
+	}
 	if o.ID != "" {
 		f.title = locales.EditPolicy(cx)
 		f.remove = func() {
@@ -65,12 +78,29 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 			if o.Apps > 0 {
 				text = locales.PolicyUsed(p.cx, o.Apps)
 			}
-			p.confirm.Ask(locales.DeleteTitle(p.cx, o.Name), text, kit.DeleteLabel(p.cx), func(ctx context.Context) error { return p.client.DeletePolicy(ctx, p.AccountID, o.ID) }, func() {
+			remove := func(ctx context.Context) error { return p.client.DeletePolicy(ctx, p.AccountID, o.ID) }
+			if of != "" {
+				remove = func(ctx context.Context) error { return p.client.DeleteAppPolicy(ctx, p.AccountID, of, o.ID) }
+			}
+			p.confirm.Ask(locales.DeleteTitle(p.cx, o.Name), text, kit.DeleteLabel(p.cx), remove, func() {
 				kit.Notify(p.cx, locales.Deleted(p.cx))
 				p.policies.Refetch()
-				p.nav.Remove(func(r route) bool {
-					return r.policy != nil && r.policy.ID == o.ID || r.test != nil && r.test.ID == o.ID
-				})
+				if of != "" {
+					p.apps.Refetch()
+					p.reopen()
+				}
+				p.nav.Remove(about)
+			})
+		}
+	}
+	if of != "" && !kit.ReadOnlyKey.Use(cx) {
+		f.reuse = func() {
+			p.confirm.AskPlain(locales.ReuseTitle(p.cx, o.Name), locales.ReuseText(p.cx), locales.Reuse(p.cx), func(ctx context.Context) error { return p.client.MakeReusable(ctx, p.AccountID, of, o.ID) }, func() {
+				kit.Notify(p.cx, locales.Reused(p.cx))
+				p.policies.Refetch()
+				p.apps.Refetch()
+				p.reopen()
+				p.nav.Remove(about)
 			})
 		}
 	}
@@ -87,6 +117,7 @@ func (f *policyForm) screen(cx *core.Scope) base.NavPage {
 			o := core.Untracked(cx, f.next)
 			f.nav.Push(route{test: &o})
 		}},
+		f.reuseButton(),
 		// Bypass has no sign-in to end.
 		core.Show{When: func() bool { return f.action.Get() == Allow || f.action.Get() == ServiceAuth }, Then: func(cx *core.Scope) core.Node {
 			options := append([]ui.Option[string]{{Value: "", Label: locales.SessionOfApp(cx)}}, durations(cx, sessions, f.old.Session)...)
@@ -100,6 +131,14 @@ func (f *policyForm) screen(cx *core.Scope) base.NavPage {
 		fields = append([]core.Node{core.Text{Content: locales.UsedBy(cx, f.old.Apps), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "used-by"}}, fields...)
 	}
 	return f.form.screen(cx, fields...)
+}
+
+// reuseButton offers what the application's own policy can become, once nothing of the form waits to be saved.
+func (f *policyForm) reuseButton() core.Node {
+	if f.reuse == nil {
+		return core.Group{}
+	}
+	return ui.Button{Text: locales.Reuse(f.cx), Icon: lucide.Repeat2, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, Style: core.Style{AlignSelf: core.AlignStart}, TestID: "policy-reuse", Disabled: func() bool { return f.changed() || f.saving.Busy() }, OnPress: f.reuse}
 }
 
 // groupForm is the page that adds and edits an Access group.

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -15,6 +16,13 @@ import (
 )
 
 func init() { services = append(services, accessData) }
+
+// samlKey is the public key Access signs assertions for SaaS applications with.
+const samlKey = "MIIDrTCCApWgAwIBAgIUDemoDemoDemoDemoDemoDemoDemoDemwDQYJKoZIhvcNAQELBQAwPTELMAkGA1UEBhMCVVMxDjAMBgNVBAgMBVRleGFzMR4wHAYDVQQDDBVhY21lLWRlbW8uZXhhbXBsZS5jb20="
+
+func samlEndpoint(id string) string {
+	return "https://acme.cloudflareaccess.com/cdn-cgi/access/sso/saml/" + id
+}
 
 // accessData answers the account's Access applications, policies, groups, login methods, service tokens, users, login log and organization.
 func accessData(s *Server) {
@@ -122,14 +130,16 @@ func accessData(s *Server) {
 	app("self_hosted", "Admin", "admin.example.com/internal", object{"session_duration": "30m", "app_launcher_visible": false, "cors_headers": object{"allowed_origins": []any{"https://app.example.com"}, "max_age": 600},
 		"destinations": parse(`[{"type":"public","uri":"admin.example.com/internal"},{"type":"private","cidr":"10.20.0.0/24","port_range":"5432","l4_protocol":"tcp"}]`), "self_hosted_domains": []any{"admin.example.com/internal"},
 		"scim_config": object{"enabled": true, "idp_uid": id(google), "remote_uri": "https://admin.example.com/scim", "authentication": object{"scheme": "httpbasic", "user": "scim", "password": "demo-password"}},
-		"policies":    []object{{"id": uuid(), "name": "Admins", "decision": "allow", "include": parse(`[{"email":{"email":"maya@example.com"}},{"email":{"email":"leo@example.com"}}]`), "require": []any{}, "exclude": []any{}, "precedence": 1, "created_at": demoTime, "updated_at": demoTime}}})
+		"policies": []object{{"id": uuid(), "name": "Admins", "decision": "allow", "include": parse(`[{"email":{"email":"maya@example.com"}},{"email":{"email":"leo@example.com"}}]`), "require": []any{}, "exclude": []any{}, "precedence": 1, "created_at": demoTime, "updated_at": demoTime},
+			{"id": uuid(), "name": "Auditors", "decision": "allow", "include": parse(`[{"email":{"email":"sam@example.com"}}]`), "require": []any{}, "exclude": []any{}, "purpose_justification_required": true, "precedence": 2, "created_at": demoTime, "updated_at": demoTime}}})
 	app("self_hosted", "Deploy hooks", nil, object{"destinations": parse(`[{"type":"public","uri":"hooks.example.com"},{"type":"worker","worker_id":"` + next("worker")[:32] + `"},{"type":"all_preview_workers"}]`), "policies": links(pipeline)})
 	app("self_hosted", "Staging", "*.staging.example.com", object{"destinations": parse(`[{"type":"public","uri":"*.staging.example.com"}]`)})
-	app("saas", "Notion", nil, object{"saas_app": object{"auth_type": "saml", "consumer_service_url": "https://www.notion.so/sso/saml", "sp_entity_id": "https://www.notion.so/sso/saml", "name_id_format": "email"}, "policies": links(team)})
+	app("saas", "Notion", nil, object{"saas_app": object{"auth_type": "saml", "consumer_service_url": "https://www.notion.so/sso/saml", "sp_entity_id": "https://www.notion.so/sso/saml", "name_id_format": "email", "custom_attributes": parse(`[{"name":"department","source":{"name":"department"}}]`), "sso_endpoint": samlEndpoint("notion"), "idp_entity_id": "https://acme.cloudflareaccess.com", "public_key": samlKey}, "policies": links(team)})
+	app("saas", "Outline", nil, object{"saas_app": object{"auth_type": "oidc", "client_id": secret(), "redirect_uris": []any{"https://outline.example.net/auth/oidc.callback"}, "grant_types": []any{"authorization_code_with_pkce", "refresh_tokens"}, "scopes": []any{"openid", "email", "profile"}, "app_launcher_url": "https://outline.example.net", "refresh_token_options": object{"lifetime": "30d"}}, "policies": links(team)})
 	app("infrastructure", "Production SSH", nil, object{"session_duration": nil, "app_launcher_visible": false, "target_criteria": parse(`[{"port":22,"protocol":"SSH","target_attributes":{"hostname":["prod-1","prod-2"]}}]`),
 		// The only type that takes no reusable policies.
 		"policies": []object{{"id": uuid(), "name": "Operators", "decision": "allow", "include": parse(`[{"group":{"id":"` + id(engineering) + `"}}]`), "require": []any{}, "exclude": []any{}, "connection_rules": parse(`{"ssh":{"usernames":["root"]}}`), "precedence": 1, "created_at": demoTime, "updated_at": demoTime}}})
-	app("bookmark", "Runbooks", "https://wiki.example.com/runbooks", object{"session_duration": nil})
+	app("bookmark", "Runbooks", "https://wiki.example.com/runbooks", object{"session_duration": nil, "logo_url": "https://wiki.example.com/logo.png"})
 	app("app_launcher", "App Launcher", "acme.cloudflareaccess.com", object{"app_launcher_visible": false, "policies": links(team)})
 	app("warp", "Warp Login App", "acme.cloudflareaccess.com/warp", object{"app_launcher_visible": false, "policies": links(team)})
 
@@ -359,6 +369,29 @@ func accessData(s *Server) {
 		if in["name"] == nil || in["name"] == "" {
 			return refuse(invalid("name is required"))
 		}
+		switch in["type"] {
+		case "bookmark":
+			if in["domain"] == nil || in["domain"] == "" {
+				return refuse(invalid("domain is required"))
+			}
+			list, _ := in["policies"].([]any)
+			for _, l := range list {
+				if p := find(policies, l.(object)["id"]); p != nil && (p["purpose_justification_required"] == true || p["approval_required"] == true) {
+					return refuse(invalid("bookmark applications do not support this policy"))
+				}
+			}
+			return nil
+		case "saas":
+			on, _ := in["saas_app"].(object)
+			redirects, _ := on["redirect_uris"].([]any)
+			switch {
+			case on["auth_type"] == "oidc" && len(redirects) == 0:
+				return refuse(invalid("saas_app.redirect_uris is required"))
+			case on["auth_type"] != "oidc" && (on["sp_entity_id"] == nil || on["consumer_service_url"] == nil):
+				return refuse(invalid("saas_app.sp_entity_id and saas_app.consumer_service_url are required"))
+			}
+			return nil
+		}
 		destinations, _ := in["destinations"].([]any)
 		if len(destinations) == 0 {
 			return refuse(invalid("must have at least one domain or destination"))
@@ -390,6 +423,7 @@ func accessData(s *Server) {
 	fill := func(a, in object) *Response {
 		linked := []object{}
 		list, given := in["policies"].([]any)
+		own, _ := a["policies"].([]object)
 		for _, p := range list {
 			one := p.(object)
 			if one["id"] == nil {
@@ -398,13 +432,17 @@ func accessData(s *Server) {
 					return &r
 				}
 				one["id"], one["created_at"], one["updated_at"] = uuid(), time.Now().UTC(), time.Now().UTC()
-			} else if find(policies, one["id"]) == nil {
+			} else if find(policies, one["id"]) == nil && find(own, p.(object)["id"]) == nil {
 				r := invalid("policy not found")
 				return &r
 			}
 			linked = append(linked, one)
 		}
-		old, created, aud, own := a["id"], a["created_at"], a["aud"], a["policies"]
+		if n := len(slices.DeleteFunc(slices.Clone(linked), func(p object) bool { return find(policies, p["id"]) != nil })); n > 0 && n < len(linked) {
+			r := invalid("reusable and application policies cannot be mixed")
+			return &r
+		}
+		old, created, aud := a["id"], a["created_at"], a["aud"]
 		clear(a)
 		for k, v := range in {
 			a[k] = v
@@ -412,6 +450,9 @@ func accessData(s *Server) {
 		a["id"], a["created_at"], a["aud"], a["policies"], a["updated_at"] = old, created, aud, own, time.Now().UTC()
 		if given {
 			a["policies"] = linked
+		}
+		if a["type"] != "self_hosted" {
+			return nil
 		}
 		domains := []any{}
 		for _, d := range in["destinations"].([]any) {
@@ -442,7 +483,18 @@ func accessData(s *Server) {
 			return *no
 		}
 		apps = append(apps, a)
-		return with(http.StatusCreated, Result(shownApp(a)))
+		answer := shownApp(a)
+		if on, _ := a["saas_app"].(object); a["type"] == "saas" {
+			if on["auth_type"] == "oidc" {
+				on["client_id"] = secret()
+				once := maps.Clone(on)
+				once["client_secret"] = secret()
+				answer["saas_app"] = once
+			} else {
+				on["sso_endpoint"], on["idp_entity_id"], on["public_key"] = samlEndpoint(id(a)), "https://acme.cloudflareaccess.com", samlKey
+			}
+		}
+		return with(http.StatusCreated, Result(answer))
 	})
 	s.Handle("PUT "+base+"apps/{id}", func(r *Request) Response {
 		a := find(mine(r, apps), r.PathValue("id"))
@@ -465,6 +517,68 @@ func accessData(s *Server) {
 		return with(http.StatusAccepted, Result(object{}))
 	})
 	remove("apps", "application", &apps, nil)
+
+	// The policies that belong to one application.
+	ownPolicy := func(r *Request) (app, policy object, at int) {
+		app = find(mine(r, apps), r.PathValue("app"))
+		if app == nil {
+			return nil, nil, 0
+		}
+		list := app["policies"].([]object)
+		at = slices.IndexFunc(list, func(p object) bool {
+			return p["id"] == r.PathValue("id") && find(policies, p["id"]) == nil
+		})
+		if at < 0 {
+			return app, nil, 0
+		}
+		return app, list[at], at
+	}
+	s.Handle("GET "+base+"apps/{app}/policies/{id}", func(r *Request) Response {
+		if _, p, _ := ownPolicy(r); p != nil {
+			return Result(p)
+		}
+		return missing("policy")
+	})
+	s.Handle("PUT "+base+"apps/{app}/policies/{id}", func(r *Request) Response {
+		_, p, _ := ownPolicy(r)
+		if p == nil {
+			return missing("policy")
+		}
+		in := body(r)
+		if include, _ := in["include"].([]any); in["name"] == nil || in["name"] == "" || len(include) == 0 {
+			return invalid("name and include are required")
+		}
+		in["id"], in["created_at"], in["updated_at"] = p["id"], p["created_at"], time.Now().UTC()
+		clear(p)
+		maps.Copy(p, in)
+		return Result(p)
+	})
+	s.Handle("DELETE "+base+"apps/{app}/policies/{id}", func(r *Request) Response {
+		a, p, at := ownPolicy(r)
+		if p == nil {
+			return missing("policy")
+		}
+		a["policies"] = slices.Delete(slices.Clone(a["policies"].([]object)), at, at+1)
+		return with(http.StatusAccepted, Result(object{"id": r.PathValue("id")}))
+	})
+	s.Handle("PUT "+base+"apps/{app}/policies/{id}/make_reusable", func(r *Request) Response {
+		a, p, at := ownPolicy(r)
+		switch {
+		case p == nil:
+			return missing("policy")
+		case a["type"] == "infrastructure":
+			return invalid("infrastructure applications do not support reusable policies")
+		}
+		whole := maps.Clone(p)
+		place := whole["precedence"]
+		delete(whole, "precedence")
+		whole["account_id"], whole["reusable"], whole["session_duration"], whole["updated_at"] = AccountID, true, p["session_duration"], time.Now().UTC()
+		policies = append(policies, whole)
+		list := slices.Clone(a["policies"].([]object))
+		list[at] = object{"id": p["id"], "precedence": place}
+		a["policies"] = list
+		return Result(shownPolicy(whole))
+	})
 
 	// Policies and groups, which a PUT replaces whole.
 	rules := func(kind, name string, list *[]object, one func(object) object, extra object) {
