@@ -61,7 +61,7 @@ func rulesData(s *Server) {
 	demo("http_request_cache_settings",
 		m{"description": "Assets for a month", "expression": `starts_with(http.request.uri.path, "/assets/")`,
 			"action_parameters": m{"cache": true, "edge_ttl": m{"mode": "override_origin", "default": 2592000, "status_code_ttl": []m{{"status_code_range": m{"from": 500}, "value": -1}}}, "browser_ttl": m{"mode": "override_origin", "default": 86400},
-				"cache_key": m{"ignore_query_strings_order": true, "custom_key": m{"query_string": m{"include": []string{"v"}}}}}},
+				"cache_key": m{"ignore_query_strings_order": true, "custom_key": m{"query_string": m{"include": []string{"v"}}}}, "serve_stale": m{"disable_stale_while_updating": true}, "origin_range_requests": m{"mode": "on"}}},
 		m{"description": "Accounts are never cached", "expression": `starts_with(http.request.uri.path, "/account") or http.cookie contains "session="`, "action_parameters": m{"cache": false}})
 	demo("http_request_origin",
 		m{"description": "Documentation host", "expression": `starts_with(http.request.uri.path, "/docs")`,
@@ -97,6 +97,20 @@ func rulesData(s *Server) {
 				Port *int `json:"port"`
 			} `json:"origin"`
 			Algorithms []map[string]string `json:"algorithms"`
+			Edge       struct {
+				Mode  string `json:"mode"`
+				Codes []struct {
+					Code  *int `json:"status_code"`
+					Range *struct {
+						From, To int
+					} `json:"status_code_range"`
+				} `json:"status_code_ttl"`
+			} `json:"edge_ttl"`
+			Key struct {
+				Custom struct {
+					Query map[string]any `json:"query_string"`
+				} `json:"custom_key"`
+			} `json:"cache_key"`
 		}
 		params, _ := r["action_parameters"].(map[string]any)
 		raw, _ := json.Marshal(params)
@@ -127,6 +141,24 @@ func rulesData(s *Server) {
 		case "http_request_origin":
 			if p.Origin.Port != nil && (*p.Origin.Port < 1 || *p.Origin.Port > 65535) {
 				return refuse("'%d' is not a valid value for port", *p.Origin.Port)
+			}
+		case "http_request_cache_settings":
+			if params["edge_ttl"] != nil && !slices.Contains([]string{"respect_origin", "override_origin", "bypass_by_default"}, p.Edge.Mode) {
+				return refuse("'%s' is not a valid value for mode", p.Edge.Mode)
+			}
+			for _, c := range p.Edge.Codes {
+				from, to := 100, 999
+				if c.Code != nil {
+					from, to = *c.Code, *c.Code
+				} else if c.Range != nil {
+					from, to = cmp.Or(c.Range.From, from), cmp.Or(c.Range.To, to)
+				}
+				if from < 100 || to > 999 || from > to {
+					return refuse("'%d-%d' is not a valid value for status_code_range", from, to)
+				}
+			}
+			if len(p.Key.Custom.Query) > 1 {
+				return refuse("include and exclude cannot both be set for query_string")
 			}
 		case "http_response_compression":
 			if len(p.Algorithms) == 0 {
