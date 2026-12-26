@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 func TestMain(m *testing.M) {
@@ -31,14 +32,17 @@ const (
 	gateways = "/accounts/{account}/ai-gateway/gateways"
 )
 
-func start(t *testing.T, s *cftest.Server, width core.Points, dark bool) *nsgotest.App {
+// server is what a view's session comes from: a cftest.Server, or one that is late.
+type server interface{ Session() *session.Session }
+
+func start(t *testing.T, s server, width core.Points, dark bool) *nsgotest.App {
 	t.Helper()
 	return nsgotest.Start(t, func(*core.Scope) core.Node { return aigateway.View{Session: s.Session(), AccountID: cftest.AccountID} },
 		nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US", Dark: dark}))
 }
 
 // open starts the view on the gateway called id.
-func open(t *testing.T, s *cftest.Server, width core.Points, id string) *nsgotest.App {
+func open(t *testing.T, s server, width core.Points, id string) *nsgotest.App {
 	t.Helper()
 	app := start(t, s, width, false)
 	app.WaitFor("id:gateway-"+id, wait)
