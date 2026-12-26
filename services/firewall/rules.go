@@ -59,7 +59,7 @@ func (l *ruleList) view(cx *core.Scope) core.Node {
 		Then: func(cx *core.Scope, get func() Ruleset) core.Node {
 			index := func(r Rule) int { return slices.IndexFunc(get().Rules, func(o Rule) bool { return o.ID == r.ID }) }
 			table := kit.Table[Rule]{TestID: testID, Label: label, Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID },
-				OnOpen: func(r Rule) { l.nav.Push(route{l.phase, r}) }, Name: func(r Rule) string { return l.called(cx, r) },
+				OnOpen: func(r Rule) { l.nav.Push(route{phase: l.phase, rule: r}) }, Name: func(r Rule) string { return l.called(cx, r) },
 				Acts: func(r Rule) []kit.Act {
 					acts := kit.Acts(l.ruleItems(cx, func() Rule { return r }, get, index)...)
 					if !l.task.Busy() {
@@ -117,7 +117,7 @@ func (l *ruleList) ruleItems(cx *core.Scope, row func() Rule, get func() Ruleset
 	}
 	const end = 1 << 20
 	return []core.Node{
-		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { l.nav.Push(route{l.phase, rule()}) }, TestID: "rule-edit"},
+		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { l.nav.Push(route{phase: l.phase, rule: rule()}) }, TestID: "rule-edit"},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: locales.MoveTop(cx), Icon: lucide.ArrowUpToLine, Disabled: first, OnSelect: to(-end), TestID: "rule-top"},
 		ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: first, OnSelect: to(-1), TestID: "rule-up"},
@@ -338,11 +338,11 @@ func (f *rulePage) leave() {
 }
 
 // zone is the zone's name, or an example of one.
-func (f *rulePage) zone() string {
-	if f.ZoneName == "" {
+func (p *page) zone() string {
+	if p.ZoneName == "" {
 		return "example.com"
 	}
-	return f.ZoneName
+	return p.ZoneName
 }
 
 func (f *rulePage) screen(cx *core.Scope) base.NavPage {
