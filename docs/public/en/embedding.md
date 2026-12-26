@@ -55,7 +55,8 @@ Some take more:
 | `AccountID` | `dns`, `rules`, `firewall`; `Caching`, `SSL`, `Speed` and `HealthChecks` of `zones` | Has **Open in dashboard** go to the account without asking which |
 | `Free` | `dns`, `HealthChecks` of `zones` | Leaves out what a zone on the free plan does not have, such as tags of DNS records |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
-| `Project` | `pages` | Opens the project of this name over the list |
+| `Item` | Every one that lists what has a page: all but `account`, `audit`, `billing` and those of a website | Opens the item with this ID or name over the list, with its jurisdiction or namespace before it where the package says so, as in `eu/backups` for `r2`. One that is gone says so and leaves the list |
+| `Page` | `zones` | Opens the page with this ID over the overview of the website `Item` |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
 
 `zones.Pages()` has DNS, caching, SSL/TLS, security, speed and health checks. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three, and [takes yours](#add-a-page-to-each-website).
@@ -72,6 +73,7 @@ console.View{Session: s}
 | --- | --- |
 | `Services` | What the sidebar lists, `console.Services()` when nil |
 | `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
+| `Place` | A signal with where the user is: the service, the item open in it and the page of a website. Setting it leads there without a question: let a [`Leaver`](#ask-before-closing) ask before that |
 | `ServicesFunc` | The services as a function, for an app whose user hides or orders them while the console shows |
 | `Opened` | Starts a phone with the selected service instead of the sidebar |
 | `Footer` | Nodes under the sidebar, such as a settings button |

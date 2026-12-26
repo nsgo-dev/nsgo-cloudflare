@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the notification with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -87,6 +89,12 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.Eligible(ctx, v.AccountID)
 	})
 	p.history = newHistoryTab(p)
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.policies, func(o Policy) route { return route{form: &o} }), func(r route) kit.Item {
+		if r.form == nil {
+			return kit.Item{}
+		}
+		return kit.Item{ID: r.form.ID, Name: r.form.Name}
+	})
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

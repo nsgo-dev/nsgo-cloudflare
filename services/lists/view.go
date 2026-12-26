@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the list with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -68,6 +70,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		return client.Rules(ctx, v.AccountID)
 	})
 	p.rule = newRuleForm(p)
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.lists, func(l List) List { return l }), func(l List) kit.Item { return kit.Item{ID: l.ID, Name: l.Name} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, l List, _ func() int) base.NavPage {
 			if l.ID == "" {

@@ -88,6 +88,7 @@ func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
 		words = newWording(cx)
 		wordingKey.Provide(cx, words)
 	}
+	lastKey.Provide(cx, &last{})
 	content := core.Dynamic(func(cx *core.Scope) core.Node {
 		words.language.Get()
 		// Only the language rebuilds the view: what build itself reads is taken once, as in any component.

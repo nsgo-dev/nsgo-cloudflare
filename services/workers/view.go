@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the Worker of this name, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -65,6 +67,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.usage = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Usage, error) {
 		return client.Usage(ctx, v.AccountID)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.scripts, func(s Script) route { return route{script: s.Name} }), func(r route) kit.Item { return kit.Item{ID: r.script, Name: r.script} })
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
 		case r.build != "":

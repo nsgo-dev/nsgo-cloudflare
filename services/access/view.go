@@ -18,6 +18,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the application with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -93,6 +95,12 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.postures = load(p, postures, p.client.Postures)
 	p.service = newTokensTab(p)
 	p.logins = newLoginsTab(p)
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.apps, func(a App) route { return route{app: &a} }), func(r route) kit.Item {
+		if r.app == nil {
+			return kit.Item{}
+		}
+		return kit.Item{ID: r.app.ID, Name: r.app.Name}
+	})
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

@@ -778,3 +778,39 @@ func TestLook(t *testing.T) {
 		app.Screenshot("locked")
 	})
 }
+
+// TestItemUnread does not call a token gone while the user's own cannot be read, and opens it once they can.
+func TestItemUnread(t *testing.T) {
+	s, ok := cftest.Demo(), false
+	mine := cftest.Demo()
+	s.Handle("GET /user/tokens", func(r *cftest.Request) cftest.Response {
+		if !ok {
+			return cftest.Refuse(http.StatusBadRequest, 1000, "Something is broken")
+		}
+		list, err := tokens.NewClient(mine.Session()).List(t.Context(), tokens.User)
+		if err != nil {
+			t.Error(err)
+		}
+		all := []map[string]any{}
+		for _, one := range list {
+			all = append(all, map[string]any{"id": one.ID, "name": one.Name, "status": "active"})
+		}
+		return cftest.Page(r, all)
+	})
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return tokens.View{Session: s.Session(), AccountID: cftest.AccountID, Item: cftest.OwnTokenID}
+	}, nsgotest.Size(900, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("id:retry", wait)
+	app.WaitUntil(wait, func() bool {
+		return slices.ContainsFunc(s.Requests(), func(r string) bool {
+			return strings.HasPrefix(r, "GET /accounts/"+cftest.AccountID+"/tokens")
+		})
+	})
+	app.Advance(time.Second)
+	if app.Exists("text:Not found") {
+		t.Error("a token that could not be looked for is said to be gone")
+	}
+	app.Post(func() { ok = true })
+	app.Press("id:retry")
+	app.WaitFor("id:token-page", wait)
+}

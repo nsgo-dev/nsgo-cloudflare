@@ -19,6 +19,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the tunnel with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -63,6 +65,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.networks = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]VirtualNetwork, error) {
 		return client.VirtualNetworks(ctx, v.AccountID)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.tunnels, func(t Tunnel) route { return route{tunnel: t} }), func(r route) kit.Item { return kit.Item{ID: r.tunnel.ID, Name: r.tunnel.Name} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

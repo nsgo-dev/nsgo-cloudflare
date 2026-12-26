@@ -120,6 +120,8 @@ const (
 	textNoData
 	textMore
 	textOpenInDashboard
+	textNotFound
+	textNotFoundText
 	numTexts
 )
 
@@ -158,6 +160,8 @@ var keyOfText = [numTexts]string{
 	"noData",
 	"more",
 	"openInDashboard",
+	"notFound",
+	"notFoundText",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -194,6 +198,8 @@ Period
 Nothing in this period
 More
 Open in dashboard
+Not found
+It may have been deleted, or is in another account.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -230,6 +236,8 @@ Cloudflare 不接受当前凭据，请重新登录。
 此时间段内没有数据
 更多
 在 Cloudflare 控制台打开
+找不到该项目
+它可能已被删除，或在其他账户里。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1015,3 +1023,17 @@ func OpenInDashboard(cx *core.Scope) string { return textFor(cx, textOpenInDashb
 
 // OpenInDashboard is the package's OpenInDashboard in the language of msgs.
 func (msgs Messages) OpenInDashboard() string { return msgs.text(textOpenInDashboard) }
+
+// NotFound says "Not found"
+// in the language the app shows under cx.
+func NotFound(cx *core.Scope) string { return textFor(cx, textNotFound) }
+
+// NotFound is the package's NotFound in the language of msgs.
+func (msgs Messages) NotFound() string { return msgs.text(textNotFound) }
+
+// NotFoundText says "It may have been deleted, or is in another account."
+// in the language the app shows under cx.
+func NotFoundText(cx *core.Scope) string { return textFor(cx, textNotFoundText) }
+
+// NotFoundText is the package's NotFoundText in the language of msgs.
+func (msgs Messages) NotFoundText() string { return msgs.text(textNotFoundText) }

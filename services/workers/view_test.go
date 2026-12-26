@@ -660,7 +660,7 @@ func TestLanguageWhileTyping(t *testing.T) {
 		}
 		app.Press("id:" + form + "-form-submit")
 		app.WaitForGone("id:"+form+"-form", wait)
-		app.WaitFor("text:新建 Worker", wait)
+		app.WaitFor("id:tab-overview >> text:概览", wait)
 	}
 }
 

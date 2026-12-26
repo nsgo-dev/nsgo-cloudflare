@@ -432,7 +432,7 @@ func TestUploadHeld(t *testing.T) {
 	s, holds := late.New(cftest.Demo()), &kit.Holds{}
 	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
 		kit.HoldsKey.Provide(cx, holds)
-		return pages.View{Session: s.Session(), AccountID: cftest.AccountID, Project: "status-page"}
+		return pages.View{Session: s.Session(), AccountID: cftest.AccountID, Item: "status-page"}
 	}, nsgotest.Size(900, 760))
 	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory {
 		return []core.Directory{{Name: "dist", FS: folder(map[string]string{"index.html": "a"})}}

@@ -23,6 +23,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the widget with this sitekey, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -62,6 +64,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.widgets = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Widget, error) {
 		return client.List(ctx, v.AccountID)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.widgets, func(w Widget) route { return route{widget: w} }), func(r route) kit.Item { return kit.Item{ID: r.widget.Sitekey, Name: r.widget.Name} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			if r.widget.Sitekey == "" {

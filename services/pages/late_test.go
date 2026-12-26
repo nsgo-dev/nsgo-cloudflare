@@ -18,7 +18,7 @@ const wait = 5 * time.Second
 func startLate(t *testing.T, s *late.Server) *nsgotest.App {
 	t.Helper()
 	return nsgotest.Start(t, func(*core.Scope) core.Node {
-		return pages.View{Session: s.Session(), AccountID: cftest.AccountID, Project: "acme-docs"}
+		return pages.View{Session: s.Session(), AccountID: cftest.AccountID, Item: "acme-docs"}
 	}, nsgotest.Size(900, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 }
 

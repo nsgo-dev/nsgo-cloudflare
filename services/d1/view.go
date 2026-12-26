@@ -19,6 +19,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the database with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -66,6 +68,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		}
 		return false
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.databases, func(d Database) route { return route{db: d} }), func(r route) kit.Item { return kit.Item{ID: r.db.ID, Name: r.db.Name} })
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
 		case r.table != nil:

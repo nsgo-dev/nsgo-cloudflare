@@ -21,6 +21,8 @@ type View struct {
 	Session *session.Session
 	// AccountID is the account whose websites show and to which new ones are added.
 	AccountID string
+	// Item opens the website with this ID or domain, over the list, and Page the one of its Pages with that ID, over its overview. A website that is not there says so and leaves the list.
+	Item, Page string
 	// Pages are what a website opens beside its overview, Pages() when nil. A console appends those of other packages to Pages().
 	Pages []Page
 	// Back, when set, puts a back button before the list's title.
@@ -142,6 +144,20 @@ func (v View) build(cx *core.Scope) core.Node {
 	})
 	l.changed = l.zones.Refetch
 	l.gone = l.nav.PopToRoot
+	at := kit.Arrive(cx, v.Item, v.Page)
+	kit.Follow(cx, at, l.nav, kit.Listed(l.zones, func(z Zone) route { return route{zone: z} }), func(r route) kit.Item {
+		// Looking for the zone's records is part of its DNS page.
+		page, _, _ := strings.Cut(r.page, "/")
+		return kit.Item{ID: r.zone.ID, Name: r.zone.Name, Page: page}
+	}, func(r route) {
+		l.nav.Push(r)
+		for _, p := range l.pages {
+			if p.ID == at.Page {
+				l.nav.Push(route{zone: r.zone, page: at.Page})
+				break
+			}
+		}
+	})
 	return l.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		if r.zone.ID == "" {
 			if v.Back != nil {

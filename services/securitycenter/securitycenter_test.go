@@ -317,3 +317,25 @@ func TestLook(t *testing.T) {
 		})
 	}
 }
+
+// TestItemUnread does not call an insight gone while the active ones cannot be read.
+func TestItemUnread(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET "+insights, func(r *cftest.Request) cftest.Response {
+		if r.URL.Query().Get("dismissed") == "false" {
+			return cftest.Refuse(http.StatusBadRequest, 1000, "Something is broken")
+		}
+		return cftest.Result(map[string]any{"count": 0, "issues": []any{}, "page": 1, "per_page": 100})
+	})
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return securitycenter.View{Session: s.Session(), AccountID: cftest.AccountID, Item: "6e2b7a90-41c3-4d5f-8e07-000000000a10"}
+	}, nsgotest.Size(900, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("id:retry", wait)
+	app.WaitUntil(wait, func() bool {
+		return slices.ContainsFunc(s.Requests(), func(r string) bool { return strings.Contains(r, "dismissed=true") })
+	})
+	app.Advance(time.Second)
+	if app.Exists("text:Not found") {
+		t.Error("an insight that could not be looked for is said to be gone")
+	}
+}

@@ -55,7 +55,8 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 | `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL`、`Speed` 和 `HealthChecks` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
 | `Free` | `dns`；`zones` 的 `HealthChecks` | 隐藏免费计划的网站没有的内容，例如 DNS 记录的标签 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
-| `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
+| `Item` | 列表里的项目有自己页面的全部服务，即除 `account`、`audit`、`billing` 和单个网站的视图以外 | 在列表之上直接打开这个 ID 或名称的项目。有管辖区或命名空间时写在前面，例如 `r2` 的 `eu/backups`，具体见各个包的说明。项目已不存在时会提示，并留在列表 |
+| `Page` | `zones` | 在网站 `Item` 的概览之上直接打开这个 ID 的页面 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 
 `zones.Pages()` 有 DNS、缓存、SSL/TLS、安全、速度和健康检查。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个，也可以[加上你自己的](#给每个网站添加页面)。
@@ -72,6 +73,7 @@ console.View{Session: s}
 | --- | --- |
 | `Services` | 侧边栏列出的服务，为 nil 时用 `console.Services()` |
 | `Selected`、`Account` | 保存所选服务和账户 ID 的信号，供应用在下次打开时回到原处 |
+| `Place` | 保存用户所在位置的信号：服务、其中打开的项目，以及网站的页面。写入它就会直接跳转到那里，不会询问；需要询问时先用 [`Leaver`](#关闭前先询问) |
 | `ServicesFunc` | 以函数给出服务，供用户可以随时隐藏服务或调整顺序的应用使用 |
 | `Opened` | 手机上先显示所选的服务，而不是侧边栏 |
 | `Footer` | 侧边栏下方的节点，例如设置按钮 |

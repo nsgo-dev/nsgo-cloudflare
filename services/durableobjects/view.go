@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the namespace with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -59,6 +61,12 @@ func (v View) build(cx *core.Scope) core.Node {
 			}
 		}
 		return false
+	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.namespaces, func(n Namespace) route { return route{ns: &n} }), func(r route) kit.Item {
+		if r.ns == nil {
+			return kit.Item{}
+		}
+		return kit.Item{ID: r.ns.ID, Name: r.ns.Name}
 	})
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {

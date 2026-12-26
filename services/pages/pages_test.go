@@ -31,7 +31,7 @@ func start(t *testing.T, s *cftest.Server, width core.Points, project string, en
 		e = env[0]
 	}
 	return nsgotest.Start(t, func(*core.Scope) core.Node {
-		return pages.View{Session: s.Session(), AccountID: cftest.AccountID, Project: project}
+		return pages.View{Session: s.Session(), AccountID: cftest.AccountID, Item: project}
 	}, nsgotest.Size(width, 760), nsgotest.Environment(e))
 }
 
@@ -800,7 +800,7 @@ func TestFollowFails(t *testing.T) {
 		return cftest.Page(r, []any{map[string]any{"id": "d1", "short_id": "abcdef01", "latest_stage": stage, "stages": []any{stage}}})
 	})
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
-		return pages.View{Session: s.Session(option.WithMaxRetries(0)), AccountID: cftest.AccountID, Project: "acme-docs"}
+		return pages.View{Session: s.Session(option.WithMaxRetries(0)), AccountID: cftest.AccountID, Item: "acme-docs"}
 	}, nsgotest.Size(900, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 	app.WaitFor("id:deployment-d1", 5*time.Second)
 	list := faulty.At(http.MethodGet, "/deployments")

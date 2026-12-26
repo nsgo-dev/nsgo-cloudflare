@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the gateway with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -49,6 +51,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	o.gateways = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Gateway, error) {
 		return o.client.Gateways(ctx)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), o.nav, kit.Listed(o.gateways, func(g Gateway) route { return route{gateway: g} }), func(r route) kit.Item { return kit.Item{ID: r.gateway.ID, Name: r.gateway.ID} })
 	return o.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		back := func() { o.nav.Pop(1) }
 		switch {

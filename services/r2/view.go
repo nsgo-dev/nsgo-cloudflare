@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the bucket of this name, which "eu/" or another jurisdiction and a slash go before for a bucket held to it, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -75,6 +77,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	})
 	p.files = newTransfers(cx, p.client, func() { bump(p.objects) })
 	kit.Hold(cx, p.revealing.Get)
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.buckets, func(b Bucket) route { return route{Page: pageObjects, Bucket: b} }), func(r route) kit.Item { return kit.Item{ID: r.Bucket.key(), Name: r.Bucket.Name} })
 	pages := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch r.Page {
 		case pageObjects:
@@ -93,6 +96,9 @@ func (v View) build(cx *core.Scope) core.Node {
 	})
 	return core.VStack(ui.FillRest, pages, p.files, p.issuedDialog(cx))
 }
+
+// key tells the bucket from the others of its account, as View.Item takes it.
+func (r Ref) key() string { return strings.TrimPrefix(r.Jurisdiction+"/"+r.Name, "/") }
 
 func bump(s *core.Signal[int]) { s.Update(func(n int) int { return n + 1 }) }
 
@@ -132,7 +138,7 @@ func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {
 	return core.VStack(ui.FillRest,
 		kit.Bar(kit.Search(cx, query, locales.SearchBuckets(cx))),
 		kit.Table[Bucket]{TestID: "bucket", Label: locales.Title(cx), Rows: shown,
-			Key:    func(b Bucket) string { return strings.TrimPrefix(b.Jurisdiction+"/"+b.Name, "/") },
+			Key:    func(b Bucket) string { return b.key() },
 			OnOpen: func(b Bucket) { v.open(b, "") },
 			Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoBucketMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Bucket]{

@@ -47,95 +47,95 @@ import (
 )
 
 // alone are the views of an account's services as an app shows one by itself, by the services' IDs.
-var alone = map[string]func(s *session.Session, back func()) core.Node{
-	"zones": func(s *session.Session, back func()) core.Node {
-		return zones.View{Session: s, AccountID: cftest.AccountID, Back: back}
+var alone = map[string]func(s *session.Session, item string, back func()) core.Node{
+	"zones": func(s *session.Session, item string, back func()) core.Node {
+		return zones.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"registrar": func(s *session.Session, back func()) core.Node {
-		return registrar.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"registrar": func(s *session.Session, item string, back func()) core.Node {
+		return registrar.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"webanalytics": func(s *session.Session, back func()) core.Node {
-		return webanalytics.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"webanalytics": func(s *session.Session, item string, back func()) core.Node {
+		return webanalytics.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"workers": func(s *session.Session, back func()) core.Node {
-		return workers.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"workers": func(s *session.Session, item string, back func()) core.Node {
+		return workers.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"durableobjects": func(s *session.Session, back func()) core.Node {
-		return durableobjects.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"durableobjects": func(s *session.Session, item string, back func()) core.Node {
+		return durableobjects.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"workflows": func(s *session.Session, back func()) core.Node {
-		return workflows.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"workflows": func(s *session.Session, item string, back func()) core.Node {
+		return workflows.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"pages": func(s *session.Session, back func()) core.Node {
-		return pages.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"pages": func(s *session.Session, item string, back func()) core.Node {
+		return pages.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"queues": func(s *session.Session, back func()) core.Node {
-		return queues.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"queues": func(s *session.Session, item string, back func()) core.Node {
+		return queues.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"r2": func(s *session.Session, back func()) core.Node {
-		return r2.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"r2": func(s *session.Session, item string, back func()) core.Node {
+		return r2.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"d1": func(s *session.Session, back func()) core.Node {
-		return d1.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"d1": func(s *session.Session, item string, back func()) core.Node {
+		return d1.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"kv": func(s *session.Session, back func()) core.Node {
-		return kv.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"kv": func(s *session.Session, item string, back func()) core.Node {
+		return kv.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"hyperdrive": func(s *session.Session, back func()) core.Node {
-		return hyperdrive.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"hyperdrive": func(s *session.Session, item string, back func()) core.Node {
+		return hyperdrive.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"vectorize": func(s *session.Session, back func()) core.Node {
-		return vectorize.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"vectorize": func(s *session.Session, item string, back func()) core.Node {
+		return vectorize.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"secretsstore": func(s *session.Session, back func()) core.Node {
-		return secretsstore.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"secretsstore": func(s *session.Session, item string, back func()) core.Node {
+		return secretsstore.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"workersai": func(s *session.Session, back func()) core.Node {
-		return workersai.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"workersai": func(s *session.Session, item string, back func()) core.Node {
+		return workersai.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"aigateway": func(s *session.Session, back func()) core.Node {
-		return aigateway.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"aigateway": func(s *session.Session, item string, back func()) core.Node {
+		return aigateway.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"aisearch": func(s *session.Session, back func()) core.Node {
-		return aisearch.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"aisearch": func(s *session.Session, item string, back func()) core.Node {
+		return aisearch.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"access": func(s *session.Session, back func()) core.Node {
-		return access.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"access": func(s *session.Session, item string, back func()) core.Node {
+		return access.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"gateway": func(s *session.Session, back func()) core.Node {
-		return gateway.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"gateway": func(s *session.Session, item string, back func()) core.Node {
+		return gateway.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"devices": func(s *session.Session, back func()) core.Node {
-		return devices.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"devices": func(s *session.Session, item string, back func()) core.Node {
+		return devices.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"tunnels": func(s *session.Session, back func()) core.Node {
-		return tunnels.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"tunnels": func(s *session.Session, item string, back func()) core.Node {
+		return tunnels.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"turnstile": func(s *session.Session, back func()) core.Node {
-		return turnstile.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"turnstile": func(s *session.Session, item string, back func()) core.Node {
+		return turnstile.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"lists": func(s *session.Session, back func()) core.Node {
-		return lists.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"lists": func(s *session.Session, item string, back func()) core.Node {
+		return lists.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"securitycenter": func(s *session.Session, back func()) core.Node {
-		return securitycenter.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"securitycenter": func(s *session.Session, item string, back func()) core.Node {
+		return securitycenter.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"account": func(s *session.Session, back func()) core.Node {
+	"account": func(s *session.Session, item string, back func()) core.Node {
 		return account.View{Session: s, AccountID: cftest.AccountID, Back: back}
 	},
-	"members": func(s *session.Session, back func()) core.Node {
-		return members.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"members": func(s *session.Session, item string, back func()) core.Node {
+		return members.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"tokens": func(s *session.Session, back func()) core.Node {
-		return tokens.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"tokens": func(s *session.Session, item string, back func()) core.Node {
+		return tokens.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"audit": func(s *session.Session, back func()) core.Node {
+	"audit": func(s *session.Session, item string, back func()) core.Node {
 		return audit.View{Session: s, AccountID: cftest.AccountID, Back: back}
 	},
-	"notifications": func(s *session.Session, back func()) core.Node {
-		return notifications.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	"notifications": func(s *session.Session, item string, back func()) core.Node {
+		return notifications.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
-	"billing": func(s *session.Session, back func()) core.Node {
+	"billing": func(s *session.Session, item string, back func()) core.Node {
 		return billing.View{Session: s, AccountID: cftest.AccountID, Back: back}
 	},
 }
@@ -182,7 +182,11 @@ func TestViewsAlone(t *testing.T) {
 			t.Errorf("nothing shows %s by itself", s.ID)
 		}
 	}
-	for _, views := range []map[string]func(*session.Session, func()) core.Node{alone, ofZone} {
+	first := map[string]func(*session.Session, func()) core.Node{}
+	for id, view := range alone {
+		first[id] = func(s *session.Session, back func()) core.Node { return view(s, "", back) }
+	}
+	for _, views := range []map[string]func(*session.Session, func()) core.Node{first, ofZone} {
 		for name, view := range views {
 			for _, width := range []core.Points{1000, 360} {
 				t.Run(name+"/"+strconv.Itoa(int(width)), func(t *testing.T) {
