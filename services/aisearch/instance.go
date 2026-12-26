@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -255,18 +256,40 @@ func (x *instancePage) recent() core.Node {
 			if j.Scheduled {
 				about[0] = locales.BySchedule(cx)
 			}
-			if j.Reason != "" {
+			switch j.Reason {
+			case "":
+			case "completed":
+				about = append(about, locales.Completed(cx))
+			default:
 				about = append(about, j.Reason)
 			}
 			if j.Active {
 				took = locales.UnderWay(cx)
 			} else if d := j.Ended.Sub(j.Started).Round(time.Second); d > 0 && !j.Started.IsZero() {
-				took = kit.Length(cx, d)
+				took = span(cx, d)
 			}
 			rows = append(rows, ui.FormRow{Title: title, Detail: strings.Join(about, " · "), Value: func() string { return took }, TestID: "job"})
 		}
 		return rows
 	})
+}
+
+// span writes how long a sync took by its two largest units: "2 min 20 sec".
+func span(cx *core.Scope, d time.Duration) string {
+	short := func(n time.Duration, unit string) string {
+		return i18n.FormatUnit(cx.Env().Language(), float64(n), unit, i18n.ShortWidth)
+	}
+	large, small, unit, rest := d/time.Minute, d%time.Minute/time.Second, "minute", "second"
+	if d >= time.Hour {
+		large, small, unit, rest = d/time.Hour, d%time.Hour/time.Minute, "hour", "minute"
+	}
+	switch {
+	case large == 0:
+		return short(small, rest)
+	case small == 0:
+		return short(large, unit)
+	}
+	return short(large, unit) + " " + short(small, rest)
 }
 
 // counts are the items by where they are, each a way to those items.
