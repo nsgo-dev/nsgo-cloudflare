@@ -510,6 +510,7 @@ func workersData(s *Server) {
 		return Result(d.dev)
 	})
 	registered := subdomain
+	taken := func(name string) bool { return name == "example" }
 	s.Handle("GET /accounts/{account}/workers/subdomain", func(r *Request) Response {
 		if r.PathValue("account") != AccountID || registered == "" {
 			return Refuse(http.StatusNotFound, 10007, "This account has no workers.dev subdomain.")
@@ -519,8 +520,27 @@ func workersData(s *Server) {
 	s.Handle("PUT /accounts/{account}/workers/subdomain", func(r *Request) Response {
 		var in struct{ Subdomain string }
 		r.Decode(&in)
+		switch {
+		case registered != "":
+			return Refuse(http.StatusBadRequest, 10036, "Account already has an associated subdomain.")
+		case taken(in.Subdomain):
+			return Refuse(http.StatusBadRequest, 10031, "This subdomain is unavailable.")
+		}
 		registered = in.Subdomain
 		return Result(map[string]any{"subdomain": registered})
+	})
+	s.Handle("DELETE /accounts/{account}/workers/subdomain", func(r *Request) Response {
+		if registered == "" {
+			return Refuse(http.StatusNotFound, 10007, "This account has no workers.dev subdomain.")
+		}
+		registered = ""
+		return Response{Status: http.StatusNoContent}
+	})
+	s.Handle("GET /accounts/{account}/workers/subdomains/{name}", func(r *Request) Response {
+		if name := r.PathValue("name"); taken(name) || name == registered {
+			return Refuse(http.StatusBadRequest, 10031, "This subdomain is unavailable.")
+		}
+		return Refuse(http.StatusNotFound, 10032, "This subdomain does not exist.")
 	})
 	s.Handle("GET /accounts/{account}/workers/domains", func(r *Request) Response {
 		list := []map[string]any{}

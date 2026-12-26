@@ -3,6 +3,9 @@ package workers
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -80,6 +83,73 @@ func (c *Client) SetWorkersDev(ctx context.Context, accountID, script string, en
 // RegisterSubdomain gives an account that has none its name before ".workers.dev", which all its scripts share.
 func (c *Client) RegisterSubdomain(ctx context.Context, accountID, name string) error {
 	_, err := c.subdomain.Update(ctx, cfworkers.SubdomainUpdateParams{AccountID: cloudflare.F(accountID), Subdomain: cloudflare.F(name)})
+	return err
+}
+
+var (
+	// ErrSubdomainChanged is ChangeSubdomain's failure when the account's name is no longer the one to change.
+	ErrSubdomainChanged = errors.New("the workers.dev subdomain was changed elsewhere")
+	// ErrSubdomainTaken is ChangeSubdomain's failure when another account has the name.
+	ErrSubdomainTaken = errors.New("this workers.dev subdomain is taken")
+	// ErrSubdomainLost is ChangeSubdomain's failure when the account may be left without a name.
+	ErrSubdomainLost = errors.New("the account has no workers.dev subdomain now")
+)
+
+var subdomainName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+
+// ValidSubdomain reports whether name can stand before ".workers.dev": up to 63 small letters, digits and dashes, with no dash at either end.
+func ValidSubdomain(name string) bool { return subdomainName.MatchString(name) }
+
+// ChangeSubdomain gives the account the name name in place of was. The workers.dev addresses of all its scripts change with it.
+//
+// Cloudflare's reference does not say whether a name can be replaced, and accounts have been refused with "already has an associated subdomain". So this asks for the replacement first. After that refusal it makes sure that name is free, deletes was and registers name, and registers was again when that fails after all. The error is ErrSubdomainLost when the account has no name after that, or none that can be read.
+func (c *Client) ChangeSubdomain(ctx context.Context, accountID, was, name string) error {
+	now, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	if err != nil {
+		return err
+	}
+	if now.Subdomain != was {
+		return ErrSubdomainChanged
+	}
+	err = c.RegisterSubdomain(ctx, accountID, name)
+	refused, ok := session.AsAPIError(err)
+	if !ok || !strings.Contains(refused.Error(), "associated subdomain") {
+		return err
+	}
+	if err := c.subdomainFree(ctx, accountID, name); err != nil {
+		return err
+	}
+	// Leaving the page must not stop this between the two names.
+	ctx = context.WithoutCancel(ctx)
+	if err := session.Gone(c.subdomain.Delete(ctx, cfworkers.SubdomainDeleteParams{AccountID: cloudflare.F(accountID)})); err != nil {
+		// Any other failure may have come after the deletion, which the rest settles.
+		if refused, ok := session.AsAPIError(err); ok && refused.Status < http.StatusInternalServerError {
+			return err
+		}
+	}
+	if err = c.RegisterSubdomain(ctx, accountID, name); err == nil {
+		return nil
+	}
+	_ = c.RegisterSubdomain(ctx, accountID, was)
+	now, readErr := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	switch {
+	case readErr != nil || now.Subdomain == "":
+		return errors.Join(ErrSubdomainLost, err)
+	case now.Subdomain == name:
+		return nil
+	}
+	return err
+}
+
+// subdomainFree fails unless name is there to be registered. The reference leaves this request out; Wrangler makes it before it registers a name, and Cloudflare answers a name that is free with the refusal 10032.
+func (c *Client) subdomainFree(ctx context.Context, accountID, name string) error {
+	err := c.session.JSON(ctx, http.MethodGet, "accounts/"+url.PathEscape(accountID)+"/workers/subdomains/"+url.PathEscape(name), nil, nil, nil)
+	if err == nil {
+		return ErrSubdomainTaken
+	}
+	if refused, ok := session.AsAPIError(err); ok && slices.ContainsFunc(refused.Problems, func(p session.Problem) bool { return p.Code == 10032 }) {
+		return nil
+	}
 	return err
 }
 
