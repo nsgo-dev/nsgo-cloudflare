@@ -137,27 +137,16 @@ func (i *instancePage) waitsFor() (Step, bool) {
 
 // actions is the menu of what can be done to the instance as it is now.
 func (i *instancePage) actions(cx *core.Scope) core.Node {
-	open := core.NewSignal(cx, false)
 	status := core.NewMemo(cx, i.status)
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		var items []core.Node
-		add := func(can bool, item ui.MenuItem) {
-			if can {
-				items = append(items, item)
-			}
-		}
-		now := status.Get()
-		add(now.CanReceive(), ui.MenuItem{Text: locales.SendEvent(cx), Icon: lucide.Send, TestID: "send-event", OnSelect: i.sendEvent})
-		add(now.CanPause(), ui.MenuItem{Text: locales.Pause(cx), Icon: lucide.Pause, TestID: "pause", OnSelect: i.pause})
-		add(now.CanResume(), ui.MenuItem{Text: locales.Resume(cx), Icon: lucide.Play, TestID: "resume", OnSelect: i.resume})
-		add(now.CanRestart(), ui.MenuItem{Text: locales.Restart(cx), Icon: lucide.RotateCcw, TestID: "restart", OnSelect: func() { i.restart(i.confirm, nil) }})
-		add(now.CanTerminate() && now != RollingBack, ui.MenuItem{Text: locales.RollbackAndTerminate(cx), Icon: lucide.Undo2, Variant: ui.MenuItemDanger, TestID: "rollback", OnSelect: func() { i.terminate(true) }})
-		add(now.CanTerminate(), ui.MenuItem{Text: locales.Terminate(cx), Icon: lucide.CircleStop, Variant: ui.MenuItemDanger, TestID: "terminate", OnSelect: func() { i.terminate(false) }})
-		if len(items) == 0 {
-			return nil
-		}
-		return kit.More(open, locales.More(cx), items...)
-	})
+	when := func(can func(Status) bool) func() bool { return func() bool { return can(status.Get()) } }
+	return kit.MoreWhile(locales.More(cx),
+		kit.Choice{When: when(Status.CanReceive), Item: ui.MenuItem{Text: locales.SendEvent(cx), Icon: lucide.Send, TestID: "send-event", OnSelect: i.sendEvent}},
+		kit.Choice{When: when(Status.CanPause), Item: ui.MenuItem{Text: locales.Pause(cx), Icon: lucide.Pause, TestID: "pause", OnSelect: i.pause}},
+		kit.Choice{When: when(Status.CanResume), Item: ui.MenuItem{Text: locales.Resume(cx), Icon: lucide.Play, TestID: "resume", OnSelect: i.resume}},
+		kit.Choice{When: when(Status.CanRestart), Item: ui.MenuItem{Text: locales.Restart(cx), Icon: lucide.RotateCcw, TestID: "restart", OnSelect: func() { i.restart(i.confirm, nil) }}},
+		kit.Choice{When: when(func(now Status) bool { return now.CanTerminate() && now != RollingBack }), Item: ui.MenuItem{Text: locales.RollbackAndTerminate(cx), Icon: lucide.Undo2, Variant: ui.MenuItemDanger, TestID: "rollback", OnSelect: func() { i.terminate(true) }}},
+		kit.Choice{When: when(Status.CanTerminate), Item: ui.MenuItem{Text: locales.Terminate(cx), Icon: lucide.CircleStop, Variant: ui.MenuItemDanger, TestID: "terminate", OnSelect: func() { i.terminate(false) }}},
+	)
 }
 
 // changed shows the status a request gave the instance, and asks for what else it changed.
