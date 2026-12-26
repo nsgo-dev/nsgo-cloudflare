@@ -108,11 +108,11 @@ func (c *Client) Version(ctx context.Context, accountID, script, id string) (Ver
 	return VersionDetails{Version: got.version(), Settings: got.Resources.Runtime.settings(got.Resources.Bindings), Handlers: got.Resources.Script.Handlers}, nil
 }
 
-// exports is what the script's newest version says of the classes and handlers it exports, such as which of them the cache stays out of. The script's settings leave it out, and a version uploaded without it starts over.
-func (c *Client) exports(ctx context.Context, accountID, script string) (json.RawMessage, error) {
+// keepExports adds to an upload's metadata what the script's newest version says of the classes and handlers it exports, such as which of them the cache stays out of. The script's settings leave it out, and an upload without it starts over.
+func (c *Client) keepExports(ctx context.Context, accountID, script string, metadata map[string]any) error {
 	list, _, err := c.Versions(ctx, accountID, script, 1)
 	if err != nil || len(list) == 0 {
-		return nil, err
+		return err
 	}
 	var got struct {
 		Resources struct {
@@ -121,8 +121,13 @@ func (c *Client) exports(ctx context.Context, accountID, script string) (json.Ra
 			} `json:"script_runtime"`
 		} `json:"resources"`
 	}
-	err = c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, script, "versions", list[0].ID), nil, nil, &got)
-	return got.Resources.Runtime.Exports, err
+	if err := c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, script, "versions", list[0].ID), nil, nil, &got); err != nil {
+		return err
+	}
+	if e := got.Resources.Runtime.Exports; len(e) > 0 && string(e) != "null" {
+		metadata["exports"] = e
+	}
+	return nil
 }
 
 // Deployments returns the page number page, from 1, of the script's deployments, the one that takes the traffic now first, and whether there are older ones on the next.

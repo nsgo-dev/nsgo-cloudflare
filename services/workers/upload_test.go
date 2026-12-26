@@ -70,13 +70,15 @@ func TestUploadVersion(t *testing.T) {
 func TestUploadKeepsExports(t *testing.T) {
 	w, c := recording()
 	up := workers.Upload{Name: "auth", File: "index.js", Source: []byte("export default {}")}
-	// The second time it is of a version that was uploaded here.
-	for range 2 {
-		if _, err := c.UploadVersion(t.Context(), account, up, ""); err != nil {
+	version := func() error { _, err := c.UploadVersion(t.Context(), account, up, ""); return err }
+	replace := func() error { return c.Publish(t.Context(), account, up) }
+	// After the first the newest version is one that was uploaded here.
+	for i, send := range []func() error{version, replace, replace, version} {
+		if err := send(); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := json.Marshal(w.metadata(t).Exports); string(got) != `{"default":{"cache":{"enabled":false},"type":"worker"}}` {
-			t.Errorf("exports = %s", got)
+			t.Errorf("upload %d: exports = %s", i, got)
 		}
 	}
 	up.Name = "image-resizer"
@@ -87,8 +89,10 @@ func TestUploadKeepsExports(t *testing.T) {
 		return cftest.Refuse(http.StatusInternalServerError, 10013, "An unknown error has occurred.")
 	})
 	before := len(w.scripts)
-	if _, err := c.UploadVersion(t.Context(), account, up, ""); err == nil || len(w.scripts) != before {
-		t.Errorf("uploaded without knowing them: %v", err)
+	for i, send := range []func() error{version, replace} {
+		if err := send(); err == nil || len(w.scripts) != before {
+			t.Errorf("upload %d went without knowing them: %v", i, err)
+		}
 	}
 }
 
