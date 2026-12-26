@@ -2,6 +2,7 @@ package session
 
 import (
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 )
@@ -29,6 +30,17 @@ func ownClient() *http.Client {
 	c := *http.DefaultClient
 	c.Transport = own.watched
 	return &c
+}
+
+// Transport is what sessions send their requests through by themselves, with proxy in place of the environment's variables, for an app's Config.HTTPClient. A nil proxy goes straight.
+func Transport(proxy func(*http.Request) (*url.URL, error)) *http.Transport {
+	t, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		t = &http.Transport{ForceAttemptHTTP2: true}
+	}
+	t = watched(t, silence)
+	t.Proxy = proxy
+	return t
 }
 
 // watched is t giving up connections that are silent for twice after.

@@ -66,6 +66,8 @@ var Parameters = map[string][]string{
 	"MoveUp":       {"name"},
 	"MoveDown":     {"name"},
 	"AfterMinutes": {"n"},
+	"ProxyFailed":  {"detail"},
+	"ProxyNotKept": {"detail"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -80,6 +82,8 @@ type Translation struct {
 	MoveUp       func(name string) string
 	MoveDown     func(name string) string
 	AfterMinutes func(n int) string
+	ProxyFailed  func(detail string) string
+	ProxyNotKept func(detail string) string
 }
 
 var supplyMu sync.Mutex
@@ -133,6 +137,17 @@ const (
 	textCannotUnlock
 	textAbandonTitle
 	textAbandonText
+	textNetwork
+	textProxy
+	textNone
+	textProxyEnvironment
+	textProxyOwn
+	textProxyAddress
+	textProxyUser
+	textProxyPassword
+	textProxySave
+	textProxyWorks
+	textProxyInvalid
 	numTexts
 )
 
@@ -184,6 +199,17 @@ var keyOfText = [numTexts]string{
 	"cannotUnlock",
 	"abandonTitle",
 	"abandonText",
+	"network",
+	"proxy",
+	"none",
+	"proxyEnvironment",
+	"proxyOwn",
+	"proxyAddress",
+	"proxyUser",
+	"proxyPassword",
+	"proxySave",
+	"proxyWorks",
+	"proxyInvalid",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -233,6 +259,17 @@ You were not recognised. Try again.
 This device has no passcode or other way to tell who you are. Set one up, or sign out.
 Sign out of everything?
 All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.
+Network
+Proxy
+None
+Environment variables
+Address
+Address
+User name
+Password
+Check and save
+The proxy works
+Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -282,6 +319,17 @@ Flaredeck 已锁定
 这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。
 退出所有登录？
 所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。
+网络
+代理
+不使用
+环境变量
+指定地址
+地址
+用户名
+密码
+检查并保存
+代理可用
+请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -360,6 +408,8 @@ func init() {
 		i18n.MessageSpec{Key: "moveUp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moveDown", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "afterMinutes", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "proxyFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "proxyNotKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -410,6 +460,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.AfterMinutes != nil {
 		s.AfterMinutes = t.AfterMinutes
+	}
+	if t.ProxyFailed != nil {
+		s.ProxyFailed = t.ProxyFailed
+	}
+	if t.ProxyNotKept != nil {
+		s.ProxyNotKept = t.ProxyNotKept
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1024,3 +1080,170 @@ func AbandonText(cx *core.Scope) string { return textFor(cx, textAbandonText) }
 
 // AbandonText is the package's AbandonText in the language of msgs.
 func (msgs Messages) AbandonText() string { return msgs.text(textAbandonText) }
+
+// Network says "Network"
+// in the language the app shows under cx.
+func Network(cx *core.Scope) string { return textFor(cx, textNetwork) }
+
+// Network is the package's Network in the language of msgs.
+func (msgs Messages) Network() string { return msgs.text(textNetwork) }
+
+// Proxy says "Proxy"
+// in the language the app shows under cx.
+func Proxy(cx *core.Scope) string { return textFor(cx, textProxy) }
+
+// Proxy is the package's Proxy in the language of msgs.
+func (msgs Messages) Proxy() string { return msgs.text(textProxy) }
+
+// None says "None"
+// in the language the app shows under cx.
+func None(cx *core.Scope) string { return textFor(cx, textNone) }
+
+// None is the package's None in the language of msgs.
+func (msgs Messages) None() string { return msgs.text(textNone) }
+
+// ProxyEnvironment says "Environment variables"
+// in the language the app shows under cx.
+func ProxyEnvironment(cx *core.Scope) string { return textFor(cx, textProxyEnvironment) }
+
+// ProxyEnvironment is the package's ProxyEnvironment in the language of msgs.
+func (msgs Messages) ProxyEnvironment() string { return msgs.text(textProxyEnvironment) }
+
+// ProxyOwn says "Address"
+// in the language the app shows under cx.
+func ProxyOwn(cx *core.Scope) string { return textFor(cx, textProxyOwn) }
+
+// ProxyOwn is the package's ProxyOwn in the language of msgs.
+func (msgs Messages) ProxyOwn() string { return msgs.text(textProxyOwn) }
+
+// ProxyAddress says "Address"
+// in the language the app shows under cx.
+func ProxyAddress(cx *core.Scope) string { return textFor(cx, textProxyAddress) }
+
+// ProxyAddress is the package's ProxyAddress in the language of msgs.
+func (msgs Messages) ProxyAddress() string { return msgs.text(textProxyAddress) }
+
+// ProxyUser says "User name"
+// in the language the app shows under cx.
+func ProxyUser(cx *core.Scope) string { return textFor(cx, textProxyUser) }
+
+// ProxyUser is the package's ProxyUser in the language of msgs.
+func (msgs Messages) ProxyUser() string { return msgs.text(textProxyUser) }
+
+// ProxyPassword says "Password"
+// in the language the app shows under cx.
+func ProxyPassword(cx *core.Scope) string { return textFor(cx, textProxyPassword) }
+
+// ProxyPassword is the package's ProxyPassword in the language of msgs.
+func (msgs Messages) ProxyPassword() string { return msgs.text(textProxyPassword) }
+
+// ProxySave says "Check and save"
+// in the language the app shows under cx.
+func ProxySave(cx *core.Scope) string { return textFor(cx, textProxySave) }
+
+// ProxySave is the package's ProxySave in the language of msgs.
+func (msgs Messages) ProxySave() string { return msgs.text(textProxySave) }
+
+// ProxyWorks says "The proxy works"
+// in the language the app shows under cx.
+func ProxyWorks(cx *core.Scope) string { return textFor(cx, textProxyWorks) }
+
+// ProxyWorks is the package's ProxyWorks in the language of msgs.
+func (msgs Messages) ProxyWorks() string { return msgs.text(textProxyWorks) }
+
+// ProxyInvalid says "Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5."
+// in the language the app shows under cx.
+func ProxyInvalid(cx *core.Scope) string { return textFor(cx, textProxyInvalid) }
+
+// ProxyInvalid is the package's ProxyInvalid in the language of msgs.
+func (msgs Messages) ProxyInvalid() string { return msgs.text(textProxyInvalid) }
+
+// ProxyFailed says "Cloudflare did not answer through this proxy. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the error.
+func ProxyFailed(cx *core.Scope, detail string) string { return For(cx).ProxyFailed(detail) }
+
+// ProxyFailed is the package's ProxyFailed in the language of msgs.
+func (msgs Messages) ProxyFailed(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProxyFailed(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "proxyFailed", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ProxyFailed; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "proxyFailed", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ProxyFailed; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare did not answer through this proxy. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "通过这个代理没有得到 Cloudflare 的回应。" + detail
+		}
+	}
+}
+
+// ProxyNotKept says "The keychain did not change the proxy's user name and password. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the system's error.
+func ProxyNotKept(cx *core.Scope, detail string) string { return For(cx).ProxyNotKept(detail) }
+
+// ProxyNotKept is the package's ProxyNotKept in the language of msgs.
+func (msgs Messages) ProxyNotKept(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProxyNotKept(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "proxyNotKept", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ProxyNotKept; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "proxyNotKept", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ProxyNotKept; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The keychain did not change the proxy's user name and password. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "钥匙串未能更改代理的用户名和密码。" + detail
+		}
+	}
+}
