@@ -1,4 +1,4 @@
-title: "Email Routing"
+title: "Email"
 rules: "Rules"
 destinations: "Destinations"
 settings: "Settings"
@@ -131,3 +131,72 @@ rule: "Rule"
 checks: "Checks"
 spam: "Spam"
 yes: "Yes"
+
+sending: "Sending"
+sendingDomains: "Sending domains"
+noSendingDomains: "No sending domains"
+addSending: "Add domain"
+domainName: "Domain"
+outsideZone:
+  message: "The domain has to be {domain} or end in .{domain}."
+sendingRecords: "Cloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass."
+sendingAdded: "Domain added"
+turnSendingOn: "Turn on sending…"
+removeAction: "Remove"
+removeSendingTitle:
+  message: "Stop sending from {domain}?"
+removeSendingText:
+  message: "Cloudflare deletes the MX, SPF and DKIM records it added, and apps can no longer send mail as {domain}. The DMARC record stays."
+sendingRemoved: "Domain removed"
+
+writeTest: "Send a test message…"
+testMessage: "Test message"
+subject: "Subject"
+messageText: "Text"
+continue: "Continue"
+testSubject:
+  message: "Test message from {domain}"
+testText:
+  message: "This is a test message, sent from {domain} with Cloudflare Email Sending."
+sendTitle: "Send this message?"
+sendText:
+  message: "It is a real message, from {from} to {to}."
+send: "Send"
+accepted: "Accepted"
+queued: "Queued"
+bounced: "Bounced"
+suppressed: "Suppressed"
+notEntitled: "This account's plan has no Email Sending. Nothing was sent."
+sendingDisabled: "Sending is off for this website or account. Nothing was sent."
+notConfigured:
+  message: "{domain} is not set up for sending. Nothing was sent."
+isSuppressed:
+  message: "{address} is suppressed. Nothing was sent."
+notReady:
+  message: "Cloudflare is still setting up {domain}. Nothing was sent. Try again in some minutes."
+suspended: "Cloudflare has paused Email Sending for this account. Nothing was sent."
+onlyVerified: "This account's plan sends only to its verified destination addresses. Nothing was sent."
+
+suppressions: "Suppressed addresses"
+findAddress: "Find an address"
+noSuppressions: "No suppressed addresses"
+noAddressMatch: "No address matches"
+reasonManual: "Added by hand"
+reasonComplaint: "Reported as spam"
+reasonHard: "Hard bounce"
+reasonSoft: "Soft bounce"
+reasonPolicy: "Cloudflare's policy"
+everyDomain: "All domains"
+appliesTo: "Applies to"
+expires:
+  message: "expires {when}"
+expiresAt: "Expires"
+never: "Never"
+note: "Note"
+suppressionKept: "Only Cloudflare Support can remove this entry."
+unsuppressTitle:
+  message: "Remove {email}?"
+unsuppressText: "Mail can then be sent to it again."
+unsuppressBounce: "Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now."
+unsuppressComplaint: "Its owner reported your mail as spam. Send to it again only if they asked for it."
+unsuppressed: "Address removed"

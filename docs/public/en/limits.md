@@ -26,6 +26,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Billing | Payment methods, the billing address, invoices as files, and changing subscriptions. Usage and its cost are there for pay-as-you-go accounts only, as in the dashboard. Spend limits exist for Workers and Durable Objects only, and Cloudflare does not offer them to every account yet. |
 | Account and profile | Your email address, password and two-factor authentication. Who may use the API. |
 | DNS | Tags and settings of a record, such as CNAME flattening. Editing a record here keeps them. DNSSEC with several signers, NSEC3 or another provider's signatures. |
+| Email Sending | Numbers, activity and previews of sent mail, adding suppressed addresses, and a domain's settings for previews and suppressed recipients. |
 | Email Routing | Editing rules with matches or actions the form has no fields for, and activity older than 30 days. Rules from a Worker's Wrangler configuration change there. |
 | Firewall | The page that a blocking rule answers with, which stays as it is, and adding rate limiting rules based on a score, which can be edited. Bot settings for single AI agents, those of Enterprise Bot Management, and what Super Bot Fight Mode left on after a downgrade. |
 | Lists | Changing the order of bulk redirect rules. |

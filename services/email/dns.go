@@ -10,10 +10,11 @@ import (
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// State is whether a zone has a DNS record that Email Routing needs.
+// State is whether a zone has a DNS record that Email Routing or Email Sending needs.
 type State uint8
 
 const (
@@ -21,11 +22,11 @@ const (
 	StateUnknown State = iota
 	StateFound
 	StateMissing
-	// StateDiffers has another record in its place, which Enable does not touch: an SPF record without Cloudflare's servers, more than one SPF record, or another key.
+	// StateDiffers has another record in its place, which Enable does not touch: an SPF record without Cloudflare's servers, more than one SPF or DMARC record, or another key.
 	StateDiffers
 )
 
-// Record is a DNS record that Email Routing needs, or one in its way.
+// Record is a DNS record that Email Routing or Email Sending needs, or one in its way.
 type Record struct {
 	Type, Name, Content string
 	Priority            int
@@ -34,11 +35,11 @@ type Record struct {
 	Now string
 }
 
-// DNS are the records behind a zone's Email Routing.
+// DNS are the records behind a zone's Email Routing, or behind one of its sending domains.
 type DNS struct {
 	// Records are those it needs.
 	Records []Record
-	// Others are the MX records of other mail servers, beside which Cloudflare does not turn Email Routing on.
+	// Others are the MX records of other mail servers, beside which Cloudflare does not turn Email Routing on. A sending domain's are not looked for.
 	Others []Record
 	// Checked is whether the zone's own records could be read, which takes another permission. Without them no state is known.
 	Checked bool
@@ -51,46 +52,19 @@ func (d DNS) Missing() bool {
 
 // DNS returns the records the zone's Email Routing needs, compared with those it has. zoneName is the zone's domain, which is asked for when empty.
 func (c *Client) DNS(ctx context.Context, zoneID, zoneName string) (DNS, error) {
-	if zoneName == "" {
-		s, err := c.Settings(ctx, zoneID)
-		if err != nil {
-			return DNS{}, err
-		}
-		zoneName = s.Name
+	zoneName, err := c.domain(ctx, zoneID, zoneName)
+	if err != nil {
+		return DNS{}, err
 	}
 	needed, err := c.routing.DNS.Get(ctx, cfemail.DNSGetParams{ZoneID: cloudflare.F(zoneID)})
 	if err != nil {
 		return DNS{}, err
 	}
-	var d DNS
-	var types []string
+	var list []cfemail.DNSRecord
 	if needed != nil {
-		for _, r := range *needed {
-			d.Records = append(d.Records, Record{Type: string(r.Type), Name: fullName(r.Name, zoneName), Content: plain(string(r.Type), r.Content), Priority: int(r.Priority)})
-			if !slices.Contains(types, string(r.Type)) {
-				types = append(types, string(r.Type))
-			}
-		}
+		list = *needed
 	}
-	var has []Record
-	for _, t := range types {
-		found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F(500.0), Type: cloudflare.F(cfdns.RecordListParamsType(t))}))
-		if kind := session.KindOf(err); kind == session.KindForbidden || kind == session.KindSignedOut {
-			return d, nil
-		}
-		if err != nil {
-			return DNS{}, err
-		}
-		for _, r := range found {
-			if string(r.Type) == t {
-				has = append(has, Record{Type: t, Name: r.Name, Content: plain(t, r.Content), Priority: priorityOf(&r)})
-			}
-		}
-	}
-	d.Checked = true
-	for i := range d.Records {
-		compare(&d.Records[i], has)
-	}
+	d, has, err := c.compared(ctx, zoneID, zoneName, list)
 	for _, r := range has {
 		if r.Type != "MX" {
 			continue
@@ -105,7 +79,47 @@ func (c *Client) DNS(ctx context.Context, zoneID, zoneName string) (DNS, error) 
 			d.Others = append(d.Others, r)
 		}
 	}
-	return d, nil
+	return d, err
+}
+
+// domain is the zone's, as DNS has it: name, or what Cloudflare calls the zone when that is empty.
+func (c *Client) domain(ctx context.Context, zoneID, name string) (string, error) {
+	if name != "" {
+		return input.ASCII(name), nil
+	}
+	s, err := c.Settings(ctx, zoneID)
+	return input.ASCII(s.Name), err
+}
+
+// compared are the needed records with their state in the zone, and the zone's own of the same types.
+func (c *Client) compared(ctx context.Context, zoneID, zoneName string, needed []cfemail.DNSRecord) (d DNS, has []Record, err error) {
+	zoneName = input.ASCII(zoneName)
+	var types []string
+	for _, r := range needed {
+		d.Records = append(d.Records, Record{Type: string(r.Type), Name: fullName(r.Name, zoneName), Content: plain(string(r.Type), r.Content), Priority: int(r.Priority)})
+		if !slices.Contains(types, string(r.Type)) {
+			types = append(types, string(r.Type))
+		}
+	}
+	for _, t := range types {
+		found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F(500.0), Type: cloudflare.F(cfdns.RecordListParamsType(t))}))
+		if kind := session.KindOf(err); kind == session.KindForbidden || kind == session.KindSignedOut {
+			return d, nil, nil
+		}
+		if err != nil {
+			return DNS{}, nil, err
+		}
+		for _, r := range found {
+			if string(r.Type) == t {
+				has = append(has, Record{Type: t, Name: r.Name, Content: plain(t, r.Content), Priority: priorityOf(&r)})
+			}
+		}
+	}
+	d.Checked = true
+	for i := range d.Records {
+		compare(&d.Records[i], has)
+	}
+	return d, has, nil
 }
 
 // cloudflares reports whether host is one of Email Routing's servers. Their names differ between zones, so one of them may not be among those needed now, and it still takes the zone's mail.
@@ -137,9 +151,13 @@ func compare(r *Record, has []Record) {
 		}
 	}
 	switch {
-	case isSPF(r.Content) && len(beside) > 1:
-		// Two SPF records at one name are as good as none.
+	case (isSPF(r.Content) || isDMARC(r.Content)) && len(beside) > 1:
+		// Two of them at one name are as good as none.
 		r.State = StateDiffers
+	case isDMARC(r.Content) && len(beside) == 1:
+		// Cloudflare asks for a DMARC record and leaves the policy to the zone.
+		r.State, r.Content = StateFound, beside[0]
+		return
 	case r.State == StateFound:
 		return
 	case isSPF(r.Content) && len(beside) == 1 && includes(beside[0], r.Content):
@@ -165,6 +183,8 @@ func txtKind(content string) string {
 }
 
 func isSPF(content string) bool { return txtKind(content) == "v=spf1" }
+
+func isDMARC(content string) bool { return txtKind(content) == "v=dmarc1" }
 
 // Includes are the "include:" parts of an SPF record, which a zone's own SPF record needs to have.
 func (r Record) Includes() []string {
