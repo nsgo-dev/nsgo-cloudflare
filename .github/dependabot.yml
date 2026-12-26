@@ -1,0 +1,24 @@
+# NSGo is left out: this module follows its main, by hand, and its last release is older than that.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: build
+    ignore:
+      - dependency-name: github.com/nsgo-dev/nsgo
+    groups:
+      go:
+        update-types: [minor, patch]
