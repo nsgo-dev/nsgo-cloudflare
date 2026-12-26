@@ -39,7 +39,7 @@ order: 2
 | | `securitycenter` | 按严重程度查看安全洞察、涉及对象和处理方法，归档和恢复 |
 | 管理账户 | `account` | 账户的名称、滥用举报联系人和双因素要求；你的个人资料、所属账户、收到的邀请 |
 | | `members` | 账户里的人、他们的角色、邀请 |
-| | `tokens` | 用户与账户的 API 令牌 |
+| | `tokens` | 用户与账户的 API 令牌，可从零或从 Cloudflare 的模板创建 |
 | | `audit` | 谁改了账户里的什么，改之前是什么；按操作者、操作、网站、结果、产品和资源筛选；导出为 CSV 或 JSON |
 | | `notifications` | Cloudflare 就哪些事通知谁，Webhook、PagerDuty 服务、已发送的通知 |
 | | `billing` | 按产品和日期的用量与费用、消费限额和预算提醒、订阅、账单历史 |

@@ -39,7 +39,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `securitycenter` | Security insights by severity, what each concerns and what to do, archiving and restoring |
 | Manage account | `account` | The account's name, abuse contact and two-factor rule; your profile, the accounts you are in, invitations to you |
 | | `members` | People in the account, their roles, invitations |
-| | `tokens` | API tokens of the user and the account |
+| | `tokens` | API tokens of the user and the account, made from scratch or from Cloudflare's templates |
 | | `audit` | Who changed what in the account, and what it was before; filters by actor, action, website, result, product and resource; export as CSV or JSON |
 | | `notifications` | What Cloudflare tells people about and whom, webhooks, PagerDuty services, what was sent |
 | | `billing` | Usage and its cost by product and day, spend limits and budget alerts, subscriptions, billing history |

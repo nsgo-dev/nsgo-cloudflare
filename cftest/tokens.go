@@ -45,11 +45,13 @@ func tokensData(s *Server) {
 	both(account, "cloudflare_one_and_zero_trust", "Cloudflare Tunnel", "Access: Apps and Policies")
 	both(account, "app_security", "Turnstile Sites", "Account Firewall Access Rules", "Account Rule Lists", "Mass URL Redirects")
 	group(account, "analytics_and_logs", "Account Analytics Read", "Audit Logs Read", "Workers Tail Read")
+	both(account, "network_services", "Load Balancing: Monitors and Pools")
 	both(zone, "dns_and_zones", "Zone", "Zone Settings", "DNS")
 	both(zone, "app_security", "Firewall Services", "Page Shield", "SSL and Certificates", "Zone WAF")
 	both(zone, "rules_and_configuration", "Page Rules", "Single Redirect", "Workers Routes")
 	group(zone, "cache_and_performance", "Cache Purge")
 	group(zone, "analytics_and_logs", "Analytics Read")
+	both(zone, "network_services", "Load Balancers", "Logs")
 	both(user, "account_and_billing", "API Tokens", "User Details", "Memberships")
 	both(bucket, "developer_platform", "Workers R2 Storage Bucket Item")
 	// What the user's role does not allow is listed all the same.
