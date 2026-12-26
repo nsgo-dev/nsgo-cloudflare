@@ -77,3 +77,10 @@ proxyFailed:
 proxyNotKept:
   message: "The keychain did not change the proxy's user name and password. {detail}"
   description: "detail is the system's error."
+incident:
+  message: "Cloudflare is having a problem: {name}"
+  description: "name is the incident's title, in English."
+incidents:
+  message: "Cloudflare is having problems: {name}, and {n, plural, one {# more} other {# more}}"
+  description: "name is an incident's title, in English."
+statusPage: "Status page"
