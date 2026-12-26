@@ -29,6 +29,7 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 		return ui.FormRow{Title: title, Variant: ui.FormRowAccent, OnPress: press, TestID: id}
 	}
 	notZone := locales.NoZone(cx)
+	guard := newGuard(cx, s)
 	return core.Group{
 		kit.Scroll(
 			ui.FormSection{Title: "workers.dev", TestID: "workers-dev", Children: []core.Node{
@@ -39,6 +40,7 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 							return add("register", locales.Register(cx), func() { ask(registering, "") })
 						}}
 				}}.Render(cx)}},
+			guard.section(cx, line),
 			ui.FormSection{Title: locales.CustomDomains(cx), TestID: "domains", Children: []core.Node{
 				kit.Async[[]Domain]{Resource: s.domains, Style: line, Then: func(cx *core.Scope, get func() []Domain) core.Node {
 					return core.Group{core.Each(get, func(d Domain) string { return d.ID }, func(cx *core.Scope, item func() Domain, _ func() int) core.Node {
@@ -81,6 +83,7 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 				}}.Render(cx)}},
 		),
 		s.pastRuns(cx, looking),
+		guard.dialog(cx),
 		s.ask(cx, "register-form", registering, text, locales.Register(cx), locales.Subdomain(cx), "acme", locales.RegisterText(cx), nil, func(ctx context.Context, name string) error {
 			return s.client.RegisterSubdomain(ctx, s.AccountID, name)
 		}, s.dev.Refetch),

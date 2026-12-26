@@ -23,14 +23,23 @@ import (
 // SelfHosted is the type of the applications Create and Update take: sites on the account's own domains, with Access in front. Applications of the other types list, show and delete, but are edited in Cloudflare's dashboard.
 const SelfHosted = "self_hosted"
 
-// Public is the type of a Destination that is a hostname with an optional path.
-const Public = "public"
+// The types of a Destination that a new one can have.
+const (
+	// Public is a hostname with an optional path.
+	Public = "public"
+	// Worker is a Workers script with every address that leads to it, and WorkerPreviews the URLs of its versions alone. The Address is the script's ID, which stays when its name changes.
+	Worker         = "worker"
+	WorkerPreviews = "preview_worker"
+	// AllWorkers and AllWorkerPreviews are those of every script of the account.
+	AllWorkers        = "all_workers"
+	AllWorkerPreviews = "all_preview_workers"
+)
 
 // Destination is a place an application guards.
 type Destination struct {
-	// Type is Public, or another kind that changes keep and never add, such as "private" or "worker".
+	// Type is one of the types above, or another that changes keep and never add, such as "private".
 	Type string
-	// Address is a Public destination's hostname and path, such as "app.example.com/admin", and what names one of another type. It is empty for a type that is one place alone, such as "all_workers".
+	// Address is a Public destination's hostname and path, such as "app.example.com/admin", and what names one of another type. It is empty for a type that is one place alone, such as AllWorkers.
 	Address string
 	// fields are the destination as Cloudflare keeps it.
 	fields fields
@@ -201,9 +210,15 @@ func destinationOf(f fields) Destination {
 // body is d as Cloudflare takes it.
 func (d Destination) body() fields {
 	f := d.fields.writable()
-	if d.Type == Public {
-		f.set("type", Public)
+	switch d.Type {
+	case Public:
+		f.set("type", d.Type)
 		f.set("uri", d.Address)
+	case Worker, WorkerPreviews:
+		f.set("type", d.Type)
+		f.set("worker_id", d.Address)
+	case AllWorkers, AllWorkerPreviews:
+		f.set("type", d.Type)
 	}
 	return f
 }
@@ -289,10 +304,17 @@ func (a App) body() fields {
 	return f
 }
 
-func (a App) links() []link {
-	list := make([]link, len(a.Policies))
+// links are the application's policies for a request: a reusable one by its ID, and one without an ID as a whole.
+func (a App) links() []any {
+	list := make([]any, len(a.Policies))
 	for i, p := range a.Policies {
-		list[i] = link{p.ID, i + 1}
+		if p.ID != "" {
+			list[i] = link{p.ID, i + 1}
+			continue
+		}
+		own := p.body()
+		own.set("precedence", i+1)
+		list[i] = own
 	}
 	return list
 }
@@ -390,7 +412,7 @@ func (c *Client) App(ctx context.Context, accountID, id string) (App, error) {
 	return appOf(f), nil
 }
 
-// CreateApp adds a self-hosted application with a's public destinations, the first of which is its primary address, and the reusable policies a names.
+// CreateApp adds a self-hosted application with a's destinations, the first public one of which is its primary address, and its policies: reusable ones by their IDs, and those without an ID as the application's own.
 func (c *Client) CreateApp(ctx context.Context, accountID string, a App) (App, error) {
 	a.Type, a.fields = SelfHosted, nil
 	if a.Domain == "" && len(a.Destinations) > 0 {
