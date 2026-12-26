@@ -61,6 +61,9 @@ var Parameters = map[string][]string{
 	"ChartLabel":    {"metric", "total", "peakTime", "peak"},
 	"HstsOn":        {"time_"},
 	"TypeUntil":     {"type_", "date"},
+	"Remove":        {"name"},
+	"SaveNamed":     {"name"},
+	"RevokeTitle":   {"hosts"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -76,6 +79,9 @@ type Translation struct {
 	ChartLabel    func(metric string, total string, peakTime string, peak string) string
 	HstsOn        func(time_ string) string
 	TypeUntil     func(type_ string, date string) string
+	Remove        func(name string) string
+	SaveNamed     func(name string) string
+	RevokeTitle   func(hosts string) string
 }
 
 var supplyMu sync.Mutex
@@ -222,6 +228,21 @@ const (
 	textValidation
 	textExpires
 	textHosts
+	textOriginCertificates
+	textOriginCertificate
+	textCreateOrigin
+	textCreateShort
+	textOriginHosts
+	textPrivateKey
+	textValidFor
+	textKeyOnce
+	textCopyKey
+	textKeyCopied
+	textKeySaved
+	textRevoke
+	textRevokeShort
+	textRevokeText
+	textRevoked
 	textCertUniversal
 	textCertAdvanced
 	textCertCustom
@@ -402,6 +423,21 @@ var keyOfText = [numTexts]string{
 	"validation",
 	"expires",
 	"hosts",
+	"originCertificates",
+	"originCertificate",
+	"createOrigin",
+	"createShort",
+	"originHosts",
+	"privateKey",
+	"validFor",
+	"keyOnce",
+	"copyKey",
+	"keyCopied",
+	"keySaved",
+	"revoke",
+	"revokeShort",
+	"revokeText",
+	"revoked",
 	"certUniversal",
 	"certAdvanced",
 	"certCustom",
@@ -441,7 +477,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedBring over the current DNS records firstWithout them the site and its mail go offline once the name servers change.Find recordsName servers to set at your registrarTurn DNSSEC off at the registrar firstIf it was on, wait 48 hours before you change the name servers, or the domain can become unreachable.No others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originTraffic byCountriesStatus codesPathsBrowsersContent typesCounted in page viewsShow moreUnknownCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesOpportunistic encryptionChange…Change HSTSSend the HSTS headerMax age0, browsers forget itInclude subdomainsThose without HTTPS become unreachablePreloadBrowsers' lists ask for a max age of 12 monthsNo-sniff headerUntil the max age has passed, a browser that saw this opens the site over HTTPS or not at all. If the certificate fails, Cloudflare is paused or a record becomes DNS only, those visitors are locked out.Browsers that saw the header keep to HTTPS until its max age has passed. To release them, leave it on with a max age of 0 first.I understandTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesTurn off Universal SSL?Its certificate goes at once. Hosts that no other certificate covers stop answering over HTTPS, and with HSTS or Always use HTTPS nobody can visit them.Turn offValidate againCloudflare is validating the domain againCertificateTypeAuthorityValidationExpiresHostsUniversalAdvancedCustomCustom hostnameActivePendingExpiredTimed outInactiveBackupSecurityVisitorsBrowser integrity checkChallenge passageContentEmail address obfuscationHotlink protectionSpeed & networkPagesImagesOffLosslessLossyConvert to WebPConvert to AVIFCompressionBrotliProtocolsEnhanced HTTP/2 prioritizationHTTP/2 to originNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibility",
+var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedBring over the current DNS records firstWithout them the site and its mail go offline once the name servers change.Find recordsName servers to set at your registrarTurn DNSSEC off at the registrar firstIf it was on, wait 48 hours before you change the name servers, or the domain can become unreachable.No others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originTraffic byCountriesStatus codesPathsBrowsersContent typesCounted in page viewsShow moreUnknownCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesOpportunistic encryptionChange…Change HSTSSend the HSTS headerMax age0, browsers forget itInclude subdomainsThose without HTTPS become unreachablePreloadBrowsers' lists ask for a max age of 12 monthsNo-sniff headerUntil the max age has passed, a browser that saw this opens the site over HTTPS or not at all. If the certificate fails, Cloudflare is paused or a record becomes DNS only, those visitors are locked out.Browsers that saw the header keep to HTTPS until its max age has passed. To release them, leave it on with a max age of 0 first.I understandTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesTurn off Universal SSL?Its certificate goes at once. Hosts that no other certificate covers stop answering over HTTPS, and with HSTS or Always use HTTPS nobody can visit them.Turn offValidate againCloudflare is validating the domain againCertificateTypeAuthorityValidationExpiresHostsOrigin certificatesOrigin certificateCreate certificateCreateUp to 200 names such as example.com or *.example.comPrivate keyValid forPut both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare.Copy private keyPrivate key copiedI have the keyRevoke…RevokeThis cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate.Certificate revokedUniversalAdvancedCustomCustom hostnameActivePendingExpiredTimed outInactiveBackupSecurityVisitorsBrowser integrity checkChallenge passageContentEmail address obfuscationHotlink protectionSpeed & networkPagesImagesOffLosslessLossyConvert to WebPConvert to AVIFCompressionBrotliProtocolsEnhanced HTTP/2 prioritizationHTTP/2 to originNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibility",
 	[]uint16{
 		8, 15, 11, 3, 11, 17, 6, 4, 6, 6, 7, 6, 5, 4, 17, 107,
 		82, 15, 40, 75, 12, 37, 38, 101, 18, 41, 9, 39, 38, 4, 7, 20,
@@ -451,13 +487,14 @@ var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo 
 		18, 22, 19, 24, 8, 13, 8, 19, 15, 17, 22, 13, 12, 14, 7, 15,
 		3, 26, 8, 44, 4, 52, 13, 58, 29, 41, 11, 16, 24, 24, 9, 11,
 		20, 7, 21, 18, 38, 7, 46, 15, 202, 128, 12, 7, 19, 17, 20, 23,
-		152, 8, 14, 41, 11, 4, 9, 10, 7, 5, 9, 8, 6, 15, 6, 7,
-		7, 9, 8, 6, 8, 8, 23, 17, 7, 25, 18, 15, 5, 6, 3, 8,
-		5, 15, 15, 11, 6, 9, 30, 16, 7, 13, 16, 11, 10, 18,
+		152, 8, 14, 41, 11, 4, 9, 10, 7, 5, 19, 18, 18, 6, 52, 11,
+		9, 140, 16, 18, 14, 9, 6, 119, 19, 9, 8, 6, 15, 6, 7, 7,
+		9, 8, 6, 8, 8, 23, 17, 7, 25, 18, 15, 5, 6, 3, 8, 5,
+		15, 15, 11, 6, 9, 30, 16, 7, 13, 16, 11, 10, 18,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除先导入现有的 DNS 记录缺少这些记录时，更换名称服务器会让网站和邮件中断。查找记录在注册商处设置这些名称服务器先在注册商处关闭 DNSSEC如果之前已开启，关闭后请等 48 小时再更换名称服务器，否则域名可能无法访问。不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站流量分布国家和地区状态码路径浏览器内容类型按页面浏览量统计显示更多未知缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写随机加密更改…更改 HSTS发送 HSTS 标头最长期限0，让浏览器忘记包括子域没有 HTTPS 的子域将无法访问预加载浏览器的预加载列表要求期限达到 12 个月No-Sniff 标头在期限结束之前，见过这个标头的浏览器只会用 HTTPS 打开网站。如果证书失效、暂停了 Cloudflare 或把记录改为仅 DNS，这些访客将无法访问。见过这个标头的浏览器在期限结束之前仍然只用 HTTPS。要提前解除，请先保持开启并把期限设为 0。我了解TLS 1.3最低 TLS 版本边缘证书没有边缘证书关闭 Universal SSL？它的证书会立即移除。没有其他证书覆盖的主机将无法通过 HTTPS 访问；如果还开着 HSTS 或“始终使用 HTTPS”，访客就完全打不开。关闭重新验证Cloudflare 正在重新验证域名证书类型颁发机构验证方式到期主机名通用高级自定义自定义主机名有效待处理已过期已超时未启用备用安全访客浏览器完整性检查质询有效期内容电子邮件地址混淆Hotlink 保护速度与网络页面图片关闭无损有损转换为 WebP转换为 AVIF压缩Brotli协议增强的 HTTP/2 优先级使用 HTTP/2 回源网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容",
+var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除先导入现有的 DNS 记录缺少这些记录时，更换名称服务器会让网站和邮件中断。查找记录在注册商处设置这些名称服务器先在注册商处关闭 DNSSEC如果之前已开启，关闭后请等 48 小时再更换名称服务器，否则域名可能无法访问。不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站流量分布国家和地区状态码路径浏览器内容类型按页面浏览量统计显示更多未知缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写随机加密更改…更改 HSTS发送 HSTS 标头最长期限0，让浏览器忘记包括子域没有 HTTPS 的子域将无法访问预加载浏览器的预加载列表要求期限达到 12 个月No-Sniff 标头在期限结束之前，见过这个标头的浏览器只会用 HTTPS 打开网站。如果证书失效、暂停了 Cloudflare 或把记录改为仅 DNS，这些访客将无法访问。见过这个标头的浏览器在期限结束之前仍然只用 HTTPS。要提前解除，请先保持开启并把期限设为 0。我了解TLS 1.3最低 TLS 版本边缘证书没有边缘证书关闭 Universal SSL？它的证书会立即移除。没有其他证书覆盖的主机将无法通过 HTTPS 访问；如果还开着 HSTS 或“始终使用 HTTPS”，访客就完全打不开。关闭重新验证Cloudflare 正在重新验证域名证书类型颁发机构验证方式到期主机名源站证书源站证书创建证书创建最多 200 个名称，例如 example.com 或 *.example.com私钥有效期请将两者放到你的服务器上。私钥在本设备上生成，只在此时显示。只有经过 Cloudflare 的访问才信任这个证书。复制私钥已复制私钥我已保存私钥吊销…吊销此操作无法撤销。加密模式为“完全（严格）”时，在服务器换上其他证书之前，访客会看到错误。证书已吊销通用高级自定义自定义主机名有效待处理已过期已超时未启用备用安全访客浏览器完整性检查质询有效期内容电子邮件地址混淆Hotlink 保护速度与网络页面图片关闭无损有损转换为 WebP转换为 AVIF压缩Brotli协议增强的 HTTP/2 优先级使用 HTTP/2 回源网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容",
 	[]uint16{
 		6, 12, 12, 6, 12, 21, 6, 6, 6, 9, 9, 9, 9, 6, 15, 118,
 		72, 15, 29, 75, 12, 42, 31, 109, 33, 53, 12, 38, 43, 6, 6, 24,
@@ -467,9 +504,10 @@ var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网�
 		18, 21, 24, 27, 6, 12, 6, 21, 21, 19, 18, 13, 12, 12, 7, 12,
 		6, 24, 6, 56, 6, 42, 18, 48, 26, 30, 6, 18, 19, 12, 9, 11,
 		18, 12, 22, 12, 37, 9, 55, 15, 185, 131, 9, 7, 17, 12, 18, 23,
-		172, 6, 12, 35, 6, 6, 12, 12, 6, 9, 6, 6, 9, 18, 6, 9,
-		9, 9, 9, 6, 6, 6, 24, 15, 6, 24, 14, 15, 6, 6, 6, 6,
-		6, 14, 14, 6, 6, 6, 26, 20, 6, 13, 12, 11, 10, 11,
+		172, 6, 12, 35, 6, 6, 12, 12, 6, 9, 12, 12, 12, 6, 59, 6,
+		9, 147, 12, 15, 18, 9, 6, 132, 15, 6, 6, 9, 18, 6, 9, 9,
+		9, 9, 6, 6, 6, 24, 15, 6, 24, 14, 15, 6, 6, 6, 6, 6,
+		14, 14, 6, 6, 6, 26, 20, 6, 13, 12, 11, 10, 11,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -549,6 +587,9 @@ func init() {
 		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}, {Name: "peakTime", Kind: i18n.ParamString}, {Name: "peak", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "hstsOn", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeUntil", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "remove", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "hosts", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -602,6 +643,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TypeUntil != nil {
 		s.TypeUntil = t.TypeUntil
+	}
+	if t.Remove != nil {
+		s.Remove = t.Remove
+	}
+	if t.SaveNamed != nil {
+		s.SaveNamed = t.SaveNamed
+	}
+	if t.RevokeTitle != nil {
+		s.RevokeTitle = t.RevokeTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1895,6 +1945,240 @@ func (msgs Messages) TypeUntil(type_ string, date string) string {
 		}
 	}
 }
+
+// OriginCertificates says "Origin certificates"
+// in the language the app shows under cx.
+func OriginCertificates(cx *core.Scope) string { return textFor(cx, textOriginCertificates) }
+
+// OriginCertificates is the package's OriginCertificates in the language of msgs.
+func (msgs Messages) OriginCertificates() string { return msgs.text(textOriginCertificates) }
+
+// OriginCertificate says "Origin certificate"
+// in the language the app shows under cx.
+func OriginCertificate(cx *core.Scope) string { return textFor(cx, textOriginCertificate) }
+
+// OriginCertificate is the package's OriginCertificate in the language of msgs.
+func (msgs Messages) OriginCertificate() string { return msgs.text(textOriginCertificate) }
+
+// CreateOrigin says "Create certificate"
+// in the language the app shows under cx.
+func CreateOrigin(cx *core.Scope) string { return textFor(cx, textCreateOrigin) }
+
+// CreateOrigin is the package's CreateOrigin in the language of msgs.
+func (msgs Messages) CreateOrigin() string { return msgs.text(textCreateOrigin) }
+
+// CreateShort says "Create"
+// in the language the app shows under cx.
+func CreateShort(cx *core.Scope) string { return textFor(cx, textCreateShort) }
+
+// CreateShort is the package's CreateShort in the language of msgs.
+func (msgs Messages) CreateShort() string { return msgs.text(textCreateShort) }
+
+// OriginHosts says "Up to 200 names such as example.com or *.example.com"
+// in the language the app shows under cx.
+func OriginHosts(cx *core.Scope) string { return textFor(cx, textOriginHosts) }
+
+// OriginHosts is the package's OriginHosts in the language of msgs.
+func (msgs Messages) OriginHosts() string { return msgs.text(textOriginHosts) }
+
+// PrivateKey says "Private key"
+// in the language the app shows under cx.
+func PrivateKey(cx *core.Scope) string { return textFor(cx, textPrivateKey) }
+
+// PrivateKey is the package's PrivateKey in the language of msgs.
+func (msgs Messages) PrivateKey() string { return msgs.text(textPrivateKey) }
+
+// ValidFor says "Valid for"
+// in the language the app shows under cx.
+func ValidFor(cx *core.Scope) string { return textFor(cx, textValidFor) }
+
+// ValidFor is the package's ValidFor in the language of msgs.
+func (msgs Messages) ValidFor() string { return msgs.text(textValidFor) }
+
+// Remove says "Remove {name}"
+// in the language the app shows under cx.
+func Remove(cx *core.Scope, name string) string { return For(cx).Remove(name) }
+
+// Remove is the package's Remove in the language of msgs.
+func (msgs Messages) Remove(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Remove(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "remove", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Remove; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "remove", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Remove; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除 " + name
+		}
+	}
+}
+
+// KeyOnce says "Put both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare."
+// in the language the app shows under cx.
+func KeyOnce(cx *core.Scope) string { return textFor(cx, textKeyOnce) }
+
+// KeyOnce is the package's KeyOnce in the language of msgs.
+func (msgs Messages) KeyOnce() string { return msgs.text(textKeyOnce) }
+
+// CopyKey says "Copy private key"
+// in the language the app shows under cx.
+func CopyKey(cx *core.Scope) string { return textFor(cx, textCopyKey) }
+
+// CopyKey is the package's CopyKey in the language of msgs.
+func (msgs Messages) CopyKey() string { return msgs.text(textCopyKey) }
+
+// KeyCopied says "Private key copied"
+// in the language the app shows under cx.
+func KeyCopied(cx *core.Scope) string { return textFor(cx, textKeyCopied) }
+
+// KeyCopied is the package's KeyCopied in the language of msgs.
+func (msgs Messages) KeyCopied() string { return msgs.text(textKeyCopied) }
+
+// SaveNamed says "Save {name} as a file"
+// in the language the app shows under cx.
+func SaveNamed(cx *core.Scope, name string) string { return For(cx).SaveNamed(name) }
+
+// SaveNamed is the package's SaveNamed in the language of msgs.
+func (msgs Messages) SaveNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SaveNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Save " + msgs.arg(name) + " as a file"
+		case "zh-Hans":
+			return "将" + name + "存为文件"
+		}
+	}
+}
+
+// KeySaved says "I have the key"
+// in the language the app shows under cx.
+func KeySaved(cx *core.Scope) string { return textFor(cx, textKeySaved) }
+
+// KeySaved is the package's KeySaved in the language of msgs.
+func (msgs Messages) KeySaved() string { return msgs.text(textKeySaved) }
+
+// Revoke says "Revoke…"
+// in the language the app shows under cx.
+func Revoke(cx *core.Scope) string { return textFor(cx, textRevoke) }
+
+// Revoke is the package's Revoke in the language of msgs.
+func (msgs Messages) Revoke() string { return msgs.text(textRevoke) }
+
+// RevokeShort says "Revoke"
+// in the language the app shows under cx.
+func RevokeShort(cx *core.Scope) string { return textFor(cx, textRevokeShort) }
+
+// RevokeShort is the package's RevokeShort in the language of msgs.
+func (msgs Messages) RevokeShort() string { return msgs.text(textRevokeShort) }
+
+// RevokeTitle says "Revoke the certificate for {hosts}?"
+// in the language the app shows under cx.
+func RevokeTitle(cx *core.Scope, hosts string) string { return For(cx).RevokeTitle(hosts) }
+
+// RevokeTitle is the package's RevokeTitle in the language of msgs.
+func (msgs Messages) RevokeTitle(hosts string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RevokeTitle(hosts))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "revokeTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RevokeTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "revokeTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RevokeTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Revoke the certificate for " + msgs.arg(hosts) + "?"
+		case "zh-Hans":
+			return "吊销 " + hosts + " 的证书？"
+		}
+	}
+}
+
+// RevokeText says "This cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate."
+// in the language the app shows under cx.
+func RevokeText(cx *core.Scope) string { return textFor(cx, textRevokeText) }
+
+// RevokeText is the package's RevokeText in the language of msgs.
+func (msgs Messages) RevokeText() string { return msgs.text(textRevokeText) }
+
+// Revoked says "Certificate revoked"
+// in the language the app shows under cx.
+func Revoked(cx *core.Scope) string { return textFor(cx, textRevoked) }
+
+// Revoked is the package's Revoked in the language of msgs.
+func (msgs Messages) Revoked() string { return msgs.text(textRevoked) }
 
 // CertUniversal says "Universal"
 // in the language the app shows under cx.

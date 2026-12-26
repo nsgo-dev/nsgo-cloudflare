@@ -15,11 +15,11 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// SSL is a zone's page of encryption settings and edge certificates. It fills what holds it.
+// SSL is a zone's page of encryption settings and of the certificates at Cloudflare's edge and on the zone's own server. It fills what holds it.
 type SSL struct {
 	Session *session.Session
 	ZoneID  string
-	// ZoneName and AccountID are for the way to Cloudflare's dashboard: without a name there is none, and without an account the dashboard asks for it.
+	// ZoneName and AccountID are for the way to Cloudflare's dashboard: without a name there is none, and without an account the dashboard asks for it. A new certificate for the server is for ZoneName and the hosts one level under it, unless the user says otherwise.
 	ZoneName, AccountID string
 	// Back, when set, puts a back button before the title.
 	Back func()
@@ -38,9 +38,11 @@ func (v SSL) build(cx *core.Scope) core.Node {
 		return client.UniversalSSL(ctx, v.ZoneID)
 	})
 	header, confirm := core.NewSignal(cx, false), kit.NewConfirm(cx)
+	origin := newOrigins(cx, client, v.ZoneID, v.ZoneName, confirm)
 	refresh := func() {
 		certificates.Refetch()
 		universal.Refetch()
+		origin.list.Refetch()
 	}
 	page := s.page(cx, locales.Ssl(cx), "ssl", kit.DashSSL.In(v.AccountID, v.ZoneName), v.Back, refresh, func(cx *core.Scope) []core.Node {
 		return []core.Node{
@@ -54,9 +56,10 @@ func (v SSL) build(cx *core.Scope) core.Node {
 				s.hstsRow(cx, header),
 			}},
 			certificateList(cx, client, v.ZoneID, certificates, universalRow(cx, client, v.ZoneID, universal, certificates.Refetch, confirm)),
+			origin.section(cx),
 		}
 	})
-	return core.Group{page, s.hstsForm(cx, header), confirm}
+	return core.Group{page, s.hstsForm(cx, header), origin.dialogs(cx), confirm}
 }
 
 // universalRow is the switch of the zone's own certificate, which asks before it goes. changed runs after either.
