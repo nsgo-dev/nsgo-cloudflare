@@ -55,7 +55,7 @@ func (p *page) methodScreen(cx *core.Scope, m *LoginMethod) base.NavPage {
 	}
 	sections := []core.Node{core.Text{Content: why, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "read-only"}}
 	if !m.ReadOnly {
-		sections = append(sections, kit.DashboardButton(cx, dashboard))
+		sections = append(sections, kit.DashboardButton(cx, kit.DashZeroTrust.In(p.AccountID)))
 	}
 	sections = append(sections, ui.FormSection{Children: rows})
 	if list := m.Settings(); len(list) > 0 {
@@ -289,7 +289,7 @@ func (f *methodForm) credentials(cx *core.Scope) core.Node {
 	if f.old.ID == "" && f.kind.GetUntracked() == GitHub {
 		fields = append(fields, core.HStack(core.Style{Gap: 12, Wrap: core.Wrap},
 			core.Text{Content: locales.FinishGithub(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1)}), TestID: "finish-github"},
-			kit.DashboardButton(cx, dashboard)))
+			kit.DashboardButton(cx, kit.DashZeroTrust.In(f.AccountID))))
 	}
 	return core.VStack(core.Style{Gap: 20}, fields...)
 }

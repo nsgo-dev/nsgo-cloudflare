@@ -14,6 +14,7 @@ func TestPlace(t *testing.T) {
 		{kit.DashBucket.In("acc", "eu", "my-bucket"), "https://dash.cloudflare.com/acc/r2/eu/buckets/my-bucket"},
 		{kit.DashDNS.In("acc", "example.com"), "https://dash.cloudflare.com/acc/example.com/dns/records"},
 		{kit.DashApps.In("acc"), "https://one.dash.cloudflare.com/acc/access/apps"},
+		{kit.DashZeroTrust.In("acc"), "https://one.dash.cloudflare.com/acc/"},
 		{kit.DashMyTokens.In(""), "https://dash.cloudflare.com/profile/api-tokens"},
 		// Without an account the dashboard asks which one.
 		{kit.DashDNS.In("", "example.com"), "https://dash.cloudflare.com/?to=/:account/example.com/dns/records"},
