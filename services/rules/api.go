@@ -1117,7 +1117,7 @@ func (c *Client) SetNormalization(ctx context.Context, zoneID string, n Normaliz
 	return Normalization{Type: string(now.Type), Scope: string(now.Scope)}, nil
 }
 
-// PageRule is a rule of the older kind, which this package only lists and deletes.
+// PageRule is a rule of the older kind, which newer ones replace: this package adds none and changes nothing of what they do, but turns them on and off, orders and deletes them.
 type PageRule struct {
 	ID string
 	// Target is the pattern of the URLs it matches, with * for anything.
@@ -1128,6 +1128,9 @@ type PageRule struct {
 	Priority int
 	Modified time.Time
 }
+
+// noPageRule is the code of a request about a page rule that is not there, which is no 404.
+const noPageRule = 1002
 
 // PageRules returns the zone's page rules, the one that wins first.
 func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, error) {
@@ -1183,9 +1186,61 @@ func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, erro
 // DeletePageRule removes the page rule id. One that is gone already is no failure.
 func (c *Client) DeletePageRule(ctx context.Context, zoneID, id string) error {
 	_, err := c.pageRules.Delete(ctx, id, page_rules.PageRuleDeleteParams{ZoneID: cloudflare.F(zoneID)})
-	// A page rule that is not there is no 404 but this.
-	if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == 1002 }) {
+	if err = pageRuleGone(err); errors.Is(err, ErrGone) {
 		return nil
 	}
-	return session.Gone(err)
+	return err
+}
+
+// pageRuleGone is ErrGone for err when that says that there is no such page rule.
+func pageRuleGone(err error) error {
+	e, ok := session.AsAPIError(err)
+	if session.KindOf(err) == session.KindNotFound || ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == noPageRule }) {
+		return ErrGone
+	}
+	return err
+}
+
+// EnablePageRule turns the page rule id on or off.
+func (c *Client) EnablePageRule(ctx context.Context, zoneID, id string, on bool) error {
+	status := page_rules.PageRuleEditParamsStatusDisabled
+	if on {
+		status = page_rules.PageRuleEditParamsStatusActive
+	}
+	_, err := c.pageRules.Edit(ctx, id, page_rules.PageRuleEditParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(status)})
+	return pageRuleGone(err)
+}
+
+// MovePageRule puts the page rule id before the one called before, or last when that is empty. Only the first that matches a request counts.
+func (c *Client) MovePageRule(ctx context.Context, zoneID, id, before string) error {
+	list, err := c.PageRules(ctx, zoneID)
+	if err != nil {
+		return err
+	}
+	at := func(id string) int { return slices.IndexFunc(list, func(r PageRule) bool { return r.ID == id }) }
+	from := at(id)
+	if from < 0 || before != "" && at(before) < 0 {
+		return ErrGone
+	}
+	if id == before {
+		return nil
+	}
+	moved := list[from]
+	list = slices.Delete(list, from, from+1)
+	to := len(list)
+	if before != "" {
+		to = at(before)
+	}
+	list = slices.Insert(list, to, moved)
+	// A rule's place is its priority, the highest first. From the last one up, only those that are not above the next one get another, so that most stay as they are.
+	for i := len(list) - 2; i >= 0; i-- {
+		if list[i].Priority > list[i+1].Priority {
+			continue
+		}
+		list[i].Priority = list[i+1].Priority + 1
+		if _, err := c.pageRules.Edit(ctx, list[i].ID, page_rules.PageRuleEditParams{ZoneID: cloudflare.F(zoneID), Priority: cloudflare.F(int64(list[i].Priority))}); err != nil {
+			return pageRuleGone(err)
+		}
+	}
+	return nil
 }

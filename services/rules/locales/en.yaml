@@ -39,7 +39,6 @@ does:
   message: "Action"
   description: "Column and label of what a rule does to a request."
 enabled: "Enabled"
-status: "Status"
 on: "On"
 off: "Off"
 noRules: "No rules"

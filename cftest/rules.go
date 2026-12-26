@@ -421,6 +421,27 @@ func rulesData(s *Server) {
 		status := cmp.Or(r.URL.Query().Get("status"), "disabled")
 		return Result(slices.DeleteFunc(append([]m{}, pages[r.PathValue("zone")]...), func(p m) bool { return p["status"] != status }))
 	})
+	s.Handle("PATCH /zones/{zone}/pagerules/{rule}", func(r *Request) Response {
+		zone, id := r.PathValue("zone"), r.PathValue("rule")
+		i := slices.IndexFunc(pages[zone], func(p m) bool { return p["id"] == id })
+		if i < 0 {
+			return Refuse(http.StatusBadRequest, 1002, "Invalid Page Rule identifier")
+		}
+		var in struct {
+			Status   *string
+			Priority *int
+		}
+		r.Decode(&in)
+		rule := maps.Clone(pages[zone][i])
+		if in.Status != nil {
+			rule["status"] = *in.Status
+		}
+		if in.Priority != nil {
+			rule["priority"] = *in.Priority
+		}
+		pages[zone][i] = rule
+		return Result(rule)
+	})
 	s.Handle("DELETE /zones/{zone}/pagerules/{rule}", func(r *Request) Response {
 		zone, id := r.PathValue("zone"), r.PathValue("rule")
 		i := slices.IndexFunc(pages[zone], func(p m) bool { return p["id"] == id })
