@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"mime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -113,7 +114,7 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 			}),
 			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), TestID: "settings", OnPress: func() { v.nav.Push(route{Page: pageSettings, Bucket: r.Bucket}) }},
 			p.menu(cx, func() { shareUpload("") }),
-			kit.New(ui.Button{Text: locales.Upload(cx), Icon: lucide.Upload, OnPress: p.pick, TestID: "upload"}),
+			kit.New(ui.Button{Text: locales.Upload(cx), Icon: lucide.Upload, OnPress: func() { p.pick(stored{}) }, TestID: "upload"}),
 		}}.Screen(cx)
 }
 
@@ -218,7 +219,7 @@ func (p *folder) dropZone(cx *core.Scope, children ...core.Node) core.Node {
 				}
 				files = append(files, f)
 			}
-			p.upload(files)
+			p.upload(files, stored{})
 		},
 		Children: append(children, core.Show{When: over.Get, Then: func(cx *core.Scope) core.Node {
 			return core.View{PointerEvents: core.PointerEventsNone, TestID: "drop-here", Style: core.Style{Position: core.Absolute, Top: core.Pt(6), Right: core.Pt(6), Bottom: core.Pt(6), Left: core.Pt(6),
@@ -443,10 +444,12 @@ func (p *folder) delete(keys []string) {
 
 func (p *folder) menu(cx *core.Scope, shareUpload func()) core.Node {
 	open, going, path := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, "")
-	items := []core.Node{ui.MenuItem{Text: locales.GoTo(cx), Icon: lucide.FolderInput, TestID: "go-to", OnSelect: func() {
-		path.Set(p.prefix)
-		going.Set(true)
-	}}, ui.MenuItem{Text: locales.ShareUpload(cx), Icon: lucide.Link, TestID: "share-upload", OnSelect: shareUpload}, kit.InDashboard(cx, kit.DashBucket.In(p.AccountID, cmp.Or(p.bucket.Jurisdiction, "default"), p.bucket.Name))}
+	making, storing := core.NewSignal(cx, false), core.NewSignal(cx, false)
+	items := []core.Node{ui.MenuItem{Text: locales.NewFolder(cx), Icon: lucide.FolderPlus, TestID: "new-folder", OnSelect: func() { making.Set(true) }},
+		ui.MenuItem{Text: locales.UploadAs(cx), Icon: lucide.Upload, TestID: "upload-as", OnSelect: func() { storing.Set(true) }}, ui.MenuItem{Text: locales.GoTo(cx), Icon: lucide.FolderInput, TestID: "go-to", OnSelect: func() {
+			path.Set(p.prefix)
+			going.Set(true)
+		}}, ui.MenuItem{Text: locales.ShareUpload(cx), Icon: lucide.Link, TestID: "share-upload", OnSelect: shareUpload}, kit.InDashboard(cx, kit.DashBucket.In(p.AccountID, cmp.Or(p.bucket.Jurisdiction, "default"), p.bucket.Name))}
 	if p.prefix != "" {
 		items = append(items, ui.MenuItem{Text: locales.DeleteFolder(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-folder", OnSelect: p.deleteFolder})
 	}
@@ -456,12 +459,71 @@ func (p *folder) menu(cx *core.Scope, shareUpload func()) core.Node {
 		}
 		return ""
 	}
-	return core.Group{kit.More(open, locales.More(cx), items...),
+	return core.Group{kit.More(open, locales.More(cx), items...), p.folderForm(cx, making), p.uploadForm(cx, storing),
 		// A folder is only the start of its objects' keys, so any may be opened, and the first upload makes it.
 		kit.Form{Open: going, Title: locales.GoToTitle(cx), Action: locales.Open(cx), TestID: "go-form",
 			Submit: func() func(context.Context) error { return func(context.Context) error { return nil } },
 			Done:   func() { p.view.open(p.bucket, core.Untracked(cx, target)) },
 			Fields: []core.Node{kit.TextField(locales.Path(cx), path, ui.Input{Placeholder: "images/2026/", TestID: "go-path"})}}}
+}
+
+// folderForm asks for the name of a new folder in this one.
+func (p *folder) folderForm(cx *core.Scope, open *core.Signal[bool]) core.Node {
+	name := core.NewSignal(cx, "")
+	core.Watch(cx, open.Get, func(o bool) {
+		if o {
+			name.Set("")
+		}
+	})
+	trimmed := func() string { return strings.Trim(strings.TrimSpace(name.Get()), Delimiter) }
+	loaded := func() { bump(p.objects) }
+	var written func()
+	return kit.Form{Open: open, Title: locales.NewFolderTitle(cx), Action: locales.Make(cx), TestID: "folder-form", Reload: loaded,
+		Valid: func() bool { return trimmed() != "" },
+		Submit: func() func(context.Context) error {
+			key := p.prefix + core.Untracked(cx, trimmed) + Delimiter
+			taken := errors.New(locales.FolderExists(cx))
+			var write func(ctx context.Context) error
+			write, written = p.pastCatalog(p.confirm, p.bucket.Ref, func(ctx context.Context, c *Client) error {
+				err := c.CreateFolder(ctx, p.AccountID, p.bucket.Ref, key)
+				if errors.Is(err, ErrFolderExists) {
+					return taken
+				}
+				return err
+			}, loaded)
+			return write
+		},
+		Done:   func() { written() },
+		Fields: []core.Node{kit.TextField(locales.Name(cx), name, ui.Input{AutoFocus: true, TestID: "folder-name"})}}
+}
+
+// uploadForm asks how files are stored before it asks which.
+func (p *folder) uploadForm(cx *core.Scope, open *core.Signal[bool]) core.Node {
+	kind, class := core.NewSignal(cx, ""), core.NewSignal(cx, "")
+	core.Watch(cx, open.Get, func(o bool) {
+		if o {
+			kind.Set("")
+			class.Set("")
+		}
+	})
+	wrong := func() bool {
+		t := strings.TrimSpace(kind.Get())
+		if t == "" {
+			return false
+		}
+		whole, _, err := mime.ParseMediaType(t)
+		return err != nil || !strings.Contains(whole, "/")
+	}
+	text := kit.TextField(locales.Type(cx), kind, ui.Input{Placeholder: locales.TypeOfFile(cx), AutoFocus: true, Invalid: wrong, TestID: "upload-type"})
+	text.Rule = locales.TypeRule(cx)
+	return kit.Form{Open: open, Title: locales.UploadAsTitle(cx), Action: locales.ChooseFiles(cx), TestID: "upload-form",
+		Valid:  func() bool { return !wrong() },
+		Submit: func() func(context.Context) error { return func(context.Context) error { return nil } },
+		Done:   func() { p.pick(stored{kind: strings.TrimSpace(kind.GetUntracked()), class: class.GetUntracked()}) },
+		Fields: []core.Node{text,
+			kit.Field{Label: locales.StorageClass(cx), Control: ui.Select[string]{Label: locales.StorageClass(cx), Value: class.Get, OnChange: class.Set, Style: core.Style{Width: core.Pct(100)}, TestID: "upload-class",
+				Options: append([]ui.Option[string]{{Label: locales.ClassOfBucket(cx)}}, classOptions(cx)...)}},
+		}}
 }
 
 func (p *folder) deleteFolder() {
