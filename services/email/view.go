@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's Email Routing and changes it: the rules, the account's destination addresses, the mail that came, and whether it is on with the DNS records it needs. It fills what holds it.
+// View shows a zone's email and changes it: the rules of Email Routing, the account's destination addresses, the mail that came, whether it is on with the DNS records it needs, and the domains Email Sending sends from. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -33,6 +33,7 @@ const (
 	tabRules        = "rules"
 	tabDestinations = "destinations"
 	tabActivity     = "activity"
+	tabSending      = "sending"
 	tabSettings     = "settings"
 )
 
@@ -51,6 +52,7 @@ type page struct {
 	scripts   *core.Resource[[]Script]
 	wanted    *core.Signal[string]
 	activity  *activity
+	outgoing  *sending
 
 	query *core.Signal[string]
 	// saving changes a rule, routing the settings.
@@ -78,7 +80,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.scripts = core.NewResource(cx, p.when(wantScripts), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
 		return p.client.Scripts(ctx, v.AccountID)
 	})
-	p.activity = newActivity(p)
+	p.activity, p.outgoing = newActivity(p), newSending(p)
 	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Back: v.Back, TestID: "email", Body: p.body(cx), Actions: []core.Node{kit.Refresh(cx, p.loading, p.refresh), p.add(cx)}})
 }
 
@@ -88,6 +90,7 @@ const (
 	wantAddresses = "addresses"
 	wantScripts   = "scripts"
 	wantActivity  = "activity"
+	wantSending   = "sending"
 )
 
 func (p *page) when(what string) func() (struct{}, bool) {
@@ -109,6 +112,10 @@ func (p *page) show(tab string) {
 		p.want(wantAddresses)
 	case tabActivity:
 		p.want(wantActivity)
+	case tabSending:
+		p.want(wantSending)
+		// A test message goes to one of them.
+		p.want(wantAddresses)
 	case tabSettings:
 		p.want(wantDNS)
 	}
@@ -123,7 +130,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabRules, locales.Rules(cx)), option(tabDestinations, locales.Destinations(cx)), option(tabActivity, locales.Activity(cx)), option(tabSettings, locales.Settings(cx))}}
+		option(tabRules, locales.Rules(cx)), option(tabDestinations, locales.Destinations(cx)), option(tabActivity, locales.Activity(cx)), option(tabSending, locales.Sending(cx)), option(tabSettings, locales.Settings(cx))}}
 	cx.Effect(func() {
 		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})
@@ -139,11 +146,13 @@ func (p *page) body(cx *core.Scope) core.Node {
 				return p.destinationsView(cx)
 			case tabActivity:
 				return p.activity.view(cx)
+			case tabSending:
+				return p.outgoing.view(cx)
 			case tabSettings:
 				return p.settingsView(cx)
 			}
 			return core.VStack(ui.FillRest, p.notice(cx), p.rulesView(cx))
-		})), core.Dynamic(p.ruleDialog), p.addressDialog(cx), core.Dynamic(p.addressInfo), core.Dynamic(p.activity.info), p.confirm}
+		})), core.Dynamic(p.ruleDialog), p.addressDialog(cx), core.Dynamic(p.addressInfo), core.Dynamic(p.activity.info), p.outgoing.dialogs(cx), p.confirm}
 }
 
 func (p *page) loading() bool {
@@ -152,6 +161,8 @@ func (p *page) loading() bool {
 		return p.addresses.Loading()
 	case tabActivity:
 		return p.activity.loading()
+	case tabSending:
+		return p.outgoing.loading()
 	case tabSettings:
 		return p.settings.Loading() || p.dns.Loading()
 	}
@@ -164,6 +175,8 @@ func (p *page) refresh() {
 		p.addresses.Refetch()
 	case tabActivity:
 		p.activity.refetch()
+	case tabSending:
+		p.outgoing.refetch()
 	case tabSettings:
 		p.settings.Refetch()
 		p.dns.Refetch()
@@ -183,6 +196,8 @@ func (p *page) add(cx *core.Scope) core.Node {
 			}}
 		case tabDestinations:
 			return ui.Button{Text: locales.AddAddress(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.address.ask}
+		case tabSending:
+			return ui.Button{Text: locales.AddSending(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.outgoing.askNext}
 		}
 		return core.Group{}
 	})
