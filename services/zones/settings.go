@@ -58,6 +58,12 @@ const (
 	ZeroRTT    = "0rtt"
 	WebSockets = "websockets"
 	IPv6       = "ipv6"
+	// IPGeolocation tells the origin the visitor's country, in the header CF-IPCountry.
+	IPGeolocation = "ip_geolocation"
+	// OnionRouting serves visitors with the Tor Browser within the Tor network.
+	OnionRouting = "opportunistic_onion"
+	// PseudoIPv4 gives an origin that knows no IPv6 an IPv4 address made of the visitor's. It holds "off", "add_header" for one in the header Cf-Pseudo-IPv4, or "overwrite_header" for one in place of the visitor's own in CF-Connecting-IP and X-Forwarded-For.
+	PseudoIPv4 = "pseudo_ipv4"
 	// HTTP2 is on for every zone of the free plan.
 	HTTP2 = "http2"
 	// HTTP2Priorities has Cloudflare order what it sends over HTTP/2 rather than the browser. It holds "on", "off", or "custom" for an order that Workers give.

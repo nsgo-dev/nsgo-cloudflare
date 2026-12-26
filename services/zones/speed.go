@@ -22,7 +22,7 @@ type Speed struct {
 // Render implements core.Node.
 func (v Speed) Render(cx *core.Scope) core.Node {
 	return kit.Root(cx, func(cx *core.Scope) core.Node {
-		s := newSettings(cx, NewClient(v.Session), v.ZoneID, RocketLoader, SpeedBrain, CloudflareFonts, Brotli, Polish, WebP, AVIF, HTTP2, HTTP2Priorities, OriginHTTPVersion, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6)
+		s := newSettings(cx, NewClient(v.Session), v.ZoneID, RocketLoader, SpeedBrain, CloudflareFonts, Brotli, Polish, WebP, AVIF, HTTP2, HTTP2Priorities, OriginHTTPVersion, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6, PseudoIPv4, IPGeolocation, OnionRouting)
 		return s.page(cx, locales.Speed(cx), "speed", kit.DashSpeed.In(v.AccountID, v.ZoneName), v.Back, nil, func(cx *core.Scope) []core.Node {
 			return []core.Node{
 				ui.FormSection{Title: locales.SpeedPages(cx), Children: []core.Node{
@@ -42,6 +42,8 @@ func (v Speed) Render(cx *core.Scope) core.Node {
 				}},
 				ui.FormSection{Title: locales.Network(cx), Children: []core.Node{
 					s.toggle(locales.WebSockets(cx), WebSockets), s.toggle(locales.Ipv6(cx), IPv6),
+					s.choice("Pseudo IPv4", PseudoIPv4, []ui.Option[string]{{Value: Off, Label: locales.PseudoOff(cx)}, {Value: "add_header", Label: locales.PseudoAdd(cx)}, {Value: "overwrite_header", Label: locales.PseudoOverwrite(cx)}}),
+					s.toggle(locales.IpGeolocation(cx), IPGeolocation), s.toggle(locales.OnionRouting(cx), OnionRouting),
 				}},
 			}
 		})
