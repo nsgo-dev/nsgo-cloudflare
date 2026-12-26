@@ -270,6 +270,43 @@ func TestRefusedPolicyTest(t *testing.T) {
 	}
 }
 
+// TestRuleNames gives every control of the editor a name of its own, also where two rows are about the same kind.
+func TestRuleNames(t *testing.T) {
+	s := cftest.Demo()
+	if _, err := client(s).CreateLoginMethod(t.Context(), cftest.AccountID, access.LoginMethod{Name: "GitHub of a partner", Type: access.GitHub, ClientID: "partner"}, "hush"); err != nil {
+		t.Fatal(err)
+	}
+	ui := desktop(t, s)
+	ui.Press("id:tab-groups")
+	ui.WaitFor("text:Engineering", wait)
+	ui.Press("id:add")
+	ui.WaitFor("id:group-form", wait)
+	once := func(labels ...string) {
+		t.Helper()
+		for _, label := range labels {
+			ui.WaitUntil(wait, func() bool { return ui.Exists("label:Include any of: " + label) })
+			if n := len(ui.Query("label:Include any of: " + label)); n != 1 {
+				t.Errorf("%d controls are called %s", n, label)
+			}
+		}
+	}
+	ui.Press("id:include-add")
+	ui.Press("id:include-add")
+	choose(ui, "id:include-kind >> nth=1", "id:kind-email")
+	once("Kind of rule 1", "Kind of rule 2", "Email", "Email 2", "Remove Email", "Remove Email 2")
+	for _, i := range []string{"0", "1"} {
+		choose(ui, "id:include-kind >> nth="+i, "id:kind-github-organization")
+	}
+	once("GitHub organization", "GitHub organization 2", "GitHub organization: Login method", "GitHub organization 2: Login method")
+	for _, i := range []string{"0", "1"} {
+		choose(ui, "id:include-kind >> nth="+i, "id:kind-login_method")
+	}
+	once("Login method: Add…", "Login method 2: Add…")
+	ui.Press("label:Include any of: Remove Login method")
+	ui.WaitForGone("label:Include any of: Remove Login method 2", wait)
+	once("Remove Login method", "Login method: Add…")
+}
+
 func TestNarrowRules(t *testing.T) {
 	s := cftest.Demo()
 	if _, err := client(s).CreateLoginMethod(t.Context(), cftest.AccountID, access.LoginMethod{Name: "GitHub of a partner", Type: access.GitHub, ClientID: "partner"}, "hush"); err != nil {
@@ -280,7 +317,7 @@ func TestNarrowRules(t *testing.T) {
 	open(ui, "groups", "Engineering", "group-form")
 	ui.WaitFor("id:include-method", wait)
 	inside(t, ui, 360, "include-kind >> nth=1", "include-method", "include-values >> nth=1")
-	for _, label := range []string{"Include any of: Login method", "Include any of: GitHub organization", "Include any of: Kind of rule 2"} {
+	for _, label := range []string{"Include any of: GitHub organization: Login method", "Include any of: GitHub organization", "Include any of: Kind of rule 2"} {
 		if len(ui.Query("label:"+label)) == 0 {
 			t.Errorf("nothing is called %s", label)
 		}
