@@ -34,7 +34,7 @@ func TestDeadConnection(t *testing.T) {
 	dead.Store(true)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	if err := s.JSON(ctx, http.MethodGet, "accounts", nil, nil, nil); KindOf(err) != KindOffline || ctx.Err() != nil {
+	if err := s.JSON(ctx, http.MethodPut, "accounts", nil, nil, nil); KindOf(err) != KindOffline || ctx.Err() != nil {
 		t.Fatalf("the request into the dead connection ended with %v", err)
 	}
 	if err := s.JSON(ctx, http.MethodGet, "accounts", nil, nil, nil); err != nil {

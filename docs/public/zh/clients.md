@@ -102,7 +102,21 @@ func pointTo(ctx context.Context, s *session.Session, zoneID, recordID, address 
 | `KindCanceled` | 你的 context 已取消 |
 | `KindOther` | 其他情况，看错误信息最清楚 |
 
-`session.AsAPIError(err)` 给出状态码和 Cloudflare 的错误码。删除已经不存在的内容不算失败。
+`session.AsAPIError(err)` 给出状态码、Cloudflare 的错误码、它要求等待的时间（`RetryAfter`），以及联系 Cloudflare 支持时要提供的 Ray ID。删除已经不存在的内容不算失败。
+
+读取请求遇到 502、503、504 或连接中断时会重新发送，最多两次。
+
+## 不超过速率限制
+
+Cloudflare 每五分钟接受一个用户的 [1,200 个请求](https://developers.cloudflare.com/fundamentals/api/reference/limits/)，超过之后，接下来五分钟的请求会全部被拒绝。Cloudflare 控制台和该用户的所有令牌合并计算。要处理很多网站的程序可以改为排队等待：
+
+```go
+s := session.New(credentials, session.Config{Pace: &session.Pace{}})
+```
+
+- `Pace` 在任意五分钟内最多发出 1,000 个请求，给 Cloudflare 控制台留出余量，也可以用 `Requests` 指定数量。超出的请求会等待，直到轮到它或它的 context 结束。
+- 同一个用户的多个会话要共用一个 `Pace`。它不知道其他程序发出的请求。
+- GraphQL 查询、清除缓存、规则集和列表[另有限制](https://developers.cloudflare.com/fundamentals/api/reference/limits/)，`Pace` 不计算这些限制。
 
 ## 发布 Worker
 
@@ -163,4 +177,4 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## 改变请求的发送方式
 
-`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上。会话创建之后不会改变，多个 goroutine 可以共用。
+`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)。会话创建之后不会改变，多个 goroutine 可以共用。

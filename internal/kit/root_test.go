@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
@@ -33,6 +34,31 @@ func TestExplainRateLimited(t *testing.T) {
 		})
 		if got != want {
 			t.Errorf("Explain = %q, want %q", got, want)
+		}
+	}
+}
+
+// TestExplainWait says how long Cloudflare asks to wait, rounded up, in both languages.
+func TestExplainWait(t *testing.T) {
+	for _, c := range []struct {
+		locale string
+		after  time.Duration
+		why    string
+		want   string
+	}{
+		{"en-US", 300 * time.Second, "", "Too many requests. Try again in 5 minutes."},
+		{"en-US", 241 * time.Second, "Please wait", "Too many requests. Try again in 5 minutes. Please wait"},
+		{"en-US", 1200 * time.Millisecond, "", "Too many requests. Try again in 2 seconds."},
+		{"en-US", 90 * time.Minute, "", "Too many requests. Try again in 2 hours."},
+		{"zh-Hans", 300 * time.Second, "Please wait", "请求过于频繁，请在5分钟后重试。Please wait"},
+	} {
+		var got string
+		nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			got = kit.Explain(cx, &session.APIError{Status: http.StatusTooManyRequests, RetryAfter: c.after, Problems: []session.Problem{{Message: c.why}}})
+			return core.Text{Content: got}
+		}, nsgotest.Locale(c.locale))
+		if got != c.want {
+			t.Errorf("Explain = %q, want %q", got, c.want)
 		}
 	}
 }

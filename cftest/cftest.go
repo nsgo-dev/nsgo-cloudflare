@@ -221,7 +221,7 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.requests = append(s.requests, r.Method+" "+strings.TrimPrefix(r.URL.RequestURI(), "/client/v4"))
 	in := r.Clone(r.Context())
 	in.Body = io.NopCloser(bytes.NewReader(body))
-	w := &recorder{header: http.Header{}}
+	w := &recorder{header: http.Header{"Cf-Ray": {fmt.Sprintf("%016x-NRT", 0x8c10d00000000000+uint64(len(s.requests)))}}}
 	refuse := func(resp Response) {
 		w.header.Set("Content-Type", resp.ContentType)
 		w.status = resp.Status

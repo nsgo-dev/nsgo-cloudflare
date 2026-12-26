@@ -566,7 +566,7 @@ func TestMoreFails(t *testing.T) {
 	see(app, "id:workflow-page >> text:Complete")
 	list := func(r *cftest.Request) cftest.Response {
 		if r.URL.Query().Has("cursor") {
-			return cftest.Refuse(http.StatusBadGateway, 10001, "workflows.api.error.internal_server")
+			return cftest.Refuse(http.StatusInternalServerError, 10001, "workflows.api.error.internal_server")
 		}
 		return cftest.Raw("application/json", []byte(`{"success":true,"result":[{"id":"only","status":"errored"}],"result_info":{"count":1,"per_page":50,"total_count":1}}`))
 	}

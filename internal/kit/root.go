@@ -123,6 +123,16 @@ func Fail(cx *core.Scope, err error) {
 	}
 }
 
+// whole is d in full hours, minutes or seconds, whichever is the largest it fills, rounded up: a request sent any earlier is refused again.
+func whole(d time.Duration) time.Duration {
+	for _, unit := range []time.Duration{time.Hour, time.Minute} {
+		if d >= unit {
+			return (d + unit - 1).Truncate(unit)
+		}
+	}
+	return (d + time.Second - 1).Truncate(time.Second)
+}
+
 // Explain is err in the user's language where its kind is known, and in Cloudflare's own words otherwise.
 func Explain(cx *core.Scope, err error) string {
 	detail := session.Message(err)
@@ -141,8 +151,15 @@ func Explain(cx *core.Scope, err error) string {
 		}
 		return locales.Offline(cx, detail)
 	case session.KindRateLimited:
-		// There are limits by the day and by the account too, which waiting a moment does not help.
-		if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Message != "" }) {
+		e, _ := session.AsAPIError(err)
+		if !slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Message != "" }) {
+			detail = ""
+		}
+		if e.RetryAfter > 0 {
+			return Sentences(locales.RateLimitedFor(cx, Length(cx, whole(e.RetryAfter))), detail)
+		}
+		if detail != "" {
+			// There are limits by the day and by the account too, which waiting a moment does not help.
 			return locales.RateLimitedBecause(cx, detail)
 		}
 		return locales.RateLimited(cx)
