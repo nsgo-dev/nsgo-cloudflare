@@ -55,16 +55,20 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Numbered":      {"number"},
-	"EnableRule":    {"name"},
-	"DeleteTitle":   {"name"},
-	"Passed":        {"challenge"},
-	"Full":          {"n"},
-	"LimitText":     {"n", "period"},
-	"ScoreText":     {"n", "period"},
-	"CountedLoaded": {"n"},
-	"RemoveFilter":  {"name"},
-	"MoreFor":       {"name"},
+	"Numbered":         {"number"},
+	"EnableRule":       {"name"},
+	"DeleteTitle":      {"name"},
+	"Passed":           {"challenge"},
+	"Full":             {"n"},
+	"LimitText":        {"n", "period"},
+	"ScoreText":        {"n", "period"},
+	"CountedLoaded":    {"n"},
+	"RemoveFilter":     {"name"},
+	"MoreFor":          {"name"},
+	"RemoveRule":       {"name"},
+	"RulesChanged":     {"n"},
+	"ManagedRuleCount": {"n"},
+	"AsIs":             {"value"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -72,17 +76,21 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts         map[string]string
-	Numbered      func(number string) string
-	EnableRule    func(name string) string
-	DeleteTitle   func(name string) string
-	Passed        func(challenge string) string
-	Full          func(n int) string
-	LimitText     func(n int, period string) string
-	ScoreText     func(n int, period string) string
-	CountedLoaded func(n int) string
-	RemoveFilter  func(name string) string
-	MoreFor       func(name string) string
+	Texts            map[string]string
+	Numbered         func(number string) string
+	EnableRule       func(name string) string
+	DeleteTitle      func(name string) string
+	Passed           func(challenge string) string
+	Full             func(n int) string
+	LimitText        func(n int, period string) string
+	ScoreText        func(n int, period string) string
+	CountedLoaded    func(n int) string
+	RemoveFilter     func(name string) string
+	MoreFor          func(name string) string
+	RemoveRule       func(name string) string
+	RulesChanged     func(n int) string
+	ManagedRuleCount func(n int) string
+	AsIs             func(value string) string
 }
 
 var supplyMu sync.Mutex
@@ -123,6 +131,7 @@ const (
 	textTemplates
 	textBlockCountry
 	textChallengeLogin
+	textLeakedPasswords
 	textAdminAddresses
 	textNoAgent
 	textOtherSites
@@ -139,6 +148,7 @@ const (
 	textSkip
 	textAllow
 	textBypass
+	textAddScore
 	textSkipWhat
 	textSkipRest
 	textSkipRateLimits
@@ -250,6 +260,31 @@ const (
 	textSourceUa
 	textSourceDdos
 	textSourceBots
+	textConfigure
+	textExceptions
+	textAddException
+	textEditException
+	textDeleteExceptionText
+	textWholeSets
+	textSingleRules
+	textLeaked
+	textLeakedText
+	textNoManaged
+	textSearchManaged
+	textOnlyChanged
+	textChangedHere
+	textTags
+	textRuleId
+	textStatus
+	textOwnAction
+	textScope
+	textAllRequests
+	textSomeRequests
+	textSensitivity
+	textSensitivityLow
+	textSensitivityMedium
+	textSensitivityHigh
+	textParanoia
 	numTexts
 )
 
@@ -288,6 +323,7 @@ var keyOfText = [numTexts]string{
 	"templates",
 	"blockCountry",
 	"challengeLogin",
+	"leakedPasswords",
 	"adminAddresses",
 	"noAgent",
 	"otherSites",
@@ -304,6 +340,7 @@ var keyOfText = [numTexts]string{
 	"skip",
 	"allow",
 	"bypass",
+	"addScore",
 	"skipWhat",
 	"skipRest",
 	"skipRateLimits",
@@ -415,6 +452,31 @@ var keyOfText = [numTexts]string{
 	"sourceUa",
 	"sourceDdos",
 	"sourceBots",
+	"configure",
+	"exceptions",
+	"addException",
+	"editException",
+	"deleteExceptionText",
+	"wholeSets",
+	"singleRules",
+	"leaked",
+	"leakedText",
+	"noManaged",
+	"searchManaged",
+	"onlyChanged",
+	"changedHere",
+	"tags",
+	"ruleId",
+	"status",
+	"ownAction",
+	"scope",
+	"allRequests",
+	"someRequests",
+	"sensitivity",
+	"sensitivityLow",
+	"sensitivityMedium",
+	"sensitivityHigh",
+	"paranoia",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -451,6 +513,7 @@ Discard
 Templates
 Block a country
 Challenge the login page
+Challenge leaked passwords
 Admin area from known addresses only
 Challenge requests without a user agent
 Block other websites from using images
@@ -467,6 +530,7 @@ Log
 Skip
 Allow
 Bypass
+Score
 Skip
 All remaining custom rules
 All rate limiting rules
@@ -578,6 +642,31 @@ IP access rules
 User Agent Blocking
 DDoS protection
 Bot protection
+Settings
+Exceptions
+Add exception
+Edit exception
+The managed rules apply to these requests again.
+Whole rulesets
+Single rules
+Leaked password detection
+Marks sign-ins with a leaked password, for custom rules to act on.
+No rules
+Search by name, tag or ID
+Changed only
+Changed
+Tags
+Rule ID
+Status
+Each rule's own
+Applies to
+All requests
+Matching requests
+Sensitivity
+Low, score 60 and up
+Medium, score 40 and up
+High, score 25 and up
+Paranoia level
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -614,6 +703,7 @@ IP 访问
 模板
 阻止某个国家/地区
 质询登录页
+对泄露的密码发起质询
 管理后台只允许已知地址
 质询没有用户代理的请求
 阻止其他网站使用图片
@@ -630,6 +720,7 @@ IP 访问
 跳过
 允许
 绕过
+计分
 跳过
 其余所有自定义规则
 所有速率限制规则
@@ -741,6 +832,31 @@ IP 访问规则
 用户代理阻止
 DDoS 防护
 自动程序防护
+设置
+例外
+添加例外
+编辑例外
+托管规则将重新应用于这些请求。
+整个规则集
+单条规则
+泄露密码检测
+标记使用已泄露密码的登录，供自定义规则处理。
+没有规则
+按名称、标签或 ID 搜索
+仅看已更改
+已更改
+标签
+规则 ID
+状态
+各规则自身的操作
+适用于
+所有请求
+匹配的请求
+敏感度
+低，分数达到 60
+中，分数达到 40
+高，分数达到 25
+偏执级别
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -823,6 +939,10 @@ func init() {
 		i18n.MessageSpec{Key: "countedLoaded", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "removeFilter", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeRule", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "rulesChanged", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "managedRuleCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "asIs", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -885,6 +1005,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.MoreFor != nil {
 		s.MoreFor = t.MoreFor
+	}
+	if t.RemoveRule != nil {
+		s.RemoveRule = t.RemoveRule
+	}
+	if t.RulesChanged != nil {
+		s.RulesChanged = t.RulesChanged
+	}
+	if t.ManagedRuleCount != nil {
+		s.ManagedRuleCount = t.ManagedRuleCount
+	}
+	if t.AsIs != nil {
+		s.AsIs = t.AsIs
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1255,6 +1387,13 @@ func ChallengeLogin(cx *core.Scope) string { return textFor(cx, textChallengeLog
 // ChallengeLogin is the package's ChallengeLogin in the language of msgs.
 func (msgs Messages) ChallengeLogin() string { return msgs.text(textChallengeLogin) }
 
+// LeakedPasswords says "Challenge leaked passwords"
+// in the language the app shows under cx.
+func LeakedPasswords(cx *core.Scope) string { return textFor(cx, textLeakedPasswords) }
+
+// LeakedPasswords is the package's LeakedPasswords in the language of msgs.
+func (msgs Messages) LeakedPasswords() string { return msgs.text(textLeakedPasswords) }
+
 // AdminAddresses says "Admin area from known addresses only"
 // in the language the app shows under cx.
 func AdminAddresses(cx *core.Scope) string { return textFor(cx, textAdminAddresses) }
@@ -1366,6 +1505,13 @@ func Bypass(cx *core.Scope) string { return textFor(cx, textBypass) }
 
 // Bypass is the package's Bypass in the language of msgs.
 func (msgs Messages) Bypass() string { return msgs.text(textBypass) }
+
+// AddScore says "Score"
+// in the language the app shows under cx.
+func AddScore(cx *core.Scope) string { return textFor(cx, textAddScore) }
+
+// AddScore is the package's AddScore in the language of msgs.
+func (msgs Messages) AddScore() string { return msgs.text(textAddScore) }
 
 // Passed says "{challenge} passed"
 // in the language the app shows under cx.
@@ -2542,3 +2688,389 @@ func (msgs Messages) MoreFor(name string) string {
 		}
 	}
 }
+
+// Configure says "Settings"
+// in the language the app shows under cx.
+func Configure(cx *core.Scope) string { return textFor(cx, textConfigure) }
+
+// Configure is the package's Configure in the language of msgs.
+func (msgs Messages) Configure() string { return msgs.text(textConfigure) }
+
+// Exceptions says "Exceptions"
+// in the language the app shows under cx.
+func Exceptions(cx *core.Scope) string { return textFor(cx, textExceptions) }
+
+// Exceptions is the package's Exceptions in the language of msgs.
+func (msgs Messages) Exceptions() string { return msgs.text(textExceptions) }
+
+// AddException says "Add exception"
+// in the language the app shows under cx.
+func AddException(cx *core.Scope) string { return textFor(cx, textAddException) }
+
+// AddException is the package's AddException in the language of msgs.
+func (msgs Messages) AddException() string { return msgs.text(textAddException) }
+
+// EditException says "Edit exception"
+// in the language the app shows under cx.
+func EditException(cx *core.Scope) string { return textFor(cx, textEditException) }
+
+// EditException is the package's EditException in the language of msgs.
+func (msgs Messages) EditException() string { return msgs.text(textEditException) }
+
+// DeleteExceptionText says "The managed rules apply to these requests again."
+// in the language the app shows under cx.
+func DeleteExceptionText(cx *core.Scope) string { return textFor(cx, textDeleteExceptionText) }
+
+// DeleteExceptionText is the package's DeleteExceptionText in the language of msgs.
+func (msgs Messages) DeleteExceptionText() string { return msgs.text(textDeleteExceptionText) }
+
+// WholeSets says "Whole rulesets"
+// in the language the app shows under cx.
+func WholeSets(cx *core.Scope) string { return textFor(cx, textWholeSets) }
+
+// WholeSets is the package's WholeSets in the language of msgs.
+func (msgs Messages) WholeSets() string { return msgs.text(textWholeSets) }
+
+// SingleRules says "Single rules"
+// in the language the app shows under cx.
+func SingleRules(cx *core.Scope) string { return textFor(cx, textSingleRules) }
+
+// SingleRules is the package's SingleRules in the language of msgs.
+func (msgs Messages) SingleRules() string { return msgs.text(textSingleRules) }
+
+// RemoveRule says "Remove {name}"
+// in the language the app shows under cx.
+//
+// Takes one rule off the list of those an exception leaves out; name is the rule's.
+func RemoveRule(cx *core.Scope, name string) string { return For(cx).RemoveRule(name) }
+
+// RemoveRule is the package's RemoveRule in the language of msgs.
+func (msgs Messages) RemoveRule(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveRule(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeRule", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveRule; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeRule", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveRule; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除 " + name
+		}
+	}
+}
+
+// RulesChanged says "{n, plural, one {# rule changed} other {# rules changed}}"
+// in the language the app shows under cx.
+//
+// How many rules of one of Cloudflare's rulesets the website changes.
+func RulesChanged(cx *core.Scope, n int) string { return For(cx).RulesChanged(n) }
+
+// RulesChanged is the package's RulesChanged in the language of msgs.
+func (msgs Messages) RulesChanged(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RulesChanged(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "rulesChanged", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RulesChanged; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "rulesChanged", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RulesChanged; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rule changed")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rules changed")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已更改 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条规则")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ManagedRuleCount says "{n, plural, one {# rule} other {# rules}}"
+// in the language the app shows under cx.
+//
+// How many single rules an exception leaves out.
+func ManagedRuleCount(cx *core.Scope, n int) string { return For(cx).ManagedRuleCount(n) }
+
+// ManagedRuleCount is the package's ManagedRuleCount in the language of msgs.
+func (msgs Messages) ManagedRuleCount(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ManagedRuleCount(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "managedRuleCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ManagedRuleCount; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "managedRuleCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ManagedRuleCount; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rule")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rules")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条规则")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Leaked says "Leaked password detection"
+// in the language the app shows under cx.
+func Leaked(cx *core.Scope) string { return textFor(cx, textLeaked) }
+
+// Leaked is the package's Leaked in the language of msgs.
+func (msgs Messages) Leaked() string { return msgs.text(textLeaked) }
+
+// LeakedText says "Marks sign-ins with a leaked password, for custom rules to act on."
+// in the language the app shows under cx.
+func LeakedText(cx *core.Scope) string { return textFor(cx, textLeakedText) }
+
+// LeakedText is the package's LeakedText in the language of msgs.
+func (msgs Messages) LeakedText() string { return msgs.text(textLeakedText) }
+
+// NoManaged says "No rules"
+// in the language the app shows under cx.
+func NoManaged(cx *core.Scope) string { return textFor(cx, textNoManaged) }
+
+// NoManaged is the package's NoManaged in the language of msgs.
+func (msgs Messages) NoManaged() string { return msgs.text(textNoManaged) }
+
+// SearchManaged says "Search by name, tag or ID"
+// in the language the app shows under cx.
+func SearchManaged(cx *core.Scope) string { return textFor(cx, textSearchManaged) }
+
+// SearchManaged is the package's SearchManaged in the language of msgs.
+func (msgs Messages) SearchManaged() string { return msgs.text(textSearchManaged) }
+
+// OnlyChanged says "Changed only"
+// in the language the app shows under cx.
+func OnlyChanged(cx *core.Scope) string { return textFor(cx, textOnlyChanged) }
+
+// OnlyChanged is the package's OnlyChanged in the language of msgs.
+func (msgs Messages) OnlyChanged() string { return msgs.text(textOnlyChanged) }
+
+// ChangedHere says "Changed"
+// in the language the app shows under cx.
+func ChangedHere(cx *core.Scope) string { return textFor(cx, textChangedHere) }
+
+// ChangedHere is the package's ChangedHere in the language of msgs.
+func (msgs Messages) ChangedHere() string { return msgs.text(textChangedHere) }
+
+// Tags says "Tags"
+// in the language the app shows under cx.
+func Tags(cx *core.Scope) string { return textFor(cx, textTags) }
+
+// Tags is the package's Tags in the language of msgs.
+func (msgs Messages) Tags() string { return msgs.text(textTags) }
+
+// RuleId says "Rule ID"
+// in the language the app shows under cx.
+func RuleId(cx *core.Scope) string { return textFor(cx, textRuleId) }
+
+// RuleId is the package's RuleId in the language of msgs.
+func (msgs Messages) RuleId() string { return msgs.text(textRuleId) }
+
+// Status says "Status"
+// in the language the app shows under cx.
+func Status(cx *core.Scope) string { return textFor(cx, textStatus) }
+
+// Status is the package's Status in the language of msgs.
+func (msgs Messages) Status() string { return msgs.text(textStatus) }
+
+// AsIs says "Default ({value})"
+// in the language the app shows under cx.
+//
+// The choice to change nothing about a rule; value is what it then does, as in Default (Block).
+func AsIs(cx *core.Scope, value string) string { return For(cx).AsIs(value) }
+
+// AsIs is the package's AsIs in the language of msgs.
+func (msgs Messages) AsIs(value string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AsIs(value))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "asIs", value); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AsIs; f != nil {
+					return f(value)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "asIs", value); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AsIs; f != nil {
+					return f(value)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Default (" + msgs.arg(value) + ")"
+		case "zh-Hans":
+			return "默认（" + value + "）"
+		}
+	}
+}
+
+// OwnAction says "Each rule's own"
+// in the language the app shows under cx.
+func OwnAction(cx *core.Scope) string { return textFor(cx, textOwnAction) }
+
+// OwnAction is the package's OwnAction in the language of msgs.
+func (msgs Messages) OwnAction() string { return msgs.text(textOwnAction) }
+
+// Scope says "Applies to"
+// in the language the app shows under cx.
+func Scope(cx *core.Scope) string { return textFor(cx, textScope) }
+
+// Scope is the package's Scope in the language of msgs.
+func (msgs Messages) Scope() string { return msgs.text(textScope) }
+
+// AllRequests says "All requests"
+// in the language the app shows under cx.
+func AllRequests(cx *core.Scope) string { return textFor(cx, textAllRequests) }
+
+// AllRequests is the package's AllRequests in the language of msgs.
+func (msgs Messages) AllRequests() string { return msgs.text(textAllRequests) }
+
+// SomeRequests says "Matching requests"
+// in the language the app shows under cx.
+func SomeRequests(cx *core.Scope) string { return textFor(cx, textSomeRequests) }
+
+// SomeRequests is the package's SomeRequests in the language of msgs.
+func (msgs Messages) SomeRequests() string { return msgs.text(textSomeRequests) }
+
+// Sensitivity says "Sensitivity"
+// in the language the app shows under cx.
+func Sensitivity(cx *core.Scope) string { return textFor(cx, textSensitivity) }
+
+// Sensitivity is the package's Sensitivity in the language of msgs.
+func (msgs Messages) Sensitivity() string { return msgs.text(textSensitivity) }
+
+// SensitivityLow says "Low, score 60 and up"
+// in the language the app shows under cx.
+func SensitivityLow(cx *core.Scope) string { return textFor(cx, textSensitivityLow) }
+
+// SensitivityLow is the package's SensitivityLow in the language of msgs.
+func (msgs Messages) SensitivityLow() string { return msgs.text(textSensitivityLow) }
+
+// SensitivityMedium says "Medium, score 40 and up"
+// in the language the app shows under cx.
+func SensitivityMedium(cx *core.Scope) string { return textFor(cx, textSensitivityMedium) }
+
+// SensitivityMedium is the package's SensitivityMedium in the language of msgs.
+func (msgs Messages) SensitivityMedium() string { return msgs.text(textSensitivityMedium) }
+
+// SensitivityHigh says "High, score 25 and up"
+// in the language the app shows under cx.
+func SensitivityHigh(cx *core.Scope) string { return textFor(cx, textSensitivityHigh) }
+
+// SensitivityHigh is the package's SensitivityHigh in the language of msgs.
+func (msgs Messages) SensitivityHigh() string { return msgs.text(textSensitivityHigh) }
+
+// Paranoia says "Paranoia level"
+// in the language the app shows under cx.
+func Paranoia(cx *core.Scope) string { return textFor(cx, textParanoia) }
+
+// Paranoia is the package's Paranoia in the language of msgs.
+func (msgs Messages) Paranoia() string { return msgs.text(textParanoia) }

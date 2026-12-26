@@ -35,6 +35,7 @@ func templatesOf(cx *core.Scope, limits bool, zone string) []template {
 	}
 	add("country", locales.BlockCountry(cx), Block, `ip.src.country in {"ZZ"}`)
 	add("login", locales.ChallengeLogin(cx), ManagedChallenge, `http.host eq "`+zone+`" and http.request.uri.path eq "/login"`)
+	add("leaked", locales.LeakedPasswords(cx), ManagedChallenge, "cf.waf.credential_check.password_leaked")
 	add("admin", locales.AdminAddresses(cx), Block, `http.host eq "`+zone+`" and starts_with(http.request.uri.path, "/admin") and not ip.src in {192.0.2.1}`)
 	add("agent", locales.NoAgent(cx), ManagedChallenge, `http.user_agent eq ""`)
 	add("hotlink", locales.OtherSites(cx), Block, `http.request.uri.path.extension in {"jpg" "jpeg" "png" "gif" "webp" "avif"} and http.referer ne "" and not http.referer contains "`+zone+`"`)
@@ -56,7 +57,7 @@ func (f *rulePage) templates(cx *core.Scope) core.Node {
 
 // start puts a form that starts with r in the place of this one, and asks first when that loses what was typed.
 func (f *rulePage) start(r Rule) {
-	replace := func() { f.nav.Replace(route{f.phase, r}) }
+	replace := func() { f.nav.Replace(route{phase: f.phase, rule: r}) }
 	if !core.Untracked(f.cx, f.changed) {
 		replace()
 		return
