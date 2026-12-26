@@ -1,4 +1,4 @@
-// Package email shows and changes the email of a zone. Of Email Routing: whether it is on, the DNS records it needs, its rules, the account's destination addresses and the mail that came. Of Email Sending: the domains it sends from, the suppressed addresses and a test message. Client is for a program's own use, View for an app's screen.
+// Package email shows and changes the email of a zone. Of Email Routing: whether it is on, the DNS records it needs, its rules, the account's destination addresses and the mail that came. Of Email Sending: the domains it sends from, the suppressed addresses and a test message. And the SPF and DMARC records by which receivers tell its mail from mail that only claims to be. Client is for a program's own use, View for an app's screen.
 package email
 
 import (
@@ -13,6 +13,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	cfauth "github.com/cloudflare/cloudflare-go/v7/email_auth"
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
 	cfsending "github.com/cloudflare/cloudflare-go/v7/email_sending"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
@@ -151,7 +152,7 @@ type Script struct {
 	Email bool
 }
 
-// Client reads and changes the Email Routing and Email Sending of zones, and what they share across an account.
+// Client reads and changes the Email Routing, Email Sending and email authentication of zones, and what they share across an account.
 type Client struct {
 	session   *session.Session
 	routing   *cfemail.EmailRoutingService
@@ -160,12 +161,15 @@ type Client struct {
 	addresses *cfemail.AddressService
 	domains   *cfsending.SubdomainService
 	sending   *cfsending.EmailSendingService
+	spf       *cfauth.SPFInspectService
+	reports   *cfauth.DMARCReportService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
 	return &Client{session: s, routing: cfemail.NewEmailRoutingService(s.Options()...), records: cfdns.NewRecordService(s.Options()...), scripts: cfworkers.NewScriptService(s.Options()...),
-		addresses: cfemail.NewAddressService(s.Options()...), domains: cfsending.NewSubdomainService(s.Options()...), sending: cfsending.NewEmailSendingService(s.Options()...)}
+		addresses: cfemail.NewAddressService(s.Options()...), domains: cfsending.NewSubdomainService(s.Options()...), sending: cfsending.NewEmailSendingService(s.Options()...),
+		spf: cfauth.NewSPFInspectService(s.Options()...), reports: cfauth.NewDMARCReportService(s.Options()...)}
 }
 
 func settingsOf(s *cfemail.Settings, err error) (Settings, error) {

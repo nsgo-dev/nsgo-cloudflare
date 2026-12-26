@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's email and changes it: the rules of Email Routing, the account's destination addresses, the mail that came, whether it is on with the DNS records it needs, and the domains Email Sending sends from. It fills what holds it.
+// View shows a zone's email and changes it: the rules of Email Routing, the account's destination addresses, the mail that came, whether it is on with the DNS records it needs, the domains Email Sending sends from, and the SPF and DMARC records. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -34,6 +34,7 @@ const (
 	tabDestinations = "destinations"
 	tabActivity     = "activity"
 	tabSending      = "sending"
+	tabAuth         = "authentication"
 	tabSettings     = "settings"
 )
 
@@ -53,6 +54,7 @@ type page struct {
 	wanted    *core.Signal[string]
 	activity  *activity
 	outgoing  *sending
+	auth      *authentication
 
 	query *core.Signal[string]
 	// saving changes a rule, routing the settings.
@@ -80,7 +82,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.scripts = core.NewResource(cx, p.when(wantScripts), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
 		return p.client.Scripts(ctx, v.AccountID)
 	})
-	p.activity, p.outgoing = newActivity(p), newSending(p)
+	p.activity, p.outgoing, p.auth = newActivity(p), newSending(p), newAuthentication(p)
 	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Back: v.Back, TestID: "email", Body: p.body(cx), Actions: []core.Node{kit.Refresh(cx, p.loading, p.refresh), p.add(cx)}})
 }
 
@@ -91,6 +93,7 @@ const (
 	wantScripts   = "scripts"
 	wantActivity  = "activity"
 	wantSending   = "sending"
+	wantAuth      = "authentication"
 )
 
 func (p *page) when(what string) func() (struct{}, bool) {
@@ -116,6 +119,8 @@ func (p *page) show(tab string) {
 		p.want(wantSending)
 		// A test message goes to one of them.
 		p.want(wantAddresses)
+	case tabAuth:
+		p.want(wantAuth)
 	case tabSettings:
 		p.want(wantDNS)
 	}
@@ -130,7 +135,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabRules, locales.Rules(cx)), option(tabDestinations, locales.Destinations(cx)), option(tabActivity, locales.Activity(cx)), option(tabSending, locales.Sending(cx)), option(tabSettings, locales.Settings(cx))}}
+		option(tabRules, locales.Rules(cx)), option(tabDestinations, locales.Destinations(cx)), option(tabActivity, locales.Activity(cx)), option(tabSending, locales.Sending(cx)), option(tabAuth, locales.Authentication(cx)), option(tabSettings, locales.Settings(cx))}}
 	cx.Effect(func() {
 		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})
@@ -148,11 +153,13 @@ func (p *page) body(cx *core.Scope) core.Node {
 				return p.activity.view(cx)
 			case tabSending:
 				return p.outgoing.view(cx)
+			case tabAuth:
+				return p.auth.view(cx)
 			case tabSettings:
 				return p.settingsView(cx)
 			}
 			return core.VStack(ui.FillRest, p.notice(cx), p.rulesView(cx))
-		})), core.Dynamic(p.ruleDialog), p.addressDialog(cx), core.Dynamic(p.addressInfo), core.Dynamic(p.activity.info), p.outgoing.dialogs(cx), p.confirm}
+		})), core.Dynamic(p.ruleDialog), p.addressDialog(cx), core.Dynamic(p.addressInfo), core.Dynamic(p.activity.info), p.outgoing.dialogs(cx), p.auth.dialogs(), p.confirm}
 }
 
 func (p *page) loading() bool {
@@ -163,6 +170,8 @@ func (p *page) loading() bool {
 		return p.activity.loading()
 	case tabSending:
 		return p.outgoing.loading()
+	case tabAuth:
+		return p.auth.loading()
 	case tabSettings:
 		return p.settings.Loading() || p.dns.Loading()
 	}
@@ -177,6 +186,8 @@ func (p *page) refresh() {
 		p.activity.refetch()
 	case tabSending:
 		p.outgoing.refetch()
+	case tabAuth:
+		p.auth.refetch()
 	case tabSettings:
 		p.settings.Refetch()
 		p.dns.Refetch()

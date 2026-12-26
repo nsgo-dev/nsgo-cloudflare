@@ -87,7 +87,9 @@ func emailData(s *Server) {
 		emailAsk(s, http.MethodGet, "/zones/"+id+"/dns_records?per_page=5000", nil, &has)
 		return has
 	}
-	isSPF := func(r record) bool { return r.Type == "TXT" && strings.HasPrefix(r.Content, "v=spf1") }
+	isSPF := func(r record) bool {
+		return r.Type == "TXT" && strings.HasPrefix(strings.Trim(r.Content, `"`), "v=spf1")
+	}
 	// missing are the records of a zone that turning routing on adds, and foreign whether another provider's MX records stand in the way.
 	missing := func(id string) (add []record, foreign bool) {
 		has := records(id)
@@ -159,6 +161,7 @@ func emailData(s *Server) {
 	}
 	emailActivity(s, main.rules)
 	emailSending(s, nameOf)
+	emailAuth(s, nameOf)
 
 	s.Handle("GET /zones/{zone}/email/routing", func(r *Request) Response { return Result(settings(r.PathValue("zone"))) })
 	s.Handle("GET /zones/{zone}/email/routing/dns", func(r *Request) Response {

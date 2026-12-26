@@ -34,7 +34,7 @@ func emailSending(s *Server, nameOf func(zone string) string) {
 			{Type: "TXT", Name: "_dmarc." + domain, Content: "v=DMARC1; p=reject;", TTL: 1},
 		}
 	}
-	isDMARC := func(r record) bool { return strings.HasPrefix(r.Content, "v=DMARC1") }
+	isDMARC := func(r record) bool { return strings.HasPrefix(strings.Trim(r.Content, `"`), "v=DMARC1") }
 	domains := map[string][]object{}
 	add := func(zone, name string) object {
 		has := records(zone)

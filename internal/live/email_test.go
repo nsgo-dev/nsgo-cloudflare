@@ -25,6 +25,10 @@ func readEmail(t *testing.T, ctx context.Context, s *session.Session, account st
 		for _, d := range first(report(t, "sending domains", many[email.SendingDomain])(c.SendingDomains(ctx, z.ID))) {
 			report[email.DNS](t, "sending records", nil)(c.SendingRecords(ctx, z.ID, z.Name, d.ID))
 		}
+		for _, r := range first(report(t, "email authentication", func(a email.Authentication) int { return len(a.SPF) + len(a.DMARC) })(c.Authentication(ctx, z.ID, z.Name)).SPF) {
+			report[email.SPFCheck](t, "SPF check", nil)(c.CheckSPF(ctx, z.ID, r.ID))
+		}
+		report[email.DMARCReports](t, "DMARC reports", nil)(c.DMARCReports(ctx, z.ID))
 		report[email.Volume](t, "email volume", nil)(c.Volume(ctx, z.ID, email.Last7Days))
 		report(t, "email messages", many[email.Message])(c.Messages(ctx, z.ID, email.MessageQuery{Since: time.Now().AddDate(0, 0, -7), Until: time.Now()}))
 	}
