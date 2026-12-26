@@ -96,11 +96,13 @@ func (d *devicePage) sections(cx *core.Scope) core.Node {
 					return locales.SeenAt(cx, seenText(cx, r.Seen))
 				}
 				who := ownerText(cx, r.Email, r.User)
-				control := kit.Aside(state)
+				var control core.Node
 				if !r.Revoked.IsZero() {
-					control = core.HStack(core.Style{Gap: 8}, control, ui.Button{Text: locales.Restore(cx), Label: locales.RestoreFor(cx, who), Variant: ui.ButtonSecondary, Size: ui.SizeSmall, Disabled: d.restoring.Busy, TestID: "restore", OnPress: func() { d.restore(r.ID) }})
+					control = ui.Button{Text: locales.Restore(cx), Label: locales.RestoreFor(cx, who), Variant: ui.ButtonSecondary, Size: ui.SizeSmall, Disabled: d.restoring.Busy, TestID: "restore", OnPress: func() { d.restore(r.ID) }}
 				}
-				rows = append(rows, ui.FormRow{Title: who, Detail: strings.Join(slices.DeleteFunc([]string{r.IPv4, r.IPv6}, func(s string) bool { return s == "" }), "\n"), DetailStyle: core.Style{FontFamily: ui.Mono}, Control: control, TestID: "registration"})
+				rows = append(rows, ui.FormRow{Title: who, Detail: strings.Join(slices.DeleteFunc([]string{r.IPv4, r.IPv6}, func(s string) bool { return s == "" }), "\n"), DetailStyle: core.Style{FontFamily: ui.Mono},
+					// Under the addresses, which take a phone's width beside the button.
+					Below: core.Text{ContentFunc: state, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}, Control: control, TestID: "registration"})
 			}
 			if len(rows) == 0 {
 				rows = append(rows, ui.FormRow{Title: locales.NoRegistrations(cx), TitleStyle: core.Style{Color: core.ColorTextMuted}, TestID: "no-registrations"})
