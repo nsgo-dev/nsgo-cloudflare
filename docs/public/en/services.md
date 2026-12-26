@@ -34,7 +34,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `tokens` | API tokens of the user and the account |
 | | `audit` | Who changed what in the account, and what it was before |
 | | `notifications` | What Cloudflare tells people about and whom, webhooks, PagerDuty services, what was sent |
-| | `billing` | Usage and its cost by product and day, subscriptions, billing history |
+| | `billing` | Usage and its cost by product and day, spend limits and budget alerts, subscriptions, billing history |
 
 Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file.
 

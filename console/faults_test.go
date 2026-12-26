@@ -96,6 +96,8 @@ func TestLostCreation(t *testing.T) {
 		{"access", "policy", []string{"id:tab-policies", "id:add", "id:policy-name <- Partners", "id:include-add", "id:include-values <- lee@example.net,"}, "id:form-save", "id:policy-name", []string{"label:Back", "id:confirm-action"}, "text:Partners"},
 		{"notifications", "notification", []string{"id:add", "text:Universal SSL Alert", "id:form-name <- After hours", "id:form-emails <- lee@example.net,"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action", "id:types >> label:Back"}, "text:After hours"},
 		{"notifications", "webhook", []string{"id:tab-webhooks", "id:add", "id:webhook-name <- Relay", "id:webhook-address <- https://pager.example.com/x"}, "id:webhook-form-submit", "id:webhook-name", []string{"id:webhook-form-cancel"}, "text:Relay"},
+		{"billing", "limit", []string{"id:tab-limits", "id:add-limit", "id:limit-name <- Night cap", "id:limit-amount <- 40", "id:limit-notify", "id:limit-email <- ops@example.com"}, "id:limit-form-submit", "id:limit-amount", []string{"id:limit-form-cancel"}, "text:Night cap"},
+		{"billing", "budget alert", []string{"id:tab-limits", "id:add-budget", "id:limit-name <- Hard stop", "id:limit-amount <- 75.50", "id:budget-emails <- ops@example.com,"}, "id:budget-form-submit", "id:limit-amount", []string{"id:budget-form-cancel"}, "text:Hard stop"},
 		{"kv", "key", []string{"text:feature-flags", "id:add-key", "id:entry-name <- alpha", "label:Value <- 1"}, "id:save", "id:entry-name", []string{"label:Back", "id:confirm-action"}, "id:key >> text:alpha"},
 		{"r2", "lifecycle rule", []string{"id:bucket-acme-assets", "id:settings", "below id:edit-lifecycle", "id:add-rule"}, "id:save-rules", "id:rules-json", []string{"label:Back", "id:confirm-action"}, "text:New rule"},
 	} {
@@ -266,6 +268,7 @@ var places = []struct {
 	{"notifications", "history", nil, "id:tab-history", "id:record"},
 	{"billing", "usage", nil, "", "id:chart"},
 	{"billing", "product", nil, "id:product-Workers AI Neurons", "id:used"},
+	{"billing", "limits", nil, "id:tab-limits", "id:add-limit"},
 	{"billing", "subscriptions", nil, "id:tab-subscriptions", "text:Workers Paid"},
 	{"billing", "history", nil, "id:tab-history", "id:entry"},
 }
