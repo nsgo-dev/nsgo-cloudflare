@@ -26,6 +26,8 @@ const (
 	keyExpiry = 5 * time.Minute
 	// signingWait is how long to wait for a certificate once it was asked for.
 	signingWait = time.Minute
+	// pemWidth is a dialog's that shows a certificate, whose lines have 64 characters.
+	pemWidth = 560
 )
 
 // origins are the certificates for the website's own server, with the dialogs that make, show and revoke one.
@@ -158,7 +160,7 @@ func (o *origins) info(cx *core.Scope, c OriginCertificate) core.Node {
 	if c.PEM != "" {
 		sections = append(sections, o.text(cx, locales.Certificate(cx), "origin-pem", c, ".pem", func() string { return c.PEM }, kit.CopyButton(cx, locales.Certificate(cx), func() string { return c.PEM })))
 	}
-	return kit.Info{Open: o.open, Title: locales.OriginCertificate(cx), TestID: "origin", Children: sections,
+	return kit.Info{Open: o.open, Title: locales.OriginCertificate(cx), Width: pemWidth, TestID: "origin", Children: sections,
 		Danger: ui.Button{Text: locales.Revoke(cx), Variant: ui.ButtonDanger, TestID: "revoke-origin", OnPress: func() {
 			o.open.Set(false)
 			o.confirm.Ask(locales.RevokeTitle(o.cx, strings.Join(c.Hosts, ", ")), locales.RevokeText(o.cx), locales.RevokeShort(o.cx), func(ctx context.Context) error { return o.client.RevokeOriginCertificate(ctx, c.ID) }, func() {
@@ -232,7 +234,7 @@ func (o *origins) form(cx *core.Scope) core.Node {
 func (o *origins) pair(cx *core.Scope) core.Node {
 	open := func() bool { return len(o.made.Get()) > 0 }
 	kit.Covers(cx, open)
-	return ui.Dialog{Open: open, OnOpenChange: func(bool, base.Reason) {}, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, NoGrabber: true, TestID: "origin-made", StyleFunc: kit.DialogWidth(cx, 560),
+	return ui.Dialog{Open: open, OnOpenChange: func(bool, base.Reason) {}, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, NoGrabber: true, TestID: "origin-made", StyleFunc: kit.DialogWidth(cx, pemWidth),
 		Title: locales.OriginCertificate(cx), Description: locales.KeyOnce(cx),
 		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
 			all := o.made.Get()
