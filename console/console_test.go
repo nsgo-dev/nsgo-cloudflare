@@ -330,6 +330,15 @@ func TestLook(t *testing.T) {
 		})
 	}
 
+	for name, width := range map[string]core.Points{"alone": 1000, "phone-alone": 360} {
+		t.Run(name, func(t *testing.T) {
+			app := nsgotest.Start(t, func(*core.Scope) core.Node { return alone["workers"](cftest.Demo().Session(), func() {}) }, nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+			app.WaitFor("id:script-acme-api", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name)
+		})
+	}
+
 	t.Run("own page", func(t *testing.T) {
 		services := append(console.Services()[:2:2], console.Service{ID: "own", Section: words("Own"), Title: words("On call"), Icon: lucide.Phone, View: func(*session.Session, session.Account) core.Node {
 			return console.Page{Title: "On call", Body: core.Text{Content: "An app's page", Style: core.Style{Margin: core.All(16)}}}

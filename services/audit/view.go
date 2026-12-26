@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Back, when set, puts a back button before the list's title.
+	Back func()
 }
 
 // Render implements core.Node.
@@ -140,6 +142,9 @@ func (v View) build(cx *core.Scope) core.Node {
 	return core.VStack(ui.FillRest, p.nav.Stack(ui.FillRest, func(cx *core.Scope, e Entry, _ func() int) base.NavPage {
 		if e.ID != "" {
 			return p.detail(cx, e)
+		}
+		if v.Back != nil {
+			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
 		}
 		return p.list(cx)
 	}), p.progress(cx))

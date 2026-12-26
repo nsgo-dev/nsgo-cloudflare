@@ -51,7 +51,7 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 
 | 字段 | 界面 | 用途 |
 | --- | --- | --- |
-| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL`、`Security`、`Speed` 和 `HealthChecks` | 在标题前放一个返回按钮 |
+| `Back` | 全部 | 在第一页的标题前放一个返回按钮，供你把界面作为自己导航里的一页时使用 |
 | `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL`、`Speed` 和 `HealthChecks` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
 | `Free` | `dns`；`zones` 的 `HealthChecks` | 隐藏免费计划的网站没有的内容，例如 DNS 记录的标签 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |

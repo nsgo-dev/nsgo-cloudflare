@@ -23,6 +23,8 @@ type View struct {
 	AccountID string
 	// Pages are what a website opens beside its overview, Pages() when nil. A console appends those of other packages to Pages().
 	Pages []Page
+	// Back, when set, puts a back button before the list's title.
+	Back func()
 }
 
 // ZoneView is one website: its overview, which opens its pages. It fills what holds it.
@@ -142,6 +144,9 @@ func (v View) build(cx *core.Scope) core.Node {
 	l.gone = l.nav.PopToRoot
 	return l.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		if r.zone.ID == "" {
+			if v.Back != nil {
+				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
+			}
 			return l.root(cx)
 		}
 		return l.screen(cx, r, func() { l.nav.Pop(1) })

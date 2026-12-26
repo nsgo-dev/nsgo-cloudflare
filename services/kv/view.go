@@ -24,6 +24,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Back, when set, puts a back button before the list's title.
+	Back func()
 }
 
 // Render implements core.Node.
@@ -67,6 +69,9 @@ func (v View) build(cx *core.Scope) core.Node {
 			return r.keys.entry(cx, r.name)
 		case r.ns != nil:
 			return p.keys(cx, *r.ns)
+		}
+		if v.Back != nil {
+			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
 		}
 		return p.list(cx)
 	})

@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Back, when set, puts a back button before the list's title.
+	Back func()
 }
 
 // Render implements core.Node.
@@ -94,6 +96,9 @@ func (v View) build(cx *core.Scope) core.Node {
 				return newPolicyForm(p, cx, *r.form).screen(cx)
 			case r.record != nil:
 				return p.recordPage(cx, *r.record)
+			}
+			if v.Back != nil {
+				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
 			}
 			return p.screen(cx)
 		}),

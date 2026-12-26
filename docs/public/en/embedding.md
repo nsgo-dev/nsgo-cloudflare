@@ -51,7 +51,7 @@ Some take more:
 
 | Field | Views | Purpose |
 | --- | --- | --- |
-| `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL`, `Security`, `Speed` and `HealthChecks` of `zones` | Puts a back button before the title |
+| `Back` | Every one | Puts a back button before the first page's title, for a view that is a page of your own navigation |
 | `AccountID` | `dns`, `rules`, `firewall`; `Caching`, `SSL`, `Speed` and `HealthChecks` of `zones` | Has **Open in dashboard** go to the account without asking which |
 | `Free` | `dns`, `HealthChecks` of `zones` | Leaves out what a zone on the free plan does not have, such as tags of DNS records |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
