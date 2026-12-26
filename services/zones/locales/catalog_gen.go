@@ -174,7 +174,6 @@ const (
 	textBrowserTtl
 	textOriginHeaders
 	textAlwaysOnline
-	textTieredCache
 	textTieredCacheOn
 	textSmartTiers
 	textSsl
@@ -353,7 +352,6 @@ var keyOfText = [numTexts]string{
 	"browserTtl",
 	"originHeaders",
 	"alwaysOnline",
-	"tieredCache",
 	"tieredCacheOn",
 	"smartTiers",
 	"ssl",
@@ -530,7 +528,6 @@ No query string
 Browser cache TTL
 Respect origin headers
 Always Online
-Tiered cache
 Tiered Cache
 Smart topology
 SSL/TLS
@@ -708,7 +705,6 @@ URL，每行一个
 遵循源站标头
 Always Online
 分层缓存
-启用分层缓存
 智能拓扑
 SSL/TLS
 加密模式
@@ -1789,13 +1785,6 @@ func AlwaysOnline(cx *core.Scope) string { return textFor(cx, textAlwaysOnline) 
 
 // AlwaysOnline is the package's AlwaysOnline in the language of msgs.
 func (msgs Messages) AlwaysOnline() string { return msgs.text(textAlwaysOnline) }
-
-// TieredCache says "Tiered cache"
-// in the language the app shows under cx.
-func TieredCache(cx *core.Scope) string { return textFor(cx, textTieredCache) }
-
-// TieredCache is the package's TieredCache in the language of msgs.
-func (msgs Messages) TieredCache() string { return msgs.text(textTieredCache) }
 
 // TieredCacheOn says "Tiered Cache"
 // in the language the app shows under cx.
