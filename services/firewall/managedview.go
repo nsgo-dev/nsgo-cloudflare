@@ -16,11 +16,12 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall/locales"
 )
 
-// managedTab is Cloudflare's own rules: the sets that run, the exceptions to them, and the search for leaked passwords.
+// managedTab is Cloudflare's own rules: the sets that run, the exceptions to them, the search for leaked passwords, and the protection against floods of requests.
 type managedTab struct {
 	*page
 	managed *core.Resource[Managed]
 	leaked  *core.Resource[bool]
+	ddos    *core.Resource[DDoS]
 }
 
 func newManagedTab(p *page) *managedTab {
@@ -28,12 +29,15 @@ func newManagedTab(p *page) *managedTab {
 		return p.client.Managed(ctx, p.ZoneID)
 	}), leaked: core.NewResource(p.cx, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (bool, error) {
 		return p.client.LeakedCredentials(ctx, p.ZoneID)
+	}), ddos: core.NewResource(p.cx, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (DDoS, error) {
+		return p.client.DDoS(ctx, p.ZoneID)
 	})}
 }
 
 func (t *managedTab) refresh() {
 	t.managed.Refetch()
 	t.leaked.Refetch()
+	t.ddos.Refetch()
 }
 
 func (t *managedTab) now() Managed { m, _ := t.managed.Get(); return m }
@@ -124,7 +128,7 @@ func (t *managedTab) view(cx *core.Scope) core.Node {
 			core.Show{When: func() bool { return len(get().Exceptions) > 0 }, Then: func(cx *core.Scope) core.Node {
 				return ui.FormSection{Title: locales.Exceptions(cx), TestID: "exceptions", Children: []core.Node{core.Each(func() []Exception { return get().Exceptions }, func(e Exception) string { return e.ID }, exception)}}
 			}},
-			t.leakedRow(cx))
+			t.leakedRow(cx), t.ddosRow(cx))
 	}}
 }
 
