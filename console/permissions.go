@@ -1,6 +1,7 @@
 package console
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/url"
 	"slices"
@@ -24,6 +25,25 @@ var (
 	rulesPermissions    = []Permission{edit("dynamic_redirect"), edit("zone_transform_rules"), edit("managed_headers"), edit("cache_settings"), edit("config_settings"), edit("origin"), edit("response_compression"), edit("page_rules")}
 	firewallPermissions = []Permission{edit("zone_waf"), edit("firewall_services")}
 )
+
+// formNames are what Cloudflare's token form calls the keys (https://developers.cloudflare.com/fundamentals/api/reference/permissions/), in English as the form's documentation has them in any language.
+var formNames = map[string]string{
+	"access": "Access: Apps and Policies", "access_acct": "Access: Organizations, Identity Providers, and Groups", "access_audit_log": "Access: Audit Logs", "access_service_token": "Access: Service Tokens",
+	"account_analytics": "Account Analytics", "account_api_tokens": "Account API Tokens", "account_settings": "Account Settings", "ai": "Workers AI", "aig": "AI Gateway", "analytics": "Analytics", "argotunnel": "Cloudflare Tunnel",
+	"billing": "Billing", "cache": "Cache Purge", "cache_settings": "Cache Rules", "challenge_widgets": "Turnstile", "config_settings": "Config Rules", "d1": "D1", "dns": "DNS", "dynamic_redirect": "Single Redirect",
+	"email_routing_address": "Email Routing Addresses", "email_routing_rule": "Email Routing Rules", "firewall_services": "Firewall Services", "managed_headers": "Managed Headers", "origin": "Origin Rules", "page": "Cloudflare Pages", "page_rules": "Page Rules",
+	"query_cache": "Hyperdrive", "queues": "Queues", "response_compression": "Response Compression", "ssl_and_certificates": "SSL and Certificates", "teams": "Zero Trust", "vectorize": "Vectorize",
+	"workers_kv_storage": "Workers KV Storage", "workers_r2": "Workers R2 Storage", "workers_routes": "Workers Routes", "workers_scripts": "Workers Scripts", "zone": "Zone", "zone_settings": "Zone Settings", "zone_transform_rules": "Transform Rules", "zone_waf": "Zone WAF",
+}
+
+// named are list's names in the form, and the key of one of an app's own that has none here.
+func named(list []Permission) []string {
+	var names []string
+	for _, p := range list {
+		names = append(names, cmp.Or(formNames[p.Key], p.Key))
+	}
+	return names
+}
 
 // permissionsOf are those of services without repetition: edit stands for read too. The accounts are read whatever the services are.
 func permissionsOf(services []Service, readOnly bool) []Permission {

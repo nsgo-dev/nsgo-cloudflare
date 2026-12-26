@@ -16,7 +16,7 @@ Flaredeck keeps the token only after Cloudflare accepted it and it reaches at le
 
 ## Permissions
 
-The form asks for these, and for `account_settings` (read) to list the accounts. Services whose permission is missing show Cloudflare's refusal, and the others work.
+The form asks for these, and for `account_settings` (read) to list the accounts. A service whose permission is missing shows Cloudflare's refusal with the names of the permissions it uses and a button to edit the token. From then on it has a lock in the sidebar, until it loads. The others work.
 
 To look without changing anything, choose **Create a read-only token**: its form asks for `read` in place of `edit` and leaves out purging the cache. Live logs need more: add **Workers Tail: Read** for those of Workers, and **Cloudflare Tunnel: Edit** for those of tunnels. To read the data of Durable Objects, set **Workers Scripts** to **Edit**.
 

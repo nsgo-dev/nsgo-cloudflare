@@ -34,6 +34,13 @@ stop: "Stop"
 share:
   message: "Share {name}"
   description: "Names a button that opens the system's share sheet; name is what it shares, such as URL."
+needs:
+  message: "Permissions used here: {list}"
+  description: "Says what a page that Cloudflare refused needs; list is the names of permissions in Cloudflare's token form, in English."
+editToken: "Edit the token"
+comma:
+  message: ", "
+  description: "Stands between the items of a list."
 typeName:
   message: "Type {name} to confirm."
   description: "Asks the user to type a resource's own name before deleting it."

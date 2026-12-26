@@ -7,6 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/console/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
@@ -148,18 +149,25 @@ func Services(own ...zones.Page) []Service {
 
 // zonePages are a zone's: those of zones, with email beside the DNS records it writes, then what decides on requests, and what Cloudflare adds to a website.
 func zonePages() []zones.Page {
-	pages := slices.Insert(zones.Pages(), 1, zones.Page{ID: "email", Title: locales.Email, Icon: lucide.Mail, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return email.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+	pages := zones.Pages()
+	if i := slices.IndexFunc(pages, func(p zones.Page) bool { return p.ID == "dns" }); i >= 0 {
+		records := pages[i].View
+		pages[i].View = func(s *session.Session, z zones.Zone, back func()) core.Node {
+			return kit.Needing(named(dnsPermissions), records(s, z, back))
+		}
+	}
+	pages = slices.Insert(pages, 1, zones.Page{ID: "email", Title: locales.Email, Icon: lucide.Mail, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return kit.Needing(named(emailPermissions), email.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}})
 	return append(pages, zones.Page{ID: "rules", Title: locales.Rules, Icon: lucide.Route, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+		return kit.Needing(named(rulesPermissions), rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}}, zones.Page{ID: "firewall", Title: locales.Firewall, Icon: lucide.ShieldAlert, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+		return kit.Needing(named(firewallPermissions), firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}}, zones.Page{ID: "loadbalancing", Title: locales.LoadBalancing, Icon: lucide.Split, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return loadbalancing.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+		return kit.Needing([]string{"Load Balancers", "Load Balancing: Monitors and Pools"}, loadbalancing.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}}, zones.Page{ID: "customhostnames", Title: locales.CustomHostnames, Icon: lucide.Globe, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return customhostnames.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+		return kit.Needing(named([]Permission{edit("ssl_and_certificates")}), customhostnames.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}}, zones.Page{ID: "zaraz", Title: func(*core.Scope) string { return "Zaraz" }, Icon: lucide.Blocks, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return zaraz.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+		return kit.Needing([]string{"Zaraz"}, zaraz.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}})
 }

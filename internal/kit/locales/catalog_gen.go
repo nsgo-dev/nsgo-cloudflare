@@ -62,6 +62,7 @@ var Parameters = map[string][]string{
 	"SortedDown":         {"column"},
 	"Exported":           {"n"},
 	"Share":              {"name"},
+	"Needs":              {"list"},
 	"TypeName":           {"name"},
 	"Refused":            {"detail"},
 	"Forbidden":          {"detail"},
@@ -85,6 +86,7 @@ type Translation struct {
 	SortedDown         func(column string) string
 	Exported           func(n int) string
 	Share              func(name string) string
+	Needs              func(list string) string
 	TypeName           func(name string) string
 	Refused            func(detail string) string
 	Forbidden          func(detail string) string
@@ -116,6 +118,8 @@ const (
 	textNotSorted
 	textExportCsv
 	textStop
+	textEditToken
+	textComma
 	textSignedOut
 	textRateLimited
 	textReadOnly
@@ -163,6 +167,8 @@ var keyOfText = [numTexts]string{
 	"notSorted",
 	"exportCsv",
 	"stop",
+	"editToken",
+	"comma",
 	"signedOut",
 	"rateLimited",
 	"readOnly",
@@ -208,6 +214,8 @@ Sort
 Default order
 Export as CSV
 Stop
+Edit the token
+", "
 Cloudflare did not accept these credentials. Sign in again.
 Too many requests. Wait a moment, then try again.
 Read-only: nothing can be changed here.
@@ -253,6 +261,8 @@ var textsZhHans = i18n.NewTextLines(`
 默认顺序
 导出为 CSV
 停止
+修改令牌
+、
 Cloudflare 不接受当前凭据，请重新登录。
 请求过于频繁，请稍后再试。
 当前为只读，不能更改任何内容。
@@ -358,6 +368,7 @@ func init() {
 		i18n.MessageSpec{Key: "sortedDown", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "exported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "share", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "needs", Params: []i18n.Param{{Name: "list", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "refused", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forbidden", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
@@ -419,6 +430,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Share != nil {
 		s.Share = t.Share
+	}
+	if t.Needs != nil {
+		s.Needs = t.Needs
 	}
 	if t.TypeName != nil {
 		s.TypeName = t.TypeName
@@ -895,6 +909,67 @@ func (msgs Messages) Share(name string) string {
 		}
 	}
 }
+
+// Needs says "Permissions used here: {list}"
+// in the language the app shows under cx.
+//
+// Says what a page that Cloudflare refused needs; list is the names of permissions in Cloudflare's token form, in English.
+func Needs(cx *core.Scope, list string) string { return For(cx).Needs(list) }
+
+// Needs is the package's Needs in the language of msgs.
+func (msgs Messages) Needs(list string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Needs(list))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "needs", list); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Needs; f != nil {
+					return f(list)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "needs", list); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Needs; f != nil {
+					return f(list)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Permissions used here: " + msgs.arg(list)
+		case "zh-Hans":
+			return "这里用到的权限：" + list
+		}
+	}
+}
+
+// EditToken says "Edit the token"
+// in the language the app shows under cx.
+func EditToken(cx *core.Scope) string { return textFor(cx, textEditToken) }
+
+// EditToken is the package's EditToken in the language of msgs.
+func (msgs Messages) EditToken() string { return msgs.text(textEditToken) }
+
+// Comma says ", "
+// in the language the app shows under cx.
+//
+// Stands between the items of a list.
+func Comma(cx *core.Scope) string { return textFor(cx, textComma) }
+
+// Comma is the package's Comma in the language of msgs.
+func (msgs Messages) Comma() string { return msgs.text(textComma) }
 
 // TypeName says "Type {name} to confirm."
 // in the language the app shows under cx.

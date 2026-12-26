@@ -161,3 +161,15 @@ func TestGuides(t *testing.T) {
 		}
 	}
 }
+
+// TestFormNames has the name of every permission a service asks for.
+func TestFormNames(t *testing.T) {
+	for _, p := range permissionsOf(Services(), false) {
+		if formNames[p.Key] == "" {
+			t.Errorf("nothing says what the form calls %s", p.Key)
+		}
+	}
+	if got := named([]Permission{edit("dns"), edit("stream")}); !slices.Equal(got, []string{"DNS", "stream"}) {
+		t.Errorf("named = %v", got)
+	}
+}

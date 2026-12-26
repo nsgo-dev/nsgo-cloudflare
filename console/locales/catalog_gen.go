@@ -157,6 +157,7 @@ const (
 	textPinned
 	textRecent
 	textHome
+	textNoPermission
 	numTexts
 )
 
@@ -242,6 +243,7 @@ var keyOfText = [numTexts]string{
 	"pinned",
 	"recent",
 	"home",
+	"noPermission",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -325,6 +327,7 @@ Retry
 Pinned
 Recent
 Home
+No permission
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -408,6 +411,7 @@ Global API Key
 已固定
 最近打开
 首页
+没有权限
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1275,3 +1279,12 @@ func Home(cx *core.Scope) string { return textFor(cx, textHome) }
 
 // Home is the package's Home in the language of msgs.
 func (msgs Messages) Home() string { return msgs.text(textHome) }
+
+// NoPermission says "No permission"
+// in the language the app shows under cx.
+//
+// Names the mark beside a service that Cloudflare refused with these credentials.
+func NoPermission(cx *core.Scope) string { return textFor(cx, textNoPermission) }
+
+// NoPermission is the package's NoPermission in the language of msgs.
+func (msgs Messages) NoPermission() string { return msgs.text(textNoPermission) }
