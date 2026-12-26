@@ -29,6 +29,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Network and security | `access` | Applications, policies, groups, service tokens, the login log |
 | | `tunnels` | Cloudflare Tunnel: status, hostnames, connectors, tokens |
 | | `turnstile` | Widgets and their secrets |
+| | `lists` | Lists of IP addresses, hostnames, AS numbers and redirects, CSV import, bulk redirects |
 | Manage account | `account` | The account's name, abuse contact and two-factor rule; your profile, the accounts you are in, invitations to you |
 | | `members` | People in the account, their roles, invitations |
 | | `tokens` | API tokens of the user and the account |
