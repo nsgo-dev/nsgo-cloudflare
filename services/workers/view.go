@@ -33,7 +33,7 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the view: the list, or the script it names, opened at a tab, or a build of it, its previews, or one of those.
+// route is a page of the view: the list, or the script it names, opened at a tab, or a build of it, its previews, or one of those; or the account's OpenTelemetry destinations, its dispatch namespaces, or the scripts of one.
 type route struct {
 	script string
 	tab    tab
@@ -41,6 +41,9 @@ type route struct {
 	build, short string
 	previews     bool
 	preview      *Preview
+
+	destinations, dispatch bool
+	namespace              string
 }
 
 // page is the view's state.
@@ -54,6 +57,9 @@ type page struct {
 	query   *core.Signal[string]
 	// open are the scripts' pages in the stack, by name, for the pages of their builds and previews above them.
 	open map[string]*scriptPage
+	// dispatch are the dispatch namespaces, which load once seeDispatch is set.
+	dispatch    *core.Resource[[]DispatchNamespace]
+	seeDispatch *core.Signal[bool]
 
 	// The dialog names the file that was picked.
 	naming *core.Signal[bool]
@@ -72,6 +78,10 @@ func (v View) build(cx *core.Scope) core.Node {
 		return client.Usage(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.scripts, func(s Script) route { return route{script: s.Name} }), func(r route) kit.Item { return kit.Item{ID: r.script, Name: r.script} })
+	p.seeDispatch = core.NewSignal(cx, false)
+	p.dispatch = kit.NewResource(cx, v.Session, v.AccountID, func() (struct{}, bool) { return struct{}{}, p.seeDispatch.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]DispatchNamespace, error) {
+		return client.DispatchNamespaces(ctx, v.AccountID)
+	})
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
 		case r.build != "":
@@ -80,6 +90,12 @@ func (v View) build(cx *core.Scope) core.Node {
 			return p.preview(cx, r)
 		case r.previews:
 			return p.previewList(cx, r)
+		case r.destinations:
+			return p.destinationList(cx)
+		case r.dispatch:
+			return p.dispatchList(cx)
+		case r.namespace != "":
+			return p.dispatched(cx, r.namespace)
 		case r.script != "":
 			return p.script(cx, r)
 		}
@@ -99,7 +115,12 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Actions: []core.Node{kit.Refresh(cx, func() bool { return p.scripts.Loading() || p.usage.Loading() }, func() {
 			p.scripts.Refetch()
 			p.usage.Refetch()
-		}), kit.DashboardMenu(cx, kit.DashWorkers.In(p.AccountID), p.export(cx)), add("add")},
+		}), kit.More(core.NewSignal(cx, false), locales.More(cx),
+			ui.MenuItem{Text: locales.Destinations(cx), Icon: lucide.Send, TestID: "destinations", OnSelect: func() { p.nav.Push(route{destinations: true}) }},
+			ui.MenuItem{Text: locales.DispatchNamespaces(cx), Icon: lucide.Boxes, TestID: "dispatch-namespaces", OnSelect: func() {
+				p.seeDispatch.Set(true)
+				p.nav.Push(route{dispatch: true})
+			}}, p.export(cx), kit.InDashboard(cx, kit.DashWorkers.In(p.AccountID))), add("add")},
 		Body: core.Group{
 			kit.Async[[]Script]{Resource: p.scripts, IsEmpty: func(l []Script) bool { return len(l) == 0 },
 				Empty: kit.Blank{Icon: lucide.Zap, Title: locales.None(cx), TestID: "empty"}, Then: p.table},

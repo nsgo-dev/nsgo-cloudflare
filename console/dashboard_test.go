@@ -53,7 +53,7 @@ func TestDashboard(t *testing.T) {
 			app.Press("id:service-" + s.ID)
 			app.Advance(time.Second)
 			menu := "id:menu"
-			if s.ID == "r2" || s.ID == "secretsstore" || s.ID == "aigateway" {
+			if s.ID == "r2" || s.ID == "secretsstore" || s.ID == "aigateway" || s.ID == "workers" {
 				// These menus have more than the link.
 				menu = "id:more"
 			}

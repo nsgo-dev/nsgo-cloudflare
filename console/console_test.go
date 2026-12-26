@@ -271,10 +271,10 @@ func TestLook(t *testing.T) {
 						app.HoverOut()
 						app.Advance(time.Second)
 					}
-					app.Press("id:menu")
+					app.Press("id:more")
 					app.Advance(time.Second)
 					app.Screenshot(name + "-menu")
-					app.Press("id:menu")
+					app.Press("id:more")
 				}
 				if width < 720 {
 					app.Press("id:leave")

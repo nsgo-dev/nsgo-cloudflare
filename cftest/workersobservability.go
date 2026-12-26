@@ -31,7 +31,7 @@ func workersObserved(d *workersDemo) {
 // workersSettings answers the settings that change without a new version.
 func workersSettings(on workersOn) {
 	settings := func(d *workersDemo) Response {
-		answer := map[string]any{"logpush": false, "observability": nil, "tags": []string{}, "tail_consumers": []any{}}
+		answer := map[string]any{"logpush": d.fields["logpush"], "observability": nil, "tags": []string{}, "tail_consumers": append([]any{}, d.tails...)}
 		if d.observability != nil {
 			answer["observability"] = d.observability
 		}
@@ -39,8 +39,23 @@ func workersSettings(on workersOn) {
 	}
 	on("GET /script-settings", func(_ *Request, d *workersDemo) Response { return settings(d) })
 	on("PATCH /script-settings", func(r *Request, d *workersDemo) Response {
-		var in struct{ Observability map[string]any }
+		var in struct {
+			Observability map[string]any
+			Logpush       *bool
+			Tails         *[]any `json:"tail_consumers"`
+		}
 		r.Decode(&in)
+		if in.Logpush != nil {
+			d.fields["logpush"] = *in.Logpush
+		}
+		if in.Tails != nil {
+			for _, one := range *in.Tails {
+				if t, _ := one.(map[string]any); t["service"] == nil || t["service"] == "" {
+					return Refuse(http.StatusBadRequest, 10021, "tail_consumers: a required field is missing.")
+				}
+			}
+			d.tails = *in.Tails
+		}
 		if in.Observability == nil {
 			return settings(d)
 		}
