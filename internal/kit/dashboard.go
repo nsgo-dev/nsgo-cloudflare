@@ -135,12 +135,8 @@ type Pin struct {
 // PinKey is provided by a console that keeps places.
 var PinKey = core.NewKey[*Pin]("nsgo-cloudflare pin", nil)
 
-// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser, after those that pin the page and copy the app's own link to it where the console has such. There is none without an address.
+// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser, after those that pin the page and copy the app's own link to it where the console has such. Without an address it is these alone, for what the dashboard has no page of.
 func InDashboard(cx *core.Scope, address string) core.Node {
-	if address == "" {
-		return core.Group{}
-	}
-	open := ui.MenuItem{Text: locales.OpenInDashboard(cx), Icon: externalIcon, TestID: "dashboard", OnSelect: func() { cx.OpenURL(address, nil) }}
 	pin, link := PinKey.Use(cx), LinkKey.Use(cx)
 	var items core.Group
 	if pin != nil {
@@ -156,7 +152,10 @@ func InDashboard(cx *core.Scope, address string) core.Node {
 	if link != nil {
 		items = append(items, ui.MenuItem{Text: locales.CopyLink(cx), Icon: linkIcon, TestID: "copy-link", OnSelect: func() { copyText(cx, core.Untracked(cx, link)) }})
 	}
-	return append(items, open)
+	if address != "" {
+		items = append(items, ui.MenuItem{Text: locales.OpenInDashboard(cx), Icon: externalIcon, TestID: "dashboard", OnSelect: func() { cx.OpenURL(address, nil) }})
+	}
+	return items
 }
 
 // DashboardButton opens address, which a Place gave, beside words that send the user to the dashboard.
@@ -169,11 +168,15 @@ func DashboardButton(cx *core.Scope, address string) core.Node {
 
 // DashboardMenu is More for a page that has nothing else to put in it, or only items, which come first.
 func DashboardMenu(cx *core.Scope, address string, items ...core.Node) core.Node {
-	if address == "" && len(items) == 0 {
-		return core.Group{}
-	}
 	menu := More(core.NewSignal(cx, false), locales.More(cx), append(items, InDashboard(cx, address))...)
 	// A page under this one in the stack may have it while this one has another.
 	menu.TestID = "menu"
-	return menu
+	pin := PinKey.Use(cx)
+	switch {
+	case address != "" || len(items) > 0 || LinkKey.Use(cx) != nil:
+		return menu
+	case pin != nil:
+		return core.Show{When: pin.Can, Then: func(*core.Scope) core.Node { return menu }}
+	}
+	return core.Group{}
 }

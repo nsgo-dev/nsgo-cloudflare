@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/flagship"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/k2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
@@ -143,7 +144,11 @@ func TestOnce(t *testing.T) {
 		"items": func() error {
 			return lists.NewClient(s).Add(ctx, "a", "l", lists.IPs, []lists.Item{{Value: "192.0.2.1"}})
 		},
-		"queue":    func() error { _, err := queues.NewClient(s).Create(ctx, "a", "jobs", queues.Settings{}); return err },
+		"queue": func() error { _, err := queues.NewClient(s).Create(ctx, "a", "jobs", queues.Settings{}); return err },
+		"K2 stream": func() error {
+			_, err := k2.NewClient(s).Create(ctx, "a", "orders", k2.Settings{Retention: k2.DefaultRetention, Workers: true})
+			return err
+		},
 		"flag app": func() error { _, err := flagship.NewClient(s).CreateApp(ctx, "a", "shop"); return err },
 		"flag": func() error {
 			_, err := flagship.NewClient(s).CreateFlag(ctx, "a", "p", flagship.Flag{Key: "f"})
@@ -276,6 +281,7 @@ func TestGone(t *testing.T) {
 		"list":          func() error { return lists.NewClient(s).Delete(ctx, "a", "l") },
 		"items":         func() error { return lists.NewClient(s).Remove(ctx, "a", "l", []string{"i"}) },
 		"queue":         func() error { return queues.NewClient(s).Delete(ctx, "a", "q") },
+		"K2 stream":     func() error { return k2.NewClient(s).Delete(ctx, "a", "s") },
 		"flag app":      func() error { return flagship.NewClient(s).DeleteApp(ctx, "a", "p") },
 		"flag":          func() error { return flagship.NewClient(s).DeleteFlag(ctx, "a", "p", "f") },
 		"namespace":     func() error { return kv.NewClient(s).DeleteNamespace(ctx, "a", "n") },
