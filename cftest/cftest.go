@@ -102,7 +102,7 @@ type Server struct {
 	override map[string]override
 	requests []string
 	datasets []dataset
-	// grants are the tokens given out for uploads, each good for the path it is kept with alone.
+	// grants are the tokens given out for uploads, each good only for the paths that begin with the one it is kept with.
 	grants map[string]string
 	next   int
 }
@@ -223,7 +223,8 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	// A signed URL is its own credential, as R2's downloads are.
 	signed := strings.HasPrefix(r.URL.Path, "/client/v4/signed/")
-	granted := s.grants[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] == strings.TrimPrefix(r.URL.Path, "/client/v4")
+	grant := s.grants[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
+	granted := grant != "" && strings.HasPrefix(strings.TrimPrefix(r.URL.Path, "/client/v4"), grant)
 	if _, pattern := s.mux.Handler(in); !signed && !granted && r.Header.Get("Authorization") != "Bearer "+Token && r.Header.Get("X-Auth-Key") != Token {
 		refuse(Refuse(http.StatusUnauthorized, 10000, "Authentication error"))
 	} else if p := r.URL.EscapedPath(); path.Clean(p) != strings.TrimSuffix(p, "/") {
