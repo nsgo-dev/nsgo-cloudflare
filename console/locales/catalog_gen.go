@@ -95,6 +95,7 @@ const (
 	textQueues
 	textK2
 	textFlagship
+	textBrowser
 	textR2
 	textD1
 	textKv
@@ -193,6 +194,7 @@ var keyOfText = [numTexts]string{
 	"queues",
 	"k2",
 	"flagship",
+	"browser",
 	"r2",
 	"d1",
 	"kv",
@@ -289,6 +291,7 @@ Pages
 Queues
 K2
 Flagship
+Browser Run
 R2 object storage
 D1 databases
 Workers KV
@@ -385,6 +388,7 @@ Pages
 队列
 K2
 Flagship
+Browser Run
 R2 对象存储
 D1 数据库
 Workers KV
@@ -713,6 +717,13 @@ func Flagship(cx *core.Scope) string { return textFor(cx, textFlagship) }
 
 // Flagship is the package's Flagship in the language of msgs.
 func (msgs Messages) Flagship() string { return msgs.text(textFlagship) }
+
+// Browser says "Browser Run"
+// in the language the app shows under cx.
+func Browser(cx *core.Scope) string { return textFor(cx, textBrowser) }
+
+// Browser is the package's Browser in the language of msgs.
+func (msgs Messages) Browser() string { return msgs.text(textBrowser) }
 
 // R2 says "R2 object storage"
 // in the language the app shows under cx.

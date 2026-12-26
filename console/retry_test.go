@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/browser"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
@@ -260,6 +261,14 @@ func TestOnce(t *testing.T) {
 		},
 		"image's change": func() error { _, err := images.NewClient(s).Edit(ctx, "a", "i", images.Change{}); return err },
 		"variant":        func() error { return images.NewClient(s).CreateVariant(ctx, "a", images.Variant{ID: "small"}) },
+		"screenshot": func() error {
+			_, err := browser.NewClient(s).Run(ctx, "a", browser.Screenshot, browser.Request{Address: "https://example.com"})
+			return err
+		},
+		"crawl": func() error {
+			_, err := browser.NewClient(s).StartCrawl(ctx, "a", browser.CrawlRequest{Address: "https://example.com"})
+			return err
+		},
 		"video": func() error {
 			_, err := stream.NewClient(s).Upload(ctx, "a", stream.Upload{File: strings.NewReader("x"), Size: 1, Name: "a.mp4"})
 			return err
@@ -335,6 +344,7 @@ func TestGone(t *testing.T) {
 		"secret":        func() error { return secretsstore.NewClient(s).Delete(ctx, "a", "s", "k") },
 		"image":         func() error { return images.NewClient(s).Delete(ctx, "a", "i") },
 		"variant":       func() error { return images.NewClient(s).DeleteVariant(ctx, "a", "v") },
+		"browser":       func() error { return browser.NewClient(s).CloseSession(ctx, "a", "s") },
 		"video":         func() error { return stream.NewClient(s).Delete(ctx, "a", "v") },
 		"captions":      func() error { return stream.NewClient(s).DeleteCaptions(ctx, "a", "v", "en") },
 		"download":      func() error { return stream.NewClient(s).DeleteDownload(ctx, "a", "v", stream.SoundOnly) },

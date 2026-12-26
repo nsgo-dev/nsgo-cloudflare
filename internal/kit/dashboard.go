@@ -47,6 +47,7 @@ const (
 	DashDeployment     Place = "pages/view/{}/{}"
 	DashQueues         Place = "workers/queues"
 	DashQueue          Place = "workers/queues/{}"
+	DashBrowser        Place = "workers/browser-run"
 	DashR2             Place = "r2/overview"
 	DashBucket         Place = "r2/{}/buckets/{}"
 	DashBucketSettings Place = "r2/{}/buckets/{}/settings"

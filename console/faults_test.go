@@ -335,6 +335,7 @@ var places = []struct {
 	{"flagship", "flags", nil, "text:storefront", "text:new-checkout"},
 	{"flagship", "flag", []string{"text:storefront"}, "text:new-checkout", "id:rule >> nth=0"},
 	{"flagship", "history", []string{"text:storefront", "text:new-checkout"}, "id:tab-history", "id:change-0"},
+	{"browser", "sessions", nil, "", "text:ChromiumCrashed"},
 	{"r2", "list", nil, "", "id:bucket-acme-assets"},
 	{"r2", "bucket", nil, "id:bucket-acme-assets", "id:object-images/"},
 	{"r2", "folder", []string{"id:bucket-acme-assets"}, "id:object-images/", "id:object-images/products/"},

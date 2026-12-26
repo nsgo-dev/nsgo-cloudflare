@@ -71,7 +71,8 @@ func TestItems(t *testing.T) {
 	for _, s := range console.Services() {
 		c, ok := items[s.ID]
 		if !ok {
-			if s.ID != "home" && s.ID != "account" && s.ID != "audit" && s.ID != "billing" {
+			// A crawl has to be begun first, for which TestItemCrawl is.
+			if s.ID != "home" && s.ID != "account" && s.ID != "audit" && s.ID != "billing" && s.ID != "browser" {
 				t.Errorf("nothing opens an item of %s", s.ID)
 			}
 			continue
@@ -151,6 +152,38 @@ func TestItemOfAnotherID(t *testing.T) {
 	if first.Item == "" || place.Service != "images" {
 		t.Errorf("the console went from %+v to %+v", first, place)
 	}
+}
+
+// TestItemCrawl begins a crawl, which another device then opens by its ID, over a list that has it from then on. Only this device's own crawls are there without one.
+func TestItemCrawl(t *testing.T) {
+	s := cftest.Demo()
+	show := func(width core.Points, place *console.Place) *nsgotest.App {
+		return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+			signal := core.NewSignal(cx, *place)
+			cx.Effect(func() { *place = signal.Get() })
+			return console.View{Session: s.Session(), Place: signal, Opened: place.Service != ""}
+		}, nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	}
+	var place console.Place
+	app := show(1000, &place)
+	walk(app, "id:service-browser", "id:tab-crawls", "id:add", "id:crawl-address <- https://shop.example.com", "id:crawl-form-submit")
+	app.WaitFor("id:crawl-page", wait)
+	app.WaitUntil(wait, func() bool { return place.Service == "browser" && place.Item != "" })
+	crawl := place
+	app.Back()
+	app.WaitUntil(wait, func() bool { return place == console.Place{Service: "browser"} })
+	place = crawl
+	app = show(360, &place)
+	app.WaitFor("id:crawl-page", wait)
+	app.Back()
+	app.WaitFor("id:crawl >> text:/shop.example.com/", wait)
+	if app.Exists("text:Not found") {
+		t.Error("a crawl that is there is said to be gone")
+	}
+	place = console.Place{Service: "browser", Item: "gone"}
+	app = show(360, &place)
+	app.WaitFor("text:Not found", wait)
+	app.WaitUntil(wait, func() bool { return place == console.Place{Service: "browser"} && !app.Exists("id:crawl-page") })
 }
 
 // TestPlace leads to places from outside: a page of a website, then the list, then something of another service, and leaves the sidebar of a phone for them.

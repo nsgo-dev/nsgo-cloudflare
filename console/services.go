@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/analyticsengine"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/browser"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/containers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
@@ -96,6 +97,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "flagship", Section: locales.Compute, Title: locales.Flagship, Icon: lucide.Flag, View: func(s *session.Session, a session.Account) core.Node {
 			return kit.Needing([]string{"Flagship"}, flagship.View{Session: s, AccountID: a.ID})
+		}},
+		{ID: "browser", Section: locales.Compute, Title: locales.Browser, Icon: lucide.AppWindow, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"Browser Rendering"}, browser.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "r2", Section: locales.Storage, Title: locales.R2, Icon: lucide.Archive, Permissions: []Permission{edit("workers_r2"), read("account_analytics"), read("account_api_tokens"), read("zone")}, items: bucketItems, View: func(s *session.Session, a session.Account) core.Node {
 			return r2.View{Session: s, AccountID: a.ID}

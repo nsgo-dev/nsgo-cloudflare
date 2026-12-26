@@ -70,6 +70,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Load balancing of a website | **Load Balancers: Edit**, and **Load Balancing: Monitors and Pools: Edit** among the account's |
 | Zaraz of a website | **Zaraz: Edit** |
 | Destinations of the logs and traces of Workers | **Workers Observability: Edit** |
+| Browser Run | **Browser Rendering: Edit**, which the dashboard may call **Browser Run: Edit** |
 | Bot settings of Firewall | **Bot Management: Edit** |
 | HTTP DDoS protection of Firewall | **HTTP DDoS Managed Ruleset: Edit** |
 | Waiting rooms | **Waiting Rooms: Edit** |
