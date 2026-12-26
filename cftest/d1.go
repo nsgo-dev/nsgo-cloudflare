@@ -290,7 +290,7 @@ func d1Data(s *Server) {
 
 	// loads are how busy the databases are, which the others are not at all.
 	loads := map[string]float64{"acme-prod": 1, "acme-staging": 0.04}
-	numbers := func(value func(d *d1Database, i int, load float64) map[string]any, whole ...map[string]any) Handler {
+	numbers := func(value func(d *d1Database, i int, load, ago float64) map[string]any, whole ...map[string]any) Handler {
 		return func(r *Request) Response {
 			var in struct {
 				Variables struct{ Account, Database string }
@@ -298,28 +298,29 @@ func d1Data(s *Server) {
 			r.Decode(&in)
 			for _, d := range databases {
 				if busy := loads[d.info["name"].(string)]; busy > 0 && d.info["uuid"] == in.Variables.Database && in.Variables.Account == AccountID {
-					return metricGroups(r, func(i int, load float64) []map[string]any {
-						if g := value(d, i, load*busy); g != nil {
+					return metricGroups(r, func(i int, load, ago float64) []map[string]any {
+						if g := value(d, i, load*busy, ago); g != nil {
 							return []map[string]any{g}
 						}
 						return nil
 					}, whole...)
 				}
 			}
-			return metricGroups(r, func(int, float64) []map[string]any { return nil })
+			return metricGroups(r, func(int, float64, float64) []map[string]any { return nil })
 		}
 	}
 	latency := func(ms float64) map[string]any { return map[string]any{"queryBatchTimeMsP90": ms} }
-	s.HandleGraphQL("d1AnalyticsAdaptiveGroups", numbers(func(_ *d1Database, i int, load float64) map[string]any {
+	s.HandleGraphQL("d1AnalyticsAdaptiveGroups", numbers(func(_ *d1Database, i int, load, _ float64) map[string]any {
 		reads, writes := math.Round(5200*load), math.Round(310*load)
 		return map[string]any{"sum": map[string]any{"readQueries": reads, "writeQueries": writes, "rowsRead": reads*14 + float64(i%3)*900, "rowsWritten": writes * 3}, "quantiles": latency(1.8 + float64(i*5%7)/3)}
 	}, map[string]any{"quantiles": latency(2.71)}))
-	s.HandleGraphQL("d1StorageAdaptiveGroups", numbers(func(d *d1Database, i int, _ float64) map[string]any {
-		if i%5 == 2 {
+	s.HandleGraphQL("d1StorageAdaptiveGroups", numbers(func(d *d1Database, i int, _, ago float64) map[string]any {
+		if i%5 == 2 && ago > 0 {
 			// Not every hour has a reading.
 			return nil
 		}
-		return map[string]any{"max": map[string]any{"databaseSizeBytes": math.Round(float64(show(d)["file_size"].(int)) * (0.85 + float64(i)*0.003))}}
+		// It has grown to what it is now.
+		return map[string]any{"max": map[string]any{"databaseSizeBytes": math.Round(float64(show(d)["file_size"].(int)) * (1 - 0.005*ago))}}
 	}))
 }
 
