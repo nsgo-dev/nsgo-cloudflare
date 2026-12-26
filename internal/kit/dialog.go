@@ -28,6 +28,8 @@ type Form struct {
 	Reload func()
 	// Unsaved, when set, reports whether closing the form loses what is worth a question, as in a form of many fields: Cancel, Escape and a press outside then ask.
 	Unsaved func() bool
+	// Reads says that Submit changes nothing at Cloudflare, as a filter or an export, so that the form works where nothing may be changed. Any other then only shows what it holds.
+	Reads bool
 	// Danger, when set, is another action at the start of the footer, such as deleting what the form edits.
 	Danger core.Node
 	TestID string
@@ -46,7 +48,12 @@ func (f Form) Render(cx *core.Scope) core.Node {
 			f.Reload()
 		}
 	})
-	valid := func() bool { return f.Valid == nil || f.Valid() }
+	readOnly := !f.Reads && ReadOnlyKey.Use(cx)
+	if readOnly {
+		// There is nothing to save, so nothing is lost either.
+		f.Unsaved, f.Danger = nil, nil
+	}
+	valid := func() bool { return !readOnly && (f.Valid == nil || f.Valid()) }
 	submit := func() {
 		if !core.Untracked(cx, valid) || core.Untracked(cx, task.Busy) {
 			return
@@ -84,15 +91,22 @@ func (f Form) Render(cx *core.Scope) core.Node {
 		ui.Button{Text: locales.Cancel(cx), Variant: ui.ButtonSecondary, OnPress: leave, TestID: f.TestID + "-cancel"},
 		ui.Button{Text: action, OnPress: submit, Busy: task.Busy, Disabled: func() bool { return !valid() }, TestID: f.TestID + "-submit"},
 	}
+	if readOnly {
+		footer = []core.Node{ui.Button{Text: locales.Close(cx), Variant: ui.ButtonSecondary, OnPress: leave, TestID: f.TestID + "-cancel"}}
+	}
 	if f.Danger != nil {
 		footer = append([]core.Node{f.Danger, core.Spacer()}, footer...)
 	}
 	// A dialog clips what is taller than the window, as many fields are, or few on a phone with its keyboard up: they scroll, and the buttons stay. The padding leaves room for the ring around a focused field.
 	fields := core.Scroll{TestID: f.TestID + "-fields", Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Margin: core.All(-3)}, Children: []core.Node{core.VStack(core.Style{Gap: 12, Padding: core.All(3)}, f.Fields...)}}
-	children := []core.Node{fields, core.Show{When: func() bool { return task.Err() != nil }, Then: func(cx *core.Scope) core.Node {
+	children := []core.Node{fields}
+	if readOnly {
+		children = append(children, readOnlyNote(cx, f.TestID))
+	}
+	children = append(children, core.Show{When: func() bool { return task.Err() != nil }, Then: func(cx *core.Scope) core.Node {
 		return core.Text{ContentFunc: func() string { return Explain(cx, task.Err()) }, Role: core.RoleAlert, TestID: f.TestID + "-error",
 			Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
-	}}}
+	}})
 	dialog := ui.Dialog{Open: f.Open.Get, OnOpenChange: func(open bool, _ base.Reason) { f.Open.Set(open) }, Title: f.Title, TestID: f.TestID,
 		// What was typed is not lost to a stray press outside.
 		NoCloseOnBackdropPress: true, Children: children, Footer: footer}
@@ -101,6 +115,11 @@ func (f Form) Render(cx *core.Scope) core.Node {
 	}
 	dialog.NoCloseOnEscape, dialog.OnCancel = true, leave
 	return core.Group{dialog, confirm}
+}
+
+// readOnlyNote says in the dialog id why its action is missing.
+func readOnlyNote(cx *core.Scope, id string) core.Node {
+	return core.Text{Content: locales.ReadOnly(cx), Role: core.RoleStatus, TestID: id + "-read-only", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})}
 }
 
 // submitKey is how the fields of a Form send it.
@@ -230,7 +249,13 @@ func (c *Confirm) Render(cx *core.Scope) core.Node {
 			}
 		})
 	})
+	// A name is asked for only where data goes. Without one the question may be about something of the app's own, such as text not saved; if it is not, the session refuses the request and the question says so.
+	readOnly := ReadOnlyKey.Use(cx)
+	barred := func() bool { return readOnly && c.asked.Get().typed != "" }
 	matches := func() bool {
+		if barred() {
+			return false
+		}
 		q := c.asked.Get()
 		return q.typed == "" || strings.TrimSpace(c.typed.Get()) == strings.TrimSpace(q.typed)
 	}
@@ -253,7 +278,8 @@ func (c *Confirm) Render(cx *core.Scope) core.Node {
 	return ui.Dialog{Open: c.open.Get, OnOpenChange: func(open bool, _ base.Reason) { c.open.Set(open) }, Role: core.RoleAlertDialog, NoCloseOnBackdropPress: true, TestID: "confirm",
 		TitleFunc: func() string { return c.asked.Get().title }, DescriptionFunc: func() string { return c.asked.Get().text },
 		Children: []core.Node{
-			core.Show{When: func() bool { return c.asked.Get().typed != "" }, Then: func(cx *core.Scope) core.Node {
+			core.Show{When: barred, Then: func(cx *core.Scope) core.Node { return readOnlyNote(cx, "confirm") }},
+			core.Show{When: func() bool { return c.asked.Get().typed != "" && !barred() }, Then: func(cx *core.Scope) core.Node {
 				label := func() string { return locales.TypeName(cx, c.asked.Get().typed) }
 				return core.VStack(core.Style{Gap: 6},
 					core.Text{ContentFunc: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
@@ -288,7 +314,7 @@ type Info struct {
 func (i Info) Render(cx *core.Scope) core.Node {
 	Covers(cx, i.Open.Get)
 	footer := []core.Node{ui.Button{Text: locales.Close(cx), Variant: ui.ButtonSecondary, OnPress: func() { i.Open.Set(false) }, TestID: i.TestID + "-close"}}
-	if i.Danger != nil {
+	if i.Danger != nil && !ReadOnlyKey.Use(cx) {
 		footer = append([]core.Node{i.Danger, core.Spacer()}, footer...)
 	}
 	return ui.Dialog{Open: i.Open.Get, OnOpenChange: func(open bool, _ base.Reason) { i.Open.Set(open) }, Title: i.Title, Description: i.Text, Children: i.Children, Footer: footer, TestID: i.TestID}

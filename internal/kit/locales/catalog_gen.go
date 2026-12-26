@@ -101,6 +101,7 @@ const (
 	textSearch
 	textSignedOut
 	textRateLimited
+	textReadOnly
 	textFailed
 	textStopped
 	textDiscardTitle
@@ -138,6 +139,7 @@ var keyOfText = [numTexts]string{
 	"search",
 	"signedOut",
 	"rateLimited",
+	"readOnly",
 	"failed",
 	"stopped",
 	"discardTitle",
@@ -173,6 +175,7 @@ Load more
 Search
 Cloudflare did not accept these credentials. Sign in again.
 Too many requests. Wait a moment, then try again.
+Read-only: nothing can be changed here.
 Something went wrong
 Stopped waiting. Cloudflare may have done it already.
 Discard changes?
@@ -208,6 +211,7 @@ var textsZhHans = i18n.NewTextLines(`
 搜索
 Cloudflare 不接受当前凭据，请重新登录。
 请求过于频繁，请稍后再试。
+当前为只读，不能更改任何内容。
 操作失败
 已停止等待，但 Cloudflare 可能已经执行。
 放弃更改？
@@ -833,6 +837,13 @@ func (msgs Messages) RateLimitedFor(wait string) string {
 		}
 	}
 }
+
+// ReadOnly says "Read-only: nothing can be changed here."
+// in the language the app shows under cx.
+func ReadOnly(cx *core.Scope) string { return textFor(cx, textReadOnly) }
+
+// ReadOnly is the package's ReadOnly in the language of msgs.
+func (msgs Messages) ReadOnly() string { return msgs.text(textReadOnly) }
 
 // Failed says "Something went wrong"
 // in the language the app shows under cx.

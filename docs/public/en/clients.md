@@ -98,6 +98,7 @@ An error from the function saves nothing.
 | `KindForbidden` | The credentials lack the permission |
 | `KindNotFound` | There is no such thing |
 | `KindRateLimited` | Too many requests |
+| `KindReadOnly` | The session [only reads](#only-read), so the request was not sent |
 | `KindOffline` | No answer came |
 | `KindCanceled` | Your context was canceled |
 | `KindOther` | Anything else, which the message says best |
@@ -177,7 +178,20 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## Change how requests are sent
 
-`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, `Pace` for [the rate limit](#stay-under-the-rate-limit), and `OnRequest` for [a log](#log-the-requests). A session never changes once made, so goroutines can share it.
+`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, `Pace` for [the rate limit](#stay-under-the-rate-limit), `ReadOnly` for [a program that only looks](#only-read), and `OnRequest` for [a log](#log-the-requests). A session never changes once made, so goroutines can share it.
+
+### Only read
+
+With `ReadOnly`, a request that may change something fails with `session.ErrReadOnly` before it leaves, whatever the credentials could do:
+
+```go
+s := session.New(credentials, session.Config{ReadOnly: true})
+```
+
+- GraphQL queries, searches of Vectorize and of Workers' logs, KV's reads of many keys, looks into a queue, a Worker's live log, and a domain's price go out, although they are sent as POST.
+- SQL for D1 and Durable Objects goes out when every statement is a `SELECT`, a `WITH` or an `EXPLAIN` of one, or a `PRAGMA` that describes a table.
+- Running a model and searching with AI Search do not, since they may be billed. Nor does the live log of a tunnel, which first asks for a token that could do more.
+- `HTTPClient()` returns the client itself, which `ReadOnly` does not guard.
 
 ### Log the requests
 

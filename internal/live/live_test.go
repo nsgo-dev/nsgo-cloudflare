@@ -2,15 +2,11 @@
 //
 //	CLOUDFLARE_LIVE_TOKEN=… go test -count=1 -v ./internal/live
 //
-// It changes nothing: guard refuses every request that could. It prints counts and Cloudflare's refusals, never names, IDs or contents. Without the variable it reads cftest's account, so that the check itself stays right.
+// It changes nothing: its session is read-only, which refuses every request that could. It prints counts and Cloudflare's refusals, never names, IDs or contents. Without the variable it reads cftest's account, so that the check itself stays right.
 package live
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
-	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -41,100 +37,6 @@ import (
 
 // few is how many things of a list are opened.
 const few = 2
-
-// errWrite is a request that guard kept from being sent.
-var errWrite = errors.New("live: refused to send a request that may change something")
-
-// sqlPath is D1's query endpoint, which takes reads as POST.
-var sqlPath = regexp.MustCompile(`/d1/database/[^/]+/(query|raw)$`)
-
-// searchPath is Vectorize's search, which takes its vector as POST.
-var searchPath = regexp.MustCompile(`/vectorize/v2/indexes/[^/]+/(query|get_by_ids)$`)
-
-// quoted is a name or a text in SQL, whose semicolons end no statement.
-var quoted = regexp.MustCompile(`"[^"]*"|'[^']*'`)
-
-// onlyReads reports whether each statement of a query to D1 is one that cannot write: a SELECT, or a PRAGMA that sets nothing.
-func onlyReads(body []byte) bool {
-	var query struct{ SQL string }
-	if json.Unmarshal(body, &query) != nil {
-		return false
-	}
-	found := false
-	for statement := range strings.SplitSeq(quoted.ReplaceAllString(query.SQL, "x"), ";") {
-		if statement = strings.ToUpper(strings.TrimSpace(statement)); statement == "" {
-			continue
-		}
-		if !strings.HasPrefix(statement, "SELECT ") && (!strings.HasPrefix(statement, "PRAGMA TABLE_") || strings.Contains(statement, "=")) {
-			return false
-		}
-		found = true
-	}
-	return found
-}
-
-// guard sends reads alone: GET, GraphQL queries, D1 statements that write nothing, and searches of vectors.
-type guard struct{ next http.RoundTripper }
-
-func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		return g.next.RoundTrip(r)
-	}
-	if r.Method != http.MethodPost || r.Body == nil {
-		return nil, errWrite
-	}
-	body, err := io.ReadAll(r.Body)
-	r.Body.Close()
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case strings.HasSuffix(r.URL.Path, "/graphql") && !bytes.Contains(body, []byte("mutation")):
-	case sqlPath.MatchString(r.URL.Path) && onlyReads(body):
-	case searchPath.MatchString(r.URL.Path):
-	default:
-		return nil, errWrite
-	}
-	r = r.Clone(r.Context())
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	return g.next.RoundTrip(r)
-}
-
-func TestGuard(t *testing.T) {
-	sent := 0
-	client := http.Client{Transport: guard{next: roundTrip(func(*http.Request) (*http.Response, error) {
-		sent++
-		return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
-	})}}
-	for _, c := range []struct {
-		method, path, body string
-		ok                 bool
-	}{
-		{"GET", "/zones", "", true},
-		{"POST", "/graphql", `{"query":"query { viewer { zones { id } } }"}`, true},
-		{"POST", "/graphql", `{"query":"mutation { x }"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT * FROM users"}`, true},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"DELETE FROM users"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT 1; DROP TABLE users"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT '; DROP' FROM \"a;=\"\"b\""}`, true},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT 'it''s'; DROP TABLE users"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"PRAGMA user_version = 2"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"batch":[{"sql":"DELETE FROM users"}]}`, false},
-		{"POST", "/accounts/a/d1/database", `{"name":"x"}`, false},
-		{"POST", "/accounts/a/d1/database/b/export", `{}`, false},
-		{"PUT", "/graphql", `{}`, false}, {"PATCH", "/zones/z", `{}`, false}, {"DELETE", "/zones/z", "", false},
-	} {
-		before := sent
-		r, err := http.NewRequest(c.method, "https://api.example.com"+c.path, strings.NewReader(c.body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = client.Do(r)
-		if ok := err == nil && sent == before+1; ok != c.ok {
-			t.Errorf("%s %s %s sent: %v, want %v", c.method, c.path, c.body, ok, c.ok)
-		}
-	}
-}
 
 type roundTrip func(*http.Request) (*http.Response, error)
 
@@ -171,12 +73,11 @@ var reads = map[string]func(*testing.T, context.Context, *session.Session, strin
 }
 
 func TestRead(t *testing.T) {
-	s := cftest.Demo().Session()
-	if token := os.Getenv("CLOUDFLARE_LIVE_TOKEN"); token != "" {
-		s = session.New(session.Credentials{Token: token}, session.Config{HTTPClient: &http.Client{Transport: guard{next: http.DefaultTransport}}})
-	} else {
-		s = session.New(session.Credentials{Token: cftest.Token}, session.Config{HTTPClient: &http.Client{Transport: guard{next: s.HTTPClient().Transport}}})
+	credentials, config := session.Credentials{Token: os.Getenv("CLOUDFLARE_LIVE_TOKEN")}, session.Config{ReadOnly: true}
+	if credentials.Token == "" {
+		credentials.Token, config.HTTPClient = cftest.Token, cftest.Demo().Session().HTTPClient()
 	}
+	s := session.New(credentials, config)
 	ctx := t.Context()
 	accounts := report(t, "accounts", many[session.Account])(s.Accounts(ctx))
 	if len(accounts) == 0 {

@@ -75,6 +75,8 @@ type Config struct {
 	Options []option.RequestOption
 	// Pace, when set, has requests wait where they would pass Cloudflare's limit. The sessions of one user share one, since the limit is the user's.
 	Pace *Pace
+	// ReadOnly has every request that may change something end in ErrReadOnly before it leaves. What goes past the session, by HTTPClient, it does not stop.
+	ReadOnly bool
 	// OnRequest, when set, hears of every request once its answer began or failed to come, each attempt of the SDK's too. It runs on the goroutine that sent it, so on several at a time, and holds that request up until it returns. What goes past the session, by HTTPClient, it does not hear of.
 	OnRequest func(Request)
 }
@@ -101,6 +103,7 @@ type Session struct {
 	baseURL   string
 	http      *http.Client
 	guarded   *http.Client
+	readOnly  bool
 	pace      *Pace
 	onRequest func(Request)
 	options   []option.RequestOption
@@ -109,7 +112,7 @@ type Session struct {
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, pace: config.Pace, onRequest: config.OnRequest}
+	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}
@@ -132,11 +135,15 @@ func (s *Session) Options() []option.RequestOption { return slices.Clone(s.optio
 
 // WithToken returns a session that signs its requests with token instead, as the short-lived ones Cloudflare gives out for uploads.
 func (s *Session) WithToken(token string) *Session {
-	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http, Pace: s.pace, OnRequest: s.onRequest})
+	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http, ReadOnly: s.readOnly, Pace: s.pace, OnRequest: s.onRequest})
 }
 
-// exchange sends req by next, once it is its turn. Every request passes here, each attempt of the SDK's too.
+// exchange sends req by next, once it is its turn, unless the session may not. Every request passes here, each attempt of the SDK's too.
 func (s *Session) exchange(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	if s.readOnly && !s.onlyReads(req) {
+		// The SDK tries again unless an answer tells it not to.
+		return &http.Response{Header: http.Header{"X-Should-Retry": {"false"}}, Body: http.NoBody}, ErrReadOnly
+	}
 	if s.pace != nil {
 		if err := s.pace.wait(req.Context()); err != nil {
 			return nil, err

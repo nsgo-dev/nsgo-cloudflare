@@ -93,6 +93,8 @@ const (
 	KindNotFound
 	// KindRateLimited sent too many requests.
 	KindRateLimited
+	// KindReadOnly was not sent, since the session is read-only.
+	KindReadOnly
 )
 
 // CodeAuthentication is the code of Cloudflare's "Authentication error", for credentials it does not take as for those without the permission a request needs.
@@ -102,6 +104,9 @@ const CodeAuthentication = 10000
 func KindOf(err error) Kind {
 	if errors.Is(err, context.Canceled) {
 		return KindCanceled
+	}
+	if errors.Is(err, ErrReadOnly) {
+		return KindReadOnly
 	}
 	if e, ok := AsAPIError(err); ok {
 		switch e.Status {
