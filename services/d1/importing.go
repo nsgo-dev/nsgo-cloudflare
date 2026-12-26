@@ -74,7 +74,7 @@ func (m *importing) dialog(cx *core.Scope) core.Node {
 	d := m.d
 	var done Imported
 	var undo string
-	return kit.Form{Open: m.open, Title: locales.ImportSql(cx), Action: locales.ImportAction(cx), Reload: d.reload, TestID: "import-form",
+	return kit.Form{Open: m.open, Title: locales.ImportSql(cx), Action: locales.ImportAction(cx), Reload: d.reload, TestID: "import-form", Ends: kit.TellEnd(cx, kit.Importing, func() string { return m.file.Get().Name }),
 		Submit: func() func(ctx context.Context) error {
 			file := m.file.GetUntracked()
 			m.at.Set(ImportProgress{})

@@ -173,7 +173,7 @@ func (m *importing) Render(cx *core.Scope) core.Node {
 		return "ready"
 	})
 	all := 0
-	return kit.Form{Open: m.open, Title: locales.ImportKeys(cx), Action: locales.Import(cx), TestID: "import-form", Reload: k.first.Refetch,
+	return kit.Form{Open: m.open, Title: locales.ImportKeys(cx), Action: locales.Import(cx), TestID: "import-form", Reload: k.first.Refetch, Ends: kit.TellEnd(cx, kit.Importing, func() string { return m.file.Get().Name }),
 		Valid: func() bool { return state.Get() == "ready" && m.left() > 0 },
 		Submit: func() func(ctx context.Context) error {
 			file := m.file.GetUntracked()
@@ -302,7 +302,7 @@ func (x *exporting) Render(cx *core.Scope) core.Node {
 	k := x.k
 	var file core.SaveOptions
 	var handed func() bool
-	return kit.Form{Open: x.open, Title: locales.ExportKeys(cx), Action: locales.Export(cx), TestID: "export-form", Reads: true,
+	return kit.Form{Open: x.open, Title: locales.ExportKeys(cx), Action: locales.Export(cx), TestID: "export-form", Reads: true, Ends: kit.TellEnd(cx, kit.Exporting, k.title.Get),
 		Submit: func() func(ctx context.Context) error {
 			x.read.Set(0)
 			prefix, chosen := k.prefix.GetUntracked(), x.keys.GetUntracked()

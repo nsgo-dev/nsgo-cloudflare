@@ -75,6 +75,7 @@ func (p *deploymentPage) follow() {
 		kit.Settle(p.cx, p.deployment, d)
 		kit.Settle(p.cx, p.log, log)
 		if d.State.Finished() {
+			p.tell(d)
 			p.changed()
 		}
 	})

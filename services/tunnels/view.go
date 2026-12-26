@@ -44,7 +44,9 @@ type page struct {
 	query   *core.Signal[string]
 	confirm *kit.Confirm
 	install *install
-	counts  *counter
+	// detail is the tunnel's page that shows, if one does.
+	detail *detail
+	counts *counter
 	// networks are the account's virtual networks, which load once something wants them.
 	networks *core.Resource[[]VirtualNetwork]
 	wanted   *core.Signal[bool]
@@ -66,6 +68,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		return client.VirtualNetworks(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.tunnels, func(t Tunnel) route { return route{tunnel: t} }), func(r route) kit.Item { return kit.Item{ID: r.tunnel.ID, Name: r.tunnel.Name} })
+	p.watch()
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

@@ -86,9 +86,17 @@ func (s *scriptPage) built(builds ...Build) {
 	s.build.stale.Set(nil)
 	feed := s.build.builds
 	c := core.Untracked(s.cx, func() chunk[Build] { c, _ := feed.first.Get(); return c })
-	ended := slices.ContainsFunc(builds, func(b Build) bool {
-		return b.State.Finished() && slices.ContainsFunc(c.items, func(was Build) bool { return was.ID == b.ID && !was.State.Finished() })
-	})
+	ended := false
+	for _, b := range builds {
+		if !b.State.Finished() || !slices.ContainsFunc(c.items, func(was Build) bool { return was.ID == b.ID && !was.State.Finished() }) {
+			continue
+		}
+		ended = true
+		// One that was given up is no news.
+		if b.State == BuildSucceeded || b.State == BuildFailed || b.State == BuildTerminated {
+			kit.TellWork(s.cx, kit.Building, b.ID, s.name, core.Untracked(s.cx, func() string { return b.title(s.cx) }), b.State != BuildSucceeded)
+		}
+	}
 	kit.Settle(s.cx, feed.first, c.renewed(builds, feed.key))
 	if ended {
 		s.changed()

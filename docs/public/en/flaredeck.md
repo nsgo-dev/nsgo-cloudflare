@@ -83,6 +83,10 @@ A list or an item you have opened before shows at once while it is read again, u
 
 Click a column's title to sort a list by it, and again for the other way round. On a phone, **Sort** over the list does the same. The menu of the websites, DNS records, Workers, R2 buckets, members, API tokens and security events has **Export as CSV**, which saves the rows that match the filter, also those not loaded yet. Of a single second with more than 100 security events, Cloudflare gives only the newest 100, and the page then says so. Keys and tokens are never in the file, nor is the query of an event's address. On phones and tablets, a link also has a button that shares it with another app.
 
+## Notifications
+
+**Settings > General > Notifications** tells you what ended while you are in another app: a deployment or a build whose page you left open, a file upload, an import or an export, and a tunnel in sight that went down. It is off until you turn it on, and the system then asks for your permission. A press on a notification opens the service it is about, unless a dialog is open in the window. Flaredeck has to be running: nothing is sent by a server. While you are away, the tunnels you left open are asked for once a minute. A phone suspends apps in the background, so what ends then shows when you come back.
+
 ## More than one window
 
 On Windows and Linux, **File > New window** opens another window with the same sign-in, at the page of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.

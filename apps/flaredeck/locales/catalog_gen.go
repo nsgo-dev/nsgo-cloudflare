@@ -165,6 +165,9 @@ const (
 	textLinkUnknown
 	textLinkElsewhere
 	textGoTo
+	textNotifications
+	textNotifyWhen
+	textNotifyRefused
 	numTexts
 )
 
@@ -240,6 +243,9 @@ var keyOfText = [numTexts]string{
 	"linkUnknown",
 	"linkElsewhere",
 	"goTo",
+	"notifications",
+	"notifyWhen",
+	"notifyRefused",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -313,6 +319,9 @@ Open copied link
 This link leads to no page of Flaredeck.
 This link leads to an account that the sign-in in use does not reach.
 Go to…
+Notifications
+When a deployment, a build or a file transfer ends, or a tunnel goes down, while you are in another app
+The system does not let Flaredeck show notifications. Allow them in its settings first.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -386,6 +395,9 @@ https://nsgo.dev/zh/cloudflare/docs/
 该链接指向的页面在 Flaredeck 中不存在。
 该链接所属的账户不在当前登录的访问范围内。
 快速前往…
+通知
+你在使用其他应用时，如果部署、构建或文件传输结束，或者隧道断开，就发出通知
+系统不允许 Flaredeck 显示通知，请先在系统设置里允许。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1513,3 +1525,24 @@ func GoTo(cx *core.Scope) string { return textFor(cx, textGoTo) }
 
 // GoTo is the package's GoTo in the language of msgs.
 func (msgs Messages) GoTo() string { return msgs.text(textGoTo) }
+
+// Notifications says "Notifications"
+// in the language the app shows under cx.
+func Notifications(cx *core.Scope) string { return textFor(cx, textNotifications) }
+
+// Notifications is the package's Notifications in the language of msgs.
+func (msgs Messages) Notifications() string { return msgs.text(textNotifications) }
+
+// NotifyWhen says "When a deployment, a build or a file transfer ends, or a tunnel goes down, while you are in another app"
+// in the language the app shows under cx.
+func NotifyWhen(cx *core.Scope) string { return textFor(cx, textNotifyWhen) }
+
+// NotifyWhen is the package's NotifyWhen in the language of msgs.
+func (msgs Messages) NotifyWhen() string { return msgs.text(textNotifyWhen) }
+
+// NotifyRefused says "The system does not let Flaredeck show notifications. Allow them in its settings first."
+// in the language the app shows under cx.
+func NotifyRefused(cx *core.Scope) string { return textFor(cx, textNotifyRefused) }
+
+// NotifyRefused is the package's NotifyRefused in the language of msgs.
+func (msgs Messages) NotifyRefused() string { return msgs.text(textNotifyRefused) }

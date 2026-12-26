@@ -49,6 +49,7 @@ func (w *window) settings(cx *core.Scope) core.Node {
 	cx.Effect(func() {
 		if w.settingsOpen.Get() {
 			cx.DeviceCredentialAvailable(w.lock.offered.Set)
+			w.checkNotices()
 			if !core.Untracked(cx, w.proxy.task.Busy) {
 				w.proxy.way.Set(w.proxy.stored.GetUntracked().Way)
 			}
@@ -137,6 +138,7 @@ func (w *window) general(cx *core.Scope, narrow func() bool, signedIn, lockable 
 			return options
 		}}})
 	}
+	groups[0].Items = append(groups[0].Items, w.noticesSetting(cx))
 	if signedIn {
 		groups = append(groups, ui.SettingsGroup{ID: "sign-ins", Title: locales.SignIns(cx), Items: []ui.SettingsItem{{ID: "sign-ins", Content: inCard(narrow, w.signIns)}}})
 	}

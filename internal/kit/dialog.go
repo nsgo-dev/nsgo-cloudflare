@@ -30,6 +30,8 @@ type Form struct {
 	Unsaved func() bool
 	// Reads says that Submit changes nothing at Cloudflare, as a filter or an export, so that the form works where nothing may be changed. Any other then only shows what it holds.
 	Reads bool
+	// Ends, when set, hears how a Submit that takes long ended, unless the form was closed before: TellEnd makes one.
+	Ends func(err error)
 	// Danger, when set, is another action at the start of the footer, such as deleting what the form edits.
 	Danger core.Node
 	TestID string
@@ -38,6 +40,7 @@ type Form struct {
 // Render implements core.Node.
 func (f Form) Render(cx *core.Scope) core.Node {
 	task := NewTask(cx)
+	task.Ends = f.Ends
 	opening := 0
 	task.Follow(f.Open)
 	Covers(cx, f.Open.Get)

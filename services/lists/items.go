@@ -1,6 +1,7 @@
 package lists
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -177,7 +178,7 @@ func (a *adding) dialog(cx *core.Scope) core.Node {
 		}
 		return ""
 	}}
-	return kit.Form{Open: a.open, Title: title, Action: title, TestID: "adding-form", Reload: l.reload,
+	return kit.Form{Open: a.open, Title: title, Action: title, TestID: "adding-form", Reload: l.reload, Ends: kit.TellEnd(cx, kit.Importing, func() string { return cmp.Or(a.file.Get().Name, l.list.Name) }),
 		Valid: func() bool {
 			items, err := ready()
 			return err == nil && len(items) > 0 && !(picked() && a.read.Busy())

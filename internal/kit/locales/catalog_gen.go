@@ -63,6 +63,7 @@ var Parameters = map[string][]string{
 	"Exported":           {"n"},
 	"Share":              {"name"},
 	"Needs":              {"list"},
+	"Ended":              {"work", "name", "how"},
 	"TypeName":           {"name"},
 	"Refused":            {"detail"},
 	"Forbidden":          {"detail"},
@@ -87,6 +88,7 @@ type Translation struct {
 	Exported           func(n int) string
 	Share              func(name string) string
 	Needs              func(list string) string
+	Ended              func(work string, name string, how string) string
 	TypeName           func(name string) string
 	Refused            func(detail string) string
 	Forbidden          func(detail string) string
@@ -369,6 +371,7 @@ func init() {
 		i18n.MessageSpec{Key: "exported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "share", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "needs", Params: []i18n.Param{{Name: "list", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "ended", Params: []i18n.Param{{Name: "work", Kind: i18n.ParamString}, {Name: "name", Kind: i18n.ParamString}, {Name: "how", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "refused", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forbidden", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
@@ -433,6 +436,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Needs != nil {
 		s.Needs = t.Needs
+	}
+	if t.Ended != nil {
+		s.Ended = t.Ended
 	}
 	if t.TypeName != nil {
 		s.TypeName = t.TypeName
@@ -970,6 +976,96 @@ func Comma(cx *core.Scope) string { return textFor(cx, textComma) }
 
 // Comma is the package's Comma in the language of msgs.
 func (msgs Messages) Comma() string { return msgs.text(textComma) }
+
+// Ended says "{work, select, deployment {Deployment} build {Build} upload {Upload} import {Import} other {Export}} of {name} {how, select, badly {failed} other {finished}}"
+// in the language the app shows under cx.
+//
+// The title of a system notification; name is a project's, a file's or the like. The keys of work and how are not to be translated.
+func Ended(cx *core.Scope, work string, name string, how string) string {
+	return For(cx).Ended(work, name, how)
+}
+
+// Ended is the package's Ended in the language of msgs.
+func (msgs Messages) Ended(work string, name string, how string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Ended(work, name, how))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "ended", work, name, how); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Ended; f != nil {
+					return f(work, name, how)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "ended", work, name, how); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Ended; f != nil {
+					return f(work, name, how)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch work {
+			case "deployment":
+				b.WriteString("Deployment")
+			case "build":
+				b.WriteString("Build")
+			case "upload":
+				b.WriteString("Upload")
+			case "import":
+				b.WriteString("Import")
+			default:
+				b.WriteString("Export")
+			}
+			b.WriteString(" of ")
+			b.WriteString(msgs.arg(name))
+			b.WriteString(" ")
+			switch how {
+			case "badly":
+				b.WriteString("failed")
+			default:
+				b.WriteString("finished")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			b.WriteString(name)
+			b.WriteString(" 的")
+			switch work {
+			case "deployment":
+				b.WriteString("部署")
+			case "build":
+				b.WriteString("构建")
+			case "upload":
+				b.WriteString("上传")
+			case "import":
+				b.WriteString("导入")
+			default:
+				b.WriteString("导出")
+			}
+			switch how {
+			case "badly":
+				b.WriteString("失败了")
+			default:
+				b.WriteString("已完成")
+			}
+			return b.String()
+		}
+	}
+}
 
 // TypeName says "Type {name} to confirm."
 // in the language the app shows under cx.

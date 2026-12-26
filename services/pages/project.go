@@ -200,6 +200,11 @@ func (p *projectPage) follow() {
 		if !ok || h.env != env || p.filter.GetUntracked() != env || p.changes != changes {
 			return
 		}
+		for _, d := range got.Deployments {
+			if slices.ContainsFunc(h.list, func(was Deployment) bool { return was.ID == d.ID && !was.State.Finished() }) {
+				p.tell(d)
+			}
+		}
 		live := !slices.ContainsFunc(got.Deployments, func(d Deployment) bool { return !d.State.Finished() })
 		p.history.Mutate(h.over(got))
 		if live {
@@ -208,6 +213,13 @@ func (p *projectPage) follow() {
 			p.projects.Refetch()
 		}
 	})
+}
+
+// tell tells of a deployment that was followed to its end, which giving it up is not.
+func (p *projectPage) tell(d Deployment) {
+	if d.State == Deployed || d.State == Failed {
+		kit.TellWork(p.cx, kit.Deploying, d.ID, p.name, core.Untracked(p.cx, func() string { return d.title(p.cx) }), d.State == Failed)
+	}
 }
 
 // over is h with its start replaced by first, the first page as it is now. What h has within first's span and first lacks was deleted.
