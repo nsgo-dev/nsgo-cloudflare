@@ -43,12 +43,16 @@ type tablePage struct {
 	ask    *kit.Confirm
 	open   *core.Signal[bool]
 	shown  *core.Signal[Row]
+	// adding is whether the dialog for another row shows, of the table blank. renaming is the same for the table's name.
+	adding, renaming *core.Signal[bool]
+	blank            *core.Signal[Table]
 	// at is the place of shown among the rows.
 	at int
 }
 
 func (d *databasePage) tablePage(cx *core.Scope, table Table) base.NavPage {
 	p := &tablePage{databasePage: d, cx: cx, name: table.Name, sort: core.NewSignal(cx, datatable.Sort{}), filter: newFiltering(cx), next: kit.NewTask(cx), read: kit.NewTask(cx), ask: kit.NewConfirm(cx),
+		adding: core.NewSignal(cx, false), renaming: core.NewSignal(cx, false), blank: core.NewSignalFunc(cx, Table{}, func(Table, Table) bool { return false }),
 		open: core.NewSignal(cx, false), shown: core.NewSignalFunc(cx, Row{}, func(Row, Row) bool { return false })}
 	type asked struct {
 		by    datatable.Sort
@@ -70,16 +74,20 @@ func (d *databasePage) tablePage(cx *core.Scope, table Table) base.NavPage {
 	}}
 	menu := core.NewSignal(cx, false)
 	known := func() Table { held, _ := p.rows.Get(); return held.table }
-	return kit.Page{Title: table.Name, Back: d.pop, TestID: "rows", Body: core.Group{core.VStack(ui.FillRest, p.filter.chips(cx), body), p.rowDialog(cx), p.filter.dialog(cx, known), p.definition(cx, definition, table), p.ask},
+	add := core.Node(core.Group{})
+	if table.Kind == KindTable {
+		add = ui.IconButton{Icon: lucide.Plus, Label: locales.AddRow(cx), Disabled: func() bool { return p.rows.Loading() || len(known().Columns) == 0 }, TestID: "add-row", OnPress: p.addRow}
+	}
+	return kit.Page{Title: table.Name, Back: d.pop, TestID: "rows", Body: core.Group{core.VStack(ui.FillRest, p.filter.chips(cx), body), p.rowDialog(cx), p.filter.dialog(cx, known), p.addDialog(cx), p.renameDialog(cx, table), p.definition(cx, definition, table), p.ask},
 		Actions: []core.Node{ui.IconButton{Icon: lucide.ListFilter, Label: locales.FilterRows(cx), Disabled: func() bool { return len(known().Columns) == 0 }, TestID: "filter", OnPress: func() {
 			p.filter.ask(-1, Condition{Column: core.Untracked(cx, known).Columns[0].Name, Op: OpEqual})
-		}}, kit.Refresh(cx, p.rows.Loading, p.rows.Refetch), kit.More(menu, locales.More(cx),
+		}}, kit.Refresh(cx, p.rows.Loading, p.rows.Refetch), kit.More(menu, locales.More(cx), append([]core.Node{
 			ui.MenuItem{Text: locales.OpenConsole(cx), Icon: lucide.SquareTerminal, TestID: "open-console", OnSelect: func() {
 				d.query("SELECT * FROM " + QuoteIdent(table.Name) + " LIMIT 100;")
 				d.pop()
 			}},
 			ui.MenuItem{Text: locales.Definition(cx), Icon: lucide.FileText, TestID: "definition", OnSelect: func() { definition.Set(true) }},
-		)}}.Screen(cx)
+		}, p.changeItems(cx, table)...)...), add}}.Screen(cx)
 }
 
 // options asks for the page of t's rows after the first offset, of those that where leaves.
@@ -417,13 +425,24 @@ func (f cellField) render(cx *core.Scope, column gridColumn, more core.Node) cor
 			}}})
 }
 
-// definition shows the statement that made the table.
+// definition shows the statement that made the table, as the last list of the tables has it: a change of its columns changes it.
 func (p *tablePage) definition(cx *core.Scope, open *core.Signal[bool], t Table) core.Node {
+	sql := core.NewMemo(cx, func() string {
+		tables, _ := p.tables.Get()
+		if at := slices.IndexFunc(tables, func(o Table) bool { return o.Name == t.Name }); at >= 0 {
+			return tables[at].SQL
+		}
+		return t.SQL
+	})
+	return core.Dynamic(func(cx *core.Scope) core.Node { return statement(cx, open, sql.Get()) })
+}
+
+func statement(cx *core.Scope, open *core.Signal[bool], sql string) core.Node {
 	return kit.Info{Open: open, Title: locales.Definition(cx), TestID: "definition-info", Children: []core.Node{
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: 8, Padding: core.Edges{Top: 8, Left: 8, Bottom: 8, Right: 36}}, Children: []core.Node{
-			editor.Editor{DefaultValue: t.SQL, ReadOnly: true, Language: "sql", SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, MinRows: 3, MaxRows: 16, ScrollBeyondLastLine: -1,
+			editor.Editor{DefaultValue: sql, ReadOnly: true, Language: "sql", SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, MinRows: 3, MaxRows: 16, ScrollBeyondLastLine: -1,
 				Label: locales.Definition(cx)},
-			core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(4), Right: core.Pt(4)}, Children: []core.Node{kit.CopyButton(cx, locales.Definition(cx), func() string { return t.SQL })}},
+			core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(4), Right: core.Pt(4)}, Children: []core.Node{kit.CopyButton(cx, locales.Definition(cx), func() string { return sql })}},
 		}},
 	}}
 }

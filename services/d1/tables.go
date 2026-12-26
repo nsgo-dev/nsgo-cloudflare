@@ -461,8 +461,7 @@ func (t Table) Parse(c Column, was Value, text string) Value {
 		if _, err := strconv.ParseInt(text, 10, 64); err == nil && was.Kind == Integer {
 			return Value{Kind: Integer, Text: text}
 		}
-		// ParseFloat takes words and underscores that SQL does not.
-		if _, err := strconv.ParseFloat(text, 64); err == nil && strings.Trim(text, "+-.0123456789eE") == "" {
+		if isNumber(text) {
 			return Value{Kind: Real, Text: text}
 		}
 	}

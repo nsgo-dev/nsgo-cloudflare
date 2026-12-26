@@ -3,6 +3,7 @@ package cftest
 import (
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,6 +49,8 @@ func d1Literal(s string) (any, bool) {
 	switch {
 	case upper == "NULL":
 		return nil, true
+	case upper == "TRUE", upper == "FALSE":
+		return d1Flag(upper == "TRUE"), true
 	case upper == "CURRENT_TIMESTAMP":
 		return demoTime.UTC().Format(time.DateTime), true
 	case len(s) > 1 && s[0] == '\'' && s[len(s)-1] == '\'':
@@ -231,6 +234,122 @@ func (d *d1Database) view(t *d1Table, rest string) (any, d1Error) {
 	d.tables[strings.ToLower(t.name)] = t
 	d.writes++
 	return d1Answer(nil, nil, 1, 2), ""
+}
+
+// d1Names finds name in a statement as an identifier, in quotes or not.
+func d1Names(name string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)"` + regexp.QuoteMeta(strings.ReplaceAll(name, `"`, `""`)) + `"|\b` + regexp.QuoteMeta(name) + `\b`)
+}
+
+// alter changes a table's name or its columns.
+func (d *d1Database) alter(rest string) (any, d1Error) {
+	what, rest := d1Name(rest)
+	name, rest := d1Name(rest)
+	t := d.table(name)
+	verb, rest := d1Name(rest)
+	column, rest := d1Name(rest)
+	quote := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
+	// renamed writes another name in the statement of the table and of what stands on it: the views, and for the table's own name the foreign keys.
+	renamed := func(old, now string) {
+		names, over := d1Names(old), d1Names(t.name)
+		for _, o := range d.tables {
+			if o == t || (o.view || old == t.name) && over.MatchString(o.sql) {
+				o.sql = names.ReplaceAllLiteralString(o.sql, quote(now))
+			}
+		}
+	}
+	switch {
+	case !strings.EqualFold(what, "TABLE"):
+		return nil, d1Error(fmt.Sprintf("near %q: syntax error", what))
+	case t == nil:
+		return nil, d1Error("no such table: " + name)
+	case t.view:
+		return nil, d1Error("view " + name + " may not be altered")
+	}
+	switch verb, second := strings.ToUpper(verb), strings.ToUpper(column); {
+	case verb == "RENAME" && second == "TO":
+		now, _ := d1Name(rest)
+		if d.table(now) != nil {
+			return nil, d1Error("there is already another table or index with this name: " + now)
+		}
+		renamed(t.name, now)
+		delete(d.tables, strings.ToLower(t.name))
+		t.name = now
+		d.tables[strings.ToLower(now)] = t
+	case verb == "RENAME" && second == "COLUMN":
+		old, rest := d1Name(rest)
+		_, rest = d1Name(rest)
+		now, _ := d1Name(rest)
+		i := t.column(old)
+		if i < 0 {
+			return nil, d1Error(fmt.Sprintf("no such column: %q", old))
+		}
+		if at := t.column(now); at >= 0 && at != i {
+			return nil, d1Error("error in table " + t.name + " after rename: duplicate column name: " + now)
+		}
+		renamed(t.columns[i].name, now)
+		for _, o := range d.tables {
+			if at := o.column(old); o.view && at >= 0 && d1Names(t.name).MatchString(o.sql) {
+				o.columns[at].name = now
+			}
+		}
+		t.columns[i].name = now
+	case verb == "ADD" && second == "COLUMN":
+		c := d1ColumnOf(rest)
+		var value any
+		literal := false
+		if c.fallback != "" {
+			value, literal = d1Literal(c.fallback)
+		}
+		switch {
+		case t.column(c.name) >= 0:
+			return nil, d1Error("duplicate column name: " + c.name)
+		case c.key > 0:
+			return nil, "Cannot add a PRIMARY KEY column"
+		case c.unique:
+			return nil, "Cannot add a UNIQUE column"
+		case c.notNull && (c.fallback == "" || literal && value == nil):
+			return nil, "Cannot add a NOT NULL column with default value NULL"
+		case c.fallback != "" && (!literal || strings.HasPrefix(strings.ToUpper(c.fallback), "CURRENT_")):
+			return nil, "Cannot add a column with non-constant default"
+		}
+		end := strings.LastIndex(t.sql, ")")
+		t.sql = strings.TrimRight(t.sql[:end], " \n") + ", " + rest + t.sql[end:]
+		t.columns = append(t.columns, c)
+		for i := range t.rows {
+			t.rows[i] = append(t.rows[i], c.store(value))
+		}
+	case verb == "DROP" && second == "COLUMN":
+		old, _ := d1Name(rest)
+		i := t.column(old)
+		switch {
+		case i < 0:
+			return nil, d1Error(fmt.Sprintf("no such column: %q", old))
+		case t.columns[i].key > 0:
+			return nil, d1Error(fmt.Sprintf("cannot drop PRIMARY KEY column: %q", old))
+		case t.columns[i].unique:
+			return nil, d1Error(fmt.Sprintf("cannot drop UNIQUE column: %q", old))
+		case len(t.columns) == 1:
+			return nil, d1Error(fmt.Sprintf("cannot drop column %q: no other columns exist", old))
+		}
+		for _, o := range d.tables {
+			if o.view && d1Names(t.name).MatchString(o.sql) && d1Names(old).MatchString(o.sql) {
+				return nil, d1Error("error in view " + o.name + " after drop column: no such column: " + old)
+			}
+		}
+		start := strings.Index(t.sql, "(")
+		body, tail, _ := d1Group(t.sql[start:])
+		parts := slices.DeleteFunc(d1Parts(body, ","), func(part string) bool { n, _ := d1Name(part); return strings.EqualFold(n, old) })
+		t.sql = strings.TrimSpace(t.sql[:start] + "(\n  " + strings.Join(parts, ",\n  ") + "\n) " + tail)
+		t.columns = slices.Delete(t.columns, i, i+1)
+		for r := range t.rows {
+			t.rows[r] = slices.Delete(t.rows[r], i, i+1)
+		}
+	default:
+		return nil, d1Error(fmt.Sprintf("near %q: syntax error", verb))
+	}
+	d.writes++
+	return d1Answer(nil, nil, len(t.rows), 2), ""
 }
 
 // insert adds the rows of VALUES, or one of defaults.

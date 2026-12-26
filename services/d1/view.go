@@ -24,10 +24,11 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the view: the list of databases, or with db a database's, or with table one of its tables', or with migrations that of the migrations of the database whose page it is, which stays under it.
+// route is a page of the view: the list of databases, or with db a database's, or with table one of its tables', or with columns that of the columns of the table whose page it is, or with migrations that of the migrations of the database whose page it is, which stay under it.
 type route struct {
 	db         Database
 	table      *tableRoute
+	columns    *tablePage
 	migrations *databasePage
 }
 
@@ -65,6 +66,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		switch {
 		case r.table != nil:
 			return r.table.from.tablePage(cx, r.table.table)
+		case r.columns != nil:
+			return r.columns.columnsPage(cx)
 		case r.migrations != nil:
 			return r.migrations.migrationsPage(cx)
 		case r.db.ID != "":

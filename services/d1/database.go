@@ -30,6 +30,7 @@ type databasePage struct {
 	// migrations are those applied.
 	migrations *core.Resource[[]Migration]
 	importing  *importing
+	creating   *creating
 	metrics    *metrics
 	// exporting writes what exportWhat says to a file, and progress is how far Cloudflare says it is.
 	exporting            *kit.Task
@@ -69,6 +70,7 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 	})
 	d.console = newConsole(cx, d)
 	d.importing = newImporting(cx, d)
+	d.creating = newCreating(cx, d)
 	d.metrics = newMetrics(cx, d)
 
 	query := core.NewSignal(cx, "")
@@ -86,8 +88,11 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(d.metrics) }},
 		core.Show{When: shows(tabSettings), Then: d.settings},
 	)
-	return kit.Page{Title: db.Name, Back: p.pop, TestID: "database", Body: core.Group{body, d.importing.dialog(cx), d.confirm},
-		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.tables.Loading() || d.info.Loading() || d.metrics.loading() }, d.reload)}}.Screen(cx)
+	return kit.Page{Title: db.Name, Back: p.pop, TestID: "database", Body: core.Group{body, d.importing.dialog(cx), d.creating.dialog(cx), d.confirm},
+		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.tables.Loading() || d.info.Loading() || d.metrics.loading() }, d.reload),
+			core.Show{When: shows(tabTables), Then: func(cx *core.Scope) core.Node {
+				return ui.Button{Text: locales.CreateTable(cx), Icon: lucide.Plus, OnPress: d.creating.start, TestID: "create-table"}
+			}}}}.Screen(cx)
 }
 
 // on is a resource's source that has something to load once tab shows, and from then on.
