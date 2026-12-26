@@ -57,7 +57,7 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 | `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 
-`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个。
+`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个，也可以[加上你自己的](#给每个网站添加页面)。
 
 ## 显示控制台
 
@@ -74,7 +74,7 @@ console.View{Session: s}
 | `Footer` | 侧边栏下方的节点，例如设置按钮 |
 | `Back` | 离开控制台：账户前会有返回按钮，系统的返回操作也会触发它。有内容没保存时，控制台会先询问 |
 
-`console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。
+`console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。传给它的页面会成为[每个网站的页面](#给每个网站添加页面)。
 
 ## 关闭前先询问
 
@@ -113,6 +113,29 @@ func myConsole(s *session.Session) core.Node {
 - 有了 `console.Hold(cx, lost)`，在 `lost` 返回 true 时（例如文字还没保存），控制台会先询问再离开页面。
 - `Permissions` 是你的页面需要的令牌权限，例如 `{Key: "stream", Type: "edit"}`，[登录页](#获取凭据)会为它申请。
 - `Section` 和 `Title` 是函数，因此可以跟随语言变化。同一分组的服务要在切片里相邻，才会排在一起。
+
+## 给每个网站添加页面
+
+网站的概览页会打开控制台自带的页面，例如 DNS 和规则。把你的页面传给 `console.Services`，它们会排在这些页面之后：
+
+```go
+func deploys() zones.Page {
+	return zones.Page{
+		ID: "deploys", Title: func(*core.Scope) string { return "Deploys" }, Icon: lucide.Rocket,
+		View: func(_ *session.Session, zone zones.Zone, back func()) core.Node {
+			return console.Page{Title: "Deploys", Back: back, Body: core.Text{Content: zone.Name}}
+		},
+	}
+}
+
+func myConsole(s *session.Session) core.Node {
+	return console.View{Session: s, Services: console.Services(deploys())}
+}
+```
+
+- `ID` 不能与控制台自带的相同，例如 `dns`、`rules`。
+- `console.Page` 的 `Back` 就是页面收到的 `back`，标题前会出现返回按钮。如果标题栏由你自己画，就在那里调用它。
+- 要去掉控制台自带的某些页面，可以把 `zones.View` 作为自己的服务，并在 `Pages` 里列出需要的页面。
 
 ## 与应用保持一致
 
