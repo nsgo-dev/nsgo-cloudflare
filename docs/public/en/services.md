@@ -20,7 +20,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | | `workflows` | Workflows and what their versions do, instances step by step or several at once, retention, events, metrics |
 | | `pages` | Projects, deployments and their logs, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
-| | `queues` | Queues, consumers, messages, metrics |
+| | `queues` | Queues, consumers, messages, event subscriptions, metrics |
 | Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS and lifecycle, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, import and export of SQL files, migrations, time travel |
 | | `kv` | Namespaces, keys and values, metrics |
