@@ -31,4 +31,7 @@ func readGateway(t *testing.T, ctx context.Context, s *session.Session, account 
 	}
 	report(t, "categories", many[gateway.Category])(c.Categories(ctx, account))
 	report(t, "applications", func(a gateway.Apps) int { return len(a.Apps) })(c.Apps(ctx, account))
+	report(t, "queries", func(q gateway.Queries) int { return int(q.All.Total) })(c.Queries(ctx, account, gateway.Last7Days))
+	report(t, "domains", many[gateway.Asked])(c.TopDomains(ctx, account, gateway.Last7Days, gateway.AnyOutcome))
+	report(t, "deciding policies", many[gateway.Applied])(c.TopPolicies(ctx, account, gateway.Last7Days, gateway.NotBlocked))
 }
