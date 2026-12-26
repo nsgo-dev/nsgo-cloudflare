@@ -55,6 +55,8 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
+	"FiltersSet":   {"n"},
+	"Exporting":    {"n"},
 	"ChangesSince": {"date"},
 	"MoreChanges":  {"n"},
 	"NoDifference": {"date"},
@@ -66,6 +68,8 @@ var Parameters = map[string][]string{
 // catalog.
 type Translation struct {
 	Texts        map[string]string
+	FiltersSet   func(n string) string
+	Exporting    func(n int) string
 	ChangesSince func(date string) string
 	MoreChanges  func(n int) string
 	NoDifference func(date string) string
@@ -97,6 +101,15 @@ const (
 	textUpdate
 	textDelete
 	textView
+	textFilters
+	textZoneHint
+	textAnyResult
+	textAllProducts
+	textResourceId
+	textExport
+	textExportCsv
+	textExportJson
+	textStop
 	textResult
 	textSucceeded
 	textFailed
@@ -170,6 +183,15 @@ var keyOfText = [numTexts]string{
 	"update",
 	"delete",
 	"view",
+	"filters",
+	"zoneHint",
+	"anyResult",
+	"allProducts",
+	"resourceId",
+	"export",
+	"exportCsv",
+	"exportJson",
+	"stop",
 	"result",
 	"succeeded",
 	"failed",
@@ -220,23 +242,23 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Audit logNo entriesPeriodLast 24 hoursLast 7 daysLast 30 daysLast 90 daysLast 18 monthsChosen datesFirst and last dayActionAll changesAll, with viewsAction typeEmail, token name or IPEmail or IPCreateUpdateDeleteViewResultSuccessFailedResourceActorIP addressTimeNo access to the audit logReading it takes a sign-in with the Audit Logs: Read permission of this account.IDEmailThroughDashboardAPIAPI tokenAPI keyOAuthOrigin CA keyToken nameToken IDTypeUserAccountCloudflare systemCloudflare staffDelegated serviceZoneZone IDProductScopeRequestMethodAddressStatus codeRay IDUser agentRequest bodyResponse bodyMetadataChangesOldNewNothingCloudflare has no earlier change to compare withCloudflare did not log what changedCopy JSONEntry copied",
+var textsEn = i18n.NewTexts("Audit logNo entriesPeriodLast 24 hoursLast 7 daysLast 30 daysLast 90 daysLast 18 monthsChosen datesFirst and last dayActionAll changesAll, with viewsAction typeEmail, token name or IPEmail or IPCreateUpdateDeleteViewFiltersWebsite or zone IDAny resultAll productsResource IDExportCSVJSONStopResultSuccessFailedResourceActorIP addressTimeNo access to the audit logReading it takes a sign-in with the Audit Logs: Read permission of this account.IDEmailThroughDashboardAPIAPI tokenAPI keyOAuthOrigin CA keyToken nameToken IDTypeUserAccountCloudflare systemCloudflare staffDelegated serviceZoneZone IDProductScopeRequestMethodAddressStatus codeRay IDUser agentRequest bodyResponse bodyMetadataChangesOldNewNothingCloudflare has no earlier change to compare withCloudflare did not log what changedCopy JSONEntry copied",
 	[]uint16{
 		9, 10, 6, 13, 11, 12, 12, 14, 12, 18, 6, 11, 15, 11, 23, 11,
-		6, 6, 6, 4, 6, 7, 6, 8, 5, 10, 4, 26, 80, 2, 5, 7,
-		9, 3, 9, 7, 5, 13, 10, 8, 4, 4, 7, 17, 16, 17, 4, 7,
-		7, 5, 7, 6, 7, 11, 6, 10, 12, 13, 8, 7, 3, 3, 7, 48,
-		35, 9, 12,
+		6, 6, 6, 4, 7, 18, 10, 12, 11, 6, 3, 4, 4, 6, 7, 6,
+		8, 5, 10, 4, 26, 80, 2, 5, 7, 9, 3, 9, 7, 5, 13, 10,
+		8, 4, 4, 7, 17, 16, 17, 4, 7, 7, 5, 7, 6, 7, 11, 6,
+		10, 12, 13, 8, 7, 3, 3, 7, 48, 35, 9, 12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("审计日志没有记录时间段最近 24 小时最近 7 天最近 30 天最近 90 天最近 18 个月指定日期起止日期操作所有更改全部，含查看操作类型邮箱、令牌名称或 IP邮箱或 IP创建更新删除查看结果成功失败资源操作者IP 地址时间无法查看审计日志登录所用的凭据需要此账户的“审计日志：读取”（Audit Logs: Read）权限。ID邮箱途径控制台APIAPI 令牌API 密钥OAuthOrigin CA 密钥令牌名称令牌 ID类型用户账户Cloudflare 系统Cloudflare 员工委托服务网站网站 ID产品范围请求方法地址状态码Ray ID用户代理请求正文响应正文元数据更改旧值新值无Cloudflare 没有更早的更改可供比较Cloudflare 没有记录更改的内容复制 JSON已复制记录",
+var textsZhHans = i18n.NewTexts("审计日志没有记录时间段最近 24 小时最近 7 天最近 30 天最近 90 天最近 18 个月指定日期起止日期操作所有更改全部，含查看操作类型邮箱、令牌名称或 IP邮箱或 IP创建更新删除查看筛选网站名称或 ID所有结果所有产品资源 ID导出CSVJSON停止结果成功失败资源操作者IP 地址时间无法查看审计日志登录所用的凭据需要此账户的“审计日志：读取”（Audit Logs: Read）权限。ID邮箱途径控制台APIAPI 令牌API 密钥OAuthOrigin CA 密钥令牌名称令牌 ID类型用户账户Cloudflare 系统Cloudflare 员工委托服务网站网站 ID产品范围请求方法地址状态码Ray ID用户代理请求正文响应正文元数据更改旧值新值无Cloudflare 没有更早的更改可供比较Cloudflare 没有记录更改的内容复制 JSON已复制记录",
 	[]uint16{
 		12, 12, 9, 16, 12, 13, 13, 16, 12, 12, 6, 12, 18, 12, 27, 12,
-		6, 6, 6, 6, 6, 6, 6, 6, 9, 9, 6, 24, 97, 2, 6, 6,
-		9, 3, 10, 10, 5, 16, 12, 9, 6, 6, 6, 17, 17, 12, 6, 9,
-		6, 6, 6, 6, 6, 9, 6, 12, 12, 12, 9, 6, 6, 6, 3, 44,
-		38, 11, 15,
+		6, 6, 6, 6, 6, 18, 12, 12, 9, 6, 3, 4, 6, 6, 6, 6,
+		6, 9, 9, 6, 24, 97, 2, 6, 6, 9, 3, 10, 10, 5, 16, 12,
+		9, 6, 6, 6, 17, 17, 12, 6, 9, 6, 6, 6, 6, 6, 9, 6,
+		12, 12, 12, 9, 6, 6, 6, 3, 44, 38, 11, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -309,6 +331,8 @@ func textFor(cx *core.Scope, i int) string {
 // Register the catalog's message schema for runtime partial merges.
 func init() {
 	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "filtersSet", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "exporting", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "changesSince", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreChanges", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "noDifference", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
@@ -345,6 +369,12 @@ func Supply(lang string, t Translation) {
 		maps.Copy(next, *old)
 	}
 	s := next[lang]
+	if t.FiltersSet != nil {
+		s.FiltersSet = t.FiltersSet
+	}
+	if t.Exporting != nil {
+		s.Exporting = t.Exporting
+	}
 	if t.ChangesSince != nil {
 		s.ChangesSince = t.ChangesSince
 	}
@@ -511,6 +541,175 @@ func View(cx *core.Scope) string { return textFor(cx, textView) }
 
 // View is the package's View in the language of msgs.
 func (msgs Messages) View() string { return msgs.text(textView) }
+
+// Filters says "Filters"
+// in the language the app shows under cx.
+func Filters(cx *core.Scope) string { return textFor(cx, textFilters) }
+
+// Filters is the package's Filters in the language of msgs.
+func (msgs Messages) Filters() string { return msgs.text(textFilters) }
+
+// FiltersSet says "Filters · {n}"
+// in the language the app shows under cx.
+//
+// The button that shows more filters; n is how many of them are set.
+func FiltersSet(cx *core.Scope, n string) string { return For(cx).FiltersSet(n) }
+
+// FiltersSet is the package's FiltersSet in the language of msgs.
+func (msgs Messages) FiltersSet(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FiltersSet(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "filtersSet", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FiltersSet; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "filtersSet", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FiltersSet; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Filters · " + msgs.arg(n)
+		case "zh-Hans":
+			return "筛选 · " + n
+		}
+	}
+}
+
+// ZoneHint says "Website or zone ID"
+// in the language the app shows under cx.
+func ZoneHint(cx *core.Scope) string { return textFor(cx, textZoneHint) }
+
+// ZoneHint is the package's ZoneHint in the language of msgs.
+func (msgs Messages) ZoneHint() string { return msgs.text(textZoneHint) }
+
+// AnyResult says "Any result"
+// in the language the app shows under cx.
+func AnyResult(cx *core.Scope) string { return textFor(cx, textAnyResult) }
+
+// AnyResult is the package's AnyResult in the language of msgs.
+func (msgs Messages) AnyResult() string { return msgs.text(textAnyResult) }
+
+// AllProducts says "All products"
+// in the language the app shows under cx.
+func AllProducts(cx *core.Scope) string { return textFor(cx, textAllProducts) }
+
+// AllProducts is the package's AllProducts in the language of msgs.
+func (msgs Messages) AllProducts() string { return msgs.text(textAllProducts) }
+
+// ResourceId says "Resource ID"
+// in the language the app shows under cx.
+func ResourceId(cx *core.Scope) string { return textFor(cx, textResourceId) }
+
+// ResourceId is the package's ResourceId in the language of msgs.
+func (msgs Messages) ResourceId() string { return msgs.text(textResourceId) }
+
+// Export says "Export"
+// in the language the app shows under cx.
+func Export(cx *core.Scope) string { return textFor(cx, textExport) }
+
+// Export is the package's Export in the language of msgs.
+func (msgs Messages) Export() string { return msgs.text(textExport) }
+
+// ExportCsv says "CSV"
+// in the language the app shows under cx.
+func ExportCsv(cx *core.Scope) string { return textFor(cx, textExportCsv) }
+
+// ExportCsv is the package's ExportCsv in the language of msgs.
+func (msgs Messages) ExportCsv() string { return msgs.text(textExportCsv) }
+
+// ExportJson says "JSON"
+// in the language the app shows under cx.
+func ExportJson(cx *core.Scope) string { return textFor(cx, textExportJson) }
+
+// ExportJson is the package's ExportJson in the language of msgs.
+func (msgs Messages) ExportJson() string { return msgs.text(textExportJson) }
+
+// Exporting says "{n, plural, one {Exporting: # entry} other {Exporting: # entries}}"
+// in the language the app shows under cx.
+func Exporting(cx *core.Scope, n int) string { return For(cx).Exporting(n) }
+
+// Exporting is the package's Exporting in the language of msgs.
+func (msgs Messages) Exporting(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Exporting(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "exporting", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Exporting; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "exporting", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Exporting; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Exporting: ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" entry")
+			default:
+				b.WriteString("Exporting: ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" entries")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			b.WriteString("正在导出：")
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条记录")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Stop says "Stop"
+// in the language the app shows under cx.
+func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
+
+// Stop is the package's Stop in the language of msgs.
+func (msgs Messages) Stop() string { return msgs.text(textStop) }
 
 // Result says "Result"
 // in the language the app shows under cx.

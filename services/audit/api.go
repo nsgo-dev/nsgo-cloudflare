@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -40,6 +42,17 @@ const (
 	Deleted       = "delete"
 	Viewed        = "view"
 )
+
+// Result is how an action went.
+type Result string
+
+const (
+	Succeeded Result = "success"
+	Failed    Result = "failure"
+)
+
+// ErrOnlyV2 is returned for a Filter that only version 2 of the log knows, in an account that has none.
+var ErrOnlyV2 = errors.New("this account's audit log cannot be filtered by result, product or resource")
 
 // Entry is something done in the account. What the log's version does not tell is empty.
 type Entry struct {
@@ -102,6 +115,22 @@ type Filter struct {
 	Actor string
 	// Action is one of the constants, or for version 1 a word of its own.
 	Action string
+	// Zone is a website's name, or for version 2 its ID.
+	Zone string
+	// Result, Product and ResourceID are version 2's alone, and any when empty. Product is a value of Client.Products.
+	Result              Result
+	Product, ResourceID string
+}
+
+// bounded is f with the times it leaves out.
+func (f Filter) bounded() Filter {
+	if f.Before.IsZero() {
+		f.Before = time.Now()
+	}
+	if f.Since.IsZero() {
+		f.Since = f.Before.AddDate(0, 0, -30)
+	}
+	return f
 }
 
 // Cursor is where a Page goes on. The zero Cursor is the newest entry.
@@ -123,17 +152,15 @@ type Page struct {
 
 // List returns the page of the account's log at after. Keep the filter's times for the next one, so that new entries do not shift the pages.
 func (c *Client) List(ctx context.Context, accountID string, f Filter, after Cursor) (Page, error) {
-	if f.Before.IsZero() {
-		f.Before = time.Now()
-	}
-	if f.Since.IsZero() {
-		f.Since = f.Before.AddDate(0, 0, -30)
-	}
+	return c.list(ctx, accountID, f.bounded(), after, PageSize)
+}
+
+func (c *Client) list(ctx context.Context, accountID string, f Filter, after Cursor, size int) (Page, error) {
 	if after.legacy {
-		return c.older(ctx, accountID, f, after)
+		return c.older(ctx, accountID, f, after, size)
 	}
 	q := span(f.Since, f.Before)
-	q.Set("limit", strconv.Itoa(PageSize))
+	q.Set("limit", strconv.Itoa(size))
 	switch f.Action {
 	case ActionAll:
 	case ActionChanges:
@@ -148,13 +175,23 @@ func (c *Client) List(ctx context.Context, accountID string, f Filter, after Cur
 	} else if actor != "" {
 		q.Set("actor_token_name", actor)
 	}
+	if zone := input.Host(f.Zone); isID(zone) {
+		q.Set("zone_id", zone)
+	} else if zone != "" {
+		q.Set("zone_name", zone)
+	}
+	for name, value := range map[string]string{"action_result": string(f.Result), "resource_product": f.Product, "resource_id": strings.TrimSpace(f.ResourceID)} {
+		if value != "" {
+			q.Set(name, value)
+		}
+	}
 	if after.next != "" {
 		q.Set("cursor", after.next)
 	}
 	path := "accounts/" + url.PathEscape(accountID) + "/logs/audit"
 	entries, info, err := c.read(ctx, path, q)
 	if after == (Cursor{}) && absent(err) {
-		page, older := c.older(ctx, accountID, f, Cursor{legacy: true, page: 1})
+		page, older := c.older(ctx, accountID, f, Cursor{legacy: true, page: 1}, size)
 		if older != nil && absent(older) {
 			older = err
 		}
@@ -164,8 +201,41 @@ func (c *Client) List(ctx context.Context, accountID string, f Filter, after Cur
 	return Page{Entries: entries, Next: Cursor{next: info.Cursor}, More: info.Cursor != "" && info.Cursor != after.next && len(entries) > 0}, err
 }
 
+// Product is what a Filter's Product may be, by Cloudflare's names for it and for the group it belongs to.
+type Product struct{ Value, Label, Group string }
+
+// Products returns the products the log can be filtered by, group after group.
+func (c *Client) Products(ctx context.Context, accountID string) ([]Product, error) {
+	type named struct {
+		Value string `json:"value"`
+		Label string `json:"label"`
+	}
+	var groups []struct {
+		named
+		Products []named `json:"products"`
+	}
+	if err := c.s.JSON(ctx, http.MethodGet, "accounts/"+url.PathEscape(accountID)+"/logs/audit/product_categories", nil, nil, &groups); err != nil {
+		return nil, err
+	}
+	var list []Product
+	for _, g := range groups {
+		for _, p := range g.Products {
+			if p.Value != "" && !slices.ContainsFunc(list, func(o Product) bool { return o.Value == p.Value }) {
+				list = append(list, Product{Value: p.Value, Label: cmp.Or(p.Label, p.Value), Group: cmp.Or(g.Label, g.Value)})
+			}
+		}
+	}
+	return list, nil
+}
+
 func span(since, before time.Time) url.Values {
 	return url.Values{"since": {since.UTC().Format(time.RFC3339)}, "before": {before.UTC().Format(time.RFC3339)}, "direction": {"desc"}}
+}
+
+// isID reports whether s looks like a zone's ID, which no name does.
+func isID(s string) bool {
+	_, err := hex.DecodeString(s)
+	return err == nil && len(s) == 32
 }
 
 func isAddress(s string) bool {
@@ -280,9 +350,12 @@ func entryOf(raw json.RawMessage) (Entry, error) {
 }
 
 // older returns a page of version 1.
-func (c *Client) older(ctx context.Context, accountID string, f Filter, at Cursor) (Page, error) {
+func (c *Client) older(ctx context.Context, accountID string, f Filter, at Cursor, size int) (Page, error) {
+	if f.Result != "" || f.Product != "" || f.ResourceID != "" {
+		return Page{Legacy: true}, ErrOnlyV2
+	}
 	q := span(f.Since, f.Before)
-	q.Set("per_page", strconv.Itoa(PageSize))
+	q.Set("per_page", strconv.Itoa(size))
 	q.Set("page", strconv.Itoa(at.page))
 	if actor := strings.TrimSpace(f.Actor); isAddress(actor) {
 		q.Set("actor.ip", actor)
@@ -292,11 +365,14 @@ func (c *Client) older(ctx context.Context, accountID string, f Filter, at Curso
 	if action := strings.TrimSpace(f.Action); action != ActionChanges && action != ActionAll {
 		q.Set("action.type", action)
 	}
+	if zone := input.Host(f.Zone); zone != "" {
+		q.Set("zone.name", zone)
+	}
 	var list []json.RawMessage
 	if err := c.s.JSON(ctx, http.MethodGet, "accounts/"+url.PathEscape(accountID)+"/audit_logs", q, nil, &list); err != nil {
 		return Page{Legacy: true}, err
 	}
-	page := Page{Legacy: true, Next: Cursor{legacy: true, page: at.page + 1}, More: len(list) >= PageSize}
+	page := Page{Legacy: true, Next: Cursor{legacy: true, page: at.page + 1}, More: len(list) >= size}
 	for _, raw := range list {
 		e, err := olderEntryOf(raw)
 		if err != nil {

@@ -3,6 +3,7 @@ package audit
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -37,10 +38,10 @@ type period struct {
 	from, to time.Time
 }
 
-// query is what the list asks for.
+// query is what the list asks for. The filter's times are the period's.
 type query struct {
-	period        period
-	actor, action string
+	period period
+	filter Filter
 }
 
 // batch is the first page of a query with the filter that found it, or that the session may not read the log.
@@ -64,6 +65,15 @@ type page struct {
 	actor, action *core.Signal[string]
 	// typedActor and typedAction are what stands in the fields, which counts once it is entered.
 	typedActor, typedAction *core.Signal[string]
+	// zone, result, product and resource are the filters that show once more is asked for.
+	zone, product, resource *core.Signal[string]
+	result                  *core.Signal[Result]
+	typedZone, typedProduct *core.Signal[string]
+	typedResource           *core.Signal[string]
+	filters                 *core.Signal[bool]
+	// products loads once the filters were shown.
+	products      *core.Resource[[]Product]
+	wantsProducts *core.Signal[bool]
 	// legacy is whether the account only has version 1, whose actions are a field rather than a choice.
 	legacy *core.Signal[bool]
 
@@ -75,19 +85,35 @@ type page struct {
 	wanted bool
 	// lists counts the times the list began anew.
 	lists int
+
+	exporting *kit.Task
+	// exported counts the entries that are in the file so far.
+	exported *core.Signal[int]
 }
 
 func (v View) build(cx *core.Scope) core.Node {
 	text := func(s string) *core.Signal[string] { return core.NewSignal(cx, s) }
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, Entry{}), span: text((7 * day).String()), dates: core.NewSignal(cx, base.DateValue{Range: true}), period: core.NewSignal(cx, period{length: 7 * day}),
-		actor: text(""), action: text(ActionChanges), typedActor: text(""), typedAction: text(""), legacy: core.NewSignal(cx, false), older: core.NewSignalFunc(cx, batch{}, nil), more: kit.NewTask(cx)}
-	p.first = core.NewResource(cx, func() (query, bool) { return query{p.period.Get(), p.actor.Get(), p.action.Get()}, true }, func(ctx context.Context, q query, _ core.ResourceInfo) (batch, error) {
-		f := Filter{Since: q.period.from, Before: q.period.to, Actor: q.actor, Action: q.action}
+		actor: text(""), action: text(ActionChanges), typedActor: text(""), typedAction: text(""), legacy: core.NewSignal(cx, false), older: core.NewSignalFunc(cx, batch{}, nil), more: kit.NewTask(cx),
+		zone: text(""), product: text(""), resource: text(""), typedZone: text(""), typedProduct: text(""), typedResource: text(""), result: core.NewSignal(cx, Result("")), filters: core.NewSignal(cx, false), wantsProducts: core.NewSignal(cx, false),
+		exporting: kit.NewTask(cx), exported: core.NewSignal(cx, 0)}
+	kit.Hold(cx, p.exporting.Busy)
+	p.products = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wantsProducts.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Product, error) {
+		return p.client.Products(ctx, v.AccountID)
+	})
+	p.first = core.NewResource(cx, func() (query, bool) {
+		return query{p.period.Get(), Filter{Actor: p.actor.Get(), Action: p.action.Get(), Zone: p.zone.Get(), Result: p.result.Get(), Product: p.product.Get(), ResourceID: p.resource.Get()}}, true
+	}, func(ctx context.Context, q query, _ core.ResourceInfo) (batch, error) {
+		f := q.filter
+		f.Since, f.Before = q.period.from, q.period.to
 		if q.period.length > 0 {
 			f.Before = time.Now()
 			f.Since = f.Before.Add(-q.period.length)
 		}
 		page, err := p.client.List(ctx, v.AccountID, f, Cursor{})
+		if errors.Is(err, ErrOnlyV2) {
+			err = nil
+		}
 		if locked(err) {
 			return batch{query: q, locked: true}, nil
 		}
@@ -101,18 +127,22 @@ func (v View) build(cx *core.Scope) core.Node {
 		p.older.Set(batch{filter: b.filter, page: Page{Next: b.page.Next, More: b.page.More}})
 		if ok && b.page.Legacy {
 			p.legacy.Set(true)
+			// It has no such filters, and nothing would show those that are set.
+			p.result.Set("")
+			p.product.Set("")
+			p.resource.Set("")
 		}
 		if p.wanted {
 			p.wanted = false
 			cx.Post(p.loadMore)
 		}
 	})
-	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, e Entry, _ func() int) base.NavPage {
+	return core.VStack(ui.FillRest, p.nav.Stack(ui.FillRest, func(cx *core.Scope, e Entry, _ func() int) base.NavPage {
 		if e.ID != "" {
 			return p.detail(cx, e)
 		}
 		return p.list(cx)
-	})
+	}), p.progress(cx))
 }
 
 // codeUnauthorized is Cloudflare's code for a request that credentials it knows may not make.
@@ -162,10 +192,13 @@ func (p *page) bar(cx *core.Scope) core.Node {
 	// Two choices share a phone's line.
 	half := core.Style{FlexGrow: 1, FlexBasis: core.Pt(150), MinWidth: core.Pt(0), MaxWidth: core.Pt(190)}
 	rest := core.Style{FlexGrow: 1, FlexBasis: core.Pt(240), MinWidth: core.Pt(0), MaxWidth: core.Pt(480)}
+	// The field for the actor shares a phone's line with the button for more filters.
+	beside := core.Style{FlexGrow: 1, FlexBasis: core.Pt(190), MinWidth: core.Pt(0), MaxWidth: core.Pt(480)}
 	spans := []ui.Option[string]{{Value: day.String(), Label: locales.LastDay(cx)}, {Value: (7 * day).String(), Label: locales.LastWeek(cx)}, {Value: (30 * day).String(), Label: locales.LastMonth(cx)},
 		{Value: (90 * day).String(), Label: locales.LastQuarter(cx)}, {Value: Retention.String(), Label: locales.Everything(cx)}, {Value: chosenDates, Label: locales.Dates(cx), TestID: chosenDates}}
 	actions := []ui.Option[string]{{Value: ActionChanges, Label: locales.AllChanges(cx)}, {Value: Created, Label: actionText(cx, Created), TestID: "action-" + Created}, {Value: Updated, Label: actionText(cx, Updated), TestID: "action-" + Updated}, {Value: Deleted, Label: actionText(cx, Deleted), TestID: "action-" + Deleted}, {Value: Viewed, Label: actionText(cx, Viewed), TestID: "action-" + Viewed}, {Value: ActionAll, Label: locales.AllActions(cx)}}
-	return core.HStack(core.Style{Gap: 8, RowGap: 8, Wrap: core.Wrap, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 10, Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}},
+	line := core.Style{Gap: 8, RowGap: 8, Wrap: core.Wrap, FlexShrink: core.NoShrink}
+	return core.VStack(core.Style{Gap: 8, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 10, Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}}, core.HStack(line,
 		ui.Select[string]{Options: spans, Value: p.span.Get, Label: locales.Period(cx), Style: half, TestID: "period", OnChange: func(s string) {
 			p.span.Set(s)
 			if length, err := time.ParseDuration(s); err == nil {
@@ -195,8 +228,57 @@ func (p *page) bar(cx *core.Scope) core.Node {
 			if p.legacy.Get() {
 				hint = locales.ActorHintLegacy(cx)
 			}
-			return entered(p.typedActor, p.actor, hint, "actor", rest)
-		}))
+			return entered(p.typedActor, p.actor, hint, "actor", beside)
+		}),
+		ui.Button{TextFunc: func() string {
+			if n := p.narrowed(); n > 0 {
+				return locales.FiltersSet(cx, kit.Count(cx, float64(n)))
+			}
+			return locales.Filters(cx)
+		}, Icon: lucide.ListFilter, Variant: ui.ButtonGhost, TestID: "filters", OnPress: func() {
+			p.wantsProducts.Set(true)
+			p.filters.Set(!p.filters.GetUntracked())
+		}}),
+		core.Show{When: p.filters.Get, Then: func(cx *core.Scope) core.Node {
+			zone := func(hint string) core.Node { return entered(p.typedZone, p.zone, hint, "zone", half) }
+			return core.Show{When: p.legacy.Get, Then: func(cx *core.Scope) core.Node { return core.HStack(line, zone(locales.Zone(cx))) }, Else: func(cx *core.Scope) core.Node {
+				return core.HStack(line, zone(locales.ZoneHint(cx)),
+					ui.Select[Result]{Options: []ui.Option[Result]{{Label: locales.AnyResult(cx)}, {Value: Succeeded, Label: locales.Succeeded(cx), TestID: "result-success"}, {Value: Failed, Label: locales.Failed(cx), TestID: "result-failure"}}, Value: p.result.Get, OnChange: p.result.Set, Label: locales.Result(cx), Style: half, TestID: "result-filter"},
+					p.productFilter(half),
+					entered(p.typedResource, p.resource, locales.ResourceId(cx), "resource", half))
+			}}
+		}})
+}
+
+// narrowed is how many of the filters behind the button are set.
+func (p *page) narrowed() int {
+	n := 0
+	for _, set := range []bool{p.zone.Get() != "", p.result.Get() != "", p.product.Get() != "", p.resource.Get() != ""} {
+		if set {
+			n++
+		}
+	}
+	return n
+}
+
+// productFilter is a choice of the products Cloudflare names, or a field for one while it names none.
+func (p *page) productFilter(style core.Style) core.Node {
+	unnamed := func() bool {
+		list, ok := p.products.Get()
+		return p.products.State() == core.ResourceErrored || ok && len(list) == 0
+	}
+	return core.Show{When: unnamed, Then: func(cx *core.Scope) core.Node {
+		return entered(p.typedProduct, p.product, locales.Product(cx), "product-name", style)
+	}, Else: func(cx *core.Scope) core.Node {
+		return ui.Select[string]{OptionsFunc: func() []ui.Option[string] {
+			list, _ := p.products.Get()
+			options := []ui.Option[string]{{Label: locales.AllProducts(cx)}}
+			for _, o := range list {
+				options = append(options, ui.Option[string]{Value: o.Value, Label: o.Label, Group: o.Group, TestID: "product-" + o.Value})
+			}
+			return options
+		}, Value: p.product.Get, OnChange: p.product.Set, Searchable: true, Label: locales.Product(cx), Style: style, TestID: "product"}
+	}}
 }
 
 // choose makes a complete range of days the period, both days within it.
@@ -249,7 +331,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		kit.Async[batch]{Resource: p.first, Then: func(cx *core.Scope, get func() batch) core.Node {
 			return core.Show{When: func() bool { return get().locked }, Then: lockedNote, Else: func(cx *core.Scope) core.Node { return table(cx, get) }}
 		}}, kit.Trouble(cx, p.more.Err, p.loadMore))
-	return kit.Page{Title: locales.Title(cx), TestID: "audit", Body: body, Actions: []core.Node{kit.Refresh(cx, p.first.Loading, p.first.Refetch)}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "audit", Body: body, Actions: []core.Node{p.exportMenu(cx), kit.Refresh(cx, p.first.Loading, p.first.Refetch)}}.Screen(cx)
 }
 
 // lockedNote says what a session needs to read the log.
