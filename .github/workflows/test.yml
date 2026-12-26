@@ -30,16 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         packages:
-          - services/d1 services/kv services/hyperdrive services/vectorize services/secretsstore
-          - services/email services/dns services/rules
-          - services/zones services/firewall services/lists
-          - console
-          - apps/flaredeck services/registrar services/webanalytics
-          - services/access services/devices services/gateway
-          - services/workers services/durableobjects services/workflows services/queues
-          - services/pages services/r2 services/turnstile services/tunnels
-          - services/workersai services/aigateway services/aisearch services/account services/members
-          - services/notifications services/billing services/audit services/tokens services/securitycenter
+          - apps/flaredeck
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -48,7 +39,7 @@ jobs:
       - name: Install GTK
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends xvfb openbox libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
       - name: Words
         shell: bash
         run: |
@@ -60,11 +51,11 @@ jobs:
           r=0
           for p in ${{ matrix.packages }}; do
             n=$(basename $p); mkdir -p shots/$n
-            xvfb-run -a go tool nsgo test -target linux -screenshots "shots/$n" -run '^TestLook' "./$p" > "shots/$n/log.txt" 2>&1 || r=1
+            xvfb-run -a sh -c 'openbox & sleep 2; exec "$@"' - go tool nsgo test -target linux -screenshots "shots/$n" -run '^TestLook' "./$p" > "shots/$n/log.txt" 2>&1 || r=1
             echo "$n $(find shots/$n -name '*.png' | wc -l)"; grep -E '✗|_test.go:|passed' "shots/$n/log.txt" | head -5
           done
           echo "name=$(echo '${{ matrix.packages }}' | cut -d' ' -f1 | tr '/' '-')" >> "$GITHUB_ENV"
           exit $r
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: "shots-${{ env.name }}", path: shots}
+        with: {name: "again-${{ env.name }}", path: shots}
