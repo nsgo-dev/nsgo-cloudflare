@@ -33,28 +33,33 @@ type tableRows struct {
 // tablePage is the page of one table's rows.
 type tablePage struct {
 	*databasePage
-	cx    *core.Scope
-	name  string
-	sort  *core.Signal[datatable.Sort]
-	rows  *core.Resource[tableRows]
-	next  *kit.Task
-	read  *kit.Task
-	ask   *kit.Confirm
-	open  *core.Signal[bool]
-	shown *core.Signal[Row]
+	cx     *core.Scope
+	name   string
+	sort   *core.Signal[datatable.Sort]
+	filter *filtering
+	rows   *core.Resource[tableRows]
+	next   *kit.Task
+	read   *kit.Task
+	ask    *kit.Confirm
+	open   *core.Signal[bool]
+	shown  *core.Signal[Row]
 	// at is the place of shown among the rows.
 	at int
 }
 
 func (d *databasePage) tablePage(cx *core.Scope, table Table) base.NavPage {
-	p := &tablePage{databasePage: d, cx: cx, name: table.Name, sort: core.NewSignal(cx, datatable.Sort{}), next: kit.NewTask(cx), read: kit.NewTask(cx), ask: kit.NewConfirm(cx),
+	p := &tablePage{databasePage: d, cx: cx, name: table.Name, sort: core.NewSignal(cx, datatable.Sort{}), filter: newFiltering(cx), next: kit.NewTask(cx), read: kit.NewTask(cx), ask: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), shown: core.NewSignalFunc(cx, Row{}, func(Row, Row) bool { return false })}
-	p.rows = core.NewResource(cx, func() (datatable.Sort, bool) { return p.sort.Get(), true }, func(ctx context.Context, by datatable.Sort, _ core.ResourceInfo) (tableRows, error) {
+	type asked struct {
+		by    datatable.Sort
+		where []Condition
+	}
+	p.rows = core.NewResource(cx, func() (asked, bool) { return asked{p.sort.Get(), p.filter.where.Get()}, true }, func(ctx context.Context, a asked, _ core.ResourceInfo) (tableRows, error) {
 		t, err := d.client.Describe(ctx, d.AccountID, d.db.ID, table)
 		if err != nil {
 			return tableRows{}, err
 		}
-		rows, err := d.client.Rows(ctx, d.AccountID, d.db.ID, t, options(t, by, 0))
+		rows, err := d.client.Rows(ctx, d.AccountID, d.db.ID, t, options(t, a.by, a.where, 0))
 		return tableRows{table: t, rows: rows, more: len(rows) == pageSize}, err
 	})
 	definition := core.NewSignal(cx, false)
@@ -64,8 +69,11 @@ func (d *databasePage) tablePage(cx *core.Scope, table Table) base.NavPage {
 		return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return p.grid(cx, columns.Get(), get) }), p.footer(cx, get))
 	}}
 	menu := core.NewSignal(cx, false)
-	return kit.Page{Title: table.Name, Back: d.pop, TestID: "rows", Body: core.Group{body, p.rowDialog(cx), p.definition(cx, definition, table), p.ask},
-		Actions: []core.Node{kit.Refresh(cx, p.rows.Loading, p.rows.Refetch), kit.More(menu, locales.More(cx),
+	known := func() Table { held, _ := p.rows.Get(); return held.table }
+	return kit.Page{Title: table.Name, Back: d.pop, TestID: "rows", Body: core.Group{core.VStack(ui.FillRest, p.filter.chips(cx), body), p.rowDialog(cx), p.filter.dialog(cx, known), p.definition(cx, definition, table), p.ask},
+		Actions: []core.Node{ui.IconButton{Icon: lucide.ListFilter, Label: locales.FilterRows(cx), Disabled: func() bool { return len(known().Columns) == 0 }, TestID: "filter", OnPress: func() {
+			p.filter.ask(-1, Condition{Column: core.Untracked(cx, known).Columns[0].Name, Op: OpEqual})
+		}}, kit.Refresh(cx, p.rows.Loading, p.rows.Refetch), kit.More(menu, locales.More(cx),
 			ui.MenuItem{Text: locales.OpenConsole(cx), Icon: lucide.SquareTerminal, TestID: "open-console", OnSelect: func() {
 				d.query("SELECT * FROM " + QuoteIdent(table.Name) + " LIMIT 100;")
 				d.pop()
@@ -74,9 +82,9 @@ func (d *databasePage) tablePage(cx *core.Scope, table Table) base.NavPage {
 		)}}.Screen(cx)
 }
 
-// options asks for the page of t's rows after the first offset.
-func options(t Table, by datatable.Sort, offset int) RowsOptions {
-	o := RowsOptions{Limit: pageSize, Offset: offset, Descending: by.Descending}
+// options asks for the page of t's rows after the first offset, of those that where leaves.
+func options(t Table, by datatable.Sort, where []Condition, offset int) RowsOptions {
+	o := RowsOptions{Limit: pageSize, Offset: offset, Descending: by.Descending, Where: where}
 	if i := columnAt(by.Key); i >= 0 && i < len(t.Columns) {
 		o.Sort = t.Columns[i].Name
 	}
@@ -102,7 +110,12 @@ func (p *tablePage) grid(cx *core.Scope, columns []Column, get func() tableRows)
 		return out
 	}, func(a, b [][]Value) bool { return false })
 	return grid{label: p.name, testID: "grid", columns: gridColumns(columns), rows: values.Get, open: p.press, sort: p.sort.Get, onSort: p.sort.Set,
-		hasMore: func() bool { return get().more }, onMore: p.loadMore}
+		hasMore: func() bool { return get().more }, onMore: p.loadMore, empty: func() string {
+			if len(p.filter.where.Get()) > 0 {
+				return locales.NoRowMatch(cx)
+			}
+			return locales.NoRows(cx)
+		}}
 }
 
 // footer says how many rows show, and has the button that reads more where scrolling did not.
@@ -130,10 +143,10 @@ func (p *tablePage) loadMore() {
 	if !ok || !held.more {
 		return
 	}
-	by := p.sort.GetUntracked()
+	by, where := p.sort.GetUntracked(), p.filter.where.GetUntracked()
 	var rows []Row
 	p.next.Run(func(ctx context.Context) (err error) {
-		rows, err = p.client.Rows(ctx, p.AccountID, p.db.ID, held.table, options(held.table, by, len(held.rows)))
+		rows, err = p.client.Rows(ctx, p.AccountID, p.db.ID, held.table, options(held.table, by, where, len(held.rows)))
 		return err
 	}, func() {
 		now, ok := p.held()
@@ -219,17 +232,21 @@ func (p *tablePage) rowDialog(cx *core.Scope) core.Node {
 			return nil
 		}
 		if !held.table.Editable() {
-			return rowInfo(cx, p.open, p.at, gridColumns(held.table.Columns), row.Values)
+			return rowInfo(cx, p.open, p.at, gridColumns(held.table.Columns), row.Values, func(i int) core.Node { return p.byValue(cx, held.table.Columns[i].Name, row.Values[i], nil) })
 		}
 		return p.editRow(cx, held.table, row)
 	})
 }
 
-// rowInfo is a dialog of the values of the row at a place among those that show.
-func rowInfo(cx *core.Scope, open *core.Signal[bool], at int, columns []gridColumn, values []Value) core.Node {
+// rowInfo is a dialog of the values of the row at a place among those that show, with what more has beside the value of a column.
+func rowInfo(cx *core.Scope, open *core.Signal[bool], at int, columns []gridColumn, values []Value, more func(column int) core.Node) core.Node {
 	var rows []core.Node
 	for i, v := range values {
-		rows = append(rows, valueView{column: columns[i], value: v})
+		w := valueView{column: columns[i], value: v}
+		if more != nil {
+			w.more = more(i)
+		}
+		rows = append(rows, w)
 	}
 	return kit.Info{Open: open, Title: locales.RowPosition(cx, strconv.Itoa(at+1)), TestID: "row-info", Children: []core.Node{scrolled(cx, rows...)}}
 }
@@ -278,6 +295,7 @@ func (p *tablePage) editRow(cx *core.Scope, t Table, row Row) core.Node {
 	var fields []cellField
 	var rows []core.Node
 	columns := gridColumns(t.Columns)
+	changed := func() bool { return slices.ContainsFunc(fields, cellField.changed) }
 	for i, c := range t.Columns {
 		v := row.Values[i]
 		// What a text box holds is a text, which a column of blobs would keep as one.
@@ -289,12 +307,12 @@ func (p *tablePage) editRow(cx *core.Scope, t Table, row Row) core.Node {
 			case v.Kind != Blob && len(v.Text) > longText:
 				note = locales.Long(cx)
 			}
-			rows = append(rows, valueView{column: columns[i], value: v, note: note})
+			rows = append(rows, valueView{column: columns[i], value: v, note: note, more: p.byValue(cx, c.Name, v, changed)})
 			continue
 		}
 		f := cellField{column: c, was: v, text: core.NewSignal(cx, kit.Lines(v.String())), null: core.NewSignal(cx, v.IsNull())}
 		fields = append(fields, f)
-		rows = append(rows, f.render(cx, columns[i]))
+		rows = append(rows, f.render(cx, columns[i], p.byValue(cx, c.Name, v, changed)))
 	}
 	name := rowName(t, row)
 	var fresh Row
@@ -309,17 +327,18 @@ func (p *tablePage) editRow(cx *core.Scope, t Table, row Row) core.Node {
 		return out
 	}
 	return kit.Form{Open: p.open, Title: locales.Row(cx, name), TestID: "row-form", Fields: []core.Node{scrolled(cx, rows...)},
-		Valid:   func() bool { return slices.ContainsFunc(fields, cellField.changed) },
-		Unsaved: func() bool { return slices.ContainsFunc(fields, cellField.changed) },
+		Valid:   changed,
+		Unsaved: changed,
 		Submit: func() func(ctx context.Context) error {
 			set := changes()
-			// Another key names another row, and the column that orders the rows puts this one elsewhere.
+			// Another key names another row, the column that orders the rows puts this one elsewhere, and one that chooses them may leave it out.
 			sorted := columnAt(p.sort.GetUntracked().Key)
 			reload = slices.ContainsFunc(t.Columns, func(c Column) bool { _, ok := set[c.Name]; return ok && c.Key > 0 })
 			if sorted >= 0 && sorted < len(t.Columns) {
 				_, moved := set[t.Columns[sorted].Name]
 				reload = reload || moved
 			}
+			reload = reload || slices.ContainsFunc(p.filter.where.GetUntracked(), func(c Condition) bool { _, ok := set[c.Column]; return ok })
 			return p.localized(func(ctx context.Context) error {
 				if err := p.client.UpdateRow(ctx, p.AccountID, p.db.ID, t, row, set); err != nil {
 					return err
@@ -367,11 +386,14 @@ func (p *tablePage) replace(was Row, now *Row, reload bool) {
 	p.rows.Mutate(tableRows{table: held.table, rows: rows, more: held.more})
 }
 
-// render is the field: its column over it, a text box, and a check for NULL where the column takes it.
-func (f cellField) render(cx *core.Scope, column gridColumn) core.Node {
+// render is the field: its column over it, a text box, and a check for NULL where the column takes it, before more.
+func (f cellField) render(cx *core.Scope, column gridColumn, more core.Node) core.Node {
 	head := []core.Node{columnLabel(column, ""), core.Spacer()}
 	if !f.column.NotNull && f.column.Key == 0 || f.was.IsNull() {
 		head = append(head, ui.Checkbox{Text: "NULL", Label: locales.IsNull(cx, f.column.Name), Checked: f.null.Get, OnChange: f.null.Set, TestID: "null-" + f.column.Name})
+	}
+	if more != nil {
+		head = append(head, more)
 	}
 	return core.VStack(core.Style{Gap: 4}, core.HStack(core.Style{Gap: 8, MinHeight: core.Pt(24)}, head...),
 		kit.Entry{Input: ui.Input{Label: f.column.Name, TestID: "field-" + f.column.Name, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone,
