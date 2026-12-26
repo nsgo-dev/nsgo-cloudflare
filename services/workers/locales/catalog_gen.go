@@ -621,45 +621,479 @@ var keyOfText = [numTexts]string{
 	"rest",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersRequests, 24 hRequests today (UTC)Usage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Past runsExceeded limitsInternal errorTriggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURLAdd bindingEditClassWorkerEntrypointJurisdictionDatasetThis is not valid JSON.ChooseSearchThis account has noneBinding saved and deployedBinding deletedThe Worker is deployed without it at once. What it leads to stays, with its data.The next deployment by Wrangler puts back what its configuration file says.The newest version is not deployed, and Cloudflare changes only that one. Deploy it first.The Worker was deployed, but Cloudflare did not keep these bindings:Edit runtimeCPU limitCPU limit in ms, with Workers PaidNear the visitorNear a region or hostRegion or hostA date up to today, such as 2026-01-31.One of aws:us-east-1, db.example.com:5432 or api.example.com.Runtime saved and deployedCloudflare kept the placement or the limit that was cleared. Clear it in its dashboard.Import .envChoose file…Another binding or a secret has one of these names by now.Variables and secrets saved and deployedChange trafficShare of traffic, %Above 0 and up to 100, with two decimals at most.The rest goes to",
-	[]uint16{
-		7, 14, 10, 15, 4, 8, 14, 20, 11, 8, 8, 7, 7, 4, 7, 10,
-		6, 6, 18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7,
-		4, 13, 8, 6, 9, 6, 11, 20, 17, 12, 7, 18, 19, 9, 5, 13,
-		12, 15, 6, 12, 14, 15, 23, 10, 8, 12, 11, 9, 5, 7, 14, 8,
-		10, 15, 10, 16, 17, 6, 13, 5, 16, 8, 13, 6, 10, 11, 16, 9,
-		19, 9, 18, 20, 8, 9, 21, 9, 10, 8, 10, 11, 11, 13, 4, 10,
-		8, 7, 7, 6, 7, 6, 8, 6, 2, 14, 11, 13, 9, 6, 83, 91,
-		13, 9, 6, 11, 6, 9, 11, 5, 9, 8, 4, 5, 7, 11, 6, 6,
-		11, 22, 20, 7, 10, 6, 6, 3, 5, 6, 5, 4, 6, 10, 12, 12,
-		20, 4, 7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11, 13,
-		12, 32, 9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13, 16,
-		17, 15, 55, 25, 9, 15, 14, 16, 14, 10, 10, 4, 5, 13, 15, 25,
-		42, 14, 12, 24, 23, 3, 11, 4, 5, 6, 10, 12, 7, 23, 6, 6,
-		21, 26, 15, 81, 75, 90, 68, 12, 9, 34, 16, 21, 14, 39, 61, 26,
-		87, 11, 14, 58, 40, 14, 19, 49, 16,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Workers
+Search Workers
+No Workers
+Nothing matches
+Name
+Handlers
+Requests, 24 h
+Requests today (UTC)
+Usage model
+Modified
+Standard
+Bundled
+Unbound
+More
+Loading
+New Worker
+Create
+Module
+JavaScript modules
+This file is larger than Cloudflare takes.
+A Worker with this name already exists.
+Worker created
+Delete Worker…
+Its deployments, secrets and triggers go with it.
+Worker deleted
+Delete it all the same?
+Delete anyway
+Overview
+Logs
+Deployments
+Triggers
+Secrets
+Code
+Last 24 hours
+Requests
+Errors
+Succeeded
+Failed
+CPU, median
+CPU, 99th percentile
+Active deployment
+Not deployed
+Runtime
+Compatibility date
+Compatibility flags
+Placement
+Smart
+Observability
+Workers Logs
+Invocation logs
+Traces
+Log sampling
+Trace sampling
+Percent of runs
+A number from 0 to 100.
+Not stored
+Bindings
+KV namespace
+D1 database
+R2 bucket
+Queue
+Service
+Durable Object
+Workflow
+Workers AI
+Vectorize index
+Hyperdrive
+Analytics Engine
+Browser Rendering
+Images
+Static assets
+Email
+mTLS certificate
+Variable
+JSON variable
+Secret
+Secret key
+WebAssembly
+Version metadata
+AI Search
+AI Search namespace
+Artifacts
+Dispatch namespace
+Federated credential
+Flagship
+K2 stream
+Media Transformations
+Messaging
+OIDC token
+Pipeline
+Rate limit
+VPC network
+VPC service
+Worker Loader
+Data
+Deployment
+Versions
+Version
+Message
+Author
+Created
+Source
+Deployed
+Active
+ID
+No deployments
+No versions
+Secret change
+Roll back
+Deploy
+It takes all traffic. Data in databases, buckets and other bindings stays as it is.
+Secrets changed since this version was made. Its code will run with the ones there are now.
+Deploy anyway
+Real-time
+Stored
+Search logs
+Period
+Last hour
+Last 7 days
+Level
+Any level
+Warnings
+Info
+Debug
+Trigger
+Any trigger
+Alarms
+Queues
+Any outcome
+No logs in this period
+Workers Logs are off
+Turn on
+Request ID
+Ray ID
+Status
+All
+Pause
+Resume
+Clear
+Live
+Paused
+Connecting
+Reconnecting
+Disconnected
+Waiting for requests
+Time
+Outcome
+CPU time
+Duration
+Console
+Exceptions
+OK
+Exception
+CPU limit
+Memory limit
+Canceled
+Not found
+Durable Object alarm
+Tail Worker
+Unknown event
+Preview URLs
+Register a workers.dev subdomain
+Subdomain
+Every Worker of the account shares it, as in api.acme.workers.dev.
+Custom domains
+Hostname
+Add custom domain
+Previews only
+No zone of this account holds this hostname.
+It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.
+Routes
+Pattern
+Add route
+Delete this route?
+Cron triggers
+Add cron trigger
+Edit cron trigger
+Cron expression
+Minute, hour, day of month, month, day of week, in UTC.
+Delete this cron trigger?
+Past runs
+Exceeded limits
+Internal error
+Triggers updated
+Search secrets
+Add secret
+No secrets
+Type
+Value
+Several lines
+Save and deploy
+Secret saved and deployed
+The Worker is deployed without it at once.
+Secret deleted
+Save file…
+This module is not text.
+This Worker has no code
+URL
+Add binding
+Edit
+Class
+Worker
+Entrypoint
+Jurisdiction
+Dataset
+This is not valid JSON.
+Choose
+Search
+This account has none
+Binding saved and deployed
+Binding deleted
+The Worker is deployed without it at once. What it leads to stays, with its data.
+The next deployment by Wrangler puts back what its configuration file says.
+The newest version is not deployed, and Cloudflare changes only that one. Deploy it first.
+The Worker was deployed, but Cloudflare did not keep these bindings:
+Edit runtime
+CPU limit
+CPU limit in ms, with Workers Paid
+Near the visitor
+Near a region or host
+Region or host
+A date up to today, such as 2026-01-31.
+One of aws:us-east-1, db.example.com:5432 or api.example.com.
+Runtime saved and deployed
+Cloudflare kept the placement or the limit that was cleared. Clear it in its dashboard.
+Import .env
+Choose file…
+Another binding or a secret has one of these names by now.
+Variables and secrets saved and deployed
+Change traffic
+Share of traffic, %
+Above 0 and up to 100, with two decimals at most.
+The rest goes to
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序24 小时请求今天的请求（UTC）计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？运行记录超出限制内部错误触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL添加绑定编辑类Worker入口点管辖区数据集这不是有效的 JSON。选择搜索这个账户还没有绑定已保存并部署绑定已删除Worker 会立即以不含它的配置重新部署。它指向的资源及其数据会保留。下次用 Wrangler 部署时，会恢复成它的配置文件中的内容。最新版本尚未部署，而 Cloudflare 只能修改最新版本。请先部署它。Worker 已部署，但 Cloudflare 没有保留这些绑定：编辑运行时CPU 上限CPU 上限（毫秒，需要 Workers Paid）靠近访问者靠近某个区域或主机区域或主机不晚于今天的日期，例如 2026-01-31。例如 aws:us-east-1、db.example.com:5432 或 api.example.com。运行时已保存并部署Cloudflare 没有清除放置或 CPU 上限。请在它的控制台里清除。导入 .env选择文件…其中有名称已被其他绑定或密钥占用。变量和密钥已保存并部署调整流量流量占比（%）大于 0 且不超过 100，最多两位小数。其余流量分给",
-	[]uint16{
-		7, 13, 13, 21, 6, 12, 15, 24, 12, 12, 6, 6, 6, 6, 12, 13,
-		6, 6, 17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6,
-		6, 16, 6, 6, 6, 6, 13, 20, 12, 9, 9, 12, 12, 6, 6, 12,
-		12, 12, 6, 12, 12, 18, 28, 9, 6, 15, 12, 12, 6, 6, 14, 9,
-		10, 16, 10, 16, 15, 6, 12, 6, 11, 6, 11, 6, 12, 11, 15, 9,
-		22, 9, 18, 12, 8, 6, 12, 9, 11, 8, 12, 10, 10, 13, 6, 6,
-		6, 6, 6, 6, 12, 6, 12, 9, 2, 12, 12, 12, 6, 6, 84, 90,
-		12, 12, 9, 12, 12, 15, 12, 6, 12, 6, 6, 6, 12, 18, 6, 6,
-		12, 24, 22, 6, 9, 6, 6, 6, 6, 6, 6, 6, 9, 12, 18, 9,
-		12, 6, 6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11, 12,
-		12, 28, 9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15, 21,
-		21, 14, 50, 30, 12, 12, 12, 18, 12, 12, 12, 6, 3, 6, 15, 24,
-		52, 15, 15, 27, 26, 3, 12, 6, 3, 6, 9, 9, 9, 26, 6, 6,
-		21, 24, 15, 94, 76, 87, 61, 15, 10, 44, 15, 27, 15, 47, 65, 27,
-		79, 11, 15, 51, 33, 12, 19, 49, 18,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Workers
+搜索 Worker
+没有 Worker
+没有匹配的内容
+名称
+处理程序
+24 小时请求
+今天的请求（UTC）
+计费模式
+修改时间
+标准
+捆绑
+不限
+更多
+正在加载
+新建 Worker
+创建
+模块
+JavaScript 模块
+这个文件超过了 Cloudflare 接受的大小。
+已有同名的 Worker。
+Worker 已创建
+删除 Worker…
+它的部署、密钥和触发器会一并删除。
+Worker 已删除
+仍然删除？
+仍然删除
+概览
+日志
+部署
+触发器
+密钥
+代码
+过去 24 小时
+请求
+错误
+成功
+失败
+CPU 中位数
+CPU 第 99 百分位
+当前部署
+未部署
+运行时
+兼容日期
+兼容标志
+放置
+智能
+可观测性
+Workers Logs
+调用日志
+跟踪
+日志采样
+跟踪采样
+运行的百分比
+0 到 100 之间的数字。
+不存储
+绑定
+KV 命名空间
+D1 数据库
+R2 存储桶
+队列
+服务
+Durable Object
+工作流
+Workers AI
+Vectorize 索引
+Hyperdrive
+Analytics Engine
+浏览器渲染
+Images
+静态资源
+邮件
+mTLS 证书
+变量
+JSON 变量
+密钥
+加密密钥
+WebAssembly
+版本元数据
+AI Search
+AI Search 命名空间
+Artifacts
+调度命名空间
+联合凭据
+Flagship
+K2 流
+媒体转换
+Messaging
+OIDC 令牌
+Pipeline
+速率限制
+VPC 网络
+VPC 服务
+Worker Loader
+数据
+部署
+版本
+版本
+说明
+作者
+创建时间
+来源
+部署时间
+使用中
+ID
+没有部署
+没有版本
+密钥变更
+回滚
+部署
+它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。
+这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。
+仍然部署
+实时日志
+已存储
+搜索日志
+时间范围
+过去 1 小时
+过去 7 天
+级别
+所有级别
+警告
+信息
+调试
+触发方式
+所有触发方式
+闹钟
+队列
+所有结果
+这段时间没有日志
+Workers Logs 未开启
+开启
+请求 ID
+Ray ID
+状态
+全部
+暂停
+继续
+清空
+实时
+已暂停
+正在连接
+正在重新连接
+已断开
+等待请求
+时间
+结果
+CPU 时间
+耗时
+控制台
+异常
+成功
+异常
+CPU 超限
+内存超限
+已取消
+未找到
+Durable Object 闹钟
+Tail Worker
+未知事件
+预览网址
+注册 workers.dev 子域名
+子域名
+账户的所有 Worker 共用它，例如 api.acme.workers.dev。
+自定义域名
+主机名
+添加自定义域名
+仅用于预览
+这个账户没有包含该主机名的区域。
+它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。
+路由
+模式
+添加路由
+删除这条路由？
+定时触发器
+添加定时触发器
+编辑定时触发器
+Cron 表达式
+分、时、日、月、星期，按 UTC 时间。
+删除这个定时触发器？
+运行记录
+超出限制
+内部错误
+触发器已更新
+搜索密钥
+添加密钥
+没有密钥
+类型
+值
+多行
+保存并部署
+密钥已保存并部署
+Worker 会立即以不含它的配置重新部署。
+密钥已删除
+保存文件…
+这个模块不是文本。
+这个 Worker 没有代码
+URL
+添加绑定
+编辑
+类
+Worker
+入口点
+管辖区
+数据集
+这不是有效的 JSON。
+选择
+搜索
+这个账户还没有
+绑定已保存并部署
+绑定已删除
+Worker 会立即以不含它的配置重新部署。它指向的资源及其数据会保留。
+下次用 Wrangler 部署时，会恢复成它的配置文件中的内容。
+最新版本尚未部署，而 Cloudflare 只能修改最新版本。请先部署它。
+Worker 已部署，但 Cloudflare 没有保留这些绑定：
+编辑运行时
+CPU 上限
+CPU 上限（毫秒，需要 Workers Paid）
+靠近访问者
+靠近某个区域或主机
+区域或主机
+不晚于今天的日期，例如 2026-01-31。
+例如 aws:us-east-1、db.example.com:5432 或 api.example.com。
+运行时已保存并部署
+Cloudflare 没有清除放置或 CPU 上限。请在它的控制台里清除。
+导入 .env
+选择文件…
+其中有名称已被其他绑定或密钥占用。
+变量和密钥已保存并部署
+调整流量
+流量占比（%）
+大于 0 且不超过 100，最多两位小数。
+其余流量分给
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
