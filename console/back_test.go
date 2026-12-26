@@ -41,6 +41,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pipelines"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/realtime"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
@@ -141,6 +142,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"stream": func(s *session.Session, item string, back func()) core.Node {
 		return stream.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"realtime": func(s *session.Session, item string, back func()) core.Node {
+		return realtime.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"access": func(s *session.Session, item string, back func()) core.Node {
 		return access.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

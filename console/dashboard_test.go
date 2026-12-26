@@ -40,7 +40,7 @@ func TestDashboard(t *testing.T) {
 		"queues": dash + "workers/queues", "flagship": dash + "flagship", "browser": dash + "workers/browser-run", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize", "analyticsengine": dash + "workers/analytics-engine", "pipelines": dash + "pipelines/overview",
 		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "vpc": dash + "workers/vpc", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log", "logpush": dash + "logs",
 		"registrar": dash + "domains/registrations", "webanalytics": dash + "web-analytics", "secretsstore": dash + "secrets-store", "aisearch": dash + "ai/ai-search", "gateway": one + "gateway/policies", "devices": one + "team-resources/devices", "lists": dash + "configurations", "securitycenter": dash + "security-center", "urlscanner": dash + "security-center/investigate",
-		"account": dash + "configurations", "members": dash + "members", "notifications": dash + "notifications", "billing": dash + "billing", "images": dash + "images/hosted", "stream": dash + "stream/videos",
+		"account": dash + "configurations", "members": dash + "members", "notifications": dash + "notifications", "billing": dash + "billing", "images": dash + "images/hosted", "stream": dash + "stream/videos", "realtime": dash + "realtime/sfu",
 	}
 	for _, width := range []core.Points{1000, 360} {
 		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
@@ -103,6 +103,7 @@ func TestParseDashboardURL(t *testing.T) {
 		"/security-center/security-insights":                  {Service: "securitycenter"},
 		"/images/variants":                                    {Service: "images"},
 		"/stream/inputs":                                      {Service: "stream"},
+		"/realtime/turn":                                      {Service: "realtime"},
 	} {
 		if got, place, ok := console.ParseDashboardURL(dash + cftest.AccountID + path); !ok || got != cftest.AccountID || place != want {
 			t.Errorf("%s is %+v of %q, want %+v", path, place, got, want)
@@ -157,6 +158,7 @@ func TestDashboardDetail(t *testing.T) {
 		{"aisearch", "id:instance >> text:acme-docs", "id:instance-page >> id:more", dash + "ai/ai-search"},
 		{"images", "label:/^logo.png/", "id:image-page >> id:more", dash + "images/hosted"},
 		{"stream", "id:video >> label:/^Product launch/", "id:video-page >> id:more", dash + "stream/videos"},
+		{"realtime", "text:acme-calls-staging", "id:app-page >> id:more", dash + "realtime/sfu"},
 		{"devices", "text:ACME-LT-014", "id:device-page >> id:more", one + "team-resources/devices"},
 		{"lists", "text:office_ips", "id:items >> id:more", dash + "configurations"},
 		{"securitycenter", "text:old.example.com", "id:insight-page >> id:menu", dash + "security-center"},

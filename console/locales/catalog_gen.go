@@ -121,6 +121,7 @@ const (
 	textSecretsStore
 	textImages
 	textStream
+	textRealtime
 	textAccess
 	textAccountProfile
 	textMembers
@@ -221,6 +222,7 @@ var keyOfText = [numTexts]string{
 	"secretsStore",
 	"images",
 	"stream",
+	"realtime",
 	"access",
 	"accountProfile",
 	"members",
@@ -319,6 +321,7 @@ Pipelines
 Secrets Store
 Images
 Stream
+Realtime
 Access
 Account and profile
 Members
@@ -417,6 +420,7 @@ Pipelines
 Secrets Store
 Images
 Stream
+Realtime
 Access
 账户与个人资料
 成员
@@ -903,6 +907,13 @@ func Stream(cx *core.Scope) string { return textFor(cx, textStream) }
 
 // Stream is the package's Stream in the language of msgs.
 func (msgs Messages) Stream() string { return msgs.text(textStream) }
+
+// Realtime says "Realtime"
+// in the language the app shows under cx.
+func Realtime(cx *core.Scope) string { return textFor(cx, textRealtime) }
+
+// Realtime is the package's Realtime in the language of msgs.
+func (msgs Messages) Realtime() string { return msgs.text(textRealtime) }
 
 // Access says "Access"
 // in the language the app shows under cx.

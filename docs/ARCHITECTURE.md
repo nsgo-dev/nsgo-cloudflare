@@ -7,7 +7,7 @@ apps/flaredeck      keychain, menu, theme
       │
 services/
   home   zones dns email rules firewall loadbalancing customhostnames zaraz waitingrooms webanalytics registrar   workers durableobjects workflows containers pages queues k2 flagship browser
-  r2 d1 kv hyperdrive vectorize analyticsengine pipelines secretsstore   workersai aigateway aisearch   images stream   access gateway devices tunnels vpc turnstile lists securitycenter urlscanner
+  r2 d1 kv hyperdrive vectorize analyticsengine pipelines secretsstore   workersai aigateway aisearch   images stream realtime   access gateway devices tunnels vpc turnstile lists securitycenter urlscanner
   account members tokens audit logpush notifications billing
   │   view.go  ── internal/kit   pages, tables, dialogs, loading and failure
   │   api.go

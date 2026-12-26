@@ -35,6 +35,7 @@ var unlisted = map[string]string{
 	"flagship":   "Flagship",
 	"browser":    "Browser Rendering",
 	"urlscanner": "URL Scanner",
+	"realtime":   "Realtime",
 	"k2":         "K2 Config",
 	"pipelines":  "Workers Pipelines, Workers R2 Storage",
 }
