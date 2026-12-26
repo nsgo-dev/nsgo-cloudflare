@@ -325,16 +325,18 @@ func (f *hostForm) origin(cx *core.Scope) core.Node {
 func (f *hostForm) settings(cx *core.Scope, h Host) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		http, tls := speaks(f.scheme.Get())
-		return kept(cx, slices.DeleteFunc(h.Settings(), func(s Setting) bool {
+		kept := slices.DeleteFunc(h.Settings(), func(s Setting) bool {
 			return tls && (s.Name == "noTLSVerify" || s.Name == "originServerName") || http && s.Name == "httpHostHeader"
-		}))
+		})
+		if len(kept) == 0 {
+			return core.Group{}
+		}
+		return pairs(locales.OriginSettings(cx), "host-settings", kept)
 	})
 }
 
-func kept(cx *core.Scope, settings []Setting) core.Node {
-	if len(settings) == 0 {
-		return core.Group{}
-	}
+// pairs is a box of names with their values, to read.
+func pairs(label, id string, settings []Setting) core.Node {
 	code := ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted})
 	rows := make([]core.Node, 0, len(settings))
 	for _, s := range settings {
@@ -342,7 +344,7 @@ func kept(cx *core.Scope, settings []Setting) core.Node {
 			core.Text{Content: s.Name, Style: code.Merge(core.Style{FlexShrink: core.NoShrink})},
 			core.Text{Content: s.Value, Selectable: core.SelectableOn, Style: code.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorText, TextAlign: core.TextAlignEnd})}))
 	}
-	return kit.Field{Label: locales.OriginSettings(cx), Control: core.View{TestID: "host-settings", Children: rows,
+	return kit.Field{Label: label, Control: core.View{TestID: id, Children: rows,
 		Style: core.Style{Gap: 4, Padding: core.Symmetric(8, 10), Background: ui.ColorInset, CornerRadius: ui.RadiusControl}}}
 }
 

@@ -70,6 +70,7 @@ var Parameters = map[string][]string{
 	"RecordKept":      {"detail"},
 	"RouteDeleteText": {"name"},
 	"NetworksFailed":  {"detail"},
+	"PausedWith":      {"n"},
 	"MoreFor":         {"name"},
 }
 
@@ -94,6 +95,7 @@ type Translation struct {
 	RecordKept      func(detail string) string
 	RouteDeleteText func(name string) string
 	NetworksFailed  func(detail string) string
+	PausedWith      func(n int) string
 	MoreFor         func(name string) string
 }
 
@@ -197,6 +199,33 @@ const (
 	textConnected
 	textStarted
 	textConnection
+	textLiveLog
+	textSearchLog
+	textAllLevels
+	textInfoUp
+	textWarnUp
+	textErrorsOnly
+	textLevel
+	textLevelDebug
+	textLevelInfo
+	textLevelWarn
+	textLevelError
+	textPause
+	textResume
+	textClear
+	textLive
+	textPaused
+	textConnecting
+	textReconnecting
+	textLogDisconnected
+	textWaitingForLines
+	textNothingMatches
+	textLogBusy
+	textLogUnreached
+	textLogLine
+	textTime
+	textLogEvent
+	textDetails
 	textDone
 	textId
 	numTexts
@@ -299,30 +328,61 @@ var keyOfText = [numTexts]string{
 	"connected",
 	"started",
 	"connection",
+	"liveLog",
+	"searchLog",
+	"allLevels",
+	"infoUp",
+	"warnUp",
+	"errorsOnly",
+	"level",
+	"levelDebug",
+	"levelInfo",
+	"levelWarn",
+	"levelError",
+	"pause",
+	"resume",
+	"clear",
+	"live",
+	"paused",
+	"connecting",
+	"reconnecting",
+	"logDisconnected",
+	"waitingForLines",
+	"nothingMatches",
+	"logBusy",
+	"logUnreached",
+	"logLine",
+	"time",
+	"logEvent",
+	"details",
 	"done",
 	"id",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseDisable TLS verificationOrigin server nameHTTP Host headerOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.Private routesNo private routesAdd routeEdit routeDestinationNetworkAn address or a range, such as 10.20.0.0/16.Include subdomainsand subdomainsCommentRoute savedRoute deletedVirtual networkVirtual networksNo virtual networksAdd networkEdit networkDefaultMake it the defaultNetwork savedNetwork deletedRoutes in it must be moved or deleted first. This cannot be undone.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDoneTunnel ID",
+var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseDisable TLS verificationOrigin server nameHTTP Host headerOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.Private routesNo private routesAdd routeEdit routeDestinationNetworkAn address or a range, such as 10.20.0.0/16.Include subdomainsand subdomainsCommentRoute savedRoute deletedVirtual networkVirtual networksNo virtual networksAdd networkEdit networkDefaultMake it the defaultNetwork savedNetwork deletedRoutes in it must be moved or deleted first. This cannot be undone.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionLive logSearch the logAll levelsInfo and aboveWarnings and errorsErrorsLevelDebugInfoWarningErrorPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for log linesNothing matchesSomeone else is following this connector's log, which it sends to one user at a time.Cloudflare cannot reach this connector. It stopped, or its cloudflared is too old to send its log.Log lineTimeEventDetailsDoneTunnel ID",
 	[]uint16{
 		7, 10, 19, 14, 13, 6, 4, 6, 7, 8, 4, 8, 10, 7, 4, 6,
 		14, 20, 15, 99, 8, 6, 15, 12, 10, 6, 12, 94, 19, 13, 21, 27,
 		23, 13, 92, 31, 14, 16, 12, 13, 19, 34, 8, 12, 25, 7, 12, 7,
 		11, 5, 15, 24, 18, 16, 15, 43, 14, 13, 16, 7, 9, 4, 72, 14,
 		17, 9, 10, 11, 7, 44, 18, 14, 7, 11, 13, 15, 16, 19, 11, 12,
-		7, 19, 13, 15, 67, 13, 11, 9, 7, 6, 14, 9, 7, 10, 4, 9,
+		7, 19, 13, 15, 67, 13, 11, 9, 7, 6, 14, 9, 7, 10, 8, 14,
+		10, 14, 19, 6, 5, 5, 4, 7, 5, 5, 6, 5, 4, 6, 10, 12,
+		12, 21, 15, 85, 98, 8, 4, 5, 7, 4, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求不验证 TLS 证书源站服务器名称HTTP Host 标头源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。私有路由没有私有路由添加路由编辑路由目标网络地址或地址段，例如 10.20.0.0/16。包含子域名及子域名备注路由已保存路由已删除虚拟网络虚拟网络没有虚拟网络添加网络编辑网络默认设为默认网络网络已保存网络已删除其中的路由必须先移走或删除。此操作无法撤销。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成隧道 ID",
+var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求不验证 TLS 证书源站服务器名称HTTP Host 标头源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。私有路由没有私有路由添加路由编辑路由目标网络地址或地址段，例如 10.20.0.0/16。包含子域名及子域名备注路由已保存路由已删除虚拟网络虚拟网络没有虚拟网络添加网络编辑网络默认设为默认网络网络已保存网络已删除其中的路由必须先移走或删除。此操作无法撤销。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接实时日志搜索日志所有级别信息及以上警告和错误错误级别调试信息警告错误暂停继续清空实时已暂停正在连接正在重新连接已断开等待日志没有匹配的内容其他用户正在查看此连接器的日志，它同一时间只向一名用户发送。Cloudflare 无法连接到此连接器。它可能已停止，或者它的 cloudflared 版本太旧，无法发送日志。日志时间事件详情完成隧道 ID",
 	[]uint16{
 		6, 12, 21, 12, 12, 6, 6, 6, 6, 6, 9, 9, 9, 12, 6, 9,
 		18, 18, 15, 105, 6, 6, 18, 12, 12, 9, 12, 87, 18, 15, 15, 24,
 		18, 12, 96, 24, 15, 15, 15, 15, 21, 30, 9, 15, 27, 6, 12, 6,
 		9, 6, 18, 20, 21, 16, 12, 45, 18, 15, 18, 6, 6, 6, 63, 12,
 		18, 12, 12, 6, 6, 43, 15, 12, 6, 15, 15, 12, 12, 18, 12, 12,
-		6, 18, 15, 15, 66, 15, 12, 9, 6, 6, 12, 12, 12, 6, 6, 9,
+		6, 18, 15, 15, 66, 15, 12, 9, 6, 6, 12, 12, 12, 6, 12, 12,
+		12, 15, 15, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 9, 12, 18,
+		9, 12, 21, 90, 123, 6, 6, 6, 6, 6, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -410,6 +470,7 @@ func init() {
 		i18n.MessageSpec{Key: "recordKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "routeDeleteText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "networksFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "pausedWith", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
@@ -488,6 +549,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NetworksFailed != nil {
 		s.NetworksFailed = t.NetworksFailed
+	}
+	if t.PausedWith != nil {
+		s.PausedWith = t.PausedWith
 	}
 	if t.MoreFor != nil {
 		s.MoreFor = t.MoreFor
@@ -1833,6 +1897,240 @@ func Connection(cx *core.Scope) string { return textFor(cx, textConnection) }
 
 // Connection is the package's Connection in the language of msgs.
 func (msgs Messages) Connection() string { return msgs.text(textConnection) }
+
+// LiveLog says "Live log"
+// in the language the app shows under cx.
+func LiveLog(cx *core.Scope) string { return textFor(cx, textLiveLog) }
+
+// LiveLog is the package's LiveLog in the language of msgs.
+func (msgs Messages) LiveLog() string { return msgs.text(textLiveLog) }
+
+// SearchLog says "Search the log"
+// in the language the app shows under cx.
+func SearchLog(cx *core.Scope) string { return textFor(cx, textSearchLog) }
+
+// SearchLog is the package's SearchLog in the language of msgs.
+func (msgs Messages) SearchLog() string { return msgs.text(textSearchLog) }
+
+// AllLevels says "All levels"
+// in the language the app shows under cx.
+func AllLevels(cx *core.Scope) string { return textFor(cx, textAllLevels) }
+
+// AllLevels is the package's AllLevels in the language of msgs.
+func (msgs Messages) AllLevels() string { return msgs.text(textAllLevels) }
+
+// InfoUp says "Info and above"
+// in the language the app shows under cx.
+func InfoUp(cx *core.Scope) string { return textFor(cx, textInfoUp) }
+
+// InfoUp is the package's InfoUp in the language of msgs.
+func (msgs Messages) InfoUp() string { return msgs.text(textInfoUp) }
+
+// WarnUp says "Warnings and errors"
+// in the language the app shows under cx.
+func WarnUp(cx *core.Scope) string { return textFor(cx, textWarnUp) }
+
+// WarnUp is the package's WarnUp in the language of msgs.
+func (msgs Messages) WarnUp() string { return msgs.text(textWarnUp) }
+
+// ErrorsOnly says "Errors"
+// in the language the app shows under cx.
+func ErrorsOnly(cx *core.Scope) string { return textFor(cx, textErrorsOnly) }
+
+// ErrorsOnly is the package's ErrorsOnly in the language of msgs.
+func (msgs Messages) ErrorsOnly() string { return msgs.text(textErrorsOnly) }
+
+// Level says "Level"
+// in the language the app shows under cx.
+func Level(cx *core.Scope) string { return textFor(cx, textLevel) }
+
+// Level is the package's Level in the language of msgs.
+func (msgs Messages) Level() string { return msgs.text(textLevel) }
+
+// LevelDebug says "Debug"
+// in the language the app shows under cx.
+func LevelDebug(cx *core.Scope) string { return textFor(cx, textLevelDebug) }
+
+// LevelDebug is the package's LevelDebug in the language of msgs.
+func (msgs Messages) LevelDebug() string { return msgs.text(textLevelDebug) }
+
+// LevelInfo says "Info"
+// in the language the app shows under cx.
+func LevelInfo(cx *core.Scope) string { return textFor(cx, textLevelInfo) }
+
+// LevelInfo is the package's LevelInfo in the language of msgs.
+func (msgs Messages) LevelInfo() string { return msgs.text(textLevelInfo) }
+
+// LevelWarn says "Warning"
+// in the language the app shows under cx.
+func LevelWarn(cx *core.Scope) string { return textFor(cx, textLevelWarn) }
+
+// LevelWarn is the package's LevelWarn in the language of msgs.
+func (msgs Messages) LevelWarn() string { return msgs.text(textLevelWarn) }
+
+// LevelError says "Error"
+// in the language the app shows under cx.
+func LevelError(cx *core.Scope) string { return textFor(cx, textLevelError) }
+
+// LevelError is the package's LevelError in the language of msgs.
+func (msgs Messages) LevelError() string { return msgs.text(textLevelError) }
+
+// Pause says "Pause"
+// in the language the app shows under cx.
+func Pause(cx *core.Scope) string { return textFor(cx, textPause) }
+
+// Pause is the package's Pause in the language of msgs.
+func (msgs Messages) Pause() string { return msgs.text(textPause) }
+
+// Resume says "Resume"
+// in the language the app shows under cx.
+func Resume(cx *core.Scope) string { return textFor(cx, textResume) }
+
+// Resume is the package's Resume in the language of msgs.
+func (msgs Messages) Resume() string { return msgs.text(textResume) }
+
+// Clear says "Clear"
+// in the language the app shows under cx.
+func Clear(cx *core.Scope) string { return textFor(cx, textClear) }
+
+// Clear is the package's Clear in the language of msgs.
+func (msgs Messages) Clear() string { return msgs.text(textClear) }
+
+// Live says "Live"
+// in the language the app shows under cx.
+func Live(cx *core.Scope) string { return textFor(cx, textLive) }
+
+// Live is the package's Live in the language of msgs.
+func (msgs Messages) Live() string { return msgs.text(textLive) }
+
+// Paused says "Paused"
+// in the language the app shows under cx.
+func Paused(cx *core.Scope) string { return textFor(cx, textPaused) }
+
+// Paused is the package's Paused in the language of msgs.
+func (msgs Messages) Paused() string { return msgs.text(textPaused) }
+
+// PausedWith says "Paused, {n, number} new"
+// in the language the app shows under cx.
+//
+// n is how many log lines came while the log is paused.
+func PausedWith(cx *core.Scope, n int) string { return For(cx).PausedWith(n) }
+
+// PausedWith is the package's PausedWith in the language of msgs.
+func (msgs Messages) PausedWith(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PausedWith(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "pausedWith", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PausedWith; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "pausedWith", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PausedWith; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Paused, " + msgs.arg(i18n.FormatNumber("en", float64(n))) + " new"
+		case "zh-Hans":
+			return "已暂停，" + i18n.FormatNumber("zh-Hans", float64(n)) + " 条新日志"
+		}
+	}
+}
+
+// Connecting says "Connecting"
+// in the language the app shows under cx.
+func Connecting(cx *core.Scope) string { return textFor(cx, textConnecting) }
+
+// Connecting is the package's Connecting in the language of msgs.
+func (msgs Messages) Connecting() string { return msgs.text(textConnecting) }
+
+// Reconnecting says "Reconnecting"
+// in the language the app shows under cx.
+func Reconnecting(cx *core.Scope) string { return textFor(cx, textReconnecting) }
+
+// Reconnecting is the package's Reconnecting in the language of msgs.
+func (msgs Messages) Reconnecting() string { return msgs.text(textReconnecting) }
+
+// LogDisconnected says "Disconnected"
+// in the language the app shows under cx.
+func LogDisconnected(cx *core.Scope) string { return textFor(cx, textLogDisconnected) }
+
+// LogDisconnected is the package's LogDisconnected in the language of msgs.
+func (msgs Messages) LogDisconnected() string { return msgs.text(textLogDisconnected) }
+
+// WaitingForLines says "Waiting for log lines"
+// in the language the app shows under cx.
+func WaitingForLines(cx *core.Scope) string { return textFor(cx, textWaitingForLines) }
+
+// WaitingForLines is the package's WaitingForLines in the language of msgs.
+func (msgs Messages) WaitingForLines() string { return msgs.text(textWaitingForLines) }
+
+// NothingMatches says "Nothing matches"
+// in the language the app shows under cx.
+func NothingMatches(cx *core.Scope) string { return textFor(cx, textNothingMatches) }
+
+// NothingMatches is the package's NothingMatches in the language of msgs.
+func (msgs Messages) NothingMatches() string { return msgs.text(textNothingMatches) }
+
+// LogBusy says "Someone else is following this connector's log, which it sends to one user at a time."
+// in the language the app shows under cx.
+func LogBusy(cx *core.Scope) string { return textFor(cx, textLogBusy) }
+
+// LogBusy is the package's LogBusy in the language of msgs.
+func (msgs Messages) LogBusy() string { return msgs.text(textLogBusy) }
+
+// LogUnreached says "Cloudflare cannot reach this connector. It stopped, or its cloudflared is too old to send its log."
+// in the language the app shows under cx.
+func LogUnreached(cx *core.Scope) string { return textFor(cx, textLogUnreached) }
+
+// LogUnreached is the package's LogUnreached in the language of msgs.
+func (msgs Messages) LogUnreached() string { return msgs.text(textLogUnreached) }
+
+// LogLine says "Log line"
+// in the language the app shows under cx.
+func LogLine(cx *core.Scope) string { return textFor(cx, textLogLine) }
+
+// LogLine is the package's LogLine in the language of msgs.
+func (msgs Messages) LogLine() string { return msgs.text(textLogLine) }
+
+// Time says "Time"
+// in the language the app shows under cx.
+func Time(cx *core.Scope) string { return textFor(cx, textTime) }
+
+// Time is the package's Time in the language of msgs.
+func (msgs Messages) Time() string { return msgs.text(textTime) }
+
+// LogEvent says "Event"
+// in the language the app shows under cx.
+func LogEvent(cx *core.Scope) string { return textFor(cx, textLogEvent) }
+
+// LogEvent is the package's LogEvent in the language of msgs.
+func (msgs Messages) LogEvent() string { return msgs.text(textLogEvent) }
+
+// Details says "Details"
+// in the language the app shows under cx.
+func Details(cx *core.Scope) string { return textFor(cx, textDetails) }
+
+// Details is the package's Details in the language of msgs.
+func (msgs Messages) Details() string { return msgs.text(textDetails) }
 
 // Done says "Done"
 // in the language the app shows under cx.
