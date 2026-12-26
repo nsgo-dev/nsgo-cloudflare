@@ -73,7 +73,7 @@ func (p *folder) linkDialogs(cx *core.Scope, upload bool) (dialogs core.Node, as
 	)
 	var next signed
 	var with S3Key
-	form := kit.Form{Open: open, Title: title, Action: locales.CreateLink(cx), TestID: testID + "-form", Fields: fields,
+	form := kit.Form{Open: open, Title: title, Action: locales.CreateLink(cx), TestID: testID + "-form", Fields: fields, Reads: !upload,
 		Valid: func() bool { return !badID() && !badSecret() && !badName() },
 		Submit: func() func(ctx context.Context) error {
 			with = core.Untracked(cx, pair)

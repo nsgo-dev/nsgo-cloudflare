@@ -50,8 +50,8 @@ func TestReadOnly(t *testing.T) {
 // TestReadOnlyPages opens the pages inside each service, which load without a request that is kept back.
 func TestReadOnlyPages(t *testing.T) {
 	headless(t)
-	// These are buttons that add something, which are not there, and the form that opens an object, which is closed.
-	gone := []string{"id:add", "id:invite", "id:object-form-submit"}
+	// These are buttons that add something, which are not there.
+	gone := []string{"id:add", "id:invite"}
 	added := []string{"id:add-", "id:upload", "id:add"}
 	for _, p := range places {
 		if slices.Contains(gone, p.open) || slices.ContainsFunc(p.before, func(step string) bool { return slices.Contains(gone, step) }) {
@@ -59,12 +59,7 @@ func TestReadOnlyPages(t *testing.T) {
 		}
 		t.Run(p.service+" "+p.name, func(t *testing.T) {
 			t.Parallel()
-			// A console's sidebar would leave less room than the steps are for.
-			app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
-				kit.ReadOnlyKey.Provide(cx, true)
-				service := slices.IndexFunc(console.Services(), func(s console.Service) bool { return s.ID == p.service })
-				return console.Services()[service].View(readOnly(cftest.Demo()), session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
-			}, nsgotest.Size(1100, 900), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+			app := readOnlyService(t, p.service)
 			walk(app, p.before...)
 			if p.open != "" {
 				walk(app, p.open)
@@ -78,6 +73,42 @@ func TestReadOnlyPages(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestReadOnlyForms opens the forms that change nothing at Cloudflare, which work as ever.
+func TestReadOnlyForms(t *testing.T) {
+	headless(t)
+	for _, f := range []struct {
+		service string
+		before  []string
+		form    string
+	}{
+		{"zones", []string{zone, "id:page-firewall", "text:Events", "id:filter"}, "filter-form"},
+		{"d1", []string{"text:acme-prod", "id:table-users", "id:filter"}, "filter-form"},
+		{"kv", []string{"text:feature-flags", "id:more", "id:export"}, "export-form"},
+		{"r2", []string{"id:bucket-acme-assets", "id:more", "id:go-to"}, "go-form"},
+		{"r2", []string{"id:bucket-acme-assets", "id:object-robots.txt", "id:object-link"}, "link-form"},
+	} {
+		t.Run(f.service+" "+f.form, func(t *testing.T) {
+			t.Parallel()
+			app := readOnlyService(t, f.service)
+			walk(app, f.before...)
+			app.WaitFor("id:"+f.form+"-submit", wait)
+			if app.Exists("id:" + f.form + "-read-only") {
+				t.Error("it says that it changes something")
+			}
+		})
+	}
+}
+
+// readOnlyService shows a service alone in a session that only reads: a console's sidebar would leave less room than the steps are for.
+func readOnlyService(t *testing.T, id string) *nsgotest.App {
+	t.Helper()
+	return nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		kit.ReadOnlyKey.Provide(cx, true)
+		service := slices.IndexFunc(console.Services(), func(s console.Service) bool { return s.ID == id })
+		return console.Services()[service].View(readOnly(cftest.Demo()), session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
+	}, nsgotest.Size(1100, 900), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 }
 
 // TestReadOnlyRecord opens a DNS record, whose form shows it and only closes.

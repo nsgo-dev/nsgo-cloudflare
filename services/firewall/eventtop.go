@@ -208,7 +208,7 @@ func (f *eventFilter) form(cx *core.Scope) core.Node {
 		}
 		return options
 	}
-	return kit.Form{Open: f.open, Title: locales.FilterEvents(cx), Action: locales.Filter(cx), TestID: "filter-form",
+	return kit.Form{Open: f.open, Title: locales.FilterEvents(cx), Action: locales.Filter(cx), TestID: "filter-form", Reads: true,
 		Valid: func() bool {
 			return !slices.ContainsFunc(EventParts, func(by EventPart) bool { return wrong(by)() })
 		},
