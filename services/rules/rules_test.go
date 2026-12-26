@@ -978,6 +978,9 @@ func TestPhone(t *testing.T) {
 			t.Errorf("%s is %v wide", id, box.Size.Width)
 		}
 	}
+	if w := app.Find("id:header-1 >> id:header-name").Frame.Size.Width; w < 280 {
+		t.Errorf("a header's name has %v", w)
+	}
 	app.Press("id:header-3 >> id:header-remove")
 	app.WaitForGone("id:header-3", wait)
 	saved(app)

@@ -39,7 +39,7 @@ const (
 // tabs are the phases by how often they are used, not by when they run.
 var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), tabManaged, tabPageRules}
 
-// tabsWidth is the least width that shows every tab in every language; a narrower page has a menu of them.
+// tabsWidth is about what every tab takes; a narrower page has a menu of them, and where a font is wider the tabs scroll.
 const tabsWidth core.Points = 1000
 
 // route is a page of the stack: the tabs, or the form of a rule of phase, whose rule has no ID when it is new.
@@ -135,8 +135,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		if narrow.Get() {
 			return kit.Bar(ui.Select[string]{Options: options, Value: p.tab.Get, OnChange: p.show, Label: locales.Kind(cx), TestID: "kind", Style: core.Style{FlexGrow: 1, MaxWidth: core.Pt(400)}})
 		}
-		return core.View{Style: core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
-			ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Kind(cx), TestID: "tabs", Options: options}}}
+		return kit.Strip(cx, ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Kind(cx), TestID: "tabs", Options: options})
 	})
 	body := core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { p.width.Set(b.Size.Width) }, Children: []core.Node{
 		chooser,

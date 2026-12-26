@@ -83,7 +83,7 @@ func named(cx *core.Scope, items []editor.CompletionItem) []editor.CompletionIte
 // expressionEditor edits an expression of a phase, kept in value, at least rows lines high.
 func expressionEditor(cx *core.Scope, phase Phase, value *core.Signal[string], label, placeholder string, rows int, testID string) core.Node {
 	ref := &editor.Ref{}
-	return core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorFieldBorder, Background: ui.ColorField, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(4, 4), Overflow: core.Hidden,
+	return core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorFieldBorder, Background: ui.ColorField, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(4, 6), Overflow: core.Hidden,
 		FocusWithin: &core.Style{BorderColor: core.ColorAccent}},
 		Children: []core.Node{uieditor.Editor{Ref: ref, Value: value.Get, OnChange: value.Set, Language: "wirefilter",
 			Label: label, Placeholder: placeholder, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: rows, MaxRows: 16, ScrollBeyondLastLine: -1, TestID: testID,
