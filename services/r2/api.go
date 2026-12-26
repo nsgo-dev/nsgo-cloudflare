@@ -260,10 +260,13 @@ func (c *Client) SetStorageClass(ctx context.Context, accountID string, bucket R
 	return err
 }
 
+// unmeasured is how long a storage class may go without a measure and still count, as an hour can pass without one. Cloudflare does not say whether it goes on measuring a class whose objects were all moved or deleted, and an old measure would count those that moved twice.
+const unmeasured = 2 * time.Hour
+
 const usageQuery = `query($account: string!, $bucket: string, $since: Time, $until: Time) {
   viewer { accounts(filter: {accountTag: $account}) {
-    r2StorageAdaptiveGroups(limit: 1, filter: {bucketName: $bucket, datetime_geq: $since, datetime_leq: $until}, orderBy: [datetime_DESC]) {
-      max { objectCount payloadSize metadataSize } dimensions { datetime }
+    r2StorageAdaptiveGroups(limit: 100, filter: {bucketName: $bucket, datetime_geq: $since, datetime_leq: $until}, orderBy: [datetime_DESC]) {
+      max { objectCount payloadSize metadataSize } dimensions { datetime storageClass }
     }
   } }
 }`
@@ -281,7 +284,8 @@ func (c *Client) Usage(ctx context.Context, accountID string, bucket Ref) (Usage
 						Metadata int64 `json:"metadataSize"`
 					} `json:"max"`
 					Dimensions struct {
-						Time time.Time `json:"datetime"`
+						Time  time.Time `json:"datetime"`
+						Class string    `json:"storageClass"`
 					} `json:"dimensions"`
 				} `json:"r2StorageAdaptiveGroups"`
 			} `json:"accounts"`
@@ -292,10 +296,22 @@ func (c *Client) Usage(ctx context.Context, accountID string, bucket Ref) (Usage
 	if err != nil {
 		return Usage{}, err
 	}
+	var u Usage
+	counted := map[string]bool{}
 	for _, a := range data.Viewer.Accounts {
+		// The newest come first, and each storage class is measured by itself.
 		for _, g := range a.Groups {
-			return Usage{Objects: g.Max.Objects, Size: g.Max.Payload + g.Max.Metadata, Measured: g.Dimensions.Time}, nil
+			at, class := g.Dimensions.Time, g.Dimensions.Class
+			if u.Measured.IsZero() {
+				u.Measured = at
+			}
+			if counted[class] || u.Measured.Sub(at) > unmeasured {
+				continue
+			}
+			counted[class] = true
+			u.Objects += g.Max.Objects
+			u.Size += g.Max.Payload + g.Max.Metadata
 		}
 	}
-	return Usage{}, nil
+	return u, nil
 }
