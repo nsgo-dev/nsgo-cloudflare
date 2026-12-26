@@ -54,14 +54,22 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Weekly":     {"price"},
-	"Monthly":    {"price"},
-	"Quarterly":  {"price"},
-	"Yearly":     {"price"},
-	"Renews":     {"date"},
-	"TrialUntil": {"date"},
-	"EndsOn":     {"date"},
-	"Due":        {"amount"},
+	"Weekly":          {"price"},
+	"Monthly":         {"price"},
+	"Quarterly":       {"price"},
+	"Yearly":          {"price"},
+	"Renews":          {"date"},
+	"TrialUntil":      {"date"},
+	"EndsOn":          {"date"},
+	"Due":             {"amount"},
+	"StopsAt":         {"amount"},
+	"EmailsAt":        {"amount"},
+	"Spent":           {"amount"},
+	"SpentUntil":      {"amount", "date"},
+	"StopText":        {"product"},
+	"RemoveEmail":     {"address"},
+	"DeleteTitle":     {"name"},
+	"DeleteLimitText": {"product"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -69,15 +77,23 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts      map[string]string
-	Weekly     func(price string) string
-	Monthly    func(price string) string
-	Quarterly  func(price string) string
-	Yearly     func(price string) string
-	Renews     func(date string) string
-	TrialUntil func(date string) string
-	EndsOn     func(date string) string
-	Due        func(amount string) string
+	Texts           map[string]string
+	Weekly          func(price string) string
+	Monthly         func(price string) string
+	Quarterly       func(price string) string
+	Yearly          func(price string) string
+	Renews          func(date string) string
+	TrialUntil      func(date string) string
+	EndsOn          func(date string) string
+	Due             func(amount string) string
+	StopsAt         func(amount string) string
+	EmailsAt        func(amount string) string
+	Spent           func(amount string) string
+	SpentUntil      func(amount string, date string) string
+	StopText        func(product string) string
+	RemoveEmail     func(address string) string
+	DeleteTitle     func(name string) string
+	DeleteLimitText func(product string) string
 }
 
 var supplyMu sync.Mutex
@@ -124,6 +140,31 @@ const (
 	textAmount
 	textKind
 	textInvoice
+	textLimits
+	textByProduct
+	textWholeAccount
+	textAdd
+	textAddLimit
+	textEditLimit
+	textAddBudget
+	textEditBudget
+	textOff
+	textNear
+	textReached
+	textNotOffered
+	textSpentUnknown
+	textProduct
+	textAmountUSD
+	textAmountRule
+	textThen
+	textStop
+	textEmailOnly
+	textEmail
+	textEmails
+	textEnabled
+	textSaved
+	textDeleted
+	textChanged
 	numTexts
 )
 
@@ -168,22 +209,49 @@ var keyOfText = [numTexts]string{
 	"amount",
 	"kind",
 	"invoice",
+	"limits",
+	"byProduct",
+	"wholeAccount",
+	"add",
+	"addLimit",
+	"editLimit",
+	"addBudget",
+	"editBudget",
+	"off",
+	"near",
+	"reached",
+	"notOffered",
+	"spentUnknown",
+	"product",
+	"amountUSD",
+	"amountRule",
+	"then",
+	"stop",
+	"emailOnly",
+	"email",
+	"emails",
+	"enabled",
+	"saved",
+	"deleted",
+	"changed",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("BillingUsageSubscriptionsHistoryCloudflare reports the usage of pay-as-you-go accounts onlyNothing used in this periodBilling periodCurrent periodUsage so farUsage costProductsPlans and add-ons are billed on top.Total usageBillable usageDaysNo subscriptionsSearch subscriptionsNothing matchesNameWebsiteStatusPriceBy contractFreeActiveTrialCancelledAwaiting paymentPaidFailedExpiredNo billing historySearch historyDescriptionDateAmountTypeInvoice",
+var textsEn = i18n.NewTexts("BillingUsageSubscriptionsHistoryCloudflare reports the usage of pay-as-you-go accounts onlyNothing used in this periodBilling periodCurrent periodUsage so farUsage costProductsPlans and add-ons are billed on top.Total usageBillable usageDaysNo subscriptionsSearch subscriptionsNothing matchesNameWebsiteStatusPriceBy contractFreeActiveTrialCancelledAwaiting paymentPaidFailedExpiredNo billing historySearch historyDescriptionDateAmountTypeInvoiceLimitsWorkers and Durable ObjectsWhole accountAddAdd limit or alertEdit limit or alertAdd budget alertEdit budget alertOffNearly reachedReachedCloudflare does not offer these limits for this account yetCost so far unavailableProductAmount (USD)An amount above zero, such as 50 or 12.50When it is reachedStop the productOnly send an emailEmail at 80% and at 100%Email addressesEnabledSavedDeletedThis was changed elsewhere. Refresh, then try again.",
 	[]uint16{
 		7, 5, 13, 7, 59, 27, 14, 14, 12, 10, 8, 36, 11, 14, 4, 16,
 		20, 15, 4, 7, 6, 5, 11, 4, 6, 5, 9, 16, 4, 6, 7, 18,
-		14, 11, 4, 6, 4, 7,
+		14, 11, 4, 6, 4, 7, 6, 27, 13, 3, 18, 19, 16, 17, 3, 14,
+		7, 59, 23, 7, 12, 41, 18, 16, 18, 24, 15, 7, 5, 7, 52,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账单用量订阅历史Cloudflare 只提供按量付费账户的用量这个周期没有用量账单周期当前周期目前的用量费用用量费用产品套餐和附加服务另外计费。总用量计费用量每日没有订阅搜索订阅没有匹配的内容名称网站状态价格按合同免费有效试用已取消等待付款已付款失败已过期没有账单历史搜索历史说明日期金额类型发票",
+var textsZhHans = i18n.NewTexts("账单用量订阅历史Cloudflare 只提供按量付费账户的用量这个周期没有用量账单周期当前周期目前的用量费用用量费用产品套餐和附加服务另外计费。总用量计费用量每日没有订阅搜索订阅没有匹配的内容名称网站状态价格按合同免费有效试用已取消等待付款已付款失败已过期没有账单历史搜索历史说明日期金额类型发票限额Workers 和 Durable Objects整个账户添加添加限额或提醒编辑限额或提醒添加预算提醒编辑预算提醒关即将达到已达到Cloudflare 尚未对此账户提供这些限额目前的费用暂时无法获取产品金额（美元）大于零的金额，例如 50 或 12.50达到时停用该产品只发邮件达到 80% 和 100% 时通知的邮箱邮箱地址启用已保存已删除此内容已在别处更改。请刷新后重试。",
 	[]uint16{
 		6, 6, 6, 6, 47, 24, 12, 12, 21, 12, 6, 36, 9, 12, 6, 12,
 		12, 21, 6, 6, 6, 6, 9, 6, 6, 6, 9, 12, 9, 6, 9, 18,
-		12, 6, 6, 6, 6, 6,
+		12, 6, 6, 6, 6, 6, 6, 27, 12, 6, 21, 21, 18, 18, 3, 12,
+		9, 47, 33, 6, 18, 40, 9, 15, 12, 38, 12, 6, 9, 9, 51,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -264,6 +332,14 @@ func init() {
 		i18n.MessageSpec{Key: "trialUntil", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "endsOn", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "due", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "stopsAt", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "emailsAt", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "spent", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "spentUntil", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "stopText", Params: []i18n.Param{{Name: "product", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeEmail", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteLimitText", Params: []i18n.Param{{Name: "product", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -320,6 +396,30 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Due != nil {
 		s.Due = t.Due
+	}
+	if t.StopsAt != nil {
+		s.StopsAt = t.StopsAt
+	}
+	if t.EmailsAt != nil {
+		s.EmailsAt = t.EmailsAt
+	}
+	if t.Spent != nil {
+		s.Spent = t.Spent
+	}
+	if t.SpentUntil != nil {
+		s.SpentUntil = t.SpentUntil
+	}
+	if t.StopText != nil {
+		s.StopText = t.StopText
+	}
+	if t.RemoveEmail != nil {
+		s.RemoveEmail = t.RemoveEmail
+	}
+	if t.DeleteTitle != nil {
+		s.DeleteTitle = t.DeleteTitle
+	}
+	if t.DeleteLimitText != nil {
+		s.DeleteLimitText = t.DeleteLimitText
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -944,3 +1044,524 @@ func Invoice(cx *core.Scope) string { return textFor(cx, textInvoice) }
 
 // Invoice is the package's Invoice in the language of msgs.
 func (msgs Messages) Invoice() string { return msgs.text(textInvoice) }
+
+// Limits says "Limits"
+// in the language the app shows under cx.
+func Limits(cx *core.Scope) string { return textFor(cx, textLimits) }
+
+// Limits is the package's Limits in the language of msgs.
+func (msgs Messages) Limits() string { return msgs.text(textLimits) }
+
+// ByProduct says "Workers and Durable Objects"
+// in the language the app shows under cx.
+func ByProduct(cx *core.Scope) string { return textFor(cx, textByProduct) }
+
+// ByProduct is the package's ByProduct in the language of msgs.
+func (msgs Messages) ByProduct() string { return msgs.text(textByProduct) }
+
+// WholeAccount says "Whole account"
+// in the language the app shows under cx.
+func WholeAccount(cx *core.Scope) string { return textFor(cx, textWholeAccount) }
+
+// WholeAccount is the package's WholeAccount in the language of msgs.
+func (msgs Messages) WholeAccount() string { return msgs.text(textWholeAccount) }
+
+// Add says "Add"
+// in the language the app shows under cx.
+func Add(cx *core.Scope) string { return textFor(cx, textAdd) }
+
+// Add is the package's Add in the language of msgs.
+func (msgs Messages) Add() string { return msgs.text(textAdd) }
+
+// AddLimit says "Add limit or alert"
+// in the language the app shows under cx.
+func AddLimit(cx *core.Scope) string { return textFor(cx, textAddLimit) }
+
+// AddLimit is the package's AddLimit in the language of msgs.
+func (msgs Messages) AddLimit() string { return msgs.text(textAddLimit) }
+
+// EditLimit says "Edit limit or alert"
+// in the language the app shows under cx.
+func EditLimit(cx *core.Scope) string { return textFor(cx, textEditLimit) }
+
+// EditLimit is the package's EditLimit in the language of msgs.
+func (msgs Messages) EditLimit() string { return msgs.text(textEditLimit) }
+
+// AddBudget says "Add budget alert"
+// in the language the app shows under cx.
+func AddBudget(cx *core.Scope) string { return textFor(cx, textAddBudget) }
+
+// AddBudget is the package's AddBudget in the language of msgs.
+func (msgs Messages) AddBudget() string { return msgs.text(textAddBudget) }
+
+// EditBudget says "Edit budget alert"
+// in the language the app shows under cx.
+func EditBudget(cx *core.Scope) string { return textFor(cx, textEditBudget) }
+
+// EditBudget is the package's EditBudget in the language of msgs.
+func (msgs Messages) EditBudget() string { return msgs.text(textEditBudget) }
+
+// StopsAt says "Stops at {amount}"
+// in the language the app shows under cx.
+func StopsAt(cx *core.Scope, amount string) string { return For(cx).StopsAt(amount) }
+
+// StopsAt is the package's StopsAt in the language of msgs.
+func (msgs Messages) StopsAt(amount string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.StopsAt(amount))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "stopsAt", amount); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].StopsAt; f != nil {
+					return f(amount)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "stopsAt", amount); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].StopsAt; f != nil {
+					return f(amount)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Stops at " + msgs.arg(amount)
+		case "zh-Hans":
+			return "达到 " + amount + " 时停用"
+		}
+	}
+}
+
+// EmailsAt says "Email at {amount}"
+// in the language the app shows under cx.
+func EmailsAt(cx *core.Scope, amount string) string { return For(cx).EmailsAt(amount) }
+
+// EmailsAt is the package's EmailsAt in the language of msgs.
+func (msgs Messages) EmailsAt(amount string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EmailsAt(amount))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "emailsAt", amount); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EmailsAt; f != nil {
+					return f(amount)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "emailsAt", amount); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EmailsAt; f != nil {
+					return f(amount)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Email at " + msgs.arg(amount)
+		case "zh-Hans":
+			return "达到 " + amount + " 时发邮件"
+		}
+	}
+}
+
+// Off says "Off"
+// in the language the app shows under cx.
+func Off(cx *core.Scope) string { return textFor(cx, textOff) }
+
+// Off is the package's Off in the language of msgs.
+func (msgs Messages) Off() string { return msgs.text(textOff) }
+
+// Near says "Nearly reached"
+// in the language the app shows under cx.
+func Near(cx *core.Scope) string { return textFor(cx, textNear) }
+
+// Near is the package's Near in the language of msgs.
+func (msgs Messages) Near() string { return msgs.text(textNear) }
+
+// Reached says "Reached"
+// in the language the app shows under cx.
+func Reached(cx *core.Scope) string { return textFor(cx, textReached) }
+
+// Reached is the package's Reached in the language of msgs.
+func (msgs Messages) Reached() string { return msgs.text(textReached) }
+
+// Spent says "{amount} so far"
+// in the language the app shows under cx.
+func Spent(cx *core.Scope, amount string) string { return For(cx).Spent(amount) }
+
+// Spent is the package's Spent in the language of msgs.
+func (msgs Messages) Spent(amount string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Spent(amount))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "spent", amount); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Spent; f != nil {
+					return f(amount)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "spent", amount); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Spent; f != nil {
+					return f(amount)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(amount) + " so far"
+		case "zh-Hans":
+			return "目前 " + amount
+		}
+	}
+}
+
+// SpentUntil says "{amount} so far, resets {date}"
+// in the language the app shows under cx.
+func SpentUntil(cx *core.Scope, amount string, date string) string {
+	return For(cx).SpentUntil(amount, date)
+}
+
+// SpentUntil is the package's SpentUntil in the language of msgs.
+func (msgs Messages) SpentUntil(amount string, date string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SpentUntil(amount, date))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "spentUntil", amount, date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SpentUntil; f != nil {
+					return f(amount, date)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "spentUntil", amount, date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SpentUntil; f != nil {
+					return f(amount, date)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(amount) + " so far, resets " + msgs.arg(date)
+		case "zh-Hans":
+			return "目前 " + amount + "，" + date + "重新计算"
+		}
+	}
+}
+
+// NotOffered says "Cloudflare does not offer these limits for this account yet"
+// in the language the app shows under cx.
+func NotOffered(cx *core.Scope) string { return textFor(cx, textNotOffered) }
+
+// NotOffered is the package's NotOffered in the language of msgs.
+func (msgs Messages) NotOffered() string { return msgs.text(textNotOffered) }
+
+// SpentUnknown says "Cost so far unavailable"
+// in the language the app shows under cx.
+func SpentUnknown(cx *core.Scope) string { return textFor(cx, textSpentUnknown) }
+
+// SpentUnknown is the package's SpentUnknown in the language of msgs.
+func (msgs Messages) SpentUnknown() string { return msgs.text(textSpentUnknown) }
+
+// Product says "Product"
+// in the language the app shows under cx.
+func Product(cx *core.Scope) string { return textFor(cx, textProduct) }
+
+// Product is the package's Product in the language of msgs.
+func (msgs Messages) Product() string { return msgs.text(textProduct) }
+
+// AmountUSD says "Amount (USD)"
+// in the language the app shows under cx.
+func AmountUSD(cx *core.Scope) string { return textFor(cx, textAmountUSD) }
+
+// AmountUSD is the package's AmountUSD in the language of msgs.
+func (msgs Messages) AmountUSD() string { return msgs.text(textAmountUSD) }
+
+// AmountRule says "An amount above zero, such as 50 or 12.50"
+// in the language the app shows under cx.
+func AmountRule(cx *core.Scope) string { return textFor(cx, textAmountRule) }
+
+// AmountRule is the package's AmountRule in the language of msgs.
+func (msgs Messages) AmountRule() string { return msgs.text(textAmountRule) }
+
+// Then says "When it is reached"
+// in the language the app shows under cx.
+func Then(cx *core.Scope) string { return textFor(cx, textThen) }
+
+// Then is the package's Then in the language of msgs.
+func (msgs Messages) Then() string { return msgs.text(textThen) }
+
+// Stop says "Stop the product"
+// in the language the app shows under cx.
+func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
+
+// Stop is the package's Stop in the language of msgs.
+func (msgs Messages) Stop() string { return msgs.text(textStop) }
+
+// EmailOnly says "Only send an email"
+// in the language the app shows under cx.
+func EmailOnly(cx *core.Scope) string { return textFor(cx, textEmailOnly) }
+
+// EmailOnly is the package's EmailOnly in the language of msgs.
+func (msgs Messages) EmailOnly() string { return msgs.text(textEmailOnly) }
+
+// StopText says "{product} stops in the whole account until the billing period ends, or until this limit is raised or turned off. What this period has cost already counts. The invoice can still be higher."
+// in the language the app shows under cx.
+func StopText(cx *core.Scope, product string) string { return For(cx).StopText(product) }
+
+// StopText is the package's StopText in the language of msgs.
+func (msgs Messages) StopText(product string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.StopText(product))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "stopText", product); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].StopText; f != nil {
+					return f(product)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "stopText", product); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].StopText; f != nil {
+					return f(product)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(product) + " stops in the whole account until the billing period ends, or until this limit is raised or turned off. What this period has cost already counts. The invoice can still be higher."
+		case "zh-Hans":
+			return product + " 会在整个账户中停用，直到账单周期结束，或者限额被调高或关闭。本周期已产生的费用也计算在内。最终账单仍可能超过这个金额。"
+		}
+	}
+}
+
+// Email says "Email at 80% and at 100%"
+// in the language the app shows under cx.
+func Email(cx *core.Scope) string { return textFor(cx, textEmail) }
+
+// Email is the package's Email in the language of msgs.
+func (msgs Messages) Email() string { return msgs.text(textEmail) }
+
+// Emails says "Email addresses"
+// in the language the app shows under cx.
+func Emails(cx *core.Scope) string { return textFor(cx, textEmails) }
+
+// Emails is the package's Emails in the language of msgs.
+func (msgs Messages) Emails() string { return msgs.text(textEmails) }
+
+// RemoveEmail says "Remove {address}"
+// in the language the app shows under cx.
+func RemoveEmail(cx *core.Scope, address string) string { return For(cx).RemoveEmail(address) }
+
+// RemoveEmail is the package's RemoveEmail in the language of msgs.
+func (msgs Messages) RemoveEmail(address string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveEmail(address))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeEmail", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveEmail; f != nil {
+					return f(address)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeEmail", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveEmail; f != nil {
+					return f(address)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(address)
+		case "zh-Hans":
+			return "移除 " + address
+		}
+	}
+}
+
+// Enabled says "Enabled"
+// in the language the app shows under cx.
+func Enabled(cx *core.Scope) string { return textFor(cx, textEnabled) }
+
+// Enabled is the package's Enabled in the language of msgs.
+func (msgs Messages) Enabled() string { return msgs.text(textEnabled) }
+
+// Saved says "Saved"
+// in the language the app shows under cx.
+func Saved(cx *core.Scope) string { return textFor(cx, textSaved) }
+
+// Saved is the package's Saved in the language of msgs.
+func (msgs Messages) Saved() string { return msgs.text(textSaved) }
+
+// Deleted says "Deleted"
+// in the language the app shows under cx.
+func Deleted(cx *core.Scope) string { return textFor(cx, textDeleted) }
+
+// Deleted is the package's Deleted in the language of msgs.
+func (msgs Messages) Deleted() string { return msgs.text(textDeleted) }
+
+// DeleteTitle says "Delete {name}?"
+// in the language the app shows under cx.
+func DeleteTitle(cx *core.Scope, name string) string { return For(cx).DeleteTitle(name) }
+
+// DeleteTitle is the package's DeleteTitle in the language of msgs.
+func (msgs Messages) DeleteTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "删除 " + name + "？"
+		}
+	}
+}
+
+// DeleteLimitText says "{product} then runs without this limit, whatever it costs."
+// in the language the app shows under cx.
+func DeleteLimitText(cx *core.Scope, product string) string { return For(cx).DeleteLimitText(product) }
+
+// DeleteLimitText is the package's DeleteLimitText in the language of msgs.
+func (msgs Messages) DeleteLimitText(product string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteLimitText(product))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteLimitText", product); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteLimitText; f != nil {
+					return f(product)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteLimitText", product); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteLimitText; f != nil {
+					return f(product)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(product) + " then runs without this limit, whatever it costs."
+		case "zh-Hans":
+			return "之后 " + product + " 不再受此限额约束，无论费用多少。"
+		}
+	}
+}
+
+// Changed says "This was changed elsewhere. Refresh, then try again."
+// in the language the app shows under cx.
+func Changed(cx *core.Scope) string { return textFor(cx, textChanged) }
+
+// Changed is the package's Changed in the language of msgs.
+func (msgs Messages) Changed() string { return msgs.text(textChanged) }
