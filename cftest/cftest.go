@@ -185,6 +185,28 @@ func (s *Server) Pattern(method, path string) string {
 	return pattern
 }
 
+// Fail has pattern, in Handle's form, answer resp, such as Refuse's, until restore puts back what answered before with all its data. A test sees with it what happens after a failure, as when the user tries again. "POST /graphql" is every analytics query.
+func (s *Server) Fail(pattern string, resp Response) (restore func()) {
+	key := wildcards.ReplaceAllString(pattern, "{$2}")
+	s.mu.Lock()
+	before, known := s.override[key]
+	s.mu.Unlock()
+	if !known {
+		before.h = func(r *Request) Response { return unknown(r.Request) }
+	}
+	s.Handle(pattern, func(*Request) Response { return resp })
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.override[key] = before
+	}
+}
+
+// unknown answers a path that nothing handles.
+func unknown(r *http.Request) Response {
+	return Refuse(http.StatusNotFound, 7003, "cftest has no answer for "+r.Method+" "+r.URL.Path)
+}
+
 // dataset is a GraphQL dataset with what answers the queries of it.
 type dataset struct {
 	name string
@@ -265,7 +287,7 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 		// The mux would answer with where the tidied path is, which hides an ID left out or a name not escaped. Slashes within a name are escaped by then.
 		refuse(Refuse(http.StatusNotFound, 7003, "Could not route to "+p+", perhaps your object identifier is invalid?"))
 	} else if pattern == "" {
-		refuse(Refuse(http.StatusNotFound, 7003, "cftest has no answer for "+r.Method+" "+r.URL.Path))
+		refuse(unknown(r))
 	} else {
 		s.mux.ServeHTTP(w, in)
 	}
