@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// Speed is a zone's page of protocols and network settings. It fills what holds it.
+// Speed is a zone's page of what Cloudflare does to pages and images, of protocols and of network settings. It fills what holds it.
 type Speed struct {
 	Session *session.Session
 	ZoneID  string
@@ -20,11 +20,22 @@ type Speed struct {
 // Render implements core.Node.
 func (v Speed) Render(cx *core.Scope) core.Node {
 	return kit.Root(cx, func(cx *core.Scope) core.Node {
-		s := newSettings(cx, NewClient(v.Session), v.ZoneID, Brotli, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6)
+		s := newSettings(cx, NewClient(v.Session), v.ZoneID, RocketLoader, SpeedBrain, CloudflareFonts, Brotli, Polish, WebP, AVIF, HTTP2, HTTP2Priorities, OriginHTTPVersion, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6)
 		return s.page(cx, locales.Speed(cx), "speed", v.Back, nil, func(cx *core.Scope) []core.Node {
 			return []core.Node{
+				ui.FormSection{Title: locales.SpeedPages(cx), Children: []core.Node{
+					s.toggle("Rocket Loader", RocketLoader), s.toggle("Speed Brain", SpeedBrain), s.toggle("Cloudflare Fonts", CloudflareFonts),
+				}},
+				ui.FormSection{Title: locales.Images(cx), Children: []core.Node{
+					s.choice("Polish", Polish, []ui.Option[string]{{Value: Off, Label: locales.PolishOff(cx)}, {Value: "lossless", Label: locales.Lossless(cx)}, {Value: "lossy", Label: locales.Lossy(cx)}}),
+					// Only Polish answers in these.
+					core.Show{When: func() bool { v := s.value(Polish); return v != "" && v != Off }, Then: func(cx *core.Scope) core.Node {
+						return core.Group{s.toggle(locales.ToWebp(cx), WebP), s.toggle(locales.ToAvif(cx), AVIF)}
+					}},
+				}},
 				ui.FormSection{Title: locales.Compression(cx), Children: []core.Node{s.toggle(locales.Brotli(cx), Brotli)}},
 				ui.FormSection{Title: locales.Protocols(cx), Children: []core.Node{
+					s.toggle("HTTP/2", HTTP2), s.toggle(locales.Http2Priorities(cx), HTTP2Priorities), s.originHTTP2(cx),
 					s.toggle(locales.Http3(cx), HTTP3), s.toggle(locales.ZeroRtt(cx), ZeroRTT), s.toggle(locales.EarlyHints(cx), EarlyHints),
 				}},
 				ui.FormSection{Title: locales.Network(cx), Children: []core.Node{
@@ -32,5 +43,16 @@ func (v Speed) Render(cx *core.Scope) core.Node {
 				}},
 			}
 		})
+	})
+}
+
+// originHTTP2 is a switch over OriginHTTPVersion, which has only two versions to choose from.
+func (s *settings) originHTTP2(cx *core.Scope) core.Node {
+	return s.switchRow(locales.OriginHttp2(cx), OriginHTTPVersion, func() bool { return s.value(OriginHTTPVersion) == "2" }, func(on bool) {
+		if on {
+			s.change(OriginHTTPVersion, "2")
+		} else {
+			s.change(OriginHTTPVersion, "1")
+		}
 	})
 }
