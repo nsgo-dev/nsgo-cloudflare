@@ -331,7 +331,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		kit.Async[batch]{Resource: p.first, Then: func(cx *core.Scope, get func() batch) core.Node {
 			return core.Show{When: func() bool { return get().locked }, Then: lockedNote, Else: func(cx *core.Scope) core.Node { return table(cx, get) }}
 		}}, kit.Trouble(cx, p.more.Err, p.loadMore))
-	return kit.Page{Title: locales.Title(cx), TestID: "audit", Body: body, Actions: []core.Node{p.exportMenu(cx), kit.Refresh(cx, p.first.Loading, p.first.Refetch)}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "audit", Body: body, Actions: []core.Node{p.exportMenu(cx), kit.Refresh(cx, p.first.Loading, p.first.Refetch), kit.DashboardMenu(cx, kit.DashAudit.In(p.AccountID))}}.Screen(cx)
 }
 
 // lockedNote says what a session needs to read the log.

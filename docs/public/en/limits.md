@@ -47,6 +47,8 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Websites | Traffic from more than 30 days ago, and narrowing it to one country, path or host. Ordering, uploading and deleting edge certificates. Image transformations and Automatic Platform Optimization. |
 | Tunnels | Origin settings other than TLS verification, the server name and the Host header. The form shows those a hostname has, and keeps them. Choosing which traffic devices send to Cloudflare, which private routes depend on. Following the logs of several connectors at once. |
 
+**Open in dashboard**, in the menu of each service and of what it opens, leads to the same place there in your browser.
+
 Models of Workers AI that only answer over a WebSocket do not run in the playground.
 
 ## Sizes

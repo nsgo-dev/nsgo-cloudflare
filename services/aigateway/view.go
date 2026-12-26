@@ -72,7 +72,7 @@ func (o *overview) page(cx *core.Scope) base.NavPage {
 	add := func(id string) core.Node {
 		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: form.create, TestID: id}
 	}
-	return kit.Page{Title: locales.Title(cx), TestID: "aigateway", Actions: []core.Node{kit.Refresh(cx, o.gateways.Loading, o.gateways.Refetch), add("add")},
+	return kit.Page{Title: locales.Title(cx), TestID: "aigateway", Actions: []core.Node{kit.Refresh(cx, o.gateways.Loading, o.gateways.Refetch), kit.DashboardMenu(cx, kit.DashAIGateway.In(o.client.accountID)), add("add")},
 		Body: core.Group{kit.Async[[]Gateway]{Resource: o.gateways, IsEmpty: func(l []Gateway) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.Waypoints, Title: locales.None(cx), TestID: "empty"}, Then: o.table}, form},
 	}.Screen(cx)
