@@ -17,6 +17,7 @@ import (
 func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 	line := core.Style{MinHeight: core.Pt(56)}
 	registering, attaching, routing, scheduling := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, false)
+	looking := core.NewSignal(cx, false)
 	old := core.NewSignal(cx, "")
 	text := core.NewSignal(cx, "")
 	// ask opens a dialog of one field, which starts as value.
@@ -73,10 +74,13 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 						ask(scheduling, cron)
 					}
 					return core.Group{core.Each(get, func(c string) string { return c }, func(cx *core.Scope, item func() string, _ func() int) core.Node {
-						return ui.FormRow{TitleFunc: item, TitleStyle: core.Style{FontFamily: ui.Mono, FontSize: 12}, OnPress: func() { edit(item()) }, TestID: "cron"}
-					}), add("add-cron", locales.AddCron(cx), func() { edit("") })}
+						return kit.Row(ui.FormRow{TitleFunc: item, TitleStyle: core.Style{FontFamily: ui.Mono, FontSize: 12}, DetailFunc: func() string { return s.lastRun(cx, item()) }, OnPress: func() { edit(item()) }, TestID: "cron"})
+					}), core.Show{When: func() bool { runs, _ := s.runs.Get(); return len(get())+len(runs) > 0 }, Then: func(cx *core.Scope) core.Node {
+						return ui.FormRow{Title: locales.PastRuns(cx), OnPress: func() { looking.Set(true) }, TestID: "show-runs"}
+					}}, add("add-cron", locales.AddCron(cx), func() { edit("") })}
 				}}.Render(cx)}},
 		),
+		s.pastRuns(cx, looking),
 		s.ask(cx, "register-form", registering, text, locales.Register(cx), locales.Subdomain(cx), "acme", locales.RegisterText(cx), nil, func(ctx context.Context, name string) error {
 			return s.client.RegisterSubdomain(ctx, s.AccountID, name)
 		}, s.dev.Refetch),
