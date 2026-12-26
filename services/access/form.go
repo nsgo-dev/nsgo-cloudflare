@@ -108,14 +108,18 @@ func toggle(on *core.Signal[bool], text, testID string) core.Node {
 // selectStyle is the width of a choice on a page.
 var selectStyle = core.Style{Width: core.Pct(100), MaxWidth: core.Pt(280)}
 
-// appForm is the page that adds and edits a self-hosted application.
+// appForm is the page that adds and edits an application.
 type appForm struct {
 	form
 	old   App
 	saved func(App)
 
-	name, session *core.Signal[string]
-	hosts         *kit.Tags
+	kind, name, session *core.Signal[string]
+	hosts               *kit.Tags
+	privates            *privateHosts
+	// address and logo are a bookmark's.
+	address, logo *core.Signal[string]
+	signOn        *signOnFields
 	// anyMethod is whether every login method of the account will do; chosen are the ones when not.
 	anyMethod          *core.Signal[bool]
 	chosen             *core.Signal[[]string]
@@ -136,7 +140,10 @@ func publicHosts(a App) []string {
 func newAppForm(p *page, cx *core.Scope, a App, saved func(App)) *appForm {
 	p.want(tabPolicies, tabGroups, tabTokens, tabMethods)
 	list := func(of []string) *core.Signal[[]string] { return core.NewSignalFunc(cx, of, slices.Equal[[]string]) }
-	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form", reload: p.apps.Refetch}, old: a, saved: saved, name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), hosts: kit.NewTags(cx, publicHosts(a), func(tags, before []string) []string { return cleaned(tags, before, cleanAddress) }),
+	if a.ID == "" {
+		a.SignOn = SignOn{Protocol: OIDC, Scopes: scopes, NameID: "email"}
+	}
+	f := &appForm{form: form{page: p, cx: cx, title: locales.AddApp(cx), testID: "app-form", reload: p.apps.Refetch}, old: a, saved: saved, kind: core.NewSignal(cx, a.Type), name: core.NewSignal(cx, a.Name), session: core.NewSignal(cx, a.Session), address: core.NewSignal(cx, a.Domain), logo: core.NewSignal(cx, a.Logo), privates: newPrivateHosts(cx, a), signOn: newSignOnFields(cx, a), hosts: kit.NewTags(cx, publicHosts(a), func(tags, before []string) []string { return cleaned(tags, before, cleanAddress) }),
 		anyMethod: core.NewSignal(cx, len(a.LoginMethods) == 0), chosen: list(a.LoginMethods), redirect: core.NewSignal(cx, a.AutoRedirect), launcher: core.NewSignal(cx, a.Launcher), policies: core.NewSignalFunc(cx, a.Policies, nil)}
 	if a.ID != "" {
 		f.title = locales.EditApp(cx)
@@ -144,7 +151,22 @@ func newAppForm(p *page, cx *core.Scope, a App, saved func(App)) *appForm {
 	f.changed = func() bool { return !sameApp(f.next(), f.old) }
 	f.valid = func() bool {
 		next := f.next()
-		return next.Name != "" && len(next.Destinations) > 0 && f.bad(f.hosts.Get()) == "" && (f.anyMethod.Get() || len(f.chosen.Get()) > 0)
+		if next.Name == "" {
+			return false
+		}
+		switch next.Type {
+		case Bookmark:
+			return next.Domain != "" && !f.badAddress() && !f.badLogo()
+		case SaaS:
+			if !f.signOn.valid(next) {
+				return false
+			}
+		default:
+			if len(next.Destinations) == 0 || f.bad(f.hosts.Get()) != "" || !f.privates.valid() {
+				return false
+			}
+		}
+		return f.anyMethod.Get() || len(f.chosen.Get()) > 0
 	}
 	f.save = f.request
 	return f
@@ -190,12 +212,36 @@ func (f *appForm) bad(hosts []string) string {
 	return ""
 }
 
+// badAddress reports whether a bookmark's address is one nobody can open.
+func (f *appForm) badAddress() bool {
+	v := typed(f.address.Get(), f.old.Domain)
+	return v != "" && v != f.old.Domain && !isURL(v) && !validAddress(v)
+}
+
+func (f *appForm) badLogo() bool {
+	v := typed(f.logo.Get(), f.old.Logo)
+	// Cloudflare shows none that comes over plain HTTP.
+	return v != "" && v != f.old.Logo && !(isURL(v) && strings.HasPrefix(strings.ToLower(v), "https:"))
+}
+
 // next is the application the fields describe.
 func (f *appForm) next() App {
 	a := f.old
-	a.Name, a.Session, a.Launcher, a.Policies = typed(f.name.Get(), a.Name), f.session.Get(), f.launcher.Get(), f.policies.Get()
-	if hosts := f.hosts.Get(); !slices.Equal(hosts, publicHosts(a)) {
-		a.Destinations = withHosts(a.Destinations, hosts)
+	a.Type, a.Name, a.Launcher, a.Policies = f.kind.Get(), typed(f.name.Get(), a.Name), f.launcher.Get(), f.policies.Get()
+	switch a.Type {
+	case Bookmark:
+		a.Domain, a.Logo = typed(f.address.Get(), a.Domain), typed(f.logo.Get(), a.Logo)
+		return a
+	case SaaS:
+		a.SignOn = f.signOn.next()
+	default:
+		a.Session = f.session.Get()
+		if hosts := f.hosts.Get(); !slices.Equal(hosts, publicHosts(a)) {
+			a.Destinations = withHosts(a.Destinations, hosts)
+		}
+		if privates := f.privates.next(); !sameSet(keys(privates), keys(privateHostsOf(a))) {
+			a.Destinations = withPrivates(a.Destinations, privates)
+		}
 	}
 	a.LoginMethods = nil
 	if !f.anyMethod.Get() {
@@ -226,7 +272,7 @@ func withHosts(list []Destination, hosts []string) []Destination {
 
 func sameApp(a, b App) bool {
 	return a.Name == b.Name && a.Session == b.Session && a.Launcher == b.Launcher && a.AutoRedirect == b.AutoRedirect && slices.Equal(a.LoginMethods, b.LoginMethods) &&
-		slices.Equal(publicHosts(a), publicHosts(b)) && slices.Equal(policyIDs(a.Policies), policyIDs(b.Policies))
+		a.Domain == b.Domain && a.Logo == b.Logo && a.SignOn.same(b.SignOn) && slices.Equal(publicHosts(a), publicHosts(b)) && sameSet(keys(privateHostsOf(a)), keys(privateHostsOf(b))) && slices.Equal(policyIDs(a.Policies), policyIDs(b.Policies))
 }
 
 // mergeApp puts into now what the form changed from old to next, and reports false when something of it was changed elsewhere too.
@@ -241,14 +287,38 @@ func mergeApp(now *App, old, next App) bool {
 		take()
 		return true
 	}
-	return set(&now.Name, old.Name, next.Name) && set(&now.Session, old.Session, next.Session) && set(&now.Launcher, old.Launcher, next.Launcher) && set(&now.AutoRedirect, old.AutoRedirect, next.AutoRedirect) &&
+	private := func() bool {
+		is, was, wanted := privateHostsOf(*now), privateHostsOf(old), privateHostsOf(next)
+		if sameSet(keys(wanted), keys(was)) || sameSet(keys(wanted), keys(is)) {
+			return true
+		}
+		if !sameSet(keys(is), keys(was)) {
+			return false
+		}
+		now.Destinations = withPrivates(now.Destinations, wanted)
+		return true
+	}
+	return set(&now.Name, old.Name, next.Name) && set(&now.Domain, old.Domain, next.Domain) && set(&now.Logo, old.Logo, next.Logo) && now.SignOn.merge(old.SignOn, next.SignOn) && private() && set(&now.Session, old.Session, next.Session) && set(&now.Launcher, old.Launcher, next.Launcher) && set(&now.AutoRedirect, old.AutoRedirect, next.AutoRedirect) &&
 		lists(now.LoginMethods, old.LoginMethods, next.LoginMethods, func() { now.LoginMethods = next.LoginMethods }) &&
 		lists(publicHosts(*now), publicHosts(old), publicHosts(next), func() { now.Destinations = withHosts(now.Destinations, publicHosts(next)) }) &&
-		lists(policyIDs(now.Policies), policyIDs(old.Policies), policyIDs(next.Policies), func() { now.Policies = next.Policies })
+		lists(policyIDs(now.Policies), policyIDs(old.Policies), policyIDs(next.Policies), func() {
+			// Those of the application's own go back whole, so as they are now.
+			list := slices.Clone(next.Policies)
+			for i, p := range list {
+				if at := slices.IndexFunc(now.Policies, func(o Policy) bool { return o.ID == p.ID }); at >= 0 {
+					list[i] = now.Policies[at]
+				}
+			}
+			now.Policies = list
+		})
 }
 
 func (f *appForm) request() (func(ctx context.Context) error, func()) {
 	next, changed := core.Untracked(f.cx, f.next), locales.Changed(f.cx)
+	if f.old.ID == "" && next.Type != SelfHosted {
+		// Only the form of a self-hosted one shows how long a sign-in lasts.
+		next.Session = ""
+	}
 	var kept App
 	return func(ctx context.Context) (err error) {
 			if f.old.ID == "" {
@@ -267,14 +337,57 @@ func (f *appForm) request() (func(ctx context.Context) error, func()) {
 			f.apps.Refetch()
 			// They say how many applications use them.
 			f.page.policies.Refetch()
+			secret := kept.SignOn.Secret
+			kept.SignOn.Secret = ""
 			f.saved(kept)
+			if secret != "" {
+				f.service.reveal(Secret{ServiceToken{Name: kept.Name, ClientID: kept.SignOn.ClientID}, secret})
+			}
 		}
 }
 
 func (f *appForm) screen(cx *core.Scope) base.NavPage {
+	name := kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "app-name"})
+	fields := []core.Node{name}
+	if f.old.ID == "" {
+		var types []ui.Option[string]
+		for _, kind := range []string{SelfHosted, SaaS, Bookmark} {
+			types = append(types, ui.Option[string]{Value: kind, Label: typeText(cx, kind), TestID: "type-" + kind})
+		}
+		fields = []core.Node{kit.Field{Label: locales.Type(cx), Control: ui.Select[string]{Options: types, Value: f.kind.Get, OnChange: f.kind.Set, Label: locales.Type(cx), Style: selectStyle, TestID: "app-type"}}, name}
+	}
+	fields = append(fields,
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			switch f.kind.Get() {
+			case Bookmark:
+				return f.bookmark(cx)
+			case SaaS:
+				return core.VStack(core.Style{Gap: 20}, f.signOn.fields(cx), f.methodsField(cx))
+			}
+			return f.hosted(cx)
+		}),
+		toggle(f.launcher, locales.Launcher(cx), "app-launcher"),
+		core.Show{When: func() bool {
+			return f.kind.Get() == SaaS && f.signOn.protocol.Get() == OIDC && (f.launcher.Get() || f.signOn.badLaunch())
+		}, Then: f.signOn.launchField},
+		f.policiesField(cx))
+	return f.form.screen(cx, fields...)
+}
+
+// bookmark are the fields of a tile that leads elsewhere.
+func (f *appForm) bookmark(cx *core.Scope) core.Node {
+	address := kit.TextField(locales.Address(cx), f.address, ui.Input{KeyboardType: core.KeyboardURL, Placeholder: "https://wiki.example.com", TestID: "app-address", Invalid: f.badAddress})
+	address.Rule = locales.BadUrl(cx)
+	logo := kit.TextField(locales.LogoUrl(cx), f.logo, ui.Input{KeyboardType: core.KeyboardURL, Placeholder: "https://example.com/logo.png", TestID: "app-logo", Invalid: f.badLogo})
+	logo.Rule = locales.BadUrl(cx)
+	return core.VStack(core.Style{Gap: 20}, address, logo)
+}
+
+// hosted are the fields of a site or host with Access in front.
+func (f *appForm) hosted(cx *core.Scope) core.Node {
 	var others []string
 	for _, d := range f.old.Destinations {
-		if d.Type != Public {
+		if d.Type != Public && d.Type != Private {
 			others = append(others, strings.TrimSpace(destinationText(cx, d.Type)+" "+d.Address))
 		}
 	}
@@ -285,14 +398,11 @@ func (f *appForm) screen(cx *core.Scope) base.NavPage {
 	if len(others) > 0 {
 		hosts = append(hosts, core.Text{Content: locales.AlsoGuards(cx, strings.Join(others, ", ")), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "other-destinations"})
 	}
-	return f.form.screen(cx,
-		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "app-name"}),
+	return core.VStack(core.Style{Gap: 20},
 		kit.Field{Label: locales.Hosts(cx), Control: core.VStack(core.Style{Gap: 6}, hosts...)},
+		f.privates,
 		kit.Field{Label: locales.Session(cx), Control: ui.Select[string]{Options: durations(cx, sessions, f.old.Session), Value: f.session.Get, OnChange: f.session.Set, Label: locales.Session(cx), Placeholder: locales.Standard(cx), Style: selectStyle, TestID: "app-session"}},
-		f.methodsField(cx),
-		toggle(f.launcher, locales.Launcher(cx), "app-launcher"),
-		f.policiesField(cx),
-	)
+		f.methodsField(cx))
 }
 
 func complaint(text func() string, testID string) core.Node {
@@ -337,7 +447,7 @@ func (f *appForm) methodsField(cx *core.Scope) core.Node {
 	return kit.Field{Label: locales.Methods(cx), Control: core.VStack(core.Style{Gap: 8}, all, some)}
 }
 
-// policiesField orders the application's reusable policies, adds and removes them.
+// policiesField orders the application's policies, and adds and removes reusable ones.
 func (f *appForm) policiesField(cx *core.Scope) core.Node {
 	content := kit.Async[[]Policy]{Resource: f.page.policies, Style: core.Style{Padding: core.All(core.Zero), FlexGrow: 0}, Then: func(cx *core.Scope, get func() []Policy) core.Node {
 		// Policies of the application's own cannot stand beside reusable ones, and are not in the account's list.
@@ -348,9 +458,8 @@ func (f *appForm) policiesField(cx *core.Scope) core.Node {
 		})
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			if own.Get() {
-				return core.VStack(core.Style{Gap: 8},
-					core.Text{Content: locales.OwnPolicies(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "own-policies"},
-					kit.DashboardButton(cx, kit.DashApps.In(f.page.AccountID)))
+				return core.VStack(core.Style{Gap: 8}, f.policyRows(false),
+					core.Text{Content: locales.OwnPolicies(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "own-policies"})
 			}
 			options := func() []ui.Option[string] {
 				var list []ui.Option[string]
@@ -363,10 +472,9 @@ func (f *appForm) policiesField(cx *core.Scope) core.Node {
 			}
 			return core.VStack(core.Style{Gap: 8},
 				core.Show{When: func() bool { return len(f.policies.Get()) > 0 }, Then: func(cx *core.Scope) core.Node {
-					return core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(4, 0)}, Children: []core.Node{
-						core.Each(f.policies.Get, func(o Policy) string { return o.ID }, f.policyRow)}}
+					return f.policyRows(true)
 				}, Else: func(cx *core.Scope) core.Node {
-					return core.Text{Content: locales.NobodyIn(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "nobody"}
+					return core.Text{ContentFunc: func() string { return noPolicies(cx, f.kind.Get()) }, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "nobody"}
 				}},
 				core.Show{When: func() bool { return len(options()) > 0 }, Then: func(cx *core.Scope) core.Node {
 					return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.AttachPolicy(cx), Label: locales.AttachPolicy(cx), Style: selectStyle, TestID: "attach",
@@ -382,7 +490,15 @@ func (f *appForm) policiesField(cx *core.Scope) core.Node {
 	return kit.Field{Label: locales.Policies(cx), Control: content}
 }
 
-func (f *appForm) policyRow(cx *core.Scope, item func() Policy, index func() int) core.Node {
+// policyRows are the application's policies in their order, which reusable ones can leave.
+func (f *appForm) policyRows(reusable bool) core.Node {
+	return core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(4, 0)}, Children: []core.Node{
+		core.Each(f.policies.Get, func(o Policy) string { return o.ID }, func(cx *core.Scope, item func() Policy, index func() int) core.Node {
+			return f.policyRow(cx, item, index, reusable)
+		})}}
+}
+
+func (f *appForm) policyRow(cx *core.Scope, item func() Policy, index func() int, reusable bool) core.Node {
 	name := func() string { return cmp.Or(item().Name, item().ID) }
 	move := func(by int) func() {
 		return func() {
@@ -393,14 +509,17 @@ func (f *appForm) policyRow(cx *core.Scope, item func() Policy, index func() int
 			}
 		}
 	}
-	return core.HStack(core.Style{Gap: 4, Padding: core.Edges{Left: 10, Right: 6}, MinHeight: core.Pt(40)},
+	row := []core.Node{
 		core.Text{ContentFunc: func() string { return strconv.Itoa(index() + 1) }, Style: ui.TypeBody.Merge(core.Style{Color: ui.ColorFaint, MinWidth: core.Pt(18)})},
 		core.Text{ContentFunc: name, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}), TestID: "attached"},
 		actionBadge(cx, func() string { return item().Action }),
 		ui.IconButton{Icon: lucide.ArrowUp, LabelFunc: func() string { return locales.MoveUp(cx, name()) }, Disabled: func() bool { return index() == 0 }, OnPress: move(-1), TestID: "attached-up"},
 		ui.IconButton{Icon: lucide.ArrowDown, LabelFunc: func() string { return locales.MoveDown(cx, name()) }, Disabled: func() bool { return index() >= len(f.policies.Get())-1 }, OnPress: move(1), TestID: "attached-down"},
-		ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return locales.Remove(cx, name()) }, TestID: "attached-remove", OnPress: func() {
+	}
+	if reusable {
+		row = append(row, ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return locales.Remove(cx, name()) }, TestID: "attached-remove", OnPress: func() {
 			f.policies.Set(slices.Delete(slices.Clone(f.policies.GetUntracked()), core.Untracked(cx, index), core.Untracked(cx, index)+1))
-		}},
-	)
+		}})
+	}
+	return core.HStack(core.Style{Gap: 4, Padding: core.Edges{Left: 10, Right: 6}, MinHeight: core.Pt(40)}, row...)
 }

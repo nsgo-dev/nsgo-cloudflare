@@ -91,10 +91,12 @@ func TestEditApp(t *testing.T) {
 	ui := desktop(t, s)
 	was := app(t, s, "Admin")
 	ui.Press("text:Admin")
-	ui.WaitFor("id:own-policy", wait)
+	ui.WaitFor("id:own-policy >> nth=0", wait)
 	ui.Press("id:edit")
 	ui.WaitFor("id:own-policies", wait)
-	text(ui, "id:other-destinations", "10.20.0.0/24")
+	if got := ui.Find("id:private-address").Text; got != "10.20.0.0/24" {
+		t.Fatalf("the private destination is %q", got)
+	}
 	if ui.Exists("id:attach") {
 		t.Fatal("a policy can be added beside the application's own")
 	}
@@ -104,7 +106,7 @@ func TestEditApp(t *testing.T) {
 	ui.WaitForGone("id:app-form", wait)
 	ui.WaitFor("id:app-page >> text:Admin area", wait)
 	now := app(t, s, "Admin area")
-	if now.ID != was.ID || len(now.Destinations) != 2 || len(now.Policies) != 1 || now.Policies[0].Name != "Admins" || now.Session != "30m" {
+	if now.ID != was.ID || len(now.Destinations) != 2 || len(now.Policies) != 2 || now.Policies[0].Name != "Admins" || now.Session != "30m" {
 		t.Fatalf("saved %+v", now)
 	}
 
@@ -179,11 +181,12 @@ func TestRevoke(t *testing.T) {
 // TestOtherApp shows a type the form does not know without offering to edit it.
 func TestOtherApp(t *testing.T) {
 	ui := desktop(t, cftest.Demo())
-	ui.Press("text:Notion")
+	ui.Press("text:Production SSH")
 	ui.WaitFor("id:read-only", wait)
-	text(ui, "id:kept", "https://www.notion.so/sso/saml")
-	if ui.Exists("id:edit") {
-		t.Fatal("a SaaS application can be edited")
+	text(ui, "id:kept", "prod-1, prod-2")
+	ui.WaitFor("id:own-policy", wait)
+	if ui.Exists("id:edit") || ui.Find("id:app-policy").Props.Role == core.RoleButton {
+		t.Fatal("an infrastructure application can be edited")
 	}
 	ui.Press("id:open-dashboard")
 	if want := "https://one.dash.cloudflare.com/" + cftest.AccountID + "/access/apps"; len(ui.OpenedURLs) != 1 || ui.OpenedURLs[0] != want {

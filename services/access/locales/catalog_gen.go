@@ -84,6 +84,8 @@ var Parameters = map[string][]string{
 	"SignedIn":         {"time_"},
 	"Ends":             {"time_"},
 	"FreeSeatTitle":    {"name"},
+	"ReuseTitle":       {"name"},
+	"BadRedirect":      {"url"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -121,6 +123,8 @@ type Translation struct {
 	SignedIn         func(time_ string) string
 	Ends             func(time_ string) string
 	FreeSeatTitle    func(name string) string
+	ReuseTitle       func(name string) string
+	BadRedirect      func(url string) string
 }
 
 var supplyMu sync.Mutex
@@ -345,6 +349,37 @@ const (
 	textBackgroundColor
 	textTextColor
 	textBadColor
+	textPrivateHosts
+	textAddPrivate
+	textPort
+	textAllPorts
+	textProtocol
+	textAnyProtocol
+	textBadPrivate
+	textBadPorts
+	textEveryoneSees
+	textDeleteSaasText
+	textReuse
+	textReuseText
+	textReused
+	textSingleSignOn
+	textRedirectUrls
+	textRefreshTokens
+	textLaunchUrl
+	textEntityId
+	textConsumerUrl
+	textNameId
+	textUserId
+	textFlows
+	textWithCode
+	textWithHybrid
+	textWithImplicit
+	textConfigUrl
+	textIssuer
+	textUserInfoUrl
+	textSsoEndpoint
+	textMetadata
+	textPublicKey
 	numTexts
 )
 
@@ -567,6 +602,37 @@ var keyOfText = [numTexts]string{
 	"backgroundColor",
 	"textColor",
 	"badColor",
+	"privateHosts",
+	"addPrivate",
+	"port",
+	"allPorts",
+	"protocol",
+	"anyProtocol",
+	"badPrivate",
+	"badPorts",
+	"everyoneSees",
+	"deleteSaasText",
+	"reuse",
+	"reuseText",
+	"reused",
+	"singleSignOn",
+	"redirectUrls",
+	"refreshTokens",
+	"launchUrl",
+	"entityId",
+	"consumerUrl",
+	"nameId",
+	"userId",
+	"flows",
+	"withCode",
+	"withHybrid",
+	"withImplicit",
+	"configUrl",
+	"issuer",
+	"userInfoUrl",
+	"ssoEndpoint",
+	"metadata",
+	"publicKey",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -689,7 +755,7 @@ Destinations
 Other settings, kept as they are
 No policies, so nobody gets in
 Belongs to this application only
-This application has policies of its own, which are edited in the Cloudflare dashboard.
+These belong to this application only. Open one on its page to edit or delete it, or to make it reusable.
 Discard your changes?
 Discard
 Saved
@@ -787,6 +853,37 @@ Logo URL
 Background color
 Text color
 Enter a color such as #1f2937.
+Private destinations
+Add private destination
+Port
+All
+Protocol
+TCP and UDP
+Enter a hostname, an IP address or a range such as 10.0.0.0/24.
+Enter a port, or a range such as 8000-8099.
+No policies, so everyone in the organization sees it
+People can no longer sign in to the service through Access. This cannot be undone.
+Make reusable
+It joins the account's policies, which other applications can use too.
+The policy is reusable now
+Single sign-on
+Redirect URLs
+Refresh tokens
+App Launcher URL
+Entity ID
+Assertion Consumer Service URL
+Name ID format
+User ID
+Flows
+Authorization code
+Hybrid
+Implicit
+Configuration endpoint
+Issuer
+User info URL
+SSO endpoint
+SAML metadata
+Public key
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -909,7 +1006,7 @@ IP 列表
 其他设置（保持不变）
 没有策略，任何人都无法进入
 仅属于此应用程序
-此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。
+这些策略仅属于此应用程序。在其页面中打开即可编辑、删除或设为可重用。
 放弃更改？
 放弃
 已保存
@@ -1007,6 +1104,37 @@ Cloudflare 未结束这些会话，请重试。
 背景颜色
 文字颜色
 请输入颜色，例如 #1f2937。
+私有目标
+添加私有目标
+端口
+全部
+协议
+TCP 和 UDP
+请输入主机名、IP 地址或范围，例如 10.0.0.0/24。
+请输入一个端口，或 8000-8099 这样的范围。
+没有策略，组织中的所有人都能看到
+将无法再通过 Access 登录此服务。此操作无法撤销。
+设为可重用
+它将成为账户的策略，其他应用程序也可以使用。
+策略已可重用
+单点登录
+重定向 URL
+刷新令牌
+应用启动器 URL
+实体 ID
+断言使用者服务 (ACS) URL
+名称 ID 格式
+用户 ID
+流程
+授权码
+混合
+隐式
+配置端点
+颁发者
+用户信息 URL
+SSO 端点
+SAML 元数据
+公钥
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1108,6 +1236,8 @@ func init() {
 		i18n.MessageSpec{Key: "signedIn", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ends", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "freeSeatTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "reuseTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "badRedirect", Params: []i18n.Param{{Name: "url", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1227,6 +1357,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FreeSeatTitle != nil {
 		s.FreeSeatTitle = t.FreeSeatTitle
+	}
+	if t.ReuseTitle != nil {
+		s.ReuseTitle = t.ReuseTitle
+	}
+	if t.BadRedirect != nil {
+		s.BadRedirect = t.BadRedirect
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2543,7 +2679,7 @@ func OwnPolicy(cx *core.Scope) string { return textFor(cx, textOwnPolicy) }
 // OwnPolicy is the package's OwnPolicy in the language of msgs.
 func (msgs Messages) OwnPolicy() string { return msgs.text(textOwnPolicy) }
 
-// OwnPolicies says "This application has policies of its own, which are edited in the Cloudflare dashboard."
+// OwnPolicies says "These belong to this application only. Open one on its page to edit or delete it, or to make it reusable."
 // in the language the app shows under cx.
 func OwnPolicies(cx *core.Scope) string { return textFor(cx, textOwnPolicies) }
 
@@ -4050,3 +4186,310 @@ func BadColor(cx *core.Scope) string { return textFor(cx, textBadColor) }
 
 // BadColor is the package's BadColor in the language of msgs.
 func (msgs Messages) BadColor() string { return msgs.text(textBadColor) }
+
+// PrivateHosts says "Private destinations"
+// in the language the app shows under cx.
+func PrivateHosts(cx *core.Scope) string { return textFor(cx, textPrivateHosts) }
+
+// PrivateHosts is the package's PrivateHosts in the language of msgs.
+func (msgs Messages) PrivateHosts() string { return msgs.text(textPrivateHosts) }
+
+// AddPrivate says "Add private destination"
+// in the language the app shows under cx.
+func AddPrivate(cx *core.Scope) string { return textFor(cx, textAddPrivate) }
+
+// AddPrivate is the package's AddPrivate in the language of msgs.
+func (msgs Messages) AddPrivate() string { return msgs.text(textAddPrivate) }
+
+// Port says "Port"
+// in the language the app shows under cx.
+func Port(cx *core.Scope) string { return textFor(cx, textPort) }
+
+// Port is the package's Port in the language of msgs.
+func (msgs Messages) Port() string { return msgs.text(textPort) }
+
+// AllPorts says "All"
+// in the language the app shows under cx.
+func AllPorts(cx *core.Scope) string { return textFor(cx, textAllPorts) }
+
+// AllPorts is the package's AllPorts in the language of msgs.
+func (msgs Messages) AllPorts() string { return msgs.text(textAllPorts) }
+
+// Protocol says "Protocol"
+// in the language the app shows under cx.
+func Protocol(cx *core.Scope) string { return textFor(cx, textProtocol) }
+
+// Protocol is the package's Protocol in the language of msgs.
+func (msgs Messages) Protocol() string { return msgs.text(textProtocol) }
+
+// AnyProtocol says "TCP and UDP"
+// in the language the app shows under cx.
+func AnyProtocol(cx *core.Scope) string { return textFor(cx, textAnyProtocol) }
+
+// AnyProtocol is the package's AnyProtocol in the language of msgs.
+func (msgs Messages) AnyProtocol() string { return msgs.text(textAnyProtocol) }
+
+// BadPrivate says "Enter a hostname, an IP address or a range such as 10.0.0.0/24."
+// in the language the app shows under cx.
+func BadPrivate(cx *core.Scope) string { return textFor(cx, textBadPrivate) }
+
+// BadPrivate is the package's BadPrivate in the language of msgs.
+func (msgs Messages) BadPrivate() string { return msgs.text(textBadPrivate) }
+
+// BadPorts says "Enter a port, or a range such as 8000-8099."
+// in the language the app shows under cx.
+func BadPorts(cx *core.Scope) string { return textFor(cx, textBadPorts) }
+
+// BadPorts is the package's BadPorts in the language of msgs.
+func (msgs Messages) BadPorts() string { return msgs.text(textBadPorts) }
+
+// EveryoneSees says "No policies, so everyone in the organization sees it"
+// in the language the app shows under cx.
+func EveryoneSees(cx *core.Scope) string { return textFor(cx, textEveryoneSees) }
+
+// EveryoneSees is the package's EveryoneSees in the language of msgs.
+func (msgs Messages) EveryoneSees() string { return msgs.text(textEveryoneSees) }
+
+// DeleteSaasText says "People can no longer sign in to the service through Access. This cannot be undone."
+// in the language the app shows under cx.
+func DeleteSaasText(cx *core.Scope) string { return textFor(cx, textDeleteSaasText) }
+
+// DeleteSaasText is the package's DeleteSaasText in the language of msgs.
+func (msgs Messages) DeleteSaasText() string { return msgs.text(textDeleteSaasText) }
+
+// Reuse says "Make reusable"
+// in the language the app shows under cx.
+func Reuse(cx *core.Scope) string { return textFor(cx, textReuse) }
+
+// Reuse is the package's Reuse in the language of msgs.
+func (msgs Messages) Reuse() string { return msgs.text(textReuse) }
+
+// ReuseTitle says "Make {name} reusable?"
+// in the language the app shows under cx.
+func ReuseTitle(cx *core.Scope, name string) string { return For(cx).ReuseTitle(name) }
+
+// ReuseTitle is the package's ReuseTitle in the language of msgs.
+func (msgs Messages) ReuseTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReuseTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "reuseTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReuseTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "reuseTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReuseTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Make " + msgs.arg(name) + " reusable?"
+		case "zh-Hans":
+			return "将 " + name + " 设为可重用？"
+		}
+	}
+}
+
+// ReuseText says "It joins the account's policies, which other applications can use too."
+// in the language the app shows under cx.
+func ReuseText(cx *core.Scope) string { return textFor(cx, textReuseText) }
+
+// ReuseText is the package's ReuseText in the language of msgs.
+func (msgs Messages) ReuseText() string { return msgs.text(textReuseText) }
+
+// Reused says "The policy is reusable now"
+// in the language the app shows under cx.
+func Reused(cx *core.Scope) string { return textFor(cx, textReused) }
+
+// Reused is the package's Reused in the language of msgs.
+func (msgs Messages) Reused() string { return msgs.text(textReused) }
+
+// SingleSignOn says "Single sign-on"
+// in the language the app shows under cx.
+func SingleSignOn(cx *core.Scope) string { return textFor(cx, textSingleSignOn) }
+
+// SingleSignOn is the package's SingleSignOn in the language of msgs.
+func (msgs Messages) SingleSignOn() string { return msgs.text(textSingleSignOn) }
+
+// RedirectUrls says "Redirect URLs"
+// in the language the app shows under cx.
+func RedirectUrls(cx *core.Scope) string { return textFor(cx, textRedirectUrls) }
+
+// RedirectUrls is the package's RedirectUrls in the language of msgs.
+func (msgs Messages) RedirectUrls() string { return msgs.text(textRedirectUrls) }
+
+// BadRedirect says "{url} is not a whole address."
+// in the language the app shows under cx.
+func BadRedirect(cx *core.Scope, url string) string { return For(cx).BadRedirect(url) }
+
+// BadRedirect is the package's BadRedirect in the language of msgs.
+func (msgs Messages) BadRedirect(url string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BadRedirect(url))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "badRedirect", url); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BadRedirect; f != nil {
+					return f(url)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "badRedirect", url); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BadRedirect; f != nil {
+					return f(url)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(url) + " is not a whole address."
+		case "zh-Hans":
+			return url + " 不是完整的地址。"
+		}
+	}
+}
+
+// RefreshTokens says "Refresh tokens"
+// in the language the app shows under cx.
+func RefreshTokens(cx *core.Scope) string { return textFor(cx, textRefreshTokens) }
+
+// RefreshTokens is the package's RefreshTokens in the language of msgs.
+func (msgs Messages) RefreshTokens() string { return msgs.text(textRefreshTokens) }
+
+// LaunchUrl says "App Launcher URL"
+// in the language the app shows under cx.
+//
+// What the application's tile in the App Launcher opens.
+func LaunchUrl(cx *core.Scope) string { return textFor(cx, textLaunchUrl) }
+
+// LaunchUrl is the package's LaunchUrl in the language of msgs.
+func (msgs Messages) LaunchUrl() string { return msgs.text(textLaunchUrl) }
+
+// EntityId says "Entity ID"
+// in the language the app shows under cx.
+func EntityId(cx *core.Scope) string { return textFor(cx, textEntityId) }
+
+// EntityId is the package's EntityId in the language of msgs.
+func (msgs Messages) EntityId() string { return msgs.text(textEntityId) }
+
+// ConsumerUrl says "Assertion Consumer Service URL"
+// in the language the app shows under cx.
+func ConsumerUrl(cx *core.Scope) string { return textFor(cx, textConsumerUrl) }
+
+// ConsumerUrl is the package's ConsumerUrl in the language of msgs.
+func (msgs Messages) ConsumerUrl() string { return msgs.text(textConsumerUrl) }
+
+// NameId says "Name ID format"
+// in the language the app shows under cx.
+func NameId(cx *core.Scope) string { return textFor(cx, textNameId) }
+
+// NameId is the package's NameId in the language of msgs.
+func (msgs Messages) NameId() string { return msgs.text(textNameId) }
+
+// UserId says "User ID"
+// in the language the app shows under cx.
+func UserId(cx *core.Scope) string { return textFor(cx, textUserId) }
+
+// UserId is the package's UserId in the language of msgs.
+func (msgs Messages) UserId() string { return msgs.text(textUserId) }
+
+// Flows says "Flows"
+// in the language the app shows under cx.
+//
+// The OAuth flows of an OpenID Connect application.
+func Flows(cx *core.Scope) string { return textFor(cx, textFlows) }
+
+// Flows is the package's Flows in the language of msgs.
+func (msgs Messages) Flows() string { return msgs.text(textFlows) }
+
+// WithCode says "Authorization code"
+// in the language the app shows under cx.
+func WithCode(cx *core.Scope) string { return textFor(cx, textWithCode) }
+
+// WithCode is the package's WithCode in the language of msgs.
+func (msgs Messages) WithCode() string { return msgs.text(textWithCode) }
+
+// WithHybrid says "Hybrid"
+// in the language the app shows under cx.
+func WithHybrid(cx *core.Scope) string { return textFor(cx, textWithHybrid) }
+
+// WithHybrid is the package's WithHybrid in the language of msgs.
+func (msgs Messages) WithHybrid() string { return msgs.text(textWithHybrid) }
+
+// WithImplicit says "Implicit"
+// in the language the app shows under cx.
+func WithImplicit(cx *core.Scope) string { return textFor(cx, textWithImplicit) }
+
+// WithImplicit is the package's WithImplicit in the language of msgs.
+func (msgs Messages) WithImplicit() string { return msgs.text(textWithImplicit) }
+
+// ConfigUrl says "Configuration endpoint"
+// in the language the app shows under cx.
+func ConfigUrl(cx *core.Scope) string { return textFor(cx, textConfigUrl) }
+
+// ConfigUrl is the package's ConfigUrl in the language of msgs.
+func (msgs Messages) ConfigUrl() string { return msgs.text(textConfigUrl) }
+
+// Issuer says "Issuer"
+// in the language the app shows under cx.
+func Issuer(cx *core.Scope) string { return textFor(cx, textIssuer) }
+
+// Issuer is the package's Issuer in the language of msgs.
+func (msgs Messages) Issuer() string { return msgs.text(textIssuer) }
+
+// UserInfoUrl says "User info URL"
+// in the language the app shows under cx.
+func UserInfoUrl(cx *core.Scope) string { return textFor(cx, textUserInfoUrl) }
+
+// UserInfoUrl is the package's UserInfoUrl in the language of msgs.
+func (msgs Messages) UserInfoUrl() string { return msgs.text(textUserInfoUrl) }
+
+// SsoEndpoint says "SSO endpoint"
+// in the language the app shows under cx.
+func SsoEndpoint(cx *core.Scope) string { return textFor(cx, textSsoEndpoint) }
+
+// SsoEndpoint is the package's SsoEndpoint in the language of msgs.
+func (msgs Messages) SsoEndpoint() string { return msgs.text(textSsoEndpoint) }
+
+// Metadata says "SAML metadata"
+// in the language the app shows under cx.
+func Metadata(cx *core.Scope) string { return textFor(cx, textMetadata) }
+
+// Metadata is the package's Metadata in the language of msgs.
+func (msgs Messages) Metadata() string { return msgs.text(textMetadata) }
+
+// PublicKey says "Public key"
+// in the language the app shows under cx.
+func PublicKey(cx *core.Scope) string { return textFor(cx, textPublicKey) }
+
+// PublicKey is the package's PublicKey in the language of msgs.
+func (msgs Messages) PublicKey() string { return msgs.text(textPublicKey) }
