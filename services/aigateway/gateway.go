@@ -18,12 +18,22 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// gatewayPage is a gateway's logs and URLs.
+// tab is a part of a gateway's page.
+type tab uint8
+
+const (
+	tabLogs tab = iota
+	tabUsage
+	tabEndpoints
+)
+
+// gatewayPage is a gateway's logs, numbers and URLs.
 type gatewayPage struct {
 	*overview
 	cx      *core.Scope
 	gateway *core.Signal[Gateway]
-	urls    *core.Signal[bool]
+	tab     *core.Signal[tab]
+	history *history
 	form    *editor
 	confirm *kit.Confirm
 
@@ -156,9 +166,11 @@ func (c *Client) page(ctx context.Context, id string, at place, q LogQuery) (Log
 }
 
 func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
-	p := &gatewayPage{overview: o, cx: cx, gateway: core.NewSignal(cx, g), urls: core.NewSignal(cx, false), confirm: kit.NewConfirm(cx), model: core.NewSignal(cx, ""), provider: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), typed: core.NewSignal(cx, ""), period: core.NewSignal(cx, time.Duration(0)), at: core.NewSignal(cx, place{}),
+	p := &gatewayPage{overview: o, cx: cx, gateway: core.NewSignal(cx, g), tab: core.NewSignal(cx, tabLogs), confirm: kit.NewConfirm(cx), model: core.NewSignal(cx, ""), provider: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), typed: core.NewSignal(cx, ""), period: core.NewSignal(cx, time.Duration(0)), at: core.NewSignal(cx, place{}),
 		outcome: core.NewSignal(cx, either), cached: core.NewSignal(cx, either), seen: core.NewSignal(cx, false), rows: core.NewSignalFunc[[]Log](cx, nil, nil), models: core.NewSignalFunc(cx, nil, slices.Equal[[]string]),
 		next: core.NewSignal(cx, mark{}), loading: core.NewSignal(cx, false), failed: core.NewSignal[error](cx, nil)}
+	usage := core.NewMemo(cx, func() bool { return p.tab.Get() == tabUsage })
+	p.history = newHistory(cx, o.client, g.ID, usage.Get)
 	p.form = newEditor(cx, o.client, func(g Gateway) {
 		p.gateway.Set(g)
 		kit.Notify(o.cx, locales.Saved(o.cx))
@@ -291,16 +303,25 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 	}
 	return kit.Page{Title: id, Back: back, TestID: "gateway-page",
 		Actions: []core.Node{
-			core.Show{When: func() bool { return !p.urls.Get() }, Then: func(cx *core.Scope) core.Node {
-				return kit.Refresh(cx, p.first.Loading, func() { p.first.Refetch(); p.gateways.Refetch() })
-			}},
+			core.Dynamic(func(cx *core.Scope) core.Node {
+				switch p.tab.Get() {
+				case tabLogs:
+					return kit.Refresh(cx, p.first.Loading, func() { p.first.Refetch(); p.gateways.Refetch() })
+				case tabUsage:
+					return kit.Refresh(cx, p.history.usage.Loading, p.history.usage.Refetch)
+				}
+				return nil
+			}),
 			ui.IconButton{Icon: lucide.Pencil, Label: locales.Edit(cx), OnPress: func() { p.form.edit(p.gateway.GetUntracked()) }, TestID: "edit"},
 			kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashGateway.In(p.client.accountID, id)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
 		},
 		Body: core.Group{core.VStack(ui.FillRest,
-			kit.Bar(ui.Tabs[bool]{Label: id, Value: p.urls.Get, OnChange: p.urls.Set, Options: []ui.Option[bool]{{Value: false, Label: locales.Logs(cx)}, {Value: true, Label: locales.Endpoints(cx)}}, TestID: "tabs"}),
+			kit.Bar(ui.Tabs[tab]{Label: id, Value: p.tab.Get, OnChange: p.tab.Set, Options: []ui.Option[tab]{{Value: tabLogs, Label: locales.Logs(cx), TestID: "tab-logs"}, {Value: tabUsage, Label: locales.Analytics(cx), TestID: "tab-analytics"}, {Value: tabEndpoints, Label: locales.Endpoints(cx), TestID: "tab-endpoints"}}, TestID: "tabs"}),
 			core.Dynamic(func(cx *core.Scope) core.Node {
-				if p.urls.Get() {
+				switch p.tab.Get() {
+				case tabUsage:
+					return p.history.view(cx)
+				case tabEndpoints:
 					return p.endpoints(cx)
 				}
 				return p.logs(cx)
