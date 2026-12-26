@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
@@ -16,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's custom rules, IP access rules, rate limiting rules, bot settings and security events, and edits all but the events. It fills what holds it.
+// View shows a zone's custom rules, IP access rules, rate limiting rules, managed rules, bot settings and security events, and edits all but the events. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -33,17 +34,20 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
 // The tabs of the first page.
 const (
-	tabRules  = "rules"
-	tabAccess = "access"
-	tabLimits = "limits"
-	tabBots   = "bots"
-	tabEvents = "events"
+	tabRules   = "rules"
+	tabAccess  = "access"
+	tabLimits  = "limits"
+	tabManaged = "managed"
+	tabBots    = "bots"
+	tabEvents  = "events"
 )
 
-// route is a page of the stack: the tabs, or the form of a rule of phase, which has no ID when it is new.
+// route is a page of the stack: the tabs, or the form of a rule of phase, which has no ID when it is new. In the phase ManagedRules it is one of Cloudflare's sets, or an exception to them.
 type route struct {
-	phase string
-	rule  Rule
+	phase     string
+	rule      Rule
+	set       *ManagedSet
+	exception *Exception
 }
 
 // page is the view's state. Each tab loads as it is first shown.
@@ -59,6 +63,7 @@ type page struct {
 	// allowance is what the plan lets the rate limiting rules have.
 	allowance *core.Resource[Allowance]
 	access    *accessTab
+	managed   *managedTab
 	bots      *botsTab
 	events    *eventsTab
 	task      *kit.Task
@@ -73,6 +78,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.Allowance(ctx, v.ZoneID)
 	})
 	p.access = newAccessTab(p)
+	p.managed = newManagedTab(p)
 	p.bots = newBotsTab(p)
 	p.events = newEventsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
@@ -82,6 +88,11 @@ func (v View) build(cx *core.Scope) core.Node {
 				return newRulePage(p.custom, cx, r.rule).screen(cx)
 			case RateLimiting:
 				return newRulePage(p.limits, cx, r.rule).screen(cx)
+			case ManagedRules:
+				if r.set != nil {
+					return newSetPage(p.managed, cx, *r.set).screen(cx)
+				}
+				return newExceptionPage(p.managed, cx, r.exception).screen(cx)
 			}
 			if v.Back != nil {
 				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -113,6 +124,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 				return p.access.view(cx)
 			case tabLimits:
 				return p.limitsView(cx)
+			case tabManaged:
+				return p.managed.view(cx)
 			case tabBots:
 				return p.bots.view(cx)
 			case tabEvents:
@@ -126,6 +139,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.access.rules.Loading()
 		case tabLimits:
 			return p.limits.rules.Loading()
+		case tabManaged:
+			return p.managed.managed.Loading()
 		case tabBots:
 			return p.bots.bots.Loading()
 		case tabEvents:
@@ -140,6 +155,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		case tabLimits:
 			p.limits.rules.Refetch()
 			p.allowance.Refetch()
+		case tabManaged:
+			p.managed.refresh()
 		case tabBots:
 			p.bots.bots.Refetch()
 		case tabEvents:
@@ -151,11 +168,13 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	add := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch p.tab.Get() {
 		case tabRules:
-			return p.addButton(cx, func() { p.nav.Push(route{customPhase, Rule{Action: ManagedChallenge, Enabled: true}}) }, nil)
+			return p.addButton(cx, func() { p.nav.Push(route{phase: customPhase, rule: Rule{Action: ManagedChallenge, Enabled: true}}) }, nil)
 		case tabAccess:
 			return p.addButton(cx, func() { p.access.edit(AccessRule{Mode: Block}) }, nil)
 		case tabLimits:
-			return p.addButton(cx, func() { p.nav.Push(route{RateLimiting, newLimit()}) }, p.full)
+			return p.addButton(cx, func() { p.nav.Push(route{phase: RateLimiting, rule: newLimit()}) }, p.full)
+		case tabManaged:
+			return kit.New(ui.Button{Text: locales.AddException(cx), Icon: lucide.Plus, OnPress: func() { p.nav.Push(route{phase: ManagedRules, exception: &Exception{Enabled: true}}) }, TestID: "add"})
 		}
 		return core.Group{}
 	})
@@ -168,7 +187,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabRules, locales.CustomRules(cx)), option(tabAccess, locales.AccessRules(cx)), option(tabLimits, locales.RateLimits(cx)), option(tabBots, locales.Bots(cx)), option(tabEvents, locales.Events(cx))}}
+		option(tabRules, locales.CustomRules(cx)), option(tabAccess, locales.AccessRules(cx)), option(tabLimits, locales.RateLimits(cx)), option(tabManaged, locales.SourceManaged(cx)), option(tabBots, locales.Bots(cx)), option(tabEvents, locales.Events(cx))}}
 	return kit.Strip(cx, list)
 }
 
@@ -197,6 +216,8 @@ func actionText(cx *core.Scope, action string) string {
 		return locales.Allow(cx)
 	case "bypass":
 		return locales.Bypass(cx)
+	case scores:
+		return locales.AddScore(cx)
 	}
 	return action
 }
