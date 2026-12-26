@@ -264,6 +264,10 @@ var places = []struct {
 	{"notifications", "webhooks", nil, "id:tab-webhooks", "text:Ops chat"},
 	{"notifications", "PagerDuty", nil, "id:tab-pagerduty", "text:Website on call"},
 	{"notifications", "history", nil, "id:tab-history", "id:record"},
+	{"billing", "usage", nil, "", "id:chart"},
+	{"billing", "product", nil, "id:product-Workers AI Neurons", "id:used"},
+	{"billing", "subscriptions", nil, "id:tab-subscriptions", "text:Workers Paid"},
+	{"billing", "history", nil, "id:tab-history", "id:entry"},
 }
 
 // TestUnreadPages opens each page while Cloudflare fails, which it says, in its own words and with a way to try again that brings the page; and with nulls for what Cloudflare may leave out, which no page may break on or wait for.
