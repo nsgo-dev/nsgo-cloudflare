@@ -152,3 +152,6 @@ id: "Tunnel ID"
 moreFor:
   message: "More for {name}"
   description: "Names the menu of one row of a table; name is the row's."
+wentDown:
+  message: "Tunnel {name} is down"
+  description: "The title of a system notification."

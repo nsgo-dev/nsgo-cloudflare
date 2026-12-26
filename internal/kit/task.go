@@ -18,6 +18,8 @@ import (
 
 // Task runs requests that change something, one at a time: Busy drives a button's spinner, and a second Run while one goes does nothing, so a double press never sends a request twice.
 type Task struct {
+	// Ends, unless nil, hears how each run ended that nobody gave up, after done.
+	Ends func(err error)
 	cx   *core.Scope
 	busy *core.Signal[bool]
 	err  *core.Signal[error]
@@ -122,6 +124,9 @@ func (t *Task) run(work func(ctx context.Context) error, done func(), quiet bool
 				t.now = nil
 				t.busy.Set(false)
 				t.unsure = err != nil && unsure(err)
+			}
+			if !stopped {
+				defer ended(t.Ends, err)
 			}
 			if err == nil {
 				if done != nil {

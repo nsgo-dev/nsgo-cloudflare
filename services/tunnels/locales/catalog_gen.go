@@ -72,6 +72,7 @@ var Parameters = map[string][]string{
 	"NetworksFailed":  {"detail"},
 	"PausedWith":      {"n"},
 	"MoreFor":         {"name"},
+	"WentDown":        {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -97,6 +98,7 @@ type Translation struct {
 	NetworksFailed  func(detail string) string
 	PausedWith      func(n int) string
 	MoreFor         func(name string) string
+	WentDown        func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -700,6 +702,7 @@ func init() {
 		i18n.MessageSpec{Key: "networksFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "pausedWith", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "wentDown", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -783,6 +786,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.MoreFor != nil {
 		s.MoreFor = t.MoreFor
+	}
+	if t.WentDown != nil {
+		s.WentDown = t.WentDown
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2415,6 +2421,51 @@ func (msgs Messages) MoreFor(name string) string {
 			return "More for " + msgs.arg(name)
 		case "zh-Hans":
 			return name + " 的更多操作"
+		}
+	}
+}
+
+// WentDown says "Tunnel {name} is down"
+// in the language the app shows under cx.
+//
+// The title of a system notification.
+func WentDown(cx *core.Scope, name string) string { return For(cx).WentDown(name) }
+
+// WentDown is the package's WentDown in the language of msgs.
+func (msgs Messages) WentDown(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WentDown(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "wentDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WentDown; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "wentDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WentDown; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Tunnel " + msgs.arg(name) + " is down"
+		case "zh-Hans":
+			return "隧道 " + name + " 已断开"
 		}
 	}
 }

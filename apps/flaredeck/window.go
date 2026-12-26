@@ -25,6 +25,8 @@ type window struct {
 	spoken  *core.Signal[int]
 	place   *core.Signal[console.Place]
 	account *core.Signal[string]
+	// number tells it apart from the others of this launch.
+	number int
 	// self is the system's window, nil on a phone.
 	self *desktop.Window
 	// opening says that the next console starts with the page of start rather than with the sidebar.
@@ -35,7 +37,8 @@ const windowShortcut = "mod+shift+n"
 
 // newWindow is one that lives as long as cx, at place in account.
 func (s *state) newWindow(cx *core.Scope, place console.Place, account string) *window {
-	w := &window{state: s, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
+	s.numbered++
+	w := &window{state: s, number: s.numbered, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
 	s.windows = append(s.windows, w)
 	return w
 }

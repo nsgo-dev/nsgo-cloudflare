@@ -69,6 +69,12 @@ func newDetail(p *page, cx *core.Scope, t Tunnel) *detail {
 		return p.client.Config(ctx, p.AccountID, t.ID)
 	})
 	d.host, d.removal, d.private, d.log = newHostForm(d), newHostRemoval(d), newPrivateRoutes(d), newConnectorLog(d)
+	p.detail = d
+	cx.Cleanup(func() {
+		if p.detail == d {
+			p.detail = nil
+		}
+	})
 	return d
 }
 

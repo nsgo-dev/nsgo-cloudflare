@@ -55,6 +55,7 @@ func (e *Export[T]) Item(cx *core.Scope, disabled func() bool, name func() strin
 		e.read.Set(0)
 		var all []T
 		file, work := core.Untracked(cx, name), core.Untracked(cx, read)
+		e.task.Ends = TellEnd(e.cx, Exporting, func() string { return file })
 		e.task.Run(func(ctx context.Context) (err error) {
 			all, err = work(ctx, func(n int) {
 				e.cx.Post(func() {

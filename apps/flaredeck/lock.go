@@ -112,6 +112,7 @@ func (s *state) unlock() {
 		case core.BiometricSuccess:
 			s.lock.locked.Set(false)
 			s.begin()
+			s.app.Post(func() { s.pressed(s.notices.waiting) })
 		case core.BiometricCancelled:
 		case core.BiometricUnavailable:
 			s.lock.refusal.Set(locales.CannotUnlock(s.app))

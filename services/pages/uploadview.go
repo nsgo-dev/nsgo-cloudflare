@@ -139,7 +139,7 @@ func (f *uploadForm) about(cx *core.Scope) core.Node {
 
 func (f *uploadForm) dialog(cx *core.Scope) core.Node {
 	var started Deployment
-	return kit.Form{Open: f.open, Title: locales.Deploy(cx), Action: locales.Deploy(cx), TestID: "upload-form", Reload: f.changed,
+	return kit.Form{Open: f.open, Title: locales.Deploy(cx), Action: locales.Deploy(cx), TestID: "upload-form", Reload: f.changed, Ends: kit.TellEnd(cx, kit.Uploading, func() string { return f.name }),
 		Fields: []core.Node{
 			kit.Field{Label: locales.Folder(cx), Control: ui.Button{Icon: lucide.FolderOpen, Variant: ui.ButtonSecondary, OnPress: f.pick, TestID: "upload-folder", TextFunc: func() string {
 				if d := f.picked.Get(); d != nil {

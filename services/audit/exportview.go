@@ -58,6 +58,7 @@ func (p *page) export(format Format) {
 	// handed keeps the file from going with the page, once somebody else removes it.
 	handed := func() bool { return true }
 	stopped := false
+	p.exporting.Ends = kit.TellEnd(p.cx, kit.Exporting, func() string { return file.Name })
 	p.exporting.Run(func(ctx context.Context) error {
 		write := func(w io.Writer) error {
 			return p.client.Export(ctx, p.AccountID, f, format, w, func(n int) {

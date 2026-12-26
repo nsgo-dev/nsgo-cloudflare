@@ -138,6 +138,7 @@ func (d *databasePage) export() {
 	d.cx.Run(func() { page = d.cx.Context() })
 	// handed keeps the file from going with the page, once somebody else removes it.
 	handed := func() bool { return true }
+	d.exporting.Ends = kit.TellEnd(d.cx, kit.Exporting, func() string { return d.db.Name })
 	d.exporting.Run(func(ctx context.Context) error {
 		if dir == "" {
 			// The web keeps no files.

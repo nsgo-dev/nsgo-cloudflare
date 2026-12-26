@@ -49,6 +49,10 @@ type View struct {
 	Link func(account string, place Place) string
 	// Marks, when set, keeps what the user pins and had open lately, which the sidebar and the finder then show.
 	Marks Keeper
+	// OnEnded, when set, hears as something ends that takes long, for the app to tell a user who is elsewhere. It hears only of what the console shows or does: a deployment, a build or a tunnel of a page the user left is no longer followed.
+	OnEnded func(Ended)
+	// Watching reports whether OnEnded is wanted now, always when nil. While it is and the window is not in front, the tunnels that show are asked for once a minute, which nothing else does.
+	Watching func() bool
 	// Opened has a narrow window start with the selected service, and not with the sidebar.
 	Opened bool
 	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
@@ -75,6 +79,32 @@ type Place struct {
 
 // Hold says that a service's view, whose scope is cx, loses something by going away while lost holds, such as text not saved. The console then asks before it shows another service or account.
 func Hold(cx *core.Scope, lost func() bool) { kit.Hold(cx, lost) }
+
+// Ended is something the user waited for that came to its end, or that stopped working: a deployment, a build, an upload, an import, an export or a tunnel.
+type Ended struct {
+	// Service and Account are the IDs of where it is, for Selected and Account to open.
+	Service, Account string
+	// ID is the thing's, the same however often its end is told, as for the notification of one to replace the other.
+	ID string
+	// Title and Detail say what ended and how, in the user's language.
+	Title, Detail string
+	Failed        bool
+}
+
+// watch has the service tell OnEnded.
+func (v View) watch(cx *core.Scope, service, account string) {
+	if v.OnEnded == nil {
+		return
+	}
+	kit.ProvideWatch(cx, &kit.Watch{
+		Tell: func(e kit.Ended) {
+			v.OnEnded(Ended{Service: service, Account: account, ID: e.ID, Title: e.Title, Detail: e.Detail, Failed: e.Failed})
+		},
+		Away: func() bool {
+			return cx.Env().Lifecycle() != core.LifecycleActive && (v.Watching == nil || v.Watching())
+		},
+	})
+}
 
 // ServiceShortcut is the key that shows the service i of View.Services, counted from zero, empty after the ninth: for the menu of an app that shows them there too, which then gets the key.
 func ServiceShortcut(i int) string {
@@ -312,6 +342,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 				for _, s := range v.ServicesFunc() {
 					if s.ID == id {
 						kit.ProvideGrant(cx, denied.grant(a.ID, s))
+						v.watch(cx, s.ID, a.ID)
 						return s.View(v.Session, a)
 					}
 				}

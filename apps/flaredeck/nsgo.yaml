@@ -12,7 +12,7 @@ apple:
     NSFaceIDUsageDescription: Flaredeck asks for Face ID to unlock, when you turn that on in its settings.
 
 android:
-  permissions: [USE_BIOMETRIC]
+  permissions: [USE_BIOMETRIC, POST_NOTIFICATIONS]
 
 dev:
   target: native

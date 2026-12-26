@@ -281,7 +281,7 @@ func (h *history) pick() {
 // uploadDialog uploads the picked file, and shows the version it made.
 func (h *history) uploadDialog(cx *core.Scope) core.Node {
 	var made Version
-	return kit.Form{Open: h.uploading, Title: locales.UploadVersion(cx), Action: locales.Upload(cx), TestID: "upload", Reload: h.changed,
+	return kit.Form{Open: h.uploading, Title: locales.UploadVersion(cx), Action: locales.Upload(cx), TestID: "upload", Reload: h.changed, Ends: kit.TellEnd(cx, kit.Uploading, func() string { return h.name }),
 		Fields: []core.Node{
 			core.Text{Content: locales.UploadText(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
 			moduleField(cx, h.module.Get),

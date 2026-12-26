@@ -85,6 +85,9 @@ type transfers struct {
 	confirm *kit.Confirm
 	// uploaded and deleted count what ended well since the tray last had none of them going.
 	uploaded, deleted int
+	// lost is what the first of the uploads failed for since then, and into the bucket of the last.
+	lost error
+	into string
 	// changed runs after a batch of uploads or a deletion changed a bucket.
 	changed func()
 }
@@ -297,7 +300,13 @@ func (t *transfers) run(item transfer) {
 
 func (t *transfers) finish(item transfer, err error) {
 	delete(t.live, item.ID)
+	if item.Kind == upload {
+		t.into = item.Bucket.Name
+	}
 	if err != nil && session.KindOf(err) != session.KindCanceled && t.update(item.ID, func(i *transfer) { i.State, i.cancel, i.Err = failed, nil, err }) {
+		if item.Kind == upload && t.lost == nil {
+			t.lost = err
+		}
 		t.start()
 		t.settle()
 		return
@@ -326,6 +335,11 @@ func (t *transfers) settle() {
 		return slices.ContainsFunc(t.items.GetUntracked(), func(i transfer) bool { return i.Kind == kind && i.State != failed && i.State != taken })
 	}
 	changed := false
+	if (t.uploaded > 0 || t.lost != nil) && !going(upload) {
+		// Any of them that failed is what the user comes back for.
+		kit.TellEnd(t.cx, kit.Uploading, func() string { return t.into })(t.lost)
+		t.lost = nil
+	}
 	if t.uploaded > 0 && !going(upload) {
 		kit.Notify(t.cx, locales.Uploaded(t.cx, t.uploaded))
 		t.uploaded, changed = 0, true
