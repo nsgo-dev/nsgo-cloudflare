@@ -26,7 +26,7 @@ type Form struct {
 	Done   func()
 	// Reload, when set, loads what the form changes again. It runs when the form closes after a request that may have been carried out though it did not succeed, as one whose answer was lost.
 	Reload func()
-	// Unsaved, when set, reports whether closing the form loses what is worth a question, as in a form of many fields: Cancel then asks, and Escape leaves the form open.
+	// Unsaved, when set, reports whether closing the form loses what is worth a question, as in a form of many fields: Cancel, Escape and a press outside then ask.
 	Unsaved func() bool
 	// Danger, when set, is another action at the start of the footer, such as deleting what the form edits.
 	Danger core.Node
@@ -92,11 +92,12 @@ func (f Form) Render(cx *core.Scope) core.Node {
 			Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
 	}})
 	dialog := ui.Dialog{Open: f.Open.Get, OnOpenChange: func(open bool, _ base.Reason) { f.Open.Set(open) }, Title: f.Title, TestID: f.TestID,
-		// Children that were typed into are not lost to a stray press outside, nor to Escape where Cancel would ask.
-		NoCloseOnBackdropPress: true, NoCloseOnEscape: f.Unsaved != nil, Children: children, Footer: footer}
+		// What was typed is not lost to a stray press outside.
+		NoCloseOnBackdropPress: true, Children: children, Footer: footer}
 	if f.Unsaved == nil {
 		return dialog
 	}
+	dialog.NoCloseOnEscape, dialog.OnCancel = true, leave
 	return core.Group{dialog, confirm}
 }
 
@@ -120,7 +121,7 @@ func (e Entry) Render(cx *core.Scope) core.Node {
 type Field struct {
 	Label   string
 	Control core.Node
-	// Invalid, when set, marks the label while what the control holds cannot be used: an Input tells only screen readers.
+	// Invalid, when set, reports whether what the control holds cannot be used.
 	Invalid func() bool
 	// Rule says under the control what it takes, while Invalid holds: a colour alone says nothing to who cannot tell it.
 	Rule string
@@ -138,13 +139,7 @@ func (f Field) Render(*core.Scope) core.Node {
 			return core.Text{Content: f.Rule, Role: core.RoleAlert, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorDanger})}
 		}})
 	}
-	label := core.Text{Content: f.Label, StyleFunc: func() core.Style {
-		color := core.ColorTextMuted
-		if f.Invalid != nil && f.Invalid() {
-			color = core.ColorDanger
-		}
-		return ui.TypeCaption.Merge(core.Style{Color: color, FontWeight: ui.Medium})
-	}}
+	label := core.Text{Content: f.Label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}
 	return core.VStack(core.Style{Gap: 6}, append([]core.Node{label}, below...)...)
 }
 

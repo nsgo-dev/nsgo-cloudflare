@@ -161,21 +161,3 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
-
-func TestHighlight(t *testing.T) {
-	lines := []string{"SELECT 'a", "b' -- x", "/* y", "z */ FROM \"FROM\" WHERE n = 12", ""}
-	got := highlight{}.Highlight(lines, 0, len(lines))
-	want := [][]string{{"keyword SELECT", "string 'a"}, {"string b'", "comment -- x"}, {"comment /* y"}, {"comment z */", "keyword FROM", "keyword WHERE", "number 12"}, nil}
-	for i, tokens := range got {
-		var words []string
-		for _, tk := range tokens {
-			words = append(words, tk.Kind+" "+lines[i][tk.Start:tk.End])
-		}
-		if !slices.Equal(words, want[i]) {
-			t.Errorf("line %d is %q, want %q", i, words, want[i])
-		}
-	}
-	if tail := (highlight{}).Highlight(lines, 3, 4); len(tail) != 1 || len(tail[0]) != 4 {
-		t.Errorf("line 3 alone is %v", tail)
-	}
-}

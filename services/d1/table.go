@@ -399,7 +399,7 @@ func (f cellField) render(cx *core.Scope, column gridColumn) core.Node {
 func (p *tablePage) definition(cx *core.Scope, open *core.Signal[bool], t Table) core.Node {
 	return kit.Info{Open: open, Title: locales.Definition(cx), TestID: "definition-info", Children: []core.Node{
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: 8, Padding: core.Edges{Top: 8, Left: 8, Bottom: 8, Right: 36}}, Children: []core.Node{
-			editor.Editor{DefaultValue: t.SQL, ReadOnly: true, Highlighter: highlighter, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, MinRows: 3, MaxRows: 16, ScrollBeyondLastLine: -1,
+			editor.Editor{DefaultValue: t.SQL, ReadOnly: true, Language: "sql", SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, MinRows: 3, MaxRows: 16, ScrollBeyondLastLine: -1,
 				Label: locales.Definition(cx)},
 			core.View{Style: core.Style{Position: core.Absolute, Top: core.Pt(4), Right: core.Pt(4)}, Children: []core.Node{kit.CopyButton(cx, locales.Definition(cx), func() string { return t.SQL })}},
 		}},
