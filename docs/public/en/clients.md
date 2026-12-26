@@ -177,4 +177,19 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## Change how requests are sent
 
-`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, and `Pace` for [the rate limit](#stay-under-the-rate-limit). A session never changes once made, so goroutines can share it.
+`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, `Pace` for [the rate limit](#stay-under-the-rate-limit), and `OnRequest` for [a log](#log-the-requests). A session never changes once made, so goroutines can share it.
+
+### Log the requests
+
+`OnRequest` hears of every request, those of the SDK and of the views included:
+
+```go
+s := session.New(credentials, session.Config{OnRequest: func(r session.Request) {
+	slog.Info("cloudflare", "method", r.Method, "path", r.Path, "status", r.Status, "took", r.Duration, "ray", r.RayID)
+}})
+```
+
+- It gets no header, query or body, so no credential or secret reaches it. A path has IDs in it, and names such as a KV key's.
+- `Status` is 0 when no answer came.
+- It runs on the goroutine that sent the request. In a view, bring what it hears to the engine's goroutine with `Scope.Post` before you touch a signal.
+- Live logs and files that go to or come from an address Cloudflare signed do not pass it.
