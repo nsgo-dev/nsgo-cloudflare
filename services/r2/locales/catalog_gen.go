@@ -81,6 +81,7 @@ var Parameters = map[string][]string{
 	"UploadLinkUntil":   {"name", "time_"},
 	"BandwidthNote":     {"size"},
 	"EndpointOf":        {"jurisdiction"},
+	"ExpiresIn":         {"when"},
 	"RevokeTitle":       {"name"},
 	"Revoked":           {"name"},
 	"SettingsOf":        {"name"},
@@ -134,6 +135,7 @@ type Translation struct {
 	UploadLinkUntil   func(name string, time_ string) string
 	BandwidthNote     func(size string) string
 	EndpointOf        func(jurisdiction string) string
+	ExpiresIn         func(when string) string
 	RevokeTitle       func(name string) string
 	Revoked           func(name string) string
 	SettingsOf        func(name string) string
@@ -259,6 +261,7 @@ const (
 	textChooseBuckets
 	textExpires
 	textNever
+	textNeverExpires
 	textUntilRevoked
 	textStatus
 	textDisabled
@@ -412,6 +415,7 @@ var keyOfText = [numTexts]string{
 	"chooseBuckets",
 	"expires",
 	"never",
+	"neverExpires",
 	"untilRevoked",
 	"status",
 	"disabled",
@@ -563,6 +567,7 @@ All buckets
 Choose buckets
 Expires
 Never
+Never expires
 Until revoked
 Status
 Disabled
@@ -714,6 +719,7 @@ S3 API
 选择存储桶
 过期时间
 永不
+永不过期
 直到吊销
 状态
 已停用
@@ -861,6 +867,7 @@ func init() {
 		i18n.MessageSpec{Key: "uploadLinkUntil", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "bandwidthNote", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "endpointOf", Params: []i18n.Param{{Name: "jurisdiction", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "expiresIn", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "revoked", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "settingsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -990,6 +997,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.EndpointOf != nil {
 		s.EndpointOf = t.EndpointOf
+	}
+	if t.ExpiresIn != nil {
+		s.ExpiresIn = t.ExpiresIn
 	}
 	if t.RevokeTitle != nil {
 		s.RevokeTitle = t.RevokeTitle
@@ -2918,6 +2928,58 @@ func Never(cx *core.Scope) string { return textFor(cx, textNever) }
 
 // Never is the package's Never in the language of msgs.
 func (msgs Messages) Never() string { return msgs.text(textNever) }
+
+// ExpiresIn says "Expires {when}"
+// in the language the app shows under cx.
+//
+// when is a relative time, such as: in 3 days.
+func ExpiresIn(cx *core.Scope, when string) string { return For(cx).ExpiresIn(when) }
+
+// ExpiresIn is the package's ExpiresIn in the language of msgs.
+func (msgs Messages) ExpiresIn(when string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ExpiresIn(when))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "expiresIn", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ExpiresIn; f != nil {
+					return f(when)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "expiresIn", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ExpiresIn; f != nil {
+					return f(when)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Expires " + msgs.arg(when)
+		case "zh-Hans":
+			return when + "过期"
+		}
+	}
+}
+
+// NeverExpires says "Never expires"
+// in the language the app shows under cx.
+func NeverExpires(cx *core.Scope) string { return textFor(cx, textNeverExpires) }
+
+// NeverExpires is the package's NeverExpires in the language of msgs.
+func (msgs Messages) NeverExpires() string { return msgs.text(textNeverExpires) }
 
 // UntilRevoked says "Until revoked"
 // in the language the app shows under cx.
