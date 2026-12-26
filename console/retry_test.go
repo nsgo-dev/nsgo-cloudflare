@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
@@ -130,6 +131,7 @@ func TestGone(t *testing.T) {
 		"configuration": func() error { return hyperdrive.NewClient(s).Delete(ctx, "a", "c") },
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
+		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
 		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
 	} {
 		if err := remove(); err != nil {

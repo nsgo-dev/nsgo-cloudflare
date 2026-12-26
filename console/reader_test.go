@@ -54,6 +54,7 @@ func TestReader(t *testing.T) {
 func TestReaderForms(t *testing.T) {
 	for _, way := range [][]string{
 		{"access", "id:tab-policies", "text:Contractors, approved"},
+		{"members", "text:Sam Ortiz", "id:edit"},
 		{"tokens", "text:Backup to R2", "id:edit"},
 		{"r2", "text:acme-assets", "id:settings"},
 		{"queues", "text:image-uploads", "id:browse"},

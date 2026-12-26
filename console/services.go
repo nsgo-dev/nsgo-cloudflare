@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
@@ -81,6 +82,9 @@ func Services() []Service {
 		}},
 		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, View: func(s *session.Session, a session.Account) core.Node {
 			return turnstile.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "members", Section: locales.Manage, Title: locales.Members, Icon: lucide.Users, View: func(s *session.Session, a session.Account) core.Node {
+			return members.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "tokens", Section: locales.Manage, Title: locales.Tokens, Icon: lucide.KeySquare, View: func(s *session.Session, a session.Account) core.Node {
 			return tokens.View{Session: s, AccountID: a.ID}

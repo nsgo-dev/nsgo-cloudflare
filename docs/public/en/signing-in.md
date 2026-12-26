@@ -22,7 +22,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 
 | For | Keys |
 | --- | --- |
-| Accounts, audit log | `account_settings` (read) |
+| Accounts, members, audit log | `account_settings` (read) |
 | Websites | `zone`, `zone_settings`, `cache` (purge), `ssl_and_certificates` (read), `analytics` (read) |
 | DNS | `dns` |
 | Email Routing | `email_routing_rule`, `email_routing_address` |
@@ -50,6 +50,10 @@ The filled-in form does not let Flaredeck change API tokens. Sign in with a toke
 
 - For your own tokens, make it from Cloudflare's **Create additional tokens** template.
 - For an account's tokens, give it **Account API Tokens: Edit**.
+
+### Manage members
+
+The filled-in form lets Flaredeck list members, not change them. To invite people, change their roles or remove them, give the token **Account Settings: Edit**. Its user must be a Super Administrator with a verified email address.
 
 ## Sign in with the global API key
 
