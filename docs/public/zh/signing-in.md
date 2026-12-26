@@ -45,9 +45,9 @@ order: 5
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
 | 账户的 API 令牌 | `account_api_tokens`（read） |
 
-### 查看已注册的域名
+### 查看和注册域名
 
-预先填好的权限不包括这一项。请加上账户的 Registrar 权限：读取可以查看域名，写入还可以开关自动续费。
+预先填好的权限不包括这一项。请加上账户的 Registrar 权限：读取可以查看域名，写入还可以开关自动续费和注册域名，注册会向账户扣款。
 
 ### 管理 API 令牌
 
