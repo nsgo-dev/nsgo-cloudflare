@@ -220,6 +220,23 @@ after:
   message: "{span}后"
 onDay:
   message: "{day} "
+notifications: "事件通知"
+noNotifications: "没有通知"
+addNotification: "添加通知"
+removeNotification:
+  message: "移除发往 {queue} 的通知，{keys}"
+removeNotificationTitle:
+  message: "不再通知 {queue}？"
+events: "事件"
+objectStored: "对象被创建或覆盖"
+objectDeleted: "对象被删除或过期"
+everyObject: "所有对象"
+queue: "队列"
+queueID: "队列 ID"
+chooseQueue: "选择队列"
+noQueues: "没有队列"
+keyStarts: "键开头为"
+keyEnds: "键结尾为"
 editJson: "以 JSON 编辑"
 addRule: "添加规则"
 badJson:

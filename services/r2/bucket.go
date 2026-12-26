@@ -54,6 +54,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 	lifecycle := core.NewResource(cx, version, func(ctx context.Context, _ int, _ core.ResourceInfo) (Rules[LifecycleRule], error) {
 		return v.client.Lifecycle(ctx, v.AccountID, b.Ref)
 	})
+	told := p.newNotices(cx)
 	adding := core.NewSignal(cx, false)
 	accent := func(text, id string, press func()) core.Node {
 		return ui.FormRow{Title: text, Variant: ui.FormRowAccent, OnPress: press, TestID: id}
@@ -94,15 +95,16 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			}),
 			edit(locales.Lifecycle(cx), pageLifecycle),
 		}},
+		told.section(cx),
 		ui.FormSection{TestID: "danger", Children: []core.Node{
 			ui.FormRow{Title: locales.EmptyBucket(cx), Variant: ui.FormRowDanger, OnPress: p.empty, TestID: "empty-bucket"},
 			ui.FormRow{Title: locales.DeleteBucket(cx), Variant: ui.FormRowDanger, OnPress: p.delete, TestID: "delete-bucket"},
 		}},
 	)
 	loading := func() bool {
-		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading()
+		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || told.list.Loading()
 	}
-	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), p.confirm},
+	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), told.form(cx), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, loading, func() {
 			usage.Refetch()
 			p.about.Refetch()
@@ -110,6 +112,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			p.domains.Refetch()
 			cors.Refetch()
 			lifecycle.Refetch()
+			told.list.Refetch()
 		}), kit.DashboardMenu(cx, kit.DashBucketSettings.In(v.AccountID, cmp.Or(b.Jurisdiction, "default"), b.Name))}}.Screen(cx)
 }
 

@@ -147,6 +147,14 @@ func queuesData(s *Server) {
 		accounts[account] = append(accounts[account], q)
 		return q
 	}
+	s.queue = func(account, of string) (string, string) {
+		for _, q := range accounts[account] {
+			if q.id == of || q.name == of {
+				return q.id, q.name
+			}
+		}
+		return "", ""
+	}
 	send := func(q *queueState, kind, body string, ago time.Duration) {
 		q.messages = append(q.messages, &queueMessage{id: s.ID(), kind: kind, body: []byte(body), sent: time.Now().Add(-ago)})
 	}
