@@ -31,6 +31,9 @@ const otherZone = "9a7806061c88ada191ed06f989cc3dac"
 
 const wait = 5 * time.Second
 
+// desk is a window with tabs instead of the menu.
+const desk core.Points = 1000
+
 func list(t *testing.T, s *cftest.Server, zone string, phase rules.Phase) rules.Ruleset {
 	t.Helper()
 	set, err := rules.NewClient(s.Session()).Rules(t.Context(), zone, phase)
@@ -294,7 +297,7 @@ func show(t *testing.T, s *session.Session, zone string, width core.Points, env 
 // open starts the view of a zone at the tab of a phase.
 func open(t *testing.T, s *cftest.Server, zone string, tab string) *nsgotest.App {
 	t.Helper()
-	app := show(t, s.Session(), zone, 1000, mac("en-US", false))
+	app := show(t, s.Session(), zone, desk, mac("en-US", false))
 	app.WaitFor("id:tab-"+tab, wait)
 	app.Press("id:tab-" + tab)
 	app.Settle()
@@ -340,7 +343,7 @@ func first(t *testing.T, s *cftest.Server, phase rules.Phase) rules.Rule {
 
 // TestCompletionLanguage says in the user's language what the names in the list are.
 func TestCompletionLanguage(t *testing.T) {
-	app := show(t, cftest.Demo().Session(), otherZone, 1000, mac("zh-Hans", false))
+	app := show(t, cftest.Demo().Session(), otherZone, desk, mac("zh-Hans", false))
 	app.WaitFor("id:no-rules", wait)
 	app.Press("id:add")
 	app.WaitFor("id:rule-page", wait)
@@ -848,7 +851,7 @@ func TestBusy(t *testing.T) {
 		}
 		return s.RoundTrip(r)
 	})
-	app := show(t, held, cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, held, cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	set := list(t, s, cftest.ZoneID, rules.Redirects)
 	other := "id:rule-" + set.Rules[1].ID
@@ -910,7 +913,7 @@ func TestChangeDuringRefresh(t *testing.T) {
 					<-free
 				}
 				return resp, err
-			}), cftest.ZoneID, 1000, mac("en-US", false))
+			}), cftest.ZoneID, desk, mac("en-US", false))
 			app.WaitFor("text:Careers moved", wait)
 			app.Press("id:tab-" + test.tab)
 			ready := func() bool { return app.Enabled("id:refresh") }
@@ -941,7 +944,7 @@ func TestLeaveWhileSaving(t *testing.T) {
 			return nil, r.Context().Err()
 		}
 		return resp, err
-	}), cftest.ZoneID, 1000, mac("en-US", false))
+	}), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	app.Press("text:Careers moved")
 	app.WaitFor("id:rule-page", wait)
@@ -964,7 +967,7 @@ func TestSavedWhileAsking(t *testing.T) {
 			<-free
 		}
 		return s.RoundTrip(r)
-	}), cftest.ZoneID, 1000, mac("en-US", false))
+	}), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	app.Press("text:Careers moved")
 	app.WaitFor("id:rule-page", wait)
@@ -986,7 +989,7 @@ func TestTurningOff(t *testing.T) {
 			<-free
 		}
 		return s.RoundTrip(r)
-	}), cftest.ZoneID, 1000, mac("en-US", false))
+	}), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("id:tab-managed", wait)
 	app.Press("id:tab-managed")
 	app.WaitFor("text:/^Not together with/", wait)
@@ -1085,7 +1088,7 @@ func TestPageRules(t *testing.T) {
 // TestOnDemand loads a kind of rules when its tab first shows, and again when asked to.
 func TestOnDemand(t *testing.T) {
 	s := cftest.Demo()
-	app := show(t, s.Session(), cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, s.Session(), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	if n := len(s.Requests()); n != 1 {
 		t.Fatalf("the first tab took %d requests: %v", n, s.Requests())
@@ -1114,7 +1117,7 @@ func TestFailure(t *testing.T) {
 	s.Handle(path, func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
-	app := show(t, s.Session(), cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, s.Session(), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:/lacks the permission/", wait)
 	s.Handle(path, func(*cftest.Request) cftest.Response { return cftest.Refuse(http.StatusNotFound, 10003, "none") })
 	app.Press("id:retry")
@@ -1135,7 +1138,7 @@ func TestOddRule(t *testing.T) {
 		_ = json.Unmarshal(r.Body, &sent)
 		return set()
 	})
-	app := show(t, s.Session(), cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, s.Session(), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:from_list · logging", wait)
 	app.Press("text:From a list")
 	app.WaitFor("id:rule-page", wait)
@@ -1153,7 +1156,7 @@ func TestBackButton(t *testing.T) {
 	left := false
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
 		return rules.View{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID, ZoneName: "example.com", Back: func() { left = true }}
-	}, nsgotest.Size(1000, 760), nsgotest.Environment(mac("en-US", false)))
+	}, nsgotest.Size(desk, 760), nsgotest.Environment(mac("en-US", false)))
 	app.WaitFor("text:Careers moved", wait)
 	app.Press("label:Back")
 	if !left {
@@ -1206,7 +1209,7 @@ func TestLook(t *testing.T) {
 	for name, look := range map[string]struct {
 		width core.Points
 		env   core.Environment
-	}{"": {1000, mac("en-US", false)}, "phone-": {390, mac("en-US", false)}, "dark-": {1000, mac("en-US", true)}, "zh-": {1000, mac("zh-Hans", false)}, "zh-phone-": {390, mac("zh-Hans", false)}} {
+	}{"": {desk, mac("en-US", false)}, "phone-": {390, mac("en-US", false)}, "dark-": {desk, mac("en-US", true)}, "zh-": {desk, mac("zh-Hans", false)}, "zh-phone-": {390, mac("zh-Hans", false)}} {
 		t.Run(name, func(t *testing.T) {
 			app := show(t, cftest.Demo().Session(), cftest.ZoneID, look.width, look.env)
 			shot := func(until, as string) {
@@ -1223,7 +1226,7 @@ func TestLook(t *testing.T) {
 			}
 			tab := func(id, until string) {
 				t.Helper()
-				if look.width >= 1000 {
+				if look.width >= desk {
 					app.Press("id:tab-" + id)
 					return
 				}
@@ -1264,6 +1267,22 @@ func TestLook(t *testing.T) {
 			app.Press("id:add")
 			shot("id:form-compression", "new")
 			back()
+			tab(string(rules.Redirects), "text:Careers moved")
+			app.Press("id:add")
+			app.WaitFor("id:templates", wait)
+			app.Press("id:templates")
+			shot("id:template-www", "templates")
+			app.Press("id:template-www")
+			shot("id:rule-page", "from-template")
+			back()
+			tab("snippets", "text:security_headers")
+			shot("text:security_headers", "snippets")
+			app.Press("text:ab_test")
+			app.WaitFor("id:snippet-code", wait)
+			shot("id:snippet-page", "snippet")
+			app.Press("id:snippet-page >> role:button >> nth=0")
+			app.WaitForGone("id:snippet-page", wait)
+			app.Advance(time.Second)
 			tab("managed", "id:normalize-type")
 			shot("id:normalize-type", "managed")
 			tab("pagerules", "id:page-rule")

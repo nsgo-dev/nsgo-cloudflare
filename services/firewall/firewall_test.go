@@ -209,6 +209,55 @@ func TestAddRule(t *testing.T) {
 	}
 }
 
+// TestTemplates starts a rule from each template: Cloudflare takes it as it stands, and the form asks before a template replaces what was typed.
+func TestTemplates(t *testing.T) {
+	s := cftest.Demo()
+	app := startZone(t, s, otherZone, 1000, false)
+	for i, id := range []string{"country", "login", "admin", "agent", "hotlink", "xmlrpc", "tor"} {
+		app.WaitFor("id:add", wait)
+		app.Press("id:add")
+		app.WaitFor("id:templates", wait)
+		app.Press("id:templates")
+		app.WaitFor("id:template-"+id, wait)
+		app.Press("id:template-" + id)
+		app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+		app.Press("id:form-save")
+		app.WaitForGone("id:rule-page", wait)
+		if got := rules(t, s, otherZone).Rules; len(got) != i+1 || got[i].Description == "" || got[i].Action == "" {
+			t.Fatalf("%s made %+v", id, got)
+		}
+	}
+	if got := rules(t, s, otherZone).Rules[1]; got.Expression != `http.host eq "example.com" and http.request.uri.path eq "/login"` || got.Action != firewall.ManagedChallenge {
+		t.Errorf("the rule for a sign-in page is %+v", got)
+	}
+	if got := rules(t, s, otherZone).Rules[0]; strings.Contains(got.Expression, "XX") {
+		t.Errorf("the country to fill in is one that visitors have: %s", got.Expression)
+	}
+	app.Press("id:add")
+	app.WaitFor("id:templates", wait)
+	app.Type("id:form-name", "Mine")
+	app.Press("id:templates")
+	app.WaitFor("id:template-tor", wait)
+	app.Press("id:template-tor")
+	app.WaitFor("id:confirm-action", wait)
+	app.Press("id:confirm-action")
+	app.WaitFor("text:/T1/", wait)
+
+	app = startZone(t, s, otherZone, 1000, false)
+	app.WaitFor("id:add", wait)
+	app.Press("text:Rate limits")
+	app.WaitFor("id:no-limits", wait)
+	app.Press("id:add")
+	app.WaitFor("id:templates", wait)
+	app.Press("id:templates")
+	app.WaitFor("id:template-login", wait)
+	app.Press("id:template-login")
+	app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+	app.Press("id:form-save")
+	app.WaitForGone("id:rule-page", wait)
+	app.WaitFor("text:Limit login attempts", wait)
+}
+
 // TestRefusedRule keeps the page and what it holds, with Cloudflare's reason.
 func TestRefusedRule(t *testing.T) {
 	app := start(t, cftest.Demo())
@@ -710,6 +759,14 @@ func TestLook(t *testing.T) {
 				app.Screenshot(name + as)
 			}
 			shot("text:Uptime checks", "rules")
+			app.Press("id:add")
+			app.WaitFor("id:rule-page", 5*time.Second)
+			app.Press("id:templates")
+			shot("id:template-country", "templates")
+			app.Press("id:template-admin")
+			shot("text:/192.0.2.1/", "from-template")
+			app.Press("label:Back")
+			app.WaitForGone("id:rule-page", 5*time.Second)
 			app.Press("id:add")
 			app.WaitFor("id:rule-page", 5*time.Second)
 			app.Type("id:form-name", "Uploads")
