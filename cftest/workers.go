@@ -35,6 +35,7 @@ type workersDemo struct {
 	versions    []map[string]any // the newest first
 	deployments []map[string]any // the newest first
 	crons       []string
+	ran         []string // the triggers that were there all along
 	dev         map[string]any
 	routes      []map[string]any
 	// secretAt is the number of the version that last changed a secret; an older one is not deployed without force.
@@ -190,6 +191,7 @@ func workersData(s *Server) {
 		}
 	}
 	api.crons = []string{"*/30 * * * *", "0 6 * * MON"}
+	api.ran = api.crons
 	api.routes = []map[string]any{{"id": s.ID(), "pattern": "example.com/api/*", "script": "acme-api"}}
 
 	scripts := []*workersDemo{
@@ -491,6 +493,7 @@ func workersData(s *Server) {
 		}
 		return workersGraph(map[string]any{"total": total, "hours": hours})
 	})
+	workersCronRuns(s, find)
 	// The account's usage asks for both kinds of requests at once.
 	s.HandleGraphQL("pagesFunctionsInvocationsAdaptiveGroups", func(r *Request) Response {
 		var in struct {

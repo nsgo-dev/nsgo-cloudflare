@@ -46,6 +46,7 @@ type scriptPage struct {
 	domains     *core.Resource[[]Domain]
 	routes      *core.Resource[[]Route]
 	crons       *core.Resource[[]string]
+	runs        *core.Resource[[]CronRun]
 	secrets     *core.Resource[[]Secret]
 	modules     *core.Resource[[]Module]
 	log         *kit.Live[Event]
@@ -74,6 +75,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.domains = load(s, p.client.Domains, tabTriggers)
 	s.routes = load(s, p.client.Routes, tabTriggers)
 	s.crons = load(s, p.client.Crons, tabTriggers)
+	s.runs = load(s, p.client.CronRuns, tabTriggers)
 	s.secrets = load(s, p.client.Secrets, tabSecrets)
 	s.modules = load(s, p.client.Source, tabCode)
 	s.log = kit.NewLive[Event](cx)
@@ -83,7 +85,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		tabOverview:    {s.settings, s.observed, s.metrics, s.deployments.first, s.versions.first},
 		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first},
-		tabTriggers:    {s.dev, s.domains, s.routes, s.crons},
+		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
 		tabSecrets:     {s.secrets},
 		tabCode:        {s.modules},
 	}
