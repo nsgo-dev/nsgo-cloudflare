@@ -28,22 +28,58 @@ func (v SSL) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
 func (v SSL) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	s := newSettings(cx, client, v.ZoneID, SSLMode, AlwaysUseHTTPS, AutomaticHTTPSRewrites, MinTLSVersion, TLS13)
+	s := newSettings(cx, client, v.ZoneID, SSLMode, AlwaysUseHTTPS, AutomaticHTTPSRewrites, OpportunisticEncryption, MinTLSVersion, TLS13, SecurityHeader)
 	certificates := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Certificate, error) {
 		return client.Certificates(ctx, v.ZoneID)
 	})
-	return s.page(cx, locales.Ssl(cx), "ssl", v.Back, certificates.Refetch, func(cx *core.Scope) []core.Node {
+	universal := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (bool, error) {
+		return client.UniversalSSL(ctx, v.ZoneID)
+	})
+	header, confirm := core.NewSignal(cx, false), kit.NewConfirm(cx)
+	refresh := func() {
+		certificates.Refetch()
+		universal.Refetch()
+	}
+	page := s.page(cx, locales.Ssl(cx), "ssl", v.Back, refresh, func(cx *core.Scope) []core.Node {
 		return []core.Node{
 			modes(cx, s),
 			ui.FormSection{Title: locales.Connections(cx), Children: []core.Node{
 				s.toggle(locales.AlwaysHttps(cx), AlwaysUseHTTPS),
 				s.toggle(locales.Rewrites(cx), AutomaticHTTPSRewrites),
+				s.toggle(locales.Opportunistic(cx), OpportunisticEncryption),
 				s.toggle(locales.Tls13(cx), TLS13),
 				s.choice(locales.MinTls(cx), MinTLSVersion, []ui.Option[string]{{Value: "1.0", Label: "TLS 1.0"}, {Value: "1.1", Label: "TLS 1.1"}, {Value: "1.2", Label: "TLS 1.2"}, {Value: "1.3", Label: "TLS 1.3"}}),
+				s.hstsRow(cx, header),
 			}},
-			certificateList(cx, certificates),
+			certificateList(cx, client, v.ZoneID, certificates, universalRow(cx, client, v.ZoneID, universal, certificates.Refetch, confirm)),
 		}
 	})
+	return core.Group{page, s.hstsForm(cx, header), confirm}
+}
+
+// universalRow is the switch of the zone's own certificate, which asks before it goes. changed runs after either.
+func universalRow(cx *core.Scope, client *Client, zoneID string, universal *core.Resource[bool], changed func(), confirm *kit.Confirm) core.Node {
+	task := kit.NewTask(cx)
+	set := func(on bool) (work func(ctx context.Context) error, done func()) {
+		return func(ctx context.Context) error { return client.SetUniversalSSL(ctx, zoneID, on) }, func() {
+			kit.Settle(cx, universal, on)
+			changed()
+		}
+	}
+	return ui.FormRow{Title: "Universal SSL", TestID: "universal-row", DetailFunc: func() string {
+		if err := universal.Err(); err != nil {
+			return kit.Explain(cx, err)
+		}
+		return ""
+	}, Control: ui.Switch{Label: "Universal SSL", TestID: "universal", Checked: func() bool { on, _ := universal.Get(); return on },
+		Disabled: func() bool { _, ok := universal.Get(); return !ok || universal.Err() != nil || task.Busy() }, OnChange: func(on bool) {
+			work, done := set(on)
+			if on {
+				task.Run(work, done)
+				return
+			}
+			confirm.Ask(locales.UniversalTitle(cx), locales.UniversalText(cx), locales.TurnOff(cx), work, done)
+		}}}
 }
 
 // modes is how a visitor's request goes on to the origin, one of which holds.
@@ -73,8 +109,17 @@ func modes(cx *core.Scope, s *settings) core.Node {
 	}}
 }
 
-func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate]) core.Node {
+func certificateList(cx *core.Scope, client *Client, zoneID string, certificates *core.Resource[[]Certificate], first core.Node) core.Node {
 	open, shown := core.NewSignal(cx, false), core.NewSignalFunc(cx, Certificate{}, nil)
+	task := kit.NewTask(cx)
+	task.Follow(open)
+	retry := func(c Certificate) {
+		task.RunQuiet(func(ctx context.Context) error { return client.RetryCertificate(ctx, zoneID, c) }, func() {
+			open.Set(false)
+			kit.Notify(cx, locales.Validating(cx))
+			certificates.Refetch()
+		})
+	}
 	row := func(cx *core.Scope, item func() Certificate, _ func() int) core.Node {
 		status := func() string { return certificateStatus(cx, item().Status) }
 		return kit.Row(ui.FormRow{TitleFunc: func() string { return strings.Join(item().Hosts, ", ") }, TitleMaxLines: 1,
@@ -89,7 +134,7 @@ func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate])
 				switch s := item().Status; {
 				case s == "active":
 					return ui.BadgeSuccess
-				case s == "expired", s == "inactive", strings.HasSuffix(s, "_timed_out"):
+				case s == "expired", s == "inactive", strings.HasSuffix(s, timedOut):
 					return ui.BadgeDanger
 				case strings.HasPrefix(s, "pending_"), s == "initializing":
 					return ui.BadgeAccent
@@ -100,6 +145,7 @@ func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate])
 	}
 	return core.Group{
 		ui.FormSection{Title: locales.Certificates(cx), Children: []core.Node{
+			first,
 			// Rendered here, since a section draws lines between the rows of a region but sees a component as one row.
 			kit.Async[[]Certificate]{Resource: certificates, IsEmpty: func(l []Certificate) bool { return len(l) == 0 },
 				Empty: kit.Blank{Icon: lucide.ShieldOff, Title: locales.NoCertificates(cx), TestID: "no-certificates"},
@@ -132,6 +178,12 @@ func certificateList(cx *core.Scope, certificates *core.Resource[[]Certificate])
 			if len(c.Problems) > 0 {
 				sections = append(sections, core.Text{Content: strings.Join(c.Problems, "\n"), Role: core.RoleAlert, Selectable: core.SelectableOn, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})})
 			}
+			if c.Retriable() {
+				sections = append(sections, ui.Button{Text: locales.ValidateAgain(cx), Variant: ui.ButtonSecondary, Busy: task.Busy, OnPress: func() { retry(c) }, TestID: "validate"})
+			}
+			sections = append(sections, core.Show{When: func() bool { return task.Err() != nil }, Then: func(cx *core.Scope) core.Node {
+				return core.Text{ContentFunc: func() string { return kit.Explain(cx, task.Err()) }, Role: core.RoleAlert, TestID: "validate-error", Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
+			}})
 			return kit.Info{Open: open, Title: locales.Certificate(cx), TestID: "certificate", Children: sections}
 		}),
 	}
@@ -194,6 +246,9 @@ func certificateStatus(cx *core.Scope, s string) string {
 		return locales.CertBackup(cx)
 	case "initializing", "pending_validation", "pending_issuance", "pending_deployment":
 		return locales.CertPending(cx)
+	}
+	if strings.HasSuffix(s, timedOut) {
+		return locales.CertTimedOut(cx)
 	}
 	// The rest pass by in minutes: their own words say them well enough.
 	return strings.ReplaceAll(s, "_", " ")

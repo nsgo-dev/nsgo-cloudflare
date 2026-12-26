@@ -129,6 +129,80 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+// TestHSTS reads and writes the one setting that is an object.
+func TestHSTS(t *testing.T) {
+	s := cftest.Demo()
+	c, ctx := zones.NewClient(s.Session()), t.Context()
+	v, err := c.Setting(ctx, cftest.ZoneID, zones.SecurityHeader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h, err := v.HSTS(); err != nil || h != (zones.HSTS{}) {
+		t.Errorf("a new zone has %+v, %v", h, err)
+	}
+	want := zones.HSTS{Enabled: true, MaxAge: 180 * 24 * time.Hour, Subdomains: true, NoSniff: true}
+	if v, err = c.SetHSTS(ctx, cftest.ZoneID, want); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := v.HSTS(); err != nil || h != want {
+		t.Errorf("after setting %+v there is %+v, %v", want, h, err)
+	}
+	var body string
+	s.Handle("PATCH /zones/{zone}/settings/security_header", func(r *cftest.Request) cftest.Response {
+		body = string(r.Body)
+		return cftest.Refuse(http.StatusForbidden, 9109, "Unauthorized to access requested resource")
+	})
+	if _, err := c.SetHSTS(ctx, cftest.ZoneID, want); session.KindOf(err) != session.KindForbidden {
+		t.Errorf("refused, SetHSTS = %v", err)
+	}
+	if body != `{"value":{"strict_transport_security":{"enabled":true,"max_age":15552000,"include_subdomains":true,"preload":false,"nosniff":true}}}` {
+		t.Errorf("SetHSTS sends %s", body)
+	}
+	if _, err := (zones.Setting{ID: zones.SSLMode, Value: "full"}).HSTS(); err == nil {
+		t.Error("another setting reads as HSTS")
+	}
+}
+
+// TestRetryCertificate asks where each certificate that waits, or waited too long, is validated again.
+func TestRetryCertificate(t *testing.T) {
+	s := cftest.Demo()
+	c := zones.NewClient(s.Session())
+	list, err := c.Certificates(t.Context(), cftest.ZoneID)
+	if err != nil || list[0].Retriable() || !list[1].Retriable() || len(list[1].Problems) != 1 {
+		t.Fatalf("Certificates = %+v, %v", list, err)
+	}
+	if err := c.RetryCertificate(t.Context(), cftest.ZoneID, list[1]); err != nil {
+		t.Fatal(err)
+	}
+	if list, err = c.Certificates(t.Context(), cftest.ZoneID); err != nil || len(list[1].Problems) != 0 {
+		t.Errorf("after asking again there is %+v, %v", list[1], err)
+	}
+	var asked []string
+	note := func(r *cftest.Request) cftest.Response {
+		asked = append(asked, strings.TrimPrefix(r.URL.Path, "/client/v4/zones/"+cftest.ZoneID+"/ssl/")+" "+string(r.Body))
+		return cftest.Result(map[string]any{})
+	}
+	s.Handle("PATCH /zones/{zone}/ssl/verification/{pack}", note)
+	s.Handle("PATCH /zones/{zone}/ssl/certificate_packs/{pack}", note)
+	for _, one := range []zones.Certificate{{ID: "a", Type: "advanced", Status: "pending_validation", Validation: "http"}, {ID: "b", Type: "advanced", Status: "validation_timed_out", Validation: "txt"},
+		{ID: "c", Type: "universal", Status: "validation_timed_out", Validation: "txt"}, {ID: "d", Type: "universal", Status: "issuance_timed_out"}} {
+		if !one.Retriable() {
+			t.Errorf("%+v cannot be retried", one)
+		}
+		if err := c.RetryCertificate(t.Context(), cftest.ZoneID, one); err != nil {
+			t.Error(err)
+		}
+	}
+	if want := []string{`verification/a {"validation_method":"http"}`, "certificate_packs/b {}", `verification/c {"validation_method":"txt"}`, "verification/d {}"}; !slices.Equal(asked, want) {
+		t.Errorf("asked %q, not %q", asked, want)
+	}
+	for _, one := range []zones.Certificate{{Type: "advanced", Status: "issuance_timed_out"}, {Type: "universal", Status: "deletion_timed_out"}, {Type: "sni_custom", Status: "expired"}} {
+		if one.Retriable() {
+			t.Errorf("%+v can be retried", one)
+		}
+	}
+}
+
 func TestPurge(t *testing.T) {
 	s := cftest.Demo()
 	var bodies []string
@@ -528,10 +602,135 @@ func TestCaching(t *testing.T) {
 }
 
 func TestCertificates(t *testing.T) {
-	app := show(t, zones.SSL{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID}, 900)
+	app := show(t, zones.SSL{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID}, 900, nsgotest.Size(900, 1200))
 	app.WaitFor("text:Universal · until", 5*time.Second)
 	app.Press("text:Universal · until")
 	app.WaitFor("id:certificate >> text:Google Trust Services", 5*time.Second)
+	if app.Exists("id:validate") {
+		t.Error("a certificate that answers can be validated again")
+	}
+}
+
+// TestValidateAgain asks for a stuck certificate's validation from the dialog that says what is wrong with it.
+func TestValidateAgain(t *testing.T) {
+	s := cftest.Demo()
+	app := show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 360, nsgotest.Size(360, 1200))
+	app.WaitFor("text:api.example.com", 5*time.Second)
+	app.Press("text:api.example.com")
+	app.WaitFor("id:certificate >> text:SERVFAIL", 5*time.Second)
+	fits(t, app, "id:validate", 360)
+	allow := false
+	s.Handle("PATCH /zones/{zone}/ssl/verification/{pack}", func(*cftest.Request) cftest.Response {
+		if allow {
+			return cftest.Result(map[string]any{"status": "pending_validation", "validation_method": "txt"})
+		}
+		return cftest.Refuse(http.StatusTooManyRequests, 10429, "Too many requests")
+	})
+	app.Press("id:validate")
+	app.WaitFor("id:validate-error", 5*time.Second)
+	allow = true
+	app.Press("id:validate")
+	app.WaitFor("text:Cloudflare is validating", 5*time.Second)
+	app.WaitForGone("id:certificate", 5*time.Second)
+}
+
+// TestTimedOut says in the user's language that a certificate's validation took too long, and asks for it again where such a pack is restarted.
+func TestTimedOut(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /zones/{zone}/ssl/certificate_packs", func(r *cftest.Request) cftest.Response {
+		return cftest.Page(r, []map[string]any{{"id": "late", "type": "advanced", "status": "validation_timed_out", "hosts": []string{"late.example.com"}, "validation_method": "txt", "certificates": nil, "validation_errors": nil}})
+	})
+	s.Handle("PATCH /zones/{zone}/ssl/certificate_packs/{pack}", func(*cftest.Request) cftest.Response {
+		return cftest.Result(map[string]any{"id": "late", "status": "pending_validation"})
+	})
+	app := chinese(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID})
+	app.WaitFor("id:certificate-late >> text:已超时", 5*time.Second)
+	app.Press("id:certificate-late")
+	app.WaitFor("id:certificate >> text:已超时", 5*time.Second)
+	app.Press("id:validate")
+	app.WaitFor("text:Cloudflare 正在重新验证域名", 5*time.Second)
+	if sent(s, "PATCH /zones/"+cftest.ZoneID+"/ssl/certificate_packs/late") != 1 {
+		t.Errorf("asked %q", s.Requests())
+	}
+}
+
+// TestUniversalSSL asks before the certificate goes, and not before a new one is ordered.
+func TestUniversalSSL(t *testing.T) {
+	s := cftest.Demo()
+	app := show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 900, nsgotest.Size(900, 1200))
+	app.WaitFor("id:universal-row >> state:checked", 5*time.Second)
+	app.WaitFor("text:Universal · until", 5*time.Second)
+	app.Press("id:universal")
+	app.WaitFor("id:confirm >> text:no other certificate covers", 5*time.Second)
+	app.Press("id:confirm-cancel")
+	if sent(s, "PATCH") != 0 || !app.Exists("id:universal-row >> state:checked") {
+		t.Fatal("the certificate goes without a yes")
+	}
+	app.Press("id:universal")
+	app.Press("id:confirm-action")
+	app.WaitForGone("text:Universal · until", 5*time.Second)
+	app.WaitForGone("id:universal-row >> state:checked", 5*time.Second)
+	app.Press("id:universal")
+	app.WaitFor("text:/^Universal$/", 5*time.Second)
+	s.Handle("PATCH /zones/{zone}/ssl/universal/settings", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+	})
+	app.Press("id:universal")
+	app.Press("id:confirm-action")
+	app.WaitFor("id:confirm-error", 5*time.Second)
+}
+
+// TestHSTSForm holds browsers to HTTPS only after the user agreed, and lets them go without asking.
+func TestHSTSForm(t *testing.T) {
+	s := cftest.Demo()
+	c := zones.NewClient(s.Session())
+	app := show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 360, nsgotest.Size(360, 1200))
+	app.WaitFor("id:security_header-row >> text:Off", 5*time.Second)
+	if label := app.Find("id:security_header").Props.Label; label != "Change HSTS" {
+		t.Errorf("the button reads %q", label)
+	}
+	app.Press("id:security_header")
+	app.WaitFor("id:hsts-on", 5*time.Second)
+	if app.Exists("id:hsts-warning") || app.Exists("id:hsts-subdomains") {
+		t.Error("the form speaks of what is off")
+	}
+	app.Press("id:hsts-on")
+	app.WaitFor("id:hsts-warning", 5*time.Second)
+	app.Press("id:hsts-subdomains")
+	if app.Enabled("id:hsts-form-submit") {
+		t.Fatal("HSTS goes on before the user agreed")
+	}
+	fits(t, app, "id:hsts-warning", 360)
+	fits(t, app, "id:hsts-age", 360)
+	app.Press("id:hsts-sure")
+	app.Press("id:hsts-form-submit")
+	app.WaitFor("id:security_header-row >> text:On for 30 days", 5*time.Second)
+	v, err := c.Setting(t.Context(), cftest.ZoneID, zones.SecurityHeader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h, err := v.HSTS(); err != nil || h != (zones.HSTS{Enabled: true, MaxAge: 30 * 24 * time.Hour, Subdomains: true}) {
+		t.Errorf("HSTS is %+v, %v", h, err)
+	}
+	app.Press("id:security_header")
+	app.WaitFor("id:hsts-subdomains", 5*time.Second)
+	if app.Exists("id:hsts-warning") {
+		t.Error("the form warns before anything changed")
+	}
+	// Less than browsers are held to needs no warning, more does.
+	app.Press("id:hsts-subdomains")
+	if !app.Enabled("id:hsts-form-submit") {
+		t.Error("letting go of the subdomains needs a yes")
+	}
+	app.Press("id:hsts-preload")
+	app.WaitFor("id:hsts-warning", 5*time.Second)
+	app.Press("id:hsts-on")
+	app.WaitFor("id:hsts-later", 5*time.Second)
+	s.Handle("PATCH /zones/{zone}/settings/security_header", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting security_header")
+	})
+	app.Press("id:hsts-form-submit")
+	app.WaitFor("id:hsts-form-error", 5*time.Second)
 }
 
 func TestChart(t *testing.T) {
@@ -730,6 +929,25 @@ func TestLook(t *testing.T) {
 		app.Press("id:delete")
 		app.Advance(time.Second)
 		app.Screenshot("delete")
+	})
+	t.Run("ssl", func(t *testing.T) {
+		for width, name := range map[core.Points]string{940: "", 390: "phone-"} {
+			app := desktop(t, width, 1100, false)
+			open(t, app, "ssl")
+			app.WaitFor("id:security_header", 5*time.Second)
+			app.Press("id:security_header")
+			app.Press("id:hsts-on")
+			app.Advance(time.Second)
+			app.Screenshot(name + "hsts")
+			app.Press("id:hsts-form-cancel")
+			app.Press("text:api.example.com")
+			app.Advance(time.Second)
+			app.Screenshot(name + "certificate-pending")
+			app.Press("id:certificate-close")
+			app.Press("id:universal")
+			app.Advance(time.Second)
+			app.Screenshot(name + "universal")
+		}
 	})
 	t.Run("phone", func(t *testing.T) {
 		app := desktop(t, 390, 1100, false)

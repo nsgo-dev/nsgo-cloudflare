@@ -133,6 +133,7 @@ func zonesData(s *Server) {
 			for id, value := range map[string]any{
 				"development_mode": "off", "security_level": "medium", "cache_level": "aggressive", "browser_cache_ttl": 14400, "always_online": "off", "tiered_caching": "on",
 				"ssl": "full", "always_use_https": "on", "automatic_https_rewrites": "on", "min_tls_version": "1.2", "tls_1_3": "on",
+				"opportunistic_encryption": "on", "security_header": map[string]any{"strict_transport_security": map[string]any{"enabled": false, "max_age": 0, "include_subdomains": false, "preload": false, "nosniff": false}},
 				"brotli": "on", "http3": "on", "0rtt": "off", "early_hints": "on", "websockets": "on", "ipv6": "on",
 				"challenge_ttl": 1800, "ciphers": []string{}, "origin_max_http_version": "2",
 			} {
@@ -210,6 +211,7 @@ func zonesData(s *Server) {
 	}
 	pending := certificate("advanced", "pending_validation", "lets_encrypt", demoTime, "api.example.com", "*.api.example.com")
 	pending["certificates"] = []any{}
+	pending["validation_errors"] = []map[string]any{{"message": "SERVFAIL looking up CAA for api.example.com"}}
 	packs := []map[string]any{pending, certificate("universal", "active", "google", demoTime.AddDate(0, 2, 20), "example.com", "*.example.com")}
 	s.Handle("GET /zones/{zone}/ssl/certificate_packs", func(r *Request) Response {
 		if r.PathValue("zone") != ZoneID {
@@ -217,6 +219,64 @@ func zonesData(s *Server) {
 		}
 		// Without being asked for all of them, the API gives the active ones.
 		return page(r, slices.DeleteFunc(slices.Clone(packs), func(m map[string]any) bool { return m["status"] != "active" && r.URL.Query().Get("status") != "all" }))
+	})
+
+	pack := func(r *Request) map[string]any {
+		if i := slices.IndexFunc(packs, func(m map[string]any) bool { return m["id"] == r.PathValue("pack") }); i >= 0 && r.PathValue("zone") == ZoneID {
+			return packs[i]
+		}
+		return nil
+	}
+	noPack := Refuse(http.StatusNotFound, 1001, "Certificate pack not found")
+	s.Handle("PATCH /zones/{zone}/ssl/verification/{pack}", func(r *Request) Response {
+		var in struct {
+			Method string `json:"validation_method"`
+		}
+		r.Decode(&in)
+		m := pack(r)
+		switch {
+		case m == nil:
+			return noPack
+		case in.Method != "" && in.Method != "txt":
+			// A zone whose DNS Cloudflare answers is validated by TXT records alone.
+			return Refuse(http.StatusBadRequest, 1004, "Validation method "+in.Method+" is not available for this zone")
+		case m["status"] != "active":
+			m["status"] = "pending_validation"
+			delete(m, "validation_errors")
+		}
+		return Result(map[string]any{"status": m["status"], "validation_method": m["validation_method"]})
+	})
+	s.Handle("PATCH /zones/{zone}/ssl/certificate_packs/{pack}", func(r *Request) Response {
+		m := pack(r)
+		switch {
+		case m == nil:
+			return noPack
+		case m["status"] != "validation_timed_out":
+			return Refuse(http.StatusBadRequest, 1004, "Only a certificate pack whose validation timed out can be validated again")
+		}
+		m["status"] = "pending_validation"
+		return Result(m)
+	})
+	noUniversal := map[string]bool{}
+	s.Handle("GET /zones/{zone}/ssl/universal/settings", func(r *Request) Response {
+		return Result(map[string]any{"enabled": !noUniversal[r.PathValue("zone")]})
+	})
+	s.Handle("PATCH /zones/{zone}/ssl/universal/settings", func(r *Request) Response {
+		in := struct {
+			Enabled bool `json:"enabled"`
+		}{Enabled: true}
+		r.Decode(&in)
+		changed := noUniversal[r.PathValue("zone")] == in.Enabled
+		noUniversal[r.PathValue("zone")] = !in.Enabled
+		if changed && r.PathValue("zone") == ZoneID {
+			packs = slices.DeleteFunc(packs, func(m map[string]any) bool { return m["type"] == "universal" })
+			if in.Enabled {
+				ordered := certificate("universal", "initializing", "google", demoTime, "example.com", "*.example.com")
+				ordered["certificates"] = []any{}
+				packs = append(packs, ordered)
+			}
+		}
+		return Result(map[string]any{"enabled": in.Enabled})
 	})
 
 	s.HandleGraphQL("httpRequests1", traffic)
@@ -243,6 +303,10 @@ func settable(id string, value any) bool {
 		return slices.Contains(list, v)
 	case float64:
 		return v >= 0 && v <= 31536000
+	case map[string]any:
+		header, ok := v["strict_transport_security"].(map[string]any)
+		age, _ := header["max_age"].(float64)
+		return ok && age >= 0
 	}
 	return true
 }

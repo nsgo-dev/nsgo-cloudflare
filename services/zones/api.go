@@ -60,12 +60,16 @@ type Client struct {
 	checks  *cfzones.ActivationCheckService
 	cache   *cache.CacheService
 	packs   *ssl.CertificatePackService
+	// validations asks for a certificate's validation again, and universal is whether Cloudflare gives the zone a certificate of its own accord.
+	validations *ssl.VerificationService
+	universal   *ssl.UniversalSettingService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
 	return &Client{session: s, zones: cfzones.NewZoneService(s.Options()...), checks: cfzones.NewActivationCheckService(s.Options()...),
-		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...)}
+		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...),
+		validations: ssl.NewVerificationService(s.Options()...), universal: ssl.NewUniversalSettingService(s.Options()...)}
 }
 
 func zoneOf(z *cfzones.Zone) Zone {
@@ -240,4 +244,44 @@ func (c *Client) Certificates(ctx context.Context, zoneID string) ([]Certificate
 	}
 	slices.SortStableFunc(list, func(a, b Certificate) int { return rank(a) - rank(b) })
 	return list, nil
+}
+
+// timedOut is how the status of a certificate ends that Cloudflare stopped trying to issue, and validationTimedOut the one where the domain was not proven in time.
+const (
+	timedOut           = "_timed_out"
+	validationTimedOut = "validation" + timedOut
+)
+
+// Retriable reports whether RetryCertificate can help: the certificate waits for its domain to be validated, or that took too long.
+func (c Certificate) Retriable() bool {
+	return c.Status == "pending_validation" || c.Status == validationTimedOut || c.Type == "universal" && strings.HasSuffix(c.Status, timedOut) && c.Status != "deletion"+timedOut
+}
+
+// RetryCertificate asks for the validation of a Retriable certificate's domain again, by the method it has. Cloudflare may do so some time later, and takes four such requests a minute for a zone.
+func (c *Client) RetryCertificate(ctx context.Context, zoneID string, of Certificate) error {
+	if of.Status == validationTimedOut && of.Type != "universal" {
+		_, err := c.packs.Edit(ctx, of.ID, ssl.CertificatePackEditParams{ZoneID: cloudflare.F(zoneID)}, session.Once())
+		return err
+	}
+	params := ssl.VerificationEditParams{ZoneID: cloudflare.F(zoneID)}
+	if of.Validation != "" {
+		params.ValidationMethod = cloudflare.F(ssl.VerificationEditParamsValidationMethod(of.Validation))
+	}
+	_, err := c.validations.Edit(ctx, of.ID, params, session.Once())
+	return err
+}
+
+// UniversalSSL reports whether Cloudflare gives the zone a certificate for its domain and the hosts one level under it, and renews it.
+func (c *Client) UniversalSSL(ctx context.Context, zoneID string) (bool, error) {
+	s, err := c.universal.Get(ctx, ssl.UniversalSettingGetParams{ZoneID: cloudflare.F(zoneID)})
+	if err != nil {
+		return false, err
+	}
+	return s.Enabled, nil
+}
+
+// SetUniversalSSL turns UniversalSSL on, which orders a new certificate, or off, which removes the one there is: HTTPS then fails for every host that no other certificate covers.
+func (c *Client) SetUniversalSSL(ctx context.Context, zoneID string, on bool) error {
+	_, err := c.universal.Edit(ctx, ssl.UniversalSettingEditParams{ZoneID: cloudflare.F(zoneID), UniversalSSLSettings: ssl.UniversalSSLSettingsParam{Enabled: cloudflare.F(on)}})
+	return err
 }
