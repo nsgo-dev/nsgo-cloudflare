@@ -113,6 +113,7 @@ const (
 	textContainers
 	textHyperdrive
 	textVectorize
+	textAnalyticsEngine
 	textSecretsStore
 	textAccess
 	textAccountProfile
@@ -206,6 +207,7 @@ var keyOfText = [numTexts]string{
 	"containers",
 	"hyperdrive",
 	"vectorize",
+	"analyticsEngine",
 	"secretsStore",
 	"access",
 	"accountProfile",
@@ -297,6 +299,7 @@ Workflows
 Containers
 Hyperdrive
 Vectorize
+Analytics Engine
 Secrets Store
 Access
 Account and profile
@@ -388,6 +391,7 @@ Workflows
 容器
 Hyperdrive
 Vectorize
+Analytics Engine
 Secrets Store
 Access
 账户与个人资料
@@ -819,6 +823,13 @@ func Vectorize(cx *core.Scope) string { return textFor(cx, textVectorize) }
 
 // Vectorize is the package's Vectorize in the language of msgs.
 func (msgs Messages) Vectorize() string { return msgs.text(textVectorize) }
+
+// AnalyticsEngine says "Analytics Engine"
+// in the language the app shows under cx.
+func AnalyticsEngine(cx *core.Scope) string { return textFor(cx, textAnalyticsEngine) }
+
+// AnalyticsEngine is the package's AnalyticsEngine in the language of msgs.
+func (msgs Messages) AnalyticsEngine() string { return msgs.text(textAnalyticsEngine) }
 
 // SecretsStore says "Secrets Store"
 // in the language the app shows under cx.

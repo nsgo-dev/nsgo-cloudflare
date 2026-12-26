@@ -16,6 +16,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/analyticsengine"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
@@ -70,7 +71,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"home": readHome, "zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling,
+	"home": readHome, "zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling, "analyticsengine": readAnalyticsEngine,
 }
 
 func TestRead(t *testing.T) {
@@ -232,6 +233,13 @@ func readHome(t *testing.T, ctx context.Context, s *session.Session, account str
 	report(t, "websites with errors", numbers)(c.Traffic(ctx, websites[:min(len(websites), 10)]))
 	report(t, "tunnels at a glance", many[home.Tunnel])(c.Tunnels(ctx, account))
 	report(t, "projects at a glance", many[home.Project])(c.Projects(ctx, account))
+}
+
+func readAnalyticsEngine(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := analyticsengine.NewClient(s)
+	for _, name := range first(report(t, "datasets", many[string])(c.Datasets(ctx, account))) {
+		report(t, "data points", func(r analyticsengine.Result) int { return len(r.Rows) })(c.Query(ctx, account, `SELECT * FROM "`+strings.ReplaceAll(name, `"`, `""`)+`" LIMIT 10`))
+	}
 }
 
 func readTurnstile(t *testing.T, ctx context.Context, s *session.Session, account string) {

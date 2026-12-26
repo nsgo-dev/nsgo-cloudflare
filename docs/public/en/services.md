@@ -30,6 +30,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `kv` | Namespaces, keys and values, metrics, import and export in the JSON of `wrangler kv bulk put` |
 | | `hyperdrive` | Database configurations: connection, TLS, caching |
 | | `vectorize` | Indexes, vectors, queries, metadata indexes |
+| | `analyticsengine` | Datasets of Workers Analytics Engine, and SQL on their data points with examples, whose rows go to CSV |
 | | `secretsstore` | Secrets that Workers and other services share: who may use them, new values, copies |
 | AI | `workersai` | The model catalogue and a playground: chat, with pictures for models that see, making pictures, asking about one and finding things in it, speech from text and text from speech, translation, classification and embeddings |
 | | `aigateway` | Gateways, their settings such as guardrails and retries, their provider keys, custom providers, their dynamic routes with their versions, their logs, those in Workers Logs among them, which can be deleted and their answers rated outside Workers Logs, and their requests, tokens, cost, errors and cache rate |

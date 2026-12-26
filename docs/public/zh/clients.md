@@ -190,7 +190,7 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 s := session.New(credentials, session.Config{ReadOnly: true})
 ```
 
-- 有些读取用 POST 发送，仍然可以发出：GraphQL 查询、在 Vectorize 和 Workers 日志里搜索、一次读取 KV 的多个键、查看队列里的消息、Worker 的实时日志，以及查询域名价格。
+- 有些读取用 POST 发送，仍然可以发出：GraphQL 查询、在 Vectorize 和 Workers 日志里搜索、一次读取 KV 的多个键、查看队列里的消息、Worker 的实时日志、域名价格，以及 Analytics Engine 的 SQL。
 - 发往 D1 和 Durable Objects 的 SQL，只有每条语句都是 `SELECT`、用于查询的 `WITH`、它们的 `EXPLAIN`，或者描述表结构的 `PRAGMA` 时才会发出。
 - 运行模型和用 AI Search 搜索可能产生费用，不会发出。隧道的实时日志也不能用，它要先申请一个权限更大的令牌。
 - `HTTPClient()` 返回客户端本身，`ReadOnly` 管不到它。

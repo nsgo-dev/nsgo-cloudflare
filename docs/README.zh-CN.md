@@ -26,7 +26,7 @@
 
 ## 覆盖的服务
 
-账户概览；域名及其注册、DNS、电子邮件、规则、防火墙、等候室和 Web Analytics；Workers、Durable Objects、Workflows、容器、Pages、队列、K2 和 Flagship；R2、D1、KV、Hyperdrive、Vectorize 和 Secrets Store；Workers AI、AI Gateway 和 AI Search；Access、Gateway、设备、隧道、Workers VPC、Turnstile、列表、批量重定向和安全洞察；账户、个人资料、成员、API 令牌、审计日志、Logpush、通知和账单。每项服务是 `services/` 下的一个包，里面有 `Client` 和 `View`，应用只会链接它导入的服务。各项服务能做什么见[服务](public/zh/services.md)。
+账户概览；域名及其注册、DNS、电子邮件、规则、防火墙、等候室和 Web Analytics；Workers、Durable Objects、Workflows、容器、Pages、队列、K2 和 Flagship；R2、D1、KV、Hyperdrive、Vectorize、Analytics Engine 和 Secrets Store；Workers AI、AI Gateway 和 AI Search；Access、Gateway、设备、隧道、Workers VPC、Turnstile、列表、批量重定向和安全洞察；账户、个人资料、成员、API 令牌、审计日志、Logpush、通知和账单。每项服务是 `services/` 下的一个包，里面有 `Client` 和 `View`，应用只会链接它导入的服务。各项服务能做什么见[服务](public/zh/services.md)。
 
 ## Flaredeck
 

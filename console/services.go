@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/analyticsengine"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/containers"
@@ -107,6 +108,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "vectorize", Section: locales.Storage, Title: locales.Vectorize, Icon: lucide.Radar, Permissions: []Permission{edit("vectorize")}, View: func(s *session.Session, a session.Account) core.Node {
 			return vectorize.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "analyticsengine", Section: locales.Storage, Title: locales.AnalyticsEngine, Icon: lucide.ChartNoAxesCombined, Permissions: []Permission{read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
+			return analyticsengine.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "secretsstore", Section: locales.Storage, Title: locales.SecretsStore, Icon: lucide.Vault, View: func(s *session.Session, a session.Account) core.Node {
 			return secretsstore.View{Session: s, AccountID: a.ID}

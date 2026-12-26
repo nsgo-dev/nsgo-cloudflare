@@ -30,6 +30,7 @@ order: 2
 | | `kv` | 命名空间、键与值、指标，以 `wrangler kv bulk put` 的 JSON 格式导入和导出 |
 | | `hyperdrive` | 数据库配置：连接、TLS、缓存 |
 | | `vectorize` | 索引、向量、查询、元数据索引 |
+| | `analyticsengine` | Workers Analytics Engine 的数据集，对其数据点运行 SQL，附有示例，结果可存为 CSV |
 | | `secretsstore` | Workers 和其他服务共用的密钥：哪些服务可以使用、更换值、复制 |
 | AI | `workersai` | 模型目录与试用：聊天（支持视觉的模型可以附上图片）、生成图片、就图片提问和在图中查找物体、文字转语音和语音转文字、翻译、分类和嵌入 |
 | | `aigateway` | 网关、其设置（如护栏和重试）、其提供商密钥、自定义提供商、其动态路由及各个版本、其日志（包括保存在 Workers Logs 中的日志；其他日志可以删除，也可以评价其中的回答），以及请求数、token、费用、错误和缓存率 |

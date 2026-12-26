@@ -337,6 +337,7 @@ var places = []struct {
 	{"vectorize", "index", nil, "id:index >> text:product-images", "id:tab-vectors"},
 	{"vectorize", "vectors", []string{"id:index >> text:product-images"}, "id:tab-vectors", "id:vector"},
 	{"vectorize", "vector", []string{"id:index >> text:product-images", "id:tab-vectors"}, "id:vector >> role:button >> nth=0", "id:find-similar"},
+	{"analyticsengine", "list", nil, "", "text:api_events"},
 	{"secretsstore", "list", nil, "", "id:secret >> text:STRIPE_API_KEY"},
 	{"secretsstore", "secret", nil, "id:secret >> text:STRIPE_API_KEY", "id:rotate"},
 	{"workersai", "list", nil, "", "id:model"},

@@ -40,6 +40,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Workers KV | `workers_kv_storage`, `account_analytics` (read) |
 | Hyperdrive | `query_cache` |
 | Vectorize | `vectorize` |
+| Analytics Engine | `account_analytics` (read) |
 | Workers AI | `ai` |
 | AI Gateway | `aig` |
 | Access | `access`, `access_acct`, `access_service_token`, `access_audit_log` (read), `teams` (read) |
