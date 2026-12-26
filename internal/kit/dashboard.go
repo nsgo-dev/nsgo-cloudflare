@@ -69,6 +69,7 @@ const (
 	DashServiceTokens  Place = "one:access/service-auth/service-tokens"
 	DashLogins         Place = "one:logs/access"
 	DashBalancing      Place = "load-balancing"
+	DashCrawlers       Place = "{}/ai"
 	DashConfigurations Place = "configurations"
 	DashProfile        Place = "/profile"
 	DashAccounts       Place = "/"

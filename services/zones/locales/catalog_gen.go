@@ -381,6 +381,16 @@ const (
 	textRestored
 	textIssued
 	textSerial
+	textAiCrawlers
+	textAllCrawlers
+	textCrawlers
+	textOperators
+	textReferrals
+	textNoCrawlers
+	textCrawlerTrains
+	textCrawlerAssists
+	textCrawlerAiSearch
+	textCrawlerSearch
 	numTexts
 )
 
@@ -665,6 +675,16 @@ var keyOfText = [numTexts]string{
 	"restored",
 	"issued",
 	"serial",
+	"aiCrawlers",
+	"allCrawlers",
+	"crawlers",
+	"operators",
+	"referrals",
+	"noCrawlers",
+	"crawlerTrains",
+	"crawlerAssists",
+	"crawlerAiSearch",
+	"crawlerSearch",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -947,6 +967,16 @@ Restore
 Certificate restored
 Issued
 Serial number
+AI crawlers
+All crawlers
+Crawlers
+Companies
+Visitors they send
+None in this time
+gathers for training
+answers questions
+AI search
+search engine
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1229,6 +1259,16 @@ PEM 文本格式的证书，至少还有 14 天有效期
 证书已恢复
 颁发时间
 序列号
+AI 爬虫
+全部爬虫
+爬虫
+公司
+带来的访客
+此时段没有
+收集训练数据
+回答用户提问
+AI 搜索
+搜索引擎
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -4075,3 +4115,73 @@ func (msgs Messages) ValidUntil(date string) string {
 		}
 	}
 }
+
+// AiCrawlers says "AI crawlers"
+// in the language the app shows under cx.
+func AiCrawlers(cx *core.Scope) string { return textFor(cx, textAiCrawlers) }
+
+// AiCrawlers is the package's AiCrawlers in the language of msgs.
+func (msgs Messages) AiCrawlers() string { return msgs.text(textAiCrawlers) }
+
+// AllCrawlers says "All crawlers"
+// in the language the app shows under cx.
+func AllCrawlers(cx *core.Scope) string { return textFor(cx, textAllCrawlers) }
+
+// AllCrawlers is the package's AllCrawlers in the language of msgs.
+func (msgs Messages) AllCrawlers() string { return msgs.text(textAllCrawlers) }
+
+// Crawlers says "Crawlers"
+// in the language the app shows under cx.
+func Crawlers(cx *core.Scope) string { return textFor(cx, textCrawlers) }
+
+// Crawlers is the package's Crawlers in the language of msgs.
+func (msgs Messages) Crawlers() string { return msgs.text(textCrawlers) }
+
+// Operators says "Companies"
+// in the language the app shows under cx.
+func Operators(cx *core.Scope) string { return textFor(cx, textOperators) }
+
+// Operators is the package's Operators in the language of msgs.
+func (msgs Messages) Operators() string { return msgs.text(textOperators) }
+
+// Referrals says "Visitors they send"
+// in the language the app shows under cx.
+func Referrals(cx *core.Scope) string { return textFor(cx, textReferrals) }
+
+// Referrals is the package's Referrals in the language of msgs.
+func (msgs Messages) Referrals() string { return msgs.text(textReferrals) }
+
+// NoCrawlers says "None in this time"
+// in the language the app shows under cx.
+func NoCrawlers(cx *core.Scope) string { return textFor(cx, textNoCrawlers) }
+
+// NoCrawlers is the package's NoCrawlers in the language of msgs.
+func (msgs Messages) NoCrawlers() string { return msgs.text(textNoCrawlers) }
+
+// CrawlerTrains says "gathers for training"
+// in the language the app shows under cx.
+func CrawlerTrains(cx *core.Scope) string { return textFor(cx, textCrawlerTrains) }
+
+// CrawlerTrains is the package's CrawlerTrains in the language of msgs.
+func (msgs Messages) CrawlerTrains() string { return msgs.text(textCrawlerTrains) }
+
+// CrawlerAssists says "answers questions"
+// in the language the app shows under cx.
+func CrawlerAssists(cx *core.Scope) string { return textFor(cx, textCrawlerAssists) }
+
+// CrawlerAssists is the package's CrawlerAssists in the language of msgs.
+func (msgs Messages) CrawlerAssists() string { return msgs.text(textCrawlerAssists) }
+
+// CrawlerAiSearch says "AI search"
+// in the language the app shows under cx.
+func CrawlerAiSearch(cx *core.Scope) string { return textFor(cx, textCrawlerAiSearch) }
+
+// CrawlerAiSearch is the package's CrawlerAiSearch in the language of msgs.
+func (msgs Messages) CrawlerAiSearch() string { return msgs.text(textCrawlerAiSearch) }
+
+// CrawlerSearch says "search engine"
+// in the language the app shows under cx.
+func CrawlerSearch(cx *core.Scope) string { return textFor(cx, textCrawlerSearch) }
+
+// CrawlerSearch is the package's CrawlerSearch in the language of msgs.
+func (msgs Messages) CrawlerSearch() string { return msgs.text(textCrawlerSearch) }

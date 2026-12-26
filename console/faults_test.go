@@ -224,6 +224,8 @@ var places = []struct {
 	{"zones", "security", []string{zone}, "id:page-security", "id:browser_check"},
 	{"zones", "speed", []string{zone}, "id:page-speed", "id:rocket_loader"},
 	{"zones", "health checks", []string{zone}, "id:page-health", "text:api-origin"},
+	{"zones", "crawlers", []string{zone}, "id:page-crawlers", "id:share-GPTBot"},
+	{"zones", "crawler referrals", []string{zone, "id:page-crawlers"}, "id:by-referral", "id:share-OpenAI"},
 	{"zones", "rules", []string{zone}, "id:page-rules", "id:tab-managed"},
 	{"zones", "managed transforms", []string{zone, "id:page-rules"}, "id:tab-managed", "id:switch-add_security_headers"},
 	{"zones", "error pages", []string{zone, "id:page-rules"}, "id:tab-errorpages", "id:error-page-500_errors"},

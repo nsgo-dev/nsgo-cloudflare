@@ -178,6 +178,9 @@ var ofZone = map[string]func(s *session.Session, back func()) core.Node{
 	"health": func(s *session.Session, back func()) core.Node {
 		return zones.HealthChecks{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", Back: back}
 	},
+	"crawlers": func(s *session.Session, back func()) core.Node {
+		return zones.Crawlers{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
+	},
 	"loadbalancing": func(s *session.Session, back func()) core.Node {
 		return loadbalancing.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
 	},
