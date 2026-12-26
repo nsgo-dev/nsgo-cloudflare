@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows an account's Access applications, reusable policies, groups, login methods, service tokens, users and login log. It edits all but the last two, and signs users out. It fills what holds it.
+// View shows an account's Access applications, reusable policies, groups, login methods, service tokens, users, login log and settings. It edits all but users, whom it signs out, and the log. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -26,16 +26,16 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
 // The tabs of the first page, which are also the names of what they load. Those without a tab stand last. None of the names is a part of another.
 const (
-	tabApps      = "apps"
-	tabPolicies  = "policies"
-	tabGroups    = "groups"
-	tabMethods   = "methods"
-	tabTokens    = "tokens"
-	tabUsers     = "users"
-	tabLogins    = "logins"
-	organization = "organization"
-	lists        = "lists"
-	postures     = "postures"
+	tabApps     = "apps"
+	tabPolicies = "policies"
+	tabGroups   = "groups"
+	tabMethods  = "methods"
+	tabTokens   = "tokens"
+	tabUsers    = "users"
+	tabLogins   = "logins"
+	tabSettings = "settings"
+	lists       = "lists"
+	postures    = "postures"
 )
 
 // dashboard is where someone sets Zero Trust up.
@@ -52,6 +52,7 @@ type route struct {
 	method *LoginMethod
 	token  *ServiceToken
 	user   *User
+	org    *Organization
 	// saved receives what the form of an application saved.
 	saved func(App)
 }
@@ -89,7 +90,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.tokens = load(p, tabTokens, p.client.Tokens)
 	p.users = load(p, tabUsers, p.client.Users)
 	p.methods = load(p, tabMethods, p.client.LoginMethods)
-	p.org = load(p, organization, p.client.Organization)
+	p.org = load(p, tabSettings, p.client.Organization)
 	p.lists = load(p, lists, p.client.Lists)
 	p.postures = load(p, postures, p.client.Postures)
 	p.service = newTokensTab(p)
@@ -113,6 +114,8 @@ func (v View) build(cx *core.Scope) core.Node {
 				return p.service.screen(cx, *r.token)
 			case r.user != nil:
 				return p.userScreen(cx, *r.user)
+			case r.org != nil:
+				return newSettingsForm(p, cx, *r.org).screen(cx)
 			}
 			return p.screen(cx)
 		}),
@@ -186,6 +189,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 				return p.usersView(cx)
 			case tabLogins:
 				return p.logins.view(cx)
+			case tabSettings:
+				return p.settingsView(cx)
 			}
 			return p.appsView(cx)
 		}))
@@ -204,6 +209,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.users.Loading()
 		case tabLogins:
 			return p.logins.first.Loading()
+		case tabSettings:
+			return p.org.Loading()
 		}
 		return p.apps.Loading()
 	}
@@ -221,6 +228,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			p.users.Refetch()
 		case tabLogins:
 			p.logins.refresh()
+		case tabSettings:
+			p.org.Refetch()
 		default:
 			p.apps.Refetch()
 		}
@@ -247,6 +256,11 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			})
 		case tabTokens:
 			return button(locales.AddToken(cx), p.service.create)
+		case tabSettings:
+			return ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, TestID: "edit", Disabled: func() bool { return p.org.State() != core.ResourceReady }, OnPress: func() {
+				o := core.Untracked(cx, func() Organization { o, _ := p.org.Get(); return o })
+				p.nav.Push(route{org: &o})
+			}}
 		}
 		return core.Group{}
 	})
@@ -261,7 +275,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabApps, locales.Apps(cx)), option(tabPolicies, locales.Policies(cx)), option(tabGroups, locales.Groups(cx)), option(tabMethods, locales.Methods(cx)), option(tabTokens, locales.Tokens(cx)), option(tabUsers, locales.Users(cx)), option(tabLogins, locales.Logins(cx))}}
+		option(tabApps, locales.Apps(cx)), option(tabPolicies, locales.Policies(cx)), option(tabGroups, locales.Groups(cx)), option(tabMethods, locales.Methods(cx)), option(tabTokens, locales.Tokens(cx)), option(tabUsers, locales.Users(cx)), option(tabLogins, locales.Logins(cx)), option(tabSettings, locales.Settings(cx))}}
 	cx.Effect(func() {
 		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})

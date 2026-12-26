@@ -149,6 +149,14 @@ func look(t *testing.T, app *nsgotest.App, prefix string) {
 	app.Press("text:stranger@example.org >> nth=0")
 	app.WaitFor("id:login-info", wait)
 	shot("login")
+	app.Press("id:login-info-close")
+	app.WaitForGone("id:login-info", wait)
+	app.Press("id:tab-settings")
+	app.WaitFor("id:organization", wait)
+	shot("settings")
+	app.Press("id:edit")
+	app.WaitFor("id:settings-form", wait)
+	shot("settings-form")
 }
 
 func TestLook(t *testing.T) {

@@ -333,6 +333,18 @@ const (
 	textFreeSeatText
 	textFreeSeatShort
 	textSeatFreed
+	textSettings
+	textEditSettings
+	textTeamDomain
+	textGlobalSession
+	textLoginPage
+	textNoHeader
+	textHeaderText
+	textFooterText
+	textLogoUrl
+	textBackgroundColor
+	textTextColor
+	textBadColor
 	numTexts
 )
 
@@ -541,10 +553,22 @@ var keyOfText = [numTexts]string{
 	"freeSeatText",
 	"freeSeatShort",
 	"seatFreed",
+	"settings",
+	"editSettings",
+	"teamDomain",
+	"globalSession",
+	"loginPage",
+	"noHeader",
+	"headerText",
+	"footerText",
+	"logoUrl",
+	"backgroundColor",
+	"textColor",
+	"badColor",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleEditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTimeNo login methodsAdd login methodEdit login methodSearch login methodsRedirect URLUnchangedNeeded again for this changeGitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.Authorization URLToken URLCertificate URL (JWKS)Enter a whole address, with https://.Proof Key for Code Exchange (PKCE)ScopesEmail claimAdditional claimsLogin methods of this type are edited in the Cloudflare dashboard.This login method comes from another account and cannot be changed here.People can no longer sign in with it. This cannot be undone.Test policyPolicy testCloudflare ended the test before it went through everyone.Not testedNobody has signed in yetSearch usersUsersSeatNoneLast sign-inFirst seenDevicesActive sessionsNo active sessionsThey are signed out of every application, and can sign in again while a policy lets them in. Their devices stay connected.Cloudflare did not end the sessions. Try again.Free seat…This also removes the registrations of their devices. They stay in the list, and signing in takes a seat again.Free seatSeat freed",
+var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleEditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTimeNo login methodsAdd login methodEdit login methodSearch login methodsRedirect URLUnchangedNeeded again for this changeGitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.Authorization URLToken URLCertificate URL (JWKS)Enter a whole address, with https://.Proof Key for Code Exchange (PKCE)ScopesEmail claimAdditional claimsLogin methods of this type are edited in the Cloudflare dashboard.This login method comes from another account and cannot be changed here.People can no longer sign in with it. This cannot be undone.Test policyPolicy testCloudflare ended the test before it went through everyone.Not testedNobody has signed in yetSearch usersUsersSeatNoneLast sign-inFirst seenDevicesActive sessionsNo active sessionsThey are signed out of every application, and can sign in again while a policy lets them in. Their devices stay connected.Cloudflare did not end the sessions. Try again.Free seat…This also removes the registrations of their devices. They stay in the list, and signing in takes a seat again.Free seatSeat freedSettingsEdit settingsTeam domainGlobal session durationLogin pageNo header textHeader textFooter textLogo URLBackground colorText colorEnter a color such as #1f2937.",
 	[]uint16{
 		6, 12, 8, 6, 14, 9, 40, 18, 15, 10, 9, 20, 6, 10, 15, 20,
 		9, 17, 13, 19, 15, 13, 21, 15, 4, 4, 7, 16, 7, 6, 6, 5,
@@ -558,11 +582,12 @@ var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin
 		9, 7, 5, 21, 13, 6, 84, 24, 7, 20, 70, 74, 3, 11, 6, 7,
 		7, 10, 4, 16, 16, 17, 20, 12, 9, 28, 104, 17, 9, 22, 37, 34,
 		6, 11, 17, 66, 72, 60, 11, 11, 58, 10, 24, 12, 5, 4, 4, 12,
-		10, 7, 15, 18, 122, 47, 12, 111, 9, 10,
+		10, 7, 15, 18, 122, 47, 12, 111, 9, 10, 8, 13, 11, 23, 10, 14,
+		11, 11, 8, 16, 10, 30,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间没有登录方式添加登录方式编辑登录方式搜索登录方式重定向 URL保持不变此更改需要重新输入保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。授权 URL令牌 URL证书 URL (JWKS)请输入以 https:// 开头的完整地址。授权码交换证明密钥 (PKCE)范围邮箱声明其他声明此类登录方式需在 Cloudflare 控制台中编辑。此登录方式来自另一个账户，无法在此更改。将无法再使用它登录。此操作无法撤销。测试策略策略测试Cloudflare 在测试完所有人之前结束了测试。未测试还没有人登录过搜索用户用户席位无上次登录首次出现设备活动会话没有活动会话此用户将从所有应用程序退出；只要策略允许，仍可重新登录。其设备保持连接。Cloudflare 未结束这些会话，请重试。释放席位…其设备注册也会一并移除。此用户仍会保留在列表中，再次登录时会重新占用席位。释放席位席位已释放",
+var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间没有登录方式添加登录方式编辑登录方式搜索登录方式重定向 URL保持不变此更改需要重新输入保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。授权 URL令牌 URL证书 URL (JWKS)请输入以 https:// 开头的完整地址。授权码交换证明密钥 (PKCE)范围邮箱声明其他声明此类登录方式需在 Cloudflare 控制台中编辑。此登录方式来自另一个账户，无法在此更改。将无法再使用它登录。此操作无法撤销。测试策略策略测试Cloudflare 在测试完所有人之前结束了测试。未测试还没有人登录过搜索用户用户席位无上次登录首次出现设备活动会话没有活动会话此用户将从所有应用程序退出；只要策略允许，仍可重新登录。其设备保持连接。Cloudflare 未结束这些会话，请重试。释放席位…其设备注册也会一并移除。此用户仍会保留在列表中，再次登录时会重新占用席位。释放席位席位已释放设置编辑设置团队域全局会话时长登录页没有页眉文字页眉文字页脚文字徽标 URL背景颜色文字颜色请输入颜色，例如 #1f2937。",
 	[]uint16{
 		6, 12, 6, 3, 12, 12, 32, 15, 18, 12, 9, 18, 6, 15, 18, 21,
 		9, 18, 21, 18, 12, 9, 18, 15, 6, 6, 6, 12, 6, 6, 6, 6,
@@ -576,7 +601,8 @@ var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录�
 		9, 6, 6, 21, 12, 6, 78, 21, 6, 18, 69, 72, 9, 12, 6, 9,
 		9, 9, 6, 18, 18, 18, 18, 13, 12, 27, 96, 10, 10, 17, 46, 34,
 		6, 12, 12, 57, 60, 54, 12, 12, 56, 9, 21, 12, 6, 6, 3, 12,
-		12, 6, 12, 18, 108, 47, 15, 111, 12, 15,
+		12, 6, 12, 18, 108, 47, 15, 111, 12, 15, 6, 12, 9, 18, 9, 18,
+		12, 12, 10, 12, 12, 35,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3567,3 +3593,89 @@ func SeatFreed(cx *core.Scope) string { return textFor(cx, textSeatFreed) }
 
 // SeatFreed is the package's SeatFreed in the language of msgs.
 func (msgs Messages) SeatFreed() string { return msgs.text(textSeatFreed) }
+
+// Settings says "Settings"
+// in the language the app shows under cx.
+func Settings(cx *core.Scope) string { return textFor(cx, textSettings) }
+
+// Settings is the package's Settings in the language of msgs.
+func (msgs Messages) Settings() string { return msgs.text(textSettings) }
+
+// EditSettings says "Edit settings"
+// in the language the app shows under cx.
+func EditSettings(cx *core.Scope) string { return textFor(cx, textEditSettings) }
+
+// EditSettings is the package's EditSettings in the language of msgs.
+func (msgs Messages) EditSettings() string { return msgs.text(textEditSettings) }
+
+// TeamDomain says "Team domain"
+// in the language the app shows under cx.
+func TeamDomain(cx *core.Scope) string { return textFor(cx, textTeamDomain) }
+
+// TeamDomain is the package's TeamDomain in the language of msgs.
+func (msgs Messages) TeamDomain() string { return msgs.text(textTeamDomain) }
+
+// GlobalSession says "Global session duration"
+// in the language the app shows under cx.
+func GlobalSession(cx *core.Scope) string { return textFor(cx, textGlobalSession) }
+
+// GlobalSession is the package's GlobalSession in the language of msgs.
+func (msgs Messages) GlobalSession() string { return msgs.text(textGlobalSession) }
+
+// LoginPage says "Login page"
+// in the language the app shows under cx.
+func LoginPage(cx *core.Scope) string { return textFor(cx, textLoginPage) }
+
+// LoginPage is the package's LoginPage in the language of msgs.
+func (msgs Messages) LoginPage() string { return msgs.text(textLoginPage) }
+
+// NoHeader says "No header text"
+// in the language the app shows under cx.
+//
+// Stands where the login page's header text would, when there is none.
+func NoHeader(cx *core.Scope) string { return textFor(cx, textNoHeader) }
+
+// NoHeader is the package's NoHeader in the language of msgs.
+func (msgs Messages) NoHeader() string { return msgs.text(textNoHeader) }
+
+// HeaderText says "Header text"
+// in the language the app shows under cx.
+func HeaderText(cx *core.Scope) string { return textFor(cx, textHeaderText) }
+
+// HeaderText is the package's HeaderText in the language of msgs.
+func (msgs Messages) HeaderText() string { return msgs.text(textHeaderText) }
+
+// FooterText says "Footer text"
+// in the language the app shows under cx.
+func FooterText(cx *core.Scope) string { return textFor(cx, textFooterText) }
+
+// FooterText is the package's FooterText in the language of msgs.
+func (msgs Messages) FooterText() string { return msgs.text(textFooterText) }
+
+// LogoUrl says "Logo URL"
+// in the language the app shows under cx.
+func LogoUrl(cx *core.Scope) string { return textFor(cx, textLogoUrl) }
+
+// LogoUrl is the package's LogoUrl in the language of msgs.
+func (msgs Messages) LogoUrl() string { return msgs.text(textLogoUrl) }
+
+// BackgroundColor says "Background color"
+// in the language the app shows under cx.
+func BackgroundColor(cx *core.Scope) string { return textFor(cx, textBackgroundColor) }
+
+// BackgroundColor is the package's BackgroundColor in the language of msgs.
+func (msgs Messages) BackgroundColor() string { return msgs.text(textBackgroundColor) }
+
+// TextColor says "Text color"
+// in the language the app shows under cx.
+func TextColor(cx *core.Scope) string { return textFor(cx, textTextColor) }
+
+// TextColor is the package's TextColor in the language of msgs.
+func (msgs Messages) TextColor() string { return msgs.text(textTextColor) }
+
+// BadColor says "Enter a color such as #1f2937."
+// in the language the app shows under cx.
+func BadColor(cx *core.Scope) string { return textFor(cx, textBadColor) }
+
+// BadColor is the package's BadColor in the language of msgs.
+func (msgs Messages) BadColor() string { return msgs.text(textBadColor) }

@@ -35,7 +35,7 @@ func (p *page) methodsView(cx *core.Scope) core.Node {
 
 // methodScreen is the page of a login method: a form for what UpdateLoginMethod takes, otherwise what there is to know.
 func (p *page) methodScreen(cx *core.Scope, m *LoginMethod) base.NavPage {
-	p.want(tabApps, tabPolicies, tabGroups, tabMethods, organization)
+	p.want(tabApps, tabPolicies, tabGroups, tabMethods, tabSettings)
 	if m.ID == "" || m.Editable() {
 		return newMethodForm(p, cx, m).screen(cx)
 	}
