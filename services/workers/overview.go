@@ -18,8 +18,7 @@ import (
 
 // overview is the script's numbers, what takes its traffic and what it runs with.
 func (s *scriptPage) overview(cx *core.Scope) core.Node {
-	binding := core.NewSignal(cx, Binding{})
-	open := core.NewSignal(cx, false)
+	bindings := newBindingPart(s, cx)
 	observability, sampling := s.observability(cx)
 	return core.Group{
 		kit.Scroll(
@@ -32,30 +31,14 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 				kit.Async[Settings]{Resource: s.settings, Then: s.runtime, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx)}},
 			observability,
 			// The settings' failure shows once, above.
-			core.Show{When: func() bool { v, ok := s.settings.Get(); return ok && s.settings.Err() == nil && len(v.Bindings) > 0 }, Then: func(cx *core.Scope) core.Node {
-				return ui.FormSection{Title: locales.Bindings(cx), TestID: "bindings", Children: []core.Node{
-					core.Dynamic(func(cx *core.Scope) core.Node {
-						v, _ := s.settings.Get()
-						return bindingRows(cx, v.Bindings, func(b Binding) {
-							binding.Set(b)
-							open.Set(true)
-						})
-					}),
-				}}
-			}},
+			core.Show{When: func() bool { _, ok := s.settings.Get(); return ok && s.settings.Err() == nil }, Then: bindings.section},
 		),
-		core.Dynamic(func(cx *core.Scope) core.Node {
-			b := binding.Get()
-			return kit.Info{Open: open, Title: b.Name, Text: typeName(cx, b.Type), TestID: "binding", Children: []core.Node{scrolled(
-				core.HStack(core.Style{Gap: 8, AlignItems: core.AlignStart},
-					core.Text{Content: b.Target, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-					kit.CopyButton(cx, b.Name, func() string { return b.Target })))}}
-		}),
+		bindings.dialogs(cx),
 		sampling,
 	}
 }
 
-// bindingRows lists bindings by type, then name. Those that lead to something open it, as an ID or a JSON text seldom fits its row.
+// bindingRows lists bindings by type, then name. show opens one, as an ID or a JSON text seldom fits its row.
 func bindingRows(cx *core.Scope, all []Binding, show func(Binding)) core.Node {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Binding) int { return strings.Compare(typeName(cx, a.Type), typeName(cx, b.Type)) })
@@ -64,10 +47,10 @@ func bindingRows(cx *core.Scope, all []Binding, show func(Binding)) core.Node {
 		row := ui.FormRow{Title: b.Name, TitleMaxLines: 1, TitleStyle: core.Style{FontFamily: ui.Mono, FontSize: 12}, Detail: typeName(cx, b.Type), TestID: "binding-" + b.Name}
 		if b.Target != "" {
 			row.Value = func() string { return b.Target }
-			if show != nil {
-				row.OnPress = func() { show(b) }
-				row = kit.Row(row)
-			}
+		}
+		if show != nil {
+			row.OnPress = func() { show(b) }
+			row = kit.Row(row)
 		}
 		rows[i] = row
 	}
