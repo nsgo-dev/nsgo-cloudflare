@@ -49,6 +49,6 @@ In the console, these open from a website's page:
 | `dns` | DNS records of every type, a scan for those the domain has elsewhere, DNSSEC, zone file import and export |
 | `email` | Email Routing: rules, destination addresses, the catch-all, DNS records |
 | `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules, managed transforms, URL normalization, page rules |
-| `firewall` | WAF custom rules, IP access rules, rate limiting rules, security events |
+| `firewall` | WAF custom rules, IP access rules, rate limiting rules, bot settings, security events |
 
 Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL` and `Speed`.

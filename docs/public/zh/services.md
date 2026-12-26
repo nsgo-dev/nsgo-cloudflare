@@ -49,6 +49,6 @@ order: 2
 | `dns` | 所有类型的 DNS 记录，扫描域名在别处的记录，DNSSEC，区域文件导入导出 |
 | `email` | Email Routing：规则、目标地址、兜底规则、DNS 记录 |
 | `rules` | 重定向、URL 重写、标头、缓存、配置、源站与压缩规则，托管转换，URL 规范化，页面规则 |
-| `firewall` | WAF 自定义规则、IP 访问规则、速率限制规则、安全事件 |
+| `firewall` | WAF 自定义规则、IP 访问规则、速率限制规则、自动程序设置、安全事件 |
 
 `zones` 包还把网站自己的页面做成了单独的界面：`ZoneView`、`Caching`、`SSL` 和 `Speed`。
