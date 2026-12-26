@@ -18,7 +18,7 @@ order: 5
 
 表单会申请下面这些权限，另外还有用来列出账户的 `account_settings`（read）。缺少权限的服务会显示 Cloudflare 的拒绝信息、它用到的权限名称，以及修改令牌的按钮；之后侧边栏里会有一个锁形标记，直到该服务能够加载为止。其他服务照常使用。
 
-如果只想查看、不做改动，请点击**创建只读令牌**：表单会把 `edit` 都换成 `read`，并去掉清除缓存的权限。实时日志还需要别的权限：Workers 的要加上 **Workers Tail: Read**，隧道的要加上 **Cloudflare Tunnel: Edit**。要读取 Durable Objects 的数据，请把 **Workers Scripts** 改成 **Edit**。
+如果只想查看、不做改动，请点击**创建只读令牌**：表单会把 `edit` 都换成 `read`，并去掉清除缓存的权限。实时日志还需要别的权限：Workers 的要加上 **Workers Tail: Read**，隧道的要加上 **Cloudflare Tunnel: Edit**。要查看 Logpush 作业，请把账户和网站的 **Logs** 都改成 **Edit**。要读取 Durable Objects 的数据，请把 **Workers Scripts** 改成 **Edit**。
 
 表中是链接传给 [Cloudflare 令牌表单](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)的键，没有注明的都申请 `edit`。
 
@@ -51,6 +51,7 @@ order: 5
 | 成员 | `account_settings`、`zone`（read） |
 | API 令牌 | `account_api_tokens`（read）、`zone`（read） |
 | 审计日志 | `account_settings`（read） |
+| Logpush | `account_logs`、`logs` |
 | 通知 | `account_settings`、`zone`（read）、`page`（read）、`argotunnel`（read）、`access_service_token`（read） |
 | 账单 | `billing`（read） |
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
@@ -78,6 +79,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 容器 | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |
 | Flagship | **Flagship: Edit**，试算功能开关还需要 **Flagship: Evaluate** |
+| 发送 Zero Trust 日志的 Logpush 作业 | **Zero Trust: PII: Read** |
 | Workers VPC，以及在 Hyperdrive 里选择它的服务 | **Connectivity Directory: Admin** |
 
 ### 查看安全洞察

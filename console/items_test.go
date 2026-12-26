@@ -45,6 +45,7 @@ var items = map[string]struct{ row, page string }{
 	"securitycenter": {"text:old.example.com", "id:insight-page"},
 	"members":        {"text:Lee Park", "id:member-page"},
 	"tokens":         {"text:DNS automation", "id:token-page"},
+	"logpush":        {"text:worker-traces", "id:job-page"},
 	"notifications":  {"id:policy >> role:button >> nth=0", "id:policy-form"},
 }
 

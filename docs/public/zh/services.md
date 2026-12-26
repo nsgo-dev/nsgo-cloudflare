@@ -46,6 +46,7 @@ order: 2
 | | `members` | 账户里的人、他们的角色、邀请 |
 | | `tokens` | 用户与账户的 API 令牌，可从零或从 Cloudflare 的模板创建 |
 | | `audit` | 谁改了账户里的什么，改之前是什么；按操作者、操作、网站、结果、产品和资源筛选；导出为 CSV 或 JSON |
+| | `logpush` | 账户和每个网站的 Logpush 作业：发送什么、发到哪里、上次成功和上次失败，启用和停用，新建发往 R2 或 HTTPS 地址的作业 |
 | | `notifications` | Cloudflare 就哪些事通知谁，Webhook、PagerDuty 服务、已发送的通知 |
 | | `billing` | 按产品和日期的用量与费用、消费限额和预算提醒、订阅、账单历史 |
 
@@ -65,5 +66,6 @@ order: 2
 | `customhostnames` | Cloudflare for SaaS 的自定义主机名及其状态、证书和所有者需要添加的记录，备用源站 |
 | `zaraz` | Zaraz 加载的第三方工具，可逐个开关；触发器和变量；发布、已发布的版本并可恢复、导出 |
 | `waitingrooms` | 等候室：访客在哪里排队、放行多少人、启用与停用，以及让所有人排队 |
+| `logpush` | 该网站的 Logpush 作业，在那里叫**日志推送** |
 
 `zones` 包还把网站自己的页面做成了单独的界面：`ZoneView`、`Caching`、`SSL`、`Security`、`Speed`、`SpeedTests`、`HealthChecks` 和 `Crawlers`。

@@ -31,6 +31,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/logpush"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -156,6 +157,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	"audit": func(s *session.Session, item string, back func()) core.Node {
 		return audit.View{Session: s, AccountID: cftest.AccountID, Back: back}
 	},
+	"logpush": func(s *session.Session, item string, back func()) core.Node {
+		return logpush.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
 	"notifications": func(s *session.Session, item string, back func()) core.Node {
 		return notifications.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
@@ -210,6 +214,9 @@ var ofZone = map[string]func(s *session.Session, back func()) core.Node{
 	},
 	"waitingrooms": func(s *session.Session, back func()) core.Node {
 		return waitingrooms.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
+	},
+	"logpush": func(s *session.Session, back func()) core.Node {
+		return logpush.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
 	},
 	"customhostnames": func(s *session.Session, back func()) core.Node {
 		return customhostnames.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}

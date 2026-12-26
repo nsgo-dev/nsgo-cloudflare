@@ -31,16 +31,19 @@ var formNames = map[string]string{
 	"access": "Access: Apps and Policies", "access_acct": "Access: Organizations, Identity Providers, and Groups", "access_audit_log": "Access: Audit Logs", "access_service_token": "Access: Service Tokens",
 	"account_analytics": "Account Analytics", "account_api_tokens": "Account API Tokens", "account_settings": "Account Settings", "ai": "Workers AI", "aig": "AI Gateway", "analytics": "Analytics", "argotunnel": "Cloudflare Tunnel",
 	"billing": "Billing", "cache": "Cache Purge", "cache_settings": "Cache Rules", "challenge_widgets": "Turnstile", "config_settings": "Config Rules", "d1": "D1", "dns": "DNS", "dynamic_redirect": "Single Redirect",
-	"email_routing_address": "Email Routing Addresses", "email_routing_rule": "Email Routing Rules", "firewall_services": "Firewall Services", "managed_headers": "Managed Headers", "origin": "Origin Rules", "page": "Cloudflare Pages", "page_rules": "Page Rules",
+	"email_routing_address": "Email Routing Addresses", "email_routing_rule": "Email Routing Rules", "firewall_services": "Firewall Services", "account_logs": "Logs", "logs": "Logs", "managed_headers": "Managed Headers", "origin": "Origin Rules", "page": "Cloudflare Pages", "page_rules": "Page Rules",
 	"query_cache": "Hyperdrive", "queues": "Queues", "response_compression": "Response Compression", "ssl_and_certificates": "SSL and Certificates", "teams": "Zero Trust", "vectorize": "Vectorize",
 	"workers_kv_storage": "Workers KV Storage", "workers_r2": "Workers R2 Storage", "workers_routes": "Workers Routes", "workers_scripts": "Workers Scripts", "zone": "Zone", "zone_settings": "Zone Settings", "zone_transform_rules": "Transform Rules", "zone_waf": "Zone WAF",
 }
 
-// named are list's names in the form, and the key of one of an app's own that has none here.
+// named are list's names in the form, each once, and the key of one of an app's own that has none here.
 func named(list []Permission) []string {
 	var names []string
 	for _, p := range list {
-		names = append(names, cmp.Or(formNames[p.Key], p.Key))
+		// The form has some of the account and of its websites under one name.
+		if name := cmp.Or(formNames[p.Key], p.Key); !slices.Contains(names, name) {
+			names = append(names, name)
+		}
 	}
 	return names
 }

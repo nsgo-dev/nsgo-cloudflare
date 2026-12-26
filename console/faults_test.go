@@ -139,6 +139,7 @@ func TestLostCreation(t *testing.T) {
 		{"tokens", "token", []string{"id:add", "id:form-name <- Night shift", "id:choose", "label:D1 Read", "id:permissions-done"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Night shift"},
 		{"access", "policy", []string{"id:tab-policies", "id:add", "id:policy-name <- Partners", "id:include-add", "id:include-values <- lee@example.net,"}, "id:form-save", "id:policy-name", []string{"label:Back", "id:confirm-action"}, "text:Partners"},
 		{"notifications", "notification", []string{"id:add", "text:Universal SSL Alert", "id:form-name <- After hours", "id:form-emails <- lee@example.net,"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action", "id:types >> label:Back"}, "text:After hours"},
+		{"logpush", "job", []string{"id:add", "id:job-bucket <- acme-logs", "id:job-key <- demo-key", "id:job-secret <- demo-secret", "id:job-name <- nightly"}, "id:job-form-submit", "id:job-bucket", []string{"id:job-form-cancel", "id:confirm-action"}, "text:nightly"},
 		{"notifications", "webhook", []string{"id:tab-webhooks", "id:add", "id:webhook-name <- Relay", "id:webhook-address <- https://pager.example.com/x"}, "id:webhook-form-submit", "id:webhook-name", []string{"id:webhook-form-cancel"}, "text:Relay"},
 		{"billing", "limit", []string{"id:tab-limits", "id:add-limit", "id:limit-name <- Night cap", "id:limit-amount <- 40", "id:limit-notify", "id:limit-email <- ops@example.com"}, "id:limit-form-submit", "id:limit-amount", []string{"id:limit-form-cancel"}, "text:Night cap"},
 		{"billing", "budget alert", []string{"id:tab-limits", "id:add-budget", "id:limit-name <- Hard stop", "id:limit-amount <- 75.50", "id:budget-emails <- ops@example.com,"}, "id:budget-form-submit", "id:limit-amount", []string{"id:budget-form-cancel"}, "text:Hard stop"},
@@ -267,6 +268,7 @@ var places = []struct {
 	{"zones", "custom hostname", []string{zone, "id:page-customhostnames"}, "text:store.northwind-tea.example", "id:certificate-records"},
 	{"zones", "tools", []string{zone}, "id:page-zaraz", "text:Google Analytics 4"},
 	{"zones", "history of tools", []string{zone, "id:page-zaraz", "id:zaraz >> id:more"}, "id:history", "text:Segment visitors"},
+	{"zones", "logpush", []string{zone}, "id:page-logpush", "id:job-enabled"},
 	{"registrar", "list", nil, "", "text:example.net"},
 	{"registrar", "domain", nil, "text:example.net", "id:expires"},
 	{"registrar", "search", []string{"id:find", "id:find-query <- acme"}, "id:find-submit", "id:offer"},
@@ -410,6 +412,8 @@ var places = []struct {
 	{"billing", "limits", nil, "id:tab-limits", "id:add-limit"},
 	{"billing", "subscriptions", nil, "id:tab-subscriptions", "text:Workers Paid"},
 	{"billing", "history", nil, "id:tab-history", "id:entry"},
+	{"logpush", "jobs", nil, "", "text:worker-traces"},
+	{"logpush", "job", nil, "text:worker-traces", "id:destination"},
 	{"audit", "filters", nil, "id:filters", "id:result-filter"},
 }
 

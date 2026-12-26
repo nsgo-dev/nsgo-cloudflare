@@ -215,7 +215,7 @@ func TestZonePages(t *testing.T) {
 		app.Press("id:service-zones")
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
-		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "speedtests", "health", "crawlers", "rules", "firewall", "loadbalancing", "customhostnames", "zaraz", "waitingrooms"} {
+		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "speedtests", "health", "crawlers", "rules", "firewall", "loadbalancing", "customhostnames", "zaraz", "waitingrooms", "logpush"} {
 			app.WaitFor("id:page-"+page, 5*time.Second)
 			app.ScrollIntoView("id:page-" + page)
 			app.Press("id:page-" + page)
@@ -294,7 +294,7 @@ func TestLook(t *testing.T) {
 			app.Screenshot(c.name)
 		})
 	}
-	look("light", 1180, "en-US", false, "home", "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "containers", "pages", "queues", "k2", "flagship", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "vpc", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
+	look("light", 1180, "en-US", false, "home", "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "containers", "pages", "queues", "k2", "flagship", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "vpc", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "logpush", "notifications", "billing")
 	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
 	look("chinese", 1180, "zh-Hans-CN", false, "home", "zones", "r2", "aigateway")
 	look("phone", 390, "en-US", false, "home", "zones", "workers", "tunnels", "access", "tokens")

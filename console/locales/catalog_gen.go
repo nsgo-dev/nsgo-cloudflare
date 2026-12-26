@@ -121,6 +121,8 @@ const (
 	textDevices
 	textTokens
 	textAudit
+	textLogpush
+	textLogDelivery
 	textNotifications
 	textBilling
 	textManage
@@ -212,6 +214,8 @@ var keyOfText = [numTexts]string{
 	"devices",
 	"tokens",
 	"audit",
+	"logpush",
+	"logDelivery",
 	"notifications",
 	"billing",
 	"manage",
@@ -301,6 +305,8 @@ Gateway
 Devices
 API tokens
 Audit log
+Logpush
+Log delivery
 Notifications
 Billing
 Manage account
@@ -390,6 +396,8 @@ Gateway
 设备
 API 令牌
 审计日志
+Logpush
+日志推送
 通知
 账单
 管理账户
@@ -867,6 +875,22 @@ func Audit(cx *core.Scope) string { return textFor(cx, textAudit) }
 
 // Audit is the package's Audit in the language of msgs.
 func (msgs Messages) Audit() string { return msgs.text(textAudit) }
+
+// Logpush says "Logpush"
+// in the language the app shows under cx.
+func Logpush(cx *core.Scope) string { return textFor(cx, textLogpush) }
+
+// Logpush is the package's Logpush in the language of msgs.
+func (msgs Messages) Logpush() string { return msgs.text(textLogpush) }
+
+// LogDelivery says "Log delivery"
+// in the language the app shows under cx.
+//
+// A website's page of Logpush jobs, beside the service called Logpush.
+func LogDelivery(cx *core.Scope) string { return textFor(cx, textLogDelivery) }
+
+// LogDelivery is the package's LogDelivery in the language of msgs.
+func (msgs Messages) LogDelivery() string { return msgs.text(textLogDelivery) }
 
 // Notifications says "Notifications"
 // in the language the app shows under cx.

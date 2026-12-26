@@ -169,7 +169,7 @@ func TestFormNames(t *testing.T) {
 			t.Errorf("nothing says what the form calls %s", p.Key)
 		}
 	}
-	if got := named([]Permission{edit("dns"), edit("stream")}); !slices.Equal(got, []string{"DNS", "stream"}) {
+	if got := named([]Permission{edit("dns"), edit("stream"), edit("account_logs"), edit("logs")}); !slices.Equal(got, []string{"DNS", "stream", "Logs"}) {
 		t.Errorf("named = %v", got)
 	}
 }

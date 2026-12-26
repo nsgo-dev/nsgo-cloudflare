@@ -29,6 +29,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/logpush"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -155,6 +156,9 @@ func Services(own ...zones.Page) []Service {
 		{ID: "audit", Section: locales.Manage, Title: locales.Audit, Icon: lucide.ScrollText, Permissions: []Permission{read("account_settings")}, View: func(s *session.Session, a session.Account) core.Node {
 			return audit.View{Session: s, AccountID: a.ID}
 		}},
+		{ID: "logpush", Section: locales.Manage, Title: locales.Logpush, Icon: lucide.FileOutput, Permissions: []Permission{edit("account_logs"), edit("logs")}, View: func(s *session.Session, a session.Account) core.Node {
+			return logpush.View{Session: s, AccountID: a.ID}
+		}},
 		{ID: "notifications", Section: locales.Manage, Title: locales.Notifications, Icon: lucide.Bell, Permissions: []Permission{edit("account_settings"), read("zone"), read("page"), read("argotunnel"), read("access_service_token")}, View: func(s *session.Session, a session.Account) core.Node {
 			return notifications.View{Session: s, AccountID: a.ID}
 		}},
@@ -164,7 +168,7 @@ func Services(own ...zones.Page) []Service {
 	}
 }
 
-// zonePages are a zone's: those of zones, with email beside the DNS records it writes, then what decides on requests, and what Cloudflare adds to a website.
+// zonePages are a zone's: those of zones, with email beside the DNS records it writes, then what decides on requests and sends their logs elsewhere, and what Cloudflare adds to a website.
 func zonePages() []zones.Page {
 	pages := zones.Pages()
 	if i := slices.IndexFunc(pages, func(p zones.Page) bool { return p.ID == "dns" }); i >= 0 {
@@ -187,6 +191,8 @@ func zonePages() []zones.Page {
 	}}, zones.Page{ID: "zaraz", Title: func(*core.Scope) string { return "Zaraz" }, Icon: lucide.Blocks, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return kit.Needing([]string{"Zaraz"}, zaraz.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
 	}}, zones.Page{ID: "waitingrooms", Title: locales.WaitingRooms, Icon: lucide.Hourglass, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return waitingrooms.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+		return kit.Needing([]string{"Waiting Rooms"}, waitingrooms.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back})
+	}}, zones.Page{ID: "logpush", Title: locales.LogDelivery, Icon: lucide.FileOutput, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return kit.Needing(named([]Permission{edit("logs")}), logpush.View{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back})
 	}})
 }
