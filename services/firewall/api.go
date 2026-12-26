@@ -635,27 +635,104 @@ func (e Event) Key() string {
 	return e.Ray + " " + e.RuleID + " " + strconv.Itoa(e.part) + " " + e.Time.Format(time.RFC3339Nano) + e.IP
 }
 
-// EventQuery chooses events: those from Since to Until, both included, with Action unless it is empty.
+// EventPart is what events can be chosen and counted by.
+type EventPart string
+
+const (
+	ByIP      EventPart = "clientIP"
+	ByCountry EventPart = "clientCountryName"
+	ByPath    EventPart = "clientRequestPath"
+	ByHost    EventPart = "clientRequestHTTPHost"
+	ByRule    EventPart = "ruleId"
+)
+
+// EventParts are all of them.
+var EventParts = []EventPart{ByIP, ByCountry, ByPath, ByHost, ByRule}
+
+// Part returns what the event has for by, which is empty where it has none.
+func (e Event) Part(by EventPart) string {
+	switch by {
+	case ByIP:
+		return e.IP
+	case ByCountry:
+		return e.Country
+	case ByPath:
+		return e.Path
+	case ByHost:
+		return e.Host
+	case ByRule:
+		return e.RuleID
+	}
+	return ""
+}
+
+// EventQuery chooses events: those from Since to Until, both included, with exactly what the other fields have unless they are empty.
 type EventQuery struct {
 	Since, Until time.Time
 	Action       string
+	// Country is two letters, and Path has no query.
+	IP, Country, Path, Host, RuleID string
 }
 
-// variables are q's for a query that declares since, until and action.
-func (q EventQuery) variables(zoneID string) map[string]any {
-	return map[string]any{"zone": zoneID, "since": q.Since.UTC().Format(time.RFC3339), "until": q.Until.UTC().Format(time.RFC3339), "action": q.Action}
-}
-
-// filter is q's filter in a query, which names an action only to choose one.
-func (q EventQuery) filter() string {
-	if q.Action == "" {
-		return "{datetime_geq: $since, datetime_leq: $until}"
+// part is the field of q that chooses by by.
+func (q *EventQuery) part(by EventPart) *string {
+	switch by {
+	case ByIP:
+		return &q.IP
+	case ByCountry:
+		return &q.Country
+	case ByPath:
+		return &q.Path
+	case ByHost:
+		return &q.Host
 	}
-	return "{datetime_geq: $since, datetime_leq: $until, action: $action}"
+	return &q.RuleID
 }
 
-// eventVariables are the variables every query of events declares, by the types Cloudflare documents.
-const eventVariables = "($zone: string, $since: Time, $until: Time, $action: string)"
+// Part returns what q chooses by by, empty where it leaves all.
+func (q EventQuery) Part(by EventPart) string { return *q.part(by) }
+
+// With returns q choosing only the events that have value for by, or all again when it is empty.
+func (q EventQuery) With(by EventPart, value string) EventQuery {
+	*q.part(by) = value
+	return q
+}
+
+// variables are the values of the ones q declares.
+func (q EventQuery) variables(zoneID string) map[string]any {
+	v := map[string]any{"zone": zoneID, "since": q.Since.UTC().Format(time.RFC3339), "until": q.Until.UTC().Format(time.RFC3339), "action": q.Action}
+	for _, by := range EventParts {
+		if value := q.Part(by); value != "" {
+			v[string(by)] = value
+		}
+	}
+	return v
+}
+
+// declared are the variables of a query with q's filter, by the types Cloudflare documents.
+func (q EventQuery) declared() string {
+	s := "($zone: string, $since: Time, $until: Time, $action: string"
+	for _, by := range EventParts {
+		if q.Part(by) != "" {
+			s += ", $" + string(by) + ": string"
+		}
+	}
+	return s + ")"
+}
+
+// filter is q's filter in a query, which names only what it chooses by.
+func (q EventQuery) filter() string {
+	s := "{datetime_geq: $since, datetime_leq: $until"
+	if q.Action != "" {
+		s += ", action: $action"
+	}
+	for _, by := range EventParts {
+		if q.Part(by) != "" {
+			s += ", " + string(by) + ": $" + string(by)
+		}
+	}
+	return s + "}"
+}
 
 // EventLimit is the most events Events returns at once.
 const EventLimit = 100
@@ -699,7 +776,7 @@ func (c *Client) events(ctx context.Context, zoneID string, q EventQuery, fields
 			} `json:"zones"`
 		} `json:"viewer"`
 	}
-	query := "query Events" + eventVariables + ` {
+	query := "query Events" + q.declared() + ` {
   viewer { zones(filter: {zoneTag: $zone}) { firewallEventsAdaptive(filter: ` + q.filter() + `, limit: ` + strconv.Itoa(EventLimit) + `, orderBy: [datetime_DESC]) { ` + fields + ` } } }
 }`
 	if err := c.session.GraphQL(ctx, query, q.variables(zoneID), &out); err != nil {
@@ -735,7 +812,7 @@ func (c *Client) EventCounts(ctx context.Context, zoneID string, q EventQuery) (
 			} `json:"zones"`
 		} `json:"viewer"`
 	}
-	query := "query EventCounts" + eventVariables + ` {
+	query := "query EventCounts" + q.declared() + ` {
   viewer { zones(filter: {zoneTag: $zone}) { firewallEventsAdaptiveGroups(filter: ` + q.filter() + `, limit: 50, orderBy: [count_DESC]) { count dimensions { action } } } }
 }`
 	if err := c.session.GraphQL(ctx, query, q.variables(zoneID), &out); err != nil {
@@ -762,4 +839,65 @@ func Tally(events []Event) []ActionCount {
 	}
 	slices.SortStableFunc(list, func(a, b ActionCount) int { return b.Count - a.Count })
 	return list
+}
+
+// EventShare is how many events had Value.
+type EventShare struct {
+	Value string
+	Count int
+}
+
+// TopLimit is the most shares TopEvents and TopOf return.
+const TopLimit = 15
+
+// TopEvents returns what most of the events q chooses have for by, the most first, without those that have nothing, such as the rule of an event no rule caused. Zones on the Free plan are refused; TopOf counts the events at hand instead.
+func (c *Client) TopEvents(ctx context.Context, zoneID string, q EventQuery, by EventPart) ([]EventShare, error) {
+	var out struct {
+		Viewer struct {
+			Zones []struct {
+				Groups []struct {
+					Count      int `json:"count"`
+					Dimensions struct {
+						Value string `json:"value"`
+					} `json:"dimensions"`
+				} `json:"firewallEventsAdaptiveGroups"`
+			} `json:"zones"`
+		} `json:"viewer"`
+	}
+	query := "query EventTop" + q.declared() + ` {
+  viewer { zones(filter: {zoneTag: $zone}) { firewallEventsAdaptiveGroups(filter: ` + q.filter() + `, limit: ` + strconv.Itoa(TopLimit+1) + `, orderBy: [count_DESC]) { count dimensions { value: ` + string(by) + ` } } } }
+}`
+	if err := c.session.GraphQL(ctx, query, q.variables(zoneID), &out); err != nil {
+		return nil, err
+	}
+	list := []EventShare{}
+	for _, z := range out.Viewer.Zones {
+		for _, g := range z.Groups {
+			if g.Dimensions.Value != "" && len(list) < TopLimit {
+				list = append(list, EventShare{g.Dimensions.Value, g.Count})
+			}
+		}
+	}
+	return list, nil
+}
+
+// uncounted reports whether err refuses the counts of events that Events can still list: those of a plan without counts, or by a part Cloudflare does not count by.
+func uncounted(err error) bool {
+	return err != nil && (strings.Contains(err.Error(), "does not have access") || strings.Contains(err.Error(), "unknown field"))
+}
+
+// TopOf counts events by what they have for by, as TopEvents does.
+func TopOf(events []Event, by EventPart) []EventShare {
+	counts := map[string]int{}
+	for _, e := range events {
+		if value := e.Part(by); value != "" {
+			counts[value]++
+		}
+	}
+	list := make([]EventShare, 0, len(counts))
+	for _, value := range slices.Sorted(maps.Keys(counts)) {
+		list = append(list, EventShare{value, counts[value]})
+	}
+	slices.SortStableFunc(list, func(a, b EventShare) int { return b.Count - a.Count })
+	return list[:min(len(list), TopLimit)]
 }
