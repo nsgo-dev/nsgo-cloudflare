@@ -41,7 +41,7 @@ const (
 	taken
 )
 
-// transfer is a file on its way, or Cloudflare deleting a folder.
+// transfer is a file or a folder of them on its way, or Cloudflare deleting a folder.
 type transfer struct {
 	ID     int
 	Kind   transferKind
@@ -51,12 +51,16 @@ type transfer struct {
 	State transferState
 	// Sent of Total bytes are through; a deletion counts objects, with no total.
 	Sent, Total int64
-	Err         error
+	// Through is how many of a folder's files are.
+	Through batchProgress
+	Err     error
 
 	// exists asks whether something in the bucket has the upload's name, and is nil once that is settled.
 	exists func(ctx context.Context) (bool, error)
 	// work runs on a goroutine of its own, sends its requests with c and reports from it.
 	work func(ctx context.Context, c *Client, report func(sent, total int64)) error
+	// batch has the files of a folder's upload, and is nil for all else.
+	batch *batch
 	// force changes the bucket even where Basin Catalog has tables in it.
 	force bool
 	// done runs once work succeeded, release once nothing needs the transfer's files anymore; either may be nil.
@@ -66,9 +70,23 @@ type transfer struct {
 	ended  chan struct{}
 }
 
-// sameObject reports whether both are uploads to one key.
+// sameObject reports whether both are uploads to one key, as those of two folders may be.
 func (i transfer) sameObject(o transfer) bool {
-	return i.Kind == upload && o.Kind == upload && i.Bucket == o.Bucket && i.Name == o.Name
+	return i.Kind == upload && o.Kind == upload && (i.batch != nil && o.batch != nil || i.Bucket == o.Bucket && (i.stores(o.Name) || o.stores(i.Name)))
+}
+
+// stores reports whether an upload has a file for key.
+func (i transfer) stores(key string) bool {
+	if i.batch != nil {
+		return i.batch.keys[key]
+	}
+	return i.Name == key
+}
+
+// object is where an upload goes.
+type object struct {
+	bucket Ref
+	key    string
 }
 
 // transfers is the tray under the pages: what is on its way, a few files at a time, and what failed until it is dismissed.
@@ -88,16 +106,16 @@ type transfers struct {
 	// lost is what the first of the uploads failed for since then, and into the bucket of the last.
 	lost error
 	into string
+	// left is what of a folder failed, while the dialog that lists it shows.
+	left    *core.Signal[[]FileError]
+	listing *core.Signal[bool]
 	// changed runs after a batch of uploads or a deletion changed a bucket.
 	changed func()
 }
 
-// parallel is how many files go at once, and how many names are asked about.
-const parallel = 3
-
 func newTransfers(cx *core.Scope, client *Client, changed func()) *transfers {
 	t := &transfers{cx: cx, client: client, items: core.NewSignalFunc[[]transfer](cx, nil, nil), live: map[int]transfer{}, asked: core.NewSignalFunc[[]transfer](cx, nil, nil),
-		asking: core.NewSignal(cx, false), confirm: kit.NewConfirm(cx), changed: changed}
+		asking: core.NewSignal(cx, false), confirm: kit.NewConfirm(cx), left: core.NewSignalFunc[[]FileError](cx, nil, nil), listing: core.NewSignal(cx, false), changed: changed}
 	// What failed only waits to be dismissed.
 	kit.Hold(cx, func() bool {
 		return slices.ContainsFunc(t.items.GetUntracked(), func(item transfer) bool { return item.State != failed && item.Kind != deletion })
@@ -121,18 +139,25 @@ func newTransfers(cx *core.Scope, client *Client, changed func()) *transfers {
 	return t
 }
 
-func (t *transfers) add(items ...transfer) {
-	list := slices.Clone(t.items.GetUntracked())
-	type object struct {
-		bucket Ref
-		key    string
-	}
+// coming are the objects that uploads are on their way to.
+func (t *transfers) coming() map[object]bool {
 	coming := map[object]bool{}
-	for _, item := range list {
-		if item.Kind == upload && item.State != failed {
+	for _, item := range t.items.GetUntracked() {
+		switch {
+		case item.Kind != upload || item.State == failed:
+		case item.batch != nil:
+			for key := range item.batch.keys {
+				coming[object{item.Bucket, key}] = true
+			}
+		default:
 			coming[object{item.Bucket, item.Name}] = true
 		}
 	}
+	return coming
+}
+
+func (t *transfers) add(items ...transfer) {
+	list, coming := slices.Clone(t.items.GetUntracked()), t.coming()
 	for _, item := range items {
 		t.last++
 		item.ID = t.last
@@ -277,15 +302,22 @@ func (t *transfers) run(item transfer) {
 	go func() {
 		tick := time.NewTicker(150 * time.Millisecond)
 		defer tick.Stop()
-		shown := int64(0)
+		type state struct {
+			sent    int64
+			through batchProgress
+		}
+		var shown state
 		for {
 			select {
 			case <-item.ended:
 				return
 			case <-tick.C:
-				if now, of := sent.Load(), total.Load(); now != shown {
+				now, of := state{sent.Load(), item.batch.progress()}, total.Load()
+				if now != shown {
 					shown = now
-					t.cx.Post(func() { t.update(item.ID, func(i *transfer) { i.Sent, i.Total = now, of }) })
+					t.cx.Post(func() {
+						t.update(item.ID, func(i *transfer) { i.Sent, i.Total, i.Through = now.sent, of, now.through })
+					})
 				}
 			}
 		}
@@ -303,6 +335,8 @@ func (t *transfers) finish(item transfer, err error) {
 	if item.Kind == upload {
 		t.into = item.Bucket.Name
 	}
+	// Those of a folder are in the bucket also when others failed or the rest was stopped.
+	t.uploaded += item.batch.progress().Files
 	if err != nil && session.KindOf(err) != session.KindCanceled && t.update(item.ID, func(i *transfer) { i.State, i.cancel, i.Err = failed, nil, err }) {
 		if item.Kind == upload && t.lost == nil {
 			t.lost = err
@@ -314,7 +348,9 @@ func (t *transfers) finish(item transfer, err error) {
 	if t.remove(item.ID); err == nil {
 		switch item.Kind {
 		case upload:
-			t.uploaded++
+			if item.batch == nil {
+				t.uploaded++
+			}
 		case deletion:
 			t.deleted++
 		}
@@ -337,7 +373,11 @@ func (t *transfers) settle() {
 	changed := false
 	if (t.uploaded > 0 || t.lost != nil) && !going(upload) {
 		// Any of them that failed is what the user comes back for.
-		kit.TellEnd(t.cx, kit.Uploading, func() string { return t.into })(t.lost)
+		why := ""
+		if t.lost != nil {
+			why = core.Untracked(t.cx, func() string { return explain(t.cx, t.lost) })
+		}
+		kit.TellWork(t.cx, kit.Uploading, t.into, t.into, why, t.lost != nil)
 		t.lost = nil
 	}
 	if t.uploaded > 0 && !going(upload) {
@@ -388,6 +428,7 @@ func (t *transfers) stopAll() {
 // retry goes on with a transfer that failed. Where Basin Catalog was in the way it asks first, once for all of the bucket's.
 func (t *transfers) retry(id int) {
 	again := func(i *transfer) {
+		i.Through = batchProgress{}
 		if i.State, i.Sent, i.Err = waiting, 0, nil; i.exists != nil {
 			i.State = checking
 		}
@@ -419,7 +460,7 @@ func (t *transfers) retry(id int) {
 // Render implements core.Node.
 func (t *transfers) Render(cx *core.Scope) core.Node {
 	count := core.NewMemo(cx, func() int { return len(t.items.Get()) })
-	return core.Group{t.question(cx), t.confirm, core.Show{When: func() bool { return count.Get() > 0 }, Then: func(cx *core.Scope) core.Node {
+	return core.Group{t.question(cx), t.confirm, t.leftDialog(cx), core.Show{When: func() bool { return count.Get() > 0 }, Then: func(cx *core.Scope) core.Node {
 		return core.View{TestID: "transfers", Role: core.RoleStatus, Style: core.Style{Borders: core.Edges{Top: 1}, BorderColor: ui.ColorLine, Background: ui.ColorInset, FlexShrink: core.NoShrink}, Children: []core.Node{
 			core.Show{When: func() bool { return count.Get() > 1 }, Then: func(cx *core.Scope) core.Node {
 				return core.HStack(core.Style{Padding: core.Edges{Top: 6, Left: kit.Gutter, Right: kit.Gutter}, JustifyContent: core.JustifySpaceBetween},
@@ -446,6 +487,14 @@ func (t *transfers) Render(cx *core.Scope) core.Node {
 	}}}
 }
 
+// few is names on lines of their own, and how many more there are than a dialog has room for.
+func few(cx *core.Scope, names []string) string {
+	if n := len(names); n > 8 {
+		names = append(names[:7:7], locales.AndMore(cx, n-7))
+	}
+	return strings.Join(names, "\n")
+}
+
 // question asks whether to replace what has the names of uploads.
 func (t *transfers) question(cx *core.Scope) core.Node {
 	kit.Covers(cx, t.asking.Get)
@@ -470,10 +519,7 @@ func (t *transfers) question(cx *core.Scope) core.Node {
 			for _, item := range asked {
 				names = append(names, item.Name)
 			}
-			if n := len(names); n > 8 {
-				names = append(names[:7], locales.AndMore(cx, n-7))
-			}
-			return strings.Join(names, "\n")
+			return few(cx, names)
 		},
 		Footer: []core.Node{
 			ui.Button{Text: kit.CancelLabel(cx), Variant: ui.ButtonSecondary, OnPress: func() { t.answer(false) }, TestID: "replace-cancel"},
@@ -484,6 +530,9 @@ func (t *transfers) question(cx *core.Scope) core.Node {
 func (t *transfers) row(cx *core.Scope, item func() transfer) core.Node {
 	first := core.Untracked(cx, item)
 	icon := map[transferKind]func() *core.SVG{upload: lucide.Upload, download: lucide.Download, deletion: lucide.Trash}[first.Kind]
+	if first.batch != nil {
+		icon = lucide.FolderUp
+	}
 	hasFailed := core.NewMemo(cx, func() bool { return item().State == failed })
 	muted := ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink})
 	return core.HStack(core.Style{Gap: 10, Padding: core.Symmetric(6, kit.Gutter), MinHeight: core.Pt(44)},
@@ -509,16 +558,19 @@ func (t *transfers) row(cx *core.Scope, item func() transfer) core.Node {
 				}, Indeterminate: func() bool { i := item(); return i.State == running && i.Total == 0 }}
 			}),
 		),
-		core.Show{When: func() bool {
-			i := item()
-			return i.State == failed && !errors.Is(i.Err, ErrTooLarge) && !errors.Is(i.Err, ErrKey)
-		}, Then: func(cx *core.Scope) core.Node {
+		core.Show{When: func() bool { return first.batch != nil && hasFailed.Get() }, Then: func(cx *core.Scope) core.Node {
+			return ui.IconButton{Icon: lucide.List, Label: locales.ShowLeft(cx), OnPress: func() { t.showLeft(core.Untracked(cx, item).Err) }, TestID: "transfer-left"}
+		}},
+		core.Show{When: func() bool { i := item(); return i.State == failed && canRetry(i.Err) }, Then: func(cx *core.Scope) core.Node {
 			return ui.IconButton{Icon: lucide.RotateCw, Label: locales.TryAgain(cx), OnPress: func() { t.retry(first.ID) }, TestID: "transfer-retry"}
 		}},
 		core.Show{When: func() bool { return first.Kind != deletion || hasFailed.Get() }, Then: func(cx *core.Scope) core.Node {
 			return ui.IconButton{Icon: lucide.X, LabelFunc: func() string {
 				if hasFailed.Get() {
 					return locales.Dismiss(cx)
+				}
+				if first.batch != nil {
+					return locales.Stop(cx)
 				}
 				return kit.CancelLabel(cx)
 			}, OnPress: func() { t.stop(first.ID) }, TestID: "transfer-stop"}
@@ -534,6 +586,10 @@ func (t *transfers) progressText(cx *core.Scope, i transfer) string {
 		return locales.Waiting(cx)
 	case i.Kind == deletion:
 		return locales.DeletedSoFar(cx, int(i.Sent))
+	case i.Through.Failed > 0:
+		return locales.FilesOfFailed(cx, kit.Count(cx, float64(i.Through.Files)), i.Through.Of, kit.Count(cx, float64(i.Through.Failed)))
+	case i.Through.Of > 0:
+		return locales.FilesOf(cx, kit.Count(cx, float64(i.Through.Files)), i.Through.Of)
 	case i.Total > 0:
 		return locales.SentOf(cx, kit.Bytes(cx, float64(i.Sent)), kit.Bytes(cx, float64(i.Total)))
 	}

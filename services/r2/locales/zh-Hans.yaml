@@ -54,6 +54,22 @@ loadedSoFar:
 newFolder: "新建文件夹…"
 newFolderTitle: "新建文件夹"
 folderExists: "已有同名的文件夹。"
+uploadFolder: "上传文件夹…"
+uploadTo:
+  message: "上传到 {place}"
+readingFolder: "正在读取文件夹…"
+folderHas:
+  message: "{n, number} 个文件，{size}"
+nothingToUpload: "没有可上传的文件。"
+sameName: "其中有两个文件夹同名。"
+filesToUpload: "要上传的文件"
+alreadyThere:
+  message: "其中 {n, number} 个已存在"
+leaveThem: "保留"
+tooLargeLeft:
+  message: "Cloudflare 的 API 单次上传最多 {limit}，以下文件不会上传："
+linksLeft:
+  message: "链接不会上传，例如 {name}。"
 uploadAs: "按选项上传…"
 uploadAsTitle: "按选项上传"
 chooseFiles: "选择文件"
@@ -64,7 +80,7 @@ goTo: "前往文件夹…"
 goToTitle: "前往文件夹"
 path: "路径"
 open: "打开"
-onlyFiles: "只能上传文件，不能上传文件夹。"
+onlyFiles: "只能上传文件和文件夹。"
 noPreview: "无法预览"
 previewCut:
   message: "前 {size}"
@@ -101,6 +117,15 @@ sentOf:
   message: "{sent} / {total}"
 uploaded:
   message: "已上传 {n, number} 个文件"
+filesOf:
+  message: "{done} / {n, number} 个文件"
+filesOfFailed:
+  message: "{done} / {n, number} 个文件，{failed} 个失败"
+notUploaded:
+  message: "{n, plural, =0 {{name} 未上传。} other {{name} 和另外 # 个文件未上传。}}"
+showLeft: "显示失败的文件"
+notUploadedTitle: "未上传"
+stop: "停止"
 downloaded:
   message: "已下载 {name}"
 cancelAll: "全部取消"

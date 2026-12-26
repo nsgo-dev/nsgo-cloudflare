@@ -54,6 +54,22 @@ loadedSoFar:
 newFolder: "New folder…"
 newFolderTitle: "New folder"
 folderExists: "There is a folder with this name."
+uploadFolder: "Upload folder…"
+uploadTo:
+  message: "Upload to {place}"
+readingFolder: "Reading the folder…"
+folderHas:
+  message: "{n, plural, one {# file} other {# files}}, {size}"
+nothingToUpload: "There is nothing to upload."
+sameName: "Two of the folders have the same name."
+filesToUpload: "Files to upload"
+alreadyThere:
+  message: "{n, plural, one {# of them is already here} other {# of them are already here}}"
+leaveThem: "Leave"
+tooLargeLeft:
+  message: "Left out, as Cloudflare's API takes at most {limit} in one upload:"
+linksLeft:
+  message: "Links are left out, such as {name}."
 uploadAs: "Upload with options…"
 uploadAsTitle: "Upload with options"
 chooseFiles: "Choose files"
@@ -64,7 +80,7 @@ goTo: "Go to folder…"
 goToTitle: "Go to folder"
 path: "Path"
 open: "Open"
-onlyFiles: "Only files can be uploaded, not folders."
+onlyFiles: "Only files and folders can be uploaded."
 noPreview: "No preview"
 previewCut:
   message: "First {size}"
@@ -101,6 +117,16 @@ sentOf:
   message: "{sent} of {total}"
 uploaded:
   message: "{n, plural, one {# file uploaded} other {# files uploaded}}"
+filesOf:
+  message: "{done} of {n, plural, one {# file} other {# files}}"
+filesOfFailed:
+  message: "{done} of {n, plural, one {# file} other {# files}}, {failed} failed"
+notUploaded:
+  message: "{n, plural, =0 {{name} was not uploaded.} one {{name} and # more were not uploaded.} other {{name} and # more were not uploaded.}}"
+  description: "n is how many files there are beside the one named."
+showLeft: "Show what failed"
+notUploadedTitle: "Not uploaded"
+stop: "Stop"
 downloaded:
   message: "{name} downloaded"
 cancelAll: "Cancel all"

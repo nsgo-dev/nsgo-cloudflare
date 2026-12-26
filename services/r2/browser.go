@@ -70,6 +70,9 @@ type folder struct {
 	// charts is whether the bucket's metrics show in place of the objects, and metrics is nil in a folder, which has none.
 	charts  *core.Signal[bool]
 	metrics *metrics
+
+	// folders is the dialog that uploads whole folders.
+	folders *folderUpload
 }
 
 func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
@@ -77,6 +80,7 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 		open: core.NewSignal(cx, false), opened: core.NewSignal(cx, Object{}), charts: core.NewSignal(cx, false)}
 	p.load()
 	kit.Steady(cx, func() bool { return len(p.selected.Get()) > 0 })
+	p.folders = newFolderUpload(p)
 	if r.Prefix == "" {
 		wanted := false
 		p.metrics = v.newMetrics(cx, r.Bucket.Ref, func() bool {
@@ -99,7 +103,7 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 	uploadLinks, shareUpload := p.linkDialogs(cx, true)
 	files := p.dropZone(cx, p.path(cx), body)
 	return kit.Page{Title: title, Back: v.back, TestID: "objects",
-		Body: core.Group{p.tabs(cx, files), p.dialog(cx, share), links, uploadLinks, p.confirm},
+		Body: core.Group{p.tabs(cx, files), p.dialog(cx, share), links, uploadLinks, p.folders.dialog(cx), p.confirm},
 		Actions: []core.Node{
 			kit.Refresh(cx, func() bool {
 				if p.charts.Get() {
@@ -203,7 +207,7 @@ func (p *folder) path(cx *core.Scope) core.Node {
 		ui.Breadcrumbs{Items: items, OnSelect: func(i int) { p.view.open(p.bucket, strings.Join(parts[:i], "")) }, TestID: "path"})
 }
 
-// dropZone takes files dragged from other apps over children.
+// dropZone takes files and folders dragged from other apps over children.
 func (p *folder) dropZone(cx *core.Scope, children ...core.Node) core.Node {
 	over := core.NewSignal(cx, false)
 	children = slices.DeleteFunc(children, func(n core.Node) bool { return n == nil })
@@ -211,16 +215,21 @@ func (p *folder) dropZone(cx *core.Scope, children ...core.Node) core.Node {
 		OnFileDrop: func(uris []string) {
 			over.Set(false)
 			var files []core.File
+			var dirs []core.Directory
 			for _, uri := range uris {
+				if d, ok := folderFromURL(uri); ok {
+					dirs = append(dirs, d)
+					continue
+				}
 				f, err := core.FileFromURL(uri)
 				if err != nil {
-					// It is the platform's word for a folder too.
 					kit.Fail(cx, errors.New(locales.OnlyFiles(p.view.cx)))
 					continue
 				}
 				files = append(files, f)
 			}
 			p.upload(files, stored{})
+			p.folders.show(dirs)
 		},
 		Children: append(children, core.Show{When: over.Get, Then: func(cx *core.Scope) core.Node {
 			return core.View{PointerEvents: core.PointerEventsNone, TestID: "drop-here", Style: core.Style{Position: core.Absolute, Top: core.Pt(6), Right: core.Pt(6), Bottom: core.Pt(6), Left: core.Pt(6),
@@ -447,6 +456,7 @@ func (p *folder) menu(cx *core.Scope, shareUpload func()) core.Node {
 	open, going, path := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, "")
 	making, storing := core.NewSignal(cx, false), core.NewSignal(cx, false)
 	items := []core.Node{ui.MenuItem{Text: locales.NewFolder(cx), Icon: lucide.FolderPlus, TestID: "new-folder", OnSelect: func() { making.Set(true) }},
+		ui.MenuItem{Text: locales.UploadFolder(cx), Icon: lucide.FolderUp, TestID: "upload-folder", OnSelect: p.folders.pick},
 		ui.MenuItem{Text: locales.UploadAs(cx), Icon: lucide.Upload, TestID: "upload-as", OnSelect: func() { storing.Set(true) }}, ui.MenuItem{Text: locales.GoTo(cx), Icon: lucide.FolderInput, TestID: "go-to", OnSelect: func() {
 			path.Set(p.prefix)
 			going.Set(true)

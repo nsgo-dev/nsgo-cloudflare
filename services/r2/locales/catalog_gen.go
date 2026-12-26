@@ -60,6 +60,11 @@ var Parameters = map[string][]string{
 	"Select":                  {"name"},
 	"Selected":                {"n"},
 	"LoadedSoFar":             {"n"},
+	"UploadTo":                {"place"},
+	"FolderHas":               {"n", "size"},
+	"AlreadyThere":            {"n"},
+	"TooLargeLeft":            {"limit"},
+	"LinksLeft":               {"name"},
 	"PreviewCut":              {"size"},
 	"DeleteOne":               {"name"},
 	"DeleteMany":              {"n"},
@@ -74,6 +79,9 @@ var Parameters = map[string][]string{
 	"Transfers":               {"n"},
 	"SentOf":                  {"sent", "total"},
 	"Uploaded":                {"n"},
+	"FilesOf":                 {"done", "n"},
+	"FilesOfFailed":           {"done", "n", "failed"},
+	"NotUploaded":             {"n", "name"},
 	"Downloaded":              {"name"},
 	"TooLarge":                {"limit"},
 	"CatalogText":             {"bucket"},
@@ -122,6 +130,11 @@ type Translation struct {
 	Select                  func(name string) string
 	Selected                func(n int) string
 	LoadedSoFar             func(n int) string
+	UploadTo                func(place string) string
+	FolderHas               func(n int, size string) string
+	AlreadyThere            func(n int) string
+	TooLargeLeft            func(limit string) string
+	LinksLeft               func(name string) string
 	PreviewCut              func(size string) string
 	DeleteOne               func(name string) string
 	DeleteMany              func(n int) string
@@ -136,6 +149,9 @@ type Translation struct {
 	Transfers               func(n int) string
 	SentOf                  func(sent string, total string) string
 	Uploaded                func(n int) string
+	FilesOf                 func(done string, n int) string
+	FilesOfFailed           func(done string, n int, failed string) string
+	NotUploaded             func(n int, name string) string
 	Downloaded              func(name string) string
 	TooLarge                func(limit string) string
 	CatalogText             func(bucket string) string
@@ -224,6 +240,12 @@ const (
 	textNewFolder
 	textNewFolderTitle
 	textFolderExists
+	textUploadFolder
+	textReadingFolder
+	textNothingToUpload
+	textSameName
+	textFilesToUpload
+	textLeaveThem
 	textUploadAs
 	textUploadAsTitle
 	textChooseFiles
@@ -241,6 +263,9 @@ const (
 	textFolderDeleted
 	textReplace
 	textWaiting
+	textShowLeft
+	textNotUploadedTitle
+	textStop
 	textCancelAll
 	textDismiss
 	textTryAgain
@@ -474,6 +499,12 @@ var keyOfText = [numTexts]string{
 	"newFolder",
 	"newFolderTitle",
 	"folderExists",
+	"uploadFolder",
+	"readingFolder",
+	"nothingToUpload",
+	"sameName",
+	"filesToUpload",
+	"leaveThem",
 	"uploadAs",
 	"uploadAsTitle",
 	"chooseFiles",
@@ -491,6 +522,9 @@ var keyOfText = [numTexts]string{
 	"folderDeleted",
 	"replace",
 	"waiting",
+	"showLeft",
+	"notUploadedTitle",
+	"stop",
 	"cancelAll",
 	"dismiss",
 	"tryAgain",
@@ -722,6 +756,12 @@ Load more
 New folder…
 New folder
 There is a folder with this name.
+Upload folder…
+Reading the folder…
+There is nothing to upload.
+Two of the folders have the same name.
+Files to upload
+Leave
 Upload with options…
 Upload with options
 Choose files
@@ -732,13 +772,16 @@ Go to folder…
 Go to folder
 Path
 Open
-Only files can be uploaded, not folders.
+Only files and folders can be uploaded.
 No preview
 This cannot be undone.
 Delete folder…
 Objects deleted
 Replace
 Waiting
+Show what failed
+Not uploaded
+Stop
 Cancel all
 Dismiss
 Try again
@@ -970,6 +1013,12 @@ R2
 新建文件夹…
 新建文件夹
 已有同名的文件夹。
+上传文件夹…
+正在读取文件夹…
+没有可上传的文件。
+其中有两个文件夹同名。
+要上传的文件
+保留
 按选项上传…
 按选项上传
 选择文件
@@ -980,13 +1029,16 @@ R2
 前往文件夹
 路径
 打开
-只能上传文件，不能上传文件夹。
+只能上传文件和文件夹。
 无法预览
 此操作无法撤销。
 删除文件夹…
 对象已删除
 替换
 等待中
+显示失败的文件
+未上传
+停止
 全部取消
 忽略
 重试
@@ -1246,6 +1298,11 @@ func init() {
 		i18n.MessageSpec{Key: "select", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "selected", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "loadedSoFar", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "uploadTo", Params: []i18n.Param{{Name: "place", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "folderHas", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "alreadyThere", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "tooLargeLeft", Params: []i18n.Param{{Name: "limit", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "linksLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "previewCut", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteOne", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
@@ -1260,6 +1317,9 @@ func init() {
 		i18n.MessageSpec{Key: "transfers", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "sentOf", Params: []i18n.Param{{Name: "sent", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "uploaded", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "filesOf", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "filesOfFailed", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}, {Name: "failed", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "notUploaded", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "downloaded", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "tooLarge", Params: []i18n.Param{{Name: "limit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "catalogText", Params: []i18n.Param{{Name: "bucket", Kind: i18n.ParamString}}},
@@ -1343,6 +1403,21 @@ func Supply(lang string, t Translation) {
 	if t.LoadedSoFar != nil {
 		s.LoadedSoFar = t.LoadedSoFar
 	}
+	if t.UploadTo != nil {
+		s.UploadTo = t.UploadTo
+	}
+	if t.FolderHas != nil {
+		s.FolderHas = t.FolderHas
+	}
+	if t.AlreadyThere != nil {
+		s.AlreadyThere = t.AlreadyThere
+	}
+	if t.TooLargeLeft != nil {
+		s.TooLargeLeft = t.TooLargeLeft
+	}
+	if t.LinksLeft != nil {
+		s.LinksLeft = t.LinksLeft
+	}
 	if t.PreviewCut != nil {
 		s.PreviewCut = t.PreviewCut
 	}
@@ -1384,6 +1459,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Uploaded != nil {
 		s.Uploaded = t.Uploaded
+	}
+	if t.FilesOf != nil {
+		s.FilesOf = t.FilesOf
+	}
+	if t.FilesOfFailed != nil {
+		s.FilesOfFailed = t.FilesOfFailed
+	}
+	if t.NotUploaded != nil {
+		s.NotUploaded = t.NotUploaded
 	}
 	if t.Downloaded != nil {
 		s.Downloaded = t.Downloaded
@@ -2034,6 +2118,283 @@ func FolderExists(cx *core.Scope) string { return textFor(cx, textFolderExists) 
 // FolderExists is the package's FolderExists in the language of msgs.
 func (msgs Messages) FolderExists() string { return msgs.text(textFolderExists) }
 
+// UploadFolder says "Upload folder…"
+// in the language the app shows under cx.
+func UploadFolder(cx *core.Scope) string { return textFor(cx, textUploadFolder) }
+
+// UploadFolder is the package's UploadFolder in the language of msgs.
+func (msgs Messages) UploadFolder() string { return msgs.text(textUploadFolder) }
+
+// UploadTo says "Upload to {place}"
+// in the language the app shows under cx.
+func UploadTo(cx *core.Scope, place string) string { return For(cx).UploadTo(place) }
+
+// UploadTo is the package's UploadTo in the language of msgs.
+func (msgs Messages) UploadTo(place string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.UploadTo(place))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "uploadTo", place); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].UploadTo; f != nil {
+					return f(place)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "uploadTo", place); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].UploadTo; f != nil {
+					return f(place)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Upload to " + msgs.arg(place)
+		case "zh-Hans":
+			return "上传到 " + place
+		}
+	}
+}
+
+// ReadingFolder says "Reading the folder…"
+// in the language the app shows under cx.
+func ReadingFolder(cx *core.Scope) string { return textFor(cx, textReadingFolder) }
+
+// ReadingFolder is the package's ReadingFolder in the language of msgs.
+func (msgs Messages) ReadingFolder() string { return msgs.text(textReadingFolder) }
+
+// FolderHas says "{n, plural, one {# file} other {# files}}, {size}"
+// in the language the app shows under cx.
+func FolderHas(cx *core.Scope, n int, size string) string { return For(cx).FolderHas(n, size) }
+
+// FolderHas is the package's FolderHas in the language of msgs.
+func (msgs Messages) FolderHas(n int, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FolderHas(n, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "folderHas", n, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FolderHas; f != nil {
+					return f(n, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "folderHas", n, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FolderHas; f != nil {
+					return f(n, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" file")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" files")
+			}
+			b.WriteString(", ")
+			b.WriteString(msgs.arg(size))
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(n)) + " 个文件，" + size
+		}
+	}
+}
+
+// NothingToUpload says "There is nothing to upload."
+// in the language the app shows under cx.
+func NothingToUpload(cx *core.Scope) string { return textFor(cx, textNothingToUpload) }
+
+// NothingToUpload is the package's NothingToUpload in the language of msgs.
+func (msgs Messages) NothingToUpload() string { return msgs.text(textNothingToUpload) }
+
+// SameName says "Two of the folders have the same name."
+// in the language the app shows under cx.
+func SameName(cx *core.Scope) string { return textFor(cx, textSameName) }
+
+// SameName is the package's SameName in the language of msgs.
+func (msgs Messages) SameName() string { return msgs.text(textSameName) }
+
+// FilesToUpload says "Files to upload"
+// in the language the app shows under cx.
+func FilesToUpload(cx *core.Scope) string { return textFor(cx, textFilesToUpload) }
+
+// FilesToUpload is the package's FilesToUpload in the language of msgs.
+func (msgs Messages) FilesToUpload() string { return msgs.text(textFilesToUpload) }
+
+// AlreadyThere says "{n, plural, one {# of them is already here} other {# of them are already here}}"
+// in the language the app shows under cx.
+func AlreadyThere(cx *core.Scope, n int) string { return For(cx).AlreadyThere(n) }
+
+// AlreadyThere is the package's AlreadyThere in the language of msgs.
+func (msgs Messages) AlreadyThere(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AlreadyThere(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "alreadyThere", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AlreadyThere; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "alreadyThere", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AlreadyThere; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" of them is already here")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" of them are already here")
+			}
+			return b.String()
+		case "zh-Hans":
+			return "其中 " + i18n.FormatNumber("zh-Hans", float64(n)) + " 个已存在"
+		}
+	}
+}
+
+// LeaveThem says "Leave"
+// in the language the app shows under cx.
+func LeaveThem(cx *core.Scope) string { return textFor(cx, textLeaveThem) }
+
+// LeaveThem is the package's LeaveThem in the language of msgs.
+func (msgs Messages) LeaveThem() string { return msgs.text(textLeaveThem) }
+
+// TooLargeLeft says "Left out, as Cloudflare's API takes at most {limit} in one upload:"
+// in the language the app shows under cx.
+func TooLargeLeft(cx *core.Scope, limit string) string { return For(cx).TooLargeLeft(limit) }
+
+// TooLargeLeft is the package's TooLargeLeft in the language of msgs.
+func (msgs Messages) TooLargeLeft(limit string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TooLargeLeft(limit))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "tooLargeLeft", limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TooLargeLeft; f != nil {
+					return f(limit)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "tooLargeLeft", limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TooLargeLeft; f != nil {
+					return f(limit)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Left out, as Cloudflare's API takes at most " + msgs.arg(limit) + " in one upload:"
+		case "zh-Hans":
+			return "Cloudflare 的 API 单次上传最多 " + limit + "，以下文件不会上传："
+		}
+	}
+}
+
+// LinksLeft says "Links are left out, such as {name}."
+// in the language the app shows under cx.
+func LinksLeft(cx *core.Scope, name string) string { return For(cx).LinksLeft(name) }
+
+// LinksLeft is the package's LinksLeft in the language of msgs.
+func (msgs Messages) LinksLeft(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LinksLeft(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "linksLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LinksLeft; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "linksLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LinksLeft; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Links are left out, such as " + msgs.arg(name) + "."
+		case "zh-Hans":
+			return "链接不会上传，例如 " + name + "。"
+		}
+	}
+}
+
 // UploadAs says "Upload with options…"
 // in the language the app shows under cx.
 func UploadAs(cx *core.Scope) string { return textFor(cx, textUploadAs) }
@@ -2104,7 +2465,7 @@ func Open(cx *core.Scope) string { return textFor(cx, textOpen) }
 // Open is the package's Open in the language of msgs.
 func (msgs Messages) Open() string { return msgs.text(textOpen) }
 
-// OnlyFiles says "Only files can be uploaded, not folders."
+// OnlyFiles says "Only files and folders can be uploaded."
 // in the language the app shows under cx.
 func OnlyFiles(cx *core.Scope) string { return textFor(cx, textOnlyFiles) }
 
@@ -2803,6 +3164,218 @@ func (msgs Messages) Uploaded(n int) string {
 		}
 	}
 }
+
+// FilesOf says "{done} of {n, plural, one {# file} other {# files}}"
+// in the language the app shows under cx.
+func FilesOf(cx *core.Scope, done string, n int) string { return For(cx).FilesOf(done, n) }
+
+// FilesOf is the package's FilesOf in the language of msgs.
+func (msgs Messages) FilesOf(done string, n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FilesOf(done, n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "filesOf", done, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FilesOf; f != nil {
+					return f(done, n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "filesOf", done, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FilesOf; f != nil {
+					return f(done, n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			b.WriteString(msgs.arg(done))
+			b.WriteString(" of ")
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" file")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" files")
+			}
+			return b.String()
+		case "zh-Hans":
+			return done + " / " + i18n.FormatNumber("zh-Hans", float64(n)) + " 个文件"
+		}
+	}
+}
+
+// FilesOfFailed says "{done} of {n, plural, one {# file} other {# files}}, {failed} failed"
+// in the language the app shows under cx.
+func FilesOfFailed(cx *core.Scope, done string, n int, failed string) string {
+	return For(cx).FilesOfFailed(done, n, failed)
+}
+
+// FilesOfFailed is the package's FilesOfFailed in the language of msgs.
+func (msgs Messages) FilesOfFailed(done string, n int, failed string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FilesOfFailed(done, n, failed))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "filesOfFailed", done, n, failed); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FilesOfFailed; f != nil {
+					return f(done, n, failed)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "filesOfFailed", done, n, failed); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FilesOfFailed; f != nil {
+					return f(done, n, failed)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			b.WriteString(msgs.arg(done))
+			b.WriteString(" of ")
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" file")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" files")
+			}
+			b.WriteString(", ")
+			b.WriteString(msgs.arg(failed))
+			b.WriteString(" failed")
+			return b.String()
+		case "zh-Hans":
+			return done + " / " + i18n.FormatNumber("zh-Hans", float64(n)) + " 个文件，" + failed + " 个失败"
+		}
+	}
+}
+
+// NotUploaded says "{n, plural, =0 {{name} was not uploaded.} one {{name} and # more were not uploaded.} other {{name} and # more were not uploaded.}}"
+// in the language the app shows under cx.
+//
+// n is how many files there are beside the one named.
+func NotUploaded(cx *core.Scope, n int, name string) string { return For(cx).NotUploaded(n, name) }
+
+// NotUploaded is the package's NotUploaded in the language of msgs.
+func (msgs Messages) NotUploaded(n int, name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotUploaded(n, name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notUploaded", n, name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotUploaded; f != nil {
+					return f(n, name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notUploaded", n, name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotUploaded; f != nil {
+					return f(n, name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString(msgs.arg(name))
+				b.WriteString(" was not uploaded.")
+			default:
+				switch i18n.Cardinal("en", float64(n)) {
+				case i18n.One:
+					b.WriteString(msgs.arg(name))
+					b.WriteString(" and ")
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" more were not uploaded.")
+				default:
+					b.WriteString(msgs.arg(name))
+					b.WriteString(" and ")
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" more were not uploaded.")
+				}
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString(name)
+				b.WriteString(" 未上传。")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString(name)
+					b.WriteString(" 和另外 ")
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 个文件未上传。")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// ShowLeft says "Show what failed"
+// in the language the app shows under cx.
+func ShowLeft(cx *core.Scope) string { return textFor(cx, textShowLeft) }
+
+// ShowLeft is the package's ShowLeft in the language of msgs.
+func (msgs Messages) ShowLeft() string { return msgs.text(textShowLeft) }
+
+// NotUploadedTitle says "Not uploaded"
+// in the language the app shows under cx.
+func NotUploadedTitle(cx *core.Scope) string { return textFor(cx, textNotUploadedTitle) }
+
+// NotUploadedTitle is the package's NotUploadedTitle in the language of msgs.
+func (msgs Messages) NotUploadedTitle() string { return msgs.text(textNotUploadedTitle) }
+
+// Stop says "Stop"
+// in the language the app shows under cx.
+func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
+
+// Stop is the package's Stop in the language of msgs.
+func (msgs Messages) Stop() string { return msgs.text(textStop) }
 
 // Downloaded says "{name} downloaded"
 // in the language the app shows under cx.

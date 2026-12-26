@@ -149,6 +149,26 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 - `Files` 里的所有文件都会公开，包括以点开头的文件，除非用 `Assets.Ignore` 排除。顶层有 `.assetsignore` 或 `_worker.js` 时，必须设置 `Ignore`。
 - 单页应用请把 `Assets.NotFoundHandling` 设为 `"single-page-application"`。
 
+## 把文件夹上传到 R2
+
+`UploadFolder` 把文件夹里的文件存进存储桶，键是 `Prefix` 加上文件在文件夹里的路径：
+
+```go
+func upload(ctx context.Context, s *session.Session, accountID string) error {
+	folder := os.DirFS("dist")
+	found, err := r2.ReadFolder(ctx, folder)
+	if err != nil {
+		return err
+	}
+	return r2.NewClient(s).UploadFolder(ctx, accountID, r2.Ref{Name: "acme-assets"}, r2.FolderUpload{Folder: folder, Files: found.Files, Prefix: "site/"})
+}
+```
+
+- `ReadFolder` 找出要上传的文件。`TooLarge` 是超过单次请求上限 300 MB 的文件，`Links` 是符号链接，它不会跟随。`.DS_Store` 会被略过。
+- `Taken` 返回存储桶里已经有相同键的文件，`UploadFolder` 会替换它们。
+- 某个文件失败后会继续上传其他文件，最后返回 `*r2.FolderError`，里面是失败的文件。把它们作为 `Files` 再传一次即可重试。
+- 每个文件是一次请求，所以文件夹很大时，给会话设置 [`Pace`](#不超过速率限制)。
+
 ## 跟随实时日志或模型的回答
 
 `workers.Client.Tail`、`pages.Client.Tail`、`tunnels.Client.Logs` 以及 `workersai` 的 `Chat` 和 `Stream` 返回可以用 range 遍历的序列，跳出循环就会结束请求：
