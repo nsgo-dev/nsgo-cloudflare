@@ -67,6 +67,7 @@ var Parameters = map[string][]string{
 	"BrowserFor":    {"time_"},
 	"LeaveOut":      {"name"},
 	"Twice":         {"name"},
+	"WrongCodes":    {"text"},
 	"NotWith":       {"names"},
 	"MoreFor":       {"name"},
 }
@@ -90,6 +91,7 @@ type Translation struct {
 	BrowserFor    func(time_ string) string
 	LeaveOut      func(name string) string
 	Twice         func(name string) string
+	WrongCodes    func(text string) string
 	NotWith       func(names string) string
 	MoreFor       func(name string) string
 }
@@ -178,6 +180,35 @@ const (
 	textBrowserRespect
 	textBrowserOverride
 	textDuration
+	textCodeTtl
+	textAddCode
+	textNoStore
+	textNoCache
+	textKeyQuery
+	textQueryAll
+	textQueryNone
+	textQueryOnly
+	textQueryExcept
+	textParams
+	textKeyMore
+	textKeyHeaders
+	textKeyHeadersPresent
+	textKeyCookies
+	textKeyCookiesPresent
+	textKeyNoQuery
+	textCustomKey
+	textSortQuery
+	textDeceptionArmor
+	textByDevice
+	textKeyDevice
+	textKeyCountry
+	textKeyLanguage
+	textKeyResolved
+	textKeyOrigin
+	textServeStale
+	textStrongEtags
+	textOriginCacheControl
+	textOriginErrors
 	textHostHeader
 	textDnsRecord
 	textPort
@@ -313,6 +344,35 @@ var keyOfText = [numTexts]string{
 	"browserRespect",
 	"browserOverride",
 	"duration",
+	"codeTtl",
+	"addCode",
+	"noStore",
+	"noCache",
+	"keyQuery",
+	"queryAll",
+	"queryNone",
+	"queryOnly",
+	"queryExcept",
+	"params",
+	"keyMore",
+	"keyHeaders",
+	"keyHeadersPresent",
+	"keyCookies",
+	"keyCookiesPresent",
+	"keyNoQuery",
+	"customKey",
+	"sortQuery",
+	"deceptionArmor",
+	"byDevice",
+	"keyDevice",
+	"keyCountry",
+	"keyLanguage",
+	"keyResolved",
+	"keyOrigin",
+	"serveStale",
+	"strongEtags",
+	"originCacheControl",
+	"originErrors",
 	"hostHeader",
 	"dnsRecord",
 	"port",
@@ -446,6 +506,35 @@ Ignore Cache-Control
 Respect origin
 Override origin
 Duration
+TTL by status code
+Add status code
+Do not cache
+Revalidate every time
+Query string in the cache key
+All parameters
+Ignore query string
+Only these parameters
+All parameters except
+Query parameters
+Headers and cookies in the cache key
+Headers
+Presence of headers
+Cookies
+Presence of cookies
+Query string ignored
+Custom cache key
+Sort query string
+Cache deception armor
+Cache by device type
+Device type in the cache key
+Country in the cache key
+Language in the cache key
+Resolved host in the cache key
+Origin header in the cache key
+Serve stale while revalidating
+Strong ETags
+Origin Cache Control
+Origin error page pass-through
 Host header
 DNS record
 Port
@@ -579,6 +668,35 @@ URL 重写
 遵循源站
 覆盖源站
 时长
+按状态代码的 TTL
+添加状态代码
+不缓存
+每次重新验证
+缓存密钥中的查询字符串
+所有参数
+忽略查询字符串
+仅这些参数
+除以下参数外的所有参数
+查询参数
+缓存密钥中的标头和 Cookie
+标头
+标头是否存在
+Cookie
+Cookie 是否存在
+忽略查询字符串
+自定义缓存密钥
+对查询字符串排序
+缓存欺骗防护
+按设备类型缓存
+缓存密钥中的设备类型
+缓存密钥中的国家/地区
+缓存密钥中的语言
+缓存密钥中的解析后主机
+缓存密钥中的 Origin 标头
+重新验证时提供过期内容
+强 ETag
+源站 Cache Control
+源站错误页面直通
 Host 标头
 DNS 记录
 端口
@@ -715,6 +833,7 @@ func init() {
 		i18n.MessageSpec{Key: "browserFor", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "leaveOut", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "twice", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "wrongCodes", Params: []i18n.Param{{Name: "text", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notWith", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
@@ -788,6 +907,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Twice != nil {
 		s.Twice = t.Twice
+	}
+	if t.WrongCodes != nil {
+		s.WrongCodes = t.WrongCodes
 	}
 	if t.NotWith != nil {
 		s.NotWith = t.NotWith
@@ -1947,6 +2069,254 @@ func Duration(cx *core.Scope) string { return textFor(cx, textDuration) }
 
 // Duration is the package's Duration in the language of msgs.
 func (msgs Messages) Duration() string { return msgs.text(textDuration) }
+
+// CodeTtl says "TTL by status code"
+// in the language the app shows under cx.
+func CodeTtl(cx *core.Scope) string { return textFor(cx, textCodeTtl) }
+
+// CodeTtl is the package's CodeTtl in the language of msgs.
+func (msgs Messages) CodeTtl() string { return msgs.text(textCodeTtl) }
+
+// AddCode says "Add status code"
+// in the language the app shows under cx.
+func AddCode(cx *core.Scope) string { return textFor(cx, textAddCode) }
+
+// AddCode is the package's AddCode in the language of msgs.
+func (msgs Messages) AddCode() string { return msgs.text(textAddCode) }
+
+// WrongCodes says "{text} is not a status code or a range such as 500-599."
+// in the language the app shows under cx.
+//
+// Under the field for HTTP status codes, or a range of them, that a cache time belongs to.
+func WrongCodes(cx *core.Scope, text string) string { return For(cx).WrongCodes(text) }
+
+// WrongCodes is the package's WrongCodes in the language of msgs.
+func (msgs Messages) WrongCodes(text string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WrongCodes(text))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "wrongCodes", text); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WrongCodes; f != nil {
+					return f(text)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "wrongCodes", text); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WrongCodes; f != nil {
+					return f(text)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(text) + " is not a status code or a range such as 500-599."
+		case "zh-Hans":
+			return "“" + text + "”不是状态代码，也不是 500-599 这样的范围。"
+		}
+	}
+}
+
+// NoStore says "Do not cache"
+// in the language the app shows under cx.
+func NoStore(cx *core.Scope) string { return textFor(cx, textNoStore) }
+
+// NoStore is the package's NoStore in the language of msgs.
+func (msgs Messages) NoStore() string { return msgs.text(textNoStore) }
+
+// NoCache says "Revalidate every time"
+// in the language the app shows under cx.
+func NoCache(cx *core.Scope) string { return textFor(cx, textNoCache) }
+
+// NoCache is the package's NoCache in the language of msgs.
+func (msgs Messages) NoCache() string { return msgs.text(textNoCache) }
+
+// KeyQuery says "Query string in the cache key"
+// in the language the app shows under cx.
+func KeyQuery(cx *core.Scope) string { return textFor(cx, textKeyQuery) }
+
+// KeyQuery is the package's KeyQuery in the language of msgs.
+func (msgs Messages) KeyQuery() string { return msgs.text(textKeyQuery) }
+
+// QueryAll says "All parameters"
+// in the language the app shows under cx.
+func QueryAll(cx *core.Scope) string { return textFor(cx, textQueryAll) }
+
+// QueryAll is the package's QueryAll in the language of msgs.
+func (msgs Messages) QueryAll() string { return msgs.text(textQueryAll) }
+
+// QueryNone says "Ignore query string"
+// in the language the app shows under cx.
+func QueryNone(cx *core.Scope) string { return textFor(cx, textQueryNone) }
+
+// QueryNone is the package's QueryNone in the language of msgs.
+func (msgs Messages) QueryNone() string { return msgs.text(textQueryNone) }
+
+// QueryOnly says "Only these parameters"
+// in the language the app shows under cx.
+func QueryOnly(cx *core.Scope) string { return textFor(cx, textQueryOnly) }
+
+// QueryOnly is the package's QueryOnly in the language of msgs.
+func (msgs Messages) QueryOnly() string { return msgs.text(textQueryOnly) }
+
+// QueryExcept says "All parameters except"
+// in the language the app shows under cx.
+func QueryExcept(cx *core.Scope) string { return textFor(cx, textQueryExcept) }
+
+// QueryExcept is the package's QueryExcept in the language of msgs.
+func (msgs Messages) QueryExcept() string { return msgs.text(textQueryExcept) }
+
+// Params says "Query parameters"
+// in the language the app shows under cx.
+func Params(cx *core.Scope) string { return textFor(cx, textParams) }
+
+// Params is the package's Params in the language of msgs.
+func (msgs Messages) Params() string { return msgs.text(textParams) }
+
+// KeyMore says "Headers and cookies in the cache key"
+// in the language the app shows under cx.
+func KeyMore(cx *core.Scope) string { return textFor(cx, textKeyMore) }
+
+// KeyMore is the package's KeyMore in the language of msgs.
+func (msgs Messages) KeyMore() string { return msgs.text(textKeyMore) }
+
+// KeyHeaders says "Headers"
+// in the language the app shows under cx.
+func KeyHeaders(cx *core.Scope) string { return textFor(cx, textKeyHeaders) }
+
+// KeyHeaders is the package's KeyHeaders in the language of msgs.
+func (msgs Messages) KeyHeaders() string { return msgs.text(textKeyHeaders) }
+
+// KeyHeadersPresent says "Presence of headers"
+// in the language the app shows under cx.
+func KeyHeadersPresent(cx *core.Scope) string { return textFor(cx, textKeyHeadersPresent) }
+
+// KeyHeadersPresent is the package's KeyHeadersPresent in the language of msgs.
+func (msgs Messages) KeyHeadersPresent() string { return msgs.text(textKeyHeadersPresent) }
+
+// KeyCookies says "Cookies"
+// in the language the app shows under cx.
+func KeyCookies(cx *core.Scope) string { return textFor(cx, textKeyCookies) }
+
+// KeyCookies is the package's KeyCookies in the language of msgs.
+func (msgs Messages) KeyCookies() string { return msgs.text(textKeyCookies) }
+
+// KeyCookiesPresent says "Presence of cookies"
+// in the language the app shows under cx.
+func KeyCookiesPresent(cx *core.Scope) string { return textFor(cx, textKeyCookiesPresent) }
+
+// KeyCookiesPresent is the package's KeyCookiesPresent in the language of msgs.
+func (msgs Messages) KeyCookiesPresent() string { return msgs.text(textKeyCookiesPresent) }
+
+// KeyNoQuery says "Query string ignored"
+// in the language the app shows under cx.
+func KeyNoQuery(cx *core.Scope) string { return textFor(cx, textKeyNoQuery) }
+
+// KeyNoQuery is the package's KeyNoQuery in the language of msgs.
+func (msgs Messages) KeyNoQuery() string { return msgs.text(textKeyNoQuery) }
+
+// CustomKey says "Custom cache key"
+// in the language the app shows under cx.
+func CustomKey(cx *core.Scope) string { return textFor(cx, textCustomKey) }
+
+// CustomKey is the package's CustomKey in the language of msgs.
+func (msgs Messages) CustomKey() string { return msgs.text(textCustomKey) }
+
+// SortQuery says "Sort query string"
+// in the language the app shows under cx.
+func SortQuery(cx *core.Scope) string { return textFor(cx, textSortQuery) }
+
+// SortQuery is the package's SortQuery in the language of msgs.
+func (msgs Messages) SortQuery() string { return msgs.text(textSortQuery) }
+
+// DeceptionArmor says "Cache deception armor"
+// in the language the app shows under cx.
+func DeceptionArmor(cx *core.Scope) string { return textFor(cx, textDeceptionArmor) }
+
+// DeceptionArmor is the package's DeceptionArmor in the language of msgs.
+func (msgs Messages) DeceptionArmor() string { return msgs.text(textDeceptionArmor) }
+
+// ByDevice says "Cache by device type"
+// in the language the app shows under cx.
+func ByDevice(cx *core.Scope) string { return textFor(cx, textByDevice) }
+
+// ByDevice is the package's ByDevice in the language of msgs.
+func (msgs Messages) ByDevice() string { return msgs.text(textByDevice) }
+
+// KeyDevice says "Device type in the cache key"
+// in the language the app shows under cx.
+func KeyDevice(cx *core.Scope) string { return textFor(cx, textKeyDevice) }
+
+// KeyDevice is the package's KeyDevice in the language of msgs.
+func (msgs Messages) KeyDevice() string { return msgs.text(textKeyDevice) }
+
+// KeyCountry says "Country in the cache key"
+// in the language the app shows under cx.
+func KeyCountry(cx *core.Scope) string { return textFor(cx, textKeyCountry) }
+
+// KeyCountry is the package's KeyCountry in the language of msgs.
+func (msgs Messages) KeyCountry() string { return msgs.text(textKeyCountry) }
+
+// KeyLanguage says "Language in the cache key"
+// in the language the app shows under cx.
+func KeyLanguage(cx *core.Scope) string { return textFor(cx, textKeyLanguage) }
+
+// KeyLanguage is the package's KeyLanguage in the language of msgs.
+func (msgs Messages) KeyLanguage() string { return msgs.text(textKeyLanguage) }
+
+// KeyResolved says "Resolved host in the cache key"
+// in the language the app shows under cx.
+func KeyResolved(cx *core.Scope) string { return textFor(cx, textKeyResolved) }
+
+// KeyResolved is the package's KeyResolved in the language of msgs.
+func (msgs Messages) KeyResolved() string { return msgs.text(textKeyResolved) }
+
+// KeyOrigin says "Origin header in the cache key"
+// in the language the app shows under cx.
+func KeyOrigin(cx *core.Scope) string { return textFor(cx, textKeyOrigin) }
+
+// KeyOrigin is the package's KeyOrigin in the language of msgs.
+func (msgs Messages) KeyOrigin() string { return msgs.text(textKeyOrigin) }
+
+// ServeStale says "Serve stale while revalidating"
+// in the language the app shows under cx.
+func ServeStale(cx *core.Scope) string { return textFor(cx, textServeStale) }
+
+// ServeStale is the package's ServeStale in the language of msgs.
+func (msgs Messages) ServeStale() string { return msgs.text(textServeStale) }
+
+// StrongEtags says "Strong ETags"
+// in the language the app shows under cx.
+func StrongEtags(cx *core.Scope) string { return textFor(cx, textStrongEtags) }
+
+// StrongEtags is the package's StrongEtags in the language of msgs.
+func (msgs Messages) StrongEtags() string { return msgs.text(textStrongEtags) }
+
+// OriginCacheControl says "Origin Cache Control"
+// in the language the app shows under cx.
+func OriginCacheControl(cx *core.Scope) string { return textFor(cx, textOriginCacheControl) }
+
+// OriginCacheControl is the package's OriginCacheControl in the language of msgs.
+func (msgs Messages) OriginCacheControl() string { return msgs.text(textOriginCacheControl) }
+
+// OriginErrors says "Origin error page pass-through"
+// in the language the app shows under cx.
+func OriginErrors(cx *core.Scope) string { return textFor(cx, textOriginErrors) }
+
+// OriginErrors is the package's OriginErrors in the language of msgs.
+func (msgs Messages) OriginErrors() string { return msgs.text(textOriginErrors) }
 
 // HostHeader says "Host header"
 // in the language the app shows under cx.
