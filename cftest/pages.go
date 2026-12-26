@@ -29,6 +29,22 @@ var (
 // pagesNamed are the settings of an environment that hold things by name, which a PATCH merges by name and not whole.
 var pagesNamed = []string{"env_vars", "kv_namespaces", "durable_object_namespaces", "d1_databases", "r2_buckets", "services", "queue_producers", "analytics_engine_datasets", "ai_bindings", "mtls_certificates", "vectorize_bindings", "browsers", "hyperdrive_bindings"}
 
+// pagesTailHost is where the tails of deployments are listened to, apart from the scripts'.
+const pagesTailHost = "pages-tail.cloudflare.invalid"
+
+// pagesRuns are the runs of Functions a demo's tail tells of.
+var pagesRuns = []func(host string) map[string]any{
+	workersRequest("GET", "/api/search?q=webhooks", 200, "JP", 3, []map[string]any{{"level": "log", "message": []any{"search", map[string]any{"q": "webhooks", "hits": 8}}}}),
+	workersRequest("GET", "/api/profile", 401, "DE", 1, []map[string]any{{"level": "warn", "message": []any{"session expired"}}}),
+	func(host string) map[string]any {
+		run := workersRequest("POST", "/api/feedback", 500, "US", 5, []map[string]any{{"level": "error", "message": []any{"no such column: rating"}}})(host)
+		run["outcome"] = "exception"
+		run["exceptions"] = []map[string]any{{"name": "Error", "message": "D1_ERROR: no such column: rating", "stack": "    at onRequestPost (functions/api/feedback.js:12:9)"}}
+		return run
+	},
+	workersRequest("GET", "/api/search?q=rate+limits", 200, "FR", 2, nil),
+}
+
 // pagesConfig is what an environment of a new project has.
 func pagesConfig() map[string]any {
 	return map[string]any{"env_vars": map[string]any{}, "compatibility_date": "2026-06-01", "compatibility_flags": []string{}, "always_use_latest_compatibility_date": false, "build_image_major_version": 3, "fail_open": true, "usage_model": "standard"}
@@ -68,7 +84,7 @@ func pagesData(s *Server) {
 		id = fmt.Sprintf("%c%c%s-%s-4%s-9%s-%s", alphabet[s.next%16], alphabet[s.next*7%16], id[26:32], id[8:12], id[13:16], id[17:20], id[20:32])
 		name := project["name"].(string)
 		d := object{"id": id, "short_id": id[:8], "project_id": project["id"], "project_name": name, "environment": env, "url": "https://" + id[:8] + "." + name + ".pages.dev",
-			"aliases": nil, "created_on": at, "modified_on": at.Add(56 * time.Second), "is_skipped": false, "env_vars": object{}, "uses_functions": false,
+			"aliases": nil, "created_on": at, "modified_on": at.Add(56 * time.Second), "is_skipped": false, "env_vars": object{}, "uses_functions": project["uses_functions"],
 			"build_config": project["build_config"], "source": project["source"], "stages": stages(at, last, status)}
 		commit := fmt.Sprintf("%08x%032x", 0x9e3779b9*uint32(s.next), s.next*7919)
 		trigger := "github:push"
@@ -133,6 +149,8 @@ func pagesData(s *Server) {
 	shop["deployment_configs"].(object)["production"].(object)["queue_producers"] = object{"ORDERS": object{"name": "orders"}}
 	status := project("status-page", "", "", "")
 	fresh := project("launch-party", "acme-labs", "", "public")
+
+	docs["uses_functions"], shop["uses_functions"] = true, true
 
 	projects := []object{docs, shop, status, fresh}
 	deployments := map[string][]object{}
@@ -452,6 +470,23 @@ func pagesData(s *Server) {
 			d["latest_stage"] = d["stages"].([]object)[next]
 		}
 		return Result(d)
+	})
+	tails := map[string]string{}
+	on("POST /deployments/{deployment}/tails", func(r *Request, _ object) Response {
+		d := deployment(r)
+		if d == nil {
+			return noDeployment
+		}
+		id := s.ID()
+		tails[id] = d["id"].(string)
+		return Result(object{"id": id, "url": "wss://" + pagesTailHost + "/" + strings.TrimPrefix(d["url"].(string), "https://") + "/" + id, "expires_at": time.Now().Add(6 * time.Hour).UTC().Format(time.RFC3339)})
+	})
+	on("DELETE /deployments/{deployment}/tails/{tail}", func(r *Request, _ object) Response {
+		if tails[r.PathValue("tail")] != r.PathValue("deployment") {
+			return Refuse(http.StatusNotFound, 10057, "The tail could not be found.")
+		}
+		delete(tails, r.PathValue("tail"))
+		return Result(nil)
 	})
 	on("DELETE /deployments/{deployment}", func(r *Request, p object) Response {
 		d := deployment(r)

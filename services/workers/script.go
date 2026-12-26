@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -194,7 +195,7 @@ func (s *scriptPage) delete() {
 	}
 	s.confirm.AskTyped(s.name, locales.DeleteTitle(s.cx, s.name), locales.DeleteText(s.cx), kit.DeleteLabel(s.cx), func(ctx context.Context) error {
 		err := s.client.Delete(ctx, s.AccountID, s.name, false)
-		if objection = nil; session.KindOf(err) == session.KindOther && refused(err) {
+		if objection = nil; session.KindOf(err) == session.KindOther && tail.Refused(err) {
 			objection, err = err, nil
 		}
 		return err
