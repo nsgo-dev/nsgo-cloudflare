@@ -46,12 +46,12 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, Insight{}), archived: core.NewSignal(cx, false), wanted: core.NewSignal(cx, false), severity: core.NewSignal(cx, Severity("")), query: core.NewSignal(cx, ""), changing: kit.NewTask(cx)}
-	p.active = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Insight, error) {
+	p.active = kit.NewResource(cx, v.Session, v.AccountID+"/active", nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Insight, error) {
 		list, err := p.client.List(ctx, v.AccountID, false)
 		// What a later scan no longer found asks for nothing.
 		return slices.DeleteFunc(list, func(i Insight) bool { return i.Resolved }), err
 	})
-	p.archivedList = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Insight, error) {
+	p.archivedList = kit.NewResource(cx, v.Session, v.AccountID+"/archived", func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Insight, error) {
 		return p.client.List(ctx, v.AccountID, true)
 	})
 	at := kit.Arrive(cx, v.Item)

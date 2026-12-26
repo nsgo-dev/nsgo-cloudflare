@@ -73,16 +73,16 @@ type page struct {
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), tab: core.NewSignal(cx, tabPolicies), wanted: core.NewSignal(cx, ""), query: core.NewSignal(cx, ""), picking: core.NewSignal(cx, ""),
 		saving: kit.NewTask(cx), confirm: kit.NewConfirm(cx), webhook: newWebhookForm(cx)}
-	p.policies = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Policy, error) {
+	p.policies = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Policy, error) {
 		return p.client.Policies(ctx, v.AccountID)
 	})
-	p.types = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]AlertType, error) {
+	p.types = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]AlertType, error) {
 		return p.client.Types(ctx, v.AccountID)
 	})
-	p.webhooks = core.NewResource(cx, p.when(tabWebhooks), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Webhook, error) {
+	p.webhooks = kit.NewResource(cx, v.Session, v.AccountID, p.when(tabWebhooks), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Webhook, error) {
 		return p.client.Webhooks(ctx, v.AccountID)
 	})
-	p.services = core.NewResource(cx, p.when(tabPagerDuty), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Service, error) {
+	p.services = kit.NewResource(cx, v.Session, v.AccountID, p.when(tabPagerDuty), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Service, error) {
 		return p.client.PagerDuty(ctx, v.AccountID)
 	})
 	p.eligible = core.NewResource(cx, p.when(eligible), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (map[string]bool, error) {

@@ -62,10 +62,10 @@ func newDetail(p *page, cx *core.Scope, t Tunnel) *detail {
 	d.tunnel = core.NewResourceWithValue(cx, t, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Tunnel, error) {
 		return p.client.Get(ctx, p.AccountID, t.ID)
 	})
-	d.connectors = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Connector, error) {
+	d.connectors = kit.NewResource(cx, p.Session, p.AccountID+"/"+t.ID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Connector, error) {
 		return p.client.Connectors(ctx, p.AccountID, t.ID)
 	})
-	d.config = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, t.Remote }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Config, error) {
+	d.config = kit.NewResource(cx, p.Session, p.AccountID+"/"+t.ID, func() (struct{}, bool) { return struct{}{}, t.Remote }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Config, error) {
 		return p.client.Config(ctx, p.AccountID, t.ID)
 	})
 	d.host, d.removal, d.private, d.log = newHostForm(d), newHostRemoval(d), newPrivateRoutes(d), newConnectorLog(d)

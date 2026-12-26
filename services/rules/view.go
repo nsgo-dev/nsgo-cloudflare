@@ -189,7 +189,7 @@ type phaseTab struct {
 }
 
 func newPhaseTab(p *page, phase Phase) *phaseTab {
-	return &phaseTab{page: p, phase: phase, task: kit.NewTask(p.cx), rules: core.NewResource(p.cx, p.when(string(phase)), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
+	return &phaseTab{page: p, phase: phase, task: kit.NewTask(p.cx), rules: kit.NewResource(p.cx, p.Session, p.ZoneID+"/"+string(phase), p.when(string(phase)), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
 		return p.client.Rules(ctx, p.ZoneID, phase)
 	})}
 }

@@ -55,10 +55,10 @@ const (
 func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 	d := &databasePage{page: p, cx: cx, db: db, tab: core.NewSignal(cx, tabTables), confirm: kit.NewConfirm(cx), undo: core.NewSignal(cx, undo{}),
 		exporting: kit.NewTask(cx), exportWhat: core.NewSignal(cx, exportAll), progress: core.NewSignal(cx, "")}
-	d.info = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Database, error) {
+	d.info = kit.NewResource(cx, p.Session, p.AccountID+"/"+db.ID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Database, error) {
 		return p.client.Get(ctx, p.AccountID, db.ID)
 	})
-	d.tables = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Table, error) {
+	d.tables = kit.NewResource(cx, p.Session, p.AccountID+"/"+db.ID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Table, error) {
 		return p.client.Tables(ctx, p.AccountID, db.ID)
 	})
 	d.bookmark = core.NewResource(cx, d.on(tabSettings), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (string, error) {

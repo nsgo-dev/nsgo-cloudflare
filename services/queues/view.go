@@ -58,7 +58,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx),
 		settings: newSettingsForm(cx), consumer: newConsumerForm(cx), subscribe: newSubscribeForm(cx), send: newSendForm(cx), shown: newShownMessage(cx)}
-	p.queues = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Queue, error) {
+	p.queues = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Queue, error) {
 		return client.List(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.queues, func(q Queue) route { return route{id: q.ID, name: q.Name} }), func(r route) kit.Item { return kit.Item{ID: r.id, Name: r.name} })

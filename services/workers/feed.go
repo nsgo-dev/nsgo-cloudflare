@@ -115,6 +115,11 @@ func (f *feed[T]) again() {
 	}
 }
 
+// rest is a feed whose first page has a kit.Async of its own to say that it did not load.
+type rest[T any] struct{ *feed[T] }
+
+func (r rest[T]) failure() error { return r.next.Err() }
+
 // pager is a feed of whatever.
 type pager interface {
 	busy() bool

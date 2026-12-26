@@ -66,13 +66,13 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, place{}), tab: core.NewSignal(cx, tabBalancers), switching: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
-	p.balancers = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Balancer, error) {
+	p.balancers = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Balancer, error) {
 		return p.client.Balancers(ctx, v.ZoneID)
 	})
-	p.pools = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Pool, error) {
+	p.pools = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Pool, error) {
 		return p.client.Pools(ctx, v.AccountID)
 	})
-	p.monitors = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Monitor, error) {
+	p.monitors = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Monitor, error) {
 		return p.client.Monitors(ctx, v.AccountID)
 	})
 	p.health = core.NewResource(cx, p.pools.Get, func(ctx context.Context, pools []Pool, _ core.ResourceInfo) (map[string]PoolHealth, error) {

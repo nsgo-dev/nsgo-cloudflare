@@ -26,7 +26,7 @@ type accessTab struct {
 func newAccessTab(p *page) *accessTab {
 	cx := p.cx
 	a := &accessTab{p: p, query: core.NewSignal(cx, ""), open: core.NewSignal(cx, false), editing: core.NewSignal(cx, AccessRule{}), value: core.NewSignal(cx, ""), mode: core.NewSignal(cx, Block), notes: core.NewSignal(cx, "")}
-	a.rules = core.NewResource(cx, p.when(tabAccess), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]AccessRule, error) {
+	a.rules = kit.NewResource(cx, p.Session, p.ZoneID, p.when(tabAccess), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]AccessRule, error) {
 		return p.client.AccessRules(ctx, p.ZoneID)
 	})
 	return a

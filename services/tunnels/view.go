@@ -59,10 +59,10 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.nav = base.NewNav(cx, route{})
 	p.install = newInstall(p)
 	p.counts = newCounter(p)
-	p.tunnels = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Tunnel, error) {
+	p.tunnels = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Tunnel, error) {
 		return client.List(ctx, v.AccountID)
 	})
-	p.networks = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]VirtualNetwork, error) {
+	p.networks = kit.NewResource(cx, v.Session, v.AccountID, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]VirtualNetwork, error) {
 		return client.VirtualNetworks(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.tunnels, func(t Tunnel) route { return route{tunnel: t} }), func(r route) kit.Item { return kit.Item{ID: r.tunnel.ID, Name: r.tunnel.Name} })

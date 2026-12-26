@@ -62,7 +62,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), title: core.NewSignal(cx, ""), renaming: core.NewSignal(cx, Namespace{})}
-	p.namespaces = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Namespace, error) {
+	p.namespaces = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Namespace, error) {
 		return client.Namespaces(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.namespaces, func(n Namespace) route { return route{ns: &n} }), func(r route) kit.Item {
@@ -187,7 +187,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 	kit.Steady(cx, func() bool { return len(k.selected.Get()) > 0 })
 	shows := func(tab string) func() bool { return func() bool { return k.tab.Get() == tab } }
 	k.metrics = newMetrics(cx, k, shows(tabMetrics))
-	k.first = core.NewResource(cx, func() (string, bool) { return k.prefix.Get(), true }, func(ctx context.Context, prefix string, _ core.ResourceInfo) (Page, error) {
+	k.first = kit.NewResource(cx, p.Session, p.AccountID+"/"+ns.ID, func() (string, bool) { return k.prefix.Get(), true }, func(ctx context.Context, prefix string, _ core.ResourceInfo) (Page, error) {
 		return p.client.List(ctx, p.AccountID, ns.ID, Query{Prefix: prefix})
 	})
 	k.importing, k.exporting = newImporting(k), newExporting(k)

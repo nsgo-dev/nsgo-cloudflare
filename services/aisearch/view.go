@@ -56,10 +56,10 @@ func (v View) build(cx *core.Scope) core.Node {
 	}
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), namespace: core.NewSignal(cx, namespace), confirm: kit.NewConfirm(cx), playgrounds: map[Ref]*playground{}}
 	words := locales.For(cx)
-	p.namespaces = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Namespace, error) {
+	p.namespaces = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Namespace, error) {
 		return p.client.Namespaces(ctx, v.AccountID)
 	})
-	p.instances = core.NewResource(cx, func() (string, bool) { return p.here(), true }, func(ctx context.Context, namespace string, _ core.ResourceInfo) ([]Instance, error) {
+	p.instances = kit.NewResource(cx, v.Session, v.AccountID, func() (string, bool) { return p.here(), true }, func(ctx context.Context, namespace string, _ core.ResourceInfo) ([]Instance, error) {
 		list, err := p.client.Instances(ctx, v.AccountID, namespace)
 		return list, explained(words, err)
 	})

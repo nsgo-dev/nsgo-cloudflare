@@ -57,7 +57,7 @@ func newSending(p *page) *sending {
 		writing: core.NewSignal(cx, false), told: core.NewSignal(cx, false), from: core.NewSignal(cx, ""), to: core.NewSignal(cx, ""), subject: core.NewSignal(cx, ""), words: core.NewSignal(cx, ""), sent: core.NewSignalFunc(cx, letter{}, nil),
 		query: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), more: kit.NewTask(cx), reading: core.NewSignal(cx, false), entry: core.NewSignal(cx, Suppression{})}
 	wanted := p.when(wantSending)
-	s.domains = core.NewResource(cx, wanted, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]SendingDomain, error) {
+	s.domains = kit.NewResource(cx, p.Session, p.ZoneID, wanted, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]SendingDomain, error) {
 		return p.client.SendingDomains(ctx, p.ZoneID)
 	})
 	s.suppressed = core.NewResource(cx, func() (string, bool) { _, ok := wanted(); return s.search.Get(), ok }, func(ctx context.Context, search string, _ core.ResourceInfo) (SuppressionPage, error) {

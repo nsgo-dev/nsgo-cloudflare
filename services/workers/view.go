@@ -61,10 +61,10 @@ type page struct {
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), open: map[string]*scriptPage{}, naming: core.NewSignal(cx, false), name: core.NewSignal(cx, ""), file: core.NewSignal(cx, "")}
-	p.scripts = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
+	p.scripts = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
 		return client.List(ctx, v.AccountID)
 	})
-	p.usage = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Usage, error) {
+	p.usage = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Usage, error) {
 		return client.Usage(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.scripts, func(s Script) route { return route{script: s.Name} }), func(r route) kit.Item { return kit.Item{ID: r.script, Name: r.script} })

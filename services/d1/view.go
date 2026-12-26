@@ -55,7 +55,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), kept: map[string]draft{}}
-	p.databases = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Database, error) {
+	p.databases = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Database, error) {
 		return p.client.List(ctx, v.AccountID)
 	})
 	p.undelete = newUndeleting(cx, p)

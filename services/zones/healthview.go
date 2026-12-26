@@ -56,7 +56,7 @@ func (v HealthChecks) Render(cx *core.Scope) core.Node {
 		p := &health{HealthChecks: v, cx: cx, client: NewClient(v.Session), confirm: kit.NewConfirm(cx), open: core.NewSignal(cx, false), editing: core.NewSignalFunc(cx, HealthCheck{}, nil),
 			name: text(), note: text(), address: text(), typ: core.NewSignal(cx, CheckHTTPS), port: text(), method: core.NewSignal(cx, "GET"), path: text(), host: text(), body: text(), interval: text(), timeout: text(), retries: text(), fails: text(), successes: text(),
 			running: core.NewSignal(cx, true), redirects: core.NewSignal(cx, false), anyCertificate: core.NewSignal(cx, false), codes: kit.NewTags(cx, nil, cleanCodes), regions: core.NewSignalFunc[[]string](cx, nil, nil)}
-		p.list = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]HealthCheck, error) {
+		p.list = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]HealthCheck, error) {
 			return p.client.HealthChecks(ctx, v.ZoneID)
 		})
 		return kit.Single(cx, p.page(cx))

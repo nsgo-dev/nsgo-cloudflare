@@ -56,13 +56,13 @@ func (v View) build(cx *core.Scope) core.Node {
 	}
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), chosen: core.NewSignal(cx, store), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx)}
 	p.form = newForm(p)
-	p.stores = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Store, error) {
+	p.stores = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Store, error) {
 		return p.client.Stores(ctx, v.AccountID)
 	})
-	p.secrets = core.NewResource(cx, func() (string, bool) { id := p.store().ID; return id, id != "" }, func(ctx context.Context, id string, _ core.ResourceInfo) ([]Secret, error) {
+	p.secrets = kit.NewResource(cx, v.Session, v.AccountID, func() (string, bool) { id := p.store().ID; return id, id != "" }, func(ctx context.Context, id string, _ core.ResourceInfo) ([]Secret, error) {
 		return p.client.List(ctx, v.AccountID, id)
 	})
-	p.quota = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Quota, error) {
+	p.quota = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Quota, error) {
 		return p.client.Quota(ctx, v.AccountID)
 	})
 	kit.Follow(cx, at, p.nav, func() ([]route, bool, error) {

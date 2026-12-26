@@ -55,13 +55,13 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, Hostname{}), query: core.NewSignal(cx, ""), asked: core.NewSignal(cx, ""), more: kit.NewTask(cx), confirm: kit.NewConfirm(cx), pointing: core.NewSignal(cx, false), pointedOrigin: core.NewSignal(cx, "")}
-	p.list = core.NewResource(cx, func() (string, bool) { return p.asked.Get(), true }, func(ctx context.Context, search string, _ core.ResourceInfo) (Page, error) {
+	p.list = kit.NewResource(cx, v.Session, v.ZoneID, func() (string, bool) { return p.asked.Get(), true }, func(ctx context.Context, search string, _ core.ResourceInfo) (Page, error) {
 		return p.client.List(ctx, v.ZoneID, search, 1)
 	})
-	p.fallback = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Fallback, error) {
+	p.fallback = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Fallback, error) {
 		return p.client.Fallback(ctx, v.ZoneID)
 	})
-	p.quota = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Quota, error) {
+	p.quota = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Quota, error) {
 		return p.client.Quota(ctx, v.ZoneID)
 	})
 	p.form = newForm(p)

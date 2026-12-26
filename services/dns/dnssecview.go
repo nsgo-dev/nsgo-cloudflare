@@ -23,7 +23,7 @@ type dnssecPage struct {
 
 func (p *page) dnssec(cx *core.Scope, back func()) kit.Page {
 	d := &dnssecPage{page: p, cx: cx, task: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
-	d.state = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (DNSSEC, error) {
+	d.state = kit.NewResource(cx, p.Session, p.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (DNSSEC, error) {
 		return p.client.DNSSEC(ctx, p.ZoneID)
 	})
 	return kit.Page{Title: "DNSSEC", TestID: "dnssec", Back: back, Actions: []core.Node{kit.Refresh(cx, d.state.Loading, d.state.Refetch)},

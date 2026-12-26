@@ -140,7 +140,7 @@ func (s *scriptPage) buildTable(cx *core.Scope) core.Node {
 					{Title: locales.Status(cx), Width: 104, Trailing: true, Text: func(b Build) string { return buildStateText(cx, b.State) }, Cell: func(cx *core.Scope, row func() Build) core.Node {
 						return buildBadge(cx, func() BuildState { return row().State })
 					}},
-				}}, foot(cx, feed), kit.Trouble(cx, s.build.stale.Get, s.pollBuilds)}
+				}}, foot(cx, rest[Build]{feed}), kit.Trouble(cx, s.build.stale.Get, s.pollBuilds)}
 		}}
 }
 

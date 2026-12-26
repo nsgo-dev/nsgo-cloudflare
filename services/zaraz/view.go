@@ -69,7 +69,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, placeTools), switching: kit.NewTask(cx), confirm: kit.NewConfirm(cx), exporting: core.NewSignal(cx, false), publishing: core.NewSignal(cx, false), note: core.NewSignal(cx, "")}
-	p.state = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (s state, err error) {
+	p.state = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (s state, err error) {
 		if s.Config, err = p.client.Config(ctx, v.ZoneID); err != nil {
 			return s, err
 		}
@@ -218,7 +218,7 @@ func (p *page) exportForm(cx *core.Scope) core.Node {
 
 func (p *page) history(cx *core.Scope) base.NavPage {
 	pages := core.NewSignal(cx, 1)
-	loaded := core.NewResource(cx, func() (int, bool) { return pages.Get(), true }, func(ctx context.Context, pages int, _ core.ResourceInfo) (all past, err error) {
+	loaded := kit.NewResource(cx, p.Session, p.ZoneID, func() (int, bool) { return pages.Get(), true }, func(ctx context.Context, pages int, _ core.ResourceInfo) (all past, err error) {
 		for range pages {
 			// Those published meanwhile move the rest on, so that a page may begin with what the last one ended with.
 			next, err := p.client.History(ctx, p.ZoneID, len(all.versions))

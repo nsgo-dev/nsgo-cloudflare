@@ -48,7 +48,7 @@ type overview struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	o := &overview{cx: cx, client: NewClient(v.Session, v.AccountID), nav: base.NewNav(cx, route{})}
-	o.gateways = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Gateway, error) {
+	o.gateways = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Gateway, error) {
 		return o.client.Gateways(ctx)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), o.nav, kit.Listed(o.gateways, func(g Gateway) route { return route{gateway: g} }), func(r route) kit.Item { return kit.Item{ID: r.gateway.ID, Name: r.gateway.ID} })

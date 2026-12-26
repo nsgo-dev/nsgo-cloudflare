@@ -72,14 +72,14 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 			delete(s.open, name)
 		}
 	})
-	p.project = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Project, error) {
+	p.project = kit.NewResource(cx, s.Session, s.AccountID+"/"+name, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Project, error) {
 		return s.client.Project(ctx, s.AccountID, name)
 	})
-	p.history = core.NewResource(cx, func() (Environment, bool) { return p.filter.Get(), true }, func(ctx context.Context, env Environment, _ core.ResourceInfo) (history, error) {
+	p.history = kit.NewResource(cx, s.Session, s.AccountID+"/"+name, func() (Environment, bool) { return p.filter.Get(), true }, func(ctx context.Context, env Environment, _ core.ResourceInfo) (history, error) {
 		got, err := s.client.Deployments(ctx, s.AccountID, name, env, 1)
 		return history{env: env, list: got.Deployments, next: 2, more: got.More}, err
 	})
-	p.domains = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.seen.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Domain, error) {
+	p.domains = kit.NewResource(cx, s.Session, s.AccountID+"/"+name, func() (struct{}, bool) { return struct{}{}, p.seen.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Domain, error) {
 		return s.client.Domains(ctx, s.AccountID, name)
 	})
 	p.variable = newVariableForm(cx)

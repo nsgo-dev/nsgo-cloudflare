@@ -33,7 +33,7 @@ func newDetail(p *page, cx *core.Scope, first Domain) *detail {
 	d.domain = core.NewResourceWithValue(cx, first, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Domain, error) {
 		return p.client.Get(ctx, p.AccountID, first.Name)
 	})
-	d.contacts = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Contact, error) {
+	d.contacts = kit.NewResource(cx, p.Session, p.AccountID+"/"+first.Name, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Contact, error) {
 		return p.client.Contacts(ctx, p.AccountID, first.Name)
 	})
 	d.purchase = core.NewResource(cx, func() (time.Time, bool) { now, _ := d.domain.Get(); return now.Registered, now.Status == Registering }, func(ctx context.Context, _ time.Time, _ core.ResourceInfo) (*Purchase, error) {

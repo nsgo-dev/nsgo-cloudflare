@@ -71,14 +71,14 @@ func (v View) build(cx *core.Scope) core.Node {
 	text := func() *core.Signal[string] { return core.NewSignal(cx, "") }
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), tab: core.NewSignal(cx, accountTab), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		editing: core.NewSignal(cx, false), editingProfile: core.NewSignal(cx, false), was: core.NewSignal(cx, Account{}), wasProfile: core.NewSignal(cx, Profile{}), name: text(), abuse: text(), firstName: text(), lastName: text(), country: text(), phone: text(), postal: text()}
-	p.account = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Account, error) {
+	p.account = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Account, error) {
 		return p.client.Account(ctx, v.AccountID)
 	})
-	p.profile = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (loaded[Profile], error) {
+	p.profile = kit.NewResource(cx, v.Session, "", nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (loaded[Profile], error) {
 		u, err := p.client.Profile(ctx)
 		return unlocked(u, err)
 	})
-	p.memberships = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (loaded[joined], error) {
+	p.memberships = kit.NewResource(cx, v.Session, "", nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (loaded[joined], error) {
 		in, invited, err := p.client.Memberships(ctx)
 		return unlocked(joined{in, invited}, err)
 	})

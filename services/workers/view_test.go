@@ -16,12 +16,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
+
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -381,6 +384,27 @@ func TestVersionsFailure(t *testing.T) {
 	app.WaitForGone("id:trouble", wait)
 	toOldest(app)
 	app.WaitFor("text:/^v3$/", wait)
+}
+
+// TestHistoryUnreachable keeps the deployments and the versions seen before while Cloudflare cannot be reached, and says so once.
+func TestHistoryUnreachable(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	app := show(t, s.Session(option.WithMaxRetries(0)), 900, desktop)
+	open(t, app, "acme-api", "deployments")
+	app.WaitFor("text:Active", wait)
+	app.WaitFor("text:/^v30$/", wait)
+	down := s.Fail(faulty.Every, faulty.Unreachable)
+	app.Press("id:show-versions")
+	app.WaitFor("text:/^v30$/", wait)
+	app.Press("id:worker >> id:refresh")
+	app.WaitFor("id:outdated", wait)
+	app.Settle()
+	if app.Exists("id:trouble") || !app.Exists("text:/^v30$/") {
+		t.Error("the versions are gone, or a second line says what the first does")
+	}
+	down.Stop()
+	app.Press("id:outdated >> role:button")
+	app.WaitForGone("id:outdated", wait)
 }
 
 // TestVersionsFailureRefresh leaves the failure of a further page behind when a refresh loads the list again, and asks for that page again.

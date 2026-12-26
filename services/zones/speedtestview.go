@@ -51,10 +51,10 @@ type speedPages struct {
 func (v SpeedTests) Render(cx *core.Scope) core.Node {
 	return kit.Root(cx, func(cx *core.Scope) core.Node {
 		p := &speedPages{SpeedTests: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, TestedPage{}), open: core.NewSignal(cx, false), address: core.NewSignal(cx, ""), region: core.NewSignal(cx, ""), every: core.NewSignal(cx, "")}
-		p.list = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]TestedPage, error) {
+		p.list = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]TestedPage, error) {
 			return p.client.TestedPages(ctx, v.ZoneID)
 		})
-		p.quota = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (SpeedQuota, error) {
+		p.quota = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (SpeedQuota, error) {
 			return p.client.SpeedQuota(ctx, v.ZoneID)
 		})
 		lookAgain(cx, p.list, func(l []TestedPage) bool {

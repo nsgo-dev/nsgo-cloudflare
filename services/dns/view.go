@@ -107,7 +107,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		open: core.NewSignal(cx, false), editing: core.NewSignalFunc(cx, Record{}, nil), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
 		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), details: newDetails(cx), proxied: core.NewSignal(cx, true), flatten: core.NewSignal(cx, false), family: core.NewSignal(cx, bothFamilies), tags: kit.NewTags(cx, nil, cleanTags),
 		picked: core.NewSignalFunc(cx, map[string]bool{}, nil), bulk: newBulkForm(cx), importOpen: core.NewSignal(cx, false), importProxied: core.NewSignal(cx, false), file: core.NewSignal(cx, zoneFile{})}
-	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
+	p.records = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
 		return client.List(ctx, v.ZoneID)
 	})
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {

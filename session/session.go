@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
@@ -108,13 +109,15 @@ type Session struct {
 	readOnly  bool
 	pace      *Pace
 	onRequest func(Request)
-	options   []option.RequestOption
+	// writes counts for Writes, and for the sessions WithToken made.
+	writes  *atomic.Int64
+	options []option.RequestOption
 }
 
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest}
+	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest, writes: new(atomic.Int64)}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}
@@ -137,14 +140,24 @@ func (s *Session) Options() []option.RequestOption { return slices.Clone(s.optio
 
 // WithToken returns a session that signs its requests with token instead, as the short-lived ones Cloudflare gives out for uploads.
 func (s *Session) WithToken(token string) *Session {
-	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http, ReadOnly: s.readOnly, Pace: s.pace, OnRequest: s.onRequest})
+	t := New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http, ReadOnly: s.readOnly, Pace: s.pace, OnRequest: s.onRequest})
+	t.writes = s.writes
+	return t
 }
+
+// Writes is a number that changes as a request that may change something leaves, and again once it is over: what was read while it was another may be out of date. What goes past the session, by HTTPClient, does not count.
+func (s *Session) Writes() int64 { return s.writes.Load() }
 
 // exchange sends req by next, once it is its turn, unless the session may not. Every request passes here, each attempt of the SDK's too.
 func (s *Session) exchange(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
-	if s.readOnly && !s.onlyReads(req) {
+	reads := s.onlyReads(req)
+	if s.readOnly && !reads {
 		// The SDK tries again unless an answer tells it not to.
 		return &http.Response{Header: http.Header{"X-Should-Retry": {"false"}}, Body: http.NoBody}, ErrReadOnly
+	}
+	if !reads {
+		s.writes.Add(1)
+		defer s.writes.Add(1)
 	}
 	if s.pace != nil {
 		if err := s.pace.wait(req.Context()); err != nil {

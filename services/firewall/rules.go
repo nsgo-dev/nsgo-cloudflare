@@ -24,7 +24,7 @@ type ruleList struct {
 }
 
 func newRuleList(p *page, phase string, source func() (struct{}, bool)) *ruleList {
-	return &ruleList{page: p, phase: phase, rules: core.NewResource(p.cx, source, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
+	return &ruleList{page: p, phase: phase, rules: kit.NewResource(p.cx, p.Session, p.ZoneID+"/"+phase, source, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
 		return p.client.entry(ctx, p.ZoneID, phase)
 	})}
 }

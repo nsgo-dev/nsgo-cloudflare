@@ -23,7 +23,7 @@ type managedTab struct {
 
 func newManagedTab(p *page) *managedTab {
 	return &managedTab{page: p, switching: kit.NewTask(p.cx), rewriting: kit.NewTask(p.cx),
-		transforms: core.NewResource(p.cx, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]ManagedTransform, error) {
+		transforms: kit.NewResource(p.cx, p.Session, p.ZoneID, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]ManagedTransform, error) {
 			return p.client.ManagedTransforms(ctx, p.ZoneID)
 		}),
 		normalization: core.NewResource(p.cx, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Normalization, error) {
@@ -145,7 +145,7 @@ type pageRulesTab struct {
 
 func newPageRulesTab(p *page) *pageRulesTab {
 	return &pageRulesTab{page: p, open: core.NewSignal(p.cx, false), shown: core.NewSignalFunc(p.cx, PageRule{}, nil),
-		rules: core.NewResource(p.cx, p.when(tabPageRules), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]PageRule, error) {
+		rules: kit.NewResource(p.cx, p.Session, p.ZoneID, p.when(tabPageRules), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]PageRule, error) {
 			return p.client.PageRules(ctx, p.ZoneID)
 		})}
 }

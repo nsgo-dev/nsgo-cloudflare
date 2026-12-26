@@ -47,7 +47,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, "")}
-	p.domains = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Domain, error) {
+	p.domains = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Domain, error) {
 		return p.client.List(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.domains, func(d Domain) route { return route{domain: d} }), func(r route) kit.Item { return kit.Item{ID: r.domain.Name, Name: r.domain.Name} })

@@ -51,7 +51,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), confirm: kit.NewConfirm(cx), writing: map[string]*core.Signal[*write]{}}
-	p.indexes = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Index, error) {
+	p.indexes = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Index, error) {
 		return p.client.Indexes(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.indexes, func(i Index) route { return route{index: i} }), func(r route) kit.Item { return kit.Item{ID: r.index.Name, Name: r.index.Name} })

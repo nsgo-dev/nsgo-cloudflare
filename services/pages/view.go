@@ -55,7 +55,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		routes = append(routes, route{Project: at.Item})
 	}
 	s := &service{View: v, cx: cx, client: client, nav: base.NewNav(cx, routes...), open: map[string]*projectPage{}}
-	s.projects = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Project, error) {
+	s.projects = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Project, error) {
 		return client.Projects(ctx, v.AccountID)
 	})
 	kit.Follow(cx, at, s.nav, kit.Listed(s.projects, func(p Project) route { return route{Project: p.Name} }), func(r route) kit.Item { return kit.Item{ID: r.Project, Name: r.Project} })
