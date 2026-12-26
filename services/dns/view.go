@@ -462,7 +462,7 @@ func (p *page) full(name string) string {
 }
 
 // maxZoneFile is the longest file Cloudflare imports.
-const maxZoneFile = 32 << 20
+const maxZoneFile = 256 << 10
 
 func (p *page) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
