@@ -34,6 +34,18 @@ func newFeed[T any](s *scriptPage, fetch func(ctx context.Context, account, scri
 		items, more, err := fetch(ctx, account, script, 1)
 		return chunk[T]{items, 1, more}, err
 	}, on...)
+	// A refresh starts the list over, and the failure of a further page with it. The list asks for a page once per number of rows, so one that failed, or was on its way as the refresh began or ended, is asked for again here.
+	missing := false
+	core.Watch(s.cx, f.first.Loading, func(loading bool) {
+		if f.next.Stop() || f.next.Err() != nil {
+			missing = true
+		}
+		f.next.Reset()
+		if missing && !loading && f.first.Err() == nil {
+			missing = false
+			f.more()
+		}
+	})
 	return f
 }
 

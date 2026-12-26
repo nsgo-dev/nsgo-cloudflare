@@ -377,6 +377,72 @@ func TestVersionsFailure(t *testing.T) {
 	app.WaitFor("text:/^v3$/", wait)
 }
 
+// TestVersionsFailureRefresh leaves the failure of a further page behind when a refresh loads the list again, and asks for that page again.
+func TestVersionsFailureRefresh(t *testing.T) {
+	s, fail, answer := cftest.Demo(), atomic.Bool{}, make(chan struct{})
+	fail.Store(true)
+	app := show(t, detour{s, func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/versions") && r.URL.Query().Get("page") == "2" {
+			if fail.Load() {
+				return nil, errors.New("no route to host")
+			}
+			<-answer
+		}
+		return s.RoundTrip(r)
+	}}.session(), 900, desktop)
+	open(t, app, "acme-api", "deployments")
+	app.WaitFor("text:Active", wait)
+	app.ScrollTo("id:deployment", core.Point{Y: 5000})
+	app.WaitFor("id:trouble >> text:/no route to host/", wait)
+	fail.Store(false)
+	app.Press("id:worker >> id:refresh")
+	app.WaitForGone("id:trouble", wait)
+	close(answer)
+	app.ScrollTo("id:deployment", core.Point{Y: 5000})
+	app.WaitFor("text:/^v3$/", wait)
+}
+
+// TestVersionsDuringRefresh asks again for a further page that was asked for while a refresh was on its way, which brought another list of the same length.
+func TestVersionsDuringRefresh(t *testing.T) {
+	s, holds := cftest.Demo(), atomic.Bool{}
+	first, second, asked := make(chan struct{}), make(chan struct{}), make(chan struct{}, 9)
+	ses := detour{s, func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/versions") {
+			switch {
+			case r.URL.Query().Get("page") == "2":
+				asked <- struct{}{}
+				<-second
+			case holds.Load():
+				<-first
+			}
+		}
+		return s.RoundTrip(r)
+	}}.session()
+	// Low enough that the list's end is far away until it is scrolled to.
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return workers.View{Session: ses, AccountID: account} }, nsgotest.Size(900, 360), nsgotest.Environment(desktop))
+	open(t, app, "acme-api", "deployments")
+	app.WaitFor("text:Active", wait)
+	app.Press("id:show-versions")
+	app.WaitFor("text:/^v30$/", wait)
+	if len(asked) > 0 {
+		t.Fatal("the second page was asked for before the list's end")
+	}
+	if err := workers.NewClient(s.Session()).PutSecret(t.Context(), account, "acme-api", "NEW", "x"); err != nil {
+		t.Fatal(err)
+	}
+	holds.Store(true)
+	app.Press("id:worker >> id:refresh")
+	app.Scroll("id:version", 5000)
+	app.WaitUntil(wait, func() bool { return len(asked) > 0 })
+	close(first)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:worker >> id:refresh") })
+	app.Scroll("id:version", -5000)
+	app.WaitFor("text:/^v32$/", wait)
+	app.Scroll("id:version", 5000)
+	close(second)
+	app.WaitFor("text:/^v7$/", wait)
+}
+
 // TestRegister offers a subdomain to an account that has none.
 func TestRegister(t *testing.T) {
 	s := cftest.Demo()
