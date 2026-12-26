@@ -149,7 +149,7 @@ func (p *page) addWebhook(cx *core.Scope) core.Node {
 func (p *page) editWebhook(cx *core.Scope) core.Node {
 	f := &p.webhook
 	w := f.shown.Get()
-	rows := []core.Node{ui.FormRow{Title: locales.Service(cx), Value: func() string { return kindText(cx, w.Kind) }}, ui.FormRow{Title: locales.Address(cx), Detail: w.URL}}
+	rows := []core.Node{ui.FormRow{Title: locales.Service(cx), Value: func() string { return kindText(cx, w.Kind) }}, ui.FormRow{Title: locales.Address(cx), Value: func() string { return w.URL }}}
 	at := func(title string, t time.Time) {
 		if !t.IsZero() {
 			rows = append(rows, ui.FormRow{Title: title, Value: func() string { return kit.Time(cx, t) }})

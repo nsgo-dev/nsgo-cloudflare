@@ -93,6 +93,7 @@ const (
 	textPagerDuty
 	textHistory
 	textAdd
+	textAddShort
 	textAddWebhook
 	textEdit
 	textChooseType
@@ -220,6 +221,7 @@ var keyOfText = [numTexts]string{
 	"pagerDuty",
 	"history",
 	"add",
+	"addShort",
 	"addWebhook",
 	"edit",
 	"chooseType",
@@ -338,29 +340,29 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("NotificationsNotificationsWebhooksPagerDutyHistoryAdd notificationAdd webhookEdit notificationNotify me aboutNo notificationsNo webhooksPagerDuty is not connectedNothing was sentNo matchesSearch notificationsSearch webhooksSearch what to be told aboutNameDescriptionAboutProductSent toOnNobodyAnyChoose…Other limitsEmail addressesAdd an addressSend a testTest sentNotification savedThis notification was changed elsewhere. Go back, refresh, then try again.Discard changes?DiscardNobody is told about this any more. This cannot be undone.Notification deletedAddressSecretCloudflare posts a test message to the address first.A web address, such as https://example.com/alerts.ServiceOtherCreatedLast deliveredLast failedStateFailingDeliveringWebhookWebhook addedWebhook savedNotifications no longer reach it. This cannot be undone.Webhook deletedPagerDuty is available if your Cloudflare account has at least one zone on a Business or Enterprise plan.Connect in the dashboardDisconnectDisconnect PagerDuty?This removes every PagerDuty service from the account and from all notifications. One with no other recipient reaches nobody.PagerDuty disconnectedPeriodLast 24 hoursLast 7 daysLast 30 daysLast 90 daysTimeByEmailMessageIDActionsData centersBudget in US dollarsAffected componentsConditionEnvironmentEventEvent sourceEvent typeExcluded trafficGrouped byHealth checksTarget hostnameImpactLive inputsInsightsIntervalTarget IP addressLimitLocationsLogosLong windowMegabits per secondMinimum thresholdAutonomous systemsNew healthNew statusComparisonPackets per secondPoolsProductProjectsProtocolSaved queryQuery tagRequests per secondSelectorsServicesShort windowService-level objectiveSourceStatusTurned on or offThresholdService tokensTriggerTunnel namesTunnelsTypeTarget websiteWebsites",
+var textsEn = i18n.NewTexts("NotificationsNotificationsWebhooksPagerDutyHistoryAdd notificationAddAdd webhookEdit notificationNotify me aboutNo notificationsNo webhooksPagerDuty is not connectedNothing was sentNo matchesSearch notificationsSearch webhooksSearch what to be told aboutNameDescriptionAboutProductSent toOnNobodyAnyChoose…Other limitsEmail addressesAdd an addressSend a testTest sentNotification savedThis notification was changed elsewhere. Go back, refresh, then try again.Discard changes?DiscardNobody is told about this any more. This cannot be undone.Notification deletedAddressSecretCloudflare posts a test message to the address first.A web address, such as https://example.com/alerts.ServiceOtherCreatedLast deliveredLast failedStateFailingDeliveringWebhookWebhook addedWebhook savedNotifications no longer reach it. This cannot be undone.Webhook deletedPagerDuty is available if your Cloudflare account has at least one zone on a Business or Enterprise plan.Connect in the dashboardDisconnectDisconnect PagerDuty?This removes every PagerDuty service from the account and from all notifications. One with no other recipient reaches nobody.PagerDuty disconnectedPeriodLast 24 hoursLast 7 daysLast 30 daysLast 90 daysTimeByEmailMessageIDActionsData centersBudget in US dollarsAffected componentsConditionEnvironmentEventEvent sourceEvent typeExcluded trafficGrouped byHealth checksTarget hostnameImpactLive inputsInsightsIntervalTarget IP addressLimitLocationsLogosLong windowMegabits per secondMinimum thresholdAutonomous systemsNew healthNew statusComparisonPackets per secondPoolsProductProjectsProtocolSaved queryQuery tagRequests per secondSelectorsServicesShort windowService-level objectiveSourceStatusTurned on or offThresholdService tokensTriggerTunnel namesTunnelsTypeTarget websiteWebsites",
 	[]uint16{
-		13, 13, 8, 9, 7, 16, 11, 17, 15, 16, 11, 26, 16, 10, 20, 15,
-		28, 4, 11, 5, 7, 7, 2, 6, 3, 9, 12, 15, 14, 11, 9, 18,
-		74, 16, 7, 58, 20, 7, 6, 53, 50, 7, 5, 7, 14, 11, 5, 7,
-		10, 7, 13, 13, 56, 15, 105, 24, 10, 21, 125, 22, 6, 13, 11, 12,
-		12, 4, 2, 5, 7, 2, 7, 12, 20, 19, 9, 11, 5, 12, 10, 16,
-		10, 13, 15, 6, 11, 8, 8, 17, 5, 9, 5, 11, 19, 17, 18, 10,
-		10, 10, 18, 5, 7, 8, 8, 11, 9, 19, 9, 8, 12, 23, 6, 6,
-		16, 9, 14, 7, 12, 7, 4, 14, 8,
+		13, 13, 8, 9, 7, 16, 3, 11, 17, 15, 16, 11, 26, 16, 10, 20,
+		15, 28, 4, 11, 5, 7, 7, 2, 6, 3, 9, 12, 15, 14, 11, 9,
+		18, 74, 16, 7, 58, 20, 7, 6, 53, 50, 7, 5, 7, 14, 11, 5,
+		7, 10, 7, 13, 13, 56, 15, 105, 24, 10, 21, 125, 22, 6, 13, 11,
+		12, 12, 4, 2, 5, 7, 2, 7, 12, 20, 19, 9, 11, 5, 12, 10,
+		16, 10, 13, 15, 6, 11, 8, 8, 17, 5, 9, 5, 11, 19, 17, 18,
+		10, 10, 10, 18, 5, 7, 8, 8, 11, 9, 19, 9, 8, 12, 23, 6,
+		6, 16, 9, 14, 7, 12, 7, 4, 14, 8,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("通知通知WebhookPagerDuty历史记录添加通知添加 Webhook编辑通知通知内容没有通知没有 Webhook尚未连接 PagerDuty没有发送过通知没有匹配项搜索通知搜索 Webhook搜索通知类型名称说明类型产品发送到启用无人接收任意请选择…其他限定邮箱地址添加地址发送测试测试已发送通知已保存此通知已在别处更改。请返回并刷新，然后重试。放弃更改？放弃此后不再发送这项通知。此操作无法撤销。通知已删除地址密钥Cloudflare 会先向此地址发送一条测试消息。请填写网址，例如 https://example.com/alerts。服务其他创建时间最近送达最近失败状态发送失败正常WebhookWebhook 已添加Webhook 已保存通知将不再发送到这里。此操作无法撤销。Webhook 已删除Cloudflare 账户中至少有一个区域使用 Business 或 Enterprise 计划时，才能使用 PagerDuty。前往控制台连接断开连接断开 PagerDuty？这会从账户和所有通知中移除全部 PagerDuty 服务。没有其他接收方的通知将无人收到。PagerDuty 已断开时间段最近 24 小时最近 7 天最近 30 天最近 90 天时间方式邮件消息ID操作数据中心预算（美元）受影响的组件条件环境事件事件来源事件类型排除的流量分组依据运行状况检查目标主机名影响程度实时输入见解间隔目标 IP 地址上限地区徽标长时间窗口每秒兆比特数最低阈值自治系统新的运行状况新状态比较方式每秒数据包数池产品项目协议已保存的查询查询标签每秒请求数选择器服务短时间窗口服务级别目标数据来源状态启用或停用阈值服务令牌触发方式隧道名称隧道类型目标网站网站",
+var textsZhHans = i18n.NewTexts("通知通知WebhookPagerDuty历史记录添加通知添加添加 Webhook编辑通知通知内容没有通知没有 Webhook尚未连接 PagerDuty没有发送过通知没有匹配项搜索通知搜索 Webhook搜索通知类型名称说明类型产品发送到启用无人接收任意请选择…其他限定邮箱地址添加地址发送测试测试已发送通知已保存此通知已在别处更改。请返回并刷新，然后重试。放弃更改？放弃此后不再发送这项通知。此操作无法撤销。通知已删除地址密钥Cloudflare 会先向此地址发送一条测试消息。请填写网址，例如 https://example.com/alerts。服务其他创建时间最近送达最近失败状态发送失败正常WebhookWebhook 已添加Webhook 已保存通知将不再发送到这里。此操作无法撤销。Webhook 已删除Cloudflare 账户中至少有一个区域使用 Business 或 Enterprise 计划时，才能使用 PagerDuty。前往控制台连接断开连接断开 PagerDuty？这会从账户和所有通知中移除全部 PagerDuty 服务。没有其他接收方的通知将无人收到。PagerDuty 已断开时间段最近 24 小时最近 7 天最近 30 天最近 90 天时间方式邮件消息ID操作数据中心预算（美元）受影响的组件条件环境事件事件来源事件类型排除的流量分组依据运行状况检查目标主机名影响程度实时输入见解间隔目标 IP 地址上限地区徽标长时间窗口每秒兆比特数最低阈值自治系统新的运行状况新状态比较方式每秒数据包数池产品项目协议已保存的查询查询标签每秒请求数选择器服务短时间窗口服务级别目标数据来源状态启用或停用阈值服务令牌触发方式隧道名称隧道类型目标网站网站",
 	[]uint16{
-		6, 6, 7, 9, 12, 12, 14, 12, 12, 12, 14, 22, 21, 15, 12, 14,
-		18, 6, 6, 6, 6, 9, 6, 12, 6, 12, 12, 12, 12, 12, 15, 15,
-		66, 15, 6, 57, 15, 6, 6, 56, 54, 6, 6, 12, 12, 12, 6, 12,
-		6, 7, 17, 17, 57, 17, 109, 21, 12, 19, 113, 19, 9, 16, 12, 13,
-		13, 6, 6, 6, 6, 2, 6, 12, 18, 18, 6, 6, 6, 12, 12, 15,
-		12, 18, 15, 12, 12, 6, 6, 16, 6, 6, 6, 15, 18, 12, 12, 18,
-		9, 12, 18, 3, 6, 6, 6, 18, 12, 15, 9, 6, 15, 18, 12, 6,
-		15, 6, 12, 12, 12, 6, 6, 12, 6,
+		6, 6, 7, 9, 12, 12, 6, 14, 12, 12, 12, 14, 22, 21, 15, 12,
+		14, 18, 6, 6, 6, 6, 9, 6, 12, 6, 12, 12, 12, 12, 12, 15,
+		15, 66, 15, 6, 57, 15, 6, 6, 56, 54, 6, 6, 12, 12, 12, 6,
+		12, 6, 7, 17, 17, 57, 17, 109, 21, 12, 19, 113, 19, 9, 16, 12,
+		13, 13, 6, 6, 6, 6, 2, 6, 12, 18, 18, 6, 6, 6, 12, 12,
+		15, 12, 18, 15, 12, 12, 6, 6, 16, 6, 6, 6, 15, 18, 12, 12,
+		18, 9, 12, 18, 3, 6, 6, 6, 18, 12, 15, 9, 6, 15, 18, 12,
+		6, 15, 6, 12, 12, 12, 6, 6, 12, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -553,6 +555,13 @@ func Add(cx *core.Scope) string { return textFor(cx, textAdd) }
 
 // Add is the package's Add in the language of msgs.
 func (msgs Messages) Add() string { return msgs.text(textAdd) }
+
+// AddShort says "Add"
+// in the language the app shows under cx.
+func AddShort(cx *core.Scope) string { return textFor(cx, textAddShort) }
+
+// AddShort is the package's AddShort in the language of msgs.
+func (msgs Messages) AddShort() string { return msgs.text(textAddShort) }
 
 // AddWebhook says "Add webhook"
 // in the language the app shows under cx.
