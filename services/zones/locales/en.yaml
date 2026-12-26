@@ -22,6 +22,8 @@ bringRecords: "Bring over the current DNS records first"
 bringRecordsDetail: "Without them the site and its mail go offline once the name servers change."
 findRecords: "Find records"
 setServers: "Name servers to set at your registrar"
+dnssecFirst: "Turn DNSSEC off at the registrar first"
+dnssecFirstDetail: "If it was on, wait 48 hours before you change the name servers, or the domain can become unreachable."
 replacing:
   message: "Instead of {servers}"
   description: "servers is a list of the name servers the domain has now."

@@ -81,6 +81,10 @@ func (o *overview) setup(cx *core.Scope, get func() Zone) core.Node {
 		return ui.FormSection{TestID: "bring-records", Children: []core.Node{ui.FormRow{Title: locales.BringRecords(cx), Detail: locales.BringRecordsDetail(cx),
 			Control: ui.Button{Text: locales.FindRecords(cx), Variant: ui.ButtonSecondary, TestID: "find-records", OnPress: func() { o.nav.Push(route{zone: core.Untracked(cx, get), page: scanPage}) }}}}}
 	}}, ui.FormSection{Title: locales.SetServers(cx), TestID: "setup", Children: []core.Node{
+		// The keys of the provider before Cloudflare stay with the registry, and in resolvers' caches for as long as the DS record's TTL after that, and Cloudflare's answers do not match them. A secondary zone keeps that provider.
+		core.Show{When: func() bool { return !get().secondary() }, Then: func(cx *core.Scope) core.Node {
+			return ui.FormRow{Title: locales.DnssecFirst(cx), Detail: locales.DnssecFirstDetail(cx), TestID: "dnssec-first"}
+		}},
 		servers(cx, get),
 		ui.FormRow{TitleFunc: func() string {
 			if get().secondary() {

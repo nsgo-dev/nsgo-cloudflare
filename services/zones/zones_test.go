@@ -315,6 +315,9 @@ func TestAdd(t *testing.T) {
 	if app.Exists("id:chart") {
 		t.Error("a pending website shows traffic")
 	}
+	if !app.Exists("id:setup >> id:dnssec-first") {
+		t.Error("the setup does not warn of DNSSEC at the registrar")
+	}
 	app.Press("id:server-ada.ns.cloudflare.com >> role:button")
 	if app.Clipboard != "ada.ns.cloudflare.com" {
 		t.Errorf("the button copies %q", app.Clipboard)
@@ -429,7 +432,7 @@ func TestPartial(t *testing.T) {
 	})
 	app := show(t, zones.ZoneView{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
 	app.WaitFor("id:setup", 5*time.Second)
-	if app.Exists("text:ada.ns.cloudflare.com") || app.Exists("text:registrar") {
+	if app.Exists("text:ada.ns.cloudflare.com") || app.Exists("text:registrar") || app.Exists("id:dnssec-first") {
 		t.Error("a CNAME setup is told to change its name servers")
 	}
 	for _, text := range []string{"cloudflare-verify.example.com", "966215192-518620144"} {
@@ -461,6 +464,33 @@ func TestSecondary(t *testing.T) {
 	}
 	if app.Exists("id:bring-records") {
 		t.Error("the setup offers to bring the records that the other provider sends")
+	}
+	if app.Exists("id:dnssec-first") {
+		t.Error("the setup turns off the DNSSEC of the provider that stays")
+	}
+}
+
+// TestDNSSECFirst fits the warning before the name servers into a phone's width, and leaves it out once the website is active.
+func TestDNSSECFirst(t *testing.T) {
+	s := cftest.Demo()
+	list, err := zones.NewClient(s.Session()).List(t.Context(), cftest.AccountID)
+	i := slices.IndexFunc(list, func(z zones.Zone) bool { return z.Name == "launch.example.org" })
+	if err != nil || i < 0 {
+		t.Fatalf("List = %+v, %v", list, err)
+	}
+	app := chinese(t, zones.ZoneView{Session: s.Session(), ZoneID: list[i].ID})
+	app.WaitFor("id:dnssec-first >> text:先在注册商处关闭 DNSSEC", 5*time.Second)
+	if !app.Exists("id:dnssec-first >> text:/48 小时/") {
+		t.Error("nothing says to wait until resolvers have forgotten the old keys")
+	}
+	row, servers := app.Find("id:dnssec-first").Bounds(), app.Find("id:setup >> id:check").Bounds()
+	if row.Origin.X < 0 || row.Origin.X+row.Size.Width > 360 || row.Origin.Y > servers.Origin.Y {
+		t.Errorf("the warning stands at %v, and the button at %v", row, servers)
+	}
+	app = chinese(t, zones.ZoneView{Session: s.Session(), ZoneID: cftest.ZoneID})
+	app.WaitFor("id:chart", 5*time.Second)
+	if app.Exists("id:dnssec-first") {
+		t.Error("an active website is told to turn DNSSEC off")
 	}
 }
 
