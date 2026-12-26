@@ -58,6 +58,23 @@ const (
 	ZeroRTT    = "0rtt"
 	WebSockets = "websockets"
 	IPv6       = "ipv6"
+	// HTTP2 is on for every zone of the free plan.
+	HTTP2 = "http2"
+	// HTTP2Priorities has Cloudflare order what it sends over HTTP/2 rather than the browser. It holds "on", "off", or "custom" for an order that Workers give.
+	HTTP2Priorities = "h2_prioritization"
+	// OriginHTTPVersion is the highest version Cloudflare speaks to the origin: "1" or "2".
+	OriginHTTPVersion = "origin_max_http_version"
+
+	// RocketLoader runs a page's scripts after it shows, which some scripts do not stand.
+	RocketLoader = "rocket_loader"
+	// SpeedBrain has browsers fetch the page a visitor is likely to open next.
+	SpeedBrain = "speed_brain"
+	// CloudflareFonts serves Google's fonts from the zone itself.
+	CloudflareFonts = "fonts"
+	// Polish holds "off", "lossless" or "lossy". While it is on, WebP and AVIF let it answer in those formats.
+	Polish = "polish"
+	WebP   = "webp"
+	AVIF   = "avif"
 )
 
 // Values of settings.
