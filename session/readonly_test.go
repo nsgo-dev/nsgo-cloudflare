@@ -73,6 +73,7 @@ func TestReadOnly(t *testing.T) {
 		{"POST", object, `{"queries":[{"sql":"SELECT 1"}]}`, true},
 		{"POST", object, `{"queries":[{"sql":"SELECT 1"},{"sql":"UPDATE t SET a = 1"}]}`, false},
 
+		{"POST", "accounts/a/analytics_engine/sql", "SHOW TABLES", true},
 		{"POST", "accounts/a/vectorize/v2/indexes/i/query", `{}`, true},
 		{"POST", "accounts/a/vectorize/v2/indexes/i/get_by_ids", `{}`, true},
 		{"POST", "accounts/a/vectorize/v2/indexes/i/delete_by_ids", `{}`, false},

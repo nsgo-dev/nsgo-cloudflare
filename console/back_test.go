@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/analyticsengine"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/containers"
@@ -108,6 +109,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"vectorize": func(s *session.Session, item string, back func()) core.Node {
 		return vectorize.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"analyticsengine": func(s *session.Session, item string, back func()) core.Node {
+		return analyticsengine.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"secretsstore": func(s *session.Session, item string, back func()) core.Node {
 		return secretsstore.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

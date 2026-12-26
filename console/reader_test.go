@@ -76,6 +76,11 @@ func TestReaderForms(t *testing.T) {
 	}
 }
 
+// unnamed reports whether v is NSGo's own, which no app can name: the handles of a split view and of a data grid's columns, and the folds of a code editor.
+func unnamed(v *nsgotest.View) bool {
+	return v.Props.Role == core.RoleAdjustable && (v.Props.Label == "" || strings.HasPrefix(v.Props.TestID, "resize:")) || v.Props.Role == core.RoleNone && v.Props.NoFocus
+}
+
 func readTabs(t *testing.T, app *nsgotest.App, page string) {
 	t.Helper()
 	for _, tab := range tabs(app) {
@@ -97,8 +102,8 @@ func read(t *testing.T, app *nsgotest.App, page string) {
 		if !v.Events.Has(nsgotest.EventPress) && v.Kind != nsgotest.KindInput {
 			continue
 		}
-		// NSGo's own, which no app can name: the handles of a split view and of a data grid's columns, and the folds of a code editor. A pressable group holds its rows' buttons, on every platform, and a dialog takes the presses that would reach what it covers.
-		if v.Props.Role == core.RoleAdjustable && v.Props.Label == "" || v.Props.Role == core.RoleNone && v.Props.NoFocus || v.Props.Role == core.RoleGroup || v.Props.Role == core.RoleDialog {
+		// A pressable group holds its rows' buttons, on every platform, and a dialog takes the presses that would reach what it covers.
+		if unnamed(v) || v.Props.Role == core.RoleGroup || v.Props.Role == core.RoleDialog {
 			continue
 		}
 		// A Select's value is said beside its name.
@@ -180,7 +185,7 @@ func drawn(v *nsgotest.View) (texts []string) {
 // within are the names of the controls inside v that can be used now.
 func within(v *nsgotest.View) (names []string) {
 	for _, c := range v.Children {
-		if c.Style.Hidden {
+		if c.Style.Hidden || unnamed(c) {
 			continue
 		}
 		if c.Events.Has(nsgotest.EventPress) && !c.Props.Disabled {

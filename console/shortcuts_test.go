@@ -19,7 +19,7 @@ func bound(app *nsgotest.App, key string) bool {
 
 // TestShortcuts shows the first nine services by their keys, and refreshes, filters and adds on each service's first page.
 func TestShortcuts(t *testing.T) {
-	noNew := []string{"home", "registrar", "durableobjects", "workflows", "containers", "pages", "workersai", "devices", "securitycenter", "account", "audit", "billing"}
+	noNew := []string{"home", "registrar", "durableobjects", "workflows", "containers", "pages", "workersai", "devices", "securitycenter", "account", "audit", "billing", "analyticsengine"}
 	noFind := []string{"home", "aigateway", "account", "audit", "billing"}
 	for _, width := range []core.Points{1000, 360} {
 		s := cftest.Demo()

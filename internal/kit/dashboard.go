@@ -57,6 +57,7 @@ const (
 	DashHyperdrive     Place = "workers/hyperdrive"
 	DashConfig         Place = "workers/hyperdrive/{}"
 	DashVectorize      Place = "ai/vectorize"
+	DashDatasets       Place = "workers/analytics-engine"
 	DashWorkersAI      Place = "ai/workers-ai"
 	DashAIGateway      Place = "ai/ai-gateway"
 	DashGateway        Place = "ai/ai-gateway/gateways/{}"
