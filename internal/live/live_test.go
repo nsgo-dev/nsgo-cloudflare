@@ -188,6 +188,9 @@ func readStorage(t *testing.T, ctx context.Context, s *session.Session, account 
 		report(t, "bucket domains", many[r2.Domain])(buckets.Domains(ctx, account, b.Ref))
 		report[r2.Rules[r2.CORSRule]](t, "CORS", nil)(buckets.CORS(ctx, account, b.Ref))
 		report[r2.Rules[r2.LifecycleRule]](t, "lifecycle", nil)(buckets.Lifecycle(ctx, account, b.Ref))
+		if b.Jurisdiction == "" {
+			report[r2.Catalog](t, "catalog", nil)(buckets.Catalog(ctx, account, b.Name))
+		}
 		report[r2.Usage](t, "usage", nil)(buckets.Usage(ctx, account, b.Ref))
 		report(t, "objects", func(l r2.Listing) int { return len(l.Objects) + len(l.Folders) })(buckets.Objects(ctx, account, b.Ref, r2.Query{Delimiter: r2.Delimiter, Limit: 10}))
 	}
