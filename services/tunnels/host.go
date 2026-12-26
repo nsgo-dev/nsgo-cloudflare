@@ -255,11 +255,11 @@ func (f *hostForm) Render(cx *core.Scope) core.Node {
 				d.removal.ask(old)
 			}}
 		}
-		form.Fields = []core.Node{scrolled(
+		form.Fields = []core.Node{
 			kit.TextField(locales.Hostname(cx), f.hostname, ui.Input{Placeholder: "app.example.com", AutoFocus: old.Service == "", TestID: "host-name"}),
 			kit.TextField(locales.PathHint(cx), f.path, ui.Input{Placeholder: "^/api/", TestID: "host-path"}),
 			f.service(cx), f.origin(cx), f.settings(cx, old), f.dns(cx),
-		)}
+		}
 		form.Done = func() {
 			kit.Settle(d.cx, d.config, f.saved)
 			kit.Notify(d.cx, locales.Saved(d.cx))
@@ -291,11 +291,6 @@ func (f *hostForm) service(cx *core.Scope) core.Node {
 				}
 				return "bastion"
 			}}})}
-}
-
-// scrolled holds fields that may be taller than the window, whose buttons they would push out.
-func scrolled(fields ...core.Node) core.Node {
-	return core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.VStack(core.Style{Gap: 12}, fields...)}}
 }
 
 // switched is a dialog's row of a switch.
