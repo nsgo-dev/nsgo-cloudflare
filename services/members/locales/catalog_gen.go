@@ -190,23 +190,115 @@ var keyOfText = [numTexts]string{
 	"left",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("MembersSearch membersNo membersNo matching membersInvite memberInviteSend invitationInvitation sentChange rolesMoreNameEmailRolesStatusActiveInvitedDeclinedYouTwo-factor authentication2FAMember IDWhole accountAll domainsStays as it isSearch rolesNo matching rolesRoles savedThe roles were changed elsewhere. Refresh and try again.This is you. You lose what the removed roles allow, and only another Super Administrator can give them back.If this is you, you lose what the removed roles allow, and only another Super Administrator can give them back.The account is left without a Super Administrator.Discard what you entered?DiscardSend invitation againThe old invitation is withdrawn, and a new one with the same roles is sent.The invitation has been accepted by now. Refresh to see the member.The old invitation is withdrawn, but Cloudflare did not confirm the new one.Remove memberRemoveThey lose access to this account.Member removedIf this is you, so does this app.Withdraw invitationWithdrawThey can no longer accept it.Invitation withdrawnLeave accountLeaveLeave this account?This is you. You and this app lose access to the account, and only its members can invite you back.You left the account",
-	[]uint16{
-		7, 14, 10, 19, 13, 6, 15, 15, 12, 4, 4, 5, 5, 6, 6, 7,
-		8, 3, 25, 3, 9, 13, 11, 14, 12, 17, 11, 56, 108, 111, 50, 25,
-		7, 21, 75, 67, 76, 13, 6, 33, 14, 33, 19, 8, 29, 20, 13, 5,
-		19, 99, 20,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Members
+Search members
+No members
+No matching members
+Invite member
+Invite
+Send invitation
+Invitation sent
+Change roles
+More
+Name
+Email
+Roles
+Status
+Active
+Invited
+Declined
+You
+Two-factor authentication
+2FA
+Member ID
+Whole account
+All domains
+Stays as it is
+Search roles
+No matching roles
+Roles saved
+The roles were changed elsewhere. Refresh and try again.
+This is you. You lose what the removed roles allow, and only another Super Administrator can give them back.
+If this is you, you lose what the removed roles allow, and only another Super Administrator can give them back.
+The account is left without a Super Administrator.
+Discard what you entered?
+Discard
+Send invitation again
+The old invitation is withdrawn, and a new one with the same roles is sent.
+The invitation has been accepted by now. Refresh to see the member.
+The old invitation is withdrawn, but Cloudflare did not confirm the new one.
+Remove member
+Remove
+They lose access to this account.
+Member removed
+If this is you, so does this app.
+Withdraw invitation
+Withdraw
+They can no longer accept it.
+Invitation withdrawn
+Leave account
+Leave
+Leave this account?
+This is you. You and this app lose access to the account, and only its members can invite you back.
+You left the account
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("成员搜索成员没有成员没有匹配的成员邀请成员邀请发送邀请邀请已发送更改角色更多姓名电子邮件角色状态有效已邀请已拒绝你双因素身份验证2FA成员 ID整个账户所有域名保持不变搜索角色没有匹配的角色角色已保存角色已在别处更改。请刷新后重试。这是你自己。你会失去所移除角色的权限，只有其他超级管理员才能重新授予。如果这是你自己，你会失去所移除角色的权限，只有其他超级管理员才能重新授予。账户将没有超级管理员。放弃已输入的内容？放弃重新发送邀请旧的邀请会撤回，并发送一份角色相同的新邀请。对方已接受邀请。请刷新以查看此成员。旧的邀请已撤回，但 Cloudflare 没有确认新的邀请。移除成员移除对方会失去此账户的访问权限。成员已移除如果这是你自己，本应用也会失去访问权限。撤回邀请撤回对方将无法再接受此邀请。邀请已撤回退出账户退出退出此账户？这是你自己。你和本应用都会失去此账户的访问权限，只有账户成员才能重新邀请你。你已退出账户",
-	[]uint16{
-		6, 12, 12, 21, 12, 6, 12, 15, 12, 6, 6, 12, 6, 6, 6, 9,
-		9, 3, 21, 3, 9, 12, 12, 12, 12, 21, 15, 48, 105, 111, 33, 27,
-		6, 18, 66, 54, 66, 12, 6, 42, 15, 60, 12, 6, 36, 15, 12, 6,
-		18, 114, 18,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+成员
+搜索成员
+没有成员
+没有匹配的成员
+邀请成员
+邀请
+发送邀请
+邀请已发送
+更改角色
+更多
+姓名
+电子邮件
+角色
+状态
+有效
+已邀请
+已拒绝
+你
+双因素身份验证
+2FA
+成员 ID
+整个账户
+所有域名
+保持不变
+搜索角色
+没有匹配的角色
+角色已保存
+角色已在别处更改。请刷新后重试。
+这是你自己。你会失去所移除角色的权限，只有其他超级管理员才能重新授予。
+如果这是你自己，你会失去所移除角色的权限，只有其他超级管理员才能重新授予。
+账户将没有超级管理员。
+放弃已输入的内容？
+放弃
+重新发送邀请
+旧的邀请会撤回，并发送一份角色相同的新邀请。
+对方已接受邀请。请刷新以查看此成员。
+旧的邀请已撤回，但 Cloudflare 没有确认新的邀请。
+移除成员
+移除
+对方会失去此账户的访问权限。
+成员已移除
+如果这是你自己，本应用也会失去访问权限。
+撤回邀请
+撤回
+对方将无法再接受此邀请。
+邀请已撤回
+退出账户
+退出
+退出此账户？
+这是你自己。你和本应用都会失去此账户的访问权限，只有账户成员才能重新邀请你。
+你已退出账户
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

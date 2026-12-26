@@ -232,23 +232,141 @@ var keyOfText = [numTexts]string{
 	"version",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.New…New windowFind…RefreshBackGoSettings…GeneralLanguageOpen withWhere you leftSidebarSign-insLock when awayAt launch tooOffFlaredeck is lockedUnlock FlaredeckChange when Flaredeck locksYou were not recognised. Try again.This device has no passcode or other way to tell who you are. Set one up, or sign out.Sign out of everything?All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.NetworkProxyNoneEnvironment variablesAddressAddressUser namePasswordCheck and saveThe proxy worksEnter an address such as http://proxy.example.com:8080, starting with http, https or socks5.Status pageHelpGuideshttps://nsgo.dev/cloudflare/docs/Report a problemCopy version and systemVersion",
-	[]uint16{
-		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55, 14,
-		13, 19, 6, 20, 77, 5, 70, 6, 10, 7, 7, 4, 2, 11, 7, 8,
-		9, 14, 7, 8, 14, 13, 3, 19, 16, 27, 35, 86, 23, 122, 7, 5,
-		4, 21, 7, 7, 9, 8, 14, 15, 92, 11, 4, 6, 33, 16, 23, 7,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Sign out
+Quit
+Leave the demo
+Appearance
+System
+Light
+Dark
+File
+Edit
+View
+Window
+Settings
+Close
+Leave without saving?
+Files on their way stop, and what is not saved is lost.
+Saved sign-ins
+Saved sign-in
+Add another sign-in
+Remove
+Remove this sign-in?
+Its credentials are deleted from the keychain. They stay valid at Cloudflare.
+Leave
+The keychain no longer has these credentials. Sign in with them again.
+New…
+New window
+Find…
+Refresh
+Back
+Go
+Settings…
+General
+Language
+Open with
+Where you left
+Sidebar
+Sign-ins
+Lock when away
+At launch too
+Off
+Flaredeck is locked
+Unlock Flaredeck
+Change when Flaredeck locks
+You were not recognised. Try again.
+This device has no passcode or other way to tell who you are. Set one up, or sign out.
+Sign out of everything?
+All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.
+Network
+Proxy
+None
+Environment variables
+Address
+Address
+User name
+Password
+Check and save
+The proxy works
+Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5.
+Status page
+Help
+Guides
+https://nsgo.dev/cloudflare/docs/
+Report a problem
+Copy version and system
+Version
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。新建…新建窗口查找…刷新返回前往设置…通用语言启动时打开上次离开的页面侧边栏登录离开时锁定启动时也会锁定关闭Flaredeck 已锁定解锁 Flaredeck更改 Flaredeck 的锁定设置未能识别你的身份，请重试。这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。退出所有登录？所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。网络代理不使用环境变量指定地址地址用户名密码检查并保存代理可用请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。状态页帮助使用指南https://nsgo.dev/zh/cloudflare/docs/报告问题复制版本和系统信息版本",
-	[]uint16{
-		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66, 18,
-		18, 21, 6, 21, 75, 6, 57, 9, 12, 9, 6, 6, 6, 9, 6, 6,
-		15, 21, 9, 6, 15, 21, 6, 19, 16, 32, 39, 111, 21, 123, 6, 6,
-		9, 12, 12, 6, 9, 6, 15, 12, 94, 9, 6, 12, 36, 12, 27, 6,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+退出登录
+退出
+退出演示
+外观
+跟随系统
+浅色
+深色
+文件
+编辑
+显示
+窗口
+设置
+关闭
+不保存就离开？
+正在传输的文件会停止，没有保存的内容会丢失。
+已保存的登录
+已保存的登录
+添加另一个登录
+移除
+移除这个登录？
+钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。
+离开
+钥匙串中已经没有这些凭据，请重新登录。
+新建…
+新建窗口
+查找…
+刷新
+返回
+前往
+设置…
+通用
+语言
+启动时打开
+上次离开的页面
+侧边栏
+登录
+离开时锁定
+启动时也会锁定
+关闭
+Flaredeck 已锁定
+解锁 Flaredeck
+更改 Flaredeck 的锁定设置
+未能识别你的身份，请重试。
+这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。
+退出所有登录？
+所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。
+网络
+代理
+不使用
+环境变量
+指定地址
+地址
+用户名
+密码
+检查并保存
+代理可用
+请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。
+状态页
+帮助
+使用指南
+https://nsgo.dev/zh/cloudflare/docs/
+报告问题
+复制版本和系统信息
+版本
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

@@ -149,19 +149,13 @@ func (q *queuePage) consumersSection(cx *core.Scope, now Queue) core.Node {
 	rows := make([]core.Node, 0, len(now.Consumers)+1)
 	for _, c := range now.Consumers {
 		row := ui.FormRow{Title: consumerName(cx, c), Detail: summary(cx, c), TestID: "consumer"}
-		kind := func() string {
-			if c.Type == TypePull {
-				return ""
-			}
-			return locales.Worker(cx)
-		}
 		if c.Type != TypePull {
-			row.Control = kit.Aside(kind)
+			row.Value = func() string { return locales.Worker(cx) }
 		}
 		// The dialog has no fields for a type newer than this package.
 		if c.Type == TypeWorker || c.Type == TypePull {
 			row.OnPress = func() { q.consumer.edit(q, c) }
-			row = kit.Row(row, kind)
+			row = kit.Row(row)
 		}
 		rows = append(rows, row)
 	}

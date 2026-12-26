@@ -277,25 +277,155 @@ var keyOfText = [numTexts]string{
 	"discard",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Workers KVSearch namespacesNameIDNo namespacesNo namespaces matchCreate namespaceNamespace createdRenameNamespace renamedDelete namespaceDelete this namespace?Namespace deletedMoreKey prefixReadsWritesDeletesListsStorageMetricsSectionKeyKeysExpiresNeverNever expiresMetadataNo keysAdd keyImport JSON…Export…Import keysImportExport keysExportExport the selected keysEvery keyChecking…LeaveReplaceNot writtenThis file has no keys.Not a JSON list of keys, as wrangler writes and reads itLoad moreSelect allClear selectionDelete this key?Key deletedValueTextJSONInvalid JSONBinary dataToo large to edit hereDownloadReplace with a file…Open a file…A value holds at most 25 MB.On a dateExpiry dateAt least a minute from nowNot valid JSONLonger than 1,024 bytesA key has 1 to 512 bytes and is not “.” or “..”A key with this name already exists.Key savedOverwrite newer changes?OverwriteDiscard your changes?Discard",
-	[]uint16{
-		10, 17, 4, 2, 13, 19, 16, 17, 6, 17, 16, 22, 17, 4, 10, 5,
-		6, 7, 5, 7, 7, 7, 3, 4, 7, 5, 13, 8, 7, 7, 14, 9,
-		11, 6, 11, 6, 24, 9, 11, 5, 7, 11, 22, 56, 9, 10, 15, 16,
-		11, 5, 4, 4, 12, 11, 22, 8, 22, 14, 28, 9, 11, 26, 14, 23,
-		55, 36, 9, 24, 9, 21, 7,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Workers KV
+Search namespaces
+Name
+ID
+No namespaces
+No namespaces match
+Create namespace
+Namespace created
+Rename
+Namespace renamed
+Delete namespace
+Delete this namespace?
+Namespace deleted
+More
+Key prefix
+Reads
+Writes
+Deletes
+Lists
+Storage
+Metrics
+Section
+Key
+Keys
+Expires
+Never
+Never expires
+Metadata
+No keys
+Add key
+Import JSON…
+Export…
+Import keys
+Import
+Export keys
+Export
+Export the selected keys
+Every key
+Checking…
+Leave
+Replace
+Not written
+This file has no keys.
+Not a JSON list of keys, as wrangler writes and reads it
+Load more
+Select all
+Clear selection
+Delete this key?
+Key deleted
+Value
+Text
+JSON
+Invalid JSON
+Binary data
+Too large to edit here
+Download
+Replace with a file…
+Open a file…
+A value holds at most 25 MB.
+On a date
+Expiry date
+At least a minute from now
+Not valid JSON
+Longer than 1,024 bytes
+A key has 1 to 512 bytes and is not “.” or “..”
+A key with this name already exists.
+Key saved
+Overwrite newer changes?
+Overwrite
+Discard your changes?
+Discard
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers KV搜索命名空间名称ID没有命名空间没有匹配的命名空间创建命名空间命名空间已创建重命名命名空间已重命名删除命名空间删除这个命名空间？命名空间已删除更多键前缀读取写入删除列出存储指标栏目键键过期时间永不永不过期元数据没有键添加键导入 JSON…导出…导入键导入导出键导出导出所选的键所有键正在检查…保留替换未写入此文件里没有键。不是 wrangler 读写的那种 JSON 键列表加载更多全选取消选择删除这个键？键已删除值文本JSONJSON 无效二进制数据内容过大，无法在此编辑下载用文件替换…打开文件…值最大为 25 MB。指定日期过期日期至少在一分钟之后不是有效的 JSON超过 1,024 字节键长 1 至 512 字节，且不能是“.”或“..”已有同名的键。键已保存覆盖较新的更改？覆盖放弃更改？放弃",
-	[]uint16{
-		10, 18, 6, 2, 18, 27, 18, 21, 9, 24, 18, 27, 21, 6, 9, 6,
-		6, 6, 6, 6, 6, 6, 3, 3, 12, 6, 12, 9, 9, 9, 14, 9,
-		9, 6, 9, 6, 18, 9, 15, 6, 6, 9, 24, 46, 12, 6, 12, 18,
-		12, 3, 6, 4, 11, 15, 33, 6, 18, 15, 21, 12, 12, 24, 20, 19,
-		56, 21, 12, 24, 6, 15, 6,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Workers KV
+搜索命名空间
+名称
+ID
+没有命名空间
+没有匹配的命名空间
+创建命名空间
+命名空间已创建
+重命名
+命名空间已重命名
+删除命名空间
+删除这个命名空间？
+命名空间已删除
+更多
+键前缀
+读取
+写入
+删除
+列出
+存储
+指标
+栏目
+键
+键
+过期时间
+永不
+永不过期
+元数据
+没有键
+添加键
+导入 JSON…
+导出…
+导入键
+导入
+导出键
+导出
+导出所选的键
+所有键
+正在检查…
+保留
+替换
+未写入
+此文件里没有键。
+不是 wrangler 读写的那种 JSON 键列表
+加载更多
+全选
+取消选择
+删除这个键？
+键已删除
+值
+文本
+JSON
+JSON 无效
+二进制数据
+内容过大，无法在此编辑
+下载
+用文件替换…
+打开文件…
+值最大为 25 MB。
+指定日期
+过期日期
+至少在一分钟之后
+不是有效的 JSON
+超过 1,024 字节
+键长 1 至 512 字节，且不能是“.”或“..”
+已有同名的键。
+键已保存
+覆盖较新的更改？
+覆盖
+放弃更改？
+放弃
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

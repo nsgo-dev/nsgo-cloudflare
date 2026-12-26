@@ -377,33 +377,281 @@ var keyOfText = [numTexts]string{
 	"decidedUnknown",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("GatewayNetworkLocationsListsPoliciesPolicyAdd policyEdit policyAdd locationEdit locationDelete locationAdd listEdit listDelete listNo matchesNo policiesNo DNS locationsNo listsNothing in this listSearch policiesSearch locationsSearch listsSearch entriesUnnamed policyNameDescriptionTypeActionMatchesEnabledUpdatedAddedValueEditSavedDeletedAddMove to topMove upMove downMove to bottomRemoveWhat it matched goes on to the next policies.Its addresses stop answering. Devices and networks set to them lose DNS until you change them.No Gateway policy uses it. Access policies may.Discard your changes?DiscardThis was changed elsewhere since you opened it. Go back and open it again.Other settingsSharedShared byExpiresExpiredExpressionIdentityDevice postureAllowBlockOverrideYouTube restrictedInspectDo not inspectScanDo not scanIsolateDo not isolateAudit SSHQuarantineRedirectWhenAll ofAny ofAdd conditionEdit as expressionEdit as conditionsConditionComparisonisis notDomainHostDomain in listHost in listContent categorySecurity categoryApplicationApplication typeLocationChoose a listAdd…Show the block pageMessage on the block pageAnswer withIP addresses, or one hostnameEndpointsSource networksNoneIPv4 needs a source network: it is how Gateway tells this location from others.AddressesIPv4 backupDefaultDefault locationEDNS client subnetDomainsIP addressesEmail addressesSerial numbersDevice IDsCategoriesCountriesEntriesAdd entriesEntries, one per line, with an optional description after a commaActivityDNS queriesBlockedNot blockedAll queriesOutcomeCount byDecisionsNo queriesNo policyAllowed by domainBlocked by domainBlocked by categoryAllowed, from no known locationAllowed, no policy matchedBlocked for everyone by CloudflareSent to safe searchOverriddenBlocked by a policyAllowed by a policyUnknown",
-	[]uint16{
-		7, 7, 9, 5, 8, 6, 10, 11, 12, 13, 15, 8, 9, 11, 10, 11,
-		16, 8, 20, 15, 16, 12, 14, 14, 4, 11, 4, 6, 7, 7, 7, 5,
-		5, 4, 5, 7, 3, 11, 7, 9, 14, 6, 45, 94, 47, 21, 7, 74,
-		14, 6, 9, 7, 7, 10, 8, 14, 5, 5, 8, 18, 7, 14, 4, 11,
-		7, 14, 9, 10, 8, 4, 6, 6, 13, 18, 18, 9, 10, 2, 6, 6,
-		4, 14, 12, 16, 17, 11, 16, 8, 13, 6, 19, 25, 11, 29, 9, 15,
-		4, 79, 9, 11, 7, 16, 18, 7, 12, 15, 14, 10, 10, 9, 7, 11,
-		65, 8, 11, 7, 11, 11, 7, 8, 9, 10, 9, 17, 17, 19, 31, 26,
-		34, 19, 10, 19, 19, 7,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Gateway
+Network
+Locations
+Lists
+Policies
+Policy
+Add policy
+Edit policy
+Add location
+Edit location
+Delete location
+Add list
+Edit list
+Delete list
+No matches
+No policies
+No DNS locations
+No lists
+Nothing in this list
+Search policies
+Search locations
+Search lists
+Search entries
+Unnamed policy
+Name
+Description
+Type
+Action
+Matches
+Enabled
+Updated
+Added
+Value
+Edit
+Saved
+Deleted
+Add
+Move to top
+Move up
+Move down
+Move to bottom
+Remove
+What it matched goes on to the next policies.
+Its addresses stop answering. Devices and networks set to them lose DNS until you change them.
+No Gateway policy uses it. Access policies may.
+Discard your changes?
+Discard
+This was changed elsewhere since you opened it. Go back and open it again.
+Other settings
+Shared
+Shared by
+Expires
+Expired
+Expression
+Identity
+Device posture
+Allow
+Block
+Override
+YouTube restricted
+Inspect
+Do not inspect
+Scan
+Do not scan
+Isolate
+Do not isolate
+Audit SSH
+Quarantine
+Redirect
+When
+All of
+Any of
+Add condition
+Edit as expression
+Edit as conditions
+Condition
+Comparison
+is
+is not
+Domain
+Host
+Domain in list
+Host in list
+Content category
+Security category
+Application
+Application type
+Location
+Choose a list
+Add…
+Show the block page
+Message on the block page
+Answer with
+IP addresses, or one hostname
+Endpoints
+Source networks
+None
+IPv4 needs a source network: it is how Gateway tells this location from others.
+Addresses
+IPv4 backup
+Default
+Default location
+EDNS client subnet
+Domains
+IP addresses
+Email addresses
+Serial numbers
+Device IDs
+Categories
+Countries
+Entries
+Add entries
+Entries, one per line, with an optional description after a comma
+Activity
+DNS queries
+Blocked
+Not blocked
+All queries
+Outcome
+Count by
+Decisions
+No queries
+No policy
+Allowed by domain
+Blocked by domain
+Blocked by category
+Allowed, from no known location
+Allowed, no policy matched
+Blocked for everyone by Cloudflare
+Sent to safe search
+Overridden
+Blocked by a policy
+Allowed by a policy
+Unknown
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Gateway网络位置列表策略策略添加策略编辑策略添加位置编辑位置删除位置添加列表编辑列表删除列表没有匹配项没有策略没有 DNS 位置没有列表列表是空的搜索策略搜索位置搜索列表搜索条目未命名策略名称描述类型操作匹配启用更新时间添加时间值编辑已保存已删除添加移到最前上移下移移到最后移除它匹配的查询会交给后面的策略处理。它的地址会停止应答。使用这些地址的设备和网络在改掉设置之前无法解析 DNS。没有 Gateway 策略在用它，但 Access 策略可能在用。放弃更改？放弃打开之后它在别处被改过。请返回并重新打开。其他设置共享共享自到期已到期表达式身份设备状态允许阻止改写YouTube 受限模式检查不检查扫描不扫描隔离不隔离审计 SSH沙盒扫描重定向条件全部满足任一满足添加条件改用表达式改用条件条件类型比较方式是不是域名主机名列表中的域名列表中的主机名内容类别安全类别应用应用类型位置选择列表添加…显示阻止页面阻止页面上的说明应答为填写 IP 地址，或一个主机名接入方式来源网络无IPv4 需要来源网络，Gateway 靠它区分这个位置和其他位置。地址IPv4 备用默认默认位置EDNS 客户端子网域名IP 地址邮箱地址序列号设备 ID类别国家和地区条目添加条目条目，每行一个，逗号后可写描述活动DNS 查询已阻止未阻止所有查询结果统计方式决定没有查询没有策略按域名允许按域名阻止按类别阻止允许，来源位置未知允许，没有匹配的策略由 Cloudflare 一律阻止转到安全搜索已改写被策略阻止被策略允许未知",
-	[]uint16{
-		7, 6, 6, 6, 6, 6, 12, 12, 12, 12, 12, 12, 12, 12, 15, 12,
-		17, 12, 15, 12, 12, 12, 12, 15, 6, 6, 6, 6, 6, 6, 12, 12,
-		3, 6, 9, 9, 6, 12, 6, 6, 12, 6, 51, 106, 65, 15, 6, 63,
-		12, 6, 9, 6, 9, 9, 6, 12, 6, 6, 6, 20, 6, 9, 6, 9,
-		6, 9, 10, 12, 9, 6, 12, 12, 12, 15, 12, 12, 12, 3, 6, 6,
-		9, 18, 21, 12, 12, 6, 12, 6, 12, 9, 18, 24, 9, 37, 12, 12,
-		3, 76, 6, 11, 6, 12, 20, 6, 9, 12, 9, 9, 6, 15, 6, 12,
-		45, 6, 10, 9, 9, 12, 6, 12, 6, 12, 12, 15, 15, 15, 27, 30,
-		27, 18, 9, 15, 15, 6,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Gateway
+网络
+位置
+列表
+策略
+策略
+添加策略
+编辑策略
+添加位置
+编辑位置
+删除位置
+添加列表
+编辑列表
+删除列表
+没有匹配项
+没有策略
+没有 DNS 位置
+没有列表
+列表是空的
+搜索策略
+搜索位置
+搜索列表
+搜索条目
+未命名策略
+名称
+描述
+类型
+操作
+匹配
+启用
+更新时间
+添加时间
+值
+编辑
+已保存
+已删除
+添加
+移到最前
+上移
+下移
+移到最后
+移除
+它匹配的查询会交给后面的策略处理。
+它的地址会停止应答。使用这些地址的设备和网络在改掉设置之前无法解析 DNS。
+没有 Gateway 策略在用它，但 Access 策略可能在用。
+放弃更改？
+放弃
+打开之后它在别处被改过。请返回并重新打开。
+其他设置
+共享
+共享自
+到期
+已到期
+表达式
+身份
+设备状态
+允许
+阻止
+改写
+YouTube 受限模式
+检查
+不检查
+扫描
+不扫描
+隔离
+不隔离
+审计 SSH
+沙盒扫描
+重定向
+条件
+全部满足
+任一满足
+添加条件
+改用表达式
+改用条件
+条件类型
+比较方式
+是
+不是
+域名
+主机名
+列表中的域名
+列表中的主机名
+内容类别
+安全类别
+应用
+应用类型
+位置
+选择列表
+添加…
+显示阻止页面
+阻止页面上的说明
+应答为
+填写 IP 地址，或一个主机名
+接入方式
+来源网络
+无
+IPv4 需要来源网络，Gateway 靠它区分这个位置和其他位置。
+地址
+IPv4 备用
+默认
+默认位置
+EDNS 客户端子网
+域名
+IP 地址
+邮箱地址
+序列号
+设备 ID
+类别
+国家和地区
+条目
+添加条目
+条目，每行一个，逗号后可写描述
+活动
+DNS 查询
+已阻止
+未阻止
+所有查询
+结果
+统计方式
+决定
+没有查询
+没有策略
+按域名允许
+按域名阻止
+按类别阻止
+允许，来源位置未知
+允许，没有匹配的策略
+由 Cloudflare 一律阻止
+转到安全搜索
+已改写
+被策略阻止
+被策略允许
+未知
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

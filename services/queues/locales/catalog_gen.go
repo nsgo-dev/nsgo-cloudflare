@@ -365,29 +365,235 @@ var keyOfText = [numTexts]string{
 	"releaseAnyway",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("QueuesSearch queuesNameNo queuesNo queues matchCreate queueQueue createdEdit queueQueue savedMoreProducersConsumerNo producersNo consumerPausedActiveDeliveryWorkerR2 bucketHTTP pullMessagesBacklogOldest messageDeliver messagesBrowse messagesRetryAverage backlogDeliveredTo dead letter queueFailedRetries per messageAverage concurrencySettingsDelivery delayMessage retentionNoneDefaultIDCreatedDelete queueDelete this queue?Queue deletedPurge messagesDelete every message?Purge startedAdd consumerConsumer savedDelete this consumer?Consumer deletedEvent subscriptionsSubscribe to eventsSubscribeSubscribedSubscription savedSourceEventsArtifacts repositoryEmail sendingNamespace and repositorySending domainNone of the account’s websites has this domain.Model nameWorkflow nameEnabledOffThe subscription was changed elsewhere meanwhile. Save again to replace it.Delete this subscription?Subscription deletedWorker nameBatch sizeBatch timeoutRetriesRetry delayConcurrencyAutomaticHide pulled messages forDead letter queueNonethen deletedSend messageSendMessage sentBodyTextJSONBytesNot valid JSONLonger than 128 KBDelayMessageTypeAttemptsSentIn the queuePulledNo messages waitingNo pulled messagesNo messages to pullDelete this message?No consumer gets it.Message deletedPullHidden untilBack in queueOut of attemptsAcknowledgeAcknowledge allThe queue deletes them for good.Return to queueReturn allReturn anyway",
-	[]uint16{
-		6, 13, 4, 9, 15, 12, 13, 10, 11, 4, 9, 8, 12, 11, 6, 6,
-		8, 6, 9, 9, 8, 7, 14, 16, 15, 5, 15, 9, 20, 6, 19, 19,
-		8, 14, 17, 4, 7, 2, 7, 12, 18, 13, 14, 21, 13, 12, 14, 21,
-		16, 19, 19, 9, 10, 18, 6, 6, 20, 13, 24, 14, 49, 10, 13, 7,
-		3, 75, 25, 20, 11, 10, 13, 7, 11, 11, 9, 24, 17, 4, 12, 12,
-		4, 12, 4, 4, 4, 5, 14, 18, 5, 7, 4, 8, 4, 12, 6, 19,
-		18, 19, 20, 20, 15, 4, 12, 13, 15, 11, 15, 32, 15, 10, 13,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Queues
+Search queues
+Name
+No queues
+No queues match
+Create queue
+Queue created
+Edit queue
+Queue saved
+More
+Producers
+Consumer
+No producers
+No consumer
+Paused
+Active
+Delivery
+Worker
+R2 bucket
+HTTP pull
+Messages
+Backlog
+Oldest message
+Deliver messages
+Browse messages
+Retry
+Average backlog
+Delivered
+To dead letter queue
+Failed
+Retries per message
+Average concurrency
+Settings
+Delivery delay
+Message retention
+None
+Default
+ID
+Created
+Delete queue
+Delete this queue?
+Queue deleted
+Purge messages
+Delete every message?
+Purge started
+Add consumer
+Consumer saved
+Delete this consumer?
+Consumer deleted
+Event subscriptions
+Subscribe to events
+Subscribe
+Subscribed
+Subscription saved
+Source
+Events
+Artifacts repository
+Email sending
+Namespace and repository
+Sending domain
+None of the account’s websites has this domain.
+Model name
+Workflow name
+Enabled
+Off
+The subscription was changed elsewhere meanwhile. Save again to replace it.
+Delete this subscription?
+Subscription deleted
+Worker name
+Batch size
+Batch timeout
+Retries
+Retry delay
+Concurrency
+Automatic
+Hide pulled messages for
+Dead letter queue
+None
+then deleted
+Send message
+Send
+Message sent
+Body
+Text
+JSON
+Bytes
+Not valid JSON
+Longer than 128 KB
+Delay
+Message
+Type
+Attempts
+Sent
+In the queue
+Pulled
+No messages waiting
+No pulled messages
+No messages to pull
+Delete this message?
+No consumer gets it.
+Message deleted
+Pull
+Hidden until
+Back in queue
+Out of attempts
+Acknowledge
+Acknowledge all
+The queue deletes them for good.
+Return to queue
+Return all
+Return anyway
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("队列搜索队列名称没有队列没有匹配的队列创建队列队列已创建编辑队列队列已保存更多生产者消费者没有生产者没有消费者已暂停运行中投递WorkerR2 存储桶HTTP 拉取消息积压最早的消息投递消息浏览消息重试平均积压已送达转入死信队列失败每条消息的重试次数平均并发数设置投递延迟消息保留时间无默认ID创建时间删除队列删除这个队列？队列已删除清空消息删除所有消息？已开始清空添加消费者消费者已保存删除这个消费者？消费者已删除事件订阅订阅事件订阅已订阅订阅已保存来源事件Artifacts 存储库邮件发送命名空间与存储库发信域名账户中没有网站使用这个域名。模型名称工作流名称启用已停用这个订阅已在别处修改。再次保存将覆盖。删除这个订阅？订阅已删除Worker 名称批次大小批次等待时间重试次数重试延迟并发数自动拉取后隐藏死信队列无之后删除发送消息发送消息已发送内容文本JSON字节不是有效的 JSON超过 128 KB延迟消息类型投递次数发送时间队列中已拉取没有等待中的消息没有已拉取的消息没有可拉取的消息删除这条消息？消费者将不会收到它。消息已删除拉取隐藏至已回到队列次数已用完确认全部确认队列会将其永久删除。放回队列全部放回仍然放回",
-	[]uint16{
-		6, 12, 6, 12, 21, 12, 15, 12, 15, 6, 9, 9, 15, 15, 9, 9,
-		6, 6, 12, 11, 6, 6, 15, 12, 12, 6, 12, 9, 18, 6, 27, 15,
-		6, 12, 18, 3, 6, 2, 12, 12, 21, 15, 12, 21, 15, 15, 18, 24,
-		18, 12, 12, 6, 9, 15, 6, 6, 19, 12, 24, 12, 42, 12, 15, 6,
-		9, 57, 21, 15, 13, 12, 18, 12, 12, 9, 6, 15, 12, 3, 12, 12,
-		6, 15, 6, 6, 4, 6, 20, 13, 6, 6, 6, 12, 12, 9, 9, 24,
-		24, 24, 21, 30, 15, 6, 9, 15, 15, 6, 12, 30, 12, 12, 12,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+队列
+搜索队列
+名称
+没有队列
+没有匹配的队列
+创建队列
+队列已创建
+编辑队列
+队列已保存
+更多
+生产者
+消费者
+没有生产者
+没有消费者
+已暂停
+运行中
+投递
+Worker
+R2 存储桶
+HTTP 拉取
+消息
+积压
+最早的消息
+投递消息
+浏览消息
+重试
+平均积压
+已送达
+转入死信队列
+失败
+每条消息的重试次数
+平均并发数
+设置
+投递延迟
+消息保留时间
+无
+默认
+ID
+创建时间
+删除队列
+删除这个队列？
+队列已删除
+清空消息
+删除所有消息？
+已开始清空
+添加消费者
+消费者已保存
+删除这个消费者？
+消费者已删除
+事件订阅
+订阅事件
+订阅
+已订阅
+订阅已保存
+来源
+事件
+Artifacts 存储库
+邮件发送
+命名空间与存储库
+发信域名
+账户中没有网站使用这个域名。
+模型名称
+工作流名称
+启用
+已停用
+这个订阅已在别处修改。再次保存将覆盖。
+删除这个订阅？
+订阅已删除
+Worker 名称
+批次大小
+批次等待时间
+重试次数
+重试延迟
+并发数
+自动
+拉取后隐藏
+死信队列
+无
+之后删除
+发送消息
+发送
+消息已发送
+内容
+文本
+JSON
+字节
+不是有效的 JSON
+超过 128 KB
+延迟
+消息
+类型
+投递次数
+发送时间
+队列中
+已拉取
+没有等待中的消息
+没有已拉取的消息
+没有可拉取的消息
+删除这条消息？
+消费者将不会收到它。
+消息已删除
+拉取
+隐藏至
+已回到队列
+次数已用完
+确认
+全部确认
+队列会将其永久删除。
+放回队列
+全部放回
+仍然放回
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

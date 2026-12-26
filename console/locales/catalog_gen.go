@@ -214,25 +214,147 @@ var keyOfText = [numTexts]string{
 	"noExpiry",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesRegistrarWeb AnalyticsWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayAI SearchTunnelsTurnstileListsSecurity insightsFirewallDurable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccessAccount and profileMembersGatewayDevicesAPI tokensAudit logNotificationsBillingManage accountEmailRulesLeave without saving?Files on their way stop, and what is not saved is lost.LeaveConnect to CloudflareAPI tokenGlobal API keyEmailConnectCreate a tokenCreate a read-only tokenLook around with sample dataThese credentials reach no account. Check the permissions of the token.Account detailsAccount IDSigned in withTypeUser API tokenAccount API tokenNameUserStatusActiveDisabledExpiredExpiresNo expiry",
-	[]uint16{
-		7, 34, 7, 7, 7, 2, 20, 8, 9, 13, 7, 5, 6, 17, 12, 10,
-		10, 10, 9, 7, 9, 5, 17, 8, 15, 9, 10, 9, 13, 6, 19, 7,
-		7, 7, 10, 9, 13, 7, 14, 5, 5, 21, 55, 5, 21, 9, 14, 5,
-		7, 14, 24, 28, 71, 15, 10, 14, 4, 14, 17, 4, 4, 6, 6, 8,
-		7, 7, 9,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Account
+These credentials reach no account
+Domains
+Compute
+Storage
+AI
+Network and security
+Websites
+Registrar
+Web Analytics
+Workers
+Pages
+Queues
+R2 object storage
+D1 databases
+Workers KV
+Workers AI
+AI Gateway
+AI Search
+Tunnels
+Turnstile
+Lists
+Security insights
+Firewall
+Durable Objects
+Workflows
+Hyperdrive
+Vectorize
+Secrets Store
+Access
+Account and profile
+Members
+Gateway
+Devices
+API tokens
+Audit log
+Notifications
+Billing
+Manage account
+Email
+Rules
+Leave without saving?
+Files on their way stop, and what is not saved is lost.
+Leave
+Connect to Cloudflare
+API token
+Global API key
+Email
+Connect
+Create a token
+Create a read-only token
+Look around with sample data
+These credentials reach no account. Check the permissions of the token.
+Account details
+Account ID
+Signed in with
+Type
+User API token
+Account API token
+Name
+User
+Status
+Active
+Disabled
+Expired
+Expires
+No expiry
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站域名注册Web AnalyticsWorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI GatewayAI Search隧道Turnstile列表安全洞察防火墙Durable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccess账户与个人资料成员Gateway设备API 令牌审计日志通知账单管理账户电子邮件规则不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。离开连接 CloudflareAPI 令牌Global API Key邮箱连接创建令牌创建只读令牌用示例数据体验这些凭据没有可访问的账户，请检查令牌的权限。账户详情账户 ID登录凭据类型用户 API 令牌账户 API 令牌名称用户状态有效已停用已过期到期时间永不过期",
-	[]uint16{
-		6, 36, 6, 6, 6, 2, 15, 6, 12, 13, 7, 5, 6, 15, 12, 10,
-		10, 10, 9, 6, 9, 6, 12, 9, 15, 9, 10, 9, 13, 6, 21, 6,
-		7, 6, 10, 12, 6, 6, 12, 12, 6, 21, 66, 6, 17, 10, 14, 6,
-		6, 12, 18, 21, 66, 12, 9, 12, 6, 17, 17, 6, 6, 6, 6, 9,
-		9, 12, 12,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+账户
+当前凭据没有可访问的账户
+域名
+计算
+存储
+AI
+网络与安全
+网站
+域名注册
+Web Analytics
+Workers
+Pages
+队列
+R2 对象存储
+D1 数据库
+Workers KV
+Workers AI
+AI Gateway
+AI Search
+隧道
+Turnstile
+列表
+安全洞察
+防火墙
+Durable Objects
+Workflows
+Hyperdrive
+Vectorize
+Secrets Store
+Access
+账户与个人资料
+成员
+Gateway
+设备
+API 令牌
+审计日志
+通知
+账单
+管理账户
+电子邮件
+规则
+不保存就离开？
+正在传输的文件会停止，没有保存的内容会丢失。
+离开
+连接 Cloudflare
+API 令牌
+Global API Key
+邮箱
+连接
+创建令牌
+创建只读令牌
+用示例数据体验
+这些凭据没有可访问的账户，请检查令牌的权限。
+账户详情
+账户 ID
+登录凭据
+类型
+用户 API 令牌
+账户 API 令牌
+名称
+用户
+状态
+有效
+已停用
+已过期
+到期时间
+永不过期
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

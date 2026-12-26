@@ -519,41 +519,411 @@ var keyOfText = [numTexts]string{
 	"outcomeCanceled",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.Create projectCreateProject createdLowercase letters, digits and hyphens, and no hyphen first.It takes uploads, and cannot be connected to a repository later.FolderChoose folderReading the folder…There is no index.html at the top.The functions folder is left out: only Wrangler can build it.The folder has no files to upload.The _worker.js is a folder, which only Wrangler can deploy.Functions logSearch logsAllFailedPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsUnknown eventTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceled",
-	[]uint16{
-		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
-		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
-		4, 6, 8, 7, 5, 10, 5, 5, 6, 6, 34, 27, 30, 23, 26, 28,
-		25, 3, 5, 9, 12, 14, 6, 17, 21, 9, 22, 23, 18, 10, 11, 17,
-		16, 12, 14, 6, 7, 10, 11, 7, 5, 7, 12, 8, 9, 11, 6, 19,
-		12, 10, 4, 5, 9, 7, 9, 12, 29, 35, 39, 70, 34, 7, 4, 17,
-		5, 14, 7, 16, 14, 11, 2, 3, 4, 24, 17, 19, 14, 15, 21, 22,
-		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47, 9, 8, 11, 4, 4,
-		2, 12, 10, 7, 6, 6, 7, 10, 21, 12, 11, 9, 5, 6, 14, 15,
-		10, 16, 10, 17, 16, 7, 18, 17, 19, 15, 9, 14, 34, 34, 17, 10,
-		39, 30, 14, 6, 15, 59, 64, 6, 13, 21, 34, 61, 34, 59, 13, 11,
-		3, 6, 5, 6, 5, 4, 6, 10, 12, 12, 20, 13, 4, 7, 8, 8,
-		7, 10, 2, 9, 9, 12, 8,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Pages
+Search projects
+No Pages projects
+No projects match
+Name
+Domain
+Source
+Deployed
+Status
+Direct upload
+Never deployed
+Open site
+Retry
+More
+Deployment
+Deployments
+Domains
+Variables
+Settings
+Deploy
+Deployment started
+Branch
+Environment
+All environments
+Production
+Preview
+Commit
+Created
+No deployments
+Queued
+Building
+Deployed
+Live
+Failed
+Canceled
+Skipped
+Queue
+Initialize
+Clone
+Build
+Deploy
+Reason
+Its commit message asks to skip it
+Preview deployments are off
+Production deployments are off
+No watched path changed
+Its branch is not deployed
+The project moved to Workers
+A newer build replaced it
+URL
+Alias
+Build log
+No build log
+Copy build log
+Copied
+Roll back to this
+Roll back production?
+Roll back
+Production rolled back
+Delete this deployment?
+Deployment deleted
+Add domain
+Domain name
+No custom domains
+No domains match
+Domain added
+Domain removed
+Active
+Pending
+Setting up
+Deactivated
+Blocked
+Error
+Problem
+CNAME target
+TXT name
+TXT value
+Check again
+Remove
+Remove this domain?
+Add variable
+Add secret
+Name
+Value
+New value
+Encrypt
+Encrypted
+No variables
+Saved for the next deployment
+Deleted from the next deployment on
+Deployments from now on run without it.
+Its value cannot be recovered. Deployments from now on run without it.
+Set in the project's Wrangler file
+Project
+Host
+Production branch
+Build
+Build settings
+Command
+Output directory
+Root directory
+Build cache
+On
+Off
+None
+Saved for the next build
+Clear build cache
+Build cache cleared
+Delete project
+Project deleted
+Automatic deployments
+Production deployments
+Preview deployments
+All branches
+Some branches
+Watched paths
+All paths
+Comment on pull requests
+Branches to deploy, one per line
+Branches to skip, one per line
+Paths that start a deployment, one per line
+Paths to ignore, one per line
+* works only at the start or the end of a line.
+Functions
+Bindings
+Add binding
+Edit
+Type
+ID
+Jurisdiction
+Entrypoint
+Dataset
+Choose
+Search
+Loading
+No matches
+This account has none
+KV namespace
+D1 database
+R2 bucket
+Queue
+Worker
+Durable Object
+Vectorize index
+Hyperdrive
+Analytics Engine
+Workers AI
+Browser Rendering
+mTLS certificate
+Runtime
+Compatibility date
+Always the latest
+Compatibility flags
+Smart Placement
+CPU limit
+The plan's own
+CPU limit in ms, with Workers Paid
+At the daily limit of Workers Free
+Static files only
+Error page
+A date up to today, such as 2026-01-31.
+Cloudflare kept the CPU limit.
+Create project
+Create
+Project created
+Lowercase letters, digits and hyphens, and no hyphen first.
+It takes uploads, and cannot be connected to a repository later.
+Folder
+Choose folder
+Reading the folder…
+There is no index.html at the top.
+The functions folder is left out: only Wrangler can build it.
+The folder has no files to upload.
+The _worker.js is a folder, which only Wrangler can deploy.
+Functions log
+Search logs
+All
+Failed
+Pause
+Resume
+Clear
+Live
+Paused
+Connecting
+Reconnecting
+Disconnected
+Waiting for requests
+Unknown event
+Time
+Outcome
+CPU time
+Duration
+Console
+Exceptions
+OK
+Exception
+CPU limit
+Memory limit
+Canceled
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。创建项目创建项目已创建只能用小写字母、数字和连字符，且不能以连字符开头。它接受上传，之后不能再连接存储库。文件夹选择文件夹正在读取文件夹…顶层没有 index.html。不包含 functions 文件夹：只有 Wrangler 能构建它。这个文件夹里没有可上传的文件。_worker.js 是文件夹，只有 Wrangler 能部署。Functions 实时日志搜索日志全部失败暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求未知事件时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消",
-	[]uint16{
-		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
-		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
-		6, 6, 9, 9, 6, 9, 6, 6, 6, 6, 24, 21, 21, 27, 18, 26,
-		27, 6, 6, 12, 18, 18, 9, 18, 21, 6, 21, 18, 15, 12, 6, 21,
-		21, 15, 15, 6, 9, 12, 9, 9, 6, 6, 12, 10, 7, 12, 6, 18,
-		12, 12, 6, 3, 6, 6, 9, 12, 30, 30, 36, 60, 34, 6, 6, 12,
-		6, 12, 6, 12, 9, 12, 6, 6, 3, 30, 18, 21, 12, 15, 12, 12,
-		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41, 9, 6, 12, 6, 6,
-		2, 9, 9, 9, 6, 6, 12, 15, 21, 15, 12, 12, 6, 6, 14, 16,
-		10, 16, 10, 17, 11, 9, 12, 18, 12, 12, 10, 15, 44, 35, 21, 9,
-		47, 34, 12, 6, 15, 75, 51, 9, 15, 24, 26, 63, 45, 54, 22, 12,
-		6, 6, 6, 6, 6, 6, 9, 12, 18, 9, 12, 12, 6, 6, 10, 6,
-		9, 6, 6, 6, 10, 12, 9,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Pages
+搜索项目
+没有 Pages 项目
+没有匹配的项目
+名称
+域名
+来源
+部署时间
+状态
+直接上传
+从未部署
+打开网站
+重试
+更多
+部署
+部署
+域名
+变量
+设置
+部署
+已开始部署
+分支
+环境
+所有环境
+生产
+预览
+提交
+创建时间
+没有部署
+排队中
+构建中
+已部署
+线上
+失败
+已取消
+已跳过
+排队
+初始化
+克隆
+构建
+部署
+原因
+提交信息要求跳过
+预览部署已关闭
+生产部署已关闭
+监视的路径没有变化
+该分支不部署
+项目已迁移到 Workers
+已被更新的构建取代
+网址
+别名
+构建日志
+没有构建日志
+复制构建日志
+已复制
+回滚到此部署
+回滚生产环境？
+回滚
+生产环境已回滚
+删除此部署？
+部署已删除
+添加域名
+域名
+没有自定义域名
+没有匹配的域名
+域名已添加
+域名已移除
+有效
+待验证
+正在设置
+已停用
+已封锁
+错误
+问题
+CNAME 目标
+TXT 名称
+TXT 值
+重新验证
+移除
+移除此域名？
+添加变量
+添加机密
+名称
+值
+新值
+加密
+已加密
+没有变量
+已保存，下次部署生效
+已删除，下次部署生效
+之后的部署将不再包含它。
+它的值无法恢复，之后的部署将不再包含它。
+由项目的 Wrangler 文件设置
+项目
+主机
+生产分支
+构建
+构建设置
+命令
+输出目录
+根目录
+构建缓存
+开启
+关闭
+无
+已保存，下次构建生效
+清除构建缓存
+构建缓存已清除
+删除项目
+项目已删除
+自动部署
+生产部署
+预览部署
+所有分支
+部分分支
+监视的路径
+所有路径
+在拉取请求中评论
+要部署的分支，每行一个
+要跳过的分支，每行一个
+触发部署的路径，每行一个
+忽略的路径，每行一个
+* 只能放在一行的开头或结尾。
+Functions
+绑定
+添加绑定
+编辑
+类型
+ID
+管辖区
+入口点
+数据集
+选择
+搜索
+正在加载
+没有匹配项
+这个账户还没有
+KV 命名空间
+D1 数据库
+R2 存储桶
+队列
+Worker
+Durable Object
+Vectorize 索引
+Hyperdrive
+Analytics Engine
+Workers AI
+Browser Rendering
+mTLS 证书
+运行时
+兼容日期
+始终使用最新
+兼容标志
+智能放置
+CPU 上限
+套餐的上限
+CPU 上限（毫秒，需要 Workers Paid）
+达到 Workers Free 每日上限时
+仅提供静态文件
+错误页
+不晚于今天的日期，例如 2026-01-31。
+Cloudflare 保留了 CPU 上限。
+创建项目
+创建
+项目已创建
+只能用小写字母、数字和连字符，且不能以连字符开头。
+它接受上传，之后不能再连接存储库。
+文件夹
+选择文件夹
+正在读取文件夹…
+顶层没有 index.html。
+不包含 functions 文件夹：只有 Wrangler 能构建它。
+这个文件夹里没有可上传的文件。
+_worker.js 是文件夹，只有 Wrangler 能部署。
+Functions 实时日志
+搜索日志
+全部
+失败
+暂停
+继续
+清空
+实时
+已暂停
+正在连接
+正在重新连接
+已断开
+等待请求
+未知事件
+时间
+结果
+CPU 时间
+耗时
+控制台
+异常
+成功
+异常
+CPU 超限
+内存超限
+已取消
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

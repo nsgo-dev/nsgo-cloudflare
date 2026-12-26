@@ -293,25 +293,169 @@ var keyOfText = [numTexts]string{
 	"noRedirectLists",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("ListsBulk redirectsSearch listsNo listsNo lists matchCreate listCreateNameLetters, digits and underscores only.KindIP addressesHostnamesAS numbersRedirectsDescriptionEdit descriptionContentRulesChangedSavedMoreCopy expressionCopiedDelete listIts items are deleted with it.DeletedStart of an addressSearch hostnamesWhole AS numberSearch URLsNothing on this listLoad moreAddressHostnameAS numberSource URLTarget URLStatusSelect allClear selectionAdd itemsAdd redirectImport redirectsOne per line, with a comma before the descriptionOne per line, as CSVSource, target, status, preserve query string, include subdomains, match subpaths, keep path. All after the target can be left out.What is on the list already is replaced, with its description.Choose a CSV file…CSV filesRemove fileReading the fileThe file is larger than 32 MB.There is nothing in the file.The file is not UTF-8 text.Edit itemEdit redirectA host and a path, without a port, query or fragment.A whole URL, such as https://example.com/new.Preserve query stringInclude subdomainsMatch subpathsKeep the rest of the pathChanged elsewhere in the meantime. Close and open it again.Cloudflare could not finish the change and gave no reason.Cloudflare took the change, but did not say whether it is done.Redirect visitorsShow rulesNo bulk redirect rulesAdd ruleEdit ruleRuleListNot from a listEnabledExpressionIts redirects stop. The list stays.The rule no longer exists.Create a list of redirects first.",
-	[]uint16{
-		5, 14, 12, 8, 14, 11, 6, 4, 37, 4, 12, 9, 10, 9, 11, 16,
-		7, 5, 7, 5, 4, 15, 6, 11, 30, 7, 19, 16, 15, 11, 20, 9,
-		7, 8, 9, 10, 10, 6, 10, 15, 9, 12, 16, 49, 20, 131, 62, 20,
-		9, 11, 16, 30, 29, 27, 9, 13, 53, 45, 21, 18, 14, 25, 59, 58,
-		63, 17, 10, 22, 8, 9, 4, 4, 15, 7, 10, 35, 26, 33,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Lists
+Bulk redirects
+Search lists
+No lists
+No lists match
+Create list
+Create
+Name
+Letters, digits and underscores only.
+Kind
+IP addresses
+Hostnames
+AS numbers
+Redirects
+Description
+Edit description
+Content
+Rules
+Changed
+Saved
+More
+Copy expression
+Copied
+Delete list
+Its items are deleted with it.
+Deleted
+Start of an address
+Search hostnames
+Whole AS number
+Search URLs
+Nothing on this list
+Load more
+Address
+Hostname
+AS number
+Source URL
+Target URL
+Status
+Select all
+Clear selection
+Add items
+Add redirect
+Import redirects
+One per line, with a comma before the description
+One per line, as CSV
+Source, target, status, preserve query string, include subdomains, match subpaths, keep path. All after the target can be left out.
+What is on the list already is replaced, with its description.
+Choose a CSV file…
+CSV files
+Remove file
+Reading the file
+The file is larger than 32 MB.
+There is nothing in the file.
+The file is not UTF-8 text.
+Edit item
+Edit redirect
+A host and a path, without a port, query or fragment.
+A whole URL, such as https://example.com/new.
+Preserve query string
+Include subdomains
+Match subpaths
+Keep the rest of the path
+Changed elsewhere in the meantime. Close and open it again.
+Cloudflare could not finish the change and gave no reason.
+Cloudflare took the change, but did not say whether it is done.
+Redirect visitors
+Show rules
+No bulk redirect rules
+Add rule
+Edit rule
+Rule
+List
+Not from a list
+Enabled
+Expression
+Its redirects stop. The list stays.
+The rule no longer exists.
+Create a list of redirects first.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("列表批量重定向搜索列表没有列表没有匹配的列表创建列表创建名称只能用字母、数字和下划线。类型IP 地址主机名AS 号重定向说明编辑说明内容规则更改时间已保存更多复制表达式已复制删除列表其中的条目会一并删除。已删除地址开头搜索主机名完整的 AS 号搜索 URL列表是空的加载更多地址主机名AS 号来源 URL目标 URL状态码全选取消选择添加条目添加重定向导入重定向每行一个，说明写在逗号后面每行一条，CSV 格式依次为来源、目标、状态码、保留查询字符串、包括子域名、匹配子路径、保留路径。目标之后的都可以省略。列表中已有的会被替换，包括说明。选择 CSV 文件…CSV 文件移除文件正在读取文件文件超过 32 MB。文件里没有内容。文件不是 UTF-8 文本。编辑条目编辑重定向主机名加路径，不带端口、查询或片段。完整的 URL，例如 https://example.com/new。保留查询字符串包括子域名匹配子路径保留其余路径这期间已在别处更改。请关闭后重新打开。Cloudflare 未能完成更改，也没有给出原因。Cloudflare 已接受更改，但无法得知是否完成。重定向访问者查看规则没有批量重定向规则添加规则编辑规则规则列表不来自列表启用表达式其中的重定向会停止。列表会保留。这条规则已不存在。请先创建一个重定向列表。",
-	[]uint16{
-		6, 15, 12, 12, 21, 12, 6, 6, 39, 6, 9, 9, 6, 9, 6, 12,
-		6, 6, 12, 9, 6, 15, 9, 12, 33, 9, 12, 15, 16, 10, 15, 12,
-		6, 9, 6, 10, 10, 9, 6, 12, 12, 15, 15, 39, 25, 147, 48, 20,
-		10, 12, 18, 21, 24, 28, 12, 15, 54, 49, 21, 15, 15, 18, 57, 56,
-		59, 18, 12, 27, 12, 12, 6, 6, 15, 6, 9, 48, 27, 36,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+列表
+批量重定向
+搜索列表
+没有列表
+没有匹配的列表
+创建列表
+创建
+名称
+只能用字母、数字和下划线。
+类型
+IP 地址
+主机名
+AS 号
+重定向
+说明
+编辑说明
+内容
+规则
+更改时间
+已保存
+更多
+复制表达式
+已复制
+删除列表
+其中的条目会一并删除。
+已删除
+地址开头
+搜索主机名
+完整的 AS 号
+搜索 URL
+列表是空的
+加载更多
+地址
+主机名
+AS 号
+来源 URL
+目标 URL
+状态码
+全选
+取消选择
+添加条目
+添加重定向
+导入重定向
+每行一个，说明写在逗号后面
+每行一条，CSV 格式
+依次为来源、目标、状态码、保留查询字符串、包括子域名、匹配子路径、保留路径。目标之后的都可以省略。
+列表中已有的会被替换，包括说明。
+选择 CSV 文件…
+CSV 文件
+移除文件
+正在读取文件
+文件超过 32 MB。
+文件里没有内容。
+文件不是 UTF-8 文本。
+编辑条目
+编辑重定向
+主机名加路径，不带端口、查询或片段。
+完整的 URL，例如 https://example.com/new。
+保留查询字符串
+包括子域名
+匹配子路径
+保留其余路径
+这期间已在别处更改。请关闭后重新打开。
+Cloudflare 未能完成更改，也没有给出原因。
+Cloudflare 已接受更改，但无法得知是否完成。
+重定向访问者
+查看规则
+没有批量重定向规则
+添加规则
+编辑规则
+规则
+列表
+不来自列表
+启用
+表达式
+其中的重定向会停止。列表会保留。
+这条规则已不存在。
+请先创建一个重定向列表。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

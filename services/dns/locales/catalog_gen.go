@@ -399,33 +399,293 @@ var keyOfText = [numTexts]string{
 	"soaMissing",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 256 KB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horiz. precision (m)Vert. precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.Tagsteam:webUp to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters.Flatten CNAMEAddresses in answersIPv4 and IPv6IPv4 onlyIPv6 onlyClear selectionEdit…Edit recordsUnchangedChangesRecords savedSome of these records were changed elsewhere. Look at the changes again, then save.They stop resolving as soon as resolvers forget them:Import zone fileImportFileProxy imported recordsA, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record.DNS queriesNo such nameErrorsNo queriesCount byAnswerDNS settingsFlatten all CNAME recordsAnswers have addresses in place of the CNAME. A service that checks a CNAME record to verify the domain no longer finds it.Needs a paid planOther DNS providersKeeps their NS records beside Cloudflare's name servers. With DNSSEC on, set up multi-signer DNSSEC first.Leave out other DNS providers?Answers no longer name their name servers, and the domain has to use only Cloudflare's.Name serversCloudflare, standardCloudflare, advancedThe account's ownThe tenant's ownThis domain's ownModeStandardProxy onlyDNS onlySOA recordPrimary name serverAdministratorRefreshRetryExpireNegative caching",
-	[]uint16{
-		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
-		6, 9, 19, 4, 19, 19, 44, 12, 14, 59, 3, 5, 5, 6, 4, 6,
-		10, 17, 8, 13, 11, 7, 9, 11, 6, 8, 10, 16, 11, 5, 10, 7,
-		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 20,
-		19, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11, 16,
-		10, 19, 120, 22, 3, 10, 7, 63, 4, 8, 117, 13, 20, 13, 9, 9,
-		15, 7, 12, 9, 7, 13, 83, 53, 16, 6, 4, 22, 83, 11, 12, 6,
-		10, 8, 6, 12, 25, 123, 17, 19, 106, 30, 87, 12, 20, 20, 17, 16,
-		17, 4, 8, 10, 8, 10, 19, 13, 7, 5, 6, 16,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+DNS records
+Search records
+Add record
+Edit record
+No DNS records
+No records match
+Type
+Name
+Content
+TTL
+Automatic
+Priority
+Comment
+Proxy through Cloudflare
+Proxied
+DNS only
+Status
+All types
+Delete this record?
+More
+Export zone file…
+Import zone file…
+The file is over 256 KB. Import it in parts.
+Record saved
+Record deleted
+This record was changed elsewhere. Refresh, then try again.
+Tag
+Flags
+Value
+Weight
+Port
+Target
+Parameters
+Certificate usage
+Selector
+Matching type
+Certificate
+Key tag
+Algorithm
+Digest type
+Digest
+Protocol
+Public key
+Fingerprint type
+Fingerprint
+Order
+Preference
+Service
+Regular expression
+Replacement
+Certificate type
+Latitude
+Latitude, degrees
+Latitude, minutes
+Latitude, seconds
+Latitude, north or south
+Longitude
+Longitude, degrees
+Longitude, minutes
+Longitude, seconds
+Longitude, east or west
+Altitude (m)
+Size (m)
+Horiz. precision (m)
+Vert. precision (m)
+Turn on
+Turn off
+Turn off DNSSEC?
+First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.
+On
+Off
+Pending
+Turning off
+Error
+Add the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.
+The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.
+DS record
+Whole record
+Signing key
+Scan for records
+Scan again
+Looking for records
+The scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.
+No other records found
+Add
+Select all
+Discard
+They are taken off this list and not added to your DNS records.
+Tags
+team:web
+Up to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters.
+Flatten CNAME
+Addresses in answers
+IPv4 and IPv6
+IPv4 only
+IPv6 only
+Clear selection
+Edit…
+Edit records
+Unchanged
+Changes
+Records saved
+Some of these records were changed elsewhere. Look at the changes again, then save.
+They stop resolving as soon as resolvers forget them:
+Import zone file
+Import
+File
+Proxy imported records
+A, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record.
+DNS queries
+No such name
+Errors
+No queries
+Count by
+Answer
+DNS settings
+Flatten all CNAME records
+Answers have addresses in place of the CNAME. A service that checks a CNAME record to verify the domain no longer finds it.
+Needs a paid plan
+Other DNS providers
+Keeps their NS records beside Cloudflare's name servers. With DNSSEC on, set up multi-signer DNSSEC first.
+Leave out other DNS providers?
+Answers no longer name their name servers, and the domain has to use only Cloudflare's.
+Name servers
+Cloudflare, standard
+Cloudflare, advanced
+The account's own
+The tenant's own
+This domain's own
+Mode
+Standard
+Proxy only
+DNS only
+SOA record
+Primary name server
+Administrator
+Refresh
+Retry
+Expire
+Negative caching
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 256 KB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥扫描现有记录重新扫描正在查找记录扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。没有找到其他记录添加全选舍弃它们会从此列表中移除，不会添加到你的 DNS 记录。标签team:web最多 20 个标签，格式为“名称”或“名称:值”。名称最多 32 个字符，可用字母、数字、- 和 _；值最多 100 个字符。展平 CNAME应答中的地址IPv4 和 IPv6仅 IPv4仅 IPv6清除选择编辑…编辑记录不更改更改记录已保存其中有记录已在别处更改。请重新核对更改内容，再保存。解析器缓存过期后，它们将不再解析：导入区域文件导入文件代理导入的记录适用于 A、AAAA 和 CNAME 记录。文件中带有 cf-proxied 标签的记录以该标签为准。DNS 查询名称不存在错误没有查询统计方式应答DNS 设置展平所有 CNAME 记录应答中用地址代替 CNAME。通过检查 CNAME 记录来验证域名的服务将找不到它。需要付费计划其他 DNS 提供商在 Cloudflare 的名称服务器之外保留它们的 NS 记录。如果已开启 DNSSEC，请先设置多签名者 DNSSEC。不再包含其他 DNS 提供商？应答中将不再有它们的名称服务器，域名只能使用 Cloudflare 的名称服务器。名称服务器Cloudflare 标准Cloudflare 高级账户自定义租户自定义此域名自定义模式标准仅代理仅 DNSSOA 记录主名称服务器管理员刷新重试过期否定缓存",
-	[]uint16{
-		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
-		6, 12, 21, 6, 21, 21, 43, 15, 15, 51, 6, 6, 3, 6, 6, 6,
-		6, 12, 9, 12, 6, 12, 6, 12, 6, 6, 6, 12, 6, 6, 12, 6,
-		15, 6, 12, 6, 12, 12, 12, 18, 6, 12, 12, 12, 18, 15, 15, 21,
-		21, 6, 6, 16, 200, 9, 9, 9, 12, 6, 141, 118, 9, 12, 12, 18,
-		12, 18, 125, 24, 6, 6, 6, 68, 6, 8, 153, 12, 18, 13, 8, 8,
-		12, 9, 12, 9, 6, 15, 78, 51, 18, 6, 6, 21, 101, 10, 15, 6,
-		12, 12, 6, 10, 25, 100, 18, 20, 126, 35, 99, 15, 17, 17, 15, 15,
-		18, 6, 6, 9, 7, 10, 18, 9, 6, 6, 6, 12,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+DNS 记录
+搜索记录
+添加记录
+编辑记录
+没有 DNS 记录
+没有匹配的记录
+类型
+名称
+内容
+TTL
+自动
+优先级
+备注
+通过 Cloudflare 代理
+已代理
+仅 DNS
+状态
+所有类型
+删除这条记录？
+更多
+导出区域文件…
+导入区域文件…
+文件超过 256 KB，请拆分后导入。
+记录已保存
+记录已删除
+此记录已在别处更改。请刷新后重试。
+标记
+标志
+值
+权重
+端口
+目标
+参数
+证书用途
+选择器
+匹配类型
+证书
+密钥标签
+算法
+摘要类型
+摘要
+协议
+公钥
+指纹类型
+指纹
+顺序
+优先顺序
+服务
+正则表达式
+替换
+证书类型
+纬度
+纬度，度
+纬度，分
+纬度，秒
+纬度，北或南
+经度
+经度，度
+经度，分
+经度，秒
+经度，东或西
+海拔（米）
+大小（米）
+水平精度（米）
+垂直精度（米）
+开启
+关闭
+关闭 DNSSEC？
+请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。
+已开启
+已关闭
+待生效
+正在关闭
+错误
+请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。
+注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。
+DS 记录
+完整记录
+签名密钥
+扫描现有记录
+重新扫描
+正在查找记录
+扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。
+没有找到其他记录
+添加
+全选
+舍弃
+它们会从此列表中移除，不会添加到你的 DNS 记录。
+标签
+team:web
+最多 20 个标签，格式为“名称”或“名称:值”。名称最多 32 个字符，可用字母、数字、- 和 _；值最多 100 个字符。
+展平 CNAME
+应答中的地址
+IPv4 和 IPv6
+仅 IPv4
+仅 IPv6
+清除选择
+编辑…
+编辑记录
+不更改
+更改
+记录已保存
+其中有记录已在别处更改。请重新核对更改内容，再保存。
+解析器缓存过期后，它们将不再解析：
+导入区域文件
+导入
+文件
+代理导入的记录
+适用于 A、AAAA 和 CNAME 记录。文件中带有 cf-proxied 标签的记录以该标签为准。
+DNS 查询
+名称不存在
+错误
+没有查询
+统计方式
+应答
+DNS 设置
+展平所有 CNAME 记录
+应答中用地址代替 CNAME。通过检查 CNAME 记录来验证域名的服务将找不到它。
+需要付费计划
+其他 DNS 提供商
+在 Cloudflare 的名称服务器之外保留它们的 NS 记录。如果已开启 DNSSEC，请先设置多签名者 DNSSEC。
+不再包含其他 DNS 提供商？
+应答中将不再有它们的名称服务器，域名只能使用 Cloudflare 的名称服务器。
+名称服务器
+Cloudflare 标准
+Cloudflare 高级
+账户自定义
+租户自定义
+此域名自定义
+模式
+标准
+仅代理
+仅 DNS
+SOA 记录
+主名称服务器
+管理员
+刷新
+重试
+过期
+否定缓存
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

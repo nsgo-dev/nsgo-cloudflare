@@ -273,27 +273,191 @@ var keyOfText = [numTexts]string{
 	"numberRule",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Workers AISearch modelsNo modelsNo models matchModelTaskAll tasksContextPriceper million tokens inper million tokens outper audio minuteper million cached tokens inper audio minute (websocket)per 1k charactersper 512 by 512 tileper stepper inference requestText generationText to imageText embeddingsMultimodal embeddingsTranslationText classificationSummarizationSpeech to textText to speechImage to textImage classificationObject detectionFunction callingReasoningVisionBatchLoRARealtimePaid plan onlyClearClear the transcript?Its requests and answers are kept nowhere else.Check the settingsSettings and detailsThis model only answers over a WebSocketChoose audio file…AudioJump to latestStart a conversationDescribe a pictureTurn text into a vectorTranslate textTranscribe a recordingClassify textRank documents by a querySummarize textMessageSendStopPromptGenerateTextRunTranslateQueryDocuments, one per lineFromToSystem promptTemperatureMax tokensNegative promptWidthHeightStepsSeedLanguage codeAutomaticStoppedCut off at the token limitThe connection closed before the answer beganThe model's answer has a form this playground does not knowDimensionsSave pictureCopyAddedLanguagesModel cardTermsEnter a whole number within the limit.Enter a number within the limit.",
-	[]uint16{
-		10, 13, 9, 15, 5, 4, 9, 7, 5, 21, 22, 16, 28, 28, 17, 19,
-		8, 21, 15, 13, 15, 21, 11, 19, 13, 14, 14, 13, 20, 16, 16, 9,
-		6, 5, 4, 8, 14, 5, 21, 47, 18, 20, 40, 20, 5, 14, 20, 18,
-		23, 14, 22, 13, 25, 14, 7, 4, 4, 6, 8, 4, 3, 9, 5, 23,
-		4, 2, 13, 11, 10, 15, 5, 6, 5, 4, 13, 9, 7, 26, 45, 59,
-		10, 12, 4, 5, 9, 10, 5, 38, 32,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Workers AI
+Search models
+No models
+No models match
+Model
+Task
+All tasks
+Context
+Price
+per million tokens in
+per million tokens out
+per audio minute
+per million cached tokens in
+per audio minute (websocket)
+per 1k characters
+per 512 by 512 tile
+per step
+per inference request
+Text generation
+Text to image
+Text embeddings
+Multimodal embeddings
+Translation
+Text classification
+Summarization
+Speech to text
+Text to speech
+Image to text
+Image classification
+Object detection
+Function calling
+Reasoning
+Vision
+Batch
+LoRA
+Realtime
+Paid plan only
+Clear
+Clear the transcript?
+Its requests and answers are kept nowhere else.
+Check the settings
+Settings and details
+This model only answers over a WebSocket
+Choose audio file…
+Audio
+Jump to latest
+Start a conversation
+Describe a picture
+Turn text into a vector
+Translate text
+Transcribe a recording
+Classify text
+Rank documents by a query
+Summarize text
+Message
+Send
+Stop
+Prompt
+Generate
+Text
+Run
+Translate
+Query
+Documents, one per line
+From
+To
+System prompt
+Temperature
+Max tokens
+Negative prompt
+Width
+Height
+Steps
+Seed
+Language code
+Automatic
+Stopped
+Cut off at the token limit
+The connection closed before the answer began
+The model's answer has a form this playground does not know
+Dimensions
+Save picture
+Copy
+Added
+Languages
+Model card
+Terms
+Enter a whole number within the limit.
+Enter a number within the limit.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers AI搜索模型没有模型没有匹配的模型模型任务全部任务上下文价格每百万输入 token每百万输出 token每分钟音频每百万缓存输入 token每分钟音频（WebSocket）每千字符每 512 × 512 图块每步每次推理请求文本生成文生图文本嵌入多模态嵌入翻译文本分类摘要语音转文字文字转语音图像理解图像分类目标检测函数调用推理视觉批处理LoRA实时仅限付费方案清空清空对话记录？其中的请求和回答没有保存在别处。请检查设置设置与详情此模型只通过 WebSocket 应答选择音频文件…音频跳到最新开始对话描述一幅画面把文字变成向量翻译文字转写录音给文字分类按查询给文档排序总结文字消息发送停止提示词生成文字运行翻译查询文档，每行一篇源语言目标语言系统提示词温度最大 token 数反向提示词宽高步数种子语言代码自动已停止达到 token 上限，回答被截断回答还没开始，连接就断开了无法识别模型回答的格式维度保存图片复制加入时间语言模型卡条款请输入不超过上限的整数。请输入不超过上限的数字。",
-	[]uint16{
-		10, 12, 12, 21, 6, 6, 12, 9, 6, 21, 21, 15, 27, 30, 12, 21,
-		6, 18, 12, 9, 12, 15, 6, 12, 6, 15, 15, 12, 12, 12, 12, 6,
-		6, 9, 4, 6, 18, 6, 21, 48, 15, 15, 35, 21, 6, 12, 12, 18,
-		21, 12, 12, 15, 24, 12, 6, 6, 6, 9, 6, 6, 6, 6, 6, 21,
-		9, 12, 15, 6, 16, 15, 3, 3, 6, 6, 12, 6, 9, 37, 39, 33,
-		6, 12, 6, 12, 6, 9, 6, 36, 36,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Workers AI
+搜索模型
+没有模型
+没有匹配的模型
+模型
+任务
+全部任务
+上下文
+价格
+每百万输入 token
+每百万输出 token
+每分钟音频
+每百万缓存输入 token
+每分钟音频（WebSocket）
+每千字符
+每 512 × 512 图块
+每步
+每次推理请求
+文本生成
+文生图
+文本嵌入
+多模态嵌入
+翻译
+文本分类
+摘要
+语音转文字
+文字转语音
+图像理解
+图像分类
+目标检测
+函数调用
+推理
+视觉
+批处理
+LoRA
+实时
+仅限付费方案
+清空
+清空对话记录？
+其中的请求和回答没有保存在别处。
+请检查设置
+设置与详情
+此模型只通过 WebSocket 应答
+选择音频文件…
+音频
+跳到最新
+开始对话
+描述一幅画面
+把文字变成向量
+翻译文字
+转写录音
+给文字分类
+按查询给文档排序
+总结文字
+消息
+发送
+停止
+提示词
+生成
+文字
+运行
+翻译
+查询
+文档，每行一篇
+源语言
+目标语言
+系统提示词
+温度
+最大 token 数
+反向提示词
+宽
+高
+步数
+种子
+语言代码
+自动
+已停止
+达到 token 上限，回答被截断
+回答还没开始，连接就断开了
+无法识别模型回答的格式
+维度
+保存图片
+复制
+加入时间
+语言
+模型卡
+条款
+请输入不超过上限的整数。
+请输入不超过上限的数字。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

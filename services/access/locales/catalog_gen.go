@@ -569,43 +569,445 @@ var keyOfText = [numTexts]string{
 	"badColor",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalApp LauncherProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleAdd…EditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTimeNo login methodsAdd login methodEdit login methodSearch login methodsRedirect URLUnchangedNeeded again for this changeGitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.Authorization URLToken URLCertificate URL (JWKS)Enter a whole address, with https://.Proof Key for Code Exchange (PKCE)ScopesEmail claimAdditional claimsLogin methods of this type are edited in the Cloudflare dashboard.This login method comes from another account and cannot be changed here.People can no longer sign in with it. This cannot be undone.Test policyPolicy testCloudflare ended the test before it went through everyone.Not testedNobody has signed in yetSearch usersUsersSeatNoneLast sign-inFirst seenDevicesActive sessionsNo active sessionsThey are signed out of every application, and can sign in again while a policy lets them in. Their devices stay connected.Cloudflare did not end the sessions. Try again.Free seat…This also removes the registrations of their devices. They stay in the list, and signing in takes a seat again.Free seatSeat freedSettingsEdit settingsTeam domainGlobal session durationLogin pageNo header textHeader textFooter textLogo URLBackground colorText colorEnter a color such as #1f2937.",
-	[]uint16{
-		6, 12, 8, 6, 14, 9, 40, 18, 15, 10, 9, 20, 6, 10, 15, 20,
-		9, 17, 13, 19, 15, 13, 21, 15, 4, 4, 7, 16, 7, 6, 6, 5,
-		7, 7, 11, 17, 8, 13, 14, 10, 10, 12, 14, 8, 15, 19, 15, 11,
-		23, 5, 5, 6, 12, 22, 5, 18, 27, 5, 31, 12, 8, 17, 5, 12,
-		8, 8, 7, 12, 13, 23, 12, 21, 22, 19, 10, 17, 23, 14, 10, 7,
-		19, 17, 16, 15, 14, 7, 7, 7, 14, 14, 14, 8, 6, 4, 4, 16,
-		11, 10, 18, 46, 6, 16, 21, 22, 114, 19, 7, 3, 2, 13, 28, 20,
-		18, 65, 12, 32, 30, 32, 87, 21, 7, 5, 59, 16, 7, 10, 23, 9,
-		13, 14, 18, 6, 62, 4, 9, 5, 7, 11, 7, 6, 107, 8, 6, 21,
-		73, 7, 9, 7, 5, 21, 13, 6, 84, 24, 7, 20, 70, 74, 3, 11,
-		6, 7, 7, 10, 4, 16, 16, 17, 20, 12, 9, 28, 104, 17, 9, 22,
-		37, 34, 6, 11, 17, 66, 72, 60, 11, 11, 58, 10, 24, 12, 5, 4,
-		4, 12, 10, 7, 15, 18, 122, 47, 12, 111, 9, 10, 8, 13, 11, 23,
-		10, 14, 11, 11, 8, 16, 10, 30,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Access
+Applications
+Policies
+Groups
+Service tokens
+Login log
+Zero Trust is not set up in this account
+Open the dashboard
+Add application
+Add policy
+Add group
+Create service token
+Create
+No matches
+No applications
+No reusable policies
+No groups
+No service tokens
+No logins yet
+Search applications
+Search policies
+Search groups
+Search service tokens
+Search by email
+Name
+Type
+Address
+Session duration
+Session
+Status
+Action
+Rules
+Updated
+Created
+Self-hosted
+Browser isolation
+Bookmark
+Dashboard SSO
+Infrastructure
+MCP server
+MCP portal
+App Launcher
+Proxy endpoint
+End user
+Public hostname
+Private destination
+Worker previews
+All Workers
+Previews of all Workers
+Allow
+Block
+Bypass
+Service auth
+Allow after signing in
+Block
+Bypass, no sign-in
+Service auth, no login page
+Never
+No session, check every request
+One-time PIN
+Passkeys
+All login methods
+Email
+Email domain
+Everyone
+IP range
+Country
+Access group
+Service token
+Any valid service token
+Login method
+Authentication method
+Authentication context
+GitHub organization
+OIDC claim
+Valid certificate
+Certificate common name
+Device posture
+Email list
+IP list
+External evaluation
+Service token tag
+Linked app token
+User risk score
+Account member
+Include
+Require
+Exclude
+Include any of
+Require all of
+Exclude any of
+Add rule
+Add…
+Edit
+More
+Edit application
+Edit policy
+Edit group
+Revoke sessions…
+Everyone signed in to it has to sign in again.
+Revoke
+Sessions revoked
+Delete application…
+This cannot be undone.
+Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.
+Application deleted
+Deleted
+Yes
+No
+Login methods
+Skip the login method choice
+Show in App Launcher
+Audience tag (AUD)
+Applications of this type are edited in the Cloudflare dashboard.
+Destinations
+Other settings, kept as they are
+No policies, so nobody gets in
+Belongs to this application only
+This application has policies of its own, which are edited in the Cloudflare dashboard.
+Discard your changes?
+Discard
+Saved
+This was changed elsewhere. Go back, refresh and try again.
+Public hostnames
+Default
+Add policy
+Same as the application
+Client ID
+Client secret
+Copy client ID
+Copy client secret
+Copied
+Copy the client secret now. Cloudflare does not show it again.
+Done
+Last used
+Never
+Expires
+Expiry date
+Expired
+Leaked
+The secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.
+Disabled
+Enable
+Disable service token
+Programs that sign in with it no longer get in until you enable it again.
+Disable
+Valid for
+Used in
+Renew
+Service token renewed
+Rotate secret
+Rotate
+The leaked secret never works again. Enable the token afterwards to use the new one.
+Old secret stops working
+At once
+Delete service token
+Programs that sign in with it no longer get in. This cannot be undone.
+A policy or group still uses this token. Take it out of their rules first.
+Who
+Application
+Result
+Allowed
+Blocked
+IP address
+Time
+No login methods
+Add login method
+Edit login method
+Search login methods
+Redirect URL
+Unchanged
+Needed again for this change
+GitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.
+Authorization URL
+Token URL
+Certificate URL (JWKS)
+Enter a whole address, with https://.
+Proof Key for Code Exchange (PKCE)
+Scopes
+Email claim
+Additional claims
+Login methods of this type are edited in the Cloudflare dashboard.
+This login method comes from another account and cannot be changed here.
+People can no longer sign in with it. This cannot be undone.
+Test policy
+Policy test
+Cloudflare ended the test before it went through everyone.
+Not tested
+Nobody has signed in yet
+Search users
+Users
+Seat
+None
+Last sign-in
+First seen
+Devices
+Active sessions
+No active sessions
+They are signed out of every application, and can sign in again while a policy lets them in. Their devices stay connected.
+Cloudflare did not end the sessions. Try again.
+Free seat…
+This also removes the registrations of their devices. They stay in the list, and signing in takes a seat again.
+Free seat
+Seat freed
+Settings
+Edit settings
+Team domain
+Global session duration
+Login page
+No header text
+Header text
+Footer text
+Logo URL
+Background color
+Text color
+Enter a color such as #1f2937.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户应用启动器代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则添加…编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间没有登录方式添加登录方式编辑登录方式搜索登录方式重定向 URL保持不变此更改需要重新输入保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。授权 URL令牌 URL证书 URL (JWKS)请输入以 https:// 开头的完整地址。授权码交换证明密钥 (PKCE)范围邮箱声明其他声明此类登录方式需在 Cloudflare 控制台中编辑。此登录方式来自另一个账户，无法在此更改。将无法再使用它登录。此操作无法撤销。测试策略策略测试Cloudflare 在测试完所有人之前结束了测试。未测试还没有人登录过搜索用户用户席位无上次登录首次出现设备活动会话没有活动会话此用户将从所有应用程序退出；只要策略允许，仍可重新登录。其设备保持连接。Cloudflare 未结束这些会话，请重试。释放席位…其设备注册也会一并移除。此用户仍会保留在列表中，再次登录时会重新占用席位。释放席位席位已释放设置编辑设置团队域全局会话时长登录页没有页眉文字页眉文字页脚文字徽标 URL背景颜色文字颜色请输入颜色，例如 #1f2937。",
-	[]uint16{
-		6, 12, 6, 3, 12, 12, 32, 15, 18, 12, 9, 18, 6, 15, 18, 21,
-		9, 18, 21, 18, 12, 9, 18, 15, 6, 6, 6, 12, 6, 6, 6, 6,
-		12, 12, 9, 15, 6, 13, 12, 13, 10, 15, 12, 12, 15, 12, 13, 13,
-		23, 6, 6, 6, 12, 15, 6, 21, 33, 6, 33, 13, 12, 18, 6, 12,
-		9, 9, 13, 10, 12, 24, 12, 12, 15, 13, 11, 12, 18, 12, 12, 9,
-		12, 18, 18, 18, 12, 6, 6, 6, 12, 18, 12, 12, 9, 6, 6, 18,
-		12, 9, 15, 45, 6, 15, 21, 24, 116, 21, 9, 3, 3, 12, 24, 27,
-		18, 57, 6, 30, 39, 24, 78, 15, 6, 9, 60, 15, 6, 12, 21, 12,
-		15, 18, 21, 9, 65, 6, 12, 6, 6, 12, 9, 9, 110, 9, 6, 18,
-		66, 6, 9, 6, 6, 21, 12, 6, 78, 21, 6, 18, 69, 72, 9, 12,
-		6, 9, 9, 9, 6, 18, 18, 18, 18, 13, 12, 27, 96, 10, 10, 17,
-		46, 34, 6, 12, 12, 57, 60, 54, 12, 12, 56, 9, 21, 12, 6, 6,
-		3, 12, 12, 6, 12, 18, 108, 47, 15, 111, 12, 15, 6, 12, 9, 18,
-		9, 18, 12, 12, 10, 12, 12, 35,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Access
+应用程序
+策略
+组
+服务令牌
+登录日志
+此账户尚未设置 Zero Trust
+打开控制台
+添加应用程序
+添加策略
+添加组
+创建服务令牌
+创建
+没有匹配项
+没有应用程序
+没有可重用策略
+没有组
+没有服务令牌
+还没有登录记录
+搜索应用程序
+搜索策略
+搜索组
+搜索服务令牌
+按邮箱搜索
+名称
+类型
+地址
+会话时长
+会话
+状态
+操作
+规则
+更新时间
+创建时间
+自托管
+浏览器隔离
+书签
+控制台 SSO
+基础设施
+MCP 服务器
+MCP 门户
+应用启动器
+代理端点
+最终用户
+公共主机名
+私有目标
+Worker 预览
+所有 Worker
+所有 Worker 的预览
+允许
+阻止
+绕过
+服务验证
+登录后允许
+阻止
+绕过，无需登录
+服务验证，不显示登录页
+永不
+无会话，每次请求都检查
+一次性 PIN
+通行密钥
+所有登录方式
+邮箱
+邮箱域名
+所有人
+IP 范围
+国家/地区
+Access 组
+服务令牌
+任意有效服务令牌
+登录方式
+验证方法
+验证上下文
+GitHub 组织
+OIDC 声明
+有效证书
+证书通用名称
+设备态势
+邮箱列表
+IP 列表
+外部评估
+服务令牌标签
+关联应用令牌
+用户风险评分
+账户成员
+包含
+必须
+排除
+包含任一
+必须全部满足
+排除任一
+添加规则
+添加…
+编辑
+更多
+编辑应用程序
+编辑策略
+编辑组
+撤销会话…
+所有已登录的人都需要重新登录。
+撤销
+会话已撤销
+删除应用程序…
+此操作无法撤销。
+其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。
+应用程序已删除
+已删除
+是
+否
+登录方式
+跳过登录方式选择
+在应用启动器中显示
+受众标签 (AUD)
+此类应用程序需在 Cloudflare 控制台中编辑。
+目标
+其他设置（保持不变）
+没有策略，任何人都无法进入
+仅属于此应用程序
+此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。
+放弃更改？
+放弃
+已保存
+此内容已在别处更改。请返回并刷新后重试。
+公共主机名
+默认
+添加策略
+与应用程序相同
+客户端 ID
+客户端密钥
+复制客户端 ID
+复制客户端密钥
+已复制
+请立即复制客户端密钥。Cloudflare 不会再次显示。
+完成
+上次使用
+从未
+过期
+过期时间
+已过期
+已泄露
+此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。
+已停用
+启用
+停用服务令牌
+使用它登录的程序将无法进入，直到你重新启用。
+停用
+有效期
+用于
+续期
+服务令牌已续期
+轮换密钥
+轮换
+泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。
+旧密钥失效时间
+立即
+删除服务令牌
+使用它登录的程序将无法再进入。此操作无法撤销。
+仍有策略或组在使用此令牌。请先将其从规则中移除。
+访问者
+应用程序
+结果
+已允许
+已阻止
+IP 地址
+时间
+没有登录方式
+添加登录方式
+编辑登录方式
+搜索登录方式
+重定向 URL
+保持不变
+此更改需要重新输入
+保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。
+授权 URL
+令牌 URL
+证书 URL (JWKS)
+请输入以 https:// 开头的完整地址。
+授权码交换证明密钥 (PKCE)
+范围
+邮箱声明
+其他声明
+此类登录方式需在 Cloudflare 控制台中编辑。
+此登录方式来自另一个账户，无法在此更改。
+将无法再使用它登录。此操作无法撤销。
+测试策略
+策略测试
+Cloudflare 在测试完所有人之前结束了测试。
+未测试
+还没有人登录过
+搜索用户
+用户
+席位
+无
+上次登录
+首次出现
+设备
+活动会话
+没有活动会话
+此用户将从所有应用程序退出；只要策略允许，仍可重新登录。其设备保持连接。
+Cloudflare 未结束这些会话，请重试。
+释放席位…
+其设备注册也会一并移除。此用户仍会保留在列表中，再次登录时会重新占用席位。
+释放席位
+席位已释放
+设置
+编辑设置
+团队域
+全局会话时长
+登录页
+没有页眉文字
+页眉文字
+页脚文字
+徽标 URL
+背景颜色
+文字颜色
+请输入颜色，例如 #1f2937。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

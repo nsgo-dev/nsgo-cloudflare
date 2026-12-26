@@ -207,23 +207,119 @@ var keyOfText = [numTexts]string{
 	"copied",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Durable ObjectsSearch namespacesNo Durable ObjectsNo namespaces matchNameClassWorkerNamespaceIDStorageSQLiteKey-valueDetailsOverviewObjectsNo objectsWith data onlyNone of the loaded objects has dataDataStoredNoneLoad moreOpen objectOpenID or nameJurisdictionNoneEuropean UnionUnited StatesRequestsErrorsDuration, GB-sDatabaseA ZIP of the SQLite database, from durable storage. The object's last writes may be missing.As ofLatestTimeSave…Cloudflare sent an archive that cannot be read.The export is incompleteCloudflare could not read all of the object's history. The saved file holds an earlier state than asked for.SQLRuns in the live object, and is billed.TablesRunRun selectionResultResults show hereNo rowsDoneCopy as CSVSave as CSVCopied",
-	[]uint16{
-		15, 17, 18, 19, 4, 5, 6, 9, 2, 7, 6, 9, 7, 8, 7, 10,
-		14, 35, 4, 6, 4, 9, 11, 4, 10, 12, 4, 14, 13, 8, 6, 14,
-		8, 92, 5, 6, 4, 7, 47, 24, 108, 3, 39, 6, 3, 13, 6, 17,
-		7, 4, 11, 11, 6,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Durable Objects
+Search namespaces
+No Durable Objects
+No namespaces match
+Name
+Class
+Worker
+Namespace
+ID
+Storage
+SQLite
+Key-value
+Details
+Overview
+Objects
+No objects
+With data only
+None of the loaded objects has data
+Data
+Stored
+None
+Load more
+Open object
+Open
+ID or name
+Jurisdiction
+None
+European Union
+United States
+Requests
+Errors
+Duration, GB-s
+Database
+A ZIP of the SQLite database, from durable storage. The object's last writes may be missing.
+As of
+Latest
+Time
+Save…
+Cloudflare sent an archive that cannot be read.
+The export is incomplete
+Cloudflare could not read all of the object's history. The saved file holds an earlier state than asked for.
+SQL
+Runs in the live object, and is billed.
+Tables
+Run
+Run selection
+Result
+Results show here
+No rows
+Done
+Copy as CSV
+Save as CSV
+Copied
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Durable Objects搜索命名空间没有 Durable Objects没有匹配的命名空间名称类Worker命名空间ID存储SQLite键值详细信息概览对象没有对象仅显示有数据的已加载的对象都没有数据数据有无加载更多打开对象打开ID 或名称管辖区无欧盟美国请求错误时长（GB-s）数据库SQLite 数据库的 ZIP 文件，取自持久存储，可能缺少最近的写入。截至最新时间保存…Cloudflare 返回的压缩包无法读取。导出不完整Cloudflare 未能读取此对象的全部历史。保存的文件是比所选时间更早的状态。SQL在线上对象中运行，并计费。数据表运行运行所选结果结果会显示在这里没有行已完成复制为 CSV保存为 CSV已复制",
-	[]uint16{
-		15, 18, 22, 27, 6, 3, 6, 12, 2, 6, 6, 6, 12, 6, 6, 12,
-		21, 33, 6, 3, 3, 12, 12, 6, 12, 9, 3, 6, 6, 6, 6, 16,
-		9, 84, 6, 6, 6, 9, 44, 15, 101, 3, 39, 9, 6, 12, 6, 24,
-		9, 9, 13, 13, 9,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Durable Objects
+搜索命名空间
+没有 Durable Objects
+没有匹配的命名空间
+名称
+类
+Worker
+命名空间
+ID
+存储
+SQLite
+键值
+详细信息
+概览
+对象
+没有对象
+仅显示有数据的
+已加载的对象都没有数据
+数据
+有
+无
+加载更多
+打开对象
+打开
+ID 或名称
+管辖区
+无
+欧盟
+美国
+请求
+错误
+时长（GB-s）
+数据库
+SQLite 数据库的 ZIP 文件，取自持久存储，可能缺少最近的写入。
+截至
+最新
+时间
+保存…
+Cloudflare 返回的压缩包无法读取。
+导出不完整
+Cloudflare 未能读取此对象的全部历史。保存的文件是比所选时间更早的状态。
+SQL
+在线上对象中运行，并计费。
+数据表
+运行
+运行所选
+结果
+结果会显示在这里
+没有行
+已完成
+复制为 CSV
+保存为 CSV
+已复制
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

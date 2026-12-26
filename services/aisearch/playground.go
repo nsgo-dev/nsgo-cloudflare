@@ -324,7 +324,7 @@ func (g *playground) final(cx *core.Scope, r *run) core.Node {
 						g.reading.Set(true)
 					},
 					// A blank line between two paragraphs would be one of the three.
-					Below: core.Text{Content: strings.Join(strings.Fields(c.Text), " "), MaxLines: 3, Style: caption}, Control: kit.Aside(func() string { return score(cx, c.Score) })}
+					Below: core.Text{Content: strings.Join(strings.Fields(c.Text), " "), MaxLines: 3, Style: caption}, Value: func() string { return score(cx, c.Score) }}
 			}
 			return ui.FormSection{Title: title(cx), Children: rows, TestID: "chunks"}
 		})

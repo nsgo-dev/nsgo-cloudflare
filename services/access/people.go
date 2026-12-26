@@ -118,7 +118,7 @@ func (p *page) userScreen(cx *core.Scope, first User) base.NavPage {
 						row.Detail = locales.SignedIn(cx, kit.Time(cx, s.Started))
 					}
 					if !s.Ends.IsZero() {
-						row.Control = kit.Aside(func() string { return locales.Ends(cx, kit.FromNow(cx, s.Ends)) })
+						row.Value = func() string { return locales.Ends(cx, kit.FromNow(cx, s.Ends)) }
 					}
 					rows = append(rows, row)
 				}

@@ -210,7 +210,7 @@ func (h *history) deploymentDialog(cx *core.Scope) core.Node {
 		for _, v := range d.Shares {
 			share := func() string { return percent(cx, v.Percentage) }
 			versions = append(versions, kit.Row(ui.FormRow{TitleFunc: func() string { return h.versionName(v.VersionID) }, DetailFunc: func() string { return h.versionMessage(v.VersionID) },
-				Control: kit.Aside(share), OnPress: func() { h.show(v.VersionID) }, TestID: "deployed-version"}, share))
+				Value: share, OnPress: func() { h.show(v.VersionID) }, TestID: "deployed-version"}))
 		}
 		return kit.Info{Open: h.deploymentOpen, Title: locales.Deployment(cx), Text: d.Message, TestID: "deployment-info", Children: []core.Node{
 			ui.FormSection{Children: versions},

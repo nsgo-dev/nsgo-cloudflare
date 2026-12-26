@@ -366,33 +366,271 @@ var keyOfText = [numTexts]string{
 	"deletePageRule",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RulesKind of ruleRedirectsURL rewritesRequest headersResponse headersCacheOriginConfigurationCompressionManagedPage rulesEditNameExpressionfieldfunctionoperatorActionEnabledStatusOnOffNo rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedThis cannot be undone.This rule was changed elsewhere. Go back, refresh and try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsNo queryCachedEligible for cacheBypass cacheas the origin saysbypassed by defaultStaticDynamicNo changeTarget URLStatus code301 Permanent302 Temporary307 Temporary, same method308 Permanent, same methodKeep the query stringPathQuery stringNoneHeadersAdd headerChangeHeader nameValueSet staticSet dynamicAdd staticAdd dynamicRemoveCache eligibilityEdge TTLBrowser TTLCache-Control, or Cloudflare's defaultCache-Control, or bypassIgnore Cache-ControlRespect originOverride originDurationHost headerDNS recordPortSettingsAdd settingAlgorithmsAutomaticCloudflare's defaultNo compressionAutomatic HTTPS RewritesBrowser Integrity CheckEmail ObfuscationCloudflare FontsGoogle tag gatewayHotlink ProtectionMarkdown for AgentsOpportunistic EncryptionPolishRequest body bufferingResponse body bufferingRocket LoaderUnder Attack modeSSL/TLSWeb AnalyticsZarazEssentially offLosslessLossyStandardNoneFullFlexibleFull (strict)Strict (origin pull)Add bot protection headersAdd TLS client auth headersAdd visitor location headersAdd True-Client-IP headerRemove visitor IP headersAdd leaked credentials checks headerAdd malicious uploads detection headerRemove X-Powered-By headersAdd security headersURL normalizationNormalize incoming URLsNormalize URLs to originNormalization typeNo page rulesPage ruleURLDelete this page rule?",
-	[]uint16{
-		5, 12, 9, 12, 15, 16, 5, 6, 13, 11, 7, 10, 4, 4, 10, 5,
-		8, 8, 6, 7, 6, 2, 3, 8, 8, 9, 4, 7, 11, 7, 9, 14,
-		10, 12, 22, 64, 53, 16, 7, 14, 8, 6, 18, 12, 18, 19, 6, 7,
-		9, 10, 11, 13, 13, 26, 26, 21, 4, 12, 4, 7, 10, 6, 11, 5,
-		10, 11, 10, 11, 6, 17, 8, 11, 38, 24, 20, 14, 15, 8, 11, 10,
-		4, 8, 11, 10, 9, 20, 14, 24, 23, 17, 16, 18, 18, 19, 24, 6,
-		22, 23, 13, 17, 7, 13, 5, 15, 8, 5, 8, 4, 4, 8, 13, 20,
-		26, 27, 28, 25, 25, 36, 38, 27, 20, 17, 23, 24, 18, 13, 9, 3,
-		22,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Rules
+Kind of rule
+Redirects
+URL rewrites
+Request headers
+Response headers
+Cache
+Origin
+Configuration
+Compression
+Managed
+Page rules
+Edit
+Name
+Expression
+field
+function
+operator
+Action
+Enabled
+Status
+On
+Off
+No rules
+Add rule
+Edit rule
+Rule
+No name
+Move to top
+Move up
+Move down
+Move to bottom
+Rule saved
+Rule deleted
+This cannot be undone.
+This rule was changed elsewhere. Go back, refresh and try again.
+This rule was deleted elsewhere. Go back and refresh.
+Discard changes?
+Discard
+Other settings
+No query
+Cached
+Eligible for cache
+Bypass cache
+as the origin says
+bypassed by default
+Static
+Dynamic
+No change
+Target URL
+Status code
+301 Permanent
+302 Temporary
+307 Temporary, same method
+308 Permanent, same method
+Keep the query string
+Path
+Query string
+None
+Headers
+Add header
+Change
+Header name
+Value
+Set static
+Set dynamic
+Add static
+Add dynamic
+Remove
+Cache eligibility
+Edge TTL
+Browser TTL
+Cache-Control, or Cloudflare's default
+Cache-Control, or bypass
+Ignore Cache-Control
+Respect origin
+Override origin
+Duration
+Host header
+DNS record
+Port
+Settings
+Add setting
+Algorithms
+Automatic
+Cloudflare's default
+No compression
+Automatic HTTPS Rewrites
+Browser Integrity Check
+Email Obfuscation
+Cloudflare Fonts
+Google tag gateway
+Hotlink Protection
+Markdown for Agents
+Opportunistic Encryption
+Polish
+Request body buffering
+Response body buffering
+Rocket Loader
+Under Attack mode
+SSL/TLS
+Web Analytics
+Zaraz
+Essentially off
+Lossless
+Lossy
+Standard
+None
+Full
+Flexible
+Full (strict)
+Strict (origin pull)
+Add bot protection headers
+Add TLS client auth headers
+Add visitor location headers
+Add True-Client-IP header
+Remove visitor IP headers
+Add leaked credentials checks header
+Add malicious uploads detection header
+Remove X-Powered-By headers
+Add security headers
+URL normalization
+Normalize incoming URLs
+Normalize URLs to origin
+Normalization type
+No page rules
+Page rule
+URL
+Delete this page rule?
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("规则规则类型重定向URL 重写请求标头响应标头缓存源站配置压缩托管页面规则编辑名称表达式字段函数运算符操作启用状态开关没有规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除此操作无法撤销。此规则已在别处更改。请返回，刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置去掉查询字符串缓存可以缓存绕过缓存遵循源站默认绕过静态动态不更改目标 URL状态代码301 永久302 临时307 临时，保留请求方法308 永久，保留请求方法保留查询字符串路径查询字符串无标头添加标头更改方式标头名称值静态设置动态设置静态添加动态添加移除缓存资格边缘 TTL浏览器 TTL按 Cache-Control，否则按默认按 Cache-Control，否则绕过忽略 Cache-Control遵循源站覆盖源站时长Host 标头DNS 记录端口设置添加设置算法自动Cloudflare 默认不压缩自动 HTTPS 重写浏览器完整性检查电子邮件混淆Cloudflare FontsGoogle 代码网关Hotlink 保护面向智能体的 Markdown随机加密Polish请求正文缓冲响应正文缓冲Rocket LoaderUnder Attack 模式SSL/TLSWeb AnalyticsZaraz基本关闭无损有损标准无完全灵活完全（严格）严格（源站拉取）添加机器人防护标头添加 TLS 客户端验证标头添加访问者位置标头添加 True-Client-IP 标头移除访问者 IP 标头添加泄露凭据检查标头添加恶意上传检测标头移除 X-Powered-By 标头添加安全标头URL 规范化规范化传入 URL规范化发往源站的 URL规范化类型没有页面规则页面规则URL删除此页面规则？",
-	[]uint16{
-		6, 12, 9, 10, 12, 12, 6, 6, 6, 6, 6, 12, 6, 6, 9, 6,
-		6, 9, 6, 6, 6, 3, 3, 12, 12, 12, 6, 9, 12, 6, 6, 12,
-		15, 15, 24, 60, 51, 15, 6, 12, 21, 6, 12, 12, 12, 12, 6, 6,
-		9, 10, 12, 10, 10, 31, 31, 21, 6, 15, 3, 6, 12, 12, 12, 3,
-		12, 12, 12, 12, 6, 12, 10, 13, 35, 32, 20, 12, 12, 6, 11, 10,
-		6, 6, 12, 6, 6, 17, 9, 19, 24, 18, 16, 19, 14, 27, 12, 6,
-		18, 18, 13, 19, 7, 13, 5, 12, 6, 6, 6, 3, 6, 6, 18, 24,
-		27, 32, 27, 28, 25, 30, 30, 26, 18, 13, 19, 28, 15, 18, 12, 3,
-		24,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+规则
+规则类型
+重定向
+URL 重写
+请求标头
+响应标头
+缓存
+源站
+配置
+压缩
+托管
+页面规则
+编辑
+名称
+表达式
+字段
+函数
+运算符
+操作
+启用
+状态
+开
+关
+没有规则
+添加规则
+编辑规则
+规则
+未命名
+移到最前
+上移
+下移
+移到最后
+规则已保存
+规则已删除
+此操作无法撤销。
+此规则已在别处更改。请返回，刷新后重试。
+此规则已在别处删除。请返回并刷新。
+放弃更改？
+放弃
+其他设置
+去掉查询字符串
+缓存
+可以缓存
+绕过缓存
+遵循源站
+默认绕过
+静态
+动态
+不更改
+目标 URL
+状态代码
+301 永久
+302 临时
+307 临时，保留请求方法
+308 永久，保留请求方法
+保留查询字符串
+路径
+查询字符串
+无
+标头
+添加标头
+更改方式
+标头名称
+值
+静态设置
+动态设置
+静态添加
+动态添加
+移除
+缓存资格
+边缘 TTL
+浏览器 TTL
+按 Cache-Control，否则按默认
+按 Cache-Control，否则绕过
+忽略 Cache-Control
+遵循源站
+覆盖源站
+时长
+Host 标头
+DNS 记录
+端口
+设置
+添加设置
+算法
+自动
+Cloudflare 默认
+不压缩
+自动 HTTPS 重写
+浏览器完整性检查
+电子邮件混淆
+Cloudflare Fonts
+Google 代码网关
+Hotlink 保护
+面向智能体的 Markdown
+随机加密
+Polish
+请求正文缓冲
+响应正文缓冲
+Rocket Loader
+Under Attack 模式
+SSL/TLS
+Web Analytics
+Zaraz
+基本关闭
+无损
+有损
+标准
+无
+完全
+灵活
+完全（严格）
+严格（源站拉取）
+添加机器人防护标头
+添加 TLS 客户端验证标头
+添加访问者位置标头
+添加 True-Client-IP 标头
+移除访问者 IP 标头
+添加泄露凭据检查标头
+添加恶意上传检测标头
+移除 X-Powered-By 标头
+添加安全标头
+URL 规范化
+规范化传入 URL
+规范化发往源站的 URL
+规范化类型
+没有页面规则
+页面规则
+URL
+删除此页面规则？
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

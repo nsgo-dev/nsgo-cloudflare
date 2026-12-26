@@ -116,8 +116,8 @@ func (n *insights) statement(cx *core.Scope, item func() Insight, _ func() int) 
 			}
 			return strings.Join(parts, " · ")
 		},
-		Control: kit.Aside(value),
-		OnPress: func() { n.d.query(Explain(core.Untracked(cx, item).SQL)) }}, value)
+		Value:   value,
+		OnPress: func() { n.d.query(Explain(core.Untracked(cx, item).SQL)) }})
 }
 
 // recommended is a section of the suggested indexes, or what kept them from loading; there is none without either. The user runs what it puts in the console.

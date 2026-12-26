@@ -160,19 +160,77 @@ var keyOfText = [numTexts]string{
 	"openInDashboard",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RetryRefreshCancelCloseDeleteSaveBackCopiedLoadingLoad moreSearchCloudflare did not accept these credentials. Sign in again.Too many requests. Wait a moment, then try again.Read-only: nothing can be changed here.Something went wrongStopped waiting. Cloudflare may have done it already.Discard changes?DiscardOnOffTurn onTurn offSelectDeselectMetricsPeriod24 hours7 days30 daysNothing in this periodMoreOpen in dashboard",
-	[]uint16{
-		5, 7, 6, 5, 6, 4, 4, 6, 7, 9, 6, 59, 49, 39, 20, 53,
-		16, 7, 2, 3, 7, 8, 6, 8, 7, 6, 8, 6, 7, 22, 4, 17,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Retry
+Refresh
+Cancel
+Close
+Delete
+Save
+Back
+Copied
+Loading
+Load more
+Search
+Cloudflare did not accept these credentials. Sign in again.
+Too many requests. Wait a moment, then try again.
+Read-only: nothing can be changed here.
+Something went wrong
+Stopped waiting. Cloudflare may have done it already.
+Discard changes?
+Discard
+On
+Off
+Turn on
+Turn off
+Select
+Deselect
+Metrics
+Period
+24 hours
+7 days
+30 days
+Nothing in this period
+More
+Open in dashboard
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("重试刷新取消关闭删除保存返回已复制正在加载加载更多搜索Cloudflare 不接受当前凭据，请重新登录。请求过于频繁，请稍后再试。当前为只读，不能更改任何内容。操作失败已停止等待，但 Cloudflare 可能已经执行。放弃更改？放弃开启关闭开启关闭选择取消选择指标时间段24 小时7 天30 天此时间段内没有数据更多在 Cloudflare 控制台打开",
-	[]uint16{
-		6, 6, 6, 6, 6, 6, 6, 9, 12, 12, 6, 53, 39, 45, 12, 54,
-		15, 6, 6, 6, 6, 6, 6, 12, 6, 9, 9, 5, 6, 27, 6, 30,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+重试
+刷新
+取消
+关闭
+删除
+保存
+返回
+已复制
+正在加载
+加载更多
+搜索
+Cloudflare 不接受当前凭据，请重新登录。
+请求过于频繁，请稍后再试。
+当前为只读，不能更改任何内容。
+操作失败
+已停止等待，但 Cloudflare 可能已经执行。
+放弃更改？
+放弃
+开启
+关闭
+开启
+关闭
+选择
+取消选择
+指标
+时间段
+24 小时
+7 天
+30 天
+此时间段内没有数据
+更多
+在 Cloudflare 控制台打开
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

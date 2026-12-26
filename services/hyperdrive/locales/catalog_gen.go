@@ -230,25 +230,157 @@ var keyOfText = [numTexts]string{
 	"discard",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("HyperdriveSearch configurationsNo Hyperdrive configurationsNo matching configurationsCreate configurationCreateEdit configurationEditMoreNameTypeHostPortDatabaseUserPasswordConnectionConnection stringNot a PostgreSQL or MySQL connection string. Special characters in the password are percent-encoded.Reached throughPublic internetPublicTunnel with AccessTunnelWorkers VPCTunnel hostnameAccess client IDAccess client secretVPC service IDUnchangedNeeded again for this changeCachingCache read queriesOnOffMax ageMax age (s)Stale while revalidateStale while revalidate (s)Connection poolConnection limitPlan defaultLast restartedTLSModeRequireVerify CAVerify fullCA certificateClient certificateNoneChoose a certificateNo certificates uploadedCertificate IDPlanetScaleWrangler bindingFormatConfigurationIDCreatedChangedRestart connectionsEvery connection to the database is closed and opened again. Queries under way may fail.Connections restartedDelete configurationWorkers bound to this configuration can no longer reach the database through it. The database itself stays.Configuration deletedConfiguration savedConfiguration createdThis configuration was changed elsewhere. Go back, refresh, then try again.Discard changes?Discard",
-	[]uint16{
-		10, 21, 28, 26, 20, 6, 18, 4, 4, 4, 4, 4, 4, 8, 4, 8,
-		10, 17, 100, 15, 15, 6, 18, 6, 11, 15, 16, 20, 14, 9, 28, 7,
-		18, 2, 3, 7, 11, 22, 26, 15, 16, 12, 14, 3, 4, 7, 9, 11,
-		14, 18, 4, 20, 24, 14, 11, 16, 6, 13, 2, 7, 7, 19, 88, 21,
-		20, 107, 21, 19, 21, 75, 16, 7,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Hyperdrive
+Search configurations
+No Hyperdrive configurations
+No matching configurations
+Create configuration
+Create
+Edit configuration
+Edit
+More
+Name
+Type
+Host
+Port
+Database
+User
+Password
+Connection
+Connection string
+Not a PostgreSQL or MySQL connection string. Special characters in the password are percent-encoded.
+Reached through
+Public internet
+Public
+Tunnel with Access
+Tunnel
+Workers VPC
+Tunnel hostname
+Access client ID
+Access client secret
+VPC service ID
+Unchanged
+Needed again for this change
+Caching
+Cache read queries
+On
+Off
+Max age
+Max age (s)
+Stale while revalidate
+Stale while revalidate (s)
+Connection pool
+Connection limit
+Plan default
+Last restarted
+TLS
+Mode
+Require
+Verify CA
+Verify full
+CA certificate
+Client certificate
+None
+Choose a certificate
+No certificates uploaded
+Certificate ID
+PlanetScale
+Wrangler binding
+Format
+Configuration
+ID
+Created
+Changed
+Restart connections
+Every connection to the database is closed and opened again. Queries under way may fail.
+Connections restarted
+Delete configuration
+Workers bound to this configuration can no longer reach the database through it. The database itself stays.
+Configuration deleted
+Configuration saved
+Configuration created
+This configuration was changed elsewhere. Go back, refresh, then try again.
+Discard changes?
+Discard
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Hyperdrive搜索配置没有 Hyperdrive 配置没有匹配的配置创建配置创建编辑配置编辑更多名称类型主机端口数据库用户密码连接连接字符串不是 PostgreSQL 或 MySQL 连接字符串。密码中的特殊字符需要百分号编码。连接途径公共互联网公网受 Access 保护的隧道隧道Workers VPC隧道主机名Access 客户端 IDAccess 客户端密钥VPC 服务 ID保持不变此更改需要重新输入缓存缓存读取查询开启关闭最长缓存时间最长缓存时间（秒）过期后可用时间过期后可用时间（秒）连接池连接数上限套餐默认值上次重启TLS模式要求加密验证 CA完整验证CA 证书客户端证书无选择证书没有已上传的证书证书 IDPlanetScaleWrangler 绑定格式配置ID创建时间更改时间重启连接到数据库的所有连接都会关闭并重新建立，正在执行的查询可能失败。连接已重启删除配置绑定此配置的 Worker 将无法再通过它访问数据库。数据库本身不受影响。配置已删除配置已保存配置已创建此配置已在别处更改。请返回并刷新后重试。放弃更改？放弃",
-	[]uint16{
-		10, 12, 24, 21, 12, 6, 12, 6, 6, 6, 6, 6, 6, 9, 6, 6,
-		6, 15, 94, 12, 15, 6, 26, 6, 11, 15, 19, 22, 13, 12, 27, 6,
-		18, 6, 6, 18, 27, 21, 30, 9, 15, 15, 12, 3, 6, 12, 9, 12,
-		9, 15, 3, 12, 24, 9, 11, 15, 6, 6, 2, 12, 12, 12, 93, 15,
-		12, 95, 15, 15, 15, 60, 15, 6,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Hyperdrive
+搜索配置
+没有 Hyperdrive 配置
+没有匹配的配置
+创建配置
+创建
+编辑配置
+编辑
+更多
+名称
+类型
+主机
+端口
+数据库
+用户
+密码
+连接
+连接字符串
+不是 PostgreSQL 或 MySQL 连接字符串。密码中的特殊字符需要百分号编码。
+连接途径
+公共互联网
+公网
+受 Access 保护的隧道
+隧道
+Workers VPC
+隧道主机名
+Access 客户端 ID
+Access 客户端密钥
+VPC 服务 ID
+保持不变
+此更改需要重新输入
+缓存
+缓存读取查询
+开启
+关闭
+最长缓存时间
+最长缓存时间（秒）
+过期后可用时间
+过期后可用时间（秒）
+连接池
+连接数上限
+套餐默认值
+上次重启
+TLS
+模式
+要求加密
+验证 CA
+完整验证
+CA 证书
+客户端证书
+无
+选择证书
+没有已上传的证书
+证书 ID
+PlanetScale
+Wrangler 绑定
+格式
+配置
+ID
+创建时间
+更改时间
+重启连接
+到数据库的所有连接都会关闭并重新建立，正在执行的查询可能失败。
+连接已重启
+删除配置
+绑定此配置的 Worker 将无法再通过它访问数据库。数据库本身不受影响。
+配置已删除
+配置已保存
+配置已创建
+此配置已在别处更改。请返回并刷新后重试。
+放弃更改？
+放弃
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

@@ -513,39 +513,371 @@ var keyOfText = [numTexts]string{
 	"saveFile",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyCreate tableCreateTable createdPrimary keyDefaultConstraintsAdd columnRemoveRename tableRenameTable renamedDelete tableThe table and its rows are deleted for good.Table deletedDelete viewThe rows it shows stay in their tables.View deletedColumn addedColumn renamedDelete columnColumn deletedLoad moreNo rowsNo rows matchFilterColumnComparisonValueisis notcontainsstarts withis less thanis at mostis more thanis at leastis NULLis not NULLMoreDefinitionQuery in consolecomputedToo long to edit hereAdd rowAddRow addedThe table did not keep the row. One of its triggers may have turned it away.Row savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90StatementsSort byTotal timeRunsNo statements in this periodShow moreRecommended indexesSuggested by AI from recent statements. An index takes storage, and every write to its table writes to it too.High priorityOpen in consoleCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Read replicationWorkers that use D1's Sessions API read from copies near them. After it is turned off, copies may answer for up to a day.Restore a deleted databaseRestore a deleted database…RestoreNew nameThe name it hadPossible for 7 days after the deletion. Time travel cannot go back to before it.Database restoredUndoDanger zoneDelete databaseIts tables and rows go with it, and Workers bound to it stop working. For 7 days you can restore it, later on by its ID.Database deletedSave as file",
-	[]uint16{
-		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
-		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 7, 8, 7, 13,
-		9, 15, 4, 7, 5, 4, 13, 12, 9, 12, 6, 13, 11, 7, 11, 10,
-		6, 12, 6, 13, 12, 44, 13, 11, 39, 12, 12, 14, 13, 14, 9, 7,
-		13, 6, 6, 10, 5, 2, 6, 8, 11, 12, 10, 12, 11, 7, 11, 4,
-		10, 16, 8, 21, 7, 3, 9, 76, 9, 11, 68, 16, 14, 3, 13, 17,
-		6, 14, 9, 12, 12, 13, 12, 10, 7, 10, 4, 28, 9, 19, 110, 13,
-		15, 11, 11, 6, 7, 2, 12, 6, 8, 64, 53, 35, 15, 11, 9, 9,
-		6, 15, 9, 6, 105, 16, 22, 72, 31, 53, 102, 10, 7, 21, 8, 31,
-		6, 5, 126, 7, 6, 8, 11, 22, 26, 11, 16, 9, 13, 4, 10, 7,
-		72, 17, 23, 7, 16, 121, 26, 29, 7, 8, 15, 80, 17, 4, 11, 15,
-		120, 16, 12,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+D1 databases
+Search databases
+No databases
+No databases match
+Create database
+Name
+Size
+Created
+Version
+Production
+Beta
+Alpha
+Location
+Automatic
+Western North America
+Eastern North America
+Western Europe
+Eastern Europe
+Asia-Pacific
+Oceania
+Runs near
+Data stays in
+European Union
+United States
+FedRAMP data centers
+Database created
+Tables
+Console
+Metrics
+Settings
+Section
+Search tables
+No tables
+No tables match
+Type
+Columns
+Table
+View
+Virtual table
+Shadow table
+Read-only
+Create table
+Create
+Table created
+Primary key
+Default
+Constraints
+Add column
+Remove
+Rename table
+Rename
+Table renamed
+Delete table
+The table and its rows are deleted for good.
+Table deleted
+Delete view
+The rows it shows stay in their tables.
+View deleted
+Column added
+Column renamed
+Delete column
+Column deleted
+Load more
+No rows
+No rows match
+Filter
+Column
+Comparison
+Value
+is
+is not
+contains
+starts with
+is less than
+is at most
+is more than
+is at least
+is NULL
+is not NULL
+More
+Definition
+Query in console
+computed
+Too long to edit here
+Add row
+Add
+Row added
+The table did not keep the row. One of its triggers may have turned it away.
+Row saved
+Row deleted
+The row was changed or deleted since it was read. Refresh to see it.
+Delete this row?
+SQL statements
+Run
+Run selection
+Recent statements
+Result
+No results yet
+Rows read
+Rows written
+Read queries
+Write queries
+Latency, P90
+Statements
+Sort by
+Total time
+Runs
+No statements in this period
+Show more
+Recommended indexes
+Suggested by AI from recent statements. An index takes storage, and every write to its table writes to it too.
+High priority
+Open in console
+Copy as CSV
+Save as CSV
+Copied
+rounded
+ID
+Jurisdiction
+Export
+SQL file
+The database answers no other queries until the export is ready.
+Cloudflare stopped the export before it was complete.
+The export could not be downloaded.
+Schema and data
+Schema only
+Data only
+Export…
+Import
+Import SQL file
+Import…
+Import
+The database answers no other queries until the import is done. If a statement fails, nothing is changed.
+Reading the file
+Running the statements
+This file holds no SQL. A database file has to be exported as SQL first.
+The file could not be uploaded.
+Cloudflare stopped the import before it was complete.
+The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.
+Migrations
+Applied
+No migrations applied
+Apply…
+Choose the folder of migrations
+Choose
+Apply
+The database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.
+Applied
+Failed
+Applying
+Not applied
+Before the last import
+Before the last migrations
+Time travel
+Current bookmark
+To a time
+To a bookmark
+Time
+Restore…
+Restore
+The database goes back to this bookmark. What was written since is lost.
+Database restored
+Before the last restore
+Undo…
+Read replication
+Workers that use D1's Sessions API read from copies near them. After it is turned off, copies may answer for up to a day.
+Restore a deleted database
+Restore a deleted database…
+Restore
+New name
+The name it had
+Possible for 7 days after the deletion. Time travel cannot go back to before it.
+Database restored
+Undo
+Danger zone
+Delete database
+Its tables and rows go with it, and Workers bound to it stop working. For 7 days you can restore it, later on by its ID.
+Database deleted
+Save as file
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读创建表创建表已创建主键默认值约束添加列移除重命名表重命名表已重命名删除表表和其中的行将被永久删除。表已删除删除视图它显示的行仍保留在原来的表中。视图已删除列已添加列已重命名删除列列已删除加载更多没有数据没有匹配的行筛选列比较值等于不等于包含开头是小于小于等于大于大于等于为 NULL不为 NULL更多定义在控制台中查询自动计算内容过长，无法在此编辑添加行添加行已添加表没有保留这一行，可能被它的触发器拒绝了。行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90语句排序方式总耗时运行次数这段时间没有语句显示更多推荐的索引由 AI 根据最近的语句推荐。索引会占用存储空间，每次写入表时也要写入索引。高优先级在控制台中打开复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…只读副本使用 D1 Sessions API 的 Worker 会从就近的副本读取。关闭后，副本最多还会响应一天。恢复已删除的数据库恢复已删除的数据库…恢复新名称沿用原名删除后 7 天内可以恢复。时间回溯无法回到恢复之前。数据库已恢复撤销危险操作删除数据库它的表和数据将一并删除，绑定它的 Worker 会停止工作。7 天内可以恢复，之后再恢复时需要它的 ID。数据库已删除保存为文件",
-	[]uint16{
-		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
-		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 6, 9,
-		9, 18, 6, 3, 3, 6, 9, 9, 6, 9, 6, 12, 6, 9, 6, 9,
-		6, 12, 9, 15, 9, 39, 12, 12, 45, 15, 12, 15, 9, 12, 12, 12,
-		18, 6, 3, 6, 3, 6, 9, 6, 9, 6, 12, 6, 12, 8, 11, 6,
-		6, 21, 12, 33, 9, 6, 12, 63, 12, 12, 66, 18, 10, 6, 12, 15,
-		6, 15, 12, 12, 9, 9, 12, 6, 12, 9, 12, 24, 12, 15, 106, 12,
-		21, 13, 13, 9, 9, 2, 9, 6, 10, 57, 50, 30, 15, 9, 9, 9,
-		6, 17, 9, 6, 105, 18, 18, 68, 21, 50, 96, 6, 12, 24, 9, 30,
-		6, 6, 132, 9, 6, 12, 9, 18, 18, 12, 12, 18, 18, 6, 9, 6,
-		66, 18, 18, 9, 12, 109, 27, 30, 6, 9, 12, 72, 18, 6, 12, 15,
-		133, 18, 15,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+D1 数据库
+搜索数据库
+没有数据库
+没有匹配的数据库
+创建数据库
+名称
+大小
+创建时间
+版本
+正式版
+Beta 版
+Alpha 版
+位置
+自动
+北美西部
+北美东部
+西欧
+东欧
+亚太
+大洋洲
+就近运行
+数据留在
+欧盟
+美国
+FedRAMP 数据中心
+数据库已创建
+表
+控制台
+指标
+设置
+栏目
+搜索表
+没有表
+没有匹配的表
+类型
+列
+表
+视图
+虚拟表
+影子表
+只读
+创建表
+创建
+表已创建
+主键
+默认值
+约束
+添加列
+移除
+重命名表
+重命名
+表已重命名
+删除表
+表和其中的行将被永久删除。
+表已删除
+删除视图
+它显示的行仍保留在原来的表中。
+视图已删除
+列已添加
+列已重命名
+删除列
+列已删除
+加载更多
+没有数据
+没有匹配的行
+筛选
+列
+比较
+值
+等于
+不等于
+包含
+开头是
+小于
+小于等于
+大于
+大于等于
+为 NULL
+不为 NULL
+更多
+定义
+在控制台中查询
+自动计算
+内容过长，无法在此编辑
+添加行
+添加
+行已添加
+表没有保留这一行，可能被它的触发器拒绝了。
+行已保存
+行已删除
+这一行在读取之后已被修改或删除。请刷新查看。
+删除这一行？
+SQL 语句
+运行
+运行所选
+最近的语句
+结果
+还没有结果
+读取行数
+写入行数
+读查询
+写查询
+延迟，P90
+语句
+排序方式
+总耗时
+运行次数
+这段时间没有语句
+显示更多
+推荐的索引
+由 AI 根据最近的语句推荐。索引会占用存储空间，每次写入表时也要写入索引。
+高优先级
+在控制台中打开
+复制为 CSV
+保存为 CSV
+已复制
+已舍入
+ID
+管辖区
+导出
+SQL 文件
+导出完成之前，数据库不会响应其他查询。
+Cloudflare 在导出完成之前停止了导出。
+无法下载导出的文件。
+结构和数据
+仅结构
+仅数据
+导出…
+导入
+导入 SQL 文件
+导入…
+导入
+导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。
+正在读取文件
+正在运行语句
+这个文件中没有 SQL。数据库文件需要先导出为 SQL。
+无法上传文件。
+Cloudflare 在导入完成之前停止了导入。
+导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。
+迁移
+应用时间
+没有已应用的迁移
+应用…
+选择迁移所在的文件夹
+选择
+应用
+应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。
+已应用
+失败
+正在应用
+未应用
+上次导入之前
+上次迁移之前
+时间回溯
+当前书签
+回到某个时间
+回到某个书签
+时间
+恢复…
+恢复
+数据库将回到这个书签，此后写入的数据会丢失。
+数据库已恢复
+上次恢复之前
+撤销…
+只读副本
+使用 D1 Sessions API 的 Worker 会从就近的副本读取。关闭后，副本最多还会响应一天。
+恢复已删除的数据库
+恢复已删除的数据库…
+恢复
+新名称
+沿用原名
+删除后 7 天内可以恢复。时间回溯无法回到恢复之前。
+数据库已恢复
+撤销
+危险操作
+删除数据库
+它的表和数据将一并删除，绑定它的 Worker 会停止工作。7 天内可以恢复，之后再恢复时需要它的 ID。
+数据库已删除
+保存为文件
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

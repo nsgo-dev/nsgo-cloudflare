@@ -192,23 +192,115 @@ var keyOfText = [numTexts]string{
 	"storeId",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Secrets StoreSearch secretsNo secretsNo secrets matchThis account has no store yetStoreCreate storeThis account already has a store. Refresh to see it.Store createdDelete storeAll its secrets are deleted, and what uses them starts to fail. This cannot be undone.Store deletedCreate secretCreateSecret createdMoreEditSecret savedThis secret was changed elsewhere. Refresh, then try again.Replace valueReplaceEverything that uses this secret gets the new value.Value replacedDuplicateDeleteWorkers and other services that use it start to fail. This cannot be undone.Secret deletedNameWithout spacesValueSeveral linesCommentAvailable toWhat the store allowsNo serviceWorkersAI GatewayContainersAgentsAccessDigital ExperienceWeb SearchStatusPendingActiveDeletedCreatedModifiedFor a configuration fileSecret IDStore ID",
-	[]uint16{
-		13, 14, 10, 16, 29, 5, 12, 52, 13, 12, 86, 13, 13, 6, 14, 4,
-		4, 12, 59, 13, 7, 52, 14, 9, 6, 76, 14, 4, 14, 5, 13, 7,
-		12, 21, 10, 7, 10, 10, 6, 6, 18, 10, 6, 7, 6, 7, 7, 8,
-		24, 9, 8,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Secrets Store
+Search secrets
+No secrets
+No secrets match
+This account has no store yet
+Store
+Create store
+This account already has a store. Refresh to see it.
+Store created
+Delete store
+All its secrets are deleted, and what uses them starts to fail. This cannot be undone.
+Store deleted
+Create secret
+Create
+Secret created
+More
+Edit
+Secret saved
+This secret was changed elsewhere. Refresh, then try again.
+Replace value
+Replace
+Everything that uses this secret gets the new value.
+Value replaced
+Duplicate
+Delete
+Workers and other services that use it start to fail. This cannot be undone.
+Secret deleted
+Name
+Without spaces
+Value
+Several lines
+Comment
+Available to
+What the store allows
+No service
+Workers
+AI Gateway
+Containers
+Agents
+Access
+Digital Experience
+Web Search
+Status
+Pending
+Active
+Deleted
+Created
+Modified
+For a configuration file
+Secret ID
+Store ID
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Secrets Store搜索密钥没有密钥没有匹配的密钥此账户还没有存储库存储库创建存储库此账户已有存储库，请刷新查看。存储库已创建删除存储库其中的所有密钥都会被删除，使用它们的服务会开始出错。此操作无法撤销。存储库已删除创建密钥创建密钥已创建更多编辑密钥已保存此密钥已在别处更改。请刷新后重试。更换值更换所有使用此密钥的服务都会得到新值。值已更换复制删除使用它的 Workers 和其他服务会开始出错。此操作无法撤销。密钥已删除名称不能有空格值多行备注可供使用的服务与存储库的设置相同无WorkersAI GatewayContainersAgentsAccessDigital ExperienceWeb Search状态等待中已生效已删除创建时间修改时间用于配置文件密钥 ID存储库 ID",
-	[]uint16{
-		13, 12, 12, 21, 27, 9, 15, 45, 18, 15, 102, 18, 12, 6, 15, 6,
-		6, 15, 51, 9, 6, 51, 12, 6, 6, 78, 15, 6, 15, 3, 6, 6,
-		21, 27, 3, 7, 10, 10, 6, 6, 18, 10, 6, 9, 9, 9, 12, 12,
-		18, 9, 12,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Secrets Store
+搜索密钥
+没有密钥
+没有匹配的密钥
+此账户还没有存储库
+存储库
+创建存储库
+此账户已有存储库，请刷新查看。
+存储库已创建
+删除存储库
+其中的所有密钥都会被删除，使用它们的服务会开始出错。此操作无法撤销。
+存储库已删除
+创建密钥
+创建
+密钥已创建
+更多
+编辑
+密钥已保存
+此密钥已在别处更改。请刷新后重试。
+更换值
+更换
+所有使用此密钥的服务都会得到新值。
+值已更换
+复制
+删除
+使用它的 Workers 和其他服务会开始出错。此操作无法撤销。
+密钥已删除
+名称
+不能有空格
+值
+多行
+备注
+可供使用的服务
+与存储库的设置相同
+无
+Workers
+AI Gateway
+Containers
+Agents
+Access
+Digital Experience
+Web Search
+状态
+等待中
+已生效
+已删除
+创建时间
+修改时间
+用于配置文件
+密钥 ID
+存储库 ID
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

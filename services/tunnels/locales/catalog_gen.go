@@ -359,31 +359,259 @@ var keyOfText = [numTexts]string{
 	"id",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseDisable TLS verificationOrigin server nameHTTP Host headerOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.Private routesNo private routesAdd routeEdit routeDestinationNetworkAn address or a range, such as 10.20.0.0/16.Include subdomainsand subdomainsCommentRoute savedRoute deletedVirtual networkVirtual networksNo virtual networksAdd networkEdit networkDefaultMake it the defaultNetwork savedNetwork deletedRoutes in it must be moved or deleted first. This cannot be undone.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionLive logSearch the logAll levelsInfo and aboveWarnings and errorsErrorsLevelDebugInfoWarningErrorPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for log linesNothing matchesSomeone else is following this connector's log, which it sends to one user at a time.Cloudflare cannot reach this connector. It stopped, or its cloudflared is too old to send its log.Log lineTimeEventDetailsDoneTunnel ID",
-	[]uint16{
-		7, 10, 19, 14, 13, 6, 4, 6, 7, 8, 4, 8, 10, 7, 4, 6,
-		14, 20, 15, 99, 8, 6, 15, 12, 10, 6, 12, 94, 19, 13, 21, 27,
-		23, 13, 92, 31, 14, 16, 12, 13, 19, 34, 8, 12, 25, 7, 12, 7,
-		11, 5, 15, 24, 18, 16, 15, 43, 14, 13, 16, 7, 9, 4, 72, 14,
-		17, 9, 10, 11, 7, 44, 18, 14, 7, 11, 13, 15, 16, 19, 11, 12,
-		7, 19, 13, 15, 67, 13, 11, 9, 7, 6, 14, 9, 7, 10, 8, 14,
-		10, 14, 19, 6, 5, 5, 4, 7, 5, 5, 6, 5, 4, 6, 10, 12,
-		12, 21, 15, 85, 98, 8, 4, 5, 7, 4, 9,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Tunnels
+No tunnels
+No matching tunnels
+Search tunnels
+Create tunnel
+Create
+Name
+Status
+Healthy
+Degraded
+Down
+Inactive
+Connectors
+Created
+More
+Rename
+Tunnel renamed
+Show install command
+Run a connector
+Run this on the server that reaches your services. Anyone with the token in it can run this tunnel.
+Platform
+Docker
+Get cloudflared
+Copy command
+Copy token
+Copied
+Rotate token
+Connectors started with the old token cannot connect again. They keep running until they stop.
+Disconnect them now
+Token rotated
+Disconnect connectors
+Disconnect every connector?
+Connectors disconnected
+Delete tunnel
+Its hostnames stop answering, and its connectors have nothing to run. This cannot be undone.
+Disconnect its connectors first
+Tunnel deleted
+Public hostnames
+Add hostname
+Edit hostname
+No public hostnames
+Configured by a file on its server
+Hostname
+Any hostname
+Path (regular expression)
+Service
+Service type
+Address
+Status code
+Other
+Everything else
+Disable TLS verification
+Origin server name
+HTTP Host header
+Origin settings
+This account has no zone for this hostname.
+Hostname saved
+Service saved
+Hostname removed
+Move up
+Move down
+Edit
+This hostname was changed or removed elsewhere. Refresh, then try again.
+Private routes
+No private routes
+Add route
+Edit route
+Destination
+Network
+An address or a range, such as 10.20.0.0/16.
+Include subdomains
+and subdomains
+Comment
+Route saved
+Route deleted
+Virtual network
+Virtual networks
+No virtual networks
+Add network
+Edit network
+Default
+Make it the default
+Network saved
+Network deleted
+Routes in it must be moved or deleted first. This cannot be undone.
+No connectors
+Data center
+Connector
+Version
+System
+Origin address
+Connected
+Started
+Connection
+Live log
+Search the log
+All levels
+Info and above
+Warnings and errors
+Errors
+Level
+Debug
+Info
+Warning
+Error
+Pause
+Resume
+Clear
+Live
+Paused
+Connecting
+Reconnecting
+Disconnected
+Waiting for log lines
+Nothing matches
+Someone else is following this connector's log, which it sends to one user at a time.
+Cloudflare cannot reach this connector. It stopped, or its cloudflared is too old to send its log.
+Log line
+Time
+Event
+Details
+Done
+Tunnel ID
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求不验证 TLS 证书源站服务器名称HTTP Host 标头源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。私有路由没有私有路由添加路由编辑路由目标网络地址或地址段，例如 10.20.0.0/16。包含子域名及子域名备注路由已保存路由已删除虚拟网络虚拟网络没有虚拟网络添加网络编辑网络默认设为默认网络网络已保存网络已删除其中的路由必须先移走或删除。此操作无法撤销。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接实时日志搜索日志所有级别信息及以上警告和错误错误级别调试信息警告错误暂停继续清空实时已暂停正在连接正在重新连接已断开等待日志没有匹配的内容其他用户正在查看此连接器的日志，它同一时间只向一名用户发送。Cloudflare 无法连接到此连接器。它可能已停止，或者它的 cloudflared 版本太旧，无法发送日志。日志时间事件详情完成隧道 ID",
-	[]uint16{
-		6, 12, 21, 12, 12, 6, 6, 6, 6, 6, 9, 9, 9, 12, 6, 9,
-		18, 18, 15, 105, 6, 6, 18, 12, 12, 9, 12, 87, 18, 15, 15, 24,
-		18, 12, 96, 24, 15, 15, 15, 15, 21, 30, 9, 15, 27, 6, 12, 6,
-		9, 6, 18, 20, 21, 16, 12, 45, 18, 15, 18, 6, 6, 6, 63, 12,
-		18, 12, 12, 6, 6, 43, 15, 12, 6, 15, 15, 12, 12, 18, 12, 12,
-		6, 18, 15, 15, 66, 15, 12, 9, 6, 6, 12, 12, 12, 6, 12, 12,
-		12, 15, 15, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 9, 12, 18,
-		9, 12, 21, 90, 123, 6, 6, 6, 6, 6, 9,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+隧道
+没有隧道
+没有匹配的隧道
+搜索隧道
+创建隧道
+创建
+名称
+状态
+正常
+降级
+已断开
+未启用
+连接器
+创建时间
+更多
+重命名
+隧道已重命名
+显示安装命令
+运行连接器
+在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。
+平台
+Docker
+获取 cloudflared
+复制命令
+复制令牌
+已复制
+轮换令牌
+用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。
+立即断开它们
+令牌已轮换
+断开连接器
+断开所有连接器？
+连接器已断开
+删除隧道
+它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。
+先断开它的连接器
+隧道已删除
+公共主机名
+添加主机名
+编辑主机名
+没有公共主机名
+由服务器上的文件配置
+主机名
+任意主机名
+路径（正则表达式）
+服务
+服务类型
+地址
+状态码
+其他
+其他所有请求
+不验证 TLS 证书
+源站服务器名称
+HTTP Host 标头
+源站设置
+此账户没有该主机名所属的域名。
+主机名已保存
+服务已保存
+主机名已删除
+上移
+下移
+编辑
+此主机名已在别处更改或删除。请刷新后重试。
+私有路由
+没有私有路由
+添加路由
+编辑路由
+目标
+网络
+地址或地址段，例如 10.20.0.0/16。
+包含子域名
+及子域名
+备注
+路由已保存
+路由已删除
+虚拟网络
+虚拟网络
+没有虚拟网络
+添加网络
+编辑网络
+默认
+设为默认网络
+网络已保存
+网络已删除
+其中的路由必须先移走或删除。此操作无法撤销。
+没有连接器
+数据中心
+连接器
+版本
+系统
+源站地址
+连接时间
+启动时间
+连接
+实时日志
+搜索日志
+所有级别
+信息及以上
+警告和错误
+错误
+级别
+调试
+信息
+警告
+错误
+暂停
+继续
+清空
+实时
+已暂停
+正在连接
+正在重新连接
+已断开
+等待日志
+没有匹配的内容
+其他用户正在查看此连接器的日志，它同一时间只向一名用户发送。
+Cloudflare 无法连接到此连接器。它可能已停止，或者它的 cloudflared 版本太旧，无法发送日志。
+日志
+时间
+事件
+详情
+完成
+隧道 ID
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

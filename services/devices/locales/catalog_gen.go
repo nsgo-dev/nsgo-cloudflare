@@ -285,27 +285,189 @@ var keyOfText = [numTexts]string{
 	"changed",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DevicesDevicesProfilesSearch devicesNo devicesNo matchesNameOwnerSystemLast seenNeverAccessAll devicesActiveNo accessUnnamed deviceNoneEnrolledProfileClientModelSerial numberRegistrationsNo registrationsRevokeIt disconnects from the organization. Anyone who may enroll a device can sign in on it again, so remove a lost one's user from the enrollment policy too.Access revokedRestore accessAccess restoredDelete deviceIts registrations and their addresses go with it. It comes back if someone enrolls it again.DeletedSavedAdd profileEdit profileDelete profileIts split tunnels and local domains go with it. Its devices take the next profile that matches.DefaultEvery other deviceUnnamed profileMatchesEnabledEditMove to topMove upMove downMove to bottomDescriptionDevices to matchModeTunnel protocolTraffic and DNSDNS onlyTraffic onlyDevice information onlyLocal proxyLock the switchLet users switch modesLet users leave the organizationTell users about updatesKeep Microsoft 365 out of the tunnelSupport linkUse an https:// or mailto: link.For usersOther settingsSplit tunnelsLocal domainsAll traffic but this goes through Cloudflare.Only this traffic goes through Cloudflare.Send only chosen destinationsSend all but chosen destinationsReplaceDestinationDestinationsAdd destinationsSearch destinationsNo destinationsAddRemoveDomainDNS serversThe device's ownAdd domainEdit domainSearch domainsNo local domainsEnter a domain, such as corp or intra.example.com.This was changed elsewhere in the meantime. Close the form and refresh.",
-	[]uint16{
-		7, 7, 8, 14, 10, 10, 4, 5, 6, 9, 5, 6, 11, 6, 9, 14,
-		4, 8, 7, 6, 5, 13, 13, 16, 6, 153, 14, 14, 15, 13, 92, 7,
-		5, 11, 12, 14, 95, 7, 18, 15, 7, 7, 4, 11, 7, 9, 14, 11,
-		16, 4, 15, 15, 8, 12, 23, 11, 15, 22, 32, 24, 36, 12, 32, 9,
-		14, 13, 13, 45, 42, 29, 32, 7, 11, 12, 16, 19, 15, 3, 6, 6,
-		11, 16, 10, 11, 14, 16, 50, 71,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Devices
+Devices
+Profiles
+Search devices
+No devices
+No matches
+Name
+Owner
+System
+Last seen
+Never
+Access
+All devices
+Active
+No access
+Unnamed device
+None
+Enrolled
+Profile
+Client
+Model
+Serial number
+Registrations
+No registrations
+Revoke
+It disconnects from the organization. Anyone who may enroll a device can sign in on it again, so remove a lost one's user from the enrollment policy too.
+Access revoked
+Restore access
+Access restored
+Delete device
+Its registrations and their addresses go with it. It comes back if someone enrolls it again.
+Deleted
+Saved
+Add profile
+Edit profile
+Delete profile
+Its split tunnels and local domains go with it. Its devices take the next profile that matches.
+Default
+Every other device
+Unnamed profile
+Matches
+Enabled
+Edit
+Move to top
+Move up
+Move down
+Move to bottom
+Description
+Devices to match
+Mode
+Tunnel protocol
+Traffic and DNS
+DNS only
+Traffic only
+Device information only
+Local proxy
+Lock the switch
+Let users switch modes
+Let users leave the organization
+Tell users about updates
+Keep Microsoft 365 out of the tunnel
+Support link
+Use an https:// or mailto: link.
+For users
+Other settings
+Split tunnels
+Local domains
+All traffic but this goes through Cloudflare.
+Only this traffic goes through Cloudflare.
+Send only chosen destinations
+Send all but chosen destinations
+Replace
+Destination
+Destinations
+Add destinations
+Search destinations
+No destinations
+Add
+Remove
+Domain
+DNS servers
+The device's own
+Add domain
+Edit domain
+Search domains
+No local domains
+Enter a domain, such as corp or intra.example.com.
+This was changed elsewhere in the meantime. Close the form and refresh.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("设备设备配置文件搜索设备没有设备没有匹配项名称使用者系统上次在线从未访问权限所有设备有效无权访问未命名设备无注册时间配置文件客户端型号序列号注册记录没有注册记录撤销设备会断开与组织的连接。能注册设备的人仍可在上面重新登录，设备丢失时，请把使用者也从注册策略中移除。已撤销访问权限恢复访问已恢复访问权限删除设备它的注册记录和占用的地址会一并删除。有人重新注册后，它会再次出现。已删除已保存添加配置文件编辑配置文件删除配置文件它的拆分隧道和本地域名会一并删除。使用它的设备改用下一个匹配的配置文件。默认其他所有设备未命名配置文件匹配条件启用编辑移到最前上移下移移到最后描述匹配的设备模式隧道协议流量和 DNS仅 DNS仅流量仅设备信息本地代理锁定开关允许用户切换模式允许用户退出组织通知用户有更新Microsoft 365 不走隧道支持链接请使用 https:// 或 mailto: 链接。面向用户其他设置拆分隧道本地域名除以下目标外，所有流量都经过 Cloudflare。只有以下目标的流量经过 Cloudflare。改为只发送指定目标改为只排除指定目标替换目标目标添加目标搜索目标没有目标添加移除域名DNS 服务器使用设备自己的添加域名编辑域名搜索域名没有本地域名请输入域名，例如 corp 或 intra.example.com。这段时间里它在别处被改过。请关闭表单并刷新。",
-	[]uint16{
-		6, 6, 12, 12, 12, 15, 6, 9, 6, 12, 6, 12, 12, 6, 12, 15,
-		3, 12, 12, 9, 6, 9, 12, 18, 6, 150, 21, 12, 21, 12, 99, 9,
-		9, 18, 18, 18, 108, 6, 18, 21, 12, 6, 6, 12, 6, 6, 12, 6,
-		15, 6, 12, 13, 7, 9, 15, 12, 12, 24, 24, 21, 26, 12, 40, 12,
-		12, 12, 12, 56, 47, 27, 27, 6, 6, 6, 12, 12, 12, 6, 6, 6,
-		13, 21, 12, 12, 12, 18, 54, 66,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+设备
+设备
+配置文件
+搜索设备
+没有设备
+没有匹配项
+名称
+使用者
+系统
+上次在线
+从未
+访问权限
+所有设备
+有效
+无权访问
+未命名设备
+无
+注册时间
+配置文件
+客户端
+型号
+序列号
+注册记录
+没有注册记录
+撤销
+设备会断开与组织的连接。能注册设备的人仍可在上面重新登录，设备丢失时，请把使用者也从注册策略中移除。
+已撤销访问权限
+恢复访问
+已恢复访问权限
+删除设备
+它的注册记录和占用的地址会一并删除。有人重新注册后，它会再次出现。
+已删除
+已保存
+添加配置文件
+编辑配置文件
+删除配置文件
+它的拆分隧道和本地域名会一并删除。使用它的设备改用下一个匹配的配置文件。
+默认
+其他所有设备
+未命名配置文件
+匹配条件
+启用
+编辑
+移到最前
+上移
+下移
+移到最后
+描述
+匹配的设备
+模式
+隧道协议
+流量和 DNS
+仅 DNS
+仅流量
+仅设备信息
+本地代理
+锁定开关
+允许用户切换模式
+允许用户退出组织
+通知用户有更新
+Microsoft 365 不走隧道
+支持链接
+请使用 https:// 或 mailto: 链接。
+面向用户
+其他设置
+拆分隧道
+本地域名
+除以下目标外，所有流量都经过 Cloudflare。
+只有以下目标的流量经过 Cloudflare。
+改为只发送指定目标
+改为只排除指定目标
+替换
+目标
+目标
+添加目标
+搜索目标
+没有目标
+添加
+移除
+域名
+DNS 服务器
+使用设备自己的
+添加域名
+编辑域名
+搜索域名
+没有本地域名
+请输入域名，例如 corp 或 intra.example.com。
+这段时间里它在别处被改过。请关闭表单并刷新。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

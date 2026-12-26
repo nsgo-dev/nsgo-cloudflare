@@ -289,29 +289,213 @@ var keyOfText = [numTexts]string{
 	"noSource",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AI SearchSearch instancesNo instancesNo instances matchNamespaceCreate instanceInstance createdNameUp to 64 lowercase letters, digits and _, with single hyphens between themSourceR2 bucketChoose a bucketWebsiteD1 databaseUploaded filesAddressFind pages bySitemapSitemap and linksThe domain has to be on this account.StateReadyOffPausedCreatedSectionOverviewItemsPlaygroundMoreSync nowSyncsLast syncNeverUnder wayIntervalStarted by handScheduledCompletedSettingsEmbedding modelAnswers written byCloudflare's defaultIndexedFailedIndexingWaitingOutdatedSkippedToo many to countDelete instanceIts index and the files uploaded to it are deleted, and what asks it starts to fail. A bucket or website it indexes stays. This cannot be undone.Instance deletedAllSearch itemsNo itemsNo items matchItemProblemSizePassagesLast seen in the sourceIndex againItem queuedLogLoad moreAsk what this instance knowsQuestionSendStopModeChatSearchLatestClearClear the conversation?The answers are not kept anywhere else.StoppedCut shortThe connection closed before the answer was complete.SourcesResultsNothing fits this questionPassageScoreCopy codeThis instance has been deleted.This namespace has been deleted.The instance's model is not available. Choose another one in Cloudflare's dashboard.AI Search needs a service token to read R2. Cloudflare's dashboard makes it with the first instance created there from a bucket.The account has as many instances as its plan allows.The last sync began less than 30 seconds ago. Try again in a moment.This namespace already has an instance with this name.The website's domain is not on this account.This address cannot be indexed.The website has no sitemap that AI Search can find. Find its pages by links as well.AI Search could not read the website's robots.txt.The website's robots.txt keeps AI Search out.The website does not let AI Search read its sitemap.There is no such bucket.",
-	[]uint16{
-		9, 16, 12, 18, 9, 15, 16, 4, 74, 6, 9, 15, 7, 11, 14, 7,
-		13, 7, 17, 37, 5, 5, 3, 6, 7, 7, 8, 5, 10, 4, 8, 5,
-		9, 5, 9, 8, 15, 9, 9, 8, 15, 18, 20, 7, 6, 8, 7, 8,
-		7, 17, 15, 145, 16, 3, 12, 8, 14, 4, 7, 4, 8, 23, 11, 11,
-		3, 9, 28, 8, 4, 4, 4, 4, 6, 6, 5, 23, 39, 7, 9, 53,
-		7, 7, 26, 7, 5, 9, 31, 32, 84, 128, 53, 68, 54, 44, 31, 84,
-		50, 45, 52, 24,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+AI Search
+Search instances
+No instances
+No instances match
+Namespace
+Create instance
+Instance created
+Name
+Up to 64 lowercase letters, digits and _, with single hyphens between them
+Source
+R2 bucket
+Choose a bucket
+Website
+D1 database
+Uploaded files
+Address
+Find pages by
+Sitemap
+Sitemap and links
+The domain has to be on this account.
+State
+Ready
+Off
+Paused
+Created
+Section
+Overview
+Items
+Playground
+More
+Sync now
+Syncs
+Last sync
+Never
+Under way
+Interval
+Started by hand
+Scheduled
+Completed
+Settings
+Embedding model
+Answers written by
+Cloudflare's default
+Indexed
+Failed
+Indexing
+Waiting
+Outdated
+Skipped
+Too many to count
+Delete instance
+Its index and the files uploaded to it are deleted, and what asks it starts to fail. A bucket or website it indexes stays. This cannot be undone.
+Instance deleted
+All
+Search items
+No items
+No items match
+Item
+Problem
+Size
+Passages
+Last seen in the source
+Index again
+Item queued
+Log
+Load more
+Ask what this instance knows
+Question
+Send
+Stop
+Mode
+Chat
+Search
+Latest
+Clear
+Clear the conversation?
+The answers are not kept anywhere else.
+Stopped
+Cut short
+The connection closed before the answer was complete.
+Sources
+Results
+Nothing fits this question
+Passage
+Score
+Copy code
+This instance has been deleted.
+This namespace has been deleted.
+The instance's model is not available. Choose another one in Cloudflare's dashboard.
+AI Search needs a service token to read R2. Cloudflare's dashboard makes it with the first instance created there from a bucket.
+The account has as many instances as its plan allows.
+The last sync began less than 30 seconds ago. Try again in a moment.
+This namespace already has an instance with this name.
+The website's domain is not on this account.
+This address cannot be indexed.
+The website has no sitemap that AI Search can find. Find its pages by links as well.
+AI Search could not read the website's robots.txt.
+The website's robots.txt keeps AI Search out.
+The website does not let AI Search read its sitemap.
+There is no such bucket.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("AI Search搜索实例没有实例没有匹配的实例命名空间创建实例实例已创建名称最多 64 个小写字母、数字或 _，中间可用单个 - 连接来源R2 存储桶选择存储桶网站D1 数据库上传的文件网址查找页面的方式站点地图站点地图和链接域名必须在这个账户中。状态就绪已停用已暂停创建时间分区概览条目试用更多立即同步同步上次同步从未进行中间隔手动定时已完成设置嵌入模型回答模型Cloudflare 默认已索引失败索引中等待中已过期已跳过数量过多，无法统计删除实例它的索引和上传给它的文件都会被删除，向它提问的程序将开始出错。它索引的存储桶或网站不受影响。此操作无法撤销。实例已删除全部搜索条目没有条目没有匹配的条目条目问题大小段落数上次在来源中出现重新索引条目已加入队列日志加载更多问问这个实例知道什么问题发送停止模式对话搜索最新清空清空对话？这些回答没有保存在别处。已停止回答不完整回答完成前连接就断开了。来源结果没有符合这个问题的内容段落匹配度复制代码这个实例已被删除。这个命名空间已被删除。实例的模型不可用，请在 Cloudflare 控制台中另选一个。AI Search 需要服务令牌才能读取 R2。在 Cloudflare 控制台中首次从存储桶创建实例时会自动生成。账户的实例数量已达到套餐上限。距离上次同步开始不到 30 秒，请稍后再试。这个命名空间中已有同名实例。这个网站的域名不在当前账户中。无法索引这个网址。AI Search 找不到这个网站的站点地图。请改为同时按链接查找页面。AI Search 无法读取这个网站的 robots.txt。这个网站的 robots.txt 不允许 AI Search 访问。这个网站不允许 AI Search 读取站点地图。没有这个存储桶。",
-	[]uint16{
-		9, 12, 12, 21, 12, 12, 15, 6, 69, 6, 12, 15, 6, 12, 15, 6,
-		21, 12, 21, 33, 6, 6, 9, 9, 12, 6, 6, 6, 6, 6, 12, 6,
-		12, 6, 9, 6, 6, 6, 9, 6, 12, 12, 17, 9, 6, 9, 9, 9,
-		9, 27, 12, 162, 15, 6, 12, 12, 21, 6, 6, 6, 9, 24, 12, 21,
-		6, 12, 30, 6, 6, 6, 6, 6, 6, 6, 6, 15, 36, 9, 15, 36,
-		6, 6, 33, 6, 9, 12, 27, 33, 72, 124, 45, 58, 42, 45, 27, 88,
-		51, 56, 53, 24,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+AI Search
+搜索实例
+没有实例
+没有匹配的实例
+命名空间
+创建实例
+实例已创建
+名称
+最多 64 个小写字母、数字或 _，中间可用单个 - 连接
+来源
+R2 存储桶
+选择存储桶
+网站
+D1 数据库
+上传的文件
+网址
+查找页面的方式
+站点地图
+站点地图和链接
+域名必须在这个账户中。
+状态
+就绪
+已停用
+已暂停
+创建时间
+分区
+概览
+条目
+试用
+更多
+立即同步
+同步
+上次同步
+从未
+进行中
+间隔
+手动
+定时
+已完成
+设置
+嵌入模型
+回答模型
+Cloudflare 默认
+已索引
+失败
+索引中
+等待中
+已过期
+已跳过
+数量过多，无法统计
+删除实例
+它的索引和上传给它的文件都会被删除，向它提问的程序将开始出错。它索引的存储桶或网站不受影响。此操作无法撤销。
+实例已删除
+全部
+搜索条目
+没有条目
+没有匹配的条目
+条目
+问题
+大小
+段落数
+上次在来源中出现
+重新索引
+条目已加入队列
+日志
+加载更多
+问问这个实例知道什么
+问题
+发送
+停止
+模式
+对话
+搜索
+最新
+清空
+清空对话？
+这些回答没有保存在别处。
+已停止
+回答不完整
+回答完成前连接就断开了。
+来源
+结果
+没有符合这个问题的内容
+段落
+匹配度
+复制代码
+这个实例已被删除。
+这个命名空间已被删除。
+实例的模型不可用，请在 Cloudflare 控制台中另选一个。
+AI Search 需要服务令牌才能读取 R2。在 Cloudflare 控制台中首次从存储桶创建实例时会自动生成。
+账户的实例数量已达到套餐上限。
+距离上次同步开始不到 30 秒，请稍后再试。
+这个命名空间中已有同名实例。
+这个网站的域名不在当前账户中。
+无法索引这个网址。
+AI Search 找不到这个网站的站点地图。请改为同时按链接查找页面。
+AI Search 无法读取这个网站的 robots.txt。
+这个网站的 robots.txt 不允许 AI Search 访问。
+这个网站不允许 AI Search 读取站点地图。
+没有这个存储桶。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
