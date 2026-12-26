@@ -297,16 +297,6 @@ func (a App) links() []link {
 	return list
 }
 
-// LoginMethod is an identity provider of the account.
-type LoginMethod struct {
-	ID, Name string
-	// Type is Cloudflare's name of it, such as "google-apps" or OneTimePIN.
-	Type string
-}
-
-// OneTimePIN is the type of the login method that emails a code.
-const OneTimePIN = "onetimepin"
-
 // Client reads and changes the Access settings of accounts.
 type Client struct {
 	session   *session.Session
@@ -445,20 +435,4 @@ func (c *Client) DeleteApp(ctx context.Context, accountID, id string) error {
 func (c *Client) RevokeSessions(ctx context.Context, accountID, id string) error {
 	_, err := c.apps.RevokeTokens(ctx, id, zero_trust.AccessApplicationRevokeTokensParams{AccountID: cloudflare.F(accountID)}, session.Once())
 	return err
-}
-
-// LoginMethods returns the account's identity providers by name.
-func (c *Client) LoginMethods(ctx context.Context, accountID string) ([]LoginMethod, error) {
-	found, err := all(ctx, c.providers.ListAutoPaging(ctx, zero_trust.IdentityProviderListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize))}),
-		func(p zero_trust.IdentityProviderListResponse) string { return p.JSON.RawJSON() })
-	if err != nil {
-		return nil, err
-	}
-	list := make([]LoginMethod, len(found))
-	for i, f := range found {
-		f.get("id", &list[i].ID)
-		f.get("name", &list[i].Name)
-		f.get("type", &list[i].Type)
-	}
-	return byName(list, func(m LoginMethod) string { return cmp.Or(m.Name, m.Type) }), nil
 }

@@ -55,26 +55,27 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"GroupOf":      {"name"},
-	"RequireShort": {"rules"},
-	"ExcludeShort": {"rules"},
-	"AddRuleTo":    {"part"},
-	"Choose":       {"kind"},
-	"BadEmail":     {"value"},
-	"BadDomain":    {"value"},
-	"BadIp":        {"value"},
-	"BadCountry":   {"value"},
-	"RevokeTitle":  {"name"},
-	"DeleteTitle":  {"name"},
-	"BadHost":      {"host"},
-	"AlsoGuards":   {"places"},
-	"MoveUp":       {"name"},
-	"MoveDown":     {"name"},
-	"Remove":       {"name"},
-	"UsedBy":       {"n"},
-	"PolicyUsed":   {"n"},
-	"DisableTitle": {"name"},
-	"After":        {"time_"},
+	"GroupOf":          {"name"},
+	"RequireShort":     {"rules"},
+	"ExcludeShort":     {"rules"},
+	"AddRuleTo":        {"part"},
+	"Choose":           {"kind"},
+	"BadEmail":         {"value"},
+	"BadDomain":        {"value"},
+	"BadIp":            {"value"},
+	"BadCountry":       {"value"},
+	"RevokeTitle":      {"name"},
+	"DeleteTitle":      {"name"},
+	"BadHost":          {"host"},
+	"AlsoGuards":       {"places"},
+	"MoveUp":           {"name"},
+	"MoveDown":         {"name"},
+	"Remove":           {"name"},
+	"UsedBy":           {"n"},
+	"PolicyUsed":       {"n"},
+	"DisableTitle":     {"name"},
+	"After":            {"time_"},
+	"DeleteMethodUsed": {"names"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -82,27 +83,28 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	GroupOf      func(name string) string
-	RequireShort func(rules string) string
-	ExcludeShort func(rules string) string
-	AddRuleTo    func(part string) string
-	Choose       func(kind string) string
-	BadEmail     func(value string) string
-	BadDomain    func(value string) string
-	BadIp        func(value string) string
-	BadCountry   func(value string) string
-	RevokeTitle  func(name string) string
-	DeleteTitle  func(name string) string
-	BadHost      func(host string) string
-	AlsoGuards   func(places string) string
-	MoveUp       func(name string) string
-	MoveDown     func(name string) string
-	Remove       func(name string) string
-	UsedBy       func(n int) string
-	PolicyUsed   func(n int) string
-	DisableTitle func(name string) string
-	After        func(time_ string) string
+	Texts            map[string]string
+	GroupOf          func(name string) string
+	RequireShort     func(rules string) string
+	ExcludeShort     func(rules string) string
+	AddRuleTo        func(part string) string
+	Choose           func(kind string) string
+	BadEmail         func(value string) string
+	BadDomain        func(value string) string
+	BadIp            func(value string) string
+	BadCountry       func(value string) string
+	RevokeTitle      func(name string) string
+	DeleteTitle      func(name string) string
+	BadHost          func(host string) string
+	AlsoGuards       func(places string) string
+	MoveUp           func(name string) string
+	MoveDown         func(name string) string
+	Remove           func(name string) string
+	UsedBy           func(n int) string
+	PolicyUsed       func(n int) string
+	DisableTitle     func(name string) string
+	After            func(time_ string) string
+	DeleteMethodUsed func(names string) string
 }
 
 var supplyMu sync.Mutex
@@ -276,6 +278,25 @@ const (
 	textBlocked
 	textIpAddress
 	textTime
+	textNoMethods
+	textAddMethod
+	textEditMethod
+	textFilterMethods
+	textRedirectUrl
+	textSecretStays
+	textSecretAgain
+	textFinishGithub
+	textAuthUrl
+	textTokenUrl
+	textKeysUrl
+	textBadUrl
+	textPkce
+	textScopes
+	textEmailClaim
+	textClaims
+	textMethodElsewhere
+	textMethodLocked
+	textDeleteMethodText
 	numTexts
 )
 
@@ -447,10 +468,29 @@ var keyOfText = [numTexts]string{
 	"blocked",
 	"ipAddress",
 	"time",
+	"noMethods",
+	"addMethod",
+	"editMethod",
+	"filterMethods",
+	"redirectUrl",
+	"secretStays",
+	"secretAgain",
+	"finishGithub",
+	"authUrl",
+	"tokenUrl",
+	"keysUrl",
+	"badUrl",
+	"pkce",
+	"scopes",
+	"emailClaim",
+	"claims",
+	"methodElsewhere",
+	"methodLocked",
+	"deleteMethodText",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusAdd…ActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleKind of ruleEditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTime",
+var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusAdd…ActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleKind of ruleEditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTimeNo login methodsAdd login methodEdit login methodSearch login methodsRedirect URLUnchangedNeeded again for this changeGitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.Authorization URLToken URLCertificate URL (JWKS)Enter a whole address, with https://.Proof Key for Code Exchange (PKCE)ScopesEmail claimAdditional claimsLogin methods of this type are edited in the Cloudflare dashboard.This login method comes from another account and cannot be changed here.People can no longer sign in with it. This cannot be undone.",
 	[]uint16{
 		6, 12, 8, 6, 14, 9, 40, 18, 15, 10, 9, 20, 6, 10, 15, 20,
 		9, 17, 13, 19, 15, 13, 21, 15, 4, 4, 7, 16, 7, 6, 6, 6,
@@ -462,11 +502,12 @@ var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin
 		18, 65, 12, 32, 30, 32, 87, 21, 7, 5, 59, 16, 7, 10, 23, 9,
 		13, 14, 18, 6, 62, 4, 9, 5, 7, 11, 7, 6, 107, 8, 6, 21,
 		73, 7, 9, 7, 5, 21, 13, 6, 84, 24, 7, 20, 70, 74, 3, 11,
-		6, 7, 7, 10, 4,
+		6, 7, 7, 10, 4, 16, 16, 17, 20, 12, 9, 28, 104, 17, 9, 22,
+		37, 34, 6, 11, 17, 66, 72, 60,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态添加…操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则规则类型编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间",
+var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态添加…操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则规则类型编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间没有登录方式添加登录方式编辑登录方式搜索登录方式重定向 URL保持不变此更改需要重新输入保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。授权 URL令牌 URL证书 URL (JWKS)请输入以 https:// 开头的完整地址。授权码交换证明密钥 (PKCE)范围邮箱声明其他声明此类登录方式需在 Cloudflare 控制台中编辑。此登录方式来自另一个账户，无法在此更改。将无法再使用它登录。此操作无法撤销。",
 	[]uint16{
 		6, 12, 6, 3, 12, 12, 32, 15, 18, 12, 9, 18, 6, 15, 18, 21,
 		9, 18, 21, 18, 12, 9, 18, 15, 6, 6, 6, 12, 6, 6, 9, 6,
@@ -478,7 +519,8 @@ var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录�
 		18, 57, 6, 30, 39, 24, 78, 15, 6, 9, 60, 15, 6, 12, 21, 12,
 		15, 18, 21, 9, 65, 6, 12, 6, 6, 12, 9, 9, 110, 9, 6, 18,
 		66, 6, 9, 6, 6, 21, 12, 6, 78, 21, 6, 18, 69, 72, 9, 12,
-		6, 9, 9, 9, 6,
+		6, 9, 9, 9, 6, 18, 18, 18, 18, 13, 12, 27, 96, 10, 10, 17,
+		46, 34, 6, 12, 12, 57, 60, 54,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -571,6 +613,7 @@ func init() {
 		i18n.MessageSpec{Key: "policyUsed", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "disableTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "after", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteMethodUsed", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -663,6 +706,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.After != nil {
 		s.After = t.After
+	}
+	if t.DeleteMethodUsed != nil {
+		s.DeleteMethodUsed = t.DeleteMethodUsed
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2726,3 +2772,185 @@ func Time(cx *core.Scope) string { return textFor(cx, textTime) }
 
 // Time is the package's Time in the language of msgs.
 func (msgs Messages) Time() string { return msgs.text(textTime) }
+
+// NoMethods says "No login methods"
+// in the language the app shows under cx.
+func NoMethods(cx *core.Scope) string { return textFor(cx, textNoMethods) }
+
+// NoMethods is the package's NoMethods in the language of msgs.
+func (msgs Messages) NoMethods() string { return msgs.text(textNoMethods) }
+
+// AddMethod says "Add login method"
+// in the language the app shows under cx.
+func AddMethod(cx *core.Scope) string { return textFor(cx, textAddMethod) }
+
+// AddMethod is the package's AddMethod in the language of msgs.
+func (msgs Messages) AddMethod() string { return msgs.text(textAddMethod) }
+
+// EditMethod says "Edit login method"
+// in the language the app shows under cx.
+func EditMethod(cx *core.Scope) string { return textFor(cx, textEditMethod) }
+
+// EditMethod is the package's EditMethod in the language of msgs.
+func (msgs Messages) EditMethod() string { return msgs.text(textEditMethod) }
+
+// FilterMethods says "Search login methods"
+// in the language the app shows under cx.
+func FilterMethods(cx *core.Scope) string { return textFor(cx, textFilterMethods) }
+
+// FilterMethods is the package's FilterMethods in the language of msgs.
+func (msgs Messages) FilterMethods() string { return msgs.text(textFilterMethods) }
+
+// RedirectUrl says "Redirect URL"
+// in the language the app shows under cx.
+//
+// The address to register with the identity provider, which sends people back to it.
+func RedirectUrl(cx *core.Scope) string { return textFor(cx, textRedirectUrl) }
+
+// RedirectUrl is the package's RedirectUrl in the language of msgs.
+func (msgs Messages) RedirectUrl() string { return msgs.text(textRedirectUrl) }
+
+// SecretStays says "Unchanged"
+// in the language the app shows under cx.
+//
+// Placeholder of the client secret field: Cloudflare never shows the secret, and it stays as it is while the field is empty.
+func SecretStays(cx *core.Scope) string { return textFor(cx, textSecretStays) }
+
+// SecretStays is the package's SecretStays in the language of msgs.
+func (msgs Messages) SecretStays() string { return msgs.text(textSecretStays) }
+
+// SecretAgain says "Needed again for this change"
+// in the language the app shows under cx.
+//
+// Placeholder of the client secret field when the token URL's server changed: Cloudflare takes it only together with the secret.
+func SecretAgain(cx *core.Scope) string { return textFor(cx, textSecretAgain) }
+
+// SecretAgain is the package's SecretAgain in the language of msgs.
+func (msgs Messages) SecretAgain() string { return msgs.text(textSecretAgain) }
+
+// FinishGithub says "GitHub has to approve it after you save: open the login method in the dashboard and select Finish setup."
+// in the language the app shows under cx.
+func FinishGithub(cx *core.Scope) string { return textFor(cx, textFinishGithub) }
+
+// FinishGithub is the package's FinishGithub in the language of msgs.
+func (msgs Messages) FinishGithub() string { return msgs.text(textFinishGithub) }
+
+// AuthUrl says "Authorization URL"
+// in the language the app shows under cx.
+func AuthUrl(cx *core.Scope) string { return textFor(cx, textAuthUrl) }
+
+// AuthUrl is the package's AuthUrl in the language of msgs.
+func (msgs Messages) AuthUrl() string { return msgs.text(textAuthUrl) }
+
+// TokenUrl says "Token URL"
+// in the language the app shows under cx.
+func TokenUrl(cx *core.Scope) string { return textFor(cx, textTokenUrl) }
+
+// TokenUrl is the package's TokenUrl in the language of msgs.
+func (msgs Messages) TokenUrl() string { return msgs.text(textTokenUrl) }
+
+// KeysUrl says "Certificate URL (JWKS)"
+// in the language the app shows under cx.
+func KeysUrl(cx *core.Scope) string { return textFor(cx, textKeysUrl) }
+
+// KeysUrl is the package's KeysUrl in the language of msgs.
+func (msgs Messages) KeysUrl() string { return msgs.text(textKeysUrl) }
+
+// BadUrl says "Enter a whole address, with https://."
+// in the language the app shows under cx.
+func BadUrl(cx *core.Scope) string { return textFor(cx, textBadUrl) }
+
+// BadUrl is the package's BadUrl in the language of msgs.
+func (msgs Messages) BadUrl() string { return msgs.text(textBadUrl) }
+
+// Pkce says "Proof Key for Code Exchange (PKCE)"
+// in the language the app shows under cx.
+func Pkce(cx *core.Scope) string { return textFor(cx, textPkce) }
+
+// Pkce is the package's Pkce in the language of msgs.
+func (msgs Messages) Pkce() string { return msgs.text(textPkce) }
+
+// Scopes says "Scopes"
+// in the language the app shows under cx.
+func Scopes(cx *core.Scope) string { return textFor(cx, textScopes) }
+
+// Scopes is the package's Scopes in the language of msgs.
+func (msgs Messages) Scopes() string { return msgs.text(textScopes) }
+
+// EmailClaim says "Email claim"
+// in the language the app shows under cx.
+func EmailClaim(cx *core.Scope) string { return textFor(cx, textEmailClaim) }
+
+// EmailClaim is the package's EmailClaim in the language of msgs.
+func (msgs Messages) EmailClaim() string { return msgs.text(textEmailClaim) }
+
+// Claims says "Additional claims"
+// in the language the app shows under cx.
+func Claims(cx *core.Scope) string { return textFor(cx, textClaims) }
+
+// Claims is the package's Claims in the language of msgs.
+func (msgs Messages) Claims() string { return msgs.text(textClaims) }
+
+// MethodElsewhere says "Login methods of this type are edited in the Cloudflare dashboard."
+// in the language the app shows under cx.
+func MethodElsewhere(cx *core.Scope) string { return textFor(cx, textMethodElsewhere) }
+
+// MethodElsewhere is the package's MethodElsewhere in the language of msgs.
+func (msgs Messages) MethodElsewhere() string { return msgs.text(textMethodElsewhere) }
+
+// MethodLocked says "This login method comes from another account and cannot be changed here."
+// in the language the app shows under cx.
+func MethodLocked(cx *core.Scope) string { return textFor(cx, textMethodLocked) }
+
+// MethodLocked is the package's MethodLocked in the language of msgs.
+func (msgs Messages) MethodLocked() string { return msgs.text(textMethodLocked) }
+
+// DeleteMethodText says "People can no longer sign in with it. This cannot be undone."
+// in the language the app shows under cx.
+func DeleteMethodText(cx *core.Scope) string { return textFor(cx, textDeleteMethodText) }
+
+// DeleteMethodText is the package's DeleteMethodText in the language of msgs.
+func (msgs Messages) DeleteMethodText() string { return msgs.text(textDeleteMethodText) }
+
+// DeleteMethodUsed says "People can no longer sign in with it, and these still name it: {names}. This cannot be undone."
+// in the language the app shows under cx.
+func DeleteMethodUsed(cx *core.Scope, names string) string { return For(cx).DeleteMethodUsed(names) }
+
+// DeleteMethodUsed is the package's DeleteMethodUsed in the language of msgs.
+func (msgs Messages) DeleteMethodUsed(names string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteMethodUsed(names))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteMethodUsed", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteMethodUsed; f != nil {
+					return f(names)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteMethodUsed", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteMethodUsed; f != nil {
+					return f(names)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "People can no longer sign in with it, and these still name it: " + msgs.arg(names) + ". This cannot be undone."
+		case "zh-Hans":
+			return "将无法再使用它登录，而以下各项仍引用它：" + names + "。此操作无法撤销。"
+		}
+	}
+}

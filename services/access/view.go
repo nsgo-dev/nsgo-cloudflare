@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows an account's Access applications, reusable policies, groups, service tokens and login log, and edits all but the last. It fills what holds it.
+// View shows an account's Access applications, reusable policies, groups, login methods, service tokens and login log, and edits all but the last. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -24,14 +24,15 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// The tabs of the first page, which are also the names of what they load. methods has no tab: the names of login methods stand in the others.
+// The tabs of the first page, which are also the names of what they load. organization has no tab. None of the names is a part of another.
 const (
-	tabApps     = "apps"
-	tabPolicies = "policies"
-	tabGroups   = "groups"
-	tabTokens   = "tokens"
-	tabLogins   = "logins"
-	methods     = "methods"
+	tabApps      = "apps"
+	tabPolicies  = "policies"
+	tabGroups    = "groups"
+	tabMethods   = "methods"
+	tabTokens    = "tokens"
+	tabLogins    = "logins"
+	organization = "organization"
 )
 
 // dashboard is where someone sets Zero Trust up.
@@ -43,6 +44,7 @@ type route struct {
 	form   *App
 	policy *Policy
 	group  *Group
+	method *LoginMethod
 	token  *ServiceToken
 	// saved receives what the form of an application saved.
 	saved func(App)
@@ -62,6 +64,7 @@ type page struct {
 	groups   *core.Resource[[]Group]
 	tokens   *core.Resource[[]ServiceToken]
 	methods  *core.Resource[[]LoginMethod]
+	org      *core.Resource[Organization]
 	service  *tokensTab
 	logins   *loginsTab
 	confirm  *kit.Confirm
@@ -75,7 +78,8 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.policies = load(p, tabPolicies, p.client.Policies)
 	p.groups = load(p, tabGroups, p.client.Groups)
 	p.tokens = load(p, tabTokens, p.client.Tokens)
-	p.methods = load(p, methods, p.client.LoginMethods)
+	p.methods = load(p, tabMethods, p.client.LoginMethods)
+	p.org = load(p, organization, p.client.Organization)
 	p.service = newTokensTab(p)
 	p.logins = newLoginsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
@@ -89,6 +93,8 @@ func (v View) build(cx *core.Scope) core.Node {
 				return newPolicyForm(p, cx, *r.policy).screen(cx)
 			case r.group != nil:
 				return newGroupForm(p, cx, *r.group).screen(cx)
+			case r.method != nil:
+				return p.methodScreen(cx, r.method)
 			case r.token != nil:
 				return p.service.screen(cx, *r.token)
 			}
@@ -98,9 +104,9 @@ func (v View) build(cx *core.Scope) core.Node {
 	}}
 }
 
-// load is the resource of one of the account's lists, read once it is wanted.
-func load[T any](p *page, name string, read func(ctx context.Context, accountID string) ([]T, error)) *core.Resource[[]T] {
-	return core.NewResource(p.cx, p.when(name), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]T, error) { return read(ctx, p.AccountID) })
+// load is the resource of something of the account's, such as a list, read once it is wanted.
+func load[T any](p *page, name string, read func(ctx context.Context, accountID string) (T, error)) *core.Resource[T] {
+	return core.NewResource(p.cx, p.when(name), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) { return read(ctx, p.AccountID) })
 }
 
 func (p *page) when(name string) func() (struct{}, bool) {
@@ -131,7 +137,7 @@ func (p *page) show(tab string) {
 	switch tab {
 	case tabPolicies, tabGroups:
 		// Their rules name groups, tokens and login methods.
-		p.want(tab, tabGroups, tabTokens, methods)
+		p.want(tab, tabGroups, tabTokens, tabMethods)
 	case tabLogins:
 		p.want(tab, tabApps)
 	default:
@@ -153,6 +159,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 				return p.policiesView(cx)
 			case tabGroups:
 				return p.groupsView(cx)
+			case tabMethods:
+				return p.methodsView(cx)
 			case tabTokens:
 				return p.service.view(cx)
 			case tabLogins:
@@ -167,6 +175,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.policies.Loading()
 		case tabGroups:
 			return p.groups.Loading()
+		case tabMethods:
+			return p.methods.Loading()
 		case tabTokens:
 			return p.tokens.Loading()
 		case tabLogins:
@@ -180,6 +190,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			p.policies.Refetch()
 		case tabGroups:
 			p.groups.Refetch()
+		case tabMethods:
+			p.methods.Refetch()
 		case tabTokens:
 			p.tokens.Refetch()
 		case tabLogins:
@@ -204,6 +216,10 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return button(locales.AddPolicy(cx), func() { p.nav.Push(route{policy: &Policy{Action: Allow}}) })
 		case tabGroups:
 			return button(locales.AddGroup(cx), func() { p.nav.Push(route{group: &Group{}}) })
+		case tabMethods:
+			return button(locales.AddMethod(cx), func() {
+				p.nav.Push(route{method: &LoginMethod{Type: Google, Scopes: []string{"openid", "email", "profile"}}})
+			})
 		case tabTokens:
 			return button(locales.AddToken(cx), p.service.create)
 		}
@@ -220,7 +236,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabApps, locales.Apps(cx)), option(tabPolicies, locales.Policies(cx)), option(tabGroups, locales.Groups(cx)), option(tabTokens, locales.Tokens(cx)), option(tabLogins, locales.Logins(cx))}}
+		option(tabApps, locales.Apps(cx)), option(tabPolicies, locales.Policies(cx)), option(tabGroups, locales.Groups(cx)), option(tabMethods, locales.Methods(cx)), option(tabTokens, locales.Tokens(cx)), option(tabLogins, locales.Logins(cx))}}
 	cx.Effect(func() {
 		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})

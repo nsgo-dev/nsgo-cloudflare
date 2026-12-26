@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,8 +54,10 @@ func accessData(s *Server) {
 	id := func(o object) string { return o["id"].(string) }
 
 	pin := add(&providers, object{"name": "", "type": "onetimepin", "config": object{}})
-	google := add(&providers, object{"name": "Acme Google", "type": "google-apps", "config": object{"apps_domain": "example.com", "client_id": "demo.apps.example"}})
-	add(&providers, object{"name": "GitHub", "type": "github", "config": object{"client_id": "demo-github"}})
+	google := add(&providers, object{"name": "Acme Google", "type": "google-apps", "config": object{"apps_domain": "example.com", "client_id": "demo.apps.example", "client_secret": "demo-secret"}})
+	add(&providers, object{"name": "GitHub", "type": "github", "config": object{"client_id": "demo-github", "client_secret": "demo-secret"}})
+	add(&providers, object{"name": "Partner SSO", "type": "oidc", "read_only": false, "config": object{"client_id": "cloudflare-access", "client_secret": "demo-secret", "auth_url": "https://id.example.net/oauth2/authorize", "token_url": "https://id.example.net/oauth2/token", "certs_url": "https://id.example.net/oauth2/jwks", "pkce_enabled": true, "email_claim_name": nil, "claims": []any{"groups", "department"}, "scopes": []any{"openid", "email", "profile"}, "prompt": "login"},
+		"scim_config": object{"enabled": true, "user_deprovision": true, "seat_deprovision": false, "identity_update_behavior": "automatic", "scim_base_url": "https://acme.cloudflareaccess.com/scim", "secret": "demo-scim"}})
 
 	// The answer's is_default is a flag, where the API's schema has rules.
 	engineering := add(&groups, object{"name": "Engineering", "is_default": false, "include": parse(`[{"email_domain":{"domain":"example.com"}},{"github-organization":{"name":"acme-labs","team":"platform","identity_provider_id":"` + id(google) + `"}}]`), "require": []any{}, "exclude": parse(`[{"email":{"email":"intern@example.com"}}]`)})
@@ -240,7 +243,92 @@ func accessData(s *Server) {
 	s.Handle("GET "+base+"organizations", func(*Request) Response {
 		return Result(object{"name": "Acme Labs", "auth_domain": "acme.cloudflareaccess.com", "session_duration": "24h"})
 	})
-	s.Handle("GET "+base+"identity_providers", func(r *Request) Response { return Page(r, mine(r, providers)) })
+
+	// Login methods. An answer has a mask in place of the client secret, and a request without one leaves it as it is.
+	shownProvider := func(p object) object {
+		out, config := object{}, object{}
+		for k, v := range p {
+			out[k] = v
+		}
+		settings, _ := p["config"].(object)
+		for k, v := range settings {
+			config[k] = v
+		}
+		if config["client_secret"] != nil {
+			config["client_secret"] = "**********"
+		}
+		out["config"] = config
+		return out
+	}
+	checkProvider := func(in, was object) *Response {
+		refuse := func(why string) *Response { r := invalid(why); return &r }
+		if name, _ := in["name"].(string); name == "" && in["type"] != "onetimepin" {
+			return refuse("name is required")
+		}
+		config, ok := in["config"].(object)
+		if !ok {
+			return refuse("config is required")
+		}
+		if in["type"] == "onetimepin" {
+			return nil
+		}
+		before := object{}
+		if was != nil {
+			before = was["config"].(object)
+		}
+		server := func(c object) string {
+			address, _ := c["token_url"].(string)
+			u, _ := url.Parse(address)
+			return u.Scheme + "://" + u.Host
+		}
+		secret, _ := config["client_secret"].(string)
+		public, _ := config["public_client"].(bool)
+		switch {
+		case public && (secret != "" || config["pkce_enabled"] != true):
+			return refuse("config.public_client requires pkce_enabled and no client_secret")
+		case public:
+			return nil
+		case config["client_id"] == nil || config["client_id"] == "":
+			return refuse("config.client_id is required")
+		case secret == "" && was == nil:
+			return refuse("config.client_secret is required")
+		case secret == "" && server(config) != server(before):
+			return refuse("config.client_secret is required when the origin of token_url changes")
+		case secret == "":
+			config["client_secret"] = before["client_secret"]
+		}
+		return nil
+	}
+	s.Handle("GET "+base+"identity_providers", func(r *Request) Response { return Page(r, shown(mine(r, providers), shownProvider)) })
+	s.Handle("GET "+base+"identity_providers/{id}", func(r *Request) Response {
+		if p := find(mine(r, providers), r.PathValue("id")); p != nil {
+			return Result(shownProvider(p))
+		}
+		return missing("identity_provider")
+	})
+	s.Handle("POST "+base+"identity_providers", func(r *Request) Response {
+		in := body(r)
+		if no := checkProvider(in, nil); no != nil {
+			return *no
+		}
+		return with(http.StatusCreated, Result(shownProvider(add(&providers, in))))
+	})
+	s.Handle("PUT "+base+"identity_providers/{id}", func(r *Request) Response {
+		p, in := find(mine(r, providers), r.PathValue("id")), body(r)
+		if p == nil {
+			return missing("identity_provider")
+		}
+		if no := checkProvider(in, p); no != nil {
+			return *no
+		}
+		in["id"], in["created_at"], in["updated_at"] = p["id"], p["created_at"], time.Now().UTC()
+		clear(p)
+		for k, v := range in {
+			p[k] = v
+		}
+		return Result(shownProvider(p))
+	})
+	remove("identity_providers", "identity_provider", &providers, nil)
 
 	// Applications. check is what the API would say of a request, nil when it takes it.
 	check := func(in object, self any) *Response {

@@ -76,6 +76,9 @@ func (r Rule) Valid() bool {
 	return r.Value != "" || r.raw != nil
 }
 
+// names reports whether r is about what has this ID.
+func (r Rule) names(id string) bool { return strings.Contains(r.Value, id) }
+
 func isDomain(name string) bool {
 	return strings.Contains(name, ".") && !strings.HasPrefix(name, ".") && !strings.HasSuffix(name, ".") && !strings.Contains(name, "..") && !strings.ContainsAny(name, " \t/@:,*")
 }

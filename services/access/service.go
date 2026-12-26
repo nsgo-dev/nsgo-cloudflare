@@ -123,27 +123,6 @@ func usedText(cx *core.Scope, t ServiceToken) string {
 	return kit.Ago(cx, t.Used)
 }
 
-// users names the policies and groups whose rules name the token id, which keep it from being deleted.
-func (s *tokensTab) users(id string) []string {
-	uses := func(r Rules) bool {
-		return slices.ContainsFunc(slices.Concat(r.Include, r.Require, r.Exclude), func(r Rule) bool { return r.Kind == WithToken && r.Value == id })
-	}
-	var names []string
-	policies, _ := s.p.policies.Get()
-	for _, o := range policies {
-		if uses(o.Rules) {
-			names = append(names, o.Name)
-		}
-	}
-	groups, _ := s.p.groups.Get()
-	for _, g := range groups {
-		if uses(g.Rules) {
-			names = append(names, g.Name)
-		}
-	}
-	return names
-}
-
 // screen is the page of a service token.
 func (s *tokensTab) screen(cx *core.Scope, first ServiceToken) base.NavPage {
 	p, pageCx := s.p, s.p.cx
@@ -238,7 +217,7 @@ func (s *tokensTab) screen(cx *core.Scope, first ServiceToken) base.NavPage {
 		rows = append(rows, long(cx, locales.ClientId(cx), t.ClientID))
 		add(locales.Used(cx), usedText(cx, t))
 		add(locales.Created(cx), kit.Time(cx, t.Created))
-		if names := s.users(t.ID); len(names) > 0 {
+		if names := p.usedIn(t.ID); len(names) > 0 {
 			rows = append(rows, ui.FormRow{Title: locales.UsedIn(cx), Detail: strings.Join(names, ", "), TestID: "token-users"})
 		}
 		return kit.Scroll(append(top, ui.FormSection{Children: rows})...)

@@ -22,7 +22,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 
 | Service | What stays there |
 | --- | --- |
-| Access | Setting up Zero Trust, editing applications that are not self-hosted, which can be viewed and deleted, and editing policies that belong to one application. |
+| Access | Setting up Zero Trust; editing applications that are not self-hosted and login methods other than one-time PIN, Google, GitHub and OpenID Connect, which can be viewed and deleted; editing policies that belong to one application. |
 | Billing | Payment methods, the billing address, invoices as files, and changing subscriptions. Usage and its cost are there for pay-as-you-go accounts only, as in the dashboard. Spend limits exist for Workers and Durable Objects only, and Cloudflare does not offer them to every account yet. |
 | Account and profile | Your email address, password and two-factor authentication. Who may use the API. |
 | DNS | Tags and settings of a record, such as CNAME flattening. Editing a record here keeps them. DNSSEC with several signers, NSEC3 or another provider's signatures. |
