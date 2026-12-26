@@ -26,6 +26,7 @@ func (s Series) plot() kit.Series {
 // newMetrics loads nothing until wanted holds.
 func (v *view) newMetrics(cx *core.Scope, b Ref, wanted func() bool) *metrics {
 	m := &metrics{Metrics: kit.NewMetrics(cx)}
+	m.Untitled = true
 	period := func() (Period, bool) { return Period(m.Period.Get()), wanted() }
 	m.operations = core.NewResource(cx, period, func(ctx context.Context, at Period, _ core.ResourceInfo) (Operations, error) {
 		return v.client.Operations(ctx, v.AccountID, b, at)
