@@ -476,6 +476,7 @@ func TestTrouble(t *testing.T) {
 		t.Error("the redirects can be turned on without knowing whether they are")
 	}
 	s.Handle("GET /accounts/{account}/rules/lists/{list}/{part}", refuse)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:failure", wait)
 	if !app.Exists("id:retry") {

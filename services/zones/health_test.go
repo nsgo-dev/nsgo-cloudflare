@@ -163,6 +163,7 @@ func TestHealthStale(t *testing.T) {
 	app.WaitFor("id:confirm-action", 5*time.Second)
 	app.Press("id:confirm-action")
 	app.WaitForGone("id:check-form", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.Advance(time.Second)
 	app.Press("text:api-origin")

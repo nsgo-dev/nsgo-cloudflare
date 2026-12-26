@@ -332,6 +332,7 @@ func TestAddDMARC(t *testing.T) {
 	if _, err := dns.NewClient(s.Session()).Update(t.Context(), cftest.ZoneID, now[0].ID, func(r *dns.Record) error { r.Content = `"v=DMARC1; pct=20; p=none; aspf=s"`; return nil }); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:Mail that fails the checks: Delivered as usual", wait)
 	app.Press("id:dmarc-record-edit")

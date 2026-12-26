@@ -374,8 +374,8 @@ func TestEditRules(t *testing.T) {
 	app.Press("id:rule-paused")
 	app.Press("id:rule-form-submit")
 	app.WaitFor("text:/changed elsewhere/", wait)
+	// Closed after that, the form loads what there is now.
 	app.Press("id:rule-form-cancel")
-	app.Press("id:refresh")
 	app.WaitUntil(wait, func() bool { return strings.HasPrefix(app.Find(row).Props.Label, "shop.example.com") })
 	app.ScrollIntoView(row)
 	app.Press(row)

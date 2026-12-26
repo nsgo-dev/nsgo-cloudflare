@@ -174,6 +174,7 @@ func TestItemList(t *testing.T) {
 	app.WaitFor("text:50 of 60 items", wait)
 	app.Press("id:load-more")
 	app.WaitFor("text:60 items", wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitForGone("id:loading", wait)
 	app.WaitFor("text:60 items", wait)

@@ -257,7 +257,7 @@ func TestSplitTunnels(t *testing.T) {
 	app.Press("id:routes-form-cancel")
 	confirm(app)
 	app.WaitForGone("id:routes-form", wait)
-	app.Press("id:refresh")
+	// Closed after that, the form loads what there is now.
 	app.WaitFor("text:10.50.0.0/16", wait)
 	menu(app, "turn")
 	app.WaitFor("text:/take the place of the 4 destinations/", wait)
@@ -334,6 +334,7 @@ func TestRevokedDuringRefresh(t *testing.T) {
 	s := late.New(cftest.Demo())
 	app := show(t, s.Session(), 1000, core.Environment{})
 	openDevice(app, "Pixel 9")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	old := s.Hold(http.MethodGet, device(t, s.Server, "Pixel 9").ID)
 	app.Press("id:refresh")
 	old.Given()

@@ -109,6 +109,7 @@ func TestErrorPageForm(t *testing.T) {
 	app.WaitFor("text:/changed elsewhere/", wait)
 	app.Press("id:error-page-form-cancel")
 	app.WaitForGone("id:error-page-form", wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:https://example.com/new.html", wait)
 	app.Press("id:error-page-500_errors")
