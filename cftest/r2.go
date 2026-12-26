@@ -593,6 +593,7 @@ func r2Metrics(s *Server) {
 	})
 	s.HandleGraphQL("r2StorageAdaptiveGroups", func(r *Request) Response {
 		var q struct {
+			Query     string
 			Variables struct{ Bucket, From string }
 		}
 		r.Decode(&q)
@@ -601,7 +602,15 @@ func r2Metrics(s *Server) {
 		}
 		groups := []any{}
 		if l, ok := loads[q.Variables.Bucket]; ok {
-			groups = append(groups, object{"max": object{"objectCount": l.objects, "payloadSize": l.size, "metadataSize": l.objects * 180}, "dimensions": object{"datetime": demoTime}})
+			measure := func(class string, objects, size int64) {
+				groups = append(groups, object{"max": object{"objectCount": objects, "payloadSize": size, "metadataSize": objects * 180}, "dimensions": object{"datetime": demoTime, "storageClass": class}})
+			}
+			objects, size := int64(float64(l.objects)*l.cold), int64(float64(l.size)*l.cold)
+			measure("Standard", l.objects-objects, l.size-size)
+			// Asked for together, the classes are one group with the measure of the largest.
+			if l.cold > 0 && strings.Contains(q.Query, "storageClass") {
+				measure("InfrequentAccess", objects, size)
+			}
 		}
 		return answer("r2StorageAdaptiveGroups", groups)
 	})
