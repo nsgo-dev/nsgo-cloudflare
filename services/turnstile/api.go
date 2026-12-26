@@ -136,12 +136,13 @@ func ValidDomain(name string) bool {
 
 // Client reads and changes the widgets of accounts.
 type Client struct {
+	session *session.Session
 	widgets *cfturnstile.WidgetService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{widgets: cfturnstile.NewWidgetService(s.Options()...)}
+	return &Client{session: s, widgets: cfturnstile.NewWidgetService(s.Options()...)}
 }
 
 func widgetOf(w *cfturnstile.Widget) Widget {

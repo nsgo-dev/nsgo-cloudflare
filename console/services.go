@@ -117,7 +117,7 @@ func Services(own ...zones.Page) []Service {
 		{ID: "tunnels", Section: locales.Security, Title: locales.Tunnels, Icon: lucide.Cable, Permissions: []Permission{edit("argotunnel"), edit("dns"), read("zone")}, items: tunnelItems, View: func(s *session.Session, a session.Account) core.Node {
 			return tunnels.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, Permissions: []Permission{edit("challenge_widgets")}, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, Permissions: []Permission{edit("challenge_widgets"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return turnstile.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "lists", Section: locales.Security, Title: locales.Lists, Icon: lucide.ListChecks, View: func(s *session.Session, a session.Account) core.Node {

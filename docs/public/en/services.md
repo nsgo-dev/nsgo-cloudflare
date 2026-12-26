@@ -35,7 +35,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists, DNS queries over time and by domain, decision and policy |
 | | `devices` | Devices with the client, whose they are, revoking one, client profiles with split tunnels and local domains |
 | | `tunnels` | Cloudflare Tunnel: status, hostnames with their DNS records and origin settings, private routes and virtual networks, connectors and their live logs, tokens |
-| | `turnstile` | Widgets and their secrets |
+| | `turnstile` | Widgets, their secrets and how many challenges were solved |
 | | `lists` | Lists of IP addresses, hostnames, AS numbers and redirects, CSV import, bulk redirects |
 | | `securitycenter` | Security insights by severity, what each concerns and what to do, archiving and restoring |
 | Manage account | `account` | The account's name, abuse contact and two-factor rule; your profile, the accounts you are in, invitations to you |
