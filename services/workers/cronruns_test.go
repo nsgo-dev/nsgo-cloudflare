@@ -181,7 +181,6 @@ func TestLookPastRuns(t *testing.T) {
 		open(t, app, "acme-api", "triggers")
 		app.WaitFor("text:/Last run/ >> nth=0", wait)
 		app.Advance(time.Second)
-		app.Screenshot(name + "cron-triggers")
 		openRuns(app)
 		app.WaitFor("id:past-runs >> id:past-run >> nth=0", wait)
 		app.Advance(time.Second)

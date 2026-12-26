@@ -204,7 +204,7 @@ func (f *deployForm) dialog(cx *core.Scope) core.Node {
 					done()
 					return
 				}
-				f.confirm.Ask(locales.SecretsTitle(f.cx, name), locales.SecretsText(f.cx), locales.DeployAnyway(f.cx), deploy(true), done)
+				f.confirm.AskPlain(locales.SecretsTitle(f.cx, name), locales.SecretsText(f.cx), locales.DeployAnyway(f.cx), deploy(true), done)
 			}}
 	})
 }

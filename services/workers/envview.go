@@ -124,9 +124,9 @@ func (f *envForm) dialog(cx *core.Scope) core.Node {
 				}}
 			}},
 			core.Show{When: func() bool { return len(f.names()) > 0 }, Then: func(cx *core.Scope) core.Node {
-				return scrolled(ui.FormSection{TestID: "env-names", Children: []core.Node{core.Each(f.names, func(name string) string { return name }, func(cx *core.Scope, item func() string, _ func() int) core.Node {
+				return ui.FormSection{TestID: "env-names", Children: []core.Node{core.Each(f.names, func(name string) string { return name }, func(cx *core.Scope, item func() string, _ func() int) core.Node {
 					return f.row(cx, item)
-				})}})
+				})}}
 			}},
 			f.caution(cx, func() bool {
 				all, _ := f.all()
