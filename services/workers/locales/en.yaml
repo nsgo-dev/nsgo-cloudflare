@@ -144,6 +144,10 @@ secretsTitle:
   message: "Deploy {version} with today’s secrets?"
 secretsText: "Secrets changed since this version was made. Its code will run with the ones there are now."
 deployAnyway: "Deploy anyway"
+upload: "Upload"
+uploadVersion: "Upload version"
+uploadText: "It takes no traffic until you deploy it. Its code is this file alone; bindings and settings are those of the newest version."
+versionUploaded: "Version uploaded, not deployed"
 
 realTime: "Real-time"
 stored: "Stored"
