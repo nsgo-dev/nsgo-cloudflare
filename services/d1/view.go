@@ -44,6 +44,7 @@ type page struct {
 	client    *Client
 	nav       *base.Nav[route]
 	databases *core.Resource[[]Database]
+	undelete  *undeleting
 	// kept is what the console of each database holds, by the database's ID, for its page to have when it opens again.
 	kept map[string]draft
 }
@@ -53,6 +54,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.databases = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Database, error) {
 		return p.client.List(ctx, v.AccountID)
 	})
+	p.undelete = newUndeleting(cx, p)
 	// What ran is written once and can be written again; what was not run yet is the work.
 	kit.Hold(cx, func() bool {
 		for _, d := range p.kept {
@@ -105,8 +107,11 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					}},
 			)
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "d1", Body: core.Group{body, p.createForm(cx, creating, open)},
-		Actions: []core.Node{kit.Refresh(cx, p.databases.Loading, p.databases.Refetch), kit.DashboardMenu(cx, kit.DashD1.In(p.AccountID)),
+	menu := kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.UndeleteChoose(cx), Icon: lucide.Undo2, TestID: "undelete", OnSelect: func() { p.undelete.open.Set(true) }}, kit.InDashboard(cx, kit.DashD1.In(p.AccountID)))
+	// The page of a table has a menu too, over this one.
+	menu.TestID = "menu"
+	return kit.Page{Title: locales.Title(cx), TestID: "d1", Body: core.Group{body, p.createForm(cx, creating, open), p.undelete.form(cx)},
+		Actions: []core.Node{kit.Refresh(cx, p.databases.Loading, p.databases.Refetch), menu,
 			kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: create, TestID: "create"})}}.Screen(cx)
 }
 

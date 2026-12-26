@@ -312,6 +312,16 @@ const (
 	textRestored
 	textBeforeRestore
 	textUndo
+	textReplication
+	textReplicationNote
+	textUndelete
+	textUndeleteChoose
+	textUndeleteAction
+	textNewName
+	textSameNameAsBefore
+	textUndeleteNote
+	textUndeleted
+	textUndoDelete
 	textDanger
 	textDelete
 	textDeleteText
@@ -488,6 +498,16 @@ var keyOfText = [numTexts]string{
 	"restored",
 	"beforeRestore",
 	"undo",
+	"replication",
+	"replicationNote",
+	"undelete",
+	"undeleteChoose",
+	"undeleteAction",
+	"newName",
+	"sameNameAsBefore",
+	"undeleteNote",
+	"undeleted",
+	"undoDelete",
 	"danger",
 	"delete",
 	"deleteText",
@@ -662,9 +682,19 @@ The database goes back to this bookmark. What was written since is lost.
 Database restored
 Before the last restore
 Undo…
+Read replication
+Workers that use D1's Sessions API read from copies near them. After it is turned off, copies may answer for up to a day.
+Restore a deleted database
+Restore a deleted database…
+Restore
+New name
+The name it had
+Possible for 7 days after the deletion. Time travel cannot go back to before it.
+Database restored
+Undo
 Danger zone
 Delete database
-Its tables and rows are deleted for good, and Workers bound to it stop working.
+Its tables and rows go with it, and Workers bound to it stop working. For 7 days you can restore it, later on by its ID.
 Database deleted
 Save as file
 `)
@@ -836,9 +866,19 @@ Cloudflare 在导入完成之前停止了导入。
 数据库已恢复
 上次恢复之前
 撤销…
+只读副本
+使用 D1 Sessions API 的 Worker 会从就近的副本读取。关闭后，副本最多还会响应一天。
+恢复已删除的数据库
+恢复已删除的数据库…
+恢复
+新名称
+沿用原名
+删除后 7 天内可以恢复。时间回溯无法回到恢复之前。
+数据库已恢复
+撤销
 危险操作
 删除数据库
-它的表和数据将被永久删除，绑定它的 Worker 会停止工作。
+它的表和数据将一并删除，绑定它的 Worker 会停止工作。7 天内可以恢复，之后再恢复时需要它的 ID。
 数据库已删除
 保存为文件
 `)
@@ -4038,6 +4078,76 @@ func Undo(cx *core.Scope) string { return textFor(cx, textUndo) }
 // Undo is the package's Undo in the language of msgs.
 func (msgs Messages) Undo() string { return msgs.text(textUndo) }
 
+// Replication says "Read replication"
+// in the language the app shows under cx.
+func Replication(cx *core.Scope) string { return textFor(cx, textReplication) }
+
+// Replication is the package's Replication in the language of msgs.
+func (msgs Messages) Replication() string { return msgs.text(textReplication) }
+
+// ReplicationNote says "Workers that use D1's Sessions API read from copies near them. After it is turned off, copies may answer for up to a day."
+// in the language the app shows under cx.
+func ReplicationNote(cx *core.Scope) string { return textFor(cx, textReplicationNote) }
+
+// ReplicationNote is the package's ReplicationNote in the language of msgs.
+func (msgs Messages) ReplicationNote() string { return msgs.text(textReplicationNote) }
+
+// Undelete says "Restore a deleted database"
+// in the language the app shows under cx.
+func Undelete(cx *core.Scope) string { return textFor(cx, textUndelete) }
+
+// Undelete is the package's Undelete in the language of msgs.
+func (msgs Messages) Undelete() string { return msgs.text(textUndelete) }
+
+// UndeleteChoose says "Restore a deleted database…"
+// in the language the app shows under cx.
+func UndeleteChoose(cx *core.Scope) string { return textFor(cx, textUndeleteChoose) }
+
+// UndeleteChoose is the package's UndeleteChoose in the language of msgs.
+func (msgs Messages) UndeleteChoose() string { return msgs.text(textUndeleteChoose) }
+
+// UndeleteAction says "Restore"
+// in the language the app shows under cx.
+func UndeleteAction(cx *core.Scope) string { return textFor(cx, textUndeleteAction) }
+
+// UndeleteAction is the package's UndeleteAction in the language of msgs.
+func (msgs Messages) UndeleteAction() string { return msgs.text(textUndeleteAction) }
+
+// NewName says "New name"
+// in the language the app shows under cx.
+func NewName(cx *core.Scope) string { return textFor(cx, textNewName) }
+
+// NewName is the package's NewName in the language of msgs.
+func (msgs Messages) NewName() string { return msgs.text(textNewName) }
+
+// SameNameAsBefore says "The name it had"
+// in the language the app shows under cx.
+func SameNameAsBefore(cx *core.Scope) string { return textFor(cx, textSameNameAsBefore) }
+
+// SameNameAsBefore is the package's SameNameAsBefore in the language of msgs.
+func (msgs Messages) SameNameAsBefore() string { return msgs.text(textSameNameAsBefore) }
+
+// UndeleteNote says "Possible for 7 days after the deletion. Time travel cannot go back to before it."
+// in the language the app shows under cx.
+func UndeleteNote(cx *core.Scope) string { return textFor(cx, textUndeleteNote) }
+
+// UndeleteNote is the package's UndeleteNote in the language of msgs.
+func (msgs Messages) UndeleteNote() string { return msgs.text(textUndeleteNote) }
+
+// Undeleted says "Database restored"
+// in the language the app shows under cx.
+func Undeleted(cx *core.Scope) string { return textFor(cx, textUndeleted) }
+
+// Undeleted is the package's Undeleted in the language of msgs.
+func (msgs Messages) Undeleted() string { return msgs.text(textUndeleted) }
+
+// UndoDelete says "Undo"
+// in the language the app shows under cx.
+func UndoDelete(cx *core.Scope) string { return textFor(cx, textUndoDelete) }
+
+// UndoDelete is the package's UndoDelete in the language of msgs.
+func (msgs Messages) UndoDelete() string { return msgs.text(textUndoDelete) }
+
 // Danger says "Danger zone"
 // in the language the app shows under cx.
 func Danger(cx *core.Scope) string { return textFor(cx, textDanger) }
@@ -4095,7 +4205,7 @@ func (msgs Messages) DeleteTitle(name string) string {
 	}
 }
 
-// DeleteText says "Its tables and rows are deleted for good, and Workers bound to it stop working."
+// DeleteText says "Its tables and rows go with it, and Workers bound to it stop working. For 7 days you can restore it, later on by its ID."
 // in the language the app shows under cx.
 func DeleteText(cx *core.Scope) string { return textFor(cx, textDeleteText) }
 
