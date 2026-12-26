@@ -68,7 +68,8 @@ func (t *traffic) shares(cx *core.Scope, d Dimension) core.Node {
 						return kit.Count(cx, float64(item().Count)) + " · " + i18n.FormatNumberWith(cx.Env().Language(), part(), i18n.NumberOptions{Percent: true, MaxFraction: 1})
 					})}}}
 			}
-			section := ui.FormSection{TestID: "shares", Children: []core.Node{
+			// The chart above may show another metric.
+			section := ui.FormSection{TestID: "shares", Footer: locales.Requests(cx), Children: []core.Node{
 				core.Each(shown, func(s Share) string { return s.Name }, row),
 				core.Show{When: func() bool { return !every.Get() && len(get().Shares) > fewShares }, Then: func(cx *core.Scope) core.Node {
 					return ui.FormRow{Title: locales.ShowMore(cx), Variant: ui.FormRowAccent, OnPress: func() { every.Set(true) }, TestID: "more-shares"}

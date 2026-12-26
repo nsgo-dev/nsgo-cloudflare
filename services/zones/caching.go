@@ -58,7 +58,7 @@ func (v Caching) build(cx *core.Scope) core.Node {
 				s.choice(locales.BrowserTtl(cx), BrowserCacheTTL, ttls),
 				s.toggle(locales.AlwaysOnline(cx), AlwaysOnline),
 			}},
-			ui.FormSection{Title: locales.TieredCache(cx), Children: []core.Node{
+			ui.FormSection{Children: []core.Node{
 				s.toggle(locales.TieredCacheOn(cx), TieredCache),
 				// A topology means nothing without tiers.
 				core.Show{When: func() bool { return s.value(TieredCache) == On }, Then: func(cx *core.Scope) core.Node {
