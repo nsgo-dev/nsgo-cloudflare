@@ -1,4 +1,4 @@
-// Package firewall shows and changes what a zone lets through: its WAF custom rules, IP access rules, rate limiting rules and recent security events. Client is for a program's own use, View for an app's screen.
+// Package firewall shows and changes what a zone lets through: its WAF custom rules, IP access rules, rate limiting rules, bot settings and recent security events. Client is for a program's own use, View for an app's screen.
 package firewall
 
 import (
@@ -521,6 +521,97 @@ func TargetOf(value string) (target, clean string) {
 		return "country", upper
 	}
 	return "", value
+}
+
+// What Bots does about a kind of automated visitor, besides Block and ManagedChallenge.
+const (
+	// AllowBots and AllowAI let it through, the first for Super Bot Fight Mode and the second for AI.
+	AllowBots = "allow"
+	AllowAI   = "disabled"
+	// BlockOnAds blocks it on the pages where Cloudflare finds ads.
+	BlockOnAds = "only_on_ad_pages"
+	// Disallow asks it in robots.txt to stay away and blocks crawlers that do nothing but train, both once PreferenceSync is on. Only Training has it.
+	Disallow = "disallow"
+)
+
+// Bots is what a zone does about automated visitors. What the zone does not have, as its plan decides, is nil or empty.
+type Bots struct {
+	// FightMode is Bot Fight Mode, which challenges what looks automated. It belongs to the Free plan, and may still be on after a zone left that.
+	FightMode *bool `json:"fight_mode,omitempty"`
+
+	// Definitely, Likely and Verified are what Super Bot Fight Mode does about requests by how sure Cloudflare is of them, and about the bots it knows as good: AllowBots, Block or, but for Verified, ManagedChallenge.
+	Definitely string `json:"sbfm_definitely_automated,omitempty"`
+	Likely     string `json:"sbfm_likely_automated,omitempty"`
+	Verified   string `json:"sbfm_verified_bots,omitempty"`
+	// Static has the three cover files such as images and scripts too.
+	Static    *bool `json:"sbfm_static_resource_protection,omitempty"`
+	WordPress *bool `json:"optimize_wordpress,omitempty"`
+	// JavaScript has pages run a script that tells browsers from bots. Bot Fight Mode always does.
+	JavaScript *bool `json:"enable_js,omitempty"`
+
+	// Search, Agents and Training are what happens to what AI companies send, by what it is for: AllowAI, Block or BlockOnAds, and for Training also Disallow.
+	Search   string `json:"ai_search,omitempty"`
+	Agents   string `json:"ai_user,omitempty"`
+	Training string `json:"ai_training,omitempty"`
+	// PreferenceSync writes the three into the zone's robots.txt.
+	PreferenceSync *bool `json:"bot_preference_sync_enabled,omitempty"`
+	// Labyrinth leads crawlers that ignore the rules through a maze of links.
+	Labyrinth *bool `json:"-"`
+
+	// AIBots and ManagedRobots are what Search, Agents, Training and PreferenceSync took the place of. Cloudflare has deprecated them and still answers with them.
+	AIBots        string `json:"ai_bots_protection,omitempty"`
+	ManagedRobots *bool  `json:"is_robots_txt_managed,omitempty"`
+}
+
+// Super reports whether the zone has Super Bot Fight Mode.
+func (b Bots) Super() bool { return b.Definitely != "" }
+
+// botsBody is Bots as Cloudflare writes it.
+type botsBody struct {
+	Bots
+	Crawlers string `json:"crawler_protection,omitempty"`
+	// Stale is what another plan left on.
+	Stale *struct {
+		FightMode bool `json:"fight_mode"`
+	} `json:"stale_zone_configuration,omitempty"`
+}
+
+// bots sends a request about the zone's bot settings, and reads those it answers. The SDK takes the answer for one of four plans' and drops what that plan should not have.
+func (c *Client) bots(ctx context.Context, method, zoneID string, in any) (Bots, error) {
+	var out botsBody
+	if err := c.session.JSON(ctx, method, "zones/"+url.PathEscape(zoneID)+"/bot_management", nil, in, &out); err != nil {
+		return Bots{}, err
+	}
+	b := out.Bots
+	if out.Crawlers != "" {
+		b.Labyrinth = new(out.Crawlers == "enabled")
+	}
+	if b.FightMode == nil && out.Stale != nil && out.Stale.FightMode {
+		b.FightMode = new(true)
+	}
+	return b, nil
+}
+
+// Bots returns what the zone does about automated visitors.
+func (c *Client) Bots(ctx context.Context, zoneID string) (Bots, error) {
+	return c.bots(ctx, http.MethodGet, zoneID, nil)
+}
+
+// SetBots changes the settings that change has, leaves those that are nil or empty in it, and returns them all.
+func (c *Client) SetBots(ctx context.Context, zoneID string, change Bots) (Bots, error) {
+	body := botsBody{Bots: change}
+	if change.Labyrinth != nil {
+		body.Crawlers = "disabled"
+		if *change.Labyrinth {
+			body.Crawlers = "enabled"
+		}
+	}
+	now, err := c.bots(ctx, http.MethodPut, zoneID, body)
+	if err == nil && now == (Bots{}) {
+		// An answer without the settings must not pass for a zone that has none.
+		return c.Bots(ctx, zoneID)
+	}
+	return now, err
 }
 
 // Event is a request that a security feature acted on or logged.

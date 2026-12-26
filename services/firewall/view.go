@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's custom rules, IP access rules, rate limiting rules and security events, and edits all but the events. It fills what holds it.
+// View shows a zone's custom rules, IP access rules, rate limiting rules, bot settings and security events, and edits all but the events. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -34,6 +34,7 @@ const (
 	tabRules  = "rules"
 	tabAccess = "access"
 	tabLimits = "limits"
+	tabBots   = "bots"
 	tabEvents = "events"
 )
 
@@ -56,6 +57,7 @@ type page struct {
 	// allowance is what the plan lets the rate limiting rules have.
 	allowance *core.Resource[Allowance]
 	access    *accessTab
+	bots      *botsTab
 	events    *eventsTab
 	task      *kit.Task
 	confirm   *kit.Confirm
@@ -69,6 +71,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.Allowance(ctx, v.ZoneID)
 	})
 	p.access = newAccessTab(p)
+	p.bots = newBotsTab(p)
 	p.events = newEventsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
@@ -101,16 +104,15 @@ func (p *page) show(tab string) {
 }
 
 func (p *page) screen(cx *core.Scope) base.NavPage {
-	tabs := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		{Value: tabRules, Label: locales.CustomRules(cx)}, {Value: tabAccess, Label: locales.AccessRules(cx)}, {Value: tabLimits, Label: locales.RateLimits(cx)}, {Value: tabEvents, Label: locales.Events(cx)}}}
-	body := core.VStack(ui.FillRest,
-		core.View{Style: core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{tabs}},
+	body := core.VStack(ui.FillRest, p.tabs(cx),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch p.tab.Get() {
 			case tabAccess:
 				return p.access.view(cx)
 			case tabLimits:
 				return p.limitsView(cx)
+			case tabBots:
+				return p.bots.view(cx)
 			case tabEvents:
 				return p.events.view(cx)
 			}
@@ -122,6 +124,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.access.rules.Loading()
 		case tabLimits:
 			return p.limits.rules.Loading()
+		case tabBots:
+			return p.bots.bots.Loading()
 		case tabEvents:
 			return p.events.first.Loading()
 		}
@@ -134,6 +138,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		case tabLimits:
 			p.limits.rules.Refetch()
 			p.allowance.Refetch()
+		case tabBots:
+			p.bots.bots.Refetch()
 		case tabEvents:
 			p.events.refresh()
 		default:
@@ -152,6 +158,22 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		return core.Group{}
 	})
 	return kit.Page{Title: locales.Title(cx), TestID: "firewall", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+}
+
+// tabs choose what the first page shows. They scroll sideways where they do not fit, as on a phone.
+func (p *page) tabs(cx *core.Scope) core.Node {
+	labels := map[string]*core.Ref{}
+	option := func(tab, label string) ui.Option[string] {
+		labels[tab] = &core.Ref{}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+	}
+	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
+		option(tabRules, locales.CustomRules(cx)), option(tabAccess, locales.AccessRules(cx)), option(tabLimits, locales.RateLimits(cx)), option(tabBots, locales.Bots(cx)), option(tabEvents, locales.Events(cx))}}
+	cx.Effect(func() {
+		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
+	})
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
+		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
 }
 
 // actionText is what an action of a rule or an event is called. Events write the same actions without "_", and add how a challenge ended.

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -15,7 +16,7 @@ import (
 
 func init() { services = append(services, firewallData) }
 
-// firewallData answers the zone's rulesets, IP access rules and security events. Only the first zone has any.
+// firewallData answers the zone's rulesets, IP access rules, bot settings and security events. Only the first zone has any.
 func firewallData(s *Server) {
 	type ruleset struct {
 		id, phase string
@@ -243,7 +244,83 @@ func firewallData(s *Server) {
 		return Result(map[string]any{"id": r.PathValue("rule")})
 	})
 
+	botsData(s)
 	firewallEvents(s, custom.rules, limits.rules)
+}
+
+// botsData answers what zones do about automated visitors. Each plan has settings of its own, and what is on of another plan's shows in stale_zone_configuration.
+func botsData(s *Server) {
+	policy, onOff := []any{"disabled", "block", "only_on_ad_pages"}, []any{false, true}
+	// takes are the values of each setting, a new zone's first.
+	takes := map[string][]any{
+		"fight_mode": onOff, "enable_js": onOff, "optimize_wordpress": onOff, "sbfm_static_resource_protection": onOff,
+		"sbfm_definitely_automated": {"allow", "block", "managed_challenge"}, "sbfm_likely_automated": {"allow", "block", "managed_challenge"}, "sbfm_verified_bots": {"allow", "block"},
+		"ai_bots_protection": policy, "ai_search": policy, "ai_user": policy, "ai_training": {"disabled", "disallow", "block", "only_on_ad_pages"},
+		"bot_preference_sync_enabled": onOff, "is_robots_txt_managed": onOff, "crawler_protection": {"disabled", "enabled"},
+	}
+	has := func(plan, name string) bool {
+		switch name {
+		case "fight_mode":
+			return plan == "free"
+		case "sbfm_likely_automated":
+			return plan == "business" || plan == "enterprise"
+		case "sbfm_definitely_automated", "sbfm_verified_bots", "sbfm_static_resource_protection", "optimize_wordpress":
+			return plan != "free"
+		}
+		return true
+	}
+	zones := map[string]map[string]any{ZoneID: {"sbfm_definitely_automated": "managed_challenge", "enable_js": true, "ai_training": "disallow", "bot_preference_sync_enabled": true, "crawler_protection": "enabled"}}
+	noZone := func(r *Request) Response {
+		return Refuse(http.StatusNotFound, 7003, fmt.Sprintf("Could not route to %s, perhaps your object identifier is invalid?", r.URL.Path))
+	}
+	answer := func(plan, zone string) Response {
+		out, stale := map[string]any{"using_latest_model": true}, map[string]any{}
+		for name, values := range takes {
+			value := values[0]
+			if v, ok := zones[zone][name]; ok {
+				value = v
+			}
+			if has(plan, name) {
+				out[name] = value
+			} else if value != values[0] {
+				stale[name] = value
+			}
+		}
+		if len(stale) > 0 {
+			out["stale_zone_configuration"] = stale
+		}
+		return Result(out)
+	}
+	s.Handle("GET /zones/{zone}/bot_management", func(r *Request) Response {
+		zone := r.PathValue("zone")
+		if plan := s.plan(zone); plan != "" {
+			return answer(plan, zone)
+		}
+		return noZone(r)
+	})
+	s.Handle("PUT /zones/{zone}/bot_management", func(r *Request) Response {
+		zone, in := r.PathValue("zone"), map[string]any{}
+		r.Decode(&in)
+		plan := s.plan(zone)
+		if plan == "" {
+			return noZone(r)
+		}
+		for name, value := range in {
+			values := takes[name]
+			if !slices.Contains(values, value) {
+				return Refuse(http.StatusBadRequest, 1004, fmt.Sprintf("%s: %v is not a valid value", name, value))
+			}
+			// Turning off what another plan left on is all a zone may do with it.
+			if !has(plan, name) && value != values[0] {
+				return Refuse(http.StatusForbidden, 1005, fmt.Sprintf("%s is not available on the plan of this zone", name))
+			}
+		}
+		if zones[zone] == nil {
+			zones[zone] = map[string]any{}
+		}
+		maps.Copy(zones[zone], in)
+		return answer(plan, zone)
+	})
 }
 
 // plan is the plan of zone as GET /zones/{zone} answers it now, empty when it knows no such zone. Only a handler may ask.

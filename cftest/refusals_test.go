@@ -43,6 +43,7 @@ func TestRules(t *testing.T) {
 	const (
 		buckets  = account + "/r2/buckets"
 		bucket   = buckets + "/acme-assets"
+		bots     = "zones/" + cftest.ZoneID + "/bot_management"
 		kv       = account + "/storage/kv/namespaces"
 		widgets  = account + "/challenges/widgets"
 		filters  = account + "/rules/lists"
@@ -76,6 +77,8 @@ func TestRules(t *testing.T) {
 		"Registrar taken domain":      {http.MethodPost, account + "/registrar/registrations", object{"domain_name": "example.com"}, object{"domain_name": "acme-shop.com"}},
 		"Registrar extension":         {http.MethodPost, account + "/registrar/registrations", object{"domain_name": "acme-shop.lol"}, object{"domain_name": "acme-shop.net"}},
 		"Registrar term":              {http.MethodPost, account + "/registrar/registrations", object{"domain_name": "acme-shop.ai", "years": 1}, object{"domain_name": "acme-shop.ai", "years": 2}},
+		"Bot action":                  {http.MethodPut, bots, object{"sbfm_verified_bots": "managed_challenge"}, object{"sbfm_verified_bots": "block"}},
+		"Bot setting of a plan":       {http.MethodPut, bots, object{"sbfm_likely_automated": "block"}, object{"sbfm_definitely_automated": "block"}},
 		"Turnstile name":              {http.MethodPost, widgets, with(widget, "name", long(255)), with(widget, "name", long(254))},
 		"Turnstile mode":              {http.MethodPost, widgets, with(widget, "mode", "visible"), with(widget, "mode", "invisible")},
 		"Turnstile clearance":         {http.MethodPost, widgets, with(widget, "clearance_level", "all"), with(widget, "clearance_level", "interactive")},
