@@ -66,6 +66,17 @@ func TestRefusedWithOK(t *testing.T) {
 	}
 }
 
+// TestNullAnswer reads an answer that is nothing but null, of which the SDK makes no page.
+func TestNullAnswer(t *testing.T) {
+	z, _ := in(reply{status: 200, contentType: "application/json", body: strings.NewReader("null\n")})
+	if page, err := z.List(t.Context(), zones.ZoneListParams{}); page != nil || err == nil || !strings.Contains(session.Message(err), "nothing in it") {
+		t.Fatalf("null reads as %v, %v", page, err)
+	}
+	if err := pause(t, z); err == nil {
+		t.Fatal("a change answered with null passes for done")
+	}
+}
+
 func TestWebPage(t *testing.T) {
 	const page = "<html><body>Sign in to the hotel's network</body></html>"
 	z, _ := in(reply{status: 200, contentType: "text/html; charset=utf-8", body: strings.NewReader(page)})
