@@ -187,7 +187,8 @@ func (v View) sidebar(accounts func() []session.Account, account func() session.
 							options[i] = ui.Option[string]{Value: a.ID, Label: a.Name}
 						}
 						return options
-					}}),
+					}},
+				accountInfo{session: v.Session, account: account}),
 			core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{TestID: "services", Sections: sections, Selected: selected, OnSelect: pick}}},
 		}
 		return core.VStack(ui.FillRest, append(children, v.footer())...)

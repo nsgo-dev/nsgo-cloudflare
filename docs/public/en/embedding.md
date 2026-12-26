@@ -61,7 +61,7 @@ Some take more:
 
 ## Show the console
 
-`console.View` has the account switcher and every service in a sidebar, one column at a time in a window narrower than 720 points:
+`console.View` has every service in a sidebar under the account switcher, whose info button shows the account's ID and what the session signs in with. It shows one column at a time in a window narrower than 720 points:
 
 ```go
 console.View{Session: s}
