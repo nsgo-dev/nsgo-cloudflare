@@ -32,8 +32,8 @@ func (d *detail) ruleSection(cx *core.Scope) core.Node {
 		return ui.FormSection{Title: locales.Rules(cx), TestID: "rules", Children: []core.Node{
 			core.Each(get, func(r Rule) string { return r.ID }, func(cx *core.Scope, item func() Rule, _ func() int) core.Node {
 				state := func() string { return ruleText(cx, item()) }
-				return kit.Row(ui.FormRow{TitleFunc: func() string { return item().Host }, DetailFunc: func() string { return strings.Join(item().Paths, ", ") }, Control: kit.Aside(state), TestID: "rule-" + item().ID,
-					OnPress: func() { d.editRule(core.Untracked(cx, item)) }}, state)
+				return kit.Row(ui.FormRow{TitleFunc: func() string { return item().Host }, DetailFunc: func() string { return strings.Join(item().Paths, ", ") }, Value: state, TestID: "rule-" + item().ID,
+					OnPress: func() { d.editRule(core.Untracked(cx, item)) }})
 			}),
 			ui.FormRow{Title: locales.AddRule(cx), Variant: ui.FormRowAccent, TestID: "add-rule", OnPress: func() {
 				d.editRule(Rule{Host: core.Untracked(cx, d.now).Name, Paths: []string{"*"}})
