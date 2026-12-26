@@ -660,17 +660,23 @@ type workersSocket struct {
 	closed chan struct{}
 }
 
-// DialSocket opens the socket of a tail, which tells of a few runs at once and of another every few seconds, so a demo's live log moves without a network. The client of package workers finds it on its session's transport.
-func (s *Server) DialSocket(ctx context.Context, address, protocol string) (interface {
+// stream is an open socket.
+type stream = interface {
 	Read(ctx context.Context) ([]byte, error)
 	Write(ctx context.Context, message []byte) error
 	Ping(ctx context.Context) error
 	Close() error
-}, error) {
+}
+
+// DialSocket opens the socket of a tail, or of a connector's log, which tells of a few runs or lines at once and of another every few seconds, so a demo's live log moves without a network. The clients of packages workers and tunnels find it on their session's transport.
+func (s *Server) DialSocket(ctx context.Context, address, protocol string) (stream, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	u, err := url.Parse(address)
+	if err == nil && u.Host == "management.argotunnel.com" {
+		return s.dialConnector(u.Query().Get("access_token"), u.Query().Get("connector_id"))
+	}
 	if err != nil || protocol != "trace-v1" {
 		return nil, fmt.Errorf("cftest: no socket at %s for %q", address, protocol)
 	}

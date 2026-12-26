@@ -3,6 +3,8 @@ package workers
 import (
 	"io"
 	"time"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 )
 
 // ParseSource and ParseEvent give tests what Cloudflare may answer without a server.
@@ -14,7 +16,7 @@ func ParseEvent(data string) (Event, bool) { return parseEvent([]byte(data)) }
 
 // Hurry shortens the waits of c's tails.
 func (c *Client) Hurry() *Client {
-	c.upkeep = upkeep{ping: 20 * time.Millisecond, backoff: []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}, settled: time.Minute}
+	c.upkeep = socket.Upkeep{Ping: 20 * time.Millisecond, Backoff: []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}, Settled: time.Minute}
 	return c
 }
 

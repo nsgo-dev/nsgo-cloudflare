@@ -134,7 +134,7 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 
 ## Follow a live log or an answer
 
-`workers.Client.Tail` and the `Chat` and `Stream` methods of `workersai` return sequences to range over. Breaking the loop ends the request:
+`workers.Client.Tail`, `tunnels.Client.Logs` and the `Chat` and `Stream` methods of `workersai` return sequences to range over. Breaking the loop ends the request:
 
 ```go
 func follow(ctx context.Context, s *session.Session, accountID string) error {

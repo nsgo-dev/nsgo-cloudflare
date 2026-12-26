@@ -1,10 +1,11 @@
 package workers
 
 import (
+	"context"
+	"iter"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -12,108 +13,9 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers/locales"
 )
-
-// maxEntries bounds the live log: the oldest go as new ones come.
-const maxEntries = 500
-
-// entry is an event of the live log, numbered as they come.
-type entry struct {
-	id int
-	Event
-}
-
-// log is a script's live log. It outlives its tab, so what came before is still there after a look elsewhere, while the connection does not.
-type log struct {
-	entries *core.Signal[[]entry] // the newest last
-	// held came while paused.
-	held   *core.Signal[[]entry]
-	paused *core.Signal[bool]
-	state  *core.Signal[TailState]
-	err    *core.Signal[error]
-	// retry connects again after the tail gave up.
-	retry *core.Signal[int]
-	next  int
-}
-
-func newLog(cx *core.Scope) *log {
-	return &log{entries: core.NewSignalFunc[[]entry](cx, nil, nil), held: core.NewSignalFunc[[]entry](cx, nil, nil), paused: core.NewSignal(cx, false),
-		state: core.NewSignal(cx, TailConnecting), err: core.NewSignal[error](cx, nil), retry: core.NewSignal(cx, 0)}
-}
-
-// add puts events at the end.
-func (l *log) add(events []Event) {
-	to := l.entries
-	if l.paused.GetUntracked() {
-		to = l.held
-	}
-	all := slices.Clone(to.GetUntracked())
-	for _, e := range events {
-		l.next++
-		all = append(all, entry{l.next, e})
-	}
-	to.Set(newest(all))
-}
-
-func newest(all []entry) []entry { return all[max(len(all)-maxEntries, 0):] }
-
-func (l *log) pause(on bool) {
-	l.paused.Set(on)
-	if !on {
-		l.entries.Set(newest(slices.Concat(l.entries.GetUntracked(), l.held.GetUntracked())))
-		l.held.Set(nil)
-	}
-}
-
-func (l *log) clear() {
-	l.entries.Set(nil)
-	l.held.Set(nil)
-}
-
-// follow runs the tail while cx, the tab's scope, lives.
-func (s *scriptPage) follow(cx *core.Scope) {
-	l := s.log
-	cx.Effect(func() {
-		l.retry.Get()
-		l.state.Set(TailConnecting)
-		l.err.Set(nil)
-		ctx := cx.Context()
-		// post drops what a tail that was left still says.
-		post := func(fn func()) {
-			cx.Post(func() {
-				if ctx.Err() == nil {
-					fn()
-				}
-			})
-		}
-		go func() {
-			// A busy script has hundreds of runs a second, which show together, a few times a second.
-			var mu sync.Mutex
-			var waiting []Event
-			flush := func() {
-				mu.Lock()
-				events := waiting
-				waiting = nil
-				mu.Unlock()
-				l.add(events)
-			}
-			for event, err := range s.client.Tail(ctx, s.AccountID, s.name, func(state TailState) { post(func() { l.state.Set(state) }) }) {
-				if err != nil {
-					post(func() { l.err.Set(err) })
-					return
-				}
-				mu.Lock()
-				waiting = append(waiting, event)
-				first := len(waiting) == 1
-				mu.Unlock()
-				if first {
-					time.AfterFunc(100*time.Millisecond, func() { post(flush) })
-				}
-			}
-		}()
-	})
-}
 
 // failedOnly is the filter for runs that went wrong, beside "2" to "5" for the classes of statuses.
 const failedOnly = "failed"
@@ -121,25 +23,29 @@ const failedOnly = "failed"
 // logs is the live log's tab.
 func (s *scriptPage) logs(cx *core.Scope) core.Node {
 	l := s.log
-	s.follow(cx)
+	l.Follow(cx, func() kit.Stream[Event] {
+		return func(ctx context.Context, state func(socket.State)) iter.Seq2[Event, error] {
+			return s.client.Tail(ctx, s.AccountID, s.name, func(t TailState) { state(socket.State(t)) })
+		}
+	})
 	query, status := core.NewSignal(cx, ""), core.NewSignal(cx, "")
-	open, chosen := core.NewSignal(cx, false), core.NewSignalFunc(cx, entry{}, nil)
+	open, chosen := core.NewSignal(cx, false), core.NewSignalFunc(cx, Event{}, nil)
 	// The list asks for the key of every row, and each row for its entry: one filtering serves them all.
-	shown := core.NewMemoFunc(cx, func() []entry {
+	shown := core.NewMemoFunc(cx, func() []kit.LiveItem[Event] {
 		q, want := query.Get(), status.Get()
-		all := l.entries.Get()
+		all := l.Items.Get()
 		if q == "" && want == "" {
 			return all
 		}
-		return slices.DeleteFunc(slices.Clone(all), func(e entry) bool { return !e.matches(q, want) })
+		return slices.DeleteFunc(slices.Clone(all), func(i kit.LiveItem[Event]) bool { return !i.Value.matches(q, want) })
 	}, nil).Get
 	blank := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch {
-		case len(l.entries.Get()) > 0:
+		case len(l.Items.Get()) > 0:
 			return kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"}
-		case l.err.Get() != nil:
-			return kit.Failure(cx, l.err.Get, l.again)
-		case l.state.Get() == TailLive:
+		case l.Err.Get() != nil:
+			return kit.Failure(cx, l.Err.Get, l.Again)
+		case l.State.Get() == socket.Live:
 			return kit.Blank{Icon: lucide.Radio, Title: locales.WaitingForRequests(cx), TestID: "waiting"}
 		}
 		return core.VStack(core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter}, ui.Spinner{Label: locales.Connecting(cx)})
@@ -158,12 +64,12 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 				Options: []ui.Option[string]{{Label: locales.AllStatuses(cx)}, {Value: failedOnly, Label: locales.Failed(cx)}, {Value: "2", Label: "2xx"}, {Value: "3", Label: "3xx"}, {Value: "4", Label: "4xx"}, {Value: "5", Label: "5xx"}}}}
 		controls := []core.Node{s.stateBadge(cx),
 			ui.IconButton{LabelFunc: func() string {
-				if l.paused.Get() {
+				if l.Paused.Get() {
 					return locales.Resume(cx)
 				}
 				return locales.Pause(cx)
-			}, Icon: lucide.Pause, Selected: l.paused.Get, OnPress: func() { l.pause(!l.paused.GetUntracked()) }, TestID: "pause"},
-			ui.IconButton{Icon: lucide.Eraser, Label: locales.Clear(cx), Disabled: func() bool { return len(l.entries.Get())+len(l.held.Get()) == 0 }, OnPress: l.clear, TestID: "clear"}}
+			}, Icon: lucide.Pause, Selected: l.Paused.Get, OnPress: func() { l.Pause(!l.Paused.GetUntracked()) }, TestID: "pause"},
+			ui.IconButton{Icon: lucide.Eraser, Label: locales.Clear(cx), Disabled: func() bool { return len(l.Items.Get())+len(l.Held.Get()) == 0 }, OnPress: l.Clear, TestID: "clear"}}
 		if compact.Get() {
 			// On one line the badge's longer texts would leave no room to read what is searched for.
 			return kit.Bar(core.VStack(core.Style{Gap: 8, FlexGrow: 1, MinWidth: core.Pt(0)}, core.HStack(core.Style{Gap: 8}, filters...),
@@ -173,29 +79,27 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 	}
 	return core.Group{
 		core.View{Style: core.Style{FlexShrink: core.NoShrink}, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{core.Dynamic(bar)}},
-		core.Show{When: func() bool { return len(l.entries.Get()) > 0 }, Then: func(cx *core.Scope) core.Node { return kit.Trouble(cx, l.err.Get, l.again) }},
+		core.Show{When: func() bool { return len(l.Items.Get()) > 0 }, Then: func(cx *core.Scope) core.Node { return kit.Trouble(cx, l.Err.Get, l.Again) }},
 		// New runs come at the end, which stays in view until the reader scrolls away from it.
-		core.List{TestID: "log", Style: ui.FillRest, EstimatedSize: 44, Count: func() int { return len(shown()) }, Key: func(i int) any { return shown()[i].id }, Empty: blank,
-			MaintainVisibleContentPosition: &core.VisibleContentPosition{AutoscrollToBottomThreshold: 48}, InitialScrollIndex: max(len(l.entries.GetUntracked())-1, 0),
+		core.List{TestID: "log", Style: ui.FillRest, EstimatedSize: 44, Count: func() int { return len(shown()) }, Key: func(i int) any { return shown()[i].ID }, Empty: blank,
+			MaintainVisibleContentPosition: &core.VisibleContentPosition{AutoscrollToBottomThreshold: 48}, InitialScrollIndex: max(len(l.Items.GetUntracked())-1, 0),
 			Row: func(cx *core.Scope, r core.ListRow) core.Node {
-				return logRow(cx, func() entry {
+				return logRow(cx, func() Event {
 					if all, i := shown(), r.Index(); i < len(all) {
-						return all[i]
+						return all[i].Value
 					}
-					return entry{}
-				}, func(e entry) {
+					return Event{}
+				}, func(e Event) {
 					chosen.Set(e)
 					open.Set(true)
 				})
 			}},
-		core.Dynamic(func(cx *core.Scope) core.Node { return logDialog(cx, open, chosen.Get().Event) }),
+		core.Dynamic(func(cx *core.Scope) core.Node { return logDialog(cx, open, chosen.Get()) }),
 	}
 }
 
-func (l *log) again() { l.retry.Set(l.retry.GetUntracked() + 1) }
-
-// matches reports whether the entry has query somewhere in it and the status wanted.
-func (e entry) matches(query, status string) bool {
+// matches reports whether the event has query somewhere in it and the status wanted.
+func (e Event) matches(query, status string) bool {
 	switch status {
 	case "":
 	case failedOnly:
@@ -222,14 +126,14 @@ func (s *scriptPage) stateBadge(cx *core.Scope) core.Node {
 	l := s.log
 	return core.HStack(core.Style{AlignItems: core.AlignCenter, FlexShrink: core.NoShrink}, ui.Badge{TestID: "log-state", TextFunc: func() string {
 		switch {
-		case l.err.Get() != nil:
+		case l.Err.Get() != nil:
 			return locales.Disconnected(cx)
-		case l.state.Get() == TailConnecting:
+		case l.State.Get() == socket.Connecting:
 			return locales.Connecting(cx)
-		case l.state.Get() == TailReconnecting:
+		case l.State.Get() == socket.Reconnecting:
 			return locales.Reconnecting(cx)
-		case l.paused.Get():
-			if n := len(l.held.Get()); n > 0 {
+		case l.Paused.Get():
+			if n := len(l.Held.Get()); n > 0 {
 				return locales.PausedWith(cx, n)
 			}
 			return locales.Paused(cx)
@@ -237,11 +141,11 @@ func (s *scriptPage) stateBadge(cx *core.Scope) core.Node {
 		return locales.Live(cx)
 	}, VariantFunc: func() ui.BadgeVariant {
 		switch {
-		case l.err.Get() != nil:
+		case l.Err.Get() != nil:
 			return ui.BadgeDanger
-		case l.state.Get() == TailReconnecting:
+		case l.State.Get() == socket.Reconnecting:
 			return ui.BadgeWarn
-		case l.state.Get() == TailLive && !l.paused.Get():
+		case l.State.Get() == socket.Live && !l.Paused.Get():
 			return ui.BadgeSuccess
 		}
 		return ui.BadgeNeutral
@@ -252,7 +156,7 @@ func (s *scriptPage) stateBadge(cx *core.Scope) core.Node {
 const maxLines = 4
 
 // logRow is an event: its time, result and what it was, with its console below.
-func logRow(cx *core.Scope, get func() entry, show func(entry)) core.Node {
+func logRow(cx *core.Scope, get func() Event, show func(Event)) core.Node {
 	mono := core.Style{FontFamily: ui.Mono, FontSize: 12, LineHeight: 17}
 	muted := mono.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink})
 	lines := func() []logLine {

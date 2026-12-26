@@ -9,12 +9,12 @@ import (
 	"iter"
 	"net/url"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -92,17 +92,11 @@ const (
 // tailProtocol is the WebSocket subprotocol of a tail.
 const tailProtocol = "trace-v1"
 
-// upkeep is the times by which a tail keeps its connection.
-type upkeep struct {
-	// ping is how often it asks whether the connection still stands, and how long it waits for the answer.
-	ping time.Duration
-	// backoff are the waits before each attempt to connect again; it gives up after the last.
-	backoff []time.Duration
-	// settled is how long a connection must stand to forget the attempts before it.
-	settled time.Duration
-}
+// Socket is the open connection of a tail. Its messages are whole, so a fake can be a channel of JSON. It stands for its literal type, so another package can make one without importing this one.
+type Socket = socket.Conn
 
-var defaultUpkeep = upkeep{ping: 10 * time.Second, backoff: []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second}, settled: 10 * time.Second}
+// Dialer connects to url, asking for the WebSocket subprotocol a tail speaks.
+type Dialer func(ctx context.Context, url, protocol string) (Socket, error)
 
 // Tail follows the script's runs as they end, until the loop over it breaks or ctx ends, neither of which is an error. It connects again when the connection drops, and renews the tail before it expires. onState, unless nil, hears how the connection stands, on the loop's goroutine; a failure Cloudflare will not take back, or too many of them, ends the loop with its error.
 //
@@ -116,50 +110,19 @@ var defaultUpkeep = upkeep{ping: 10 * time.Second, backoff: []time.Duration{time
 // Cloudflare lets ten tails follow a script at once, so leave the loop when nobody looks.
 func (c *Client) Tail(ctx context.Context, accountID, script string, onState func(TailState)) iter.Seq2[Event, error] {
 	return func(yield func(Event, error) bool) {
-		state := func(s TailState) {
+		state := func(s socket.State) {
 			if onState != nil {
-				onState(s)
+				onState(TailState(s))
 			}
 		}
-		state(TailConnecting)
-		// A first connection that fails says why at once: a wrong name or a missing permission does not mend itself.
-		for attempt, first := 0, true; ; first = false {
-			var since time.Time
-			err := c.follow(ctx, accountID, script, func() {
-				since = time.Now()
-				state(TailLive)
-			}, func(e Event) bool { return yield(e, nil) })
-			switch {
-			case errors.Is(err, errStop) || ctx.Err() != nil:
-				return
-			case errors.Is(err, errExpired):
-				continue
-			case first && since.IsZero() || refused(err):
-				yield(Event{}, err)
-				return
-			}
-			if !since.IsZero() && time.Since(since) >= c.upkeep.settled {
-				attempt = 0
-			}
-			if attempt == len(c.upkeep.backoff) {
-				yield(Event{}, err)
-				return
-			}
-			state(TailReconnecting)
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(c.upkeep.backoff[attempt]):
-			}
-			attempt++
+		err := c.upkeep.Follow(ctx, state, refused, func(live func()) error {
+			return c.follow(ctx, accountID, script, live, func(e Event) bool { return yield(e, nil) })
+		})
+		if err != nil {
+			yield(Event{}, err)
 		}
 	}
 }
-
-var (
-	errStop    = errors.New("the loop ended")
-	errExpired = errors.New("the tail expires")
-)
 
 // refused reports whether err is Cloudflare's last word, as for a script that was deleted, rather than a hitch.
 func refused(err error) bool {
@@ -200,46 +163,13 @@ func (c *Client) follow(ctx context.Context, accountID, script string, live func
 	defer stop(nil)
 	// An expired tail keeps its connection and falls silent, so it is replaced before that.
 	if left := time.Until(expiry(made.ExpiresAt)) - time.Minute; left > 0 {
-		timer := time.AfterFunc(left, func() { stop(errExpired) })
+		timer := time.AfterFunc(left, func() { stop(socket.ErrRenew) })
 		defer timer.Stop()
 	}
-	var waiting atomic.Bool
-	go keepAlive(reading, conn, c.upkeep.ping, &waiting, stop)
-	for {
-		waiting.Store(true)
-		data, err := conn.Read(reading)
-		waiting.Store(false)
-		if err != nil {
-			if cause := context.Cause(reading); cause != nil {
-				return cause
-			}
-			return fmt.Errorf("the live log's connection dropped: %w", err)
-		}
-		event, ok := parseEvent(data)
-		if ok && !yield(event) {
-			return errStop
-		}
-	}
-}
-
-// keepAlive pings conn until ctx ends, and stops the reader when an answer stays out. An answer only arrives while the reader waits, so a slow caller, whose loop body is running, is not a dropped connection.
-func keepAlive(ctx context.Context, conn Socket, every time.Duration, waiting *atomic.Bool, stop context.CancelCauseFunc) {
-	ticker := time.NewTicker(every)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-		ping, cancel := context.WithTimeout(ctx, every)
-		err := conn.Ping(ping)
-		cancel()
-		if err != nil && waiting.Load() {
-			stop(fmt.Errorf("the live log's connection dropped: %w", err))
-			return
-		}
-	}
+	return c.upkeep.Read(reading, conn, func(message []byte) bool {
+		event, ok := parseEvent(message)
+		return !ok || yield(event)
+	})
 }
 
 // expiry is when a tail ends, the zero time when Cloudflare's answer cannot be read, which renews nothing.

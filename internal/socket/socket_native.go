@@ -1,6 +1,6 @@
 //go:build !js
 
-package workers
+package socket
 
 import (
 	"net/http"
@@ -9,5 +9,5 @@ import (
 )
 
 func dialOptions(client *http.Client, protocol string) *websocket.DialOptions {
-	return &websocket.DialOptions{HTTPClient: client, Subprotocols: []string{protocol}}
+	return &websocket.DialOptions{HTTPClient: client, Subprotocols: protocols(protocol)}
 }

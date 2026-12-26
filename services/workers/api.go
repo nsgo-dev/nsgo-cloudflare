@@ -22,6 +22,7 @@ import (
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -69,7 +70,7 @@ type Client struct {
 	// Dial opens the socket of a tail. NewClient's connects with the session's HTTP client; a test puts a fake here.
 	Dial Dialer
 
-	upkeep    upkeep
+	upkeep    socket.Upkeep
 	session   *session.Session
 	scripts   *cfworkers.ScriptService
 	domains   *cfworkers.DomainService
@@ -80,7 +81,7 @@ type Client struct {
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{Dial: dialer(s.HTTPClient()), upkeep: defaultUpkeep, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
+	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
 		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...)}
 }
 

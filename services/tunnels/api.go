@@ -22,6 +22,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -259,6 +260,10 @@ func (c Config) body() map[string]any {
 
 // Client reads and changes the tunnels of accounts.
 type Client struct {
+	// Dial opens the socket Logs reads. NewClient's connects with the session's HTTP client; a test puts a fake here.
+	Dial Dialer
+
+	upkeep  socket.Upkeep
 	session *session.Session
 	tunnels *zero_trust.TunnelCloudflaredService
 	zones   *zones.ZoneService
@@ -269,7 +274,7 @@ type Client struct {
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, tunnels: zero_trust.NewTunnelCloudflaredService(s.Options()...), zones: zones.NewZoneService(s.Options()...), records: cfdns.NewRecordService(s.Options()...), networks: newNetworks(s)}
+	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, tunnels: zero_trust.NewTunnelCloudflaredService(s.Options()...), zones: zones.NewZoneService(s.Options()...), records: cfdns.NewRecordService(s.Options()...), networks: newNetworks(s)}
 }
 
 func tunnelOf(t *shared.CloudflareTunnel) Tunnel {
