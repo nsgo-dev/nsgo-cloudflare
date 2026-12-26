@@ -143,7 +143,7 @@ func (f *filtering) form(cx *core.Scope, t Table, asked Condition) core.Node {
 	at := f.at
 	full := core.Style{Width: core.Pct(100)}
 	var set Condition
-	return kit.Form{Open: f.open, Title: locales.FilterRows(cx), Action: locales.FilterRows(cx), TestID: "filter-form",
+	return kit.Form{Open: f.open, Title: locales.FilterRows(cx), Action: locales.FilterRows(cx), TestID: "filter-form", Reads: true,
 		// An empty text is a value to be equal to, and in every text there is.
 		Valid: func() bool { o := op.Get(); return text.Get() != "" || !o.takesValue() || o == OpEqual || o == OpNot },
 		Submit: func() func(ctx context.Context) error {
