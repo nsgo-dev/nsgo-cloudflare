@@ -141,7 +141,6 @@ const (
 	textKindOperator
 	textDoes
 	textEnabled
-	textStatus
 	textOn
 	textOff
 	textNoRules
@@ -380,7 +379,6 @@ var keyOfText = [numTexts]string{
 	"kindOperator",
 	"does",
 	"enabled",
-	"status",
 	"on",
 	"off",
 	"noRules",
@@ -617,7 +615,6 @@ function
 operator
 Action
 Enabled
-Status
 On
 Off
 No rules
@@ -854,7 +851,6 @@ URL 重写
 运算符
 操作
 启用
-状态
 开
 关
 没有规则
@@ -1499,13 +1495,6 @@ func Enabled(cx *core.Scope) string { return textFor(cx, textEnabled) }
 
 // Enabled is the package's Enabled in the language of msgs.
 func (msgs Messages) Enabled() string { return msgs.text(textEnabled) }
-
-// Status says "Status"
-// in the language the app shows under cx.
-func Status(cx *core.Scope) string { return textFor(cx, textStatus) }
-
-// Status is the package's Status in the language of msgs.
-func (msgs Messages) Status() string { return msgs.text(textStatus) }
 
 // On says "On"
 // in the language the app shows under cx.

@@ -2,6 +2,7 @@ package rules_test
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -283,6 +284,64 @@ func TestPageRulesClient(t *testing.T) {
 	}
 	if all, err = c.PageRules(t.Context(), cftest.ZoneID); err != nil || len(all) != 2 {
 		t.Fatalf("PageRules = %+v, %v", all, err)
+	}
+}
+
+// TestMovePageRule changes the priority of as few rules as it can, and turns one off without another change.
+func TestMovePageRule(t *testing.T) {
+	s := cftest.Demo()
+	c := rules.NewClient(s.Session())
+	read := func() []rules.PageRule {
+		t.Helper()
+		all, err := c.PageRules(t.Context(), cftest.ZoneID)
+		if err != nil || len(all) != 3 {
+			t.Fatalf("PageRules = %+v, %v", all, err)
+		}
+		return all
+	}
+	was := read()
+	patches := func() (n int) {
+		for _, r := range s.Requests() {
+			if strings.HasPrefix(r, "PATCH ") {
+				n++
+			}
+		}
+		return n
+	}
+	for _, move := range []struct {
+		id, before string
+		want       [3]int
+		patches    int
+	}{
+		{was[1].ID, was[0].ID, [3]int{1, 0, 2}, 1},
+		{was[1].ID, was[2].ID, [3]int{0, 1, 2}, 1},
+		{was[2].ID, was[0].ID, [3]int{2, 0, 1}, 1},
+		{was[2].ID, "", [3]int{0, 1, 2}, 2},
+		{was[2].ID, "", [3]int{0, 1, 2}, 0},
+	} {
+		before := patches()
+		if err := c.MovePageRule(t.Context(), cftest.ZoneID, move.id, move.before); err != nil {
+			t.Fatal(err)
+		}
+		for i, r := range read() {
+			if r.ID != was[move.want[i]].ID {
+				t.Errorf("moving %s before %q put %s at %d", move.id, move.before, r.ID, i)
+			}
+		}
+		if n := patches() - before; n > move.patches {
+			t.Errorf("moving %s before %q took %d changes, want %d at most", move.id, move.before, n, move.patches)
+		}
+	}
+	if err := c.EnablePageRule(t.Context(), cftest.ZoneID, was[0].ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if now := read()[0]; now.Enabled || now.ID != was[0].ID || len(now.Actions) != len(was[0].Actions) {
+		t.Errorf("turned off, the rule is %+v", now)
+	}
+	for _, err := range []error{c.EnablePageRule(t.Context(), cftest.ZoneID, "none", true), c.MovePageRule(t.Context(), cftest.ZoneID, "none", "")} {
+		if !errors.Is(err, rules.ErrGone) {
+			t.Errorf("a rule that is gone: %v", err)
+		}
 	}
 }
 
@@ -1084,6 +1143,46 @@ func TestPageRules(t *testing.T) {
 	}
 	app = open(t, s, otherZone, "pagerules")
 	app.WaitFor("id:no-page-rules", wait)
+}
+
+// TestSwitchPageRule turns a rule on, moves it and says why Cloudflare refuses, on a phone too.
+func TestSwitchPageRule(t *testing.T) {
+	for _, width := range []core.Points{desk, 360} {
+		s := cftest.Demo()
+		app := show(t, s.Session(), cftest.ZoneID, width, mac("en-US", false))
+		read := func() []rules.PageRule {
+			all, err := rules.NewClient(s.Session()).PageRules(t.Context(), cftest.ZoneID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return all
+		}
+		was := read()
+		if width < desk {
+			choose(app, "kind", "Page rules")
+		} else {
+			app.Press("id:tab-pagerules")
+		}
+		first := "id:page-rule-" + was[0].ID
+		app.WaitFor(first, wait)
+		app.Press(first + " >> label:Enable " + was[0].Target)
+		app.WaitUntil(wait, func() bool { return !read()[0].Enabled })
+		app.WaitUntil(wait, func() bool { return app.Enabled(first + " >> id:page-rule-enabled") })
+		app.Press(first + " >> id:page-rule-menu")
+		app.WaitFor("id:page-rule-down", wait)
+		if app.Enabled("id:page-rule-up") {
+			t.Error("the first rule can move up")
+		}
+		app.Press("id:page-rule-down")
+		app.WaitUntil(wait, func() bool { return read()[1].ID == was[0].ID })
+		app.WaitUntil(wait, func() bool { return app.Enabled(first + " >> id:page-rule-enabled") })
+		s.Handle("PATCH /zones/{zone}/pagerules/{rule}", func(*cftest.Request) cftest.Response {
+			return cftest.Refuse(400, 1004, "Page Rule validation failed")
+		})
+		app.Press(first + " >> id:page-rule-enabled")
+		app.WaitFor("text:/Page Rule validation failed/", wait)
+		app.WaitUntil(wait, func() bool { return !app.Find(first + " >> id:page-rule-enabled").Props.Checked })
+	}
 }
 
 // TestOnDemand loads a kind of rules when its tab first shows, and again when asked to.
