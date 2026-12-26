@@ -90,7 +90,6 @@ func (p *deploymentPage) live() bool {
 type actions struct{ retry, rollback, remove bool }
 
 func (p *deploymentPage) menu(cx *core.Scope) core.Node {
-	open := core.NewSignal(cx, false)
 	can := core.NewMemo(cx, func() actions {
 		d, ok := p.deployment.Get()
 		project, known := p.project.Get()
@@ -99,22 +98,11 @@ func (p *deploymentPage) menu(cx *core.Scope) core.Node {
 		}
 		return actions{retry: project.Source != nil && d.State.Finished(), rollback: d.Environment == Production && d.State == Deployed && !p.live(), remove: !p.live()}
 	})
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		var items []core.Node
-		if can.Get().retry {
-			items = append(items, ui.MenuItem{Text: locales.Retry(cx), Icon: lucide.RotateCcw, TestID: "retry-deployment", OnSelect: p.retry})
-		}
-		if can.Get().rollback {
-			items = append(items, ui.MenuItem{Text: locales.Rollback(cx), Icon: lucide.Undo2, TestID: "rollback", OnSelect: p.rollback})
-		}
-		if can.Get().remove {
-			items = append(items, ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-deployment", OnSelect: p.remove})
-		}
-		if len(items) == 0 {
-			return nil
-		}
-		return kit.More(open, locales.More(cx), items...)
-	})
+	return kit.MoreWhile(locales.More(cx),
+		kit.Choice{When: func() bool { return can.Get().retry }, Item: ui.MenuItem{Text: locales.Retry(cx), Icon: lucide.RotateCcw, TestID: "retry-deployment", OnSelect: p.retry}},
+		kit.Choice{When: func() bool { return can.Get().rollback }, Item: ui.MenuItem{Text: locales.Rollback(cx), Icon: lucide.Undo2, TestID: "rollback", OnSelect: p.rollback}},
+		kit.Choice{When: func() bool { return can.Get().remove }, Item: ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-deployment", OnSelect: p.remove}},
+	)
 }
 
 func (p *deploymentPage) retry() {
