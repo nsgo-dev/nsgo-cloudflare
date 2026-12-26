@@ -20,7 +20,10 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 // start shows the demo account's queues in a window of width points, 900 for a desktop's.
 func start(t *testing.T, s *cftest.Server, width core.Points, dark ...bool) *nsgotest.App {
@@ -685,8 +688,6 @@ func TestPhoneForm(t *testing.T) {
 
 // TestChinese joins the parts of a consumer's summary as Chinese does.
 func TestChinese(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
 		return queues.View{Session: cftest.Demo().Session(), AccountID: cftest.AccountID}
 	},
@@ -709,6 +710,7 @@ func TestLook(t *testing.T) {
 		shot(app, "create")
 		app.Press("id:queue-form-cancel")
 		open(t, app, "orders")
+		app.WaitFor("id:chart", 5*time.Second)
 		shot(app, "queue")
 		app.Press("id:consumer")
 		shot(app, "consumer")
@@ -722,6 +724,14 @@ func TestLook(t *testing.T) {
 		app.Press("id:more")
 		app.Press("id:purge")
 		shot(app, "purge")
+	})
+	t.Run("metrics", func(t *testing.T) {
+		app := start(t, cftest.Demo(), 900)
+		open(t, app, "orders")
+		app.Press("id:period-month")
+		app.Press("id:metric-dead")
+		app.WaitFor("id:chart", 5*time.Second)
+		shot(app, "queue-metrics")
 	})
 	t.Run("messages", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900)
@@ -768,6 +778,13 @@ func TestLook(t *testing.T) {
 		app.Press("id:pull")
 		app.WaitFor("text:/A-20311/", 5*time.Second)
 		shot(app, "phone-pulled")
+	})
+	t.Run("phone metrics", func(t *testing.T) {
+		app := start(t, cftest.Demo(), 360)
+		open(t, app, "orders")
+		app.Press("id:metric-delivered")
+		app.WaitFor("id:chart", 5*time.Second)
+		shot(app, "phone-queue-metrics")
 	})
 	t.Run("dark", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900, true)

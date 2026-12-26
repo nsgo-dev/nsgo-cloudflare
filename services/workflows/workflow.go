@@ -22,6 +22,7 @@ type tab uint8
 
 const (
 	tabInstances tab = iota
+	tabMetrics
 	tabVersions
 	tabDetails
 )
@@ -51,6 +52,7 @@ type workflowPage struct {
 	instances *core.Resource[chunk]
 	next      *kit.Task
 	poll      *poll
+	metrics   *metrics
 
 	starting   *core.Signal[bool]
 	id, params *core.Signal[string]
@@ -86,18 +88,33 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 		}
 	})
 
+	measured := core.NewSignal(cx, false)
+	cx.Effect(func() {
+		if w.tab.Get() == tabMetrics {
+			measured.Set(true)
+		}
+	})
+	w.metrics = newMetrics(cx, w, measured.Get)
+
 	refetch := func() {
 		w.workflow.Refetch()
-		if w.tab.GetUntracked() == tabInstances {
+		switch w.tab.GetUntracked() {
+		case tabInstances:
 			w.instances.Refetch()
+			return
+		case tabMetrics:
+			w.metrics.runs.Refetch()
 			return
 		}
 		w.versions.Refetch()
 		w.account.Refetch()
 	}
 	loading := func() bool {
-		if w.tab.Get() == tabInstances {
+		switch w.tab.Get() {
+		case tabInstances:
 			return w.instances.Loading()
+		case tabMetrics:
+			return w.metrics.runs.Loading()
 		}
 		return w.versions.Loading() || w.workflow.Loading()
 	}
@@ -113,10 +130,13 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 		},
 		Body: core.Group{
 			tabs(name, w.tab, ui.Option[tab]{Value: tabInstances, Label: locales.Instances(cx), TestID: "tab-instances"},
+				ui.Option[tab]{Value: tabMetrics, Label: locales.Metrics(cx), TestID: "tab-metrics"},
 				ui.Option[tab]{Value: tabVersions, Label: locales.Versions(cx), TestID: "tab-versions"},
 				ui.Option[tab]{Value: tabDetails, Label: locales.Details(cx), TestID: "tab-details"}),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				switch w.tab.Get() {
+				case tabMetrics:
+					return kit.Scroll(w.metrics)
 				case tabVersions:
 					return w.versionList(cx)
 				case tabDetails:

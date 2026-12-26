@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -28,6 +29,8 @@ type queueState struct {
 	consumers        []map[string]any
 	messages         []*queueMessage
 	created          time.Time
+	// load is how many messages go through it in a busy hour.
+	load float64
 }
 
 // spent reports whether m was pulled as often as the queue's consumer lets it, after which it is not delivered again.
@@ -64,6 +67,7 @@ func queuesData(s *Server) {
 	worker := func(name string) map[string]any { return map[string]any{"type": "worker", "script": name} }
 
 	orders := add(AccountID, "orders")
+	orders.load = 420
 	orders.producers = []map[string]any{worker("checkout-api"), worker("admin")}
 	consumer(orders, map[string]any{"type": "worker", "script_name": "order-worker", "dead_letter_queue": "orders-failed",
 		"settings": map[string]any{"batch_size": 25, "max_retries": 5, "retry_delay": 30, "max_wait_time_ms": 10000, "max_concurrency": nil}})
@@ -79,7 +83,7 @@ func queuesData(s *Server) {
 
 	uploads := add(AccountID, "image-uploads")
 	uploads.producers = []map[string]any{{"type": "r2_bucket", "bucket_name": "acme-media"}}
-	uploads.paused, uploads.delay = true, 60
+	uploads.paused, uploads.delay, uploads.load = true, 60, 9
 	consumer(uploads, map[string]any{"type": "worker", "script_name": "thumbnailer", "dead_letter_queue": "", "settings": map[string]any{"batch_size": 10, "max_retries": 3, "retry_delay": 0, "max_wait_time_ms": 5000, "max_concurrency": 4}})
 	for i := range 130 {
 		send(uploads, "json", fmt.Sprintf(`{"action":"PutObject","bucket":"acme-media","object":{"key":"products/%04d.jpg","size":%d}}`, 130-i, 180000+i*977), time.Duration(130-i)*7*time.Minute)
@@ -162,6 +166,76 @@ func queuesData(s *Server) {
 			return Refuse(http.StatusNotFound, 11000, "The specified queue does not exist.")
 		}
 	}
+	numbers := func(each func(q *queueState, at time.Time, i int, busy, hours float64) []map[string]any) Handler {
+		return func(r *Request) Response {
+			var in struct {
+				Query     string
+				Variables struct{ Account, Queue, From, To string }
+			}
+			r.Decode(&in)
+			i := slices.IndexFunc(accounts[in.Variables.Account], func(q *queueState) bool { return q.id == in.Variables.Queue })
+			return overTime(in.Query, in.Variables.From, in.Variables.To, func(at time.Time, n int, busy, hours float64) []map[string]any {
+				if i < 0 {
+					return nil
+				}
+				return each(accounts[in.Variables.Account][i], at, n, busy, hours)
+			})
+		}
+	}
+	// A provider was down in the fifteenth hour or day.
+	trouble := func(i int) bool { return i%24 == 15 }
+	s.HandleGraphQL("queueBacklogAdaptiveGroups", numbers(func(q *queueState, at time.Time, i int, busy, hours float64) []map[string]any {
+		waiting := q.load * busy / 50
+		if q.paused {
+			waiting = 0
+		}
+		if trouble(i) {
+			waiting *= 9
+		}
+		for _, m := range q.messages {
+			if m.sent.Before(at.Add(time.Duration(hours) * time.Hour)) {
+				waiting++
+			}
+		}
+		if waiting == 0 {
+			return nil
+		}
+		return []map[string]any{{"avg": map[string]any{"messages": waiting, "bytes": waiting * 310}}}
+	}))
+	// delivers reports whether q's consumer had messages at a time: a paused queue's had none since the oldest that waits.
+	delivers := func(q *queueState, at time.Time) bool {
+		return q.load > 0 && (!q.paused || len(q.messages) == 0 || at.Before(q.messages[0].sent))
+	}
+	s.HandleGraphQL("queueConsumerMetricsAdaptiveGroups", numbers(func(q *queueState, at time.Time, i int, busy, _ float64) []map[string]any {
+		if !delivers(q, at) {
+			return nil
+		}
+		running := 1 + q.load*busy/200
+		if trouble(i) {
+			running *= 2.5
+		}
+		return []map[string]any{{"avg": map[string]any{"concurrency": running}}}
+	}))
+	s.HandleGraphQL("queueMessageOperationsAdaptiveGroups", numbers(func(q *queueState, at time.Time, i int, busy, hours float64) []map[string]any {
+		if !delivers(q, at) {
+			return nil
+		}
+		group := func(outcome string, count, retries float64) map[string]any {
+			return map[string]any{"count": math.Round(count), "avg": map[string]any{"retryCount": retries}, "dimensions": map[string]any{"outcome": outcome}}
+		}
+		all, retries := q.load*busy*hours, 0.04+0.03*busy
+		groups := []map[string]any{}
+		if trouble(i) {
+			retries, all = 1.6, all*0.95
+			outcome := "fail"
+			if to, _ := q.consumers[0]["dead_letter_queue"].(string); to != "" {
+				outcome = "dlq"
+			}
+			groups = append(groups, group(outcome, max(all*0.05, 1), 5))
+		}
+		return append(groups, group("success", all, retries))
+	}))
+
 	const base = "/accounts/{account}/queues"
 	s.Handle("GET "+base, func(r *Request) Response {
 		list := []map[string]any{}

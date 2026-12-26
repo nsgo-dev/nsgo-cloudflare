@@ -119,6 +119,7 @@ const (
 	textWorker
 	textClass
 	textInstances
+	textMetrics
 	textVersions
 	textDetails
 	textMore
@@ -157,6 +158,12 @@ const (
 	textUnknown
 	textCreated
 	textDuration
+	textStartedRuns
+	textErrorRate
+	textAverageSeconds
+	textAverageMinutes
+	textAverageHours
+	textAverageDays
 	textLoading
 	textThePlans
 	textKeptByPlan
@@ -259,6 +266,7 @@ var keyOfText = [numTexts]string{
 	"worker",
 	"class",
 	"instances",
+	"metrics",
 	"versions",
 	"details",
 	"more",
@@ -297,6 +305,12 @@ var keyOfText = [numTexts]string{
 	"unknown",
 	"created",
 	"duration",
+	"startedRuns",
+	"errorRate",
+	"averageSeconds",
+	"averageMinutes",
+	"averageHours",
+	"averageDays",
 	"loading",
 	"thePlans",
 	"keptByPlan",
@@ -388,31 +402,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkflowsSearch workflowsNo workflowsNo workflows matchNameWorkerClassInstancesVersionsDetailsMoreWorker deletedNever runQueuedRunningWaitingPausingPausedRolling backCompleteErroredTerminatedStatusAll statusesDelete workflowDelete this workflow?Workflow deletedStart instanceStartInstance startedInstance IDGenerated when emptyUp to 100 letters, digits, - and _, not starting with -Another instance has this ID.ParametersNot valid JSONOver 1 MBSearch or enter an IDNo instancesStarted byAPIScheduleEventUnknownCreatedDurationLoadingthe plan’s defaultKept for 3 days after the end on the Free plan, 7 to 30 on PaidRetentionCounted from the end of an instance, whose code may set its own. Defaults: 3 days on the Free plan; 7 on Paid, or 30 for workflows from before September 2026.Complete or terminatedPlan’s defaultSchedules–JurisdictionLast instanceNeverIDLimitsInstances at onceAccount’s limitSteps per instance1,024 on Free, 10,000 on PaidOutput per stepVersionLanguageJavaScriptPythonCurrentNo versionsStepsDataPauseResumeRestartTerminateRoll back and terminatePauses after the current stepInstance pausedInstance resumedRestart this instance?It runs again from the first step with the same parameters. Its log and output are lost.Instance restartedTerminate this instance?It stops now and cannot be resumed. What its steps did stays.Its steps are undone where the code says how, then it stops for good.Instance terminatedRolling backSend eventEvent sentEvent typeUp to 100 letters, digits, - and _, not starting with -PayloadSendSteps rolled backRollback failedNo steps yetStepTypeSleepEvent waitRollbackTerminationAttemptsAttemptsOutputNo outputNo parametersErrorHidden by the codeRetryingSleepingReceivedTimed outStoppedStartedEndedQueuedWakesTimes outScheduleScheduled forEventRetry policyRetriesRetry delaySet by the codeAttempt timeoutRestart from hereThis step and those after it run again. What they returned is lost.This step is no longer in the logNo instance has this ID, or it is no longer keptThe log may cut this output short.",
+var textsEn = i18n.NewTexts("WorkflowsSearch workflowsNo workflowsNo workflows matchNameWorkerClassInstancesMetricsVersionsDetailsMoreWorker deletedNever runQueuedRunningWaitingPausingPausedRolling backCompleteErroredTerminatedStatusAll statusesDelete workflowDelete this workflow?Workflow deletedStart instanceStartInstance startedInstance IDGenerated when emptyUp to 100 letters, digits, - and _, not starting with -Another instance has this ID.ParametersNot valid JSONOver 1 MBSearch or enter an IDNo instancesStarted byAPIScheduleEventUnknownCreatedDurationStartedError rateAverage duration, secAverage duration, minAverage duration, hrAverage duration, daysLoadingthe plan’s defaultKept for 3 days after the end on the Free plan, 7 to 30 on PaidRetentionCounted from the end of an instance, whose code may set its own. Defaults: 3 days on the Free plan; 7 on Paid, or 30 for workflows from before September 2026.Complete or terminatedPlan’s defaultSchedules–JurisdictionLast instanceNeverIDLimitsInstances at onceAccount’s limitSteps per instance1,024 on Free, 10,000 on PaidOutput per stepVersionLanguageJavaScriptPythonCurrentNo versionsStepsDataPauseResumeRestartTerminateRoll back and terminatePauses after the current stepInstance pausedInstance resumedRestart this instance?It runs again from the first step with the same parameters. Its log and output are lost.Instance restartedTerminate this instance?It stops now and cannot be resumed. What its steps did stays.Its steps are undone where the code says how, then it stops for good.Instance terminatedRolling backSend eventEvent sentEvent typeUp to 100 letters, digits, - and _, not starting with -PayloadSendSteps rolled backRollback failedNo steps yetStepTypeSleepEvent waitRollbackTerminationAttemptsAttemptsOutputNo outputNo parametersErrorHidden by the codeRetryingSleepingReceivedTimed outStoppedStartedEndedQueuedWakesTimes outScheduleScheduled forEventRetry policyRetriesRetry delaySet by the codeAttempt timeoutRestart from hereThis step and those after it run again. What they returned is lost.This step is no longer in the logNo instance has this ID, or it is no longer keptThe log may cut this output short.",
 	[]uint16{
-		9, 16, 12, 18, 4, 6, 5, 9, 8, 7, 4, 14, 9, 6, 7, 7,
-		7, 6, 12, 8, 7, 10, 6, 12, 15, 21, 16, 14, 5, 16, 11, 20,
-		55, 29, 10, 14, 9, 21, 12, 10, 3, 8, 5, 7, 7, 8, 7, 20,
-		63, 9, 158, 22, 16, 9, 3, 12, 13, 5, 2, 6, 17, 17, 18, 29,
-		15, 7, 8, 10, 6, 7, 11, 5, 4, 5, 6, 7, 9, 23, 29, 15,
-		16, 22, 88, 18, 24, 61, 69, 19, 12, 10, 10, 10, 55, 7, 4, 17,
-		15, 12, 4, 4, 5, 10, 8, 11, 8, 8, 6, 9, 13, 5, 18, 8,
-		8, 8, 9, 7, 7, 5, 6, 5, 9, 8, 13, 5, 12, 7, 11, 15,
-		15, 17, 67, 33, 48, 34,
+		9, 16, 12, 18, 4, 6, 5, 9, 7, 8, 7, 4, 14, 9, 6, 7,
+		7, 7, 6, 12, 8, 7, 10, 6, 12, 15, 21, 16, 14, 5, 16, 11,
+		20, 55, 29, 10, 14, 9, 21, 12, 10, 3, 8, 5, 7, 7, 8, 7,
+		10, 21, 21, 20, 22, 7, 20, 63, 9, 158, 22, 16, 9, 3, 12, 13,
+		5, 2, 6, 17, 17, 18, 29, 15, 7, 8, 10, 6, 7, 11, 5, 4,
+		5, 6, 7, 9, 23, 29, 15, 16, 22, 88, 18, 24, 61, 69, 19, 12,
+		10, 10, 10, 55, 7, 4, 17, 15, 12, 4, 4, 5, 10, 8, 11, 8,
+		8, 6, 9, 13, 5, 18, 8, 8, 8, 9, 7, 7, 5, 6, 5, 9,
+		8, 13, 5, 12, 7, 11, 15, 15, 17, 67, 33, 48, 34,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workflows搜索工作流没有工作流没有匹配的工作流名称Worker类实例版本详情更多Worker 已删除从未运行排队中运行中等待中正在暂停已暂停正在回滚已完成出错已终止状态所有状态删除工作流删除这个工作流？工作流已删除启动实例启动实例已启动实例 ID留空则自动生成最多 100 个字母、数字、- 和 _，不能以 - 开头已有实例使用这个 ID。参数不是有效的 JSON超过 1 MB搜索或输入 ID没有实例触发方式API定时事件未知创建时间用时正在加载按方案默认结束后保留时间：免费方案 3 天，付费方案 7 至 30 天保留时间从实例结束时算起，代码可为单个实例另行设置。默认值：免费方案 3 天；付费方案 7 天，2026 年 9 月之前创建的工作流为 30 天。已完成或已终止方案默认值定时–数据管辖区最近一次实例从未ID限制同时运行的实例账户上限每个实例的步骤免费方案 1,024，付费方案 10,000每个步骤的输出版本语言JavaScriptPython当前没有版本步骤数据暂停继续重新启动终止回滚并终止当前步骤结束后暂停实例已暂停实例已继续重新启动这个实例？将用相同的参数从第一步重新运行。现有的日志和输出会丢失。实例已重新启动终止这个实例？实例会立即停止，无法继续。各步骤已完成的操作不会撤销。先撤销代码中定义了回滚的步骤，再永久停止。实例已终止正在回滚发送事件事件已发送事件类型最多 100 个字母、数字、- 和 _，不能以 - 开头内容发送步骤已回滚回滚失败还没有步骤步骤类型休眠等待事件回滚终止尝试次数尝试记录输出没有输出没有参数错误已由代码隐藏等待重试休眠中已收到已超时已停止开始时间结束时间排队时间唤醒时间超时时间定时计划时间事件重试策略重试重试间隔由代码决定单次超时从这里重新启动这个步骤及之后的步骤会重新运行，它们的输出会丢失。日志中已没有这个步骤没有使用这个 ID 的实例，或已不再保留日志中的输出可能不完整。",
+var textsZhHans = i18n.NewTexts("Workflows搜索工作流没有工作流没有匹配的工作流名称Worker类实例指标版本详情更多Worker 已删除从未运行排队中运行中等待中正在暂停已暂停正在回滚已完成出错已终止状态所有状态删除工作流删除这个工作流？工作流已删除启动实例启动实例已启动实例 ID留空则自动生成最多 100 个字母、数字、- 和 _，不能以 - 开头已有实例使用这个 ID。参数不是有效的 JSON超过 1 MB搜索或输入 ID没有实例触发方式API定时事件未知创建时间用时已启动错误率平均用时（秒）平均用时（分钟）平均用时（小时）平均用时（天）正在加载按方案默认结束后保留时间：免费方案 3 天，付费方案 7 至 30 天保留时间从实例结束时算起，代码可为单个实例另行设置。默认值：免费方案 3 天；付费方案 7 天，2026 年 9 月之前创建的工作流为 30 天。已完成或已终止方案默认值定时–数据管辖区最近一次实例从未ID限制同时运行的实例账户上限每个实例的步骤免费方案 1,024，付费方案 10,000每个步骤的输出版本语言JavaScriptPython当前没有版本步骤数据暂停继续重新启动终止回滚并终止当前步骤结束后暂停实例已暂停实例已继续重新启动这个实例？将用相同的参数从第一步重新运行。现有的日志和输出会丢失。实例已重新启动终止这个实例？实例会立即停止，无法继续。各步骤已完成的操作不会撤销。先撤销代码中定义了回滚的步骤，再永久停止。实例已终止正在回滚发送事件事件已发送事件类型最多 100 个字母、数字、- 和 _，不能以 - 开头内容发送步骤已回滚回滚失败还没有步骤步骤类型休眠等待事件回滚终止尝试次数尝试记录输出没有输出没有参数错误已由代码隐藏等待重试休眠中已收到已超时已停止开始时间结束时间排队时间唤醒时间超时时间定时计划时间事件重试策略重试重试间隔由代码决定单次超时从这里重新启动这个步骤及之后的步骤会重新运行，它们的输出会丢失。日志中已没有这个步骤没有使用这个 ID 的实例，或已不再保留日志中的输出可能不完整。",
 	[]uint16{
-		9, 15, 15, 24, 6, 6, 3, 6, 6, 6, 6, 16, 12, 9, 9, 9,
-		12, 9, 12, 9, 6, 9, 6, 12, 15, 24, 18, 12, 6, 15, 9, 21,
-		60, 30, 6, 20, 11, 18, 12, 12, 3, 6, 6, 6, 12, 6, 12, 15,
-		70, 12, 171, 21, 15, 6, 3, 15, 18, 6, 2, 6, 21, 12, 21, 40,
-		21, 6, 6, 10, 6, 6, 12, 6, 6, 6, 6, 12, 6, 15, 27, 15,
-		15, 27, 84, 21, 21, 81, 63, 15, 12, 12, 15, 12, 60, 6, 6, 15,
-		12, 15, 6, 6, 6, 12, 6, 6, 12, 12, 6, 12, 12, 6, 18, 12,
-		9, 9, 9, 9, 12, 12, 12, 12, 12, 6, 12, 6, 12, 6, 12, 15,
-		12, 21, 75, 30, 52, 36,
+		9, 15, 15, 24, 6, 6, 3, 6, 6, 6, 6, 6, 16, 12, 9, 9,
+		9, 12, 9, 12, 9, 6, 9, 6, 12, 15, 24, 18, 12, 6, 15, 9,
+		21, 60, 30, 6, 20, 11, 18, 12, 12, 3, 6, 6, 6, 12, 6, 9,
+		9, 21, 24, 24, 21, 12, 15, 70, 12, 171, 21, 15, 6, 3, 15, 18,
+		6, 2, 6, 21, 12, 21, 40, 21, 6, 6, 10, 6, 6, 12, 6, 6,
+		6, 6, 12, 6, 15, 27, 15, 15, 27, 84, 21, 21, 81, 63, 15, 12,
+		12, 15, 12, 60, 6, 6, 15, 12, 15, 6, 6, 6, 12, 6, 6, 12,
+		12, 6, 12, 12, 6, 18, 12, 9, 9, 9, 9, 12, 12, 12, 12, 12,
+		6, 12, 6, 12, 6, 12, 15, 12, 21, 75, 30, 52, 36,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -667,6 +681,13 @@ func Instances(cx *core.Scope) string { return textFor(cx, textInstances) }
 
 // Instances is the package's Instances in the language of msgs.
 func (msgs Messages) Instances() string { return msgs.text(textInstances) }
+
+// Metrics says "Metrics"
+// in the language the app shows under cx.
+func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
+
+// Metrics is the package's Metrics in the language of msgs.
+func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
 
 // Versions says "Versions"
 // in the language the app shows under cx.
@@ -1127,6 +1148,48 @@ func Duration(cx *core.Scope) string { return textFor(cx, textDuration) }
 
 // Duration is the package's Duration in the language of msgs.
 func (msgs Messages) Duration() string { return msgs.text(textDuration) }
+
+// StartedRuns says "Started"
+// in the language the app shows under cx.
+func StartedRuns(cx *core.Scope) string { return textFor(cx, textStartedRuns) }
+
+// StartedRuns is the package's StartedRuns in the language of msgs.
+func (msgs Messages) StartedRuns() string { return msgs.text(textStartedRuns) }
+
+// ErrorRate says "Error rate"
+// in the language the app shows under cx.
+func ErrorRate(cx *core.Scope) string { return textFor(cx, textErrorRate) }
+
+// ErrorRate is the package's ErrorRate in the language of msgs.
+func (msgs Messages) ErrorRate() string { return msgs.text(textErrorRate) }
+
+// AverageSeconds says "Average duration, sec"
+// in the language the app shows under cx.
+func AverageSeconds(cx *core.Scope) string { return textFor(cx, textAverageSeconds) }
+
+// AverageSeconds is the package's AverageSeconds in the language of msgs.
+func (msgs Messages) AverageSeconds() string { return msgs.text(textAverageSeconds) }
+
+// AverageMinutes says "Average duration, min"
+// in the language the app shows under cx.
+func AverageMinutes(cx *core.Scope) string { return textFor(cx, textAverageMinutes) }
+
+// AverageMinutes is the package's AverageMinutes in the language of msgs.
+func (msgs Messages) AverageMinutes() string { return msgs.text(textAverageMinutes) }
+
+// AverageHours says "Average duration, hr"
+// in the language the app shows under cx.
+func AverageHours(cx *core.Scope) string { return textFor(cx, textAverageHours) }
+
+// AverageHours is the package's AverageHours in the language of msgs.
+func (msgs Messages) AverageHours() string { return msgs.text(textAverageHours) }
+
+// AverageDays says "Average duration, days"
+// in the language the app shows under cx.
+func AverageDays(cx *core.Scope) string { return textFor(cx, textAverageDays) }
+
+// AverageDays is the package's AverageDays in the language of msgs.
+func (msgs Messages) AverageDays() string { return msgs.text(textAverageDays) }
 
 // Loading says "Loading"
 // in the language the app shows under cx.

@@ -18,9 +18,9 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `webanalytics` | Web Analytics: sites and their snippets, rules, visits, page views, top pages, countries, referrers, browsers, Core Web Vitals |
 | Compute | `workers` | Scripts, versions, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, metrics, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
-| | `workflows` | Workflows, their instances step by step, events |
+| | `workflows` | Workflows, their instances step by step, events, metrics |
 | | `pages` | Projects, deployments and their logs, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
-| | `queues` | Queues, consumers, messages |
+| | `queues` | Queues, consumers, messages, metrics |
 | Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS and lifecycle, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, import and export of SQL files, migrations, time travel |
 | | `kv` | Namespaces, keys and values, metrics |
