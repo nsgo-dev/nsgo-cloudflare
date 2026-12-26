@@ -233,7 +233,8 @@ func within(t *testing.T, app *nsgotest.App, width core.Points, ids ...string) {
 func TestGitPhone(t *testing.T) {
 	app := start(t, cftest.Demo(), 360, "acme-docs")
 	app.WaitFor("id:tabs", wait)
-	app.Press("text:Settings")
+	app.ScrollIntoView("id:tab-settings")
+	app.Press("id:tab-settings")
 	app.WaitFor("id:watched-paths", wait)
 	inside := func(ids ...string) { t.Helper(); within(t, app, 360, ids...) }
 	inside("id:production-branch", "id:preview-pushes", "id:watched-paths", "id:pr-comments")

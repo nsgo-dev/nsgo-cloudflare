@@ -66,6 +66,7 @@ var Parameters = map[string][]string{
 	"DeleteProjectTitle":   {"name"},
 	"DeleteProjectText":    {"host"},
 	"Except":               {"all", "rules"},
+	"LimitRule":            {"most"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -86,6 +87,7 @@ type Translation struct {
 	DeleteProjectTitle   func(name string) string
 	DeleteProjectText    func(host string) string
 	Except               func(all string, rules string) string
+	LimitRule            func(most string) string
 }
 
 var supplyMu sync.Mutex
@@ -217,6 +219,45 @@ const (
 	textPathIncludes
 	textPathExcludes
 	textStarRule
+	textFunctions
+	textBindings
+	textAddBinding
+	textEdit
+	textType
+	textId
+	textJurisdiction
+	textEntrypoint
+	textDataset
+	textChoose
+	textFind
+	textLoading
+	textNoMatch
+	textNoneHere
+	textTypeKv
+	textTypeD1
+	textTypeR2
+	textTypeQueue
+	textTypeService
+	textTypeDurableObject
+	textTypeVectorize
+	textTypeHyperdrive
+	textTypeAnalytics
+	textTypeAi
+	textTypeBrowser
+	textTypeCertificate
+	textRuntime
+	textCompatibilityDate
+	textLatestDate
+	textCompatibilityFlags
+	textSmartPlacement
+	textCpuLimit
+	textPlanLimit
+	textCpuLimitMs
+	textDailyLimit
+	textFailOpen
+	textFailClosed
+	textDateRule
+	textLimitKept
 	numTexts
 )
 
@@ -346,10 +387,49 @@ var keyOfText = [numTexts]string{
 	"pathIncludes",
 	"pathExcludes",
 	"starRule",
+	"functions",
+	"bindings",
+	"addBinding",
+	"edit",
+	"type",
+	"id",
+	"jurisdiction",
+	"entrypoint",
+	"dataset",
+	"choose",
+	"find",
+	"loading",
+	"noMatch",
+	"noneHere",
+	"typeKv",
+	"typeD1",
+	"typeR2",
+	"typeQueue",
+	"typeService",
+	"typeDurableObject",
+	"typeVectorize",
+	"typeHyperdrive",
+	"typeAnalytics",
+	"typeAi",
+	"typeBrowser",
+	"typeCertificate",
+	"runtime",
+	"compatibilityDate",
+	"latestDate",
+	"compatibilityFlags",
+	"smartPlacement",
+	"cpuLimit",
+	"planLimit",
+	"cpuLimitMs",
+	"dailyLimit",
+	"failOpen",
+	"failClosed",
+	"dateRule",
+	"limitKept",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.",
+var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.",
 	[]uint16{
 		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
 		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
@@ -358,11 +438,14 @@ var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects ma
 		16, 12, 14, 6, 7, 10, 11, 7, 5, 7, 12, 8, 9, 11, 6, 19,
 		12, 10, 4, 5, 9, 7, 9, 12, 29, 35, 39, 70, 34, 7, 4, 17,
 		5, 14, 7, 16, 14, 11, 2, 3, 4, 24, 17, 19, 14, 15, 21, 22,
-		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47,
+		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47, 9, 8, 11, 4, 4,
+		2, 12, 10, 7, 6, 6, 7, 10, 21, 12, 11, 9, 5, 6, 14, 15,
+		10, 16, 10, 17, 16, 7, 18, 17, 19, 15, 9, 14, 34, 34, 17, 10,
+		39, 30,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。",
+var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。",
 	[]uint16{
 		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
 		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
@@ -371,7 +454,10 @@ var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹�
 		21, 15, 15, 6, 9, 12, 9, 9, 6, 6, 12, 10, 7, 12, 6, 18,
 		12, 12, 6, 3, 6, 6, 9, 12, 30, 30, 36, 60, 34, 6, 6, 12,
 		6, 12, 6, 12, 9, 12, 6, 6, 3, 30, 18, 21, 12, 15, 12, 12,
-		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41,
+		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41, 9, 6, 12, 6, 6,
+		2, 9, 9, 9, 6, 6, 12, 15, 21, 15, 12, 12, 6, 6, 14, 16,
+		10, 16, 10, 17, 11, 9, 12, 18, 12, 12, 10, 15, 44, 35, 21, 9,
+		47, 34,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -456,6 +542,7 @@ func init() {
 		i18n.MessageSpec{Key: "deleteProjectTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteProjectText", Params: []i18n.Param{{Name: "host", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "except", Params: []i18n.Param{{Name: "all", Kind: i18n.ParamString}, {Name: "rules", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "limitRule", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -524,6 +611,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Except != nil {
 		s.Except = t.Except
+	}
+	if t.LimitRule != nil {
+		s.LimitRule = t.LimitRule
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1929,3 +2019,319 @@ func StarRule(cx *core.Scope) string { return textFor(cx, textStarRule) }
 
 // StarRule is the package's StarRule in the language of msgs.
 func (msgs Messages) StarRule() string { return msgs.text(textStarRule) }
+
+// Functions says "Functions"
+// in the language the app shows under cx.
+func Functions(cx *core.Scope) string { return textFor(cx, textFunctions) }
+
+// Functions is the package's Functions in the language of msgs.
+func (msgs Messages) Functions() string { return msgs.text(textFunctions) }
+
+// Bindings says "Bindings"
+// in the language the app shows under cx.
+func Bindings(cx *core.Scope) string { return textFor(cx, textBindings) }
+
+// Bindings is the package's Bindings in the language of msgs.
+func (msgs Messages) Bindings() string { return msgs.text(textBindings) }
+
+// AddBinding says "Add binding"
+// in the language the app shows under cx.
+func AddBinding(cx *core.Scope) string { return textFor(cx, textAddBinding) }
+
+// AddBinding is the package's AddBinding in the language of msgs.
+func (msgs Messages) AddBinding() string { return msgs.text(textAddBinding) }
+
+// Edit says "Edit"
+// in the language the app shows under cx.
+func Edit(cx *core.Scope) string { return textFor(cx, textEdit) }
+
+// Edit is the package's Edit in the language of msgs.
+func (msgs Messages) Edit() string { return msgs.text(textEdit) }
+
+// Type says "Type"
+// in the language the app shows under cx.
+func Type(cx *core.Scope) string { return textFor(cx, textType) }
+
+// Type is the package's Type in the language of msgs.
+func (msgs Messages) Type() string { return msgs.text(textType) }
+
+// Id says "ID"
+// in the language the app shows under cx.
+func Id(cx *core.Scope) string { return textFor(cx, textId) }
+
+// Id is the package's Id in the language of msgs.
+func (msgs Messages) Id() string { return msgs.text(textId) }
+
+// Jurisdiction says "Jurisdiction"
+// in the language the app shows under cx.
+func Jurisdiction(cx *core.Scope) string { return textFor(cx, textJurisdiction) }
+
+// Jurisdiction is the package's Jurisdiction in the language of msgs.
+func (msgs Messages) Jurisdiction() string { return msgs.text(textJurisdiction) }
+
+// Entrypoint says "Entrypoint"
+// in the language the app shows under cx.
+func Entrypoint(cx *core.Scope) string { return textFor(cx, textEntrypoint) }
+
+// Entrypoint is the package's Entrypoint in the language of msgs.
+func (msgs Messages) Entrypoint() string { return msgs.text(textEntrypoint) }
+
+// Dataset says "Dataset"
+// in the language the app shows under cx.
+func Dataset(cx *core.Scope) string { return textFor(cx, textDataset) }
+
+// Dataset is the package's Dataset in the language of msgs.
+func (msgs Messages) Dataset() string { return msgs.text(textDataset) }
+
+// Choose says "Choose"
+// in the language the app shows under cx.
+func Choose(cx *core.Scope) string { return textFor(cx, textChoose) }
+
+// Choose is the package's Choose in the language of msgs.
+func (msgs Messages) Choose() string { return msgs.text(textChoose) }
+
+// Find says "Search"
+// in the language the app shows under cx.
+func Find(cx *core.Scope) string { return textFor(cx, textFind) }
+
+// Find is the package's Find in the language of msgs.
+func (msgs Messages) Find() string { return msgs.text(textFind) }
+
+// Loading says "Loading"
+// in the language the app shows under cx.
+func Loading(cx *core.Scope) string { return textFor(cx, textLoading) }
+
+// Loading is the package's Loading in the language of msgs.
+func (msgs Messages) Loading() string { return msgs.text(textLoading) }
+
+// NoMatch says "No matches"
+// in the language the app shows under cx.
+func NoMatch(cx *core.Scope) string { return textFor(cx, textNoMatch) }
+
+// NoMatch is the package's NoMatch in the language of msgs.
+func (msgs Messages) NoMatch() string { return msgs.text(textNoMatch) }
+
+// NoneHere says "This account has none"
+// in the language the app shows under cx.
+func NoneHere(cx *core.Scope) string { return textFor(cx, textNoneHere) }
+
+// NoneHere is the package's NoneHere in the language of msgs.
+func (msgs Messages) NoneHere() string { return msgs.text(textNoneHere) }
+
+// TypeKv says "KV namespace"
+// in the language the app shows under cx.
+func TypeKv(cx *core.Scope) string { return textFor(cx, textTypeKv) }
+
+// TypeKv is the package's TypeKv in the language of msgs.
+func (msgs Messages) TypeKv() string { return msgs.text(textTypeKv) }
+
+// TypeD1 says "D1 database"
+// in the language the app shows under cx.
+func TypeD1(cx *core.Scope) string { return textFor(cx, textTypeD1) }
+
+// TypeD1 is the package's TypeD1 in the language of msgs.
+func (msgs Messages) TypeD1() string { return msgs.text(textTypeD1) }
+
+// TypeR2 says "R2 bucket"
+// in the language the app shows under cx.
+func TypeR2(cx *core.Scope) string { return textFor(cx, textTypeR2) }
+
+// TypeR2 is the package's TypeR2 in the language of msgs.
+func (msgs Messages) TypeR2() string { return msgs.text(textTypeR2) }
+
+// TypeQueue says "Queue"
+// in the language the app shows under cx.
+func TypeQueue(cx *core.Scope) string { return textFor(cx, textTypeQueue) }
+
+// TypeQueue is the package's TypeQueue in the language of msgs.
+func (msgs Messages) TypeQueue() string { return msgs.text(textTypeQueue) }
+
+// TypeService says "Worker"
+// in the language the app shows under cx.
+func TypeService(cx *core.Scope) string { return textFor(cx, textTypeService) }
+
+// TypeService is the package's TypeService in the language of msgs.
+func (msgs Messages) TypeService() string { return msgs.text(textTypeService) }
+
+// TypeDurableObject says "Durable Object"
+// in the language the app shows under cx.
+func TypeDurableObject(cx *core.Scope) string { return textFor(cx, textTypeDurableObject) }
+
+// TypeDurableObject is the package's TypeDurableObject in the language of msgs.
+func (msgs Messages) TypeDurableObject() string { return msgs.text(textTypeDurableObject) }
+
+// TypeVectorize says "Vectorize index"
+// in the language the app shows under cx.
+func TypeVectorize(cx *core.Scope) string { return textFor(cx, textTypeVectorize) }
+
+// TypeVectorize is the package's TypeVectorize in the language of msgs.
+func (msgs Messages) TypeVectorize() string { return msgs.text(textTypeVectorize) }
+
+// TypeHyperdrive says "Hyperdrive"
+// in the language the app shows under cx.
+func TypeHyperdrive(cx *core.Scope) string { return textFor(cx, textTypeHyperdrive) }
+
+// TypeHyperdrive is the package's TypeHyperdrive in the language of msgs.
+func (msgs Messages) TypeHyperdrive() string { return msgs.text(textTypeHyperdrive) }
+
+// TypeAnalytics says "Analytics Engine"
+// in the language the app shows under cx.
+func TypeAnalytics(cx *core.Scope) string { return textFor(cx, textTypeAnalytics) }
+
+// TypeAnalytics is the package's TypeAnalytics in the language of msgs.
+func (msgs Messages) TypeAnalytics() string { return msgs.text(textTypeAnalytics) }
+
+// TypeAi says "Workers AI"
+// in the language the app shows under cx.
+func TypeAi(cx *core.Scope) string { return textFor(cx, textTypeAi) }
+
+// TypeAi is the package's TypeAi in the language of msgs.
+func (msgs Messages) TypeAi() string { return msgs.text(textTypeAi) }
+
+// TypeBrowser says "Browser Rendering"
+// in the language the app shows under cx.
+func TypeBrowser(cx *core.Scope) string { return textFor(cx, textTypeBrowser) }
+
+// TypeBrowser is the package's TypeBrowser in the language of msgs.
+func (msgs Messages) TypeBrowser() string { return msgs.text(textTypeBrowser) }
+
+// TypeCertificate says "mTLS certificate"
+// in the language the app shows under cx.
+func TypeCertificate(cx *core.Scope) string { return textFor(cx, textTypeCertificate) }
+
+// TypeCertificate is the package's TypeCertificate in the language of msgs.
+func (msgs Messages) TypeCertificate() string { return msgs.text(textTypeCertificate) }
+
+// Runtime says "Runtime"
+// in the language the app shows under cx.
+func Runtime(cx *core.Scope) string { return textFor(cx, textRuntime) }
+
+// Runtime is the package's Runtime in the language of msgs.
+func (msgs Messages) Runtime() string { return msgs.text(textRuntime) }
+
+// CompatibilityDate says "Compatibility date"
+// in the language the app shows under cx.
+func CompatibilityDate(cx *core.Scope) string { return textFor(cx, textCompatibilityDate) }
+
+// CompatibilityDate is the package's CompatibilityDate in the language of msgs.
+func (msgs Messages) CompatibilityDate() string { return msgs.text(textCompatibilityDate) }
+
+// LatestDate says "Always the latest"
+// in the language the app shows under cx.
+func LatestDate(cx *core.Scope) string { return textFor(cx, textLatestDate) }
+
+// LatestDate is the package's LatestDate in the language of msgs.
+func (msgs Messages) LatestDate() string { return msgs.text(textLatestDate) }
+
+// CompatibilityFlags says "Compatibility flags"
+// in the language the app shows under cx.
+func CompatibilityFlags(cx *core.Scope) string { return textFor(cx, textCompatibilityFlags) }
+
+// CompatibilityFlags is the package's CompatibilityFlags in the language of msgs.
+func (msgs Messages) CompatibilityFlags() string { return msgs.text(textCompatibilityFlags) }
+
+// SmartPlacement says "Smart Placement"
+// in the language the app shows under cx.
+func SmartPlacement(cx *core.Scope) string { return textFor(cx, textSmartPlacement) }
+
+// SmartPlacement is the package's SmartPlacement in the language of msgs.
+func (msgs Messages) SmartPlacement() string { return msgs.text(textSmartPlacement) }
+
+// CpuLimit says "CPU limit"
+// in the language the app shows under cx.
+func CpuLimit(cx *core.Scope) string { return textFor(cx, textCpuLimit) }
+
+// CpuLimit is the package's CpuLimit in the language of msgs.
+func (msgs Messages) CpuLimit() string { return msgs.text(textCpuLimit) }
+
+// PlanLimit says "The plan's own"
+// in the language the app shows under cx.
+func PlanLimit(cx *core.Scope) string { return textFor(cx, textPlanLimit) }
+
+// PlanLimit is the package's PlanLimit in the language of msgs.
+func (msgs Messages) PlanLimit() string { return msgs.text(textPlanLimit) }
+
+// CpuLimitMs says "CPU limit in ms, with Workers Paid"
+// in the language the app shows under cx.
+func CpuLimitMs(cx *core.Scope) string { return textFor(cx, textCpuLimitMs) }
+
+// CpuLimitMs is the package's CpuLimitMs in the language of msgs.
+func (msgs Messages) CpuLimitMs() string { return msgs.text(textCpuLimitMs) }
+
+// DailyLimit says "At the daily limit of Workers Free"
+// in the language the app shows under cx.
+func DailyLimit(cx *core.Scope) string { return textFor(cx, textDailyLimit) }
+
+// DailyLimit is the package's DailyLimit in the language of msgs.
+func (msgs Messages) DailyLimit() string { return msgs.text(textDailyLimit) }
+
+// FailOpen says "Static files only"
+// in the language the app shows under cx.
+func FailOpen(cx *core.Scope) string { return textFor(cx, textFailOpen) }
+
+// FailOpen is the package's FailOpen in the language of msgs.
+func (msgs Messages) FailOpen() string { return msgs.text(textFailOpen) }
+
+// FailClosed says "Error page"
+// in the language the app shows under cx.
+func FailClosed(cx *core.Scope) string { return textFor(cx, textFailClosed) }
+
+// FailClosed is the package's FailClosed in the language of msgs.
+func (msgs Messages) FailClosed() string { return msgs.text(textFailClosed) }
+
+// DateRule says "A date up to today, such as 2026-01-31."
+// in the language the app shows under cx.
+func DateRule(cx *core.Scope) string { return textFor(cx, textDateRule) }
+
+// DateRule is the package's DateRule in the language of msgs.
+func (msgs Messages) DateRule() string { return msgs.text(textDateRule) }
+
+// LimitRule says "From 1 to {most}, or nothing for the plan's own."
+// in the language the app shows under cx.
+func LimitRule(cx *core.Scope, most string) string { return For(cx).LimitRule(most) }
+
+// LimitRule is the package's LimitRule in the language of msgs.
+func (msgs Messages) LimitRule(most string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LimitRule(most))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "limitRule", most); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LimitRule; f != nil {
+					return f(most)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "limitRule", most); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LimitRule; f != nil {
+					return f(most)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "From 1 to " + msgs.arg(most) + ", or nothing for the plan's own."
+		case "zh-Hans":
+			return "1 到 " + most + "，留空则使用套餐的上限。"
+		}
+	}
+}
+
+// LimitKept says "Cloudflare kept the CPU limit."
+// in the language the app shows under cx.
+func LimitKept(cx *core.Scope) string { return textFor(cx, textLimitKept) }
+
+// LimitKept is the package's LimitKept in the language of msgs.
+func (msgs Messages) LimitKept() string { return msgs.text(textLimitKept) }

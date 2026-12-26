@@ -21,6 +21,7 @@ const (
 	tabDeployments = "deployments"
 	tabDomains     = "domains"
 	tabVariables   = "variables"
+	tabFunctions   = "functions"
 	tabSettings    = "settings"
 )
 
@@ -90,23 +91,15 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 
 	body := kit.Async[Project]{Resource: p.project, Then: func(cx *core.Scope, get func() Project) core.Node {
 		return core.VStack(ui.FillRest,
-			core.View{Style: core.Style{Padding: core.Edges{Top: 4, Left: kit.Gutter, Right: kit.Gutter}, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
-				ui.Tabs[string]{Variant: ui.TabsUnderline, Label: name, Value: p.tab.Get, TestID: "tabs", Options: []ui.Option[string]{
-					{Value: tabDeployments, Label: locales.Deployments(cx)}, {Value: tabDomains, Label: locales.Domains(cx)},
-					{Value: tabVariables, Label: locales.Variables(cx)}, {Value: tabSettings, Label: locales.Settings(cx)},
-				}, OnChange: func(tab string) {
-					if tab == tabDomains {
-						p.seen.Set(true)
-					}
-					p.tab.Set(tab)
-				}},
-			}},
+			p.tabs(cx),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				switch p.tab.Get() {
 				case tabDomains:
 					return p.domainsTab(cx, get)
 				case tabVariables:
 					return p.variablesTab(cx, get)
+				case tabFunctions:
+					return p.functionsTab(cx, get)
 				case tabSettings:
 					return p.settingsTab(cx, get)
 				}
@@ -143,6 +136,29 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 			}}
 		}},
 	}}.Screen(cx)
+}
+
+func (p *projectPage) tabs(cx *core.Scope) core.Node {
+	labels := map[string]*core.Ref{}
+	option := func(tab, label string) ui.Option[string] {
+		labels[tab] = &core.Ref{}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+	}
+	cx.Effect(func() {
+		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
+	})
+	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Label: p.name, Value: p.tab.Get, TestID: "tabs", Options: []ui.Option[string]{
+		option(tabDeployments, locales.Deployments(cx)), option(tabDomains, locales.Domains(cx)), option(tabVariables, locales.Variables(cx)), option(tabFunctions, locales.Functions(cx)), option(tabSettings, locales.Settings(cx)),
+	}, OnChange: func(tab string) {
+		if tab == tabDomains {
+			p.seen.Set(true)
+		}
+		p.tab.Set(tab)
+	}}
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
+		// They scroll sideways where they do not fit, as on a phone.
+		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{core.View{Style: core.Style{Padding: core.Edges{Top: 4, Left: kit.Gutter, Right: kit.Gutter}}, Children: []core.Node{list}}}},
+	}}
 }
 
 func (p *projectPage) refresh() {
