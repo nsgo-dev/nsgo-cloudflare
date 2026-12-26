@@ -35,6 +35,51 @@ noKeys: "No keys"
 noPrefix:
   message: "No keys start with “{prefix}”"
 addKey: "Add key"
+importFile: "Import JSON…"
+exportFile: "Export…"
+importKeys: "Import keys"
+import: "Import"
+exportKeys: "Export keys"
+export: "Export"
+exportSelected: "Export the selected keys"
+everyKey: "Every key"
+everyKeyWith:
+  message: "Every key that starts with “{prefix}”"
+chosenKeys:
+  message: "{n, plural, one {# selected key} other {# selected keys}}"
+keysRead:
+  message: "{n, plural, one {# key read} other {# keys read}}"
+  description: "Progress of an export."
+checking: "Checking…"
+writtenOf:
+  message: "{done} of {all} keys written"
+  description: "Progress of an import."
+alreadyHere:
+  message: "{n, plural, one {# of them is already here} other {# of them are already here}}"
+  description: "Label of a choice between leaving and replacing keys that a file has and the namespace has too."
+leaveThem: "Leave"
+replaceThem: "Replace"
+imported:
+  message: "{n, plural, one {# key imported} other {# keys imported}}"
+importedExpired:
+  message: "{n, plural, one {# key imported} other {# keys imported}}. {m, plural, one {# had expired.} other {# had expired.}}"
+notWritten:
+  message: "{n, plural, one {Cloudflare could not write # key. Import again to try it once more.} other {Cloudflare could not write # keys. Import again to try them once more.}}"
+notWrittenKeys: "Not written"
+emptyFile: "This file has no keys."
+notList: "Not a JSON list of keys, as wrangler writes and reads it"
+notPair:
+  message: "Entry {n} is not a key with a value, both as text."
+fileKey:
+  message: "Entry {n} has a key that is empty, “.”, “..” or longer than 512 bytes."
+fileBase64:
+  message: "The value of {key} is not base64."
+fileValue:
+  message: "The value of {key} is larger than 25 MB."
+fileMetadata:
+  message: "The metadata of {key} is longer than 1,024 bytes."
+fileTtl:
+  message: "{key} would expire within a minute."
 count:
   message: "{n, plural, one {# key} other {# keys}}"
 countMore:
