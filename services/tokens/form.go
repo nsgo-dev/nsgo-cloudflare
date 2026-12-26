@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -44,6 +45,10 @@ type form struct {
 	accounts *core.Resource[[]Place]
 	zones    *core.Resource[[]Place]
 	names    *core.Resource[map[string]string]
+
+	// template is what a new token was started from, empty for nothing, and lacking what of it Cloudflare does not offer here.
+	template *core.Signal[Template]
+	lacking  *core.Signal[[]string]
 
 	name        *core.Signal[string]
 	grants      []*grant
@@ -94,7 +99,7 @@ func (g *grant) ready() bool {
 
 func newForm(p *page, cx *core.Scope, r route) *form {
 	old := r.token
-	f := &form{page: p, cx: cx, owner: r.owner, old: old, saved: r.saved, ready: core.NewSignal(cx, false), name: core.NewSignal(cx, old.Name), allow: kit.NewTags(cx, old.Allow, cleanRanges), deny: kit.NewTags(cx, old.Deny, cleanRanges),
+	f := &form{page: p, cx: cx, owner: r.owner, old: old, saved: r.saved, ready: core.NewSignal(cx, false), template: core.NewSignal(cx, Template("")), lacking: core.NewSignalFunc[[]string](cx, nil, nil), name: core.NewSignal(cx, old.Name), allow: kit.NewTags(cx, old.Allow, cleanRanges), deny: kit.NewTags(cx, old.Deny, cleanRanges),
 		expiry: core.NewSignal(cx, expiryNever), until: core.NewSignal(cx, base.DateValue{}), saving: kit.NewTask(cx), scope: core.NewSignal(cx, ScopeAccount), query: core.NewSignal(cx, "")}
 	if !old.Expires.IsZero() {
 		f.expiry.Set(expiryKeep)
@@ -167,6 +172,80 @@ func (f *form) seed(known []Group) {
 			core.Untracked(f.cx, g.ids).Set(was.IDs)
 		}
 	}
+}
+
+func templateName(cx *core.Scope, t Template) string {
+	switch t {
+	case EditDNS:
+		return locales.TemplateDns(cx)
+	case EditWorkers:
+		return locales.TemplateWorkers(cx)
+	case EditLoadBalancing:
+		return locales.TemplateBalancing(cx)
+	case WordPress:
+		return locales.TemplateWordPress(cx)
+	case ReadAnalytics:
+		return locales.TemplateAnalytics(cx)
+	case ReadBilling:
+		return locales.TemplateBilling(cx)
+	case ReadAll:
+		return locales.TemplateReadAll(cx)
+	case CreateTokens:
+		return locales.TemplateTokens(cx)
+	}
+	return ""
+}
+
+// known are the groups Cloudflare offers the token.
+func (f *form) known() []Group {
+	return core.Untracked(f.cx, func() []Group { list, _ := f.groups.Get(); return list })
+}
+
+// start puts what t gives in place of the permissions the form has, and names the token after it unless the user did.
+func (f *form) start(t Template) {
+	grants, missing := t.Grants(f.owner, f.known())
+	for _, g := range f.grants {
+		// What the template has nothing of starts over too: permissions chosen there later must not reach as far as another template's did.
+		now := Grant{Reach: Chosen}
+		if g.scope == ScopeZone {
+			now.Reach = Within
+		}
+		if i := slices.IndexFunc(grants, func(o Grant) bool { return o.Scope == g.scope }); i >= 0 {
+			now = grants[i]
+		}
+		g.groups.Set(now.Groups)
+		g.reach.Set(now.Reach)
+		g.within.Set([]string{f.AccountID})
+		switch g.scope {
+		case ScopeAccount:
+			g.chosen.Set([]string{f.AccountID})
+		case ScopeZone:
+			g.chosen.Set(nil)
+		}
+	}
+	if was := templateName(f.cx, f.template.GetUntracked()); strings.TrimSpace(f.name.GetUntracked()) == was {
+		f.name.Set(templateName(f.cx, t))
+	}
+	f.template.Set(t)
+	f.lacking.Set(missing)
+}
+
+// templates chooses what a new token starts from.
+func (f *form) templates(cx *core.Scope) core.Node {
+	options := []ui.Option[Template]{{Label: locales.NoTemplate(cx), TestID: "template-none"}}
+	known := f.known()
+	for _, t := range Templates {
+		if grants, _ := t.Grants(f.owner, known); len(grants) > 0 {
+			options = append(options, ui.Option[Template]{Value: t, Label: templateName(cx, t), TestID: "template-" + string(t)})
+		}
+	}
+	return kit.Field{Label: locales.Template(cx), Control: core.VStack(core.Style{Gap: 6},
+		ui.Select[Template]{Options: options, Value: f.template.Get, OnChange: f.start, Label: locales.Template(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "form-template"},
+		core.Show{When: func() bool { return len(f.lacking.Get()) > 0 }, Then: func(cx *core.Scope) core.Node {
+			return core.Text{ContentFunc: func() string {
+				return locales.TemplateLacks(cx, i18n.FormatList(cx.Env().Language(), f.lacking.Get(), i18n.Conjunction, i18n.LongWidth))
+			}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "template-lacks"}
+		}})}
 }
 
 // own reports whether g is one the form of an account's token offers: on that account, and on all of its zones or some.
@@ -421,11 +500,20 @@ func (f *form) screen(cx *core.Scope) base.NavPage {
 	return kit.Page{Title: title, Body: body, Back: f.leave, Unsaved: f.changed, Actions: []core.Node{save}, TestID: "token-form"}.Screen(cx)
 }
 
+// first is the choice of a template, which only a new token has.
+func (f *form) first(cx *core.Scope) core.Node {
+	if f.old.ID != "" {
+		return core.Group{}
+	}
+	return f.templates(cx)
+}
+
 func (f *form) fields(cx *core.Scope) core.Node {
 	parts := []core.Node{
 		core.Show{When: func() bool { return f.saving.Err() != nil }, Then: func(cx *core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { return kit.Explain(cx, f.saving.Err()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "form-error"}
 		}},
+		f.first(cx),
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
 		core.Show{When: func() bool {
 			return !slices.ContainsFunc(f.grants, func(g *grant) bool { return len(g.groups.Get()) > 0 })

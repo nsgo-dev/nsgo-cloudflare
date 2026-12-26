@@ -54,18 +54,19 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Used":         {"when"},
-	"ExpiresOn":    {"date"},
-	"ExpiredOn":    {"date"},
-	"ZonesOf":      {"account"},
-	"DisableTitle": {"name"},
-	"RollTitle":    {"name"},
-	"DeleteTitle":  {"name"},
-	"SaveTitle":    {"name"},
-	"Remove":       {"name"},
-	"BadIp":        {"address"},
-	"RemoveIp":     {"address"},
-	"After":        {"length"},
+	"Used":          {"when"},
+	"ExpiresOn":     {"date"},
+	"ExpiredOn":     {"date"},
+	"ZonesOf":       {"account"},
+	"DisableTitle":  {"name"},
+	"RollTitle":     {"name"},
+	"DeleteTitle":   {"name"},
+	"SaveTitle":     {"name"},
+	"TemplateLacks": {"names"},
+	"Remove":        {"name"},
+	"BadIp":         {"address"},
+	"RemoveIp":      {"address"},
+	"After":         {"length"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -73,19 +74,20 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	Used         func(when string) string
-	ExpiresOn    func(date string) string
-	ExpiredOn    func(date string) string
-	ZonesOf      func(account string) string
-	DisableTitle func(name string) string
-	RollTitle    func(name string) string
-	DeleteTitle  func(name string) string
-	SaveTitle    func(name string) string
-	Remove       func(name string) string
-	BadIp        func(address string) string
-	RemoveIp     func(address string) string
-	After        func(length string) string
+	Texts         map[string]string
+	Used          func(when string) string
+	ExpiresOn     func(date string) string
+	ExpiredOn     func(date string) string
+	ZonesOf       func(account string) string
+	DisableTitle  func(name string) string
+	RollTitle     func(name string) string
+	DeleteTitle   func(name string) string
+	SaveTitle     func(name string) string
+	TemplateLacks func(names string) string
+	Remove        func(name string) string
+	BadIp         func(address string) string
+	RemoveIp      func(address string) string
+	After         func(length string) string
 }
 
 var supplyMu sync.Mutex
@@ -164,6 +166,16 @@ const (
 	textLockedTitle
 	textLockedMine
 	textLockedTheirs
+	textTemplate
+	textNoTemplate
+	textTemplateDns
+	textTemplateWorkers
+	textTemplateBalancing
+	textTemplateWordPress
+	textTemplateAnalytics
+	textTemplateBilling
+	textTemplateReadAll
+	textTemplateTokens
 	textPermissions
 	textChoosePermissions
 	textSearchPermissions
@@ -265,6 +277,16 @@ var keyOfText = [numTexts]string{
 	"lockedTitle",
 	"lockedMine",
 	"lockedTheirs",
+	"template",
+	"noTemplate",
+	"templateDns",
+	"templateWorkers",
+	"templateBalancing",
+	"templateWordPress",
+	"templateAnalytics",
+	"templateBilling",
+	"templateReadAll",
+	"templateTokens",
 	"permissions",
 	"choosePermissions",
 	"searchPermissions",
@@ -364,6 +386,16 @@ Done
 No access to these tokens
 Managing user tokens takes a sign-in with the API Tokens: Edit permission. Cloudflare's “Create additional tokens” template has it.
 Managing account tokens takes a sign-in with the Account API Tokens: Edit permission.
+Template
+None
+Edit zone DNS
+Edit Cloudflare Workers
+Edit load balancing configuration
+WordPress
+Read analytics and logs
+Read billing info
+Read all resources
+Create additional tokens
 Permissions
 Choose permissions
 Search permissions
@@ -463,6 +495,16 @@ Cloudflare 没有保存 IP 地址限制，此令牌在任何地址都可使用�
 无法访问这些令牌
 管理用户令牌需要登录凭据具有“API 令牌：编辑”权限，Cloudflare 的“创建其他令牌”模板包含此权限。
 管理账户令牌需要登录凭据具有“账户 API 令牌：编辑”权限。
+模板
+无
+编辑区域 DNS
+编辑 Cloudflare Workers
+编辑负载均衡配置
+WordPress
+读取分析数据和日志
+读取账单信息
+读取所有资源
+创建其他令牌
 权限
 选择权限
 搜索权限
@@ -568,6 +610,7 @@ func init() {
 		i18n.MessageSpec{Key: "rollTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "saveTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "templateLacks", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "remove", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badIp", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeIp", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
@@ -628,6 +671,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.SaveTitle != nil {
 		s.SaveTitle = t.SaveTitle
+	}
+	if t.TemplateLacks != nil {
+		s.TemplateLacks = t.TemplateLacks
 	}
 	if t.Remove != nil {
 		s.Remove = t.Remove
@@ -1496,6 +1542,121 @@ func LockedTheirs(cx *core.Scope) string { return textFor(cx, textLockedTheirs) 
 
 // LockedTheirs is the package's LockedTheirs in the language of msgs.
 func (msgs Messages) LockedTheirs() string { return msgs.text(textLockedTheirs) }
+
+// Template says "Template"
+// in the language the app shows under cx.
+func Template(cx *core.Scope) string { return textFor(cx, textTemplate) }
+
+// Template is the package's Template in the language of msgs.
+func (msgs Messages) Template() string { return msgs.text(textTemplate) }
+
+// NoTemplate says "None"
+// in the language the app shows under cx.
+func NoTemplate(cx *core.Scope) string { return textFor(cx, textNoTemplate) }
+
+// NoTemplate is the package's NoTemplate in the language of msgs.
+func (msgs Messages) NoTemplate() string { return msgs.text(textNoTemplate) }
+
+// TemplateDns says "Edit zone DNS"
+// in the language the app shows under cx.
+func TemplateDns(cx *core.Scope) string { return textFor(cx, textTemplateDns) }
+
+// TemplateDns is the package's TemplateDns in the language of msgs.
+func (msgs Messages) TemplateDns() string { return msgs.text(textTemplateDns) }
+
+// TemplateWorkers says "Edit Cloudflare Workers"
+// in the language the app shows under cx.
+func TemplateWorkers(cx *core.Scope) string { return textFor(cx, textTemplateWorkers) }
+
+// TemplateWorkers is the package's TemplateWorkers in the language of msgs.
+func (msgs Messages) TemplateWorkers() string { return msgs.text(textTemplateWorkers) }
+
+// TemplateBalancing says "Edit load balancing configuration"
+// in the language the app shows under cx.
+func TemplateBalancing(cx *core.Scope) string { return textFor(cx, textTemplateBalancing) }
+
+// TemplateBalancing is the package's TemplateBalancing in the language of msgs.
+func (msgs Messages) TemplateBalancing() string { return msgs.text(textTemplateBalancing) }
+
+// TemplateWordPress says "WordPress"
+// in the language the app shows under cx.
+func TemplateWordPress(cx *core.Scope) string { return textFor(cx, textTemplateWordPress) }
+
+// TemplateWordPress is the package's TemplateWordPress in the language of msgs.
+func (msgs Messages) TemplateWordPress() string { return msgs.text(textTemplateWordPress) }
+
+// TemplateAnalytics says "Read analytics and logs"
+// in the language the app shows under cx.
+func TemplateAnalytics(cx *core.Scope) string { return textFor(cx, textTemplateAnalytics) }
+
+// TemplateAnalytics is the package's TemplateAnalytics in the language of msgs.
+func (msgs Messages) TemplateAnalytics() string { return msgs.text(textTemplateAnalytics) }
+
+// TemplateBilling says "Read billing info"
+// in the language the app shows under cx.
+func TemplateBilling(cx *core.Scope) string { return textFor(cx, textTemplateBilling) }
+
+// TemplateBilling is the package's TemplateBilling in the language of msgs.
+func (msgs Messages) TemplateBilling() string { return msgs.text(textTemplateBilling) }
+
+// TemplateReadAll says "Read all resources"
+// in the language the app shows under cx.
+func TemplateReadAll(cx *core.Scope) string { return textFor(cx, textTemplateReadAll) }
+
+// TemplateReadAll is the package's TemplateReadAll in the language of msgs.
+func (msgs Messages) TemplateReadAll() string { return msgs.text(textTemplateReadAll) }
+
+// TemplateTokens says "Create additional tokens"
+// in the language the app shows under cx.
+func TemplateTokens(cx *core.Scope) string { return textFor(cx, textTemplateTokens) }
+
+// TemplateTokens is the package's TemplateTokens in the language of msgs.
+func (msgs Messages) TemplateTokens() string { return msgs.text(textTemplateTokens) }
+
+// TemplateLacks says "Not offered here: {names}"
+// in the language the app shows under cx.
+//
+// Under the template chosen; names are permissions such as User Details Read.
+func TemplateLacks(cx *core.Scope, names string) string { return For(cx).TemplateLacks(names) }
+
+// TemplateLacks is the package's TemplateLacks in the language of msgs.
+func (msgs Messages) TemplateLacks(names string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TemplateLacks(names))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "templateLacks", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TemplateLacks; f != nil {
+					return f(names)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "templateLacks", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TemplateLacks; f != nil {
+					return f(names)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Not offered here: " + msgs.arg(names)
+		case "zh-Hans":
+			return "此处不提供：" + names
+		}
+	}
+}
 
 // Permissions says "Permissions"
 // in the language the app shows under cx.
