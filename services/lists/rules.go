@@ -208,7 +208,7 @@ func (f *ruleForm) dialog(*core.Scope) core.Node {
 		return kit.Form{Open: f.open, Title: title, TestID: "rule-form", Reload: f.rules.Refetch, Danger: remove,
 			Valid: func() bool { return !lost() },
 			Fields: []core.Node{
-				kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: old.ID == "", TestID: "rule-name"}),
+				kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: old.ID == "", PlaceholderFunc: f.list.Get, TestID: "rule-name"}),
 				kit.Field{Label: locales.List(cx), Control: ui.Select[string]{OptionsFunc: options.Get, Value: f.list.Get, OnChange: f.choose, Label: locales.List(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "rule-list"}},
 				core.VStack(core.Style{Gap: 6},
 					kit.TextField(locales.Expression(cx), f.expression, ui.Input{Multiline: true, Invalid: lost, Style: core.Style{FontFamily: ui.Mono, FontSize: 12, MinHeight: core.Pt(64), MaxHeight: core.Pt(160)}, TestID: "rule-expression"}),
