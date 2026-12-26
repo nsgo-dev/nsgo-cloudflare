@@ -144,14 +144,9 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 }
 
 func (p *projectPage) tabs(cx *core.Scope) core.Node {
-	labels := map[string]*core.Ref{}
 	option := func(tab, label string) ui.Option[string] {
-		labels[tab] = &core.Ref{}
-		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab}
 	}
-	cx.Effect(func() {
-		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
-	})
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Label: p.name, Value: p.tab.Get, TestID: "tabs", Options: []ui.Option[string]{
 		option(tabDeployments, locales.Deployments(cx)), option(tabDomains, locales.Domains(cx)), option(tabVariables, locales.Variables(cx)), option(tabFunctions, locales.Functions(cx)), option(tabSettings, locales.Settings(cx)),
 	}, OnChange: func(tab string) {
@@ -160,10 +155,7 @@ func (p *projectPage) tabs(cx *core.Scope) core.Node {
 		}
 		p.tab.Set(tab)
 	}}
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
-		// They scroll sideways where they do not fit, as on a phone.
-		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{core.View{Style: core.Style{Padding: core.Edges{Top: 4, Left: kit.Gutter, Right: kit.Gutter}}, Children: []core.Node{list}}}},
-	}}
+	return kit.Strip(cx, list)
 }
 
 func (p *projectPage) refresh() {

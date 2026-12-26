@@ -33,20 +33,14 @@ type topSource struct {
 // breakdown is what the period's traffic is made of, by one dimension at a time.
 func (t *traffic) breakdown(cx *core.Scope) core.Node {
 	by := core.NewSignal(cx, ByCountry)
-	labels := map[Dimension]*core.Ref{}
 	option := func(d Dimension, label, id string) ui.Option[Dimension] {
-		labels[d] = &core.Ref{}
-		return ui.Option[Dimension]{Value: d, Label: label, TestID: id, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[d]}}
+		return ui.Option[Dimension]{Value: d, Label: label, TestID: id}
 	}
 	tabs := ui.Tabs[Dimension]{Size: ui.SizeSmall, Label: locales.TrafficBy(cx), TestID: "breakdown", Value: by.Get, OnChange: by.Set, Options: []ui.Option[Dimension]{
 		option(ByCountry, locales.Countries(cx), "by-country"), option(ByStatus, locales.StatusCodes(cx), "by-status"), option(ByPath, locales.Paths(cx), "by-path"),
 		option(ByHost, locales.Hosts(cx), "by-host"), option(ByBrowser, locales.Browsers(cx), "by-browser"), option(ByContentType, locales.ContentTypes(cx), "by-content-type")}}
-	cx.Effect(func() {
-		labels[by.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
-	})
 	return core.VStack(core.Style{Gap: 8},
-		// They scroll sideways where they do not fit, as on a phone.
-		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{tabs}},
+		kit.Strip(cx, tabs),
 		core.View{Style: core.Style{MinHeight: core.Pt(breakdownHeight)}, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node { return t.shares(cx, by.Get()) })}})
 }
 

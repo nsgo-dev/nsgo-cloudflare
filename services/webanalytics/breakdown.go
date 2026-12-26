@@ -32,10 +32,9 @@ type topSource struct {
 func (d *detail) breakdown(cx *core.Scope) core.Node {
 	by := core.NewSignal(cx, ByPath)
 	return core.VStack(core.Style{Gap: 8},
-		// They scroll sideways where they do not fit, as on a phone in some languages.
-		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{ui.Tabs[Dimension]{Size: ui.SizeSmall, Label: locales.TrafficBy(cx), TestID: "breakdown", Value: by.Get, OnChange: by.Set, Options: []ui.Option[Dimension]{
+		kit.Strip(cx, ui.Tabs[Dimension]{Size: ui.SizeSmall, Label: locales.TrafficBy(cx), TestID: "breakdown", Value: by.Get, OnChange: by.Set, Options: []ui.Option[Dimension]{
 			{Value: ByPath, Label: locales.Pages(cx), TestID: "by-path"}, {Value: ByCountry, Label: locales.Countries(cx), TestID: "by-country"},
-			{Value: ByReferrer, Label: locales.Referrers(cx), TestID: "by-referrer"}, {Value: ByBrowser, Label: locales.Browsers(cx), TestID: "by-browser"}}}}},
+			{Value: ByReferrer, Label: locales.Referrers(cx), TestID: "by-referrer"}, {Value: ByBrowser, Label: locales.Browsers(cx), TestID: "by-browser"}}}),
 		core.View{Style: core.Style{MinHeight: core.Pt(breakdownHeight)}, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node { return d.shares(cx, by.Get()) })}})
 }
 

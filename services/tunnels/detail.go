@@ -132,18 +132,12 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 
 // tabs scroll sideways where they do not fit, as on a phone.
 func (d *detail) tabs(cx *core.Scope) core.Node {
-	labels := map[string]*core.Ref{}
 	option := func(tab, label string) ui.Option[string] {
-		labels[tab] = &core.Ref{}
-		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: d.tab.Get, OnChange: d.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
 		option(tabHostnames, locales.Hostnames(cx)), option(tabPrivate, locales.PrivateRoutes(cx)), option(tabConnectors, locales.Connectors(cx)), option(tabLog, locales.LiveLog(cx))}}
-	cx.Effect(func() {
-		labels[d.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
-	})
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
-		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
+	return kit.Strip(cx, list)
 }
 
 // summary is the line under the title: how the tunnel does, since when it is there, and its ID.

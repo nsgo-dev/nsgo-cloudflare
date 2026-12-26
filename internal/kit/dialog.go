@@ -87,11 +87,12 @@ func (f Form) Render(cx *core.Scope) core.Node {
 	if f.Danger != nil {
 		footer = append([]core.Node{f.Danger, core.Spacer()}, footer...)
 	}
-	children := append([]core.Node{}, f.Fields...)
-	children = append(children, core.Show{When: func() bool { return task.Err() != nil }, Then: func(cx *core.Scope) core.Node {
+	// A dialog clips what is taller than the window, as many fields are, or few on a phone with its keyboard up: they scroll, and the buttons stay. The padding leaves room for the ring around a focused field.
+	fields := core.Scroll{TestID: f.TestID + "-fields", Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0), Margin: core.All(-3)}, Children: []core.Node{core.VStack(core.Style{Gap: 12, Padding: core.All(3)}, f.Fields...)}}
+	children := []core.Node{fields, core.Show{When: func() bool { return task.Err() != nil }, Then: func(cx *core.Scope) core.Node {
 		return core.Text{ContentFunc: func() string { return Explain(cx, task.Err()) }, Role: core.RoleAlert, TestID: f.TestID + "-error",
 			Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger})}
-	}})
+	}}}
 	dialog := ui.Dialog{Open: f.Open.Get, OnOpenChange: func(open bool, _ base.Reason) { f.Open.Set(open) }, Title: f.Title, TestID: f.TestID,
 		// What was typed is not lost to a stray press outside.
 		NoCloseOnBackdropPress: true, Children: children, Footer: footer}
@@ -154,13 +155,15 @@ func TextField(label string, value *core.Signal[string], in ui.Input) Field {
 // question is what a Confirm asks now.
 type question struct {
 	title, text, action, typed string
-	work                       func(ctx context.Context) error
-	done                       func()
+	// plain is an answer that destroys nothing, whose button is not red.
+	plain bool
+	work  func(ctx context.Context) error
+	done  func()
 }
 
 // is reports whether both ask the same.
 func (q *question) is(o *question) bool {
-	return q.title == o.title && q.text == o.text && q.action == o.action && q.typed == o.typed
+	return q.title == o.title && q.text == o.text && q.action == o.action && q.typed == o.typed && q.plain == o.plain
 }
 
 // Confirm asks before something that cannot be undone. Closing it gives up the request it sent, as a Form's. A page makes one, renders it once and asks through it. What is asked while another question is open waits until the user says no to that one, and is dropped when they say yes: the button must not change what it does under their finger.
@@ -181,9 +184,17 @@ func (c *Confirm) Ask(title, text, action string, work func(ctx context.Context)
 	c.AskTyped("", title, text, action, work, done)
 }
 
+// AskPlain is Ask for what destroys nothing but deserves a question all the same, such as what costs money or sends a message: its button is an ordinary one.
+func (c *Confirm) AskPlain(title, text, action string, work func(ctx context.Context) error, done func()) {
+	c.ask(&question{title: title, text: text, action: action, plain: true, work: work, done: done})
+}
+
 // AskTyped is Ask for what takes data with it, such as a database: the user types name first.
 func (c *Confirm) AskTyped(name, title, text, action string, work func(ctx context.Context) error, done func()) {
-	q := &question{title: title, text: text, action: action, typed: name, work: work, done: done}
+	c.ask(&question{title: title, text: text, action: action, typed: name, work: work, done: done})
+}
+
+func (c *Confirm) ask(q *question) {
 	if c.open.GetUntracked() && !q.is(c.asked.GetUntracked()) {
 		c.next = q
 		return
@@ -238,6 +249,7 @@ func (c *Confirm) Render(cx *core.Scope) core.Node {
 			}
 		})
 	}
+	plain := core.NewMemo(cx, func() bool { return c.asked.Get().plain })
 	return ui.Dialog{Open: c.open.Get, OnOpenChange: func(open bool, _ base.Reason) { c.open.Set(open) }, Role: core.RoleAlertDialog, NoCloseOnBackdropPress: true, TestID: "confirm",
 		TitleFunc: func() string { return c.asked.Get().title }, DescriptionFunc: func() string { return c.asked.Get().text },
 		Children: []core.Node{
@@ -253,7 +265,13 @@ func (c *Confirm) Render(cx *core.Scope) core.Node {
 		},
 		Footer: []core.Node{
 			ui.Button{Text: locales.Cancel(cx), Variant: ui.ButtonSecondary, OnPress: func() { c.open.Set(false) }, TestID: "confirm-cancel"},
-			ui.Button{TextFunc: func() string { return c.asked.Get().action }, Variant: ui.ButtonDanger, Busy: task.Busy, Disabled: func() bool { return !matches() }, OnPress: run, TestID: "confirm-action"},
+			core.Dynamic(func(*core.Scope) core.Node {
+				variant := ui.ButtonDanger
+				if plain.Get() {
+					variant = ui.ButtonPrimary
+				}
+				return ui.Button{TextFunc: func() string { return c.asked.Get().action }, Variant: variant, Busy: task.Busy, Disabled: func() bool { return !matches() }, OnPress: run, TestID: "confirm-action"}
+			}),
 		}}
 }
 

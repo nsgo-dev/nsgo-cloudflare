@@ -211,18 +211,12 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 
 // tabs choose what the first page lists. They scroll sideways where they do not fit, as on a phone.
 func (p *page) tabs(cx *core.Scope) core.Node {
-	labels := map[string]*core.Ref{}
 	option := func(tab, label string) ui.Option[string] {
-		labels[tab] = &core.Ref{}
-		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
 		option(tabDNS, "DNS"), option(tabNetwork, locales.Network(cx)), option(tabHTTP, "HTTP"), option(tabLocations, locales.Locations(cx)), option(tabLists, locales.Lists(cx)), option(tabActivity, locales.Activity(cx))}}
-	cx.Effect(func() {
-		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
-	})
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
-		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
+	return kit.Strip(cx, list)
 }
 
 // filtered is the items of get that match the search field, by the texts of each.
