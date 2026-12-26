@@ -299,6 +299,24 @@ func TestLook(t *testing.T) {
 		app.Screenshot("phone-own")
 	})
 
+	for name, width := range map[string]core.Points{"read-only": 1000, "read-only-phone": 360} {
+		t.Run(name, func(t *testing.T) {
+			app := start(t, width, console.View{Session: readOnly(cftest.Demo()), Services: console.Services()})
+			if width < 720 {
+				app.WaitFor("id:service-zones", 5*time.Second)
+				app.Press("id:service-zones")
+			}
+			walk(app, "id:zone-"+cftest.ZoneID, "id:page-dns")
+			app.WaitFor("text:/192.0.2.24/", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name)
+			app.Press("text:/192.0.2.24/")
+			app.WaitFor("id:record-form", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "-form")
+		})
+	}
+
 	for name, width := range map[string]core.Points{"website-own": 1000, "website-own-phone": 360} {
 		t.Run(name, func(t *testing.T) {
 			app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services(deploys())})

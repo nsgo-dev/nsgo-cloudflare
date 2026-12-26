@@ -98,6 +98,7 @@ func pointTo(ctx context.Context, s *session.Session, zoneID, recordID, address 
 | `KindForbidden` | 凭据缺少权限 |
 | `KindNotFound` | 内容不存在 |
 | `KindRateLimited` | 请求太多 |
+| `KindReadOnly` | 会话[只能读取](#只读)，请求没有发出 |
 | `KindOffline` | 没有收到应答 |
 | `KindCanceled` | 你的 context 已取消 |
 | `KindOther` | 其他情况，看错误信息最清楚 |
@@ -177,7 +178,20 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## 改变请求的发送方式
 
-`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)，`OnRequest` 用来[记录请求](#记录请求)。会话创建之后不会改变，多个 goroutine 可以共用。
+`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)，`ReadOnly` 用于[只查看的程序](#只读)，`OnRequest` 用来[记录请求](#记录请求)。会话创建之后不会改变，多个 goroutine 可以共用。
+
+### 只读
+
+设置 `ReadOnly` 之后，无论凭据有什么权限，可能改动内容的请求都不会发出，直接返回 `session.ErrReadOnly`：
+
+```go
+s := session.New(credentials, session.Config{ReadOnly: true})
+```
+
+- 有些读取用 POST 发送，仍然可以发出：GraphQL 查询、在 Vectorize 和 Workers 日志里搜索、一次读取 KV 的多个键、查看队列里的消息、Worker 的实时日志，以及查询域名价格。
+- 发往 D1 和 Durable Objects 的 SQL，只有每条语句都是 `SELECT`、用于查询的 `WITH`、它们的 `EXPLAIN`，或者描述表结构的 `PRAGMA` 时才会发出。
+- 运行模型和用 AI Search 搜索可能产生费用，不会发出。隧道的实时日志也不能用，它要先申请一个权限更大的令牌。
+- `HTTPClient()` 返回客户端本身，`ReadOnly` 管不到它。
 
 ### 记录请求
 

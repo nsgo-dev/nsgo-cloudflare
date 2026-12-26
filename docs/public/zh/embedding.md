@@ -137,6 +137,22 @@ func myConsole(s *session.Session) core.Node {
 - `console.Page` 的 `Back` 就是页面收到的 `back`，标题前会出现返回按钮。如果标题栏由你自己画，就在那里调用它。
 - 要去掉控制台自带的某些页面，可以把 `zones.View` 作为自己的服务，并在 `Pages` 里列出需要的页面。
 
+## 只查看，不改动
+
+给控制台一个[只读](clients.md#只读)的会话，它会显示全部内容，但不提供改动：
+
+```go
+func look(credentials session.Credentials) core.Node {
+	return console.View{Session: session.New(credentials, session.Config{ReadOnly: true})}
+}
+```
+
+- 用来添加内容的按钮不再显示。表单只显示内容，只能关闭；需要输入名称才能删除的内容无法确认删除。
+- 其他按钮和开关仍会显示，按下后不会改动任何内容，页面会说明原因。
+- 单项服务的界面（例如 `dns.View`）会拒绝同样的请求，但仍会显示表单和按钮。
+- 你自己的页面可以用 `Session.ReadOnly()` 得知这一点。
+- `console.SignIn` 使用同样的 `Config` 时，只申请能读取的令牌。
+
 ## 与应用保持一致
 
 - **主题**：界面的颜色、圆角和字体取自应用的主题。

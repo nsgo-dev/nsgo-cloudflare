@@ -35,6 +35,7 @@ rateLimitedBecause:
 rateLimitedFor:
   message: "Too many requests. Try again in {wait}."
   description: "wait is a length of time, such as 5 minutes."
+readOnly: "Read-only: nothing can be changed here."
 failed: "Something went wrong"
 stopped: "Stopped waiting. Cloudflare may have done it already."
 discardTitle: "Discard changes?"
