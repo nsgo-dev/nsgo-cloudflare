@@ -228,6 +228,7 @@ func TestUnreachable(t *testing.T) {
 		t.Fatalf("the form says %q", got)
 	}
 	retype(app, "id:form-host", "up.example.net")
+	app.WaitForGone("id:form-error", wait)
 	retype(app, "id:form-password", "wrong")
 	app.Press("id:form-save")
 	app.WaitFor("text:/Invalid database credentials/", wait)
