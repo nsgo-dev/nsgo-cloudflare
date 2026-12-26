@@ -157,6 +157,7 @@ func emailData(s *Server) {
 		deploys,
 		rule("Old newsletter", "news@example.com", "drop", "", true),
 	}
+	emailActivity(s, main.rules)
 
 	s.Handle("GET /zones/{zone}/email/routing", func(r *Request) Response { return Result(settings(r.PathValue("zone"))) })
 	s.Handle("GET /zones/{zone}/email/routing/dns", func(r *Request) Response {

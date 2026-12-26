@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
@@ -20,5 +21,7 @@ func readEmail(t *testing.T, ctx context.Context, s *session.Session, account st
 		report[email.Settings](t, "email settings", nil)(c.Settings(ctx, z.ID))
 		report[email.Rules](t, "email rules", nil)(c.Rules(ctx, z.ID))
 		report[email.DNS](t, "email DNS", nil)(c.DNS(ctx, z.ID, z.Name))
+		report[email.Volume](t, "email volume", nil)(c.Volume(ctx, z.ID, email.Last7Days))
+		report(t, "email messages", many[email.Message])(c.Messages(ctx, z.ID, email.MessageQuery{Since: time.Now().AddDate(0, 0, -7), Until: time.Now()}))
 	}
 }
