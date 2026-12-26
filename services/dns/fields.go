@@ -250,7 +250,12 @@ func (d details) fields(cx *core.Scope, t string, r Record) core.Node {
 			control, invalid := p.control(cx, d[t][p.key], now[p.key])
 			wrong = append(wrong, invalid)
 			if l.label != nil {
-				cells = append(cells, core.VStack(cell, control))
+				share := cell
+				if p.kind == partDecimal {
+					// Its thousandths need more room than whole degrees and minutes.
+					share.FlexGrow = 1.5
+				}
+				cells = append(cells, core.VStack(share, control))
 				continue
 			}
 			f := kit.Field{Label: p.label(cx), Control: control}
