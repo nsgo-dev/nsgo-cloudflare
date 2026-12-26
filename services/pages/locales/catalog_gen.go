@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -67,6 +68,12 @@ var Parameters = map[string][]string{
 	"DeleteProjectText":    {"host"},
 	"Except":               {"all", "rules"},
 	"LimitRule":            {"most"},
+	"FolderHas":            {"files", "size"},
+	"LinksLeft":            {"name"},
+	"HiddenFiles":          {"name"},
+	"UploadedOf":           {"sent", "total"},
+	"TooManyFiles":         {"most"},
+	"FileTooLarge":         {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -88,6 +95,12 @@ type Translation struct {
 	DeleteProjectText    func(host string) string
 	Except               func(all string, rules string) string
 	LimitRule            func(most string) string
+	FolderHas            func(files int, size string) string
+	LinksLeft            func(name string) string
+	HiddenFiles          func(name string) string
+	UploadedOf           func(sent string, total string) string
+	TooManyFiles         func(most string) string
+	FileTooLarge         func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -258,6 +271,17 @@ const (
 	textFailClosed
 	textDateRule
 	textLimitKept
+	textCreate
+	textProjectCreated
+	textNameRule
+	textCreateNote
+	textFolder
+	textChooseFolder
+	textReadingFolder
+	textNoIndex
+	textFunctionsLeft
+	textNoFiles
+	textWorkerFolder
 	numTexts
 )
 
@@ -426,10 +450,21 @@ var keyOfText = [numTexts]string{
 	"failClosed",
 	"dateRule",
 	"limitKept",
+	"create",
+	"projectCreated",
+	"nameRule",
+	"createNote",
+	"folder",
+	"chooseFolder",
+	"readingFolder",
+	"noIndex",
+	"functionsLeft",
+	"noFiles",
+	"workerFolder",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.",
+var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.Create projectProject createdLowercase letters, digits and hyphens, and no hyphen first.It takes uploads, and cannot be connected to a repository later.FolderChoose folderReading the folder…There is no index.html at the top.The functions folder is left out: only Wrangler can build it.The folder has no files to upload.The _worker.js is a folder, which only Wrangler can deploy.",
 	[]uint16{
 		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
 		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
@@ -441,11 +476,11 @@ var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects ma
 		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47, 9, 8, 11, 4, 4,
 		2, 12, 10, 7, 6, 6, 7, 10, 21, 12, 11, 9, 5, 6, 14, 15,
 		10, 16, 10, 17, 16, 7, 18, 17, 19, 15, 9, 14, 34, 34, 17, 10,
-		39, 30,
+		39, 30, 14, 15, 59, 64, 6, 13, 21, 34, 61, 34, 59,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。",
+var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。创建项目项目已创建只能用小写字母、数字和连字符，且不能以连字符开头。它接受上传，之后不能再连接存储库。文件夹选择文件夹正在读取文件夹…顶层没有 index.html。不包含 functions 文件夹：只有 Wrangler 能构建它。这个文件夹里没有可上传的文件。_worker.js 是文件夹，只有 Wrangler 能部署。",
 	[]uint16{
 		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
 		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
@@ -457,7 +492,7 @@ var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹�
 		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41, 9, 6, 12, 6, 6,
 		2, 9, 9, 9, 6, 6, 12, 15, 21, 15, 12, 12, 6, 6, 14, 16,
 		10, 16, 10, 17, 11, 9, 12, 18, 12, 12, 10, 15, 44, 35, 21, 9,
-		47, 34,
+		47, 34, 12, 15, 75, 51, 9, 15, 24, 26, 63, 45, 54,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -543,6 +578,12 @@ func init() {
 		i18n.MessageSpec{Key: "deleteProjectText", Params: []i18n.Param{{Name: "host", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "except", Params: []i18n.Param{{Name: "all", Kind: i18n.ParamString}, {Name: "rules", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "limitRule", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "folderHas", Params: []i18n.Param{{Name: "files", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "linksLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "hiddenFiles", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "uploadedOf", Params: []i18n.Param{{Name: "sent", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "tooManyFiles", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "fileTooLarge", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -614,6 +655,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.LimitRule != nil {
 		s.LimitRule = t.LimitRule
+	}
+	if t.FolderHas != nil {
+		s.FolderHas = t.FolderHas
+	}
+	if t.LinksLeft != nil {
+		s.LinksLeft = t.LinksLeft
+	}
+	if t.HiddenFiles != nil {
+		s.HiddenFiles = t.HiddenFiles
+	}
+	if t.UploadedOf != nil {
+		s.UploadedOf = t.UploadedOf
+	}
+	if t.TooManyFiles != nil {
+		s.TooManyFiles = t.TooManyFiles
+	}
+	if t.FileTooLarge != nil {
+		s.FileTooLarge = t.FileTooLarge
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2335,3 +2394,359 @@ func LimitKept(cx *core.Scope) string { return textFor(cx, textLimitKept) }
 
 // LimitKept is the package's LimitKept in the language of msgs.
 func (msgs Messages) LimitKept() string { return msgs.text(textLimitKept) }
+
+// Create says "Create project"
+// in the language the app shows under cx.
+func Create(cx *core.Scope) string { return textFor(cx, textCreate) }
+
+// Create is the package's Create in the language of msgs.
+func (msgs Messages) Create() string { return msgs.text(textCreate) }
+
+// ProjectCreated says "Project created"
+// in the language the app shows under cx.
+func ProjectCreated(cx *core.Scope) string { return textFor(cx, textProjectCreated) }
+
+// ProjectCreated is the package's ProjectCreated in the language of msgs.
+func (msgs Messages) ProjectCreated() string { return msgs.text(textProjectCreated) }
+
+// NameRule says "Lowercase letters, digits and hyphens, and no hyphen first."
+// in the language the app shows under cx.
+func NameRule(cx *core.Scope) string { return textFor(cx, textNameRule) }
+
+// NameRule is the package's NameRule in the language of msgs.
+func (msgs Messages) NameRule() string { return msgs.text(textNameRule) }
+
+// CreateNote says "It takes uploads, and cannot be connected to a repository later."
+// in the language the app shows under cx.
+func CreateNote(cx *core.Scope) string { return textFor(cx, textCreateNote) }
+
+// CreateNote is the package's CreateNote in the language of msgs.
+func (msgs Messages) CreateNote() string { return msgs.text(textCreateNote) }
+
+// Folder says "Folder"
+// in the language the app shows under cx.
+func Folder(cx *core.Scope) string { return textFor(cx, textFolder) }
+
+// Folder is the package's Folder in the language of msgs.
+func (msgs Messages) Folder() string { return msgs.text(textFolder) }
+
+// ChooseFolder says "Choose folder"
+// in the language the app shows under cx.
+func ChooseFolder(cx *core.Scope) string { return textFor(cx, textChooseFolder) }
+
+// ChooseFolder is the package's ChooseFolder in the language of msgs.
+func (msgs Messages) ChooseFolder() string { return msgs.text(textChooseFolder) }
+
+// ReadingFolder says "Reading the folder…"
+// in the language the app shows under cx.
+func ReadingFolder(cx *core.Scope) string { return textFor(cx, textReadingFolder) }
+
+// ReadingFolder is the package's ReadingFolder in the language of msgs.
+func (msgs Messages) ReadingFolder() string { return msgs.text(textReadingFolder) }
+
+// FolderHas says "{files, plural, one {# file} other {# files}}, {size}"
+// in the language the app shows under cx.
+func FolderHas(cx *core.Scope, files int, size string) string { return For(cx).FolderHas(files, size) }
+
+// FolderHas is the package's FolderHas in the language of msgs.
+func (msgs Messages) FolderHas(files int, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FolderHas(files, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "folderHas", files, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FolderHas; f != nil {
+					return f(files, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "folderHas", files, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FolderHas; f != nil {
+					return f(files, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(files)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(files))))
+				b.WriteString(" file")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(files))))
+				b.WriteString(" files")
+			}
+			b.WriteString(", ")
+			b.WriteString(msgs.arg(size))
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(files)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(files)))
+				b.WriteString(" 个文件")
+			}
+			b.WriteString("，")
+			b.WriteString(size)
+			return b.String()
+		}
+	}
+}
+
+// NoIndex says "There is no index.html at the top."
+// in the language the app shows under cx.
+func NoIndex(cx *core.Scope) string { return textFor(cx, textNoIndex) }
+
+// NoIndex is the package's NoIndex in the language of msgs.
+func (msgs Messages) NoIndex() string { return msgs.text(textNoIndex) }
+
+// FunctionsLeft says "The functions folder is left out: only Wrangler can build it."
+// in the language the app shows under cx.
+func FunctionsLeft(cx *core.Scope) string { return textFor(cx, textFunctionsLeft) }
+
+// FunctionsLeft is the package's FunctionsLeft in the language of msgs.
+func (msgs Messages) FunctionsLeft() string { return msgs.text(textFunctionsLeft) }
+
+// LinksLeft says "Links to other folders are left out, such as {name}."
+// in the language the app shows under cx.
+func LinksLeft(cx *core.Scope, name string) string { return For(cx).LinksLeft(name) }
+
+// LinksLeft is the package's LinksLeft in the language of msgs.
+func (msgs Messages) LinksLeft(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LinksLeft(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "linksLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LinksLeft; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "linksLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LinksLeft; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Links to other folders are left out, such as " + msgs.arg(name) + "."
+		case "zh-Hans":
+			return "不包含指向其他文件夹的链接，例如 " + name + "。"
+		}
+	}
+}
+
+// HiddenFiles says "Hidden files become public too, such as {name}."
+// in the language the app shows under cx.
+func HiddenFiles(cx *core.Scope, name string) string { return For(cx).HiddenFiles(name) }
+
+// HiddenFiles is the package's HiddenFiles in the language of msgs.
+func (msgs Messages) HiddenFiles(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HiddenFiles(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "hiddenFiles", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].HiddenFiles; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "hiddenFiles", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].HiddenFiles; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Hidden files become public too, such as " + msgs.arg(name) + "."
+		case "zh-Hans":
+			return "隐藏文件也会公开，例如 " + name + "。"
+		}
+	}
+}
+
+// UploadedOf says "{sent} of {total} new files uploaded"
+// in the language the app shows under cx.
+func UploadedOf(cx *core.Scope, sent string, total string) string {
+	return For(cx).UploadedOf(sent, total)
+}
+
+// UploadedOf is the package's UploadedOf in the language of msgs.
+func (msgs Messages) UploadedOf(sent string, total string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.UploadedOf(sent, total))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "uploadedOf", sent, total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].UploadedOf; f != nil {
+					return f(sent, total)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "uploadedOf", sent, total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].UploadedOf; f != nil {
+					return f(sent, total)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(sent) + " of " + msgs.arg(total) + " new files uploaded"
+		case "zh-Hans":
+			return "已上传 " + sent + " 个新文件，共 " + total + " 个"
+		}
+	}
+}
+
+// NoFiles says "The folder has no files to upload."
+// in the language the app shows under cx.
+func NoFiles(cx *core.Scope) string { return textFor(cx, textNoFiles) }
+
+// NoFiles is the package's NoFiles in the language of msgs.
+func (msgs Messages) NoFiles() string { return msgs.text(textNoFiles) }
+
+// TooManyFiles says "The folder has more than {most} files, the most Cloudflare takes."
+// in the language the app shows under cx.
+func TooManyFiles(cx *core.Scope, most string) string { return For(cx).TooManyFiles(most) }
+
+// TooManyFiles is the package's TooManyFiles in the language of msgs.
+func (msgs Messages) TooManyFiles(most string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TooManyFiles(most))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "tooManyFiles", most); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TooManyFiles; f != nil {
+					return f(most)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "tooManyFiles", most); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TooManyFiles; f != nil {
+					return f(most)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The folder has more than " + msgs.arg(most) + " files, the most Cloudflare takes."
+		case "zh-Hans":
+			return "这个文件夹的文件超过 Cloudflare 接受的 " + most + " 个。"
+		}
+	}
+}
+
+// FileTooLarge says "{name} is larger than 25 MiB, the most Cloudflare takes."
+// in the language the app shows under cx.
+func FileTooLarge(cx *core.Scope, name string) string { return For(cx).FileTooLarge(name) }
+
+// FileTooLarge is the package's FileTooLarge in the language of msgs.
+func (msgs Messages) FileTooLarge(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FileTooLarge(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "fileTooLarge", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FileTooLarge; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "fileTooLarge", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FileTooLarge; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " is larger than 25 MiB, the most Cloudflare takes."
+		case "zh-Hans":
+			return name + " 超过 Cloudflare 接受的 25 MiB。"
+		}
+	}
+}
+
+// WorkerFolder says "The _worker.js is a folder, which only Wrangler can deploy."
+// in the language the app shows under cx.
+func WorkerFolder(cx *core.Scope) string { return textFor(cx, textWorkerFolder) }
+
+// WorkerFolder is the package's WorkerFolder in the language of msgs.
+func (msgs Messages) WorkerFolder() string { return msgs.text(textWorkerFolder) }

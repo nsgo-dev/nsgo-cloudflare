@@ -204,3 +204,27 @@ dateRule: "A date up to today, such as 2026-01-31."
 limitRule:
   message: "From 1 to {most}, or nothing for the plan's own."
 limitKept: "Cloudflare kept the CPU limit."
+
+create: "Create project"
+projectCreated: "Project created"
+nameRule: "Lowercase letters, digits and hyphens, and no hyphen first."
+createNote: "It takes uploads, and cannot be connected to a repository later."
+folder: "Folder"
+chooseFolder: "Choose folder"
+readingFolder: "Reading the folder…"
+folderHas:
+  message: "{files, plural, one {# file} other {# files}}, {size}"
+noIndex: "There is no index.html at the top."
+functionsLeft: "The functions folder is left out: only Wrangler can build it."
+linksLeft:
+  message: "Links to other folders are left out, such as {name}."
+hiddenFiles:
+  message: "Hidden files become public too, such as {name}."
+uploadedOf:
+  message: "{sent} of {total} new files uploaded"
+noFiles: "The folder has no files to upload."
+tooManyFiles:
+  message: "The folder has more than {most} files, the most Cloudflare takes."
+fileTooLarge:
+  message: "{name} is larger than 25 MiB, the most Cloudflare takes."
+workerFolder: "The _worker.js is a folder, which only Wrangler can deploy."
