@@ -123,6 +123,8 @@ const (
 	textNotFound
 	textNotFoundText
 	textCopyLink
+	textPin
+	textUnpin
 	numTexts
 )
 
@@ -164,6 +166,8 @@ var keyOfText = [numTexts]string{
 	"notFound",
 	"notFoundText",
 	"copyLink",
+	"pin",
+	"unpin",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -203,6 +207,8 @@ Open in dashboard
 Not found
 It may have been deleted, or is in another account.
 Copy link
+Pin
+Unpin
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -242,6 +248,8 @@ Cloudflare 不接受当前凭据，请重新登录。
 找不到该项目
 它可能已被删除，或在其他账户里。
 复制链接
+固定
+取消固定
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1048,3 +1056,17 @@ func CopyLink(cx *core.Scope) string { return textFor(cx, textCopyLink) }
 
 // CopyLink is the package's CopyLink in the language of msgs.
 func (msgs Messages) CopyLink() string { return msgs.text(textCopyLink) }
+
+// Pin says "Pin"
+// in the language the app shows under cx.
+func Pin(cx *core.Scope) string { return textFor(cx, textPin) }
+
+// Pin is the package's Pin in the language of msgs.
+func (msgs Messages) Pin() string { return msgs.text(textPin) }
+
+// Unpin says "Unpin"
+// in the language the app shows under cx.
+func Unpin(cx *core.Scope) string { return textFor(cx, textUnpin) }
+
+// Unpin is the package's Unpin in the language of msgs.
+func (msgs Messages) Unpin() string { return msgs.text(textUnpin) }

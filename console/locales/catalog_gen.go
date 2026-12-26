@@ -152,6 +152,8 @@ const (
 	textWebsitePages
 	textOtherAccount
 	textRetry
+	textPinned
+	textRecent
 	numTexts
 )
 
@@ -232,6 +234,8 @@ var keyOfText = [numTexts]string{
 	"websitePages",
 	"otherAccount",
 	"retry",
+	"pinned",
+	"recent",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -310,6 +314,8 @@ Services
 Pages of websites
 This address is in an account that your credentials do not reach
 Retry
+Pinned
+Recent
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -388,6 +394,8 @@ Global API Key
 网站页面
 该地址所属的账户不在当前凭据的访问范围内
 重试
+已固定
+最近打开
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1220,3 +1228,17 @@ func Retry(cx *core.Scope) string { return textFor(cx, textRetry) }
 
 // Retry is the package's Retry in the language of msgs.
 func (msgs Messages) Retry() string { return msgs.text(textRetry) }
+
+// Pinned says "Pinned"
+// in the language the app shows under cx.
+func Pinned(cx *core.Scope) string { return textFor(cx, textPinned) }
+
+// Pinned is the package's Pinned in the language of msgs.
+func (msgs Messages) Pinned() string { return msgs.text(textPinned) }
+
+// Recent says "Recent"
+// in the language the app shows under cx.
+func Recent(cx *core.Scope) string { return textFor(cx, textRecent) }
+
+// Recent is the package's Recent in the language of msgs.
+func (msgs Messages) Recent() string { return msgs.text(textRecent) }

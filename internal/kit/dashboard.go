@@ -111,17 +111,38 @@ func (p Place) In(account string, names ...string) string {
 // LinkKey is provided by a console whose app has links to its pages, and gives the one to the page that shows.
 var LinkKey = core.NewKey[func() string]("nsgo-cloudflare link", nil)
 
-// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser, after the one that copies the app's own link to the page where it has such. There is none without an address.
+// Pin is how a console keeps the place that shows among those the user goes back to.
+type Pin struct {
+	// Can reports whether the place is one to keep, and On whether it is kept.
+	Can, On func() bool
+	Toggle  func()
+}
+
+// PinKey is provided by a console that keeps places.
+var PinKey = core.NewKey[*Pin]("nsgo-cloudflare pin", nil)
+
+// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser, after those that pin the page and copy the app's own link to it where the console has such. There is none without an address.
 func InDashboard(cx *core.Scope, address string) core.Node {
 	if address == "" {
 		return core.Group{}
 	}
 	open := ui.MenuItem{Text: locales.OpenInDashboard(cx), Icon: externalIcon, TestID: "dashboard", OnSelect: func() { cx.OpenURL(address, nil) }}
-	link := LinkKey.Use(cx)
-	if link == nil {
-		return open
+	pin, link := PinKey.Use(cx), LinkKey.Use(cx)
+	var items core.Group
+	if pin != nil {
+		items = append(items, core.Show{When: pin.Can, Then: func(cx *core.Scope) core.Node {
+			return ui.MenuItem{TextFunc: func() string {
+				if pin.On() {
+					return locales.Unpin(cx)
+				}
+				return locales.Pin(cx)
+			}, Icon: pinIcon, TestID: "pin", OnSelect: func() { core.Untracked(cx, func() bool { pin.Toggle(); return true }) }}
+		}})
 	}
-	return core.Group{ui.MenuItem{Text: locales.CopyLink(cx), Icon: linkIcon, TestID: "copy-link", OnSelect: func() { copyText(cx, core.Untracked(cx, link)) }}, open}
+	if link != nil {
+		items = append(items, ui.MenuItem{Text: locales.CopyLink(cx), Icon: linkIcon, TestID: "copy-link", OnSelect: func() { copyText(cx, core.Untracked(cx, link)) }})
+	}
+	return append(items, open)
 }
 
 // DashboardButton opens address, which a Place gave, beside words that send the user to the dashboard.

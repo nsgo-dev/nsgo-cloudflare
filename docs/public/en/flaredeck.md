@@ -63,6 +63,12 @@ The magnifier beside the account, or ⌘K, opens **Go to**. It finds services, w
 
 Paste an address of Cloudflare's dashboard to open the same page in Flaredeck.
 
+## Pinned and recent
+
+**Pin** in a page's menu keeps a Worker, a bucket, a website's page or any other item at the top of the sidebar, and **Unpin** takes it out. Under them are the last three items you opened. **Go to** has the pinned ones and the last eight before you type.
+
+Each sign-in and account has its own. Flaredeck stores their names and IDs on your device, and deletes them when you sign out. An item that was deleted at Cloudflare goes from there once you open it.
+
 ## Links
 
 **Copy link** in a page's menu copies a `flaredeck://` link to that service or item, for a note or a runbook. Opening one shows the page, and changes nothing. Flaredeck switches to the link's account when your sign-in reaches it, waits until you are signed in and past the lock, and asks first when something is not saved.

@@ -27,6 +27,8 @@ type Visit struct {
 	Quiet bool
 	// Shows hears the item that is open, as its page or one over that comes to the front, and none for the list.
 	Shows func(Item)
+	// Gone hears that Item is not there any more.
+	Gone func()
 	// Lists hears all the items there are, whenever the view has read them.
 	Lists func([]Item)
 
@@ -49,7 +51,7 @@ func Arrive(cx *core.Scope, item string, page ...string) Visit {
 	at := Visit{Item: item, Page: strings.Join(page, ""), last: lastKey.Use(cx)}
 	if v := VisitKey.Use(cx); v != nil {
 		VisitKey.Provide(cx, nil)
-		if at.Quiet, at.Shows, at.Lists = v.Quiet, v.Shows, v.Lists; v.Item != "" {
+		if at.Quiet, at.Shows, at.Lists, at.Gone = v.Quiet, v.Shows, v.Lists, v.Gone; v.Item != "" {
 			at.Item, at.Page = v.Item, v.Page
 		}
 	}
@@ -119,8 +121,8 @@ func follow(cx *core.Scope, at Visit, depth func() int, leave func(), open func(
 				switch {
 				case show == nil:
 					leave()
-					if !at.Quiet {
-						missing(cx, err)
+					if !at.Quiet && missing(cx, err) && at.Gone != nil {
+						at.Gone()
 					}
 				case !there:
 					show()
@@ -142,13 +144,16 @@ func follow(cx *core.Scope, at Visit, depth func() int, leave func(), open func(
 	})
 }
 
-// missing says that the item a view was to open is not there, or why that is not known.
-func missing(cx *core.Scope, err error) {
+// missing says that the item a view was to open is not there, which it reports, or why that is not known.
+func missing(cx *core.Scope, err error) bool {
 	if err != nil && session.KindOf(err) != session.KindNotFound {
 		Fail(cx, err)
-	} else if t := toasterKey.Use(cx); t != nil {
+		return false
+	}
+	if t := toasterKey.Use(cx); t != nil {
 		t.Show(ui.ToastContent{Type: ui.ToastError, Title: locales.NotFound(cx), Description: locales.NotFoundText(cx)})
 	}
+	return true
 }
 
 // Listed are the routes of all that list has. While it loads or fails, the page of the list shows so.

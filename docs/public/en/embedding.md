@@ -75,6 +75,7 @@ console.View{Session: s}
 | `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
 | `Place` | A signal with where the user is: the service, the item open in it and the page of a website. Setting it leads there without a question: let a [`Leaver`](#ask-before-closing) ask before that |
 | `Link` | Gives the address, in a URL scheme of your app, of a place in an account. The menus of the pages then have **Copy link** |
+| `Marks` | A `console.Keeper` that keeps what the user pins and opened lately. The menus then have **Pin**, and the sidebar and the finder show both |
 | `ServicesFunc` | The services as a function, for an app whose user hides or orders them while the console shows |
 | `Opened` | Starts a phone with the selected service instead of the sidebar |
 | `Footer` | Nodes under the sidebar, such as a settings button |
@@ -83,6 +84,29 @@ console.View{Session: s}
 `console.Services()` returns a slice of your own: filter it by `ID`, or append to it. What you pass to it becomes [a page of each website](#add-a-page-to-each-website).
 
 `console.ParseDashboardURL` turns an address of Cloudflare's dashboard into a `Place` and the account it names, for an app that takes one the user pasted.
+
+### Keep pins
+
+A `console.Keeper` gives and takes the `Marks` of an account: the names and IDs of what is pinned and what was open lately. Read a signal in `Marks`, and the console follows it. This one keeps them in the app's storage:
+
+```go
+type pins struct {
+	stored *core.Persisted[map[string]console.Marks]
+}
+
+func (p pins) Marks(account string) console.Marks { return p.stored.Get()[account] }
+
+func (p pins) Keep(account string, m console.Marks) {
+	all := maps.Clone(p.stored.GetUntracked())
+	all[account] = m
+	_ = p.stored.Set(all)
+}
+
+keeper := pins{core.NewPersisted(cx, "pins", map[string]console.Marks{}, core.PersistOptions{})}
+console.View{Session: s, Marks: keeper}
+```
+
+Call `Reset` on the stored value when the user signs out.
 
 ## Ask before closing
 

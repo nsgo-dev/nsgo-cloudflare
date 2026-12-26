@@ -49,6 +49,7 @@ type state struct {
 	// storedPlace and storedAccount are where the next launch opens.
 	storedPlace   *core.Persisted[console.Place]
 	storedAccount *core.Persisted[string]
+	marks         *marks
 	// all are the services there are, which sidebar arranges, and category is the part of the settings that shows.
 	all      []console.Service
 	category *core.Signal[string]
@@ -80,6 +81,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		category:   core.NewSignal(app, ""),
 		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app)}
+	s.marks = newMarks(app, s)
 	if s.config.HTTPClient == nil {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
 	}
@@ -180,7 +182,7 @@ func (w *window) view(cx *core.Scope) core.Node {
 	opened := w.opening
 	w.opening = false
 	return core.VStack(ui.FillRest, bars,
-		below(under, console.View{Session: ses, ServicesFunc: w.services, Place: w.place, Link: linkTo, Account: w.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(w.settingsButton)}}))
+		below(under, console.View{Session: ses, ServicesFunc: w.services, Place: w.place, Link: linkTo, Marks: w.marks, Account: w.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(w.settingsButton)}}))
 }
 
 // below is content under a bar that shows while shown holds, and has the top of the safe area to itself then.

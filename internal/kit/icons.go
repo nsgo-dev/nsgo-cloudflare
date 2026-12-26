@@ -10,4 +10,5 @@ var (
 	moreIcon     = lucide.Ellipsis
 	externalIcon = lucide.ExternalLink
 	linkIcon     = lucide.Link
+	pinIcon      = lucide.Pin
 )
