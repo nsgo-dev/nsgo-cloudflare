@@ -215,7 +215,7 @@ func TestZonePages(t *testing.T) {
 		app.Press("id:service-zones")
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
-		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "health", "rules", "firewall"} {
+		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "health", "rules", "firewall", "customhostnames"} {
 			app.WaitFor("id:page-"+page, 5*time.Second)
 			app.ScrollIntoView("id:page-" + page)
 			app.Press("id:page-" + page)
@@ -413,7 +413,7 @@ func TestOwnZonePage(t *testing.T) {
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
 		app.WaitFor("role:button Deploys", 5*time.Second)
-		for _, page := range append(zones.Pages(), zones.Page{ID: "email"}, zones.Page{ID: "rules"}, zones.Page{ID: "firewall"}) {
+		for _, page := range append(zones.Pages(), zones.Page{ID: "email"}, zones.Page{ID: "rules"}, zones.Page{ID: "firewall"}, zones.Page{ID: "customhostnames"}) {
 			if !app.Exists("id:page-" + page.ID) {
 				t.Errorf("the console's own page %s is gone", page.ID)
 			}

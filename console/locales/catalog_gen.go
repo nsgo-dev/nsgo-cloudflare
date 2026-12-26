@@ -103,6 +103,7 @@ const (
 	textLists
 	textSecurityInsights
 	textFirewall
+	textCustomHostnames
 	textDurableObjects
 	textWorkflows
 	textHyperdrive
@@ -186,6 +187,7 @@ var keyOfText = [numTexts]string{
 	"lists",
 	"securityInsights",
 	"firewall",
+	"customHostnames",
 	"durableObjects",
 	"workflows",
 	"hyperdrive",
@@ -267,6 +269,7 @@ Turnstile
 Lists
 Security insights
 Firewall
+Custom hostnames
 Durable Objects
 Workflows
 Hyperdrive
@@ -348,6 +351,7 @@ Turnstile
 列表
 安全洞察
 防火墙
+自定义主机名
 Durable Objects
 Workflows
 Hyperdrive
@@ -709,6 +713,13 @@ func Firewall(cx *core.Scope) string { return textFor(cx, textFirewall) }
 
 // Firewall is the package's Firewall in the language of msgs.
 func (msgs Messages) Firewall() string { return msgs.text(textFirewall) }
+
+// CustomHostnames says "Custom hostnames"
+// in the language the app shows under cx.
+func CustomHostnames(cx *core.Scope) string { return textFor(cx, textCustomHostnames) }
+
+// CustomHostnames is the package's CustomHostnames in the language of msgs.
+func (msgs Messages) CustomHostnames() string { return msgs.text(textCustomHostnames) }
 
 // DurableObjects says "Durable Objects"
 // in the language the app shows under cx.

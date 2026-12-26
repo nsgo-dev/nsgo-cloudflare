@@ -6,11 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
-	"github.com/nsgo-dev/nsgo/ui/editor"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
@@ -22,8 +19,6 @@ const (
 	maxOriginHosts = 200
 	// expiresSoon is how long before its end a certificate says so: Cloudflare sends no word of it.
 	expiresSoon = 30 * day
-	// keyExpiry is how long a copied private key stays on the clipboard.
-	keyExpiry = 5 * time.Minute
 	// signingWait is how long to wait for a certificate once it was asked for.
 	signingWait = time.Minute
 	// pemWidth is a dialog's that shows a certificate, whose lines have 64 characters.
@@ -44,24 +39,15 @@ type origins struct {
 	days     *core.Signal[int]
 	open     *core.Signal[bool]
 	shown    *core.Signal[OriginCertificate]
-	// made are those just made, each shown with its key until the user is done with it: closing the form and sending it again makes two.
-	made *core.Signal[[]originPair]
-}
-
-// originPair is a new certificate and the key to it, which nothing else holds.
-type originPair struct {
-	certificate OriginCertificate
-	key         string
+	made     *madeKeys
 }
 
 func newOrigins(cx *core.Scope, client *Client, zoneID, zoneName string, confirm *kit.Confirm) *origins {
 	o := &origins{cx: cx, client: client, zoneName: zoneName, confirm: confirm, creating: core.NewSignal(cx, false), hosts: kit.NewTags(cx, nil, cleanHosts), key: core.NewSignal(cx, KeyRSA), days: core.NewSignal(cx, 0),
-		open: core.NewSignal(cx, false), shown: core.NewSignalFunc(cx, OriginCertificate{}, nil), made: core.NewSignalFunc[[]originPair](cx, nil, nil)}
+		open: core.NewSignal(cx, false), shown: core.NewSignalFunc(cx, OriginCertificate{}, nil), made: newMadeKeys(cx, "origin")}
 	o.list = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]OriginCertificate, error) {
 		return client.OriginCertificates(ctx, zoneID)
 	})
-	// The key on screen is the only copy there is.
-	kit.Hold(cx, func() bool { return len(o.made.Get()) > 0 })
 	return o
 }
 
@@ -80,6 +66,15 @@ func cleanHosts(tags, _ []string) []string {
 
 // originHost reports whether a certificate can be for h, a domain or a wildcard for the hosts one level under one.
 func originHost(h string) bool { return input.IsDomain(strings.TrimPrefix(h, "*.")) }
+
+// fileOf names a file with c after its first host, without what a file's name ends in.
+func fileOf(c OriginCertificate) string {
+	name := ""
+	if len(c.Hosts) > 0 {
+		name = strings.TrimPrefix(c.Hosts[0], "*.")
+	}
+	return kit.FileName(name, "origin")
+}
 
 func (o *origins) create() {
 	hosts := []string{}
@@ -104,20 +99,20 @@ func keyText(key string) string {
 	return key
 }
 
-// expiry is the badge of a certificate that ends soon or has ended, empty for the others.
-func expiry(cx *core.Scope, c OriginCertificate) (string, ui.BadgeVariant) {
-	switch left := time.Until(c.Expires); {
-	case c.Expires.IsZero() || left > expiresSoon:
+// expiry is the badge of a certificate that ends soon or has ended at expires, empty for the others.
+func expiry(cx *core.Scope, expires time.Time) (string, ui.BadgeVariant) {
+	switch left := time.Until(expires); {
+	case expires.IsZero() || left > expiresSoon:
 		return "", ui.BadgeNeutral
 	case left > 0:
-		return kit.FromNow(cx, c.Expires), ui.BadgeWarn
+		return kit.FromNow(cx, expires), ui.BadgeWarn
 	}
 	return locales.CertExpired(cx), ui.BadgeDanger
 }
 
 func (o *origins) section(cx *core.Scope) core.Node {
 	row := func(cx *core.Scope, item func() OriginCertificate, _ func() int) core.Node {
-		badge := func() string { text, _ := expiry(cx, item()); return text }
+		badge := func() string { text, _ := expiry(cx, item().Expires); return text }
 		return kit.Row(ui.FormRow{TitleFunc: func() string { return strings.Join(item().Hosts, ", ") }, TitleMaxLines: 1,
 			DetailFunc: func() string {
 				c := item()
@@ -127,7 +122,7 @@ func (o *origins) section(cx *core.Scope) core.Node {
 				return locales.TypeUntil(cx, keyText(c.Key), date(cx, c.Expires))
 			},
 			Control: core.Show{When: func() bool { return badge() != "" }, Then: func(cx *core.Scope) core.Node {
-				return ui.Badge{TextFunc: badge, VariantFunc: func() ui.BadgeVariant { _, v := expiry(cx, item()); return v }}
+				return ui.Badge{TextFunc: badge, VariantFunc: func() ui.BadgeVariant { _, v := expiry(cx, item().Expires); return v }}
 			}},
 			OnPress: func() { o.shown.Set(item()); o.open.Set(true) }, TestID: "origin-" + item().ID}, badge)
 	}
@@ -140,7 +135,7 @@ func (o *origins) section(cx *core.Scope) core.Node {
 }
 
 func (o *origins) dialogs(cx *core.Scope) core.Node {
-	return core.Group{o.form(cx), o.pair(cx), core.Dynamic(func(cx *core.Scope) core.Node { return o.info(cx, o.shown.Get()) })}
+	return core.Group{o.form(cx), o.made.dialog(cx, locales.OriginCertificate(cx), locales.KeyOnce(cx)), core.Dynamic(func(cx *core.Scope) core.Node { return o.info(cx, o.shown.Get()) })}
 }
 
 // info shows the certificate c, which can be had again as often as wanted, and revokes it.
@@ -158,7 +153,7 @@ func (o *origins) info(cx *core.Scope, c OriginCertificate) core.Node {
 		sections = append(sections, ui.FormSection{Title: locales.Hosts(cx), Children: hosts})
 	}
 	if c.PEM != "" {
-		sections = append(sections, o.text(cx, locales.Certificate(cx), "origin-pem", c, ".pem", func() string { return c.PEM }, kit.CopyButton(cx, locales.Certificate(cx), func() string { return c.PEM })))
+		sections = append(sections, pemText(cx, o.cx, locales.Certificate(cx), "origin-pem", fileOf(c)+".pem", func() string { return c.PEM }, kit.CopyButton(cx, locales.Certificate(cx), func() string { return c.PEM })))
 	}
 	return kit.Info{Open: o.open, Title: locales.OriginCertificate(cx), Width: pemWidth, TestID: "origin", Children: sections,
 		Danger: ui.Button{Text: locales.Revoke(cx), Variant: ui.ButtonDanger, TestID: "revoke-origin", OnPress: func() {
@@ -170,27 +165,9 @@ func (o *origins) info(cx *core.Scope, c OriginCertificate) core.Node {
 		}}}
 }
 
-// text is what goes in a file on the server, with its buttons to copy and to save it, the second named after the certificate's first host with ext at its end.
-func (o *origins) text(cx *core.Scope, title, testID string, c OriginCertificate, ext string, text func() string, copy core.Node) core.Node {
-	save := func() {
-		name := "origin"
-		if len(c.Hosts) > 0 {
-			name = strings.TrimPrefix(c.Hosts[0], "*.")
-		}
-		o.cx.SaveFile(core.SaveOptions{Name: kit.FileName(name, "origin") + ext, MIME: "application/x-pem-file", Data: []byte(core.Untracked(cx, text))}, func(_ bool, _ string, err error) { kit.Fail(o.cx, err) })
-	}
-	return core.VStack(core.Style{Gap: 4},
-		core.HStack(core.Style{Gap: 4, Padding: core.Edges{Left: 12}},
-			core.Text{Content: title, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}, core.Spacer(), copy,
-			ui.IconButton{Icon: lucide.Download, Label: locales.SaveNamed(cx, title), OnPress: save, TestID: "save-" + testID}),
-		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusCard, Padding: core.Symmetric(10, 8)}, Children: []core.Node{
-			editor.Editor{Value: text, ReadOnly: true, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 6, MaxRows: 6, ScrollBeyondLastLine: -1, Label: title, TestID: testID},
-		}})
-}
-
 func (o *origins) form(cx *core.Scope) core.Node {
 	// Two requests may go at once, whose certificates must not swap keys.
-	made := make(chan originPair, 8)
+	made := make(chan madeKey, 8)
 	full := core.Style{Width: core.Pct(100)}
 	keys := []ui.Option[string]{{Value: KeyRSA, Label: "RSA 2048"}, {Value: KeyECDSA, Label: "ECDSA P-256"}}
 	days := make([]ui.Option[int], len(OriginValidities))
@@ -219,40 +196,13 @@ func (o *origins) form(cx *core.Scope) core.Node {
 				defer cancel()
 				certificate, private, err := o.client.CreateOriginCertificate(ctx, hosts, key, days)
 				if err == nil {
-					made <- originPair{certificate, private}
+					made <- madeKey{fileOf(certificate), certificate.PEM, private}
 				}
 				return err
 			}
 		},
 		Done: func() {
-			o.made.Set(append(slices.Clone(o.made.GetUntracked()), <-made))
+			o.made.add(<-made)
 			o.list.Refetch()
 		}}
-}
-
-// pair is the dialog with a new certificate and its key. Only its button closes it, for a stray Escape would lose the key for good.
-func (o *origins) pair(cx *core.Scope) core.Node {
-	open := func() bool { return len(o.made.Get()) > 0 }
-	kit.Covers(cx, open)
-	return ui.Dialog{Open: open, OnOpenChange: func(bool, base.Reason) {}, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, NoGrabber: true, TestID: "origin-made", StyleFunc: kit.DialogWidth(cx, pemWidth),
-		Title: locales.OriginCertificate(cx), Description: locales.KeyOnce(cx),
-		Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
-			all := o.made.Get()
-			if len(all) == 0 {
-				return core.Group{}
-			}
-			made := all[0]
-			certificate, key := func() string { return made.certificate.PEM }, func() string { return made.key }
-			return core.VStack(core.Style{Gap: 14},
-				o.text(cx, locales.Certificate(cx), "made-certificate", made.certificate, ".pem", certificate, kit.CopyButton(cx, locales.Certificate(cx), certificate)),
-				o.text(cx, locales.PrivateKey(cx), "made-key", made.certificate, ".key", key, ui.IconButton{Icon: lucide.Copy, Label: locales.CopyKey(cx), TestID: "copy-key", OnPress: func() {
-					o.cx.SetClipboard(made.key, core.ClipboardOptions{Sensitive: true, Expire: keyExpiry})
-					kit.Notify(o.cx, locales.KeyCopied(o.cx))
-				}}))
-		})},
-		Footer: []core.Node{ui.Button{Text: locales.KeySaved(cx), TestID: "origin-done", OnPress: func() {
-			if all := o.made.GetUntracked(); len(all) > 0 {
-				o.made.Set(slices.Clone(all[1:]))
-			}
-		}}}}
 }

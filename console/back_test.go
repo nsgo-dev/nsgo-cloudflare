@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
@@ -175,6 +176,9 @@ var ofZone = map[string]func(s *session.Session, back func()) core.Node{
 	},
 	"health": func(s *session.Session, back func()) core.Node {
 		return zones.HealthChecks{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", Back: back}
+	},
+	"customhostnames": func(s *session.Session, back func()) core.Node {
+		return customhostnames.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
 	},
 }
 

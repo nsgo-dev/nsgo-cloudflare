@@ -60,7 +60,7 @@ func Pages() []Page {
 			return Caching{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
 		{ID: "ssl", Title: func(cx *core.Scope) string { return locales.Ssl(cx) }, Icon: lucide.LockKeyhole, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return SSL{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+			return SSL{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, NoUploads: z.Plan == freePlan || z.Plan == proPlan, Back: back}
 		}},
 		{ID: "security", Title: func(cx *core.Scope) string { return locales.Security(cx) }, Icon: lucide.ShieldCheck, View: func(s *session.Session, z Zone, back func()) core.Node {
 			return Security{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
@@ -74,8 +74,11 @@ func Pages() []Page {
 	}
 }
 
-// freePlan is what Zone.Plan holds on the free plan.
-const freePlan = "Free Website"
+// What Zone.Plan holds on the plans that lack something the others have.
+const (
+	freePlan = "Free Website"
+	proPlan  = "Pro Website"
+)
 
 // route is a page of the stack: the list without a zone, a zone's overview without a page.
 type route struct {

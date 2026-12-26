@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
@@ -64,6 +65,14 @@ func TestOnce(t *testing.T) {
 		},
 		"health": func() error {
 			_, err := zones.NewClient(s).CreateHealthCheck(ctx, "z", zones.HealthCheck{Name: "web", Address: "192.0.2.1", Type: zones.CheckTCP})
+			return err
+		},
+		"client certificate": func() error {
+			_, _, err := zones.NewClient(s).CreateClientCertificate(ctx, "z", "kiosk", zones.KeyECDSA, 90)
+			return err
+		},
+		"custom hostname": func() error {
+			_, err := customhostnames.NewClient(s).Create(ctx, "z", customhostnames.Add{Name: "shop.brand.example", Method: customhostnames.ByHTTP})
 			return err
 		},
 		"activation": func() error { return zones.NewClient(s).CheckActivation(ctx, "z") },
@@ -198,6 +207,9 @@ func TestGone(t *testing.T) {
 		"zone":          func() error { return zones.NewClient(s).Delete(ctx, "z") },
 		"health":        func() error { return zones.NewClient(s).DeleteHealthCheck(ctx, "z", "h") },
 		"certificate":   func() error { return zones.NewClient(s).RevokeOriginCertificate(ctx, "c") },
+		"own cert":      func() error { return zones.NewClient(s).DeleteCustomCertificate(ctx, "z", "c") },
+		"hostname":      func() error { return customhostnames.NewClient(s).Delete(ctx, "z", "h") },
+		"fallback":      func() error { return customhostnames.NewClient(s).DeleteFallback(ctx, "z") },
 		"record":        func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },
 		"access rule":   func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
 		"tunnel":        func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
