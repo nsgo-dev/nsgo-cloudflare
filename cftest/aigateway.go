@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -307,14 +308,84 @@ func aiGatewayData(s *Server) {
 		return Result(k)
 	})
 
+	// ratings are the feedback on logs, which no log says of itself.
+	ratings := map[any]float64{}
+	// kept reports whether a log passes the filters of q, and what is wrong with them. Each has one value.
+	kept := func(q url.Values) (func(l map[string]any) bool, bool) {
+		keys, operators, values := q["filters.key"], q["filters.operator"], q["filters.value"]
+		if len(keys) != len(operators) || len(keys) != len(values) {
+			return nil, false
+		}
+		for i := range keys {
+			if !slices.Contains([]string{"provider", "model", "success", "cached", "created_at"}, keys[i]) || !slices.Contains([]string{"eq", "gt", "lt"}, operators[i]) {
+				return nil, false
+			}
+		}
+		return func(l map[string]any) bool {
+			for i, name := range keys {
+				order := strings.Compare(fmt.Sprint(l[name]), values[i])
+				if at, ok := l[name].(time.Time); ok {
+					to, _ := time.Parse(time.RFC3339, values[i])
+					order = at.Compare(to)
+				}
+				if order != map[string]int{"eq": 0, "gt": 1, "lt": -1}[operators[i]] {
+					return false
+				}
+			}
+			return true
+		}, true
+	}
+	s.Handle("DELETE /accounts/{account}/ai-gateway/gateways/{id}/logs", func(r *Request) Response {
+		if find(r.PathValue("id")) < 0 {
+			return missing
+		}
+		most := 10_000
+		if limit := r.URL.Query().Get("limit"); limit != "" {
+			most, _ = strconv.Atoi(limit)
+		}
+		keep, ok := kept(r.URL.Query())
+		if !ok || most < 1 || most > 10_000 {
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		}
+		// The oldest go first.
+		all := logs[r.PathValue("id")]
+		for i := len(all) - 1; i >= 0 && most > 0; i-- {
+			if keep(all[i]) {
+				all = slices.Delete(all, i, i+1)
+				most--
+			}
+		}
+		logs[r.PathValue("id")] = all
+		return Raw("application/json", []byte(`{"success":true}`))
+	})
+	s.Handle("PATCH /accounts/{account}/ai-gateway/gateways/{id}/logs/{log}", func(r *Request) Response {
+		if !slices.ContainsFunc(logs[r.PathValue("id")], func(l map[string]any) bool { return l["id"] == r.PathValue("log") }) {
+			return missing
+		}
+		var in struct{ Feedback *float64 }
+		r.Decode(&in)
+		switch {
+		case in.Feedback == nil:
+			delete(ratings, r.PathValue("log"))
+		case math.Abs(*in.Feedback) > 1:
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		default:
+			ratings[r.PathValue("log")] = *in.Feedback
+		}
+		return Result(map[string]any{})
+	})
 	s.Handle("GET /accounts/{account}/ai-gateway/gateways/{id}/logs", func(r *Request) Response {
 		if find(r.PathValue("id")) < 0 {
 			return missing
 		}
 		q := r.URL.Query()
+		filtered, ok := kept(q)
+		if !ok {
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		}
 		var found []map[string]any
 		for _, l := range logs[r.PathValue("id")] {
-			keep := (q.Get("provider") == "" || l["provider"] == q.Get("provider")) && (q.Get("model") == "" || l["model"] == q.Get("model"))
+			keep := filtered(l) && (q.Get("feedback") == "" || fmt.Sprint(ratings[l["id"]]) == q.Get("feedback")) && (q.Get("provider") == "" || l["provider"] == q.Get("provider")) && (q.Get("model") == "" || l["model"] == q.Get("model"))
 			for _, name := range []string{"success", "cached"} {
 				if q.Has(name) && strconv.FormatBool(l[name].(bool)) != q.Get(name) {
 					keep = false
