@@ -164,6 +164,7 @@ const (
 	textPasteLink
 	textLinkUnknown
 	textLinkElsewhere
+	textGoTo
 	numTexts
 )
 
@@ -238,6 +239,7 @@ var keyOfText = [numTexts]string{
 	"pasteLink",
 	"linkUnknown",
 	"linkElsewhere",
+	"goTo",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -310,6 +312,7 @@ Copy link to this page
 Open copied link
 This link leads to no page of Flaredeck.
 This link leads to an account that the sign-in in use does not reach.
+Go to…
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -382,6 +385,7 @@ https://nsgo.dev/zh/cloudflare/docs/
 打开已复制的链接
 该链接指向的页面在 Flaredeck 中不存在。
 该链接所属的账户不在当前登录的访问范围内。
+快速前往…
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1502,3 +1506,10 @@ func LinkElsewhere(cx *core.Scope) string { return textFor(cx, textLinkElsewhere
 
 // LinkElsewhere is the package's LinkElsewhere in the language of msgs.
 func (msgs Messages) LinkElsewhere() string { return msgs.text(textLinkElsewhere) }
+
+// GoTo says "Go to…"
+// in the language the app shows under cx.
+func GoTo(cx *core.Scope) string { return textFor(cx, textGoTo) }
+
+// GoTo is the package's GoTo in the language of msgs.
+func (msgs Messages) GoTo() string { return msgs.text(textGoTo) }

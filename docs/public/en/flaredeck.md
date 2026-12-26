@@ -46,6 +46,7 @@ They are in the menus too, and work on a tablet or phone with a keyboard.
 
 | For | macOS, iPadOS | Others |
 | --- | --- | --- |
+| Go to a service, a website or an item | ⌘K | Ctrl+K |
 | Refresh the page | ⌘R | Ctrl+R |
 | Go to the page's filter | ⌘F | Ctrl+F |
 | Add something, such as a DNS record or a Worker | ⌘N | Ctrl+N |
@@ -55,6 +56,12 @@ They are in the menus too, and work on a tablet or phone with a keyboard.
 | Open the settings | ⌘, | Ctrl+, |
 
 The menu greys out what the page in front does not have. **Go** lists all services.
+
+## Find anything
+
+The magnifier beside the account, or ⌘K, opens **Go to**. It finds services, websites and their pages, Workers, Pages projects, R2 buckets, D1 databases, KV namespaces, queues and tunnels by name or ID. It asks for those lists once for each account, when you first open it. Items of the other services are there once you have opened the service.
+
+Paste an address of Cloudflare's dashboard to open the same page in Flaredeck.
 
 ## Links
 

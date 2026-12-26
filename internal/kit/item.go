@@ -27,6 +27,8 @@ type Visit struct {
 	Quiet bool
 	// Shows hears the item that is open, as its page or one over that comes to the front, and none for the list.
 	Shows func(Item)
+	// Lists hears all the items there are, whenever the view has read them.
+	Lists func([]Item)
 
 	last *last
 }
@@ -47,7 +49,7 @@ func Arrive(cx *core.Scope, item string, page ...string) Visit {
 	at := Visit{Item: item, Page: strings.Join(page, ""), last: lastKey.Use(cx)}
 	if v := VisitKey.Use(cx); v != nil {
 		VisitKey.Provide(cx, nil)
-		if at.Quiet, at.Shows = v.Quiet, v.Shows; v.Item != "" {
+		if at.Quiet, at.Shows, at.Lists = v.Quiet, v.Shows, v.Lists; v.Item != "" {
 			at.Item, at.Page = v.Item, v.Page
 		}
 	}
@@ -69,6 +71,17 @@ func Follow[R any](cx *core.Scope, at Visit, nav *base.Nav[R], routes func() (al
 			}
 		}
 		return Item{}
+	}
+	if at.Lists != nil {
+		cx.Effect(func() {
+			if all, known, err := routes(); known && err == nil {
+				items := make([]Item, len(all))
+				for i, r := range all {
+					items[i] = of(r)
+				}
+				at.Lists(items)
+			}
+		})
 	}
 	follow(cx, at, nav.Depth, nav.PopToRoot, open, func() (func(), bool, error) {
 		all, known, err := routes()

@@ -46,6 +46,7 @@ go tool nsgo build -target macos_arm64  # 只构建其中一个
 
 | 用途 | macOS、iPadOS | 其他系统 |
 | --- | --- | --- |
+| 前往服务、网站或项目 | ⌘K | Ctrl+K |
 | 刷新当前页面 | ⌘R | Ctrl+R |
 | 跳到页面的筛选框 | ⌘F | Ctrl+F |
 | 新建，例如 DNS 记录或 Worker | ⌘N | Ctrl+N |
@@ -55,6 +56,12 @@ go tool nsgo build -target macos_arm64  # 只构建其中一个
 | 打开设置 | ⌘, | Ctrl+, |
 
 当前页面没有的操作在菜单里是灰色的。**前往**菜单列出所有服务。
+
+## 查找
+
+账户旁的放大镜或 ⌘K 会打开**前往**，可以按名称或 ID 查找服务、网站及其页面、Workers、Pages 项目、R2 存储桶、D1 数据库、KV 命名空间、队列和隧道。每个账户的这些列表只在第一次打开时请求一次。其他服务的项目在你打开过那项服务之后也能找到。
+
+粘贴 Cloudflare 控制台的地址，就会在 Flaredeck 中打开同一页面。
 
 ## 链接
 

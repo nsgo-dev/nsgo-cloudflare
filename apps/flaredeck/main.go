@@ -259,7 +259,7 @@ func (w *window) menu() []desktop.MenuItem {
 		return desktop.MenuItem{Label: label, Shortcut: c.Shortcut(apple), Disabled: !w.commands.Can(c), OnSelect: func() { w.commands.Run(c) }}
 	}
 	visitable := w.commands.Switcher() != nil
-	visit := []desktop.MenuItem{command(locales.Back(w.app), kit.CommandBack), {Separator: true}}
+	visit := []desktop.MenuItem{command(locales.Back(w.app), kit.CommandBack), {Label: locales.GoTo(w.app), Shortcut: "mod+k", Disabled: !visitable, OnSelect: w.find}, {Separator: true}}
 	section := ""
 	for i, v := range w.services() {
 		if t := v.Section(w.app); i > 0 && t != section {
@@ -283,5 +283,12 @@ func (w *window) menu() []desktop.MenuItem {
 		{Label: locales.Go(w.app), Items: visit},
 		arrange,
 		w.helpMenu(),
+	}
+}
+
+// find opens the console's dialog that finds anything of the account.
+func (w *window) find() {
+	if c := core.Untracked(w.app, w.commands.Switcher); c != nil {
+		c.Find()
 	}
 }

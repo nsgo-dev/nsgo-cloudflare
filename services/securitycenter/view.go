@@ -55,6 +55,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.List(ctx, v.AccountID, true)
 	})
 	at := kit.Arrive(cx, v.Item)
+	// Looking for all there are would load what no tab asked for yet.
+	at.Lists = nil
 	kit.Follow(cx, at, p.nav, func() ([]Insight, bool, error) { return p.find(at.Item) }, func(i Insight) kit.Item { return kit.Item{ID: i.ID, Name: i.Title()} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, i Insight, _ func() int) base.NavPage {

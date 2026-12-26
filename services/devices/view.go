@@ -109,6 +109,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		stop = cx.AfterFunc(typing, func() { p.asked.Set(q) })
 	})
 	at := kit.Arrive(cx, v.Item)
+	// Looking for all there are would load what no tab asked for yet.
+	at.Lists = nil
 	// There can be more devices than the list loads at once.
 	wantedDevice := core.NewResource(cx, func() (string, bool) { return at.Item, at.Item != "" }, func(ctx context.Context, id string, _ core.ResourceInfo) (Device, error) {
 		return p.client.Device(ctx, v.AccountID, id)

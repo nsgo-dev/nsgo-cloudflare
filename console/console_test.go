@@ -339,6 +339,23 @@ func TestLook(t *testing.T) {
 		})
 	}
 
+	for name, width := range map[string]core.Points{"find": 1000, "find-phone": 360} {
+		t.Run(name, func(t *testing.T) {
+			s := cftest.Demo()
+			s.Handle("GET /accounts/{account}/queues", func(*cftest.Request) cftest.Response {
+				return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+			})
+			app := start(t, width, console.View{Session: s.Session(), Services: console.Services()})
+			search(app, "")
+			app.Advance(time.Second)
+			app.Screenshot(name)
+			app.Type("id:finder", "acme")
+			app.WaitFor("role:option /^acme-api$/", wait)
+			app.Advance(time.Second)
+			app.Screenshot(name + "-typed")
+		})
+	}
+
 	t.Run("own page", func(t *testing.T) {
 		services := append(console.Services()[:2:2], console.Service{ID: "own", Section: words("Own"), Title: words("On call"), Icon: lucide.Phone, View: func(*session.Session, session.Account) core.Node {
 			return console.Page{Title: "On call", Body: core.Text{Content: "An app's page", Style: core.Style{Margin: core.All(16)}}}
