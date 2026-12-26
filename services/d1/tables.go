@@ -186,6 +186,8 @@ type RowsOptions struct {
 	Descending bool
 	// Limit is how many rows to read, 100 when 0, after the first Offset.
 	Limit, Offset int
+	// Where are the conditions a row has to meet, every one of them.
+	Where []Condition
 }
 
 // shown is how much of a long text or blob Rows reads.
@@ -193,7 +195,11 @@ const shown = 1000
 
 // Rows reads a page of t, which Describe returned. Every value comes with its type and all its digits. Where rows have a Key, long texts and blobs are cut, with Value.Whole set, and Row reads them whole.
 func (c *Client) Rows(ctx context.Context, accountID, databaseID string, t Table, o RowsOptions) ([]Row, error) {
-	r, err := c.Query(ctx, accountID, databaseID, t.rowsSQL(o))
+	sql, params, err := t.rowsSQL(o)
+	if err != nil {
+		return nil, err
+	}
+	r, err := c.Query(ctx, accountID, databaseID, sql, params...)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +207,11 @@ func (c *Client) Rows(ctx context.Context, accountID, databaseID string, t Table
 }
 
 // rowsSQL selects each value as the literal SQL would write it with: D1 sends JSON, which does not tell 1 from 1.0 and whose large integers it rounds, and a key rounded so would name another row. The alias t keeps an identifier in double quotes from being read as a text where no such column exists.
-func (t Table) rowsSQL(o RowsOptions) string {
+func (t Table) rowsSQL(o RowsOptions) (string, []any, error) {
+	where, params, err := t.filterSQL(o.Where)
+	if err != nil {
+		return "", nil, err
+	}
 	key := t.key()
 	var terms []string
 	for _, k := range key {
@@ -215,7 +225,7 @@ func (t Table) rowsSQL(o RowsOptions) string {
 		}
 		terms = append(terms, fmt.Sprintf("CASE WHEN length(%[1]s) > %[2]d THEN length(%[1]s) || ':' || quote(substr(%[1]s, 1, %[2]d)) ELSE quote(%[1]s) END", name, shown))
 	}
-	b := "SELECT " + strings.Join(terms, ", ") + " FROM " + QuoteIdent(t.Name) + " AS t"
+	b := "SELECT " + strings.Join(terms, ", ") + " FROM " + QuoteIdent(t.Name) + " AS t" + where
 	order := key
 	if o.Sort != "" {
 		by := "t." + QuoteIdent(o.Sort)
@@ -232,7 +242,7 @@ func (t Table) rowsSQL(o RowsOptions) string {
 	if limit <= 0 {
 		limit = 100
 	}
-	return b + " LIMIT " + strconv.Itoa(limit) + " OFFSET " + strconv.Itoa(max(o.Offset, 0))
+	return b + " LIMIT " + strconv.Itoa(limit) + " OFFSET " + strconv.Itoa(max(o.Offset, 0)), params, nil
 }
 
 func (t Table) rowsOf(r Result) ([]Row, error) {
