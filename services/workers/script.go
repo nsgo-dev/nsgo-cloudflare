@@ -49,6 +49,7 @@ type scriptPage struct {
 	secrets     *core.Resource[[]Secret]
 	modules     *core.Resource[[]Module]
 	log         *kit.Live[Event]
+	archive     *archive
 }
 
 // loader is a part of a page that Refresh loads again.
@@ -63,7 +64,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		s.seen[t] = core.NewSignal(cx, tab(t) == r.tab)
 	}
 	s.settings = load(s, p.client.Settings, tabOverview)
-	s.observed = load(s, p.client.Observability, tabOverview)
+	s.observed = load(s, p.client.Observability, tabOverview, tabLogs)
 	s.metrics = load(s, func(ctx context.Context, account, script string) (Metrics, error) {
 		return p.client.Metrics(ctx, account, script, 24)
 	}, tabOverview)
@@ -76,9 +77,11 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.secrets = load(s, p.client.Secrets, tabSecrets)
 	s.modules = load(s, p.client.Source, tabCode)
 	s.log = kit.NewLive[Event](cx)
+	s.archive = newArchive(s)
 
 	parts := map[tab][]loader{
 		tabOverview:    {s.settings, s.observed, s.metrics, s.deployments.first, s.versions.first},
+		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first},
 		tabTriggers:    {s.dev, s.domains, s.routes, s.crons},
 		tabSecrets:     {s.secrets},
@@ -100,13 +103,13 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	return kit.Page{Title: r.script, Back: func() { p.nav.Pop(1) }, TestID: "worker",
 		Actions: []core.Node{
 			// The live log has nothing to load again.
-			core.Show{When: func() bool { return s.tab.Get() != tabLogs }, Then: func(cx *core.Scope) core.Node { return kit.Refresh(cx, loading, refetch) }},
+			core.Show{When: func() bool { return s.tab.Get() != tabLogs || s.archive.shown.Get() }, Then: func(cx *core.Scope) core.Node { return kit.Refresh(cx, loading, refetch) }},
 			kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: s.delete}),
 		},
 		Body: core.Group{s.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
 			switch s.tab.Get() {
 			case tabLogs:
-				return s.logs(cx)
+				return s.logTab(cx)
 			case tabDeployments:
 				return s.history(cx)
 			case tabTriggers:
