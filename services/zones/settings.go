@@ -37,7 +37,10 @@ const (
 	// MinTLSVersion holds "1.0", "1.1", "1.2" or "1.3".
 	MinTLSVersion = "min_tls_version"
 	// TLS13 holds "on", "off", or "zrt" for on with 0-RTT.
-	TLS13 = "tls_1_3"
+	TLS13                   = "tls_1_3"
+	OpportunisticEncryption = "opportunistic_encryption"
+	// SecurityHeader holds an object: Setting.HSTS reads it, and Client.SetHSTS changes it.
+	SecurityHeader = "security_header"
 
 	// Brotli compresses answers. Since August 2024 every zone does and Cloudflare may refuse to change it; an Enterprise zone picks its algorithms with compression rules.
 	Brotli     = "brotli"
