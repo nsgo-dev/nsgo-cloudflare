@@ -46,6 +46,11 @@ func (s *state) settingsButton(cx *core.Scope) core.Node {
 // settings are over what the window shows, and a page of their own where that is narrow.
 func (s *state) settings(cx *core.Scope) core.Node {
 	kit.Covers(cx, s.settingsOpen.Get)
+	cx.Effect(func() {
+		if s.settingsOpen.Get() {
+			cx.DeviceCredentialAvailable(s.lock.offered.Set)
+		}
+	})
 	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < ui.CompactWidth })
 	label := func() string { return locales.Settings(cx) }
 	change := func(open bool, _ base.Reason) { s.settingsOpen.Set(open) }
@@ -76,8 +81,9 @@ func (s *state) settings(cx *core.Scope) core.Node {
 func (s *state) settingsPages(cx *core.Scope, view ui.Settings) core.Node {
 	view.HideSearch, view.Category, view.TestID = true, s.category, "settings-pages"
 	signedIn := core.NewMemo(cx, func() bool { return s.session.Get() != nil })
+	lockable := core.NewMemo(cx, func() bool { return s.lock.offered.Get() || s.lock.after.Get() > 0 })
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		view.Categories = []ui.SettingsCategory{s.general(cx, view.Narrow, signedIn.Get()),
+		view.Categories = []ui.SettingsCategory{s.general(cx, view.Narrow, signedIn.Get(), lockable.Get()),
 			{ID: "sidebar", Title: locales.Sidebar(cx), Icon: lucide.PanelLeft, Groups: []ui.SettingsGroup{{ID: "services", Items: []ui.SettingsItem{{ID: "services", Content: inCard(view.Narrow, s.sidebarSettings)}}}}}}
 		return view
 	})
@@ -93,7 +99,7 @@ func inCard(narrow func() bool, content func(cx *core.Scope, inset core.Edges) c
 	})
 }
 
-func (s *state) general(cx *core.Scope, narrow func() bool, signedIn bool) ui.SettingsCategory {
+func (s *state) general(cx *core.Scope, narrow func() bool, signedIn, lockable bool) ui.SettingsCategory {
 	choice := func(id, title string, value func() string, set func(string), options func() []ui.Option[string]) ui.SettingsItem {
 		return ui.SettingsItem{ID: id, Title: title, Control: ui.Select[string]{Label: title, Value: value, OnChange: set, OptionsFunc: options, TestID: id, Style: core.Style{Width: core.Pt(168)}}}
 	}
@@ -118,6 +124,15 @@ func (s *state) general(cx *core.Scope, narrow func() bool, signedIn bool) ui.Se
 			return options
 		}),
 	}}}
+	if lockable {
+		groups[0].Items = append(groups[0].Items, ui.SettingsItem{ID: "lock", Title: locales.Lock(cx), Description: locales.LockAtLaunch(cx), Control: ui.Select[int]{Label: locales.Lock(cx), Value: s.lock.after.Get, OnChange: s.lockAfter, TestID: "lock-after", Style: core.Style{Width: core.Pt(168)}, OptionsFunc: func() []ui.Option[int] {
+			options := []ui.Option[int]{{Label: locales.Off(cx)}}
+			for _, m := range lockMinutes {
+				options = append(options, ui.Option[int]{Value: m, Label: locales.AfterMinutes(cx, m)})
+			}
+			return options
+		}}})
+	}
 	if signedIn {
 		groups = append(groups, ui.SettingsGroup{ID: "sign-ins", Title: locales.SignIns(cx), Items: []ui.SettingsItem{{ID: "sign-ins", Content: inCard(narrow, s.signIns)}}})
 	}
