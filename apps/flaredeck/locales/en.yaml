@@ -48,3 +48,15 @@ moveUp:
 moveDown:
   message: "Move {name} down"
   description: "name is a service or a heading in the sidebar."
+lock: "Lock when away"
+lockAtLaunch: "At launch too"
+"off": "Off"
+afterMinutes:
+  message: "{n, plural, one {After # minute} other {After # minutes}}"
+locked: "Flaredeck is locked"
+unlock: "Unlock Flaredeck"
+changeLock: "Change when Flaredeck locks"
+notUnlocked: "You were not recognised. Try again."
+cannotUnlock: "This device has no passcode or other way to tell who you are. Set one up, or sign out."
+abandonTitle: "Sign out of everything?"
+abandonText: "All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare."
