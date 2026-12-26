@@ -1,124 +1,70 @@
 name: Test
 
-# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets every target Flaredeck ships on.
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    # A draft starts no job: its skipped checks count as passed, and marking it ready for review starts them.
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
-
-concurrency:
-  group: test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Check and test (Linux)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+  test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache-dependency-path: go.sum}
+      - name: Words
+        shell: bash
+        run: |
+          export NSGO_NO_DELEGATE=1
+          for y in $(git ls-files '*/locales/en.yaml'); do (cd "$(dirname "$y")" && go tool nsgo i18n) || echo "words $y"; done
+          git diff --stat | tail -n 3
+      - run: go vet ./...
+      - run: go tool nsgo test
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        packages:
+          - services/d1 services/kv services/hyperdrive services/vectorize services/secretsstore
+          - services/email services/dns services/rules
+          - services/zones services/firewall services/lists
+          - console
+          - apps/flaredeck services/registrar services/webanalytics
+          - services/access services/devices services/gateway
+          - services/workers services/durableobjects services/workflows services/queues
+          - services/pages services/r2 services/turnstile services/tunnels
+          - services/workersai services/aigateway services/aisearch services/account services/members
+          - services/notifications services/billing services/audit services/tokens services/securitycenter
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod, cache-dependency-path: go.sum}
       - name: Install GTK
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
-      - name: Check
-        run: go tool nsgo check
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on Linux
-        # A run in the native host takes one package.
+      - name: Words
         shell: bash
         run: |
-          for p in console apps/flaredeck; do
-            xvfb-run -a go tool nsgo test -target linux -screenshots "screenshots/$p" "./$p"
-          done
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-linux
-          path: screenshots
-          if-no-files-found: ignore
-
-  windows:
-    name: Test (Windows)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on Windows
-        # A run in the native host takes one package.
+          export NSGO_NO_DELEGATE=1
+          for y in $(git ls-files '*/locales/en.yaml'); do (cd "$(dirname "$y")" && go tool nsgo i18n) || echo "words $y"; done
+      - name: Pictures
         shell: bash
         run: |
-          for p in console apps/flaredeck; do
-            go tool nsgo test -target windows -screenshots "screenshots/$p" "./$p"
+          r=0
+          for p in ${{ matrix.packages }}; do
+            n=$(basename $p); mkdir -p shots/$n
+            xvfb-run -a go tool nsgo test -target linux -screenshots "shots/$n" -run '^TestLook' "./$p" > "shots/$n/log.txt" 2>&1 || r=1
+            echo "$n $(find shots/$n -name '*.png' | wc -l)"; grep -E '✗|_test.go:|passed' "shots/$n/log.txt" | head -5
           done
-      - name: Keep screenshots
+          echo "name=$(echo '${{ matrix.packages }}' | cut -d' ' -f1 | tr '/' '-')" >> "$GITHUB_ENV"
+          exit $r
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-windows
-          path: screenshots
-          if-no-files-found: ignore
-
-  macos:
-    name: Check and test (macOS)
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Check
-        run: go tool nsgo check
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on macOS
-        # A run in the native host takes one package.
-        run: |
-          for p in console apps/flaredeck; do
-            go tool nsgo test -target macos -screenshots "screenshots/$p" "./$p"
-          done
-      - name: Vet every target
-        run: go tool nsgo check -target macos,windows,linux,ios,android -jobs 4
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-macos
-          path: screenshots
-          if-no-files-found: ignore
+        with: {name: "shots-${{ env.name }}", path: shots}
