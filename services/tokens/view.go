@@ -91,6 +91,8 @@ func (v View) build(cx *core.Scope) core.Node {
 	})
 	kit.Hold(cx, p.open.Get)
 	at := kit.Arrive(cx, v.Item)
+	// Looking for all there are would load what no tab asked for yet.
+	at.Lists = nil
 	kit.Follow(cx, at, p.nav, func() ([]route, bool, error) { return p.find(at.Item) }, func(r route) kit.Item { return kit.Item{ID: r.token.ID, Name: r.token.Name} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {

@@ -52,6 +52,8 @@ type Commands struct {
 type Switcher struct {
 	// Pick shows the service id.
 	Pick func(id string)
+	// Find opens the dialog that finds anything of the account.
+	Find func()
 	// Link is the app's link to the page that shows, nil where the app has none.
 	Link func() string
 	// ShowSidebar brings the sidebar back where it and the service show one at a time, and Covers reports whether it hides the service so.

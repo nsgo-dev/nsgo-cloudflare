@@ -12,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/console/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -27,6 +28,10 @@ type Service struct {
 	Permissions []Permission
 	// View shows it for an account, filling the page; it and Title are required. An app's own starts with a Page, or with a title bar of its own that shows Back's way out: in a narrow window nothing else leads to the sidebar.
 	View func(s *session.Session, account session.Account) core.Node
+
+	// items lists what the service has in an account, for the finder, and pages are what each of it opens, where they are places of their own.
+	items func(ctx context.Context, s *session.Session, account string) ([]kit.Item, error)
+	pages []zones.Page
 }
 
 // View is the console. It fills what holds it, and shows one column at a time in a narrow window. With a session that is read-only it leaves out the buttons that add something, and its forms only show what they hold.
@@ -210,6 +215,20 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			detail.Set(true)
 		})
 	}
+	lead := func(id string, place Place) {
+		if id == account.GetUntracked().ID && place == v.Place.GetUntracked() {
+			detail.Set(true)
+			return
+		}
+		leave(func() {
+			cx.Batch(func() {
+				v.Account.Set(id)
+				v.Place.Set(place)
+				detail.Set(true)
+			})
+		})
+	}
+	find := newFinder(cx, v, accounts, account.Get, lead)
 	var link func() string
 	if v.Link != nil {
 		link = func() string {
@@ -221,7 +240,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 		}
 		kit.LinkKey.Provide(cx, link)
 	}
-	kit.ProvideSwitcher(cx, &kit.Switcher{Pick: pick, Link: link, ShowSidebar: func() { detail.Set(false) },
+	kit.ProvideSwitcher(cx, &kit.Switcher{Pick: pick, Find: find.show, Link: link, ShowSidebar: func() { detail.Set(false) },
 		Covers: func() bool { return compact.Get() && !detail.Get() && !base.SplitViewNative(cx) }})
 	cx.Effect(func() {
 		services := v.ServicesFunc()
@@ -229,7 +248,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			cx.OnKeyWith(ServiceShortcut(i), core.KeyOptions{YieldsToMenu: true, Title: func() string { return s.Title(cx) }}, func() { pick(s.ID) })
 		}
 	})
-	return ui.SplitView{TestID: v.TestID, HandleLabel: locales.ResizeSidebar(cx), CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
+	return core.Group{find, ui.SplitView{TestID: v.TestID, HandleLabel: locales.ResizeSidebar(cx), CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
 		Visibility: func() base.ColumnVisibility {
 			if compact.Get() && detail.Get() {
 				return base.DetailOnly
@@ -237,7 +256,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			return base.AllColumns
 		},
 		OnVisibilityChange: func(c base.ColumnVisibility) { detail.Set(c == base.DetailOnly) },
-		Sidebar: v.sidebar(accounts, account.Get, selected.Get, pick, func(id string) {
+		Sidebar: v.sidebar(find.show, accounts, account.Get, selected.Get, pick, func(id string) {
 			if id != account.GetUntracked().ID {
 				leave(func() {
 					cx.Batch(func() {
@@ -259,7 +278,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 				// With another account alone, what was open belongs to the one before, though this one may have something of the same name.
 				quiet := of != "" && at == told && a.ID != of
 				of, told = a.ID, at
-				kit.VisitKey.Provide(cx, &kit.Visit{Item: at.Item, Page: at.Page, Quiet: quiet, Shows: func(i kit.Item) {
+				kit.VisitKey.Provide(cx, &kit.Visit{Item: at.Item, Page: at.Page, Quiet: quiet, Lists: func(items []kit.Item) { find.hear(a.ID, id, items) }, Shows: func(i kit.Item) {
 					now := Place{Service: id, Item: i.ID, Page: i.Page}
 					if i.ID == "" && v.Place.GetUntracked().Service != id {
 						// The service shows for want of one that was asked for.
@@ -276,10 +295,10 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 				return nil
 			})
 		}),
-	}
+	}}
 }
 
-func (v View) sidebar(accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
+func (v View) sidebar(find func(), accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		sections := func() []ui.SidebarSection {
 			var sections []ui.SidebarSection
@@ -312,6 +331,7 @@ func (v View) sidebar(accounts func() []session.Account, account func() session.
 						}
 						return options
 					}},
+				ui.IconButton{Icon: lucide.Search, Label: locales.Find(cx), Shortcut: findShortcut, TestID: "find-anything", OnPress: find},
 				accountInfo{session: v.Session, account: account}),
 			core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{TestID: "services", SectionsFunc: sections, Selected: selected, OnSelect: pick}}},
 		}

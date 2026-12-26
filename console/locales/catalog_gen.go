@@ -55,6 +55,9 @@ func For(cx *core.Scope) Messages {
 // binding that declares them to another language.
 var Parameters = map[string][]string{
 	"NotAccepted": {"detail"},
+	"FindLoading": {"names"},
+	"FindFailed":  {"names"},
+	"OpenAddress": {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -64,6 +67,9 @@ var Parameters = map[string][]string{
 type Translation struct {
 	Texts       map[string]string
 	NotAccepted func(detail string) string
+	FindLoading func(names string) string
+	FindFailed  func(names string) string
+	OpenAddress func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -140,6 +146,12 @@ const (
 	textExpired
 	textExpires
 	textNoExpiry
+	textFind
+	textFindPlaceholder
+	textServices
+	textWebsitePages
+	textOtherAccount
+	textRetry
 	numTexts
 )
 
@@ -214,6 +226,12 @@ var keyOfText = [numTexts]string{
 	"expired",
 	"expires",
 	"noExpiry",
+	"find",
+	"findPlaceholder",
+	"services",
+	"websitePages",
+	"otherAccount",
+	"retry",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -286,6 +304,12 @@ Disabled
 Expired
 Expires
 No expiry
+Go to
+Name, ID or dashboard address
+Services
+Pages of websites
+This address is in an account that your credentials do not reach
+Retry
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -358,6 +382,12 @@ Global API Key
 已过期
 到期时间
 永不过期
+前往
+名称、ID 或 Cloudflare 控制台地址
+服务
+网站页面
+该地址所属的账户不在当前凭据的访问范围内
+重试
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -431,6 +461,9 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "notAccepted", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "findLoading", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "findFailed", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "openAddress", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -466,6 +499,15 @@ func Supply(lang string, t Translation) {
 	s := next[lang]
 	if t.NotAccepted != nil {
 		s.NotAccepted = t.NotAccepted
+	}
+	if t.FindLoading != nil {
+		s.FindLoading = t.FindLoading
+	}
+	if t.FindFailed != nil {
+		s.FindFailed = t.FindFailed
+	}
+	if t.OpenAddress != nil {
+		s.OpenAddress = t.OpenAddress
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1001,3 +1043,180 @@ func NoExpiry(cx *core.Scope) string { return textFor(cx, textNoExpiry) }
 
 // NoExpiry is the package's NoExpiry in the language of msgs.
 func (msgs Messages) NoExpiry() string { return msgs.text(textNoExpiry) }
+
+// Find says "Go to"
+// in the language the app shows under cx.
+func Find(cx *core.Scope) string { return textFor(cx, textFind) }
+
+// Find is the package's Find in the language of msgs.
+func (msgs Messages) Find() string { return msgs.text(textFind) }
+
+// FindPlaceholder says "Name, ID or dashboard address"
+// in the language the app shows under cx.
+func FindPlaceholder(cx *core.Scope) string { return textFor(cx, textFindPlaceholder) }
+
+// FindPlaceholder is the package's FindPlaceholder in the language of msgs.
+func (msgs Messages) FindPlaceholder() string { return msgs.text(textFindPlaceholder) }
+
+// Services says "Services"
+// in the language the app shows under cx.
+func Services(cx *core.Scope) string { return textFor(cx, textServices) }
+
+// Services is the package's Services in the language of msgs.
+func (msgs Messages) Services() string { return msgs.text(textServices) }
+
+// WebsitePages says "Pages of websites"
+// in the language the app shows under cx.
+func WebsitePages(cx *core.Scope) string { return textFor(cx, textWebsitePages) }
+
+// WebsitePages is the package's WebsitePages in the language of msgs.
+func (msgs Messages) WebsitePages() string { return msgs.text(textWebsitePages) }
+
+// FindLoading says "Loading {names}"
+// in the language the app shows under cx.
+//
+// names are services, such as Workers and Queues.
+func FindLoading(cx *core.Scope, names string) string { return For(cx).FindLoading(names) }
+
+// FindLoading is the package's FindLoading in the language of msgs.
+func (msgs Messages) FindLoading(names string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FindLoading(names))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "findLoading", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FindLoading; f != nil {
+					return f(names)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "findLoading", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FindLoading; f != nil {
+					return f(names)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Loading " + msgs.arg(names)
+		case "zh-Hans":
+			return "正在加载：" + names
+		}
+	}
+}
+
+// FindFailed says "Could not load {names}"
+// in the language the app shows under cx.
+//
+// names are services, such as Workers and Queues.
+func FindFailed(cx *core.Scope, names string) string { return For(cx).FindFailed(names) }
+
+// FindFailed is the package's FindFailed in the language of msgs.
+func (msgs Messages) FindFailed(names string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FindFailed(names))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "findFailed", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FindFailed; f != nil {
+					return f(names)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "findFailed", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FindFailed; f != nil {
+					return f(names)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Could not load " + msgs.arg(names)
+		case "zh-Hans":
+			return "加载失败：" + names
+		}
+	}
+}
+
+// OpenAddress says "Open {name}"
+// in the language the app shows under cx.
+//
+// name is that of a service or of something in one, such as acme-api.
+func OpenAddress(cx *core.Scope, name string) string { return For(cx).OpenAddress(name) }
+
+// OpenAddress is the package's OpenAddress in the language of msgs.
+func (msgs Messages) OpenAddress(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OpenAddress(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "openAddress", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].OpenAddress; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "openAddress", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].OpenAddress; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Open " + msgs.arg(name)
+		case "zh-Hans":
+			return "打开 " + name
+		}
+	}
+}
+
+// OtherAccount says "This address is in an account that your credentials do not reach"
+// in the language the app shows under cx.
+func OtherAccount(cx *core.Scope) string { return textFor(cx, textOtherAccount) }
+
+// OtherAccount is the package's OtherAccount in the language of msgs.
+func (msgs Messages) OtherAccount() string { return msgs.text(textOtherAccount) }
+
+// Retry says "Retry"
+// in the language the app shows under cx.
+func Retry(cx *core.Scope) string { return textFor(cx, textRetry) }
+
+// Retry is the package's Retry in the language of msgs.
+func (msgs Messages) Retry() string { return msgs.text(textRetry) }
