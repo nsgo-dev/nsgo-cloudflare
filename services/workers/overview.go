@@ -20,19 +20,24 @@ import (
 func (s *scriptPage) overview(cx *core.Scope) core.Node {
 	bindings, runtime := newBindingPart(s, cx), newRuntimeForm(s, cx)
 	observability, sampling := s.observability(cx)
+	traffic := newDeployForm(s, cx)
 	return core.Group{
 		kit.Scroll(
 			ui.FormSection{Title: locales.LastDay(cx), TestID: "metrics", Children: []core.Node{
 				kit.Async[Metrics]{Resource: s.metrics, Then: s.numbers, Style: core.Style{MinHeight: core.Pt(236)}}}},
 			ui.FormSection{Title: locales.ActiveDeployment(cx), TestID: "active", Children: []core.Node{
 				kit.Async[chunk[Deployment]]{Resource: s.deployments.first, IsEmpty: func(c chunk[Deployment]) bool { return len(c.items) == 0 },
-					Empty: ui.FormRow{Title: locales.NotDeployed(cx)}, Then: s.active, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx)}},
+					Empty: ui.FormRow{Title: locales.NotDeployed(cx)}, Then: s.active, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx),
+				core.Show{When: func() bool { return s.deployments.first.Err() == nil && len(s.current().Shares) > 1 }, Then: func(cx *core.Scope) core.Node {
+					return ui.FormRow{Title: locales.ChangeTraffic(cx), Variant: ui.FormRowAccent, OnPress: traffic.split, TestID: "change-traffic"}
+				}},
+			}},
 			runtime.section(cx),
 			observability,
 			// The settings' failure shows once, above.
 			core.Show{When: func() bool { _, ok := s.settings.Get(); return ok && s.settings.Err() == nil }, Then: bindings.section},
 		),
-		runtime.dialog(cx), bindings.dialogs(cx),
+		traffic.dialog(cx), runtime.dialog(cx), bindings.dialogs(cx),
 		sampling,
 	}
 }
