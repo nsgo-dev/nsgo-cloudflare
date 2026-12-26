@@ -29,10 +29,11 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the stack: the list of gateways, one of them, or one of its logs.
+// route is a page of the stack: the list of gateways, one of them, one of its logs, or its settings, with whether its logs are in Workers Logs.
 type route struct {
-	gateway Gateway
-	log     Log
+	gateway             Gateway
+	log                 Log
+	settings, elsewhere bool
 }
 
 // overview is the list of gateways, which the other pages keep up to date.
@@ -53,6 +54,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		switch {
 		case r.log.ID != "" || r.log.Event != nil:
 			return newLogPage(cx, o.client, r.gateway.ID, r.log).page(cx, back)
+		case r.settings:
+			return newSettingsPage(cx, o, r.gateway, r.elsewhere).page(cx)
 		case r.gateway.ID != "":
 			return newGatewayPage(cx, o, r.gateway).page(cx, back)
 		}

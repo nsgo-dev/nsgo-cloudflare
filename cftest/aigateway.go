@@ -144,7 +144,11 @@ func aiGatewayData(s *Server) {
 	}
 	list := []map[string]any{
 		gateway("default", map[string]any{"is_default": true, "modified_at": at(demoTime.AddDate(0, -8, 0))}),
-		gateway("production", map[string]any{"cache_ttl": 3600, "rate_limiting_limit": 1000, "rate_limiting_interval": 60, "rate_limiting_technique": "sliding", "retry_max_attempts": 3}),
+		gateway("production", map[string]any{"cache_ttl": 3600, "rate_limiting_limit": 1000, "rate_limiting_interval": 60, "rate_limiting_technique": "sliding", "retry_max_attempts": 3, "retry_delay": 500, "retry_backoff": "exponential",
+			"log_management": 1_000_000, "log_management_strategy": "DELETE_OLDEST", "guardrails": map[string]any{"prompt": map[string]any{"P1": "BLOCK", "S7": "FLAG", "S9": "BLOCK"}, "response": map[string]any{"S7": "FLAG", "S9": "BLOCK"}},
+			"dlp":          map[string]any{"enabled": true, "policies": []any{map[string]any{"id": "card-numbers", "enabled": true, "action": "BLOCK", "check": []string{"REQUEST"}, "profiles": []string{"c8932cc4-3312-4152-8041-f3f257122dc4"}}}},
+			"spend_limits": map[string]any{"enabled": true, "rules": []any{map[string]any{"id": "daily", "enabled": true, "limit": 50, "limitType": "cost", "window": 86400, "technique": "fixed", "provider": map[string]any{"mode": "filter", "values": []string{"anthropic"}}}}},
+			"otel":         []any{map[string]any{"url": "https://otel.example.com/v1/traces?key=demo-collector-key", "headers": map[string]any{"x-api-key": "demo-collector-key"}, "content_type": "protobuf"}}}),
 		gateway("support-bot", map[string]any{"cache_ttl": 300, "authentication": false, "modified_at": at(demoTime.AddDate(0, -2, 0))}),
 		gateway("experiments", map[string]any{"collect_logs": false, "rate_limiting_limit": 50, "rate_limiting_interval": 600, "modified_at": at(demoTime.AddDate(0, -1, 0))}),
 	}
@@ -168,6 +172,19 @@ func aiGatewayData(s *Server) {
 		}
 		for name, among := range map[string][]any{"rate_limiting_technique": {"fixed", "sliding"}, "retry_backoff": {"constant", "linear", "exponential"}, "log_management_strategy": {"STOP_INSERTING", "DELETE_OLDEST"}, "workers_ai_billing_mode": {"postpaid", "unified"}} {
 			if body[name] != nil && !slices.Contains(among, body[name]) {
+				return true
+			}
+		}
+		if body["guardrails"] == nil {
+			return false
+		}
+		guardrails, _ := body["guardrails"].(map[string]any)
+		for _, side := range []string{"prompt", "response"} {
+			guards, ok := guardrails[side].(map[string]any)
+			for _, action := range guards {
+				ok = ok && (action == "FLAG" || action == "BLOCK")
+			}
+			if !ok {
 				return true
 			}
 		}

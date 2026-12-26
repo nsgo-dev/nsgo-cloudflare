@@ -34,7 +34,6 @@ type gatewayPage struct {
 	gateway *core.Signal[Gateway]
 	tab     *core.Signal[tab]
 	history *history
-	form    *editor
 	confirm *kit.Confirm
 
 	search, model, provider *core.Signal[string]
@@ -166,16 +165,11 @@ func (c *Client) page(ctx context.Context, id string, at place, q LogQuery) (Log
 }
 
 func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
-	p := &gatewayPage{overview: o, cx: cx, gateway: core.NewSignal(cx, g), tab: core.NewSignal(cx, tabLogs), confirm: kit.NewConfirm(cx), model: core.NewSignal(cx, ""), provider: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), typed: core.NewSignal(cx, ""), period: core.NewSignal(cx, time.Duration(0)), at: core.NewSignal(cx, place{}),
+	p := &gatewayPage{overview: o, cx: cx, gateway: core.NewSignalFunc(cx, g, nil), tab: core.NewSignal(cx, tabLogs), confirm: kit.NewConfirm(cx), model: core.NewSignal(cx, ""), provider: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), typed: core.NewSignal(cx, ""), period: core.NewSignal(cx, time.Duration(0)), at: core.NewSignal(cx, place{}),
 		outcome: core.NewSignal(cx, either), cached: core.NewSignal(cx, either), seen: core.NewSignal(cx, false), rows: core.NewSignalFunc[[]Log](cx, nil, nil), models: core.NewSignalFunc(cx, nil, slices.Equal[[]string]),
 		next: core.NewSignal(cx, mark{}), loading: core.NewSignal(cx, false), failed: core.NewSignal[error](cx, nil)}
 	usage := core.NewMemo(cx, func() bool { return p.tab.Get() == tabUsage })
 	p.history = newHistory(cx, o.client, g.ID, usage.Get)
-	p.form = newEditor(cx, o.client, func(g Gateway) {
-		p.gateway.Set(g)
-		kit.Notify(o.cx, locales.Saved(o.cx))
-		o.gateways.Refetch()
-	}, o.gateways.Refetch)
 	p.first = core.NewResource(cx, func() (filters, bool) { return p.filters(), true }, func(ctx context.Context, f filters, info core.ResourceInfo) (firstPage, error) {
 		at := p.found.Load()
 		if at == nil || info.Refetching {
@@ -287,6 +281,10 @@ func (p *gatewayPage) more() {
 	}()
 }
 
+func (p *gatewayPage) settings() {
+	p.nav.Push(route{gateway: p.gateway.GetUntracked(), settings: true, elsewhere: p.at.GetUntracked().workers})
+}
+
 func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 	menu := core.NewSignal(cx, false)
 	id := p.gateway.GetUntracked().ID
@@ -298,7 +296,7 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 		p.confirm.AskTyped(id, locales.DeleteTitle(cx), text, kit.DeleteLabel(cx), func(ctx context.Context) error { return p.client.Delete(ctx, id) }, func() {
 			kit.Notify(p.overview.cx, locales.Deleted(p.overview.cx))
 			p.gateways.Refetch()
-			back()
+			p.nav.Remove(func(r route) bool { return r.gateway.ID == id })
 		})
 	}
 	return kit.Page{Title: id, Back: back, TestID: "gateway-page",
@@ -312,7 +310,7 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 				}
 				return nil
 			}),
-			ui.IconButton{Icon: lucide.Pencil, Label: locales.Edit(cx), OnPress: func() { p.form.edit(p.gateway.GetUntracked()) }, TestID: "edit"},
+			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), OnPress: p.settings, TestID: "settings"},
 			kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashGateway.In(p.client.accountID, id)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
 		},
 		Body: core.Group{core.VStack(ui.FillRest,
@@ -325,7 +323,7 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 					return p.endpoints(cx)
 				}
 				return p.logs(cx)
-			})), p.form, p.confirm},
+			})), p.confirm},
 	}.Screen(cx)
 }
 
@@ -451,7 +449,7 @@ func (p *gatewayPage) empty(cx *core.Scope) core.Node {
 	case p.filtered() || shown.filtered:
 		return kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"}
 	case !p.gateway.Get().CollectLogs:
-		return kit.Blank{Icon: lucide.ScrollText, Title: locales.LogsOff(cx), TestID: "logs-off", Action: ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, OnPress: func() { p.form.edit(p.gateway.GetUntracked()) }}}
+		return kit.Blank{Icon: lucide.ScrollText, Title: locales.LogsOff(cx), TestID: "logs-off", Action: ui.Button{Text: locales.Settings(cx), Variant: ui.ButtonSecondary, OnPress: p.settings}}
 	}
 	return kit.Blank{Icon: lucide.ScrollText, Title: locales.NoLogs(cx), TestID: "no-logs"}
 }
