@@ -1,6 +1,7 @@
 package r2
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -525,11 +526,14 @@ func (t *transfers) progressText(cx *core.Scope, i transfer) string {
 	return ""
 }
 
+// stored is how files are stored: with a content type other than their own, and in another storage class than the bucket's, unless empty.
+type stored struct{ kind, class string }
+
 // pick asks for files to upload to the folder.
-func (p *folder) pick() {
+func (p *folder) pick(as stored) {
 	p.cx.PickFiles(core.PickFilesOptions{Multiple: true, Button: locales.Upload(p.cx)}, func(files []core.File, err error) {
 		kit.Fail(p.cx, err)
-		p.upload(files)
+		p.upload(files, as)
 	})
 }
 
@@ -541,7 +545,7 @@ func discard(f core.File) {
 }
 
 // upload puts files among the transfers, which ask about those whose names are taken in the folder.
-func (p *folder) upload(files []core.File) {
+func (p *folder) upload(files []core.File, as stored) {
 	var items []transfer
 	for _, f := range files {
 		key := p.prefix + f.Name
@@ -554,7 +558,7 @@ func (p *folder) upload(files []core.File) {
 				return err
 			}
 			defer body.Close()
-			_, err = c.Upload(ctx, p.AccountID, p.bucket.Ref, Upload{Key: key, Body: body, Size: f.Size, ContentType: f.MIME, Progress: func(sent int64) { report(sent, f.Size) }})
+			_, err = c.Upload(ctx, p.AccountID, p.bucket.Ref, Upload{Key: key, Body: body, Size: f.Size, ContentType: cmp.Or(as.kind, f.MIME), StorageClass: as.class, Progress: func(sent int64) { report(sent, f.Size) }})
 			return err
 		}}
 		if f.Size <= MaxUpload {

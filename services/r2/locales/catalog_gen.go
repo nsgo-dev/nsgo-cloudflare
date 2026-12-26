@@ -96,6 +96,8 @@ var Parameters = map[string][]string{
 	"AbortWhen":               {"when"},
 	"After":                   {"span"},
 	"OnDay":                   {"day"},
+	"KeptFor":                 {"span"},
+	"KeptUntil":               {"day"},
 	"RemoveNotification":      {"queue", "keys"},
 	"RemoveNotificationTitle": {"queue"},
 	"BadJson":                 {"line", "error_"},
@@ -152,6 +154,8 @@ type Translation struct {
 	AbortWhen               func(when string) string
 	After                   func(span string) string
 	OnDay                   func(day string) string
+	KeptFor                 func(span string) string
+	KeptUntil               func(day string) string
 	RemoveNotification      func(queue string, keys string) string
 	RemoveNotificationTitle func(queue string) string
 	BadJson                 func(line int, error_ string) string
@@ -209,6 +213,15 @@ const (
 	textSelectAll
 	textDeselect
 	textLoadMore
+	textNewFolder
+	textNewFolderTitle
+	textFolderExists
+	textUploadAs
+	textUploadAsTitle
+	textChooseFiles
+	textTypeOfFile
+	textTypeRule
+	textClassOfBucket
 	textGoTo
 	textGoToTitle
 	textPath
@@ -301,6 +314,19 @@ const (
 	textNoCors
 	textLifecycle
 	textNoLifecycle
+	textLocks
+	textLocksNote
+	textNoLocks
+	textAddLock
+	textLockExists
+	textRemoveLockText
+	textKeep
+	textForDays
+	textUntilDate
+	textForever
+	textDays
+	textDate
+	textKeptForever
 	textNotifications
 	textNoNotifications
 	textAddNotification
@@ -376,6 +402,15 @@ var keyOfText = [numTexts]string{
 	"selectAll",
 	"deselect",
 	"loadMore",
+	"newFolder",
+	"newFolderTitle",
+	"folderExists",
+	"uploadAs",
+	"uploadAsTitle",
+	"chooseFiles",
+	"typeOfFile",
+	"typeRule",
+	"classOfBucket",
 	"goTo",
 	"goToTitle",
 	"path",
@@ -468,6 +503,19 @@ var keyOfText = [numTexts]string{
 	"noCors",
 	"lifecycle",
 	"noLifecycle",
+	"locks",
+	"locksNote",
+	"noLocks",
+	"addLock",
+	"lockExists",
+	"removeLockText",
+	"keep",
+	"forDays",
+	"untilDate",
+	"forever",
+	"days",
+	"date",
+	"keptForever",
 	"notifications",
 	"noNotifications",
 	"addNotification",
@@ -498,35 +546,37 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkMetricsClass A operationsClass B operationsDownloadedUploadedS3 APIEndpointAccess keysNo access keysCreate keyCreatePermissionObject read onlyObject read and writeAdmin read onlyAdmin read and writeBucketsChosen bucketsAll bucketsChoose bucketsExpiresNeverNever expiresUntil revokedStatusDisabledExpiredLast usedNeverAccess keys are API tokens of the account. Making or revoking one takes a sign-in with the Account API Tokens: Edit permission.Copy the secret now. Cloudflare does not show it again.Copy Secret Access KeyCopiedDoneRevoke…RevokePrograms that use this key, and links signed with it, stop working at once.Not measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEvent notificationsNo notificationsAdd notificationEventsObject created or overwrittenObject deleted or expiredevery objectQueueQueue IDChoose a queueNo queuesKey starts withKey ends withEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
+var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreNew folder…New folderThere is a folder with this name.Upload with options…Upload with optionsChoose filesBy each fileA type such as text/cssThe bucket'sGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkMetricsClass A operationsClass B operationsDownloadedUploadedS3 APIEndpointAccess keysNo access keysCreate keyCreatePermissionObject read onlyObject read and writeAdmin read onlyAdmin read and writeBucketsChosen bucketsAll bucketsChoose bucketsExpiresNeverNever expiresUntil revokedStatusDisabledExpiredLast usedNeverAccess keys are API tokens of the account. Making or revoking one takes a sign-in with the Account API Tokens: Edit permission.Copy the secret now. Cloudflare does not show it again.Copy Secret Access KeyCopiedDoneRevoke…RevokePrograms that use this key, and links signed with it, stop working at once.Not measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesBucket lock rulesLocked objects cannot be deleted or overwritten, by lifecycle rules either.No rulesAdd lock ruleAnother rule has this name.What no other rule keeps can be deleted and overwritten again.Keep objectsFor some daysUntil a dateIndefinitelyDaysDatekept indefinitelyEvent notificationsNo notificationsAdd notificationEventsObject created or overwrittenObject deleted or expiredevery objectQueueQueue IDChoose a queueNo queuesKey starts withKey ends withEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
 	[]uint16{
 		2, 13, 13, 10, 16, 14, 4, 44, 8, 12, 4, 9, 13, 15, 8, 17,
 		7, 21, 21, 14, 14, 12, 7, 14, 13, 7, 10, 24, 16, 4, 6, 4,
-		8, 3, 15, 6, 8, 5, 4, 10, 8, 9, 15, 12, 4, 4, 40, 10,
-		22, 16, 15, 7, 7, 10, 7, 9, 50, 49, 103, 30, 13, 11, 24, 28,
-		24, 21, 21, 18, 11, 9, 13, 30, 17, 77, 14, 4, 7, 18, 18, 10,
-		8, 6, 8, 11, 14, 10, 6, 10, 16, 21, 15, 20, 7, 14, 11, 14,
-		7, 5, 13, 13, 6, 8, 7, 9, 5, 127, 55, 22, 6, 4, 9, 6,
-		75, 16, 5, 13, 14, 11, 124, 10, 3, 6, 41, 6, 7, 7, 5, 3,
-		6, 94, 10, 8, 15, 8, 19, 16, 16, 6, 29, 25, 12, 5, 8, 14,
-		9, 15, 13, 12, 8, 27, 7, 21, 20, 84, 31, 98, 5, 15, 61, 16,
-		36,
+		8, 3, 15, 6, 8, 5, 4, 10, 8, 9, 13, 10, 33, 22, 19, 12,
+		12, 23, 12, 15, 12, 4, 4, 40, 10, 22, 16, 15, 7, 7, 10, 7,
+		9, 50, 49, 103, 30, 13, 11, 24, 28, 24, 21, 21, 18, 11, 9, 13,
+		30, 17, 77, 14, 4, 7, 18, 18, 10, 8, 6, 8, 11, 14, 10, 6,
+		10, 16, 21, 15, 20, 7, 14, 11, 14, 7, 5, 13, 13, 6, 8, 7,
+		9, 5, 127, 55, 22, 6, 4, 9, 6, 75, 16, 5, 13, 14, 11, 124,
+		10, 3, 6, 41, 6, 7, 7, 5, 3, 6, 94, 10, 8, 15, 8, 17,
+		75, 8, 13, 27, 62, 12, 13, 12, 12, 4, 4, 17, 19, 16, 16, 6,
+		29, 25, 12, 5, 8, 14, 9, 15, 13, 12, 8, 27, 7, 21, 20, 84,
+		31, 98, 5, 15, 61, 16, 36,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接指标A 类操作B 类操作下载量上传量S3 API端点访问密钥没有访问密钥创建密钥创建权限对象只读对象读写管理员只读管理员读写存储桶所选存储桶所有存储桶选择存储桶过期时间永不永不过期直到吊销状态已停用已过期上次使用从未访问密钥是账户的 API 令牌。创建或吊销密钥需要用具有“Account API Tokens: Edit”权限的凭据登录。请立即复制机密访问密钥，Cloudflare 不会再次显示。复制机密访问密钥已复制完成吊销…吊销使用此密钥的程序和用它签名的链接会立即失效。尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则事件通知没有通知添加通知事件对象被创建或覆盖对象被删除或过期所有对象队列队列 ID选择队列没有队列键开头为键结尾为以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
+var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多新建文件夹…新建文件夹已有同名的文件夹。按选项上传…按选项上传选择文件按文件自动判断应为类似 text/css 的类型与存储桶相同前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接指标A 类操作B 类操作下载量上传量S3 API端点访问密钥没有访问密钥创建密钥创建权限对象只读对象读写管理员只读管理员读写存储桶所选存储桶所有存储桶选择存储桶过期时间永不永不过期直到吊销状态已停用已过期上次使用从未访问密钥是账户的 API 令牌。创建或吊销密钥需要用具有“Account API Tokens: Edit”权限的凭据登录。请立即复制机密访问密钥，Cloudflare 不会再次显示。复制机密访问密钥已复制完成吊销…吊销使用此密钥的程序和用它签名的链接会立即失效。尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则存储桶锁定规则被锁定的对象无法删除或覆盖，生命周期规则也不例外。没有规则添加锁定规则已有同名的规则。没有其他规则保留的对象将可以再次被删除和覆盖。保留对象若干天直到某日无限期天数日期无限期保留事件通知没有通知添加通知事件对象被创建或覆盖对象被删除或过期所有对象队列队列 ID选择队列没有队列键开头为键结尾为以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
 	[]uint16{
 		2, 15, 15, 15, 24, 15, 6, 43, 6, 9, 3, 6, 12, 15, 6, 15,
 		12, 12, 12, 6, 6, 6, 9, 6, 6, 6, 12, 27, 12, 6, 9, 6,
-		12, 3, 15, 6, 6, 6, 6, 6, 12, 12, 18, 15, 6, 6, 45, 12,
-		24, 18, 15, 6, 9, 12, 6, 6, 51, 50, 95, 45, 12, 12, 18, 30,
-		21, 21, 18, 18, 12, 9, 15, 30, 18, 76, 12, 6, 6, 11, 11, 9,
-		9, 6, 6, 12, 18, 12, 6, 6, 12, 12, 15, 15, 9, 15, 15, 15,
-		12, 6, 12, 12, 6, 9, 9, 12, 6, 128, 68, 24, 9, 6, 9, 6,
-		66, 12, 9, 12, 13, 6, 124, 12, 6, 6, 45, 9, 9, 9, 6, 9,
-		6, 92, 11, 12, 18, 12, 12, 12, 12, 6, 24, 24, 12, 6, 9, 12,
-		12, 12, 12, 15, 12, 27, 6, 15, 24, 87, 33, 104, 6, 18, 69, 18,
-		30,
+		12, 3, 15, 6, 6, 6, 6, 6, 12, 12, 18, 15, 27, 18, 15, 12,
+		21, 31, 18, 18, 15, 6, 6, 45, 12, 24, 18, 15, 6, 9, 12, 6,
+		6, 51, 50, 95, 45, 12, 12, 18, 30, 21, 21, 18, 18, 12, 9, 15,
+		30, 18, 76, 12, 6, 6, 11, 11, 9, 9, 6, 6, 12, 18, 12, 6,
+		6, 12, 12, 15, 15, 9, 15, 15, 15, 12, 6, 12, 12, 6, 9, 9,
+		12, 6, 128, 68, 24, 9, 6, 9, 6, 66, 12, 9, 12, 13, 6, 124,
+		12, 6, 6, 45, 9, 9, 9, 6, 9, 6, 92, 11, 12, 18, 12, 21,
+		75, 12, 18, 24, 69, 12, 9, 12, 9, 6, 6, 15, 12, 12, 12, 6,
+		24, 24, 12, 6, 9, 12, 12, 12, 12, 15, 12, 27, 6, 15, 24, 87,
+		33, 104, 6, 18, 69, 18, 30,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -640,6 +690,8 @@ func init() {
 		i18n.MessageSpec{Key: "abortWhen", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "after", Params: []i18n.Param{{Name: "span", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "onDay", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "keptFor", Params: []i18n.Param{{Name: "span", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "keptUntil", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotification", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}, {Name: "keys", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotificationTitle", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badJson", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}, {Name: "error", Kind: i18n.ParamString}}},
@@ -802,6 +854,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.OnDay != nil {
 		s.OnDay = t.OnDay
+	}
+	if t.KeptFor != nil {
+		s.KeptFor = t.KeptFor
+	}
+	if t.KeptUntil != nil {
+		s.KeptUntil = t.KeptUntil
 	}
 	if t.RemoveNotification != nil {
 		s.RemoveNotification = t.RemoveNotification
@@ -1346,6 +1404,69 @@ func (msgs Messages) LoadedSoFar(n int) string {
 		}
 	}
 }
+
+// NewFolder says "New folder…"
+// in the language the app shows under cx.
+func NewFolder(cx *core.Scope) string { return textFor(cx, textNewFolder) }
+
+// NewFolder is the package's NewFolder in the language of msgs.
+func (msgs Messages) NewFolder() string { return msgs.text(textNewFolder) }
+
+// NewFolderTitle says "New folder"
+// in the language the app shows under cx.
+func NewFolderTitle(cx *core.Scope) string { return textFor(cx, textNewFolderTitle) }
+
+// NewFolderTitle is the package's NewFolderTitle in the language of msgs.
+func (msgs Messages) NewFolderTitle() string { return msgs.text(textNewFolderTitle) }
+
+// FolderExists says "There is a folder with this name."
+// in the language the app shows under cx.
+func FolderExists(cx *core.Scope) string { return textFor(cx, textFolderExists) }
+
+// FolderExists is the package's FolderExists in the language of msgs.
+func (msgs Messages) FolderExists() string { return msgs.text(textFolderExists) }
+
+// UploadAs says "Upload with options…"
+// in the language the app shows under cx.
+func UploadAs(cx *core.Scope) string { return textFor(cx, textUploadAs) }
+
+// UploadAs is the package's UploadAs in the language of msgs.
+func (msgs Messages) UploadAs() string { return msgs.text(textUploadAs) }
+
+// UploadAsTitle says "Upload with options"
+// in the language the app shows under cx.
+func UploadAsTitle(cx *core.Scope) string { return textFor(cx, textUploadAsTitle) }
+
+// UploadAsTitle is the package's UploadAsTitle in the language of msgs.
+func (msgs Messages) UploadAsTitle() string { return msgs.text(textUploadAsTitle) }
+
+// ChooseFiles says "Choose files"
+// in the language the app shows under cx.
+func ChooseFiles(cx *core.Scope) string { return textFor(cx, textChooseFiles) }
+
+// ChooseFiles is the package's ChooseFiles in the language of msgs.
+func (msgs Messages) ChooseFiles() string { return msgs.text(textChooseFiles) }
+
+// TypeOfFile says "By each file"
+// in the language the app shows under cx.
+func TypeOfFile(cx *core.Scope) string { return textFor(cx, textTypeOfFile) }
+
+// TypeOfFile is the package's TypeOfFile in the language of msgs.
+func (msgs Messages) TypeOfFile() string { return msgs.text(textTypeOfFile) }
+
+// TypeRule says "A type such as text/css"
+// in the language the app shows under cx.
+func TypeRule(cx *core.Scope) string { return textFor(cx, textTypeRule) }
+
+// TypeRule is the package's TypeRule in the language of msgs.
+func (msgs Messages) TypeRule() string { return msgs.text(textTypeRule) }
+
+// ClassOfBucket says "The bucket's"
+// in the language the app shows under cx.
+func ClassOfBucket(cx *core.Scope) string { return textFor(cx, textClassOfBucket) }
+
+// ClassOfBucket is the package's ClassOfBucket in the language of msgs.
+func (msgs Messages) ClassOfBucket() string { return msgs.text(textClassOfBucket) }
 
 // GoTo says "Go to folder…"
 // in the language the app shows under cx.
@@ -3593,6 +3714,183 @@ func (msgs Messages) OnDay(day string) string {
 		}
 	}
 }
+
+// Locks says "Bucket lock rules"
+// in the language the app shows under cx.
+func Locks(cx *core.Scope) string { return textFor(cx, textLocks) }
+
+// Locks is the package's Locks in the language of msgs.
+func (msgs Messages) Locks() string { return msgs.text(textLocks) }
+
+// LocksNote says "Locked objects cannot be deleted or overwritten, by lifecycle rules either."
+// in the language the app shows under cx.
+func LocksNote(cx *core.Scope) string { return textFor(cx, textLocksNote) }
+
+// LocksNote is the package's LocksNote in the language of msgs.
+func (msgs Messages) LocksNote() string { return msgs.text(textLocksNote) }
+
+// NoLocks says "No rules"
+// in the language the app shows under cx.
+func NoLocks(cx *core.Scope) string { return textFor(cx, textNoLocks) }
+
+// NoLocks is the package's NoLocks in the language of msgs.
+func (msgs Messages) NoLocks() string { return msgs.text(textNoLocks) }
+
+// AddLock says "Add lock rule"
+// in the language the app shows under cx.
+func AddLock(cx *core.Scope) string { return textFor(cx, textAddLock) }
+
+// AddLock is the package's AddLock in the language of msgs.
+func (msgs Messages) AddLock() string { return msgs.text(textAddLock) }
+
+// LockExists says "Another rule has this name."
+// in the language the app shows under cx.
+func LockExists(cx *core.Scope) string { return textFor(cx, textLockExists) }
+
+// LockExists is the package's LockExists in the language of msgs.
+func (msgs Messages) LockExists() string { return msgs.text(textLockExists) }
+
+// RemoveLockText says "What no other rule keeps can be deleted and overwritten again."
+// in the language the app shows under cx.
+func RemoveLockText(cx *core.Scope) string { return textFor(cx, textRemoveLockText) }
+
+// RemoveLockText is the package's RemoveLockText in the language of msgs.
+func (msgs Messages) RemoveLockText() string { return msgs.text(textRemoveLockText) }
+
+// Keep says "Keep objects"
+// in the language the app shows under cx.
+func Keep(cx *core.Scope) string { return textFor(cx, textKeep) }
+
+// Keep is the package's Keep in the language of msgs.
+func (msgs Messages) Keep() string { return msgs.text(textKeep) }
+
+// ForDays says "For some days"
+// in the language the app shows under cx.
+func ForDays(cx *core.Scope) string { return textFor(cx, textForDays) }
+
+// ForDays is the package's ForDays in the language of msgs.
+func (msgs Messages) ForDays() string { return msgs.text(textForDays) }
+
+// UntilDate says "Until a date"
+// in the language the app shows under cx.
+func UntilDate(cx *core.Scope) string { return textFor(cx, textUntilDate) }
+
+// UntilDate is the package's UntilDate in the language of msgs.
+func (msgs Messages) UntilDate() string { return msgs.text(textUntilDate) }
+
+// Forever says "Indefinitely"
+// in the language the app shows under cx.
+func Forever(cx *core.Scope) string { return textFor(cx, textForever) }
+
+// Forever is the package's Forever in the language of msgs.
+func (msgs Messages) Forever() string { return msgs.text(textForever) }
+
+// Days says "Days"
+// in the language the app shows under cx.
+func Days(cx *core.Scope) string { return textFor(cx, textDays) }
+
+// Days is the package's Days in the language of msgs.
+func (msgs Messages) Days() string { return msgs.text(textDays) }
+
+// Date says "Date"
+// in the language the app shows under cx.
+func Date(cx *core.Scope) string { return textFor(cx, textDate) }
+
+// Date is the package's Date in the language of msgs.
+func (msgs Messages) Date() string { return msgs.text(textDate) }
+
+// KeptFor says "kept for {span}"
+// in the language the app shows under cx.
+func KeptFor(cx *core.Scope, span string) string { return For(cx).KeptFor(span) }
+
+// KeptFor is the package's KeptFor in the language of msgs.
+func (msgs Messages) KeptFor(span string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeptFor(span))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keptFor", span); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeptFor; f != nil {
+					return f(span)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keptFor", span); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeptFor; f != nil {
+					return f(span)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "kept for " + msgs.arg(span)
+		case "zh-Hans":
+			return "保留 " + span
+		}
+	}
+}
+
+// KeptUntil says "kept until {day}"
+// in the language the app shows under cx.
+func KeptUntil(cx *core.Scope, day string) string { return For(cx).KeptUntil(day) }
+
+// KeptUntil is the package's KeptUntil in the language of msgs.
+func (msgs Messages) KeptUntil(day string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeptUntil(day))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keptUntil", day); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeptUntil; f != nil {
+					return f(day)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keptUntil", day); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeptUntil; f != nil {
+					return f(day)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "kept until " + msgs.arg(day)
+		case "zh-Hans":
+			return "保留至 " + day
+		}
+	}
+}
+
+// KeptForever says "kept indefinitely"
+// in the language the app shows under cx.
+func KeptForever(cx *core.Scope) string { return textFor(cx, textKeptForever) }
+
+// KeptForever is the package's KeptForever in the language of msgs.
+func (msgs Messages) KeptForever() string { return msgs.text(textKeptForever) }
 
 // Notifications says "Event notifications"
 // in the language the app shows under cx.

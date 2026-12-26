@@ -54,6 +54,10 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 	lifecycle := core.NewResource(cx, version, func(ctx context.Context, _ int, _ core.ResourceInfo) (Rules[LifecycleRule], error) {
 		return v.client.Lifecycle(ctx, v.AccountID, b.Ref)
 	})
+	locks := core.NewResource(cx, version, func(ctx context.Context, _ int, _ core.ResourceInfo) (Rules[LockRule], error) {
+		return v.client.Locks(ctx, v.AccountID, b.Ref)
+	})
+	locking := core.NewSignal(cx, false)
 	told := p.newNotices(cx)
 	adding := core.NewSignal(cx, false)
 	accent := func(text, id string, press func()) core.Node {
@@ -95,6 +99,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			}),
 			edit(locales.Lifecycle(cx), pageLifecycle),
 		}},
+		p.lockSection(cx, locks, locking, edit(locales.Locks(cx), pageLocks)),
 		told.section(cx),
 		ui.FormSection{TestID: "danger", Children: []core.Node{
 			ui.FormRow{Title: locales.EmptyBucket(cx), Variant: ui.FormRowDanger, OnPress: p.empty, TestID: "empty-bucket"},
@@ -102,9 +107,9 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 		}},
 	)
 	loading := func() bool {
-		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || told.list.Loading()
+		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || locks.Loading() || told.list.Loading()
 	}
-	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), told.form(cx), p.confirm},
+	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), p.lockForm(cx, locking, locks.Refetch), told.form(cx), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, loading, func() {
 			usage.Refetch()
 			p.about.Refetch()
@@ -112,6 +117,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			p.domains.Refetch()
 			cors.Refetch()
 			lifecycle.Refetch()
+			locks.Refetch()
 			told.list.Refetch()
 		}), kit.DashboardMenu(cx, kit.DashBucketSettings.In(v.AccountID, cmp.Or(b.Jurisdiction, "default"), b.Name))}}.Screen(cx)
 }
@@ -366,13 +372,14 @@ func span(cx *core.Scope, d time.Duration) string {
 	return i18n.FormatUnit(cx.Env().Language(), float64(d/size), unit, i18n.LongWidth)
 }
 
-// New rules start from these: valid ones, the lifecycle's switched off since it deletes.
+// New rules start from these: valid ones, the lifecycle's switched off since it deletes, and the lock's since it stops others from it.
 const (
 	corsTemplate      = `{"allowed": {"origins": ["https://example.com"], "methods": ["GET"]}}`
 	lifecycleTemplate = `{"id": "New rule", "enabled": false, "conditions": {"prefix": "tmp/"}, "deleteObjectsTransition": {"condition": {"type": "Age", "maxAge": 2592000}}}`
+	lockTemplate      = `{"id": "New rule", "enabled": false, "prefix": "legal/", "condition": {"type": "Age", "maxAgeSeconds": 2592000}}`
 )
 
-// templateID is what lifecycleTemplate calls its rule.
+// templateID is what the templates call their rule.
 const templateID = "New rule"
 
 // fresh is a new rule from template. The id a template has must be the rule's own, so a number follows it when one of list has it already.
@@ -392,7 +399,7 @@ func fresh(template string, list []json.RawMessage) json.RawMessage {
 	return json.RawMessage(strings.Replace(template, strconv.Quote(templateID), strconv.Quote(id), 1))
 }
 
-// rulesPage edits a bucket's CORS or lifecycle rules as JSON.
+// rulesPage edits a bucket's CORS, lifecycle or lock rules as JSON.
 func (v *view) rulesPage(cx *core.Scope, r route) base.NavPage {
 	b := r.Bucket.Ref
 	title, template := locales.Cors(cx), corsTemplate
@@ -401,7 +408,14 @@ func (v *view) rulesPage(cx *core.Scope, r route) base.NavPage {
 		return rules.JSON, err
 	}
 	save := (*Client).SetCORS
-	if r.Page == pageLifecycle {
+	switch r.Page {
+	case pageLocks:
+		title, template, save = locales.Locks(cx), lockTemplate, (*Client).SetLocks
+		load = func(ctx context.Context) (string, error) {
+			rules, err := v.client.Locks(ctx, v.AccountID, b)
+			return rules.JSON, err
+		}
+	case pageLifecycle:
 		title, template, save = locales.Lifecycle(cx), lifecycleTemplate, (*Client).SetLifecycle
 		load = func(ctx context.Context) (string, error) {
 			rules, err := v.client.Lifecycle(ctx, v.AccountID, b)

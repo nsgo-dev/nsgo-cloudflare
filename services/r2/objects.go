@@ -201,6 +201,25 @@ func (c *Client) Upload(ctx context.Context, accountID string, bucket Ref, u Upl
 	return Object{Key: u.Key, Size: u.Size, ContentType: kind, ETag: strings.Trim(res.Etag, `"`), StorageClass: string(res.StorageClass), Modified: res.Uploaded}, nil
 }
 
+// ErrFolderExists is a new folder where keys start with its prefix already.
+var ErrFolderExists = errors.New("the bucket has a folder with this name")
+
+// CreateFolder keeps a place for objects to come: an empty object whose key is prefix, which must end in a slash. Cloudflare's dashboard makes a folder so too; R2 itself knows none. It fails with ErrFolderExists where there are such keys, one of which could be an object that this would overwrite.
+func (c *Client) CreateFolder(ctx context.Context, accountID string, bucket Ref, prefix string) error {
+	if !strings.HasSuffix(prefix, Delimiter) {
+		return errors.New("a folder's prefix ends in a slash")
+	}
+	there, err := c.Objects(ctx, accountID, bucket, Query{Prefix: prefix, Limit: 1})
+	if err != nil {
+		return err
+	}
+	if len(there.Objects) > 0 {
+		return ErrFolderExists
+	}
+	_, err = c.Upload(ctx, accountID, bucket, Upload{Key: prefix})
+	return err
+}
+
 type progressReader struct {
 	r      io.Reader
 	sent   int64

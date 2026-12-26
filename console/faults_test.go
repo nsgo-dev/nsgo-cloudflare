@@ -115,6 +115,8 @@ func TestLostCreation(t *testing.T) {
 		{"devices", "profile", []string{"id:tab-profiles", "id:add", "id:profile-name <- Interns", `id:profile-match-field <- os.name == "mac"`}, "id:profile-form-submit", "id:profile-name", []string{"id:profile-form-cancel", "id:confirm-action"}, "text:Interns"},
 		{"kv", "key", []string{"text:feature-flags", "id:add-key", "id:entry-name <- alpha", "label:Value <- 1"}, "id:save", "id:entry-name", []string{"label:Back", "id:confirm-action"}, "id:key >> text:alpha"},
 		{"r2", "lifecycle rule", []string{"id:bucket-acme-assets", "id:settings", "below id:edit-lifecycle", "id:add-rule"}, "id:save-rules", "id:rules-json", []string{"label:Back", "id:confirm-action"}, "text:New rule"},
+		{"r2", "lock rule", []string{"id:bucket-acme-assets", "id:settings", "below id:add-lock", "id:lock-name <- Invoices"}, "id:lock-form-submit", "id:lock-name", []string{"id:lock-form-cancel"}, "text:Invoices"},
+		{"r2", "folder", []string{"id:bucket-acme-assets", "id:more", "id:new-folder", "id:folder-name <- press"}, "id:folder-form-submit", "id:folder-name", []string{"id:folder-form-cancel"}, "id:object-press/"},
 	} {
 		t.Run(c.service+" "+c.name, func(t *testing.T) {
 			s := faulty.New(cftest.Demo())

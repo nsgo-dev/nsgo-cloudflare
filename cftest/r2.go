@@ -46,7 +46,7 @@ type r2Bucket struct {
 	objects                             []r2Object
 	devOn                               bool
 	domains                             []map[string]any
-	cors, lifecycle                     []any
+	cors, lifecycle, locks              []any
 	// notices are the event notifications, each with the name of the queue it goes to.
 	notices []r2Notice
 	jobs    map[string]*r2Job
@@ -66,6 +66,34 @@ type r2Job struct {
 
 func (j *r2Job) json(id string) map[string]any {
 	return map[string]any{"id": id, "jobType": "prefixDelete", "status": j.status, "startTime": demoTime, "prefixDelete": map[string]any{"prefix": j.prefix, "deletedObjects": j.deleted, "isBucketClear": j.prefix == ""}}
+}
+
+// locked reports whether a lock rule keeps the object at key, if there is one.
+func (b *r2Bucket) locked(key string) bool {
+	i := slices.IndexFunc(b.objects, func(o r2Object) bool { return o.key == key })
+	return i >= 0 && slices.ContainsFunc(b.locks, func(rule any) bool {
+		m := rule.(map[string]any)
+		prefix, _ := m["prefix"].(string)
+		if m["enabled"] != true || !strings.HasPrefix(key, prefix) {
+			return false
+		}
+		condition := m["condition"].(map[string]any)
+		switch condition["type"] {
+		case "Age":
+			var seconds float64
+			switch n := condition["maxAgeSeconds"].(type) {
+			case float64:
+				seconds = n
+			case int:
+				seconds = float64(n)
+			}
+			return demoTime.Sub(b.objects[i].modified).Seconds() < seconds
+		case "Date":
+			until, _ := time.Parse(time.RFC3339, condition["date"].(string))
+			return demoTime.Before(until)
+		}
+		return true
+	})
 }
 
 func (b *r2Bucket) put(o r2Object) {
@@ -114,7 +142,8 @@ func r2Demo() []*r2Bucket {
 		lifecycle: []any{
 			map[string]any{"id": "Default Multipart Abort Rule", "enabled": true, "conditions": map[string]any{"prefix": ""}, "abortMultipartUploadsTransition": map[string]any{"condition": map[string]any{"type": "Age", "maxAge": 604800}}},
 			map[string]any{"id": "Expire temporary files", "enabled": true, "conditions": map[string]any{"prefix": "tmp/"}, "deleteObjectsTransition": map[string]any{"condition": map[string]any{"type": "Age", "maxAge": 2592000}}},
-		}}
+		},
+		locks: []any{map[string]any{"id": "Signed contracts", "enabled": true, "prefix": "legal/", "condition": map[string]any{"type": "Age", "maxAgeSeconds": 31536000}}}}
 	add := func(b *r2Bucket, key, kind string, size int64, body string, age int) {
 		o := r2Object{key: key, kind: kind, class: b.class, size: size, modified: day(age)}
 		if body != "" {
@@ -175,6 +204,9 @@ func r2Data(s *Server) {
 	}
 
 	badClass := Refuse(http.StatusBadRequest, 10040, "The storage class you provided is not valid.")
+
+	const lockedCode, lockedText = 10069, "Object is protected by a bucket lock rule and cannot be modified or deleted."
+	locked := Refuse(http.StatusConflict, lockedCode, lockedText)
 
 	// guarded refuses a change that asks whether Basin Catalog is on, where it is; one that does not ask goes through.
 	guarded := func(h func(*Request, *r2Bucket) Response) func(*Request, *r2Bucket) Response {
@@ -256,6 +288,9 @@ func r2Data(s *Server) {
 		if !r2Class(r.Header.Get("cf-r2-storage-class")) {
 			return badClass
 		}
+		if b.locked(r.PathValue("key")) {
+			return locked
+		}
 		o := r2Object{key: r.PathValue("key"), kind: r.Header.Get("Content-Type"), class: cmp.Or(r.Header.Get("cf-r2-storage-class"), b.class), size: int64(len(r.Body)), body: r.Body, modified: demoTime}
 		b.put(o)
 		return Result(map[string]any{"key": o.key, "etag": "9b2cf535f27731c974343645a3985328", "size": strconv.FormatInt(o.size, 10), "storage_class": o.class, "uploaded": o.modified, "version": "7e9b"})
@@ -273,6 +308,10 @@ func r2Data(s *Server) {
 				failed = append(failed, map[string]any{"code": 10007, "message": "The specified key does not exist."})
 				continue
 			}
+			if b.locked(key) {
+				failed = append(failed, map[string]any{"code": lockedCode, "message": lockedText})
+				continue
+			}
 			b.objects = slices.Delete(b.objects, i, i+1)
 		}
 		if len(failed) > 0 {
@@ -286,6 +325,9 @@ func r2Data(s *Server) {
 		if i < 0 {
 			return missing
 		}
+		if b.locked(r.PathValue("key")) {
+			return locked
+		}
 		b.objects = slices.Delete(b.objects, i, i+1)
 		return Result(map[string]any{"key": r.PathValue("key")})
 	}))
@@ -295,6 +337,10 @@ func r2Data(s *Server) {
 		r.Decode(&body)
 		if body.Prefix != "" && !strings.HasSuffix(body.Prefix, "/") {
 			return Refuse(http.StatusBadRequest, 10012, "The prefix must end with a slash.")
+		}
+		// A bucket is not emptied while it has a lock rule; what the refusal says is not in the documentation.
+		if body.Prefix == "" && len(b.locks) > 0 {
+			return locked
 		}
 		if b.jobs == nil {
 			b.jobs = map[string]*r2Job{}
@@ -315,7 +361,7 @@ func r2Data(s *Server) {
 			j.status = "RUNNING"
 		case "RUNNING":
 			before := len(b.objects)
-			b.objects = slices.DeleteFunc(b.objects, func(o r2Object) bool { return strings.HasPrefix(o.key, j.prefix) })
+			b.objects = slices.DeleteFunc(b.objects, func(o r2Object) bool { return strings.HasPrefix(o.key, j.prefix) && !b.locked(o.key) })
 			j.status, j.deleted = "COMPLETED", int64(before-len(b.objects))
 		}
 		return Result(j.json(id))
@@ -572,6 +618,27 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 		b.lifecycle = list
 		return Result(map[string]any{})
 	}))
+
+	validLock := func(rule object) bool {
+		id, _ := rule["id"].(string)
+		_, enabled := rule["enabled"].(bool)
+		condition, _ := rule["condition"].(object)
+		age, timed := condition["maxAgeSeconds"].(float64)
+		date, _ := condition["date"].(string)
+		_, err := time.Parse(time.RFC3339, date)
+		return id != "" && enabled && (condition["type"] == "Age" && timed && age == math.Trunc(age) || condition["type"] == "Date" && err == nil || condition["type"] == "Indefinite")
+	}
+	handle("GET", "/lock", func(_ *Request, b *r2Bucket) Response {
+		return Result(map[string]any{"rules": append([]any{}, b.locks...)})
+	})
+	handle("PUT", "/lock", func(r *Request, b *r2Bucket) Response {
+		list, ok := rules(r, validLock)
+		if !ok || len(list) > 1000 {
+			return malformed
+		}
+		b.locks = list
+		return Result(map[string]any{})
+	})
 
 	r2Metrics(s)
 }
