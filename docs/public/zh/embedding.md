@@ -51,14 +51,14 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 
 | 字段 | 界面 | 用途 |
 | --- | --- | --- |
-| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL`、`Security` 和 `Speed` | 在标题前放一个返回按钮 |
-| `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL` 和 `Speed` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
-| `Free` | `dns` | 隐藏免费计划的网站没有的内容：标签，以及单条 CNAME 记录的展平 |
+| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL`、`Security`、`Speed` 和 `HealthChecks` | 在标题前放一个返回按钮 |
+| `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL`、`Speed` 和 `HealthChecks` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
+| `Free` | `dns`；`zones` 的 `HealthChecks` | 隐藏免费计划的网站没有的内容，例如 DNS 记录的标签 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
 | `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 
-`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个，也可以[加上你自己的](#给每个网站添加页面)。
+`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全、速度和健康检查。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个，也可以[加上你自己的](#给每个网站添加页面)。
 
 ## 显示控制台
 

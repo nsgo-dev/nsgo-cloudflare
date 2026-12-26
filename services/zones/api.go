@@ -10,6 +10,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/cache"
+	"github.com/cloudflare/cloudflare-go/v7/healthchecks"
 	"github.com/cloudflare/cloudflare-go/v7/origin_ca_certificates"
 	"github.com/cloudflare/cloudflare-go/v7/ssl"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
@@ -65,6 +66,7 @@ type Client struct {
 	validations *ssl.VerificationService
 	universal   *ssl.UniversalSettingService
 	origin      *origin_ca_certificates.OriginCACertificateService
+	health      *healthchecks.HealthcheckService
 }
 
 // NewClient returns a client sending its requests as s.
@@ -72,7 +74,7 @@ func NewClient(s *session.Session) *Client {
 	return &Client{session: s, zones: cfzones.NewZoneService(s.Options()...), checks: cfzones.NewActivationCheckService(s.Options()...),
 		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...),
 		validations: ssl.NewVerificationService(s.Options()...), universal: ssl.NewUniversalSettingService(s.Options()...),
-		origin: origin_ca_certificates.NewOriginCACertificateService(s.Options()...)}
+		origin: origin_ca_certificates.NewOriginCACertificateService(s.Options()...), health: healthchecks.NewHealthcheckService(s.Options()...)}
 }
 
 func zoneOf(z *cfzones.Zone) Zone {

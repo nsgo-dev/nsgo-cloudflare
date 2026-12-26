@@ -18,6 +18,7 @@ const (
 	DashZone           Place = "{}"
 	DashDNS            Place = "{}/dns/records"
 	DashDNSSettings    Place = "{}/dns/settings"
+	DashHealth         Place = "{}/traffic/health-checks"
 	DashEmail          Place = "{}/email/routing"
 	DashCaching        Place = "{}/caching/configuration"
 	DashSSL            Place = "{}/ssl-tls"

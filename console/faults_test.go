@@ -78,6 +78,7 @@ func TestLostCreation(t *testing.T) {
 	}{
 		{"zones", "website", []string{"id:add", "id:zone-name <- fresh.example"}, "id:zone-form-submit", "id:zone-name", []string{"id:zone-form-cancel"}, "text:fresh.example"},
 		{"zones", "DNS record", []string{zone, "id:page-dns", "id:add", "id:record-name <- api", "id:record-content <- 192.0.2.77"}, "id:record-form-submit", "id:record-content", []string{"id:record-form-cancel"}, "text:192.0.2.77"},
+		{"zones", "health check", []string{zone, "id:page-health", "id:add", "id:check-name <- spare-origin", "id:check-address <- 192.0.2.5"}, "id:check-form-submit", "id:check-name", []string{"id:check-form-cancel", "id:confirm-action"}, "text:spare-origin"},
 		{"zones", "email address", []string{zone, "id:page-email", "id:tab-destinations", "id:add", "id:address-email <- ops@example.net"}, "id:address-form-submit", "id:address-email", []string{"id:address-form-cancel"}, "text:ops@example.net"},
 		{"zones", "firewall rule", []string{zone, "id:page-firewall", "id:add", "id:form-name <- Old browsers", "id:expression <- ssl"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Old browsers"},
 		{"zones", "IP access rule", []string{zone, "id:page-firewall", "text:IP access", "id:add", "id:access-value <- 192.0.2.0/24"}, "id:access-form-submit", "id:access-value", []string{"id:access-form-cancel"}, "text:192.0.2.0/24"},
@@ -201,6 +202,7 @@ var places = []struct {
 	{"zones", "ssl", []string{zone}, "id:page-ssl", "id:tls_1_3"},
 	{"zones", "security", []string{zone}, "id:page-security", "id:browser_check"},
 	{"zones", "speed", []string{zone}, "id:page-speed", "id:rocket_loader"},
+	{"zones", "health checks", []string{zone}, "id:page-health", "text:api-origin"},
 	{"zones", "rules", []string{zone}, "id:page-rules", "id:tab-managed"},
 	{"zones", "managed transforms", []string{zone, "id:page-rules"}, "id:tab-managed", "id:switch-add_security_headers"},
 	{"zones", "page rules", []string{zone, "id:page-rules"}, "id:tab-pagerules", "text:http://example.com/blog/*"},

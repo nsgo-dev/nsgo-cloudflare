@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -54,16 +55,19 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"DeleteTitle":   {"name"},
-	"Replacing":     {"servers"},
-	"Until":         {"time_"},
-	"OfWhichCached": {"value", "cached"},
-	"ChartLabel":    {"metric", "total", "peakTime", "peak"},
-	"HstsOn":        {"time_"},
-	"TypeUntil":     {"type_", "date"},
-	"Remove":        {"name"},
-	"SaveNamed":     {"name"},
-	"RevokeTitle":   {"hosts"},
+	"DeleteTitle":      {"name"},
+	"Replacing":        {"servers"},
+	"Until":            {"time_"},
+	"OfWhichCached":    {"value", "cached"},
+	"ChartLabel":       {"metric", "total", "peakTime", "peak"},
+	"HstsOn":           {"time_"},
+	"TypeUntil":        {"type_", "date"},
+	"Remove":           {"name"},
+	"SaveNamed":        {"name"},
+	"RevokeTitle":      {"hosts"},
+	"EverySeconds":     {"n"},
+	"RemoveCode":       {"code"},
+	"DeleteCheckTitle": {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -71,17 +75,20 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts         map[string]string
-	DeleteTitle   func(name string) string
-	Replacing     func(servers string) string
-	Until         func(time_ string) string
-	OfWhichCached func(value string, cached string) string
-	ChartLabel    func(metric string, total string, peakTime string, peak string) string
-	HstsOn        func(time_ string) string
-	TypeUntil     func(type_ string, date string) string
-	Remove        func(name string) string
-	SaveNamed     func(name string) string
-	RevokeTitle   func(hosts string) string
+	Texts            map[string]string
+	DeleteTitle      func(name string) string
+	Replacing        func(servers string) string
+	Until            func(time_ string) string
+	OfWhichCached    func(value string, cached string) string
+	ChartLabel       func(metric string, total string, peakTime string, peak string) string
+	HstsOn           func(time_ string) string
+	TypeUntil        func(type_ string, date string) string
+	Remove           func(name string) string
+	SaveNamed        func(name string) string
+	RevokeTitle      func(hosts string) string
+	EverySeconds     func(n int) string
+	RemoveCode       func(code string) string
+	DeleteCheckTitle func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -284,6 +291,55 @@ const (
 	textPseudoOverwrite
 	textIpGeolocation
 	textOnionRouting
+	textHealthChecks
+	textNoChecks
+	textChecksPaid
+	textAddCheck
+	textEditCheck
+	textCheckAddress
+	textCheckInterval
+	textCheckPaused
+	textCheckHealthy
+	textCheckUnhealthy
+	textCheckRuns
+	textCheckNote
+	textCheckNameRule
+	textCheckType
+	textCheckPort
+	textCheckPortUsual
+	textCheckMethod
+	textCheckPath
+	textCheckHost
+	textCheckCodes
+	textCheckCodesRule
+	textCheckBody
+	textCheckRedirects
+	textCheckAnyCertificate
+	textCheckIntervalSeconds
+	textCheckTimeoutSeconds
+	textCheckRetries
+	textCheckFails
+	textCheckSuccesses
+	textCheckRegions
+	textRegionWnam
+	textRegionEnam
+	textRegionNsam
+	textRegionSsam
+	textRegionWeu
+	textRegionEeu
+	textRegionNaf
+	textRegionSaf
+	textRegionMe
+	textRegionIn
+	textRegionSeas
+	textRegionNeas
+	textRegionOc
+	textRegionAll
+	textCheckSaved
+	textCheckDeleted
+	textCheckChanged
+	textDeleteCheckText
+	textCheckName
 	numTexts
 )
 
@@ -484,10 +540,59 @@ var keyOfText = [numTexts]string{
 	"pseudoOverwrite",
 	"ipGeolocation",
 	"onionRouting",
+	"healthChecks",
+	"noChecks",
+	"checksPaid",
+	"addCheck",
+	"editCheck",
+	"checkAddress",
+	"checkInterval",
+	"checkPaused",
+	"checkHealthy",
+	"checkUnhealthy",
+	"checkRuns",
+	"checkNote",
+	"checkNameRule",
+	"checkType",
+	"checkPort",
+	"checkPortUsual",
+	"checkMethod",
+	"checkPath",
+	"checkHost",
+	"checkCodes",
+	"checkCodesRule",
+	"checkBody",
+	"checkRedirects",
+	"checkAnyCertificate",
+	"checkIntervalSeconds",
+	"checkTimeoutSeconds",
+	"checkRetries",
+	"checkFails",
+	"checkSuccesses",
+	"checkRegions",
+	"regionWnam",
+	"regionEnam",
+	"regionNsam",
+	"regionSsam",
+	"regionWeu",
+	"regionEeu",
+	"regionNaf",
+	"regionSaf",
+	"regionMe",
+	"regionIn",
+	"regionSeas",
+	"regionNeas",
+	"regionOc",
+	"regionAll",
+	"checkSaved",
+	"checkDeleted",
+	"checkChanged",
+	"deleteCheckText",
+	"checkName",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedBring over the current DNS records firstWithout them the site and its mail go offline once the name servers change.Find recordsName servers to set at your registrarTurn DNSSEC off at the registrar firstIf it was on, wait 48 hours before you change the name servers, or the domain can become unreachable.No others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originTraffic byCountriesStatus codesPathsBrowsersContent typesCounted in page viewsShow moreUnknownCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesOpportunistic encryptionChange…Change HSTSSend the HSTS headerMax age0, browsers forget itInclude subdomainsThose without HTTPS become unreachablePreloadBrowsers' lists ask for a max age of 12 monthsNo-sniff headerUntil the max age has passed, a browser that saw this opens the site over HTTPS or not at all. If the certificate fails, Cloudflare is paused or a record becomes DNS only, those visitors are locked out.Browsers that saw the header keep to HTTPS until its max age has passed. To release them, leave it on with a max age of 0 first.I understandTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesTurn off Universal SSL?Its certificate goes at once. Hosts that no other certificate covers stop answering over HTTPS, and with HSTS or Always use HTTPS nobody can visit them.Turn offValidate againCloudflare is validating the domain againCertificateTypeAuthorityValidationExpiresHostsOrigin certificatesOrigin certificateCreate certificateCreateUp to 200 names such as example.com or *.example.comPrivate keyValid forPut both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare.Copy private keyPrivate key copiedI have the keyRevoke…RevokeThis cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate.Certificate revokedUniversalAdvancedCustomCustom hostnameActivePendingExpiredTimed outInactiveBackupSecurityVisitorsBrowser integrity checkChallenge passageContentEmail address obfuscationHotlink protectionSpeed & networkPagesImagesOffLosslessLossyConvert to WebPConvert to AVIFCompressionBrotliProtocolsEnhanced HTTP/2 prioritizationHTTP/2 to originNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibilityOffAdd a headerOverwrite headersSend the visitor's countryOnion routing for Tor",
+var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedBring over the current DNS records firstWithout them the site and its mail go offline once the name servers change.Find recordsName servers to set at your registrarTurn DNSSEC off at the registrar firstIf it was on, wait 48 hours before you change the name servers, or the domain can become unreachable.No others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originTraffic byCountriesStatus codesPathsBrowsersContent typesCounted in page viewsShow moreUnknownCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesOpportunistic encryptionChange…Change HSTSSend the HSTS headerMax age0, browsers forget itInclude subdomainsThose without HTTPS become unreachablePreloadBrowsers' lists ask for a max age of 12 monthsNo-sniff headerUntil the max age has passed, a browser that saw this opens the site over HTTPS or not at all. If the certificate fails, Cloudflare is paused or a record becomes DNS only, those visitors are locked out.Browsers that saw the header keep to HTTPS until its max age has passed. To release them, leave it on with a max age of 0 first.I understandTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesTurn off Universal SSL?Its certificate goes at once. Hosts that no other certificate covers stop answering over HTTPS, and with HSTS or Always use HTTPS nobody can visit them.Turn offValidate againCloudflare is validating the domain againCertificateTypeAuthorityValidationExpiresHostsOrigin certificatesOrigin certificateCreate certificateCreateUp to 200 names such as example.com or *.example.comPrivate keyValid forPut both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare.Copy private keyPrivate key copiedI have the keyRevoke…RevokeThis cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate.Certificate revokedUniversalAdvancedCustomCustom hostnameActivePendingExpiredTimed outInactiveBackupSecurityVisitorsBrowser integrity checkChallenge passageContentEmail address obfuscationHotlink protectionSpeed & networkPagesImagesOffLosslessLossyConvert to WebPConvert to AVIFCompressionBrotliProtocolsEnhanced HTTP/2 prioritizationHTTP/2 to originNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibilityOffAdd a headerOverwrite headersSend the visitor's countryOnion routing for TorHealth checksNo health checksHealth checks need a paid planAdd checkEdit checkAddressIntervalPausedHealthyUnhealthyRun this checkDescriptionLetters, digits, hyphens and underscoresProtocolPort443 for HTTPS, 80 for the othersMethodPathHost headerExpected status codesA status such as 200, or 2xx for all that start with 2Text in the responseFollow redirectsAccept any certificateInterval (seconds)Timeout (seconds)RetriesFailures until unhealthySuccesses until healthyCheck fromWestern North AmericaEastern North AmericaNorthern South AmericaSouthern South AmericaWestern EuropeEastern EuropeNorthern AfricaSouthern AfricaMiddle EastIndiaSoutheast AsiaNortheast AsiaOceaniaAll regions (Business, Enterprise)Check savedCheck deletedThis check was changed elsewhere. Refresh, then try again.Cloudflare stops checking the server and sending notifications about it.Name",
 	[]uint16{
 		8, 15, 11, 3, 11, 17, 6, 4, 6, 6, 7, 6, 5, 4, 17, 107,
 		82, 15, 40, 75, 12, 37, 38, 101, 18, 41, 9, 39, 38, 4, 7, 20,
@@ -501,11 +606,14 @@ var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo 
 		9, 140, 16, 18, 14, 9, 6, 119, 19, 9, 8, 6, 15, 6, 7, 7,
 		9, 8, 6, 8, 8, 23, 17, 7, 25, 18, 15, 5, 6, 3, 8, 5,
 		15, 15, 11, 6, 9, 30, 16, 7, 13, 16, 11, 10, 18, 3, 12, 17,
-		26, 21,
+		26, 21, 13, 16, 30, 9, 10, 7, 8, 6, 7, 9, 14, 11, 40, 8,
+		4, 32, 6, 4, 11, 21, 54, 20, 16, 22, 18, 17, 7, 24, 23, 10,
+		21, 21, 22, 22, 14, 14, 15, 15, 11, 5, 14, 14, 7, 34, 11, 13,
+		58, 72, 4,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除先导入现有的 DNS 记录缺少这些记录时，更换名称服务器会让网站和邮件中断。查找记录在注册商处设置这些名称服务器先在注册商处关闭 DNSSEC如果之前已开启，关闭后请等 48 小时再更换名称服务器，否则域名可能无法访问。不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站流量分布国家和地区状态码路径浏览器内容类型按页面浏览量统计显示更多未知缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写随机加密更改…更改 HSTS发送 HSTS 标头最长期限0，让浏览器忘记包括子域没有 HTTPS 的子域将无法访问预加载浏览器的预加载列表要求期限达到 12 个月No-Sniff 标头在期限结束之前，见过这个标头的浏览器只会用 HTTPS 打开网站。如果证书失效、暂停了 Cloudflare 或把记录改为仅 DNS，这些访客将无法访问。见过这个标头的浏览器在期限结束之前仍然只用 HTTPS。要提前解除，请先保持开启并把期限设为 0。我了解TLS 1.3最低 TLS 版本边缘证书没有边缘证书关闭 Universal SSL？它的证书会立即移除。没有其他证书覆盖的主机将无法通过 HTTPS 访问；如果还开着 HSTS 或“始终使用 HTTPS”，访客就完全打不开。关闭重新验证Cloudflare 正在重新验证域名证书类型颁发机构验证方式到期主机名源站证书源站证书创建证书创建最多 200 个名称，例如 example.com 或 *.example.com私钥有效期请将两者放到你的服务器上。私钥在本设备上生成，只在此时显示。只有经过 Cloudflare 的访问才信任这个证书。复制私钥已复制私钥我已保存私钥吊销…吊销此操作无法撤销。加密模式为“完全（严格）”时，在服务器换上其他证书之前，访客会看到错误。证书已吊销通用高级自定义自定义主机名有效待处理已过期已超时未启用备用安全访客浏览器完整性检查质询有效期内容电子邮件地址混淆Hotlink 保护速度与网络页面图片关闭无损有损转换为 WebP转换为 AVIF压缩Brotli协议增强的 HTTP/2 优先级使用 HTTP/2 回源网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容关添加标头覆盖标头发送访客所在的国家或地区Tor 洋葱路由",
+var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除先导入现有的 DNS 记录缺少这些记录时，更换名称服务器会让网站和邮件中断。查找记录在注册商处设置这些名称服务器先在注册商处关闭 DNSSEC如果之前已开启，关闭后请等 48 小时再更换名称服务器，否则域名可能无法访问。不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站流量分布国家和地区状态码路径浏览器内容类型按页面浏览量统计显示更多未知缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写随机加密更改…更改 HSTS发送 HSTS 标头最长期限0，让浏览器忘记包括子域没有 HTTPS 的子域将无法访问预加载浏览器的预加载列表要求期限达到 12 个月No-Sniff 标头在期限结束之前，见过这个标头的浏览器只会用 HTTPS 打开网站。如果证书失效、暂停了 Cloudflare 或把记录改为仅 DNS，这些访客将无法访问。见过这个标头的浏览器在期限结束之前仍然只用 HTTPS。要提前解除，请先保持开启并把期限设为 0。我了解TLS 1.3最低 TLS 版本边缘证书没有边缘证书关闭 Universal SSL？它的证书会立即移除。没有其他证书覆盖的主机将无法通过 HTTPS 访问；如果还开着 HSTS 或“始终使用 HTTPS”，访客就完全打不开。关闭重新验证Cloudflare 正在重新验证域名证书类型颁发机构验证方式到期主机名源站证书源站证书创建证书创建最多 200 个名称，例如 example.com 或 *.example.com私钥有效期请将两者放到你的服务器上。私钥在本设备上生成，只在此时显示。只有经过 Cloudflare 的访问才信任这个证书。复制私钥已复制私钥我已保存私钥吊销…吊销此操作无法撤销。加密模式为“完全（严格）”时，在服务器换上其他证书之前，访客会看到错误。证书已吊销通用高级自定义自定义主机名有效待处理已过期已超时未启用备用安全访客浏览器完整性检查质询有效期内容电子邮件地址混淆Hotlink 保护速度与网络页面图片关闭无损有损转换为 WebP转换为 AVIF压缩Brotli协议增强的 HTTP/2 优先级使用 HTTP/2 回源网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容关添加标头覆盖标头发送访客所在的国家或地区Tor 洋葱路由健康检查没有健康检查健康检查需要付费计划添加检查编辑检查地址间隔已暂停正常异常运行此检查说明只能用字母、数字、连字符和下划线协议端口HTTPS 为 443，其他为 80方法路径Host 标头预期状态码状态码，例如 200；2xx 表示所有以 2 开头的状态码响应中的文字跟随重定向接受任何证书间隔（秒）超时（秒）重试次数连续失败几次算异常连续成功几次算正常检查位置北美西部北美东部南美北部南美南部西欧东欧北非南部非洲中东印度东南亚东北亚大洋洲所有区域（Business、Enterprise）检查已保存检查已删除此检查已在别处更改。请刷新后重试。Cloudflare 将不再检查该服务器，也不再发送相关通知。名称",
 	[]uint16{
 		6, 12, 12, 6, 12, 21, 6, 6, 6, 9, 9, 9, 9, 6, 15, 118,
 		72, 15, 29, 75, 12, 42, 31, 109, 33, 53, 12, 38, 43, 6, 6, 24,
@@ -519,7 +627,10 @@ var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网�
 		9, 147, 12, 15, 18, 9, 6, 132, 15, 6, 6, 9, 18, 6, 9, 9,
 		9, 9, 6, 6, 6, 24, 15, 6, 24, 14, 15, 6, 6, 6, 6, 6,
 		14, 14, 6, 6, 6, 26, 20, 6, 13, 12, 11, 10, 11, 3, 12, 12,
-		36, 16,
+		36, 16, 12, 18, 30, 12, 12, 6, 6, 9, 6, 6, 15, 6, 48, 6,
+		6, 28, 6, 6, 11, 15, 65, 18, 15, 18, 15, 15, 12, 27, 27, 12,
+		12, 12, 12, 12, 6, 6, 6, 12, 6, 6, 9, 9, 9, 39, 15, 15,
+		51, 71, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -602,6 +713,9 @@ func init() {
 		i18n.MessageSpec{Key: "remove", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "hosts", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "everySeconds", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removeCode", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteCheckTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -664,6 +778,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RevokeTitle != nil {
 		s.RevokeTitle = t.RevokeTitle
+	}
+	if t.EverySeconds != nil {
+		s.EverySeconds = t.EverySeconds
+	}
+	if t.RemoveCode != nil {
+		s.RemoveCode = t.RemoveCode
+	}
+	if t.DeleteCheckTitle != nil {
+		s.DeleteCheckTitle = t.DeleteCheckTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2478,3 +2601,491 @@ func OnionRouting(cx *core.Scope) string { return textFor(cx, textOnionRouting) 
 
 // OnionRouting is the package's OnionRouting in the language of msgs.
 func (msgs Messages) OnionRouting() string { return msgs.text(textOnionRouting) }
+
+// HealthChecks says "Health checks"
+// in the language the app shows under cx.
+func HealthChecks(cx *core.Scope) string { return textFor(cx, textHealthChecks) }
+
+// HealthChecks is the package's HealthChecks in the language of msgs.
+func (msgs Messages) HealthChecks() string { return msgs.text(textHealthChecks) }
+
+// NoChecks says "No health checks"
+// in the language the app shows under cx.
+func NoChecks(cx *core.Scope) string { return textFor(cx, textNoChecks) }
+
+// NoChecks is the package's NoChecks in the language of msgs.
+func (msgs Messages) NoChecks() string { return msgs.text(textNoChecks) }
+
+// ChecksPaid says "Health checks need a paid plan"
+// in the language the app shows under cx.
+func ChecksPaid(cx *core.Scope) string { return textFor(cx, textChecksPaid) }
+
+// ChecksPaid is the package's ChecksPaid in the language of msgs.
+func (msgs Messages) ChecksPaid() string { return msgs.text(textChecksPaid) }
+
+// AddCheck says "Add check"
+// in the language the app shows under cx.
+func AddCheck(cx *core.Scope) string { return textFor(cx, textAddCheck) }
+
+// AddCheck is the package's AddCheck in the language of msgs.
+func (msgs Messages) AddCheck() string { return msgs.text(textAddCheck) }
+
+// EditCheck says "Edit check"
+// in the language the app shows under cx.
+func EditCheck(cx *core.Scope) string { return textFor(cx, textEditCheck) }
+
+// EditCheck is the package's EditCheck in the language of msgs.
+func (msgs Messages) EditCheck() string { return msgs.text(textEditCheck) }
+
+// CheckAddress says "Address"
+// in the language the app shows under cx.
+func CheckAddress(cx *core.Scope) string { return textFor(cx, textCheckAddress) }
+
+// CheckAddress is the package's CheckAddress in the language of msgs.
+func (msgs Messages) CheckAddress() string { return msgs.text(textCheckAddress) }
+
+// CheckInterval says "Interval"
+// in the language the app shows under cx.
+func CheckInterval(cx *core.Scope) string { return textFor(cx, textCheckInterval) }
+
+// CheckInterval is the package's CheckInterval in the language of msgs.
+func (msgs Messages) CheckInterval() string { return msgs.text(textCheckInterval) }
+
+// EverySeconds says "{n, plural, one {Every second} other {Every # seconds}}"
+// in the language the app shows under cx.
+func EverySeconds(cx *core.Scope, n int) string { return For(cx).EverySeconds(n) }
+
+// EverySeconds is the package's EverySeconds in the language of msgs.
+func (msgs Messages) EverySeconds(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EverySeconds(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "everySeconds", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EverySeconds; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "everySeconds", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EverySeconds; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Every second")
+			default:
+				b.WriteString("Every ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" seconds")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("每 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 秒")
+			}
+			return b.String()
+		}
+	}
+}
+
+// CheckPaused says "Paused"
+// in the language the app shows under cx.
+func CheckPaused(cx *core.Scope) string { return textFor(cx, textCheckPaused) }
+
+// CheckPaused is the package's CheckPaused in the language of msgs.
+func (msgs Messages) CheckPaused() string { return msgs.text(textCheckPaused) }
+
+// CheckHealthy says "Healthy"
+// in the language the app shows under cx.
+func CheckHealthy(cx *core.Scope) string { return textFor(cx, textCheckHealthy) }
+
+// CheckHealthy is the package's CheckHealthy in the language of msgs.
+func (msgs Messages) CheckHealthy() string { return msgs.text(textCheckHealthy) }
+
+// CheckUnhealthy says "Unhealthy"
+// in the language the app shows under cx.
+func CheckUnhealthy(cx *core.Scope) string { return textFor(cx, textCheckUnhealthy) }
+
+// CheckUnhealthy is the package's CheckUnhealthy in the language of msgs.
+func (msgs Messages) CheckUnhealthy() string { return msgs.text(textCheckUnhealthy) }
+
+// CheckRuns says "Run this check"
+// in the language the app shows under cx.
+func CheckRuns(cx *core.Scope) string { return textFor(cx, textCheckRuns) }
+
+// CheckRuns is the package's CheckRuns in the language of msgs.
+func (msgs Messages) CheckRuns() string { return msgs.text(textCheckRuns) }
+
+// CheckNote says "Description"
+// in the language the app shows under cx.
+func CheckNote(cx *core.Scope) string { return textFor(cx, textCheckNote) }
+
+// CheckNote is the package's CheckNote in the language of msgs.
+func (msgs Messages) CheckNote() string { return msgs.text(textCheckNote) }
+
+// CheckNameRule says "Letters, digits, hyphens and underscores"
+// in the language the app shows under cx.
+func CheckNameRule(cx *core.Scope) string { return textFor(cx, textCheckNameRule) }
+
+// CheckNameRule is the package's CheckNameRule in the language of msgs.
+func (msgs Messages) CheckNameRule() string { return msgs.text(textCheckNameRule) }
+
+// CheckType says "Protocol"
+// in the language the app shows under cx.
+func CheckType(cx *core.Scope) string { return textFor(cx, textCheckType) }
+
+// CheckType is the package's CheckType in the language of msgs.
+func (msgs Messages) CheckType() string { return msgs.text(textCheckType) }
+
+// CheckPort says "Port"
+// in the language the app shows under cx.
+func CheckPort(cx *core.Scope) string { return textFor(cx, textCheckPort) }
+
+// CheckPort is the package's CheckPort in the language of msgs.
+func (msgs Messages) CheckPort() string { return msgs.text(textCheckPort) }
+
+// CheckPortUsual says "443 for HTTPS, 80 for the others"
+// in the language the app shows under cx.
+func CheckPortUsual(cx *core.Scope) string { return textFor(cx, textCheckPortUsual) }
+
+// CheckPortUsual is the package's CheckPortUsual in the language of msgs.
+func (msgs Messages) CheckPortUsual() string { return msgs.text(textCheckPortUsual) }
+
+// CheckMethod says "Method"
+// in the language the app shows under cx.
+func CheckMethod(cx *core.Scope) string { return textFor(cx, textCheckMethod) }
+
+// CheckMethod is the package's CheckMethod in the language of msgs.
+func (msgs Messages) CheckMethod() string { return msgs.text(textCheckMethod) }
+
+// CheckPath says "Path"
+// in the language the app shows under cx.
+func CheckPath(cx *core.Scope) string { return textFor(cx, textCheckPath) }
+
+// CheckPath is the package's CheckPath in the language of msgs.
+func (msgs Messages) CheckPath() string { return msgs.text(textCheckPath) }
+
+// CheckHost says "Host header"
+// in the language the app shows under cx.
+func CheckHost(cx *core.Scope) string { return textFor(cx, textCheckHost) }
+
+// CheckHost is the package's CheckHost in the language of msgs.
+func (msgs Messages) CheckHost() string { return msgs.text(textCheckHost) }
+
+// CheckCodes says "Expected status codes"
+// in the language the app shows under cx.
+func CheckCodes(cx *core.Scope) string { return textFor(cx, textCheckCodes) }
+
+// CheckCodes is the package's CheckCodes in the language of msgs.
+func (msgs Messages) CheckCodes() string { return msgs.text(textCheckCodes) }
+
+// CheckCodesRule says "A status such as 200, or 2xx for all that start with 2"
+// in the language the app shows under cx.
+func CheckCodesRule(cx *core.Scope) string { return textFor(cx, textCheckCodesRule) }
+
+// CheckCodesRule is the package's CheckCodesRule in the language of msgs.
+func (msgs Messages) CheckCodesRule() string { return msgs.text(textCheckCodesRule) }
+
+// RemoveCode says "Remove {code}"
+// in the language the app shows under cx.
+func RemoveCode(cx *core.Scope, code string) string { return For(cx).RemoveCode(code) }
+
+// RemoveCode is the package's RemoveCode in the language of msgs.
+func (msgs Messages) RemoveCode(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveCode(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeCode", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveCode; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeCode", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveCode; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(code)
+		case "zh-Hans":
+			return "移除 " + code
+		}
+	}
+}
+
+// CheckBody says "Text in the response"
+// in the language the app shows under cx.
+func CheckBody(cx *core.Scope) string { return textFor(cx, textCheckBody) }
+
+// CheckBody is the package's CheckBody in the language of msgs.
+func (msgs Messages) CheckBody() string { return msgs.text(textCheckBody) }
+
+// CheckRedirects says "Follow redirects"
+// in the language the app shows under cx.
+func CheckRedirects(cx *core.Scope) string { return textFor(cx, textCheckRedirects) }
+
+// CheckRedirects is the package's CheckRedirects in the language of msgs.
+func (msgs Messages) CheckRedirects() string { return msgs.text(textCheckRedirects) }
+
+// CheckAnyCertificate says "Accept any certificate"
+// in the language the app shows under cx.
+func CheckAnyCertificate(cx *core.Scope) string { return textFor(cx, textCheckAnyCertificate) }
+
+// CheckAnyCertificate is the package's CheckAnyCertificate in the language of msgs.
+func (msgs Messages) CheckAnyCertificate() string { return msgs.text(textCheckAnyCertificate) }
+
+// CheckIntervalSeconds says "Interval (seconds)"
+// in the language the app shows under cx.
+func CheckIntervalSeconds(cx *core.Scope) string { return textFor(cx, textCheckIntervalSeconds) }
+
+// CheckIntervalSeconds is the package's CheckIntervalSeconds in the language of msgs.
+func (msgs Messages) CheckIntervalSeconds() string { return msgs.text(textCheckIntervalSeconds) }
+
+// CheckTimeoutSeconds says "Timeout (seconds)"
+// in the language the app shows under cx.
+func CheckTimeoutSeconds(cx *core.Scope) string { return textFor(cx, textCheckTimeoutSeconds) }
+
+// CheckTimeoutSeconds is the package's CheckTimeoutSeconds in the language of msgs.
+func (msgs Messages) CheckTimeoutSeconds() string { return msgs.text(textCheckTimeoutSeconds) }
+
+// CheckRetries says "Retries"
+// in the language the app shows under cx.
+func CheckRetries(cx *core.Scope) string { return textFor(cx, textCheckRetries) }
+
+// CheckRetries is the package's CheckRetries in the language of msgs.
+func (msgs Messages) CheckRetries() string { return msgs.text(textCheckRetries) }
+
+// CheckFails says "Failures until unhealthy"
+// in the language the app shows under cx.
+func CheckFails(cx *core.Scope) string { return textFor(cx, textCheckFails) }
+
+// CheckFails is the package's CheckFails in the language of msgs.
+func (msgs Messages) CheckFails() string { return msgs.text(textCheckFails) }
+
+// CheckSuccesses says "Successes until healthy"
+// in the language the app shows under cx.
+func CheckSuccesses(cx *core.Scope) string { return textFor(cx, textCheckSuccesses) }
+
+// CheckSuccesses is the package's CheckSuccesses in the language of msgs.
+func (msgs Messages) CheckSuccesses() string { return msgs.text(textCheckSuccesses) }
+
+// CheckRegions says "Check from"
+// in the language the app shows under cx.
+func CheckRegions(cx *core.Scope) string { return textFor(cx, textCheckRegions) }
+
+// CheckRegions is the package's CheckRegions in the language of msgs.
+func (msgs Messages) CheckRegions() string { return msgs.text(textCheckRegions) }
+
+// RegionWnam says "Western North America"
+// in the language the app shows under cx.
+func RegionWnam(cx *core.Scope) string { return textFor(cx, textRegionWnam) }
+
+// RegionWnam is the package's RegionWnam in the language of msgs.
+func (msgs Messages) RegionWnam() string { return msgs.text(textRegionWnam) }
+
+// RegionEnam says "Eastern North America"
+// in the language the app shows under cx.
+func RegionEnam(cx *core.Scope) string { return textFor(cx, textRegionEnam) }
+
+// RegionEnam is the package's RegionEnam in the language of msgs.
+func (msgs Messages) RegionEnam() string { return msgs.text(textRegionEnam) }
+
+// RegionNsam says "Northern South America"
+// in the language the app shows under cx.
+func RegionNsam(cx *core.Scope) string { return textFor(cx, textRegionNsam) }
+
+// RegionNsam is the package's RegionNsam in the language of msgs.
+func (msgs Messages) RegionNsam() string { return msgs.text(textRegionNsam) }
+
+// RegionSsam says "Southern South America"
+// in the language the app shows under cx.
+func RegionSsam(cx *core.Scope) string { return textFor(cx, textRegionSsam) }
+
+// RegionSsam is the package's RegionSsam in the language of msgs.
+func (msgs Messages) RegionSsam() string { return msgs.text(textRegionSsam) }
+
+// RegionWeu says "Western Europe"
+// in the language the app shows under cx.
+func RegionWeu(cx *core.Scope) string { return textFor(cx, textRegionWeu) }
+
+// RegionWeu is the package's RegionWeu in the language of msgs.
+func (msgs Messages) RegionWeu() string { return msgs.text(textRegionWeu) }
+
+// RegionEeu says "Eastern Europe"
+// in the language the app shows under cx.
+func RegionEeu(cx *core.Scope) string { return textFor(cx, textRegionEeu) }
+
+// RegionEeu is the package's RegionEeu in the language of msgs.
+func (msgs Messages) RegionEeu() string { return msgs.text(textRegionEeu) }
+
+// RegionNaf says "Northern Africa"
+// in the language the app shows under cx.
+func RegionNaf(cx *core.Scope) string { return textFor(cx, textRegionNaf) }
+
+// RegionNaf is the package's RegionNaf in the language of msgs.
+func (msgs Messages) RegionNaf() string { return msgs.text(textRegionNaf) }
+
+// RegionSaf says "Southern Africa"
+// in the language the app shows under cx.
+func RegionSaf(cx *core.Scope) string { return textFor(cx, textRegionSaf) }
+
+// RegionSaf is the package's RegionSaf in the language of msgs.
+func (msgs Messages) RegionSaf() string { return msgs.text(textRegionSaf) }
+
+// RegionMe says "Middle East"
+// in the language the app shows under cx.
+func RegionMe(cx *core.Scope) string { return textFor(cx, textRegionMe) }
+
+// RegionMe is the package's RegionMe in the language of msgs.
+func (msgs Messages) RegionMe() string { return msgs.text(textRegionMe) }
+
+// RegionIn says "India"
+// in the language the app shows under cx.
+func RegionIn(cx *core.Scope) string { return textFor(cx, textRegionIn) }
+
+// RegionIn is the package's RegionIn in the language of msgs.
+func (msgs Messages) RegionIn() string { return msgs.text(textRegionIn) }
+
+// RegionSeas says "Southeast Asia"
+// in the language the app shows under cx.
+func RegionSeas(cx *core.Scope) string { return textFor(cx, textRegionSeas) }
+
+// RegionSeas is the package's RegionSeas in the language of msgs.
+func (msgs Messages) RegionSeas() string { return msgs.text(textRegionSeas) }
+
+// RegionNeas says "Northeast Asia"
+// in the language the app shows under cx.
+func RegionNeas(cx *core.Scope) string { return textFor(cx, textRegionNeas) }
+
+// RegionNeas is the package's RegionNeas in the language of msgs.
+func (msgs Messages) RegionNeas() string { return msgs.text(textRegionNeas) }
+
+// RegionOc says "Oceania"
+// in the language the app shows under cx.
+func RegionOc(cx *core.Scope) string { return textFor(cx, textRegionOc) }
+
+// RegionOc is the package's RegionOc in the language of msgs.
+func (msgs Messages) RegionOc() string { return msgs.text(textRegionOc) }
+
+// RegionAll says "All regions (Business, Enterprise)"
+// in the language the app shows under cx.
+func RegionAll(cx *core.Scope) string { return textFor(cx, textRegionAll) }
+
+// RegionAll is the package's RegionAll in the language of msgs.
+func (msgs Messages) RegionAll() string { return msgs.text(textRegionAll) }
+
+// CheckSaved says "Check saved"
+// in the language the app shows under cx.
+func CheckSaved(cx *core.Scope) string { return textFor(cx, textCheckSaved) }
+
+// CheckSaved is the package's CheckSaved in the language of msgs.
+func (msgs Messages) CheckSaved() string { return msgs.text(textCheckSaved) }
+
+// CheckDeleted says "Check deleted"
+// in the language the app shows under cx.
+func CheckDeleted(cx *core.Scope) string { return textFor(cx, textCheckDeleted) }
+
+// CheckDeleted is the package's CheckDeleted in the language of msgs.
+func (msgs Messages) CheckDeleted() string { return msgs.text(textCheckDeleted) }
+
+// CheckChanged says "This check was changed elsewhere. Refresh, then try again."
+// in the language the app shows under cx.
+func CheckChanged(cx *core.Scope) string { return textFor(cx, textCheckChanged) }
+
+// CheckChanged is the package's CheckChanged in the language of msgs.
+func (msgs Messages) CheckChanged() string { return msgs.text(textCheckChanged) }
+
+// DeleteCheckTitle says "Delete {name}?"
+// in the language the app shows under cx.
+func DeleteCheckTitle(cx *core.Scope, name string) string { return For(cx).DeleteCheckTitle(name) }
+
+// DeleteCheckTitle is the package's DeleteCheckTitle in the language of msgs.
+func (msgs Messages) DeleteCheckTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteCheckTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteCheckTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteCheckTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteCheckTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteCheckTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "删除 " + name + "？"
+		}
+	}
+}
+
+// DeleteCheckText says "Cloudflare stops checking the server and sending notifications about it."
+// in the language the app shows under cx.
+func DeleteCheckText(cx *core.Scope) string { return textFor(cx, textDeleteCheckText) }
+
+// DeleteCheckText is the package's DeleteCheckText in the language of msgs.
+func (msgs Messages) DeleteCheckText() string { return msgs.text(textDeleteCheckText) }
+
+// CheckName says "Name"
+// in the language the app shows under cx.
+func CheckName(cx *core.Scope) string { return textFor(cx, textCheckName) }
+
+// CheckName is the package's CheckName in the language of msgs.
+func (msgs Messages) CheckName() string { return msgs.text(textCheckName) }

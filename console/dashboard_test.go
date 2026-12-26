@@ -148,7 +148,7 @@ func TestDashboardZonePages(t *testing.T) {
 	app.Press("id:service-zones")
 	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "rules": "rules/overview", "firewall": "security/security-rules"} {
+	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "health": "traffic/health-checks", "rules": "rules/overview", "firewall": "security/security-rules"} {
 		app.WaitFor("id:page-"+page, 5*time.Second)
 		app.ScrollIntoView("id:page-" + page)
 		app.Press("id:page-" + page)

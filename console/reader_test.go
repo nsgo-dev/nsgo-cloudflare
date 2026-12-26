@@ -32,7 +32,7 @@ func TestReader(t *testing.T) {
 				readTabs(t, app, s.ID+", "+row)
 			})
 		}
-		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "rules", "firewall"} {
+		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "health", "rules", "firewall"} {
 			t.Run(strconv.Itoa(int(width))+"/zones/"+page, func(t *testing.T) {
 				t.Parallel()
 				app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})

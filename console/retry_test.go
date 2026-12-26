@@ -62,6 +62,10 @@ func TestOnce(t *testing.T) {
 			_, _, err := zones.NewClient(s).CreateOriginCertificate(ctx, []string{"example.com"}, zones.KeyECDSA, 90)
 			return err
 		},
+		"health": func() error {
+			_, err := zones.NewClient(s).CreateHealthCheck(ctx, "z", zones.HealthCheck{Name: "web", Address: "192.0.2.1", Type: zones.CheckTCP})
+			return err
+		},
 		"activation": func() error { return zones.NewClient(s).CheckActivation(ctx, "z") },
 		"record": func() error {
 			_, err := dns.NewClient(s).Create(ctx, "z", dns.Record{Type: "A", Name: "www", Content: "192.0.2.1"})
@@ -192,6 +196,7 @@ func TestGone(t *testing.T) {
 	ctx := context.Background()
 	for name, remove := range map[string]func() error{
 		"zone":          func() error { return zones.NewClient(s).Delete(ctx, "z") },
+		"health":        func() error { return zones.NewClient(s).DeleteHealthCheck(ctx, "z", "h") },
 		"certificate":   func() error { return zones.NewClient(s).RevokeOriginCertificate(ctx, "c") },
 		"record":        func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },
 		"access rule":   func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
