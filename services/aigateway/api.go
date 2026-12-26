@@ -292,7 +292,42 @@ const logsPage = 50
 // Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. It has none for an account whose logs are in Workers Logs: see LogsInWorkers.
 func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, error) {
 	page := max(q.Page, 1)
-	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(page)), PerPage: cloudflare.F(int64(logsPage)),
+	var answer struct {
+		Result []struct {
+			ID                string    `json:"id"`
+			CreatedAt         time.Time `json:"created_at"`
+			Provider          string    `json:"provider"`
+			Model             string    `json:"model"`
+			Path              string    `json:"path"`
+			Success           bool      `json:"success"`
+			Cached            bool      `json:"cached"`
+			StatusCode        int64     `json:"status_code"`
+			Duration          int64     `json:"duration"`
+			TokensIn          int64     `json:"tokens_in"`
+			TokensOut         int64     `json:"tokens_out"`
+			Cost              float64   `json:"cost"`
+			Metadata          string    `json:"metadata"`
+			CollectLogPayload *bool     `json:"collect_log_payload"`
+		} `json:"result"`
+	}
+	if _, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q), option.WithResponseBodyInto(&answer)); err != nil {
+		return LogPage{}, err
+	}
+	out := LogPage{Logs: make([]Log, len(answer.Result))}
+	for i := range answer.Result {
+		l := &answer.Result[i]
+		stored := l.CollectLogPayload != nil && *l.CollectLogPayload
+		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, stored, l.CollectLogPayload != nil)
+	}
+	if len(out.Logs) == logsPage {
+		out.Next = page + 1
+	}
+	return out, nil
+}
+
+// logParams ask Cloudflare for q.
+func (c *Client) logParams(q LogQuery) ai_gateway.LogListParams {
+	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(max(q.Page, 1))), PerPage: cloudflare.F(int64(logsPage)),
 		OrderBy: cloudflare.F(ai_gateway.LogListParamsOrderByCreatedAt), OrderByDirection: cloudflare.F(ai_gateway.LogListParamsOrderByDirectionDesc)}
 	if q.Provider != "" {
 		params.Provider = cloudflare.F(q.Provider)
@@ -315,37 +350,7 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 	if !q.Until.IsZero() {
 		params.EndDate = cloudflare.F(q.Until)
 	}
-	var answer struct {
-		Result []struct {
-			ID                string    `json:"id"`
-			CreatedAt         time.Time `json:"created_at"`
-			Provider          string    `json:"provider"`
-			Model             string    `json:"model"`
-			Path              string    `json:"path"`
-			Success           bool      `json:"success"`
-			Cached            bool      `json:"cached"`
-			StatusCode        int64     `json:"status_code"`
-			Duration          int64     `json:"duration"`
-			TokensIn          int64     `json:"tokens_in"`
-			TokensOut         int64     `json:"tokens_out"`
-			Cost              float64   `json:"cost"`
-			Metadata          string    `json:"metadata"`
-			CollectLogPayload *bool     `json:"collect_log_payload"`
-		} `json:"result"`
-	}
-	if _, err := c.logs.List(ctx, url.PathEscape(id), params, option.WithResponseBodyInto(&answer)); err != nil {
-		return LogPage{}, err
-	}
-	out := LogPage{Logs: make([]Log, len(answer.Result))}
-	for i := range answer.Result {
-		l := &answer.Result[i]
-		stored := l.CollectLogPayload != nil && *l.CollectLogPayload
-		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, stored, l.CollectLogPayload != nil)
-	}
-	if len(out.Logs) == logsPage {
-		out.Next = page + 1
-	}
-	return out, nil
+	return params
 }
 
 // Body is what a request sent or was answered. Data is empty where the gateway kept none.

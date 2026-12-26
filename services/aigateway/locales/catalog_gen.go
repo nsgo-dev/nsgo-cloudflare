@@ -55,26 +55,27 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"NameRule":     {"max_"},
-	"PerSpan":      {"span"},
-	"Rate":         {"n", "interval"},
-	"InOut":        {"input", "output"},
-	"SaveNamed":    {"name"},
-	"Shown":        {"shown", "size"},
-	"Took":         {"tokens", "cost"},
-	"DelayRule":    {"max_"},
-	"LogLimitRule": {"min_", "max_"},
-	"InWhat":       {"hazard", "where"},
-	"Profiles":     {"n"},
-	"Spend":        {"amount", "interval"},
-	"AliasNote":    {"header", "alias"},
-	"ReplaceKeyOf": {"name"},
-	"DeleteKeyOf":  {"name"},
-	"KeyName":      {"provider", "alias"},
-	"LastUsed":     {"date"},
-	"MoreFor":      {"name"},
-	"SecretTaken":  {"name"},
-	"SecretLeft":   {"name"},
+	"NameRule":            {"max_"},
+	"PerSpan":             {"span"},
+	"Rate":                {"n", "interval"},
+	"InOut":               {"input", "output"},
+	"SaveNamed":           {"name"},
+	"Shown":               {"shown", "size"},
+	"Took":                {"tokens", "cost"},
+	"DelayRule":           {"max_"},
+	"LogLimitRule":        {"min_", "max_"},
+	"InWhat":              {"hazard", "where"},
+	"Profiles":            {"n"},
+	"Spend":               {"amount", "interval"},
+	"AliasNote":           {"header", "alias"},
+	"ReplaceKeyOf":        {"name"},
+	"DeleteKeyOf":         {"name"},
+	"KeyName":             {"provider", "alias"},
+	"LastUsed":            {"date"},
+	"MoreFor":             {"name"},
+	"SecretTaken":         {"name"},
+	"SecretLeft":          {"name"},
+	"DeleteTheseLogsText": {"filters"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -82,27 +83,28 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	NameRule     func(max_ int) string
-	PerSpan      func(span string) string
-	Rate         func(n string, interval string) string
-	InOut        func(input string, output string) string
-	SaveNamed    func(name string) string
-	Shown        func(shown string, size string) string
-	Took         func(tokens string, cost string) string
-	DelayRule    func(max_ int) string
-	LogLimitRule func(min_ int, max_ int) string
-	InWhat       func(hazard string, where string) string
-	Profiles     func(n int) string
-	Spend        func(amount string, interval string) string
-	AliasNote    func(header string, alias string) string
-	ReplaceKeyOf func(name string) string
-	DeleteKeyOf  func(name string) string
-	KeyName      func(provider string, alias string) string
-	LastUsed     func(date string) string
-	MoreFor      func(name string) string
-	SecretTaken  func(name string) string
-	SecretLeft   func(name string) string
+	Texts               map[string]string
+	NameRule            func(max_ int) string
+	PerSpan             func(span string) string
+	Rate                func(n string, interval string) string
+	InOut               func(input string, output string) string
+	SaveNamed           func(name string) string
+	Shown               func(shown string, size string) string
+	Took                func(tokens string, cost string) string
+	DelayRule           func(max_ int) string
+	LogLimitRule        func(min_ int, max_ int) string
+	InWhat              func(hazard string, where string) string
+	Profiles            func(n int) string
+	Spend               func(amount string, interval string) string
+	AliasNote           func(header string, alias string) string
+	ReplaceKeyOf        func(name string) string
+	DeleteKeyOf         func(name string) string
+	KeyName             func(provider string, alias string) string
+	LastUsed            func(date string) string
+	MoreFor             func(name string) string
+	SecretTaken         func(name string) string
+	SecretLeft          func(name string) string
+	DeleteTheseLogsText func(filters string) string
 }
 
 var supplyMu sync.Mutex
@@ -258,6 +260,16 @@ const (
 	textKeyDeleted
 	textNoStore
 	textKeyLocked
+	textDeleteLogs
+	textDeleteLogsSearch
+	textDeleteAllLogs
+	textDeleteAllLogsText
+	textDeleteTheseLogs
+	textFilterIgnored
+	textLogsDeleted
+	textRating
+	textGoodAnswer
+	textBadAnswer
 	numTexts
 )
 
@@ -411,6 +423,16 @@ var keyOfText = [numTexts]string{
 	"keyDeleted",
 	"noStore",
 	"keyLocked",
+	"deleteLogs",
+	"deleteLogsSearch",
+	"deleteAllLogs",
+	"deleteAllLogsText",
+	"deleteTheseLogs",
+	"filterIgnored",
+	"logsDeleted",
+	"rating",
+	"goodAnswer",
+	"badAnswer",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -562,6 +584,16 @@ Requests that rely on it fail from then on.
 Key deleted
 This account has no Secrets Store. Create it on the page Secrets Store first.
 This needs the permissions AI Gateway: Edit and Secrets Store: Edit.
+Delete logs…
+Delete logs (not by a search)
+Delete all logs of this gateway?
+Their requests and responses go with them. This cannot be undone.
+Delete the logs that match?
+Cloudflare does not find the same logs by these filters, so nothing was deleted.
+Logs deleted
+Rating
+Good answer
+Bad answer
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -713,6 +745,16 @@ Workers Logs 未说明每个请求经过哪个网关，因此这里是所有网�
 密钥已删除
 此账户没有 Secrets Store。请先在 Secrets Store 页面创建。
 此操作需要 AI Gateway: Edit 和 Secrets Store: Edit 权限。
+删除日志…
+删除日志（不支持按搜索删除）
+删除此网关的所有日志？
+其中的请求和响应也会一并删除。此操作无法撤销。
+删除匹配的日志？
+Cloudflare 按这些筛选条件找到的日志不一致，因此没有删除任何内容。
+日志已删除
+评价
+回答得好
+回答得不好
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -805,6 +847,7 @@ func init() {
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "secretTaken", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "secretLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteTheseLogsText", Params: []i18n.Param{{Name: "filters", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -897,6 +940,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.SecretLeft != nil {
 		s.SecretLeft = t.SecretLeft
+	}
+	if t.DeleteTheseLogsText != nil {
+		s.DeleteTheseLogsText = t.DeleteTheseLogsText
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2839,3 +2885,120 @@ func KeyLocked(cx *core.Scope) string { return textFor(cx, textKeyLocked) }
 
 // KeyLocked is the package's KeyLocked in the language of msgs.
 func (msgs Messages) KeyLocked() string { return msgs.text(textKeyLocked) }
+
+// DeleteLogs says "Delete logs…"
+// in the language the app shows under cx.
+func DeleteLogs(cx *core.Scope) string { return textFor(cx, textDeleteLogs) }
+
+// DeleteLogs is the package's DeleteLogs in the language of msgs.
+func (msgs Messages) DeleteLogs() string { return msgs.text(textDeleteLogs) }
+
+// DeleteLogsSearch says "Delete logs (not by a search)"
+// in the language the app shows under cx.
+func DeleteLogsSearch(cx *core.Scope) string { return textFor(cx, textDeleteLogsSearch) }
+
+// DeleteLogsSearch is the package's DeleteLogsSearch in the language of msgs.
+func (msgs Messages) DeleteLogsSearch() string { return msgs.text(textDeleteLogsSearch) }
+
+// DeleteAllLogs says "Delete all logs of this gateway?"
+// in the language the app shows under cx.
+func DeleteAllLogs(cx *core.Scope) string { return textFor(cx, textDeleteAllLogs) }
+
+// DeleteAllLogs is the package's DeleteAllLogs in the language of msgs.
+func (msgs Messages) DeleteAllLogs() string { return msgs.text(textDeleteAllLogs) }
+
+// DeleteAllLogsText says "Their requests and responses go with them. This cannot be undone."
+// in the language the app shows under cx.
+func DeleteAllLogsText(cx *core.Scope) string { return textFor(cx, textDeleteAllLogsText) }
+
+// DeleteAllLogsText is the package's DeleteAllLogsText in the language of msgs.
+func (msgs Messages) DeleteAllLogsText() string { return msgs.text(textDeleteAllLogsText) }
+
+// DeleteTheseLogs says "Delete the logs that match?"
+// in the language the app shows under cx.
+func DeleteTheseLogs(cx *core.Scope) string { return textFor(cx, textDeleteTheseLogs) }
+
+// DeleteTheseLogs is the package's DeleteTheseLogs in the language of msgs.
+func (msgs Messages) DeleteTheseLogs() string { return msgs.text(textDeleteTheseLogs) }
+
+// DeleteTheseLogsText says "All that match go, also those further down, with their requests and responses: {filters}. This cannot be undone."
+// in the language the app shows under cx.
+//
+// filters are the filters set, in their own words, such as OpenAI · Failed.
+func DeleteTheseLogsText(cx *core.Scope, filters string) string {
+	return For(cx).DeleteTheseLogsText(filters)
+}
+
+// DeleteTheseLogsText is the package's DeleteTheseLogsText in the language of msgs.
+func (msgs Messages) DeleteTheseLogsText(filters string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteTheseLogsText(filters))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteTheseLogsText", filters); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteTheseLogsText; f != nil {
+					return f(filters)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteTheseLogsText", filters); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteTheseLogsText; f != nil {
+					return f(filters)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "All that match go, also those further down, with their requests and responses: " + msgs.arg(filters) + ". This cannot be undone."
+		case "zh-Hans":
+			return "将删除所有匹配的日志（包括尚未显示的）及其请求和响应：" + filters + "。此操作无法撤销。"
+		}
+	}
+}
+
+// FilterIgnored says "Cloudflare does not find the same logs by these filters, so nothing was deleted."
+// in the language the app shows under cx.
+func FilterIgnored(cx *core.Scope) string { return textFor(cx, textFilterIgnored) }
+
+// FilterIgnored is the package's FilterIgnored in the language of msgs.
+func (msgs Messages) FilterIgnored() string { return msgs.text(textFilterIgnored) }
+
+// LogsDeleted says "Logs deleted"
+// in the language the app shows under cx.
+func LogsDeleted(cx *core.Scope) string { return textFor(cx, textLogsDeleted) }
+
+// LogsDeleted is the package's LogsDeleted in the language of msgs.
+func (msgs Messages) LogsDeleted() string { return msgs.text(textLogsDeleted) }
+
+// Rating says "Rating"
+// in the language the app shows under cx.
+func Rating(cx *core.Scope) string { return textFor(cx, textRating) }
+
+// Rating is the package's Rating in the language of msgs.
+func (msgs Messages) Rating() string { return msgs.text(textRating) }
+
+// GoodAnswer says "Good answer"
+// in the language the app shows under cx.
+func GoodAnswer(cx *core.Scope) string { return textFor(cx, textGoodAnswer) }
+
+// GoodAnswer is the package's GoodAnswer in the language of msgs.
+func (msgs Messages) GoodAnswer() string { return msgs.text(textGoodAnswer) }
+
+// BadAnswer says "Bad answer"
+// in the language the app shows under cx.
+func BadAnswer(cx *core.Scope) string { return textFor(cx, textBadAnswer) }
+
+// BadAnswer is the package's BadAnswer in the language of msgs.
+func (msgs Messages) BadAnswer() string { return msgs.text(textBadAnswer) }
