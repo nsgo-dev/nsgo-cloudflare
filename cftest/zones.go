@@ -32,6 +32,13 @@ func zonesData(s *Server) {
 		zone(s.ID(), "status.example.net", "active", "Free", true),
 		zone(s.ID(), "launch.example.org", "pending", "Free", false),
 	}
+	s.zoneName = func(id string) string {
+		i := slices.IndexFunc(zones, func(m map[string]any) bool { return m["id"] == id })
+		if i < 0 {
+			return "example.com"
+		}
+		return zones[i]["name"].(string)
+	}
 	index := func(r *Request) int {
 		return slices.IndexFunc(zones, func(m map[string]any) bool { return m["id"] == r.PathValue("zone") })
 	}

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func init() { services = append(services, dnsData) }
+func init() { services = append(services, dnsData, dnssecData) }
 
 // demoTime is when the demo's things were last changed.
 var demoTime = time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
@@ -177,5 +177,38 @@ func dnsData(s *Server) {
 			}
 		}
 		return Result(map[string]any{"recs_added": added, "total_records_parsed": added})
+	})
+}
+
+// dnssecData answers the DNSSEC of every zone: the first one's registrar has the DS record, and the others never had it on.
+func dnssecData(s *Server) {
+	status := map[string]string{ZoneID: "active"}
+	state := func(zone string) Response {
+		m := map[string]any{"status": "disabled", "dnssec_multi_signer": false, "dnssec_presigned": false, "dnssec_use_nsec3": false, "algorithm": nil, "digest": nil, "digest_algorithm": nil, "digest_type": nil,
+			"ds": nil, "flags": nil, "key_tag": nil, "key_type": nil, "modified_on": nil, "public_key": nil}
+		if now := status[zone]; now != "" {
+			const digest = "48E939042E82C22542CB377B580DFDC52A361CEFDC72E7F9107E2B6BD9306A45"
+			maps.Copy(m, map[string]any{"status": now, "algorithm": "13", "digest": digest, "digest_algorithm": "SHA256", "digest_type": "2", "ds": s.zoneName(zone) + ". 3600 IN DS 16953 13 2 " + digest, "flags": 257, "key_tag": 16953,
+				"key_type": "ECDSAP256SHA256", "modified_on": demoTime, "public_key": "oXiGYrSTO+LSCJ3mohc8EP+CzF9KxBj8/ydXJ22pKuZP3VAC3/Md/k7xZfz470CoRyZJ6gV6vml07IC3d8xqhA=="})
+		}
+		return Result(m)
+	}
+	s.Handle("GET /zones/{zone}/dnssec", func(r *Request) Response { return state(r.PathValue("zone")) })
+	s.Handle("PATCH /zones/{zone}/dnssec", func(r *Request) Response {
+		zone := r.PathValue("zone")
+		var in struct{ Status string }
+		r.Decode(&in)
+		// What it becomes hangs on whether the registrar has the DS record, which is so for the first zone alone.
+		switch registered := zone == ZoneID; {
+		case in.Status == "active" && registered:
+			status[zone] = "active"
+		case in.Status == "active":
+			status[zone] = "pending"
+		case in.Status == "disabled" && registered:
+			status[zone] = "pending-disabled"
+		case in.Status == "disabled":
+			status[zone] = "disabled"
+		}
+		return state(zone)
 	})
 }

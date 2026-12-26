@@ -50,14 +50,15 @@ func prioritized(t string) bool { return t == "MX" || t == "URI" }
 // CanProxy reports whether Cloudflare can proxy records of type t.
 func CanProxy(t string) bool { return t == "A" || t == "AAAA" || t == "CNAME" }
 
-// Client reads and changes the records of zones.
+// Client reads and changes the records of zones, and their DNSSEC.
 type Client struct {
 	records *cfdns.RecordService
+	dnssec  *cfdns.DNSSECService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{records: cfdns.NewRecordService(s.Options()...)}
+	return &Client{records: cfdns.NewRecordService(s.Options()...), dnssec: cfdns.NewDNSSECService(s.Options()...)}
 }
 
 // recordJSON decodes a DNS record directly without the SDK's 19-variant union reflection.
