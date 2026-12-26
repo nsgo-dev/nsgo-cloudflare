@@ -29,7 +29,7 @@ const (
 
 // chunk is the pages of a workflow's instances so far.
 type chunk struct {
-	status Status
+	filter Filter
 	items  []Instance
 	pages  int
 	// next asks for the page after them, empty after the last.
@@ -48,6 +48,7 @@ type workflowPage struct {
 	versions  *core.Resource[[]Version]
 	account   *core.Resource[Retention]
 	status    *core.Signal[Status]
+	dates     *core.Signal[base.DateValue]
 	query     *core.Signal[string]
 	instances *core.Resource[chunk]
 	next      *kit.Task
@@ -58,11 +59,19 @@ type workflowPage struct {
 	id, params *core.Signal[string]
 	version    *core.Signal[Version]
 	showing    *core.Signal[bool]
+	keeping    retentionForm
+
+	// selected are the IDs of the instances picked for the batch, which batchTask does while batching shows it.
+	selected  *core.Signal[map[string]bool]
+	batch     *core.Signal[batch]
+	batching  *core.Signal[bool]
+	batchTask *kit.Task
 }
 
 func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPage {
 	w := &workflowPage{page: p, cx: cx, name: name, tab: core.NewSignal(cx, tabInstances), confirm: kit.NewConfirm(cx), status: core.NewSignal(cx, Status("")), query: core.NewSignal(cx, ""), next: kit.NewTask(cx),
-		starting: core.NewSignal(cx, false), id: core.NewSignal(cx, ""), params: core.NewSignal(cx, ""), version: core.NewSignal(cx, Version{}), showing: core.NewSignal(cx, false)}
+		starting: core.NewSignal(cx, false), id: core.NewSignal(cx, ""), params: core.NewSignal(cx, ""), version: core.NewSignal(cx, Version{}), showing: core.NewSignal(cx, false),
+		dates: core.NewSignal(cx, base.DateValue{}), keeping: newRetentionForm(cx), selected: core.NewSignalFunc(cx, map[string]bool{}, nil), batch: core.NewSignalFunc(cx, batch{}, nil), batching: core.NewSignal(cx, false), batchTask: kit.NewTask(cx)}
 	w.workflow = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Workflow, error) {
 		return p.client.Get(ctx, p.AccountID, name)
 	})
@@ -72,9 +81,10 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 	w.account = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Retention, error) {
 		return p.client.Retention(ctx, p.AccountID)
 	})
-	w.instances = core.NewResource(cx, func() (Status, bool) { return w.status.Get(), true }, func(ctx context.Context, status Status, _ core.ResourceInfo) (chunk, error) {
-		return w.fetch(ctx, status, 1)
+	w.instances = core.NewResource(cx, func() (Filter, bool) { return w.filter(), true }, func(ctx context.Context, f Filter, _ core.ResourceInfo) (chunk, error) {
+		return w.fetch(ctx, f, 1)
 	})
+	core.Watch(cx, w.filter, func(Filter) { w.unpick() })
 	w.poll = newPoll(cx, func() time.Duration {
 		if !top() || w.tab.Get() != tabInstances || w.next.Busy() {
 			return 0
@@ -144,7 +154,7 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 				}
 				return w.instanceList(cx)
 			}),
-			w.startForm(cx), core.Dynamic(w.versionDialog), w.confirm,
+			w.startForm(cx), w.retentionDialog(cx), core.Dynamic(w.versionDialog), w.batchDialog(cx), w.confirm,
 		}}.Screen(cx)
 }
 
@@ -156,10 +166,10 @@ func tabs[T comparable](label string, value *core.Signal[T], options ...ui.Optio
 }
 
 // fetch loads as many pages of the instances as there are to show.
-func (w *workflowPage) fetch(ctx context.Context, status Status, pages int) (chunk, error) {
-	c := chunk{status: status}
+func (w *workflowPage) fetch(ctx context.Context, f Filter, pages int) (chunk, error) {
+	c := chunk{filter: f}
 	for c.pages < pages && (c.pages == 0 || c.next != "") {
-		items, next, err := w.client.Instances(ctx, w.AccountID, w.name, status, c.next)
+		items, next, err := w.client.Find(ctx, w.AccountID, w.name, f, c.next)
 		if err != nil {
 			return chunk{}, err
 		}
@@ -176,13 +186,27 @@ func (c chunk) with(items []Instance, next string) chunk {
 			all = append(all, item)
 		}
 	}
-	return chunk{status: c.status, items: all, pages: c.pages + 1, next: next}
+	return chunk{filter: c.filter, items: all, pages: c.pages + 1, next: next}
 }
 
-// loaded are the instances of the chosen status, unless they are still those of the one before.
+// filter is what the user chose to see: a status, and days by the user's own clock.
+func (w *workflowPage) filter() Filter {
+	f := Filter{Status: w.status.Get()}
+	if days := w.dates.Get(); days.Complete() {
+		f.From, f.To = localDay(days.Start), localDay(days.End).AddDate(0, 0, 1)
+	}
+	return f
+}
+
+// localDay is the start of the user's day that d, a day in UTC as date values are, stands for.
+func localDay(d time.Time) time.Time {
+	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.Local)
+}
+
+// loaded are the instances of the chosen filter, unless they are still those of the one before.
 func (w *workflowPage) loaded() (chunk, bool) {
 	c, ok := w.instances.Get()
-	return c, ok && c.status == w.status.Get()
+	return c, ok && c.filter == w.filter()
 }
 
 // pace is how often to look whether the instances changed: seldom when they only wait, and less often the more pages that takes.
@@ -201,13 +225,13 @@ func (w *workflowPage) pace() time.Duration {
 }
 
 func (w *workflowPage) ask() (func(context.Context) error, func()) {
-	status := w.status.GetUntracked()
+	filter := core.Untracked(w.cx, w.filter)
 	c := core.Untracked(w.cx, func() chunk { c, _ := w.loaded(); return c })
 	var fresh chunk
 	var now Workflow
 	var counted error
 	return func(ctx context.Context) (err error) {
-			if fresh, err = w.fetch(ctx, status, max(c.pages, 1)); err == nil {
+			if fresh, err = w.fetch(ctx, filter, max(c.pages, 1)); err == nil {
 				now, counted = w.client.Get(ctx, w.AccountID, w.name)
 			}
 			return err
@@ -238,7 +262,7 @@ func (w *workflowPage) more() {
 	var items []Instance
 	var next string
 	w.next.RunQuiet(func(ctx context.Context) (err error) {
-		items, next, err = w.client.Instances(ctx, w.AccountID, w.name, c.status, c.next)
+		items, next, err = w.client.Find(ctx, w.AccountID, w.name, c.filter, c.next)
 		return err
 	}, func() {
 		// A refresh or another status meanwhile started the list over.
@@ -269,39 +293,73 @@ func (w *workflowPage) instanceList(cx *core.Scope) core.Node {
 		return !ok && w.instances.Err() == nil
 	})
 	return core.VStack(ui.FillRest,
-		kit.Bar(kit.Search(cx, w.query, locales.FindInstance(cx)), filter),
+		core.Show{When: func() bool { return len(w.picked()) > 0 }, Then: w.selection, Else: func(cx *core.Scope) core.Node {
+			// The dates take a line of their own on a phone.
+			return core.HStack(core.Style{Gap: 8, RowGap: 8, Wrap: core.Wrap, FlexShrink: core.NoShrink, Padding: core.Edges{Top: 10, Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}},
+				core.HStack(core.Style{FlexGrow: 1, FlexBasis: core.Pt(140), MinWidth: core.Pt(0), MaxWidth: core.Pt(320)}, kit.Search(cx, w.query, locales.FindInstance(cx))),
+				filter,
+				ui.DatePicker{Range: true, Cleanable: true, Label: locales.CreatedOn(cx), Placeholder: locales.CreatedOn(cx), Value: w.dates.Get, OnChange: w.dates.Set, TestID: "dates", Style: core.Style{FlexGrow: 1, FlexBasis: core.Pt(220), MinWidth: core.Pt(0), MaxWidth: core.Pt(300)},
+					DisabledMatcher: func(day time.Time) bool { return localDay(day).After(time.Now()) }})
+		}},
 		core.Show{When: stale.Get,
 			Then: func(cx *core.Scope) core.Node {
 				return core.VStack(core.Style{Padding: core.All(kit.Gutter), FlexGrow: 1}, ui.Skeleton{Lines: 5, Label: locales.Loading(cx), TestID: "loading"})
 			},
 			Else: func(cx *core.Scope) core.Node {
-				return kit.Async[chunk]{Resource: w.instances, Then: w.instanceTable}
+				return kit.Async[chunk]{Resource: w.instances, Then: func(cx *core.Scope, get func() chunk) core.Node {
+					width := core.NewSignal(cx, core.Points(0))
+					narrow := core.NewMemo(cx, func() bool { return width.Get() < kit.CompactWidth })
+					return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
+						core.Dynamic(func(cx *core.Scope) core.Node { return w.instanceTable(cx, get, narrow.Get()) })}}
+				}}
 			}})
 }
 
-func (w *workflowPage) instanceTable(cx *core.Scope, get func() chunk) core.Node {
-	rows := func() []Instance {
-		q := w.query.Get()
-		return slices.DeleteFunc(slices.Clone(get().items), func(one Instance) bool { return !kit.Matches(q, one.ID, one.Event) })
+// shown are the loaded instances that the search finds.
+func (w *workflowPage) shown() []Instance {
+	q := w.query.Get()
+	c, _ := w.instances.Get()
+	return slices.DeleteFunc(slices.Clone(c.items), func(one Instance) bool { return !kit.Matches(q, one.ID, one.Event) })
+}
+
+// instanceTable is the loaded instances. Their checkboxes lead in a wide table, and end the row where its columns stack.
+func (w *workflowPage) instanceTable(cx *core.Scope, get func() chunk, narrow bool) core.Node {
+	check := kit.Column[Instance]{Width: 16, Trailing: true, Cell: func(cx *core.Scope, row func() Instance) core.Node {
+		return ui.Checkbox{LabelFunc: func() string { return locales.SelectNamed(cx, row().ID) }, Checked: func() bool { return w.selected.Get()[row().ID] }, TestID: "select",
+			OnChange: func(on bool) { w.pick(on, core.Untracked(cx, row).ID) }}
+	}}
+	columns := []kit.Column[Instance]{
+		{Title: locales.Id(cx), Flex: 2, Text: func(one Instance) string { return one.ID }},
+		{Title: locales.StartedBy(cx), Wide: true, Text: func(one Instance) string { return sourceName(cx, one.Source, one.Event) }},
+		{Title: locales.Created(cx), Width: 96, Text: func(one Instance) string { return kit.Ago(cx, one.Created) }},
+		{Title: locales.Duration(cx), Width: 96, Text: func(one Instance) string {
+			if one.Ended.IsZero() {
+				return ""
+			}
+			return between(cx, one.Started, one.Ended)
+		}},
+		{Title: locales.Status(cx), Width: 100, Trailing: true, Text: func(one Instance) string { return statusName(cx, one.Status) }, Cell: func(cx *core.Scope, row func() Instance) core.Node {
+			return statusBadge(cx, "", func() Status { return row().Status })
+		}},
+	}
+	if narrow {
+		columns = append(columns, check)
+	} else {
+		// The table mutes every column after the first, which the checkboxes are here.
+		columns[0].Cell = func(_ *core.Scope, row func() Instance) core.Node {
+			return core.Text{ContentFunc: func() string { return row().ID }, MaxLines: 1, Style: ui.TypeLabel}
+		}
+		columns = append([]kit.Column[Instance]{check}, columns...)
 	}
 	return core.VStack(ui.FillRest,
 		kit.Trouble(cx, w.poll.failed.Get, w.instances.Refetch),
-		kit.Table[Instance]{TestID: "instance", Label: locales.Instances(cx), Rows: rows, Key: func(one Instance) string { return one.ID }, OnOpen: func(one Instance) { w.open(one.ID) }, OnLoadMore: w.scrolled,
-			Empty: core.Dynamic(func(cx *core.Scope) core.Node { return w.noInstances(cx, len(get().items)) }),
-			Columns: []kit.Column[Instance]{
-				{Title: locales.Id(cx), Flex: 2, Text: func(one Instance) string { return one.ID }},
-				{Title: locales.StartedBy(cx), Wide: true, Text: func(one Instance) string { return sourceName(cx, one.Source, one.Event) }},
-				{Title: locales.Created(cx), Width: 96, Text: func(one Instance) string { return kit.Ago(cx, one.Created) }},
-				{Title: locales.Duration(cx), Width: 96, Text: func(one Instance) string {
-					if one.Ended.IsZero() {
-						return ""
-					}
-					return between(cx, one.Started, one.Ended)
-				}},
-				{Title: locales.Status(cx), Width: 100, Trailing: true, Text: func(one Instance) string { return statusName(cx, one.Status) }, Cell: func(cx *core.Scope, row func() Instance) core.Node {
-					return statusBadge(cx, "", func() Status { return row().Status })
-				}},
-			}},
+		kit.Table[Instance]{TestID: "instance", Label: locales.Instances(cx), Rows: w.shown, Key: func(one Instance) string { return one.ID }, Name: func(one Instance) string { return one.ID },
+			Acts: func(one Instance) []kit.Act {
+				return []kit.Act{kit.Picking(cx, w.selected.Get()[one.ID], func(on bool) { w.pick(on, one.ID) })}
+			},
+			OnOpen: func(one Instance) { w.open(one.ID) }, OnLoadMore: w.scrolled,
+			Empty:   core.Dynamic(func(cx *core.Scope) core.Node { return w.noInstances(cx, len(get().items)) }),
+			Columns: columns},
 		core.Show{When: func() bool { return w.elsewhere(get()) }, Then: func(cx *core.Scope) core.Node {
 			return core.HStack(core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(8, kit.Gutter)}, w.openTyped(cx))
 		}},
@@ -334,7 +392,7 @@ func (w *workflowPage) typed() string { return strings.TrimSpace(w.query.Get()) 
 // elsewhere reports whether what the search holds is in the list only as a part of other IDs, while there are instances the list does not have.
 func (w *workflowPage) elsewhere(c chunk) bool {
 	id := w.typed()
-	return id != "" && (c.next != "" || c.status != "") && !slices.ContainsFunc(c.items, func(one Instance) bool { return one.ID == id }) &&
+	return id != "" && (c.next != "" || c.filter != Filter{}) && !slices.ContainsFunc(c.items, func(one Instance) bool { return one.ID == id }) &&
 		slices.ContainsFunc(c.items, func(one Instance) bool { return kit.Matches(id, one.ID, one.Event) })
 }
 
@@ -349,11 +407,8 @@ func (w *workflowPage) openTyped(cx *core.Scope) core.Node {
 
 // kept is how long the workflow's instances are kept, by its newest version or else the account, once both are known.
 func (w *workflowPage) kept() (Retention, bool) {
-	versions, ok := w.versions.Get()
-	var own Retention
-	if len(versions) > 0 {
-		own = versions[0].Retention
-	}
+	_, ok := w.versions.Get()
+	own := w.own()
 	account, set := w.account.Get()
 	return own.Or(account), ok && (set || own.Success > 0 && own.Error > 0)
 }
@@ -460,24 +515,33 @@ func (w *workflowPage) versionDialog(cx *core.Scope) core.Node {
 	if !set {
 		other = locales.NoNext(cx)
 	}
+	steps := ui.FormRow{Title: locales.Steps(cx), TestID: "open-plan", OnPress: func() {
+		w.showing.Set(false)
+		w.nav.Push(route{of: w, version: v})
+	}}
 	return kit.Info{Open: w.showing, Title: locales.Version(cx), TestID: "version-info", Children: []core.Node{
 		ui.FormSection{Children: []core.Node{
 			kit.Value(cx, locales.Id(cx), func() string { return v.ID }),
 			row(locales.Class(cx), v.Class),
 			row(locales.Language(cx), languageName(cx, v)),
 			row(locales.Created(cx), kit.Time(cx, v.Created)),
+			steps,
 		}},
-		ui.FormSection{Title: locales.Retention(cx), Children: retentionRows(cx, v.Retention.Or(account), other)},
+		ui.FormSection{Title: locales.Retention(cx), Children: retentionRows(cx, v.Retention.Or(account), other, nil)},
 		ui.FormSection{Title: locales.Limits(cx), Children: limitRows(cx, v)},
 	}}
 }
 
-// retentionRows says how long instances are kept, and other for what is left to the default.
-func retentionRows(cx *core.Scope, kept Retention, other string) []core.Node {
-	return []core.Node{
-		row(locales.CompleteOrTerminated(cx), orElse(cx, kept.Success, other)),
-		row(locales.Errored(cx), orElse(cx, kept.Error, other)),
+// retentionRows says how long instances are kept, and other for what is left to the default. edit, unless nil, is for changing it.
+func retentionRows(cx *core.Scope, kept Retention, other string, edit func()) []core.Node {
+	line := func(id, title string, d time.Duration) core.Node {
+		r := ui.FormRow{Title: title, Value: func() string { return orElse(cx, d, other) }, OnPress: edit, TestID: id}
+		if edit == nil {
+			return r
+		}
+		return kit.Row(r)
 	}
+	return []core.Node{line("kept-success", locales.CompleteOrTerminated(cx), kept.Success), line("kept-error", locales.Errored(cx), kept.Error)}
 }
 
 func limitRows(cx *core.Scope, v Version) []core.Node {
@@ -543,8 +607,13 @@ func (w *workflowPage) details(cx *core.Scope) core.Node {
 						if len(versions) > 0 {
 							v = versions[0]
 						}
+						edit := w.editRetention
+						if get().ScriptDeleted || len(versions) == 0 {
+							// A version is of a Worker's code.
+							edit = nil
+						}
 						return core.VStack(core.Style{Gap: 20},
-							ui.FormSection{Title: locales.Retention(cx), Footer: locales.RetentionNote(cx), Children: retentionRows(cx, kept, locales.PlanDefault(cx)), TestID: "retention"},
+							ui.FormSection{Title: locales.Retention(cx), Footer: locales.RetentionNote(cx), Children: retentionRows(cx, kept, locales.PlanDefault(cx), edit), TestID: "retention"},
 							ui.FormSection{Title: locales.Limits(cx), Children: limitRows(cx, v), TestID: "limits"})
 					})
 				}})

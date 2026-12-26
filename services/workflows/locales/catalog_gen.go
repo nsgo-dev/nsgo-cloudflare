@@ -55,26 +55,47 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Count":            {"status", "n"},
-	"DeleteText":       {"name"},
-	"NoneFound":        {"n"},
-	"OpenId":           {"id"},
-	"Kept":             {"success", "errored"},
-	"KeptSame":         {"time_"},
-	"Next":             {"time_"},
-	"WaitingFor":       {"event"},
-	"Until":            {"time_"},
-	"TerminatedBy":     {"source"},
-	"Bytes":            {"size"},
-	"Attempt":          {"n"},
-	"RetriesOf":        {"n"},
-	"Constant":         {"delay"},
-	"Linear":           {"delay"},
-	"Exponential":      {"delay"},
-	"RestartHereTitle": {"step"},
-	"TooLarge":         {"size"},
-	"FirstPart":        {"size"},
-	"SaveNamed":        {"name"},
+	"SelectNamed":        {"id"},
+	"Selected":           {"n"},
+	"PausingMany":        {"n"},
+	"PausedMany":         {"n"},
+	"ResumingMany":       {"n"},
+	"ResumedMany":        {"n"},
+	"RestartingMany":     {"n"},
+	"RestartedMany":      {"n"},
+	"RestartManyTitle":   {"n"},
+	"TerminatingMany":    {"n"},
+	"TerminatedMany":     {"n"},
+	"TerminateManyTitle": {"n"},
+	"StayAsTheyAre":      {"n"},
+	"Progress":           {"done", "all"},
+	"FailedMany":         {"n"},
+	"NotTried":           {"n"},
+	"StepsOf":            {"version"},
+	"TriedAgain":         {"n"},
+	"AtMost":             {"time_"},
+	"ConditionOn":        {"what"},
+	"When":               {"condition"},
+	"Count":              {"status", "n"},
+	"DeleteText":         {"name"},
+	"NoneFound":          {"n"},
+	"OpenId":             {"id"},
+	"Kept":               {"success", "errored"},
+	"KeptSame":           {"time_"},
+	"Next":               {"time_"},
+	"WaitingFor":         {"event"},
+	"Until":              {"time_"},
+	"TerminatedBy":       {"source"},
+	"Bytes":              {"size"},
+	"Attempt":            {"n"},
+	"RetriesOf":          {"n"},
+	"Constant":           {"delay"},
+	"Linear":             {"delay"},
+	"Exponential":        {"delay"},
+	"RestartHereTitle":   {"step"},
+	"TooLarge":           {"size"},
+	"FirstPart":          {"size"},
+	"SaveNamed":          {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -82,27 +103,48 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts            map[string]string
-	Count            func(status string, n int) string
-	DeleteText       func(name string) string
-	NoneFound        func(n int) string
-	OpenId           func(id string) string
-	Kept             func(success string, errored string) string
-	KeptSame         func(time_ string) string
-	Next             func(time_ string) string
-	WaitingFor       func(event string) string
-	Until            func(time_ string) string
-	TerminatedBy     func(source string) string
-	Bytes            func(size string) string
-	Attempt          func(n int) string
-	RetriesOf        func(n int) string
-	Constant         func(delay string) string
-	Linear           func(delay string) string
-	Exponential      func(delay string) string
-	RestartHereTitle func(step string) string
-	TooLarge         func(size string) string
-	FirstPart        func(size string) string
-	SaveNamed        func(name string) string
+	Texts              map[string]string
+	SelectNamed        func(id string) string
+	Selected           func(n int) string
+	PausingMany        func(n int) string
+	PausedMany         func(n int) string
+	ResumingMany       func(n int) string
+	ResumedMany        func(n int) string
+	RestartingMany     func(n int) string
+	RestartedMany      func(n int) string
+	RestartManyTitle   func(n int) string
+	TerminatingMany    func(n int) string
+	TerminatedMany     func(n int) string
+	TerminateManyTitle func(n int) string
+	StayAsTheyAre      func(n int) string
+	Progress           func(done int, all int) string
+	FailedMany         func(n int) string
+	NotTried           func(n int) string
+	StepsOf            func(version string) string
+	TriedAgain         func(n int) string
+	AtMost             func(time_ string) string
+	ConditionOn        func(what string) string
+	When               func(condition string) string
+	Count              func(status string, n int) string
+	DeleteText         func(name string) string
+	NoneFound          func(n int) string
+	OpenId             func(id string) string
+	Kept               func(success string, errored string) string
+	KeptSame           func(time_ string) string
+	Next               func(time_ string) string
+	WaitingFor         func(event string) string
+	Until              func(time_ string) string
+	TerminatedBy       func(source string) string
+	Bytes              func(size string) string
+	Attempt            func(n int) string
+	RetriesOf          func(n int) string
+	Constant           func(delay string) string
+	Linear             func(delay string) string
+	Exponential        func(delay string) string
+	RestartHereTitle   func(step string) string
+	TooLarge           func(size string) string
+	FirstPart          func(size string) string
+	SaveNamed          func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -120,6 +162,34 @@ const (
 	textClass
 	textInstances
 	textMetrics
+	textSelectAll
+	textClearSelection
+	textActions
+	textCreatedOn
+	textRestartManyText
+	textTerminateManyText
+	textFailures
+	textStop
+	textClose
+	textRetentionSaved
+	textDefault
+	textChangedElsewhere
+	textNewVersionNote
+	textNoGraph
+	textExpand
+	textLoop
+	textParallel
+	textUntilOneSucceeds
+	textUntilOneEnds
+	textEvenIfSomeFail
+	textCondition
+	textOtherwise
+	textTry
+	textOnFailure
+	textInAnyCase
+	textFunctionCall
+	textEndsHere
+	textLeavesLoop
 	textVersions
 	textDetails
 	textMore
@@ -267,6 +337,34 @@ var keyOfText = [numTexts]string{
 	"class",
 	"instances",
 	"metrics",
+	"selectAll",
+	"clearSelection",
+	"actions",
+	"createdOn",
+	"restartManyText",
+	"terminateManyText",
+	"failures",
+	"stop",
+	"close",
+	"retentionSaved",
+	"default",
+	"changedElsewhere",
+	"newVersionNote",
+	"noGraph",
+	"expand",
+	"loop",
+	"parallel",
+	"untilOneSucceeds",
+	"untilOneEnds",
+	"evenIfSomeFail",
+	"condition",
+	"otherwise",
+	"try",
+	"onFailure",
+	"inAnyCase",
+	"functionCall",
+	"endsHere",
+	"leavesLoop",
 	"versions",
 	"details",
 	"more",
@@ -402,31 +500,35 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkflowsSearch workflowsNo workflowsNo workflows matchNameWorkerClassInstancesMetricsVersionsDetailsMoreWorker deletedNever runQueuedRunningWaitingPausingPausedRolling backCompleteErroredTerminatedStatusAll statusesDelete workflowDelete this workflow?Workflow deletedStart instanceStartInstance startedInstance IDGenerated when emptyUp to 100 letters, digits, - and _, not starting with -Another instance has this ID.ParametersNot valid JSONOver 1 MBSearch or enter an IDNo instancesStarted byAPIScheduleEventUnknownCreatedDurationStartedError rateAverage duration, secAverage duration, minAverage duration, hrAverage duration, daysLoadingthe plan’s defaultKept for 3 days after the end on the Free plan, 7 to 30 on PaidRetentionCounted from the end of an instance, whose code may set its own. Defaults: 3 days on the Free plan; 7 on Paid, or 30 for workflows from before September 2026.Complete or terminatedPlan’s defaultSchedules–JurisdictionLast instanceNeverIDLimitsInstances at onceAccount’s limitSteps per instance1,024 on Free, 10,000 on PaidOutput per stepVersionLanguageJavaScriptPythonCurrentNo versionsStepsDataPauseResumeRestartTerminateRoll back and terminatePauses after the current stepInstance pausedInstance resumedRestart this instance?It runs again from the first step with the same parameters. Its log and output are lost.Instance restartedTerminate this instance?It stops now and cannot be resumed. What its steps did stays.Its steps are undone where the code says how, then it stops for good.Instance terminatedRolling backSend eventEvent sentEvent typeUp to 100 letters, digits, - and _, not starting with -PayloadSendSteps rolled backRollback failedNo steps yetStepTypeSleepEvent waitRollbackTerminationAttemptsAttemptsOutputNo outputNo parametersErrorHidden by the codeRetryingSleepingReceivedTimed outStoppedStartedEndedQueuedWakesTimes outScheduleScheduled forEventRetry policyRetriesRetry delaySet by the codeAttempt timeoutRestart from hereThis step and those after it run again. What they returned is lost.This step is no longer in the logNo instance has this ID, or it is no longer keptThe log may cut this output short.",
+var textsEn = i18n.NewTexts("WorkflowsSearch workflowsNo workflowsNo workflows matchNameWorkerClassInstancesMetricsSelect allClearActionsCreated onEach runs again from its first step with the same parameters. Logs and outputs are lost.They stop now and cannot be resumed. What their steps did stays.FailuresStopCloseRetention savedDefaultThe retention was changed elsewhere meanwhile. Save again to replace it.For new instances. Saving makes a new version of the workflow; the next deployment of the Worker may set the retention again.Cloudflare has no steps for this versionExpandLoopIn parallelUntil one succeedsUntil one endsEven if some failConditionOtherwiseTryIf that failsIn any caseFunctionEnds hereLeaves the loopVersionsDetailsMoreWorker deletedNever runQueuedRunningWaitingPausingPausedRolling backCompleteErroredTerminatedStatusAll statusesDelete workflowDelete this workflow?Workflow deletedStart instanceStartInstance startedInstance IDGenerated when emptyUp to 100 letters, digits, - and _, not starting with -Another instance has this ID.ParametersNot valid JSONOver 1 MBSearch or enter an IDNo instancesStarted byAPIScheduleEventUnknownCreatedDurationStartedError rateAverage duration, secAverage duration, minAverage duration, hrAverage duration, daysLoadingthe plan’s defaultKept for 3 days after the end on the Free plan, 7 to 30 on PaidRetentionCounted from the end of an instance, whose code may set its own. Defaults: 3 days on the Free plan; 7 on Paid, or 30 for workflows from before September 2026.Complete or terminatedPlan’s defaultSchedules–JurisdictionLast instanceNeverIDLimitsInstances at onceAccount’s limitSteps per instance1,024 on Free, 10,000 on PaidOutput per stepVersionLanguageJavaScriptPythonCurrentNo versionsStepsDataPauseResumeRestartTerminateRoll back and terminatePauses after the current stepInstance pausedInstance resumedRestart this instance?It runs again from the first step with the same parameters. Its log and output are lost.Instance restartedTerminate this instance?It stops now and cannot be resumed. What its steps did stays.Its steps are undone where the code says how, then it stops for good.Instance terminatedRolling backSend eventEvent sentEvent typeUp to 100 letters, digits, - and _, not starting with -PayloadSendSteps rolled backRollback failedNo steps yetStepTypeSleepEvent waitRollbackTerminationAttemptsAttemptsOutputNo outputNo parametersErrorHidden by the codeRetryingSleepingReceivedTimed outStoppedStartedEndedQueuedWakesTimes outScheduleScheduled forEventRetry policyRetriesRetry delaySet by the codeAttempt timeoutRestart from hereThis step and those after it run again. What they returned is lost.This step is no longer in the logNo instance has this ID, or it is no longer keptThe log may cut this output short.",
 	[]uint16{
-		9, 16, 12, 18, 4, 6, 5, 9, 7, 8, 7, 4, 14, 9, 6, 7,
-		7, 7, 6, 12, 8, 7, 10, 6, 12, 15, 21, 16, 14, 5, 16, 11,
-		20, 55, 29, 10, 14, 9, 21, 12, 10, 3, 8, 5, 7, 7, 8, 7,
-		10, 21, 21, 20, 22, 7, 20, 63, 9, 158, 22, 16, 9, 3, 12, 13,
-		5, 2, 6, 17, 17, 18, 29, 15, 7, 8, 10, 6, 7, 11, 5, 4,
-		5, 6, 7, 9, 23, 29, 15, 16, 22, 88, 18, 24, 61, 69, 19, 12,
-		10, 10, 10, 55, 7, 4, 17, 15, 12, 4, 4, 5, 10, 8, 11, 8,
-		8, 6, 9, 13, 5, 18, 8, 8, 8, 9, 7, 7, 5, 6, 5, 9,
-		8, 13, 5, 12, 7, 11, 15, 15, 17, 67, 33, 48, 34,
+		9, 16, 12, 18, 4, 6, 5, 9, 7, 10, 5, 7, 10, 88, 64, 8,
+		4, 5, 15, 7, 72, 125, 40, 6, 4, 11, 18, 14, 17, 9, 9, 3,
+		13, 11, 8, 9, 15, 8, 7, 4, 14, 9, 6, 7, 7, 7, 6, 12,
+		8, 7, 10, 6, 12, 15, 21, 16, 14, 5, 16, 11, 20, 55, 29, 10,
+		14, 9, 21, 12, 10, 3, 8, 5, 7, 7, 8, 7, 10, 21, 21, 20,
+		22, 7, 20, 63, 9, 158, 22, 16, 9, 3, 12, 13, 5, 2, 6, 17,
+		17, 18, 29, 15, 7, 8, 10, 6, 7, 11, 5, 4, 5, 6, 7, 9,
+		23, 29, 15, 16, 22, 88, 18, 24, 61, 69, 19, 12, 10, 10, 10, 55,
+		7, 4, 17, 15, 12, 4, 4, 5, 10, 8, 11, 8, 8, 6, 9, 13,
+		5, 18, 8, 8, 8, 9, 7, 7, 5, 6, 5, 9, 8, 13, 5, 12,
+		7, 11, 15, 15, 17, 67, 33, 48, 34,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workflows搜索工作流没有工作流没有匹配的工作流名称Worker类实例指标版本详情更多Worker 已删除从未运行排队中运行中等待中正在暂停已暂停正在回滚已完成出错已终止状态所有状态删除工作流删除这个工作流？工作流已删除启动实例启动实例已启动实例 ID留空则自动生成最多 100 个字母、数字、- 和 _，不能以 - 开头已有实例使用这个 ID。参数不是有效的 JSON超过 1 MB搜索或输入 ID没有实例触发方式API定时事件未知创建时间用时已启动错误率平均用时（秒）平均用时（分钟）平均用时（小时）平均用时（天）正在加载按方案默认结束后保留时间：免费方案 3 天，付费方案 7 至 30 天保留时间从实例结束时算起，代码可为单个实例另行设置。默认值：免费方案 3 天；付费方案 7 天，2026 年 9 月之前创建的工作流为 30 天。已完成或已终止方案默认值定时–数据管辖区最近一次实例从未ID限制同时运行的实例账户上限每个实例的步骤免费方案 1,024，付费方案 10,000每个步骤的输出版本语言JavaScriptPython当前没有版本步骤数据暂停继续重新启动终止回滚并终止当前步骤结束后暂停实例已暂停实例已继续重新启动这个实例？将用相同的参数从第一步重新运行。现有的日志和输出会丢失。实例已重新启动终止这个实例？实例会立即停止，无法继续。各步骤已完成的操作不会撤销。先撤销代码中定义了回滚的步骤，再永久停止。实例已终止正在回滚发送事件事件已发送事件类型最多 100 个字母、数字、- 和 _，不能以 - 开头内容发送步骤已回滚回滚失败还没有步骤步骤类型休眠等待事件回滚终止尝试次数尝试记录输出没有输出没有参数错误已由代码隐藏等待重试休眠中已收到已超时已停止开始时间结束时间排队时间唤醒时间超时时间定时计划时间事件重试策略重试重试间隔由代码决定单次超时从这里重新启动这个步骤及之后的步骤会重新运行，它们的输出会丢失。日志中已没有这个步骤没有使用这个 ID 的实例，或已不再保留日志中的输出可能不完整。",
+var textsZhHans = i18n.NewTexts("Workflows搜索工作流没有工作流没有匹配的工作流名称Worker类实例指标全选清除操作创建日期每个实例将用相同的参数从第一步重新运行，现有的日志和输出会丢失。它们会立即停止，无法继续。各步骤已完成的操作不会撤销。失败的实例停止关闭保留时间已保存默认保留时间刚刚在别处被修改。再次保存会覆盖它。只对新实例生效。保存会生成工作流的新版本；下次部署 Worker 时，保留时间可能会被重新设置。Cloudflare 没有这个版本的步骤展开循环并行直到一个成功直到一个结束部分失败也继续条件否则尝试失败时无论如何函数到此结束跳出循环版本详情更多Worker 已删除从未运行排队中运行中等待中正在暂停已暂停正在回滚已完成出错已终止状态所有状态删除工作流删除这个工作流？工作流已删除启动实例启动实例已启动实例 ID留空则自动生成最多 100 个字母、数字、- 和 _，不能以 - 开头已有实例使用这个 ID。参数不是有效的 JSON超过 1 MB搜索或输入 ID没有实例触发方式API定时事件未知创建时间用时已启动错误率平均用时（秒）平均用时（分钟）平均用时（小时）平均用时（天）正在加载按方案默认结束后保留时间：免费方案 3 天，付费方案 7 至 30 天保留时间从实例结束时算起，代码可为单个实例另行设置。默认值：免费方案 3 天；付费方案 7 天，2026 年 9 月之前创建的工作流为 30 天。已完成或已终止方案默认值定时–数据管辖区最近一次实例从未ID限制同时运行的实例账户上限每个实例的步骤免费方案 1,024，付费方案 10,000每个步骤的输出版本语言JavaScriptPython当前没有版本步骤数据暂停继续重新启动终止回滚并终止当前步骤结束后暂停实例已暂停实例已继续重新启动这个实例？将用相同的参数从第一步重新运行。现有的日志和输出会丢失。实例已重新启动终止这个实例？实例会立即停止，无法继续。各步骤已完成的操作不会撤销。先撤销代码中定义了回滚的步骤，再永久停止。实例已终止正在回滚发送事件事件已发送事件类型最多 100 个字母、数字、- 和 _，不能以 - 开头内容发送步骤已回滚回滚失败还没有步骤步骤类型休眠等待事件回滚终止尝试次数尝试记录输出没有输出没有参数错误已由代码隐藏等待重试休眠中已收到已超时已停止开始时间结束时间排队时间唤醒时间超时时间定时计划时间事件重试策略重试重试间隔由代码决定单次超时从这里重新启动这个步骤及之后的步骤会重新运行，它们的输出会丢失。日志中已没有这个步骤没有使用这个 ID 的实例，或已不再保留日志中的输出可能不完整。",
 	[]uint16{
-		9, 15, 15, 24, 6, 6, 3, 6, 6, 6, 6, 6, 16, 12, 9, 9,
-		9, 12, 9, 12, 9, 6, 9, 6, 12, 15, 24, 18, 12, 6, 15, 9,
-		21, 60, 30, 6, 20, 11, 18, 12, 12, 3, 6, 6, 6, 12, 6, 9,
-		9, 21, 24, 24, 21, 12, 15, 70, 12, 171, 21, 15, 6, 3, 15, 18,
-		6, 2, 6, 21, 12, 21, 40, 21, 6, 6, 10, 6, 6, 12, 6, 6,
-		6, 6, 12, 6, 15, 27, 15, 15, 27, 84, 21, 21, 81, 63, 15, 12,
-		12, 15, 12, 60, 6, 6, 15, 12, 15, 6, 6, 6, 12, 6, 6, 12,
-		12, 6, 12, 12, 6, 18, 12, 9, 9, 9, 9, 12, 12, 12, 12, 12,
-		6, 12, 6, 12, 6, 12, 15, 12, 21, 75, 30, 52, 36,
+		9, 15, 15, 24, 6, 6, 3, 6, 6, 6, 6, 6, 12, 96, 81, 15,
+		6, 6, 21, 6, 66, 128, 38, 6, 6, 6, 18, 18, 21, 6, 6, 6,
+		9, 12, 6, 12, 12, 6, 6, 6, 16, 12, 9, 9, 9, 12, 9, 12,
+		9, 6, 9, 6, 12, 15, 24, 18, 12, 6, 15, 9, 21, 60, 30, 6,
+		20, 11, 18, 12, 12, 3, 6, 6, 6, 12, 6, 9, 9, 21, 24, 24,
+		21, 12, 15, 70, 12, 171, 21, 15, 6, 3, 15, 18, 6, 2, 6, 21,
+		12, 21, 40, 21, 6, 6, 10, 6, 6, 12, 6, 6, 6, 6, 12, 6,
+		15, 27, 15, 15, 27, 84, 21, 21, 81, 63, 15, 12, 12, 15, 12, 60,
+		6, 6, 15, 12, 15, 6, 6, 6, 12, 6, 6, 12, 12, 6, 12, 12,
+		6, 18, 12, 9, 9, 9, 9, 12, 12, 12, 12, 12, 6, 12, 6, 12,
+		6, 12, 15, 12, 21, 75, 30, 52, 36,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -499,6 +601,27 @@ func textFor(cx *core.Scope, i int) string {
 // Register the catalog's message schema for runtime partial merges.
 func init() {
 	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "selectNamed", Params: []i18n.Param{{Name: "id", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "selected", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "pausingMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "pausedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "resumingMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "resumedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "restartingMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "restartedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "restartManyTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "terminatingMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "terminatedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "terminateManyTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "stayAsTheyAre", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "progress", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamInt}, {Name: "all", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "failedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "notTried", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "stepsOf", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "triedAgain", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "atMost", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "conditionOn", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "when", Params: []i18n.Param{{Name: "condition", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "count", Params: []i18n.Param{{Name: "status", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "deleteText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "noneFound", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
@@ -552,6 +675,69 @@ func Supply(lang string, t Translation) {
 		maps.Copy(next, *old)
 	}
 	s := next[lang]
+	if t.SelectNamed != nil {
+		s.SelectNamed = t.SelectNamed
+	}
+	if t.Selected != nil {
+		s.Selected = t.Selected
+	}
+	if t.PausingMany != nil {
+		s.PausingMany = t.PausingMany
+	}
+	if t.PausedMany != nil {
+		s.PausedMany = t.PausedMany
+	}
+	if t.ResumingMany != nil {
+		s.ResumingMany = t.ResumingMany
+	}
+	if t.ResumedMany != nil {
+		s.ResumedMany = t.ResumedMany
+	}
+	if t.RestartingMany != nil {
+		s.RestartingMany = t.RestartingMany
+	}
+	if t.RestartedMany != nil {
+		s.RestartedMany = t.RestartedMany
+	}
+	if t.RestartManyTitle != nil {
+		s.RestartManyTitle = t.RestartManyTitle
+	}
+	if t.TerminatingMany != nil {
+		s.TerminatingMany = t.TerminatingMany
+	}
+	if t.TerminatedMany != nil {
+		s.TerminatedMany = t.TerminatedMany
+	}
+	if t.TerminateManyTitle != nil {
+		s.TerminateManyTitle = t.TerminateManyTitle
+	}
+	if t.StayAsTheyAre != nil {
+		s.StayAsTheyAre = t.StayAsTheyAre
+	}
+	if t.Progress != nil {
+		s.Progress = t.Progress
+	}
+	if t.FailedMany != nil {
+		s.FailedMany = t.FailedMany
+	}
+	if t.NotTried != nil {
+		s.NotTried = t.NotTried
+	}
+	if t.StepsOf != nil {
+		s.StepsOf = t.StepsOf
+	}
+	if t.TriedAgain != nil {
+		s.TriedAgain = t.TriedAgain
+	}
+	if t.AtMost != nil {
+		s.AtMost = t.AtMost
+	}
+	if t.ConditionOn != nil {
+		s.ConditionOn = t.ConditionOn
+	}
+	if t.When != nil {
+		s.When = t.When
+	}
 	if t.Count != nil {
 		s.Count = t.Count
 	}
@@ -688,6 +874,1376 @@ func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
 
 // Metrics is the package's Metrics in the language of msgs.
 func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
+
+// SelectNamed says "Select {id}"
+// in the language the app shows under cx.
+func SelectNamed(cx *core.Scope, id string) string { return For(cx).SelectNamed(id) }
+
+// SelectNamed is the package's SelectNamed in the language of msgs.
+func (msgs Messages) SelectNamed(id string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SelectNamed(id))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "selectNamed", id); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SelectNamed; f != nil {
+					return f(id)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "selectNamed", id); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SelectNamed; f != nil {
+					return f(id)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Select " + msgs.arg(id)
+		case "zh-Hans":
+			return "选择 " + id
+		}
+	}
+}
+
+// SelectAll says "Select all"
+// in the language the app shows under cx.
+func SelectAll(cx *core.Scope) string { return textFor(cx, textSelectAll) }
+
+// SelectAll is the package's SelectAll in the language of msgs.
+func (msgs Messages) SelectAll() string { return msgs.text(textSelectAll) }
+
+// Selected says "{n, plural, one {# selected} other {# selected}}"
+// in the language the app shows under cx.
+func Selected(cx *core.Scope, n int) string { return For(cx).Selected(n) }
+
+// Selected is the package's Selected in the language of msgs.
+func (msgs Messages) Selected(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Selected(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "selected", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Selected; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "selected", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Selected; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" selected")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" selected")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已选 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ClearSelection says "Clear"
+// in the language the app shows under cx.
+func ClearSelection(cx *core.Scope) string { return textFor(cx, textClearSelection) }
+
+// ClearSelection is the package's ClearSelection in the language of msgs.
+func (msgs Messages) ClearSelection() string { return msgs.text(textClearSelection) }
+
+// Actions says "Actions"
+// in the language the app shows under cx.
+func Actions(cx *core.Scope) string { return textFor(cx, textActions) }
+
+// Actions is the package's Actions in the language of msgs.
+func (msgs Messages) Actions() string { return msgs.text(textActions) }
+
+// CreatedOn says "Created on"
+// in the language the app shows under cx.
+func CreatedOn(cx *core.Scope) string { return textFor(cx, textCreatedOn) }
+
+// CreatedOn is the package's CreatedOn in the language of msgs.
+func (msgs Messages) CreatedOn() string { return msgs.text(textCreatedOn) }
+
+// PausingMany says "{n, plural, one {Pausing # instance} other {Pausing # instances}}"
+// in the language the app shows under cx.
+func PausingMany(cx *core.Scope, n int) string { return For(cx).PausingMany(n) }
+
+// PausingMany is the package's PausingMany in the language of msgs.
+func (msgs Messages) PausingMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PausingMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "pausingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PausingMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "pausingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PausingMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Pausing ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance")
+			default:
+				b.WriteString("Pausing ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("正在暂停 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// PausedMany says "{n, plural, one {# instance paused} other {# instances paused}}"
+// in the language the app shows under cx.
+func PausedMany(cx *core.Scope, n int) string { return For(cx).PausedMany(n) }
+
+// PausedMany is the package's PausedMany in the language of msgs.
+func (msgs Messages) PausedMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PausedMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "pausedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PausedMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "pausedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PausedMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance paused")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances paused")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已暂停 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ResumingMany says "{n, plural, one {Resuming # instance} other {Resuming # instances}}"
+// in the language the app shows under cx.
+func ResumingMany(cx *core.Scope, n int) string { return For(cx).ResumingMany(n) }
+
+// ResumingMany is the package's ResumingMany in the language of msgs.
+func (msgs Messages) ResumingMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ResumingMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "resumingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ResumingMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "resumingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ResumingMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Resuming ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance")
+			default:
+				b.WriteString("Resuming ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("正在继续 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ResumedMany says "{n, plural, one {# instance resumed} other {# instances resumed}}"
+// in the language the app shows under cx.
+func ResumedMany(cx *core.Scope, n int) string { return For(cx).ResumedMany(n) }
+
+// ResumedMany is the package's ResumedMany in the language of msgs.
+func (msgs Messages) ResumedMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ResumedMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "resumedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ResumedMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "resumedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ResumedMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance resumed")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances resumed")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已继续 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// RestartingMany says "{n, plural, one {Restarting # instance} other {Restarting # instances}}"
+// in the language the app shows under cx.
+func RestartingMany(cx *core.Scope, n int) string { return For(cx).RestartingMany(n) }
+
+// RestartingMany is the package's RestartingMany in the language of msgs.
+func (msgs Messages) RestartingMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RestartingMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "restartingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RestartingMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "restartingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RestartingMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Restarting ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance")
+			default:
+				b.WriteString("Restarting ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("正在重新启动 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// RestartedMany says "{n, plural, one {# instance restarted} other {# instances restarted}}"
+// in the language the app shows under cx.
+func RestartedMany(cx *core.Scope, n int) string { return For(cx).RestartedMany(n) }
+
+// RestartedMany is the package's RestartedMany in the language of msgs.
+func (msgs Messages) RestartedMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RestartedMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "restartedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RestartedMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "restartedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RestartedMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance restarted")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances restarted")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已重新启动 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// RestartManyTitle says "{n, plural, one {Restart # instance?} other {Restart # instances?}}"
+// in the language the app shows under cx.
+func RestartManyTitle(cx *core.Scope, n int) string { return For(cx).RestartManyTitle(n) }
+
+// RestartManyTitle is the package's RestartManyTitle in the language of msgs.
+func (msgs Messages) RestartManyTitle(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RestartManyTitle(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "restartManyTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RestartManyTitle; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "restartManyTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RestartManyTitle; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Restart ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance?")
+			default:
+				b.WriteString("Restart ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances?")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("重新启动 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例？")
+			}
+			return b.String()
+		}
+	}
+}
+
+// RestartManyText says "Each runs again from its first step with the same parameters. Logs and outputs are lost."
+// in the language the app shows under cx.
+func RestartManyText(cx *core.Scope) string { return textFor(cx, textRestartManyText) }
+
+// RestartManyText is the package's RestartManyText in the language of msgs.
+func (msgs Messages) RestartManyText() string { return msgs.text(textRestartManyText) }
+
+// TerminatingMany says "{n, plural, one {Terminating # instance} other {Terminating # instances}}"
+// in the language the app shows under cx.
+func TerminatingMany(cx *core.Scope, n int) string { return For(cx).TerminatingMany(n) }
+
+// TerminatingMany is the package's TerminatingMany in the language of msgs.
+func (msgs Messages) TerminatingMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TerminatingMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "terminatingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TerminatingMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "terminatingMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TerminatingMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Terminating ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance")
+			default:
+				b.WriteString("Terminating ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("正在终止 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// TerminatedMany says "{n, plural, one {# instance terminated} other {# instances terminated}}"
+// in the language the app shows under cx.
+func TerminatedMany(cx *core.Scope, n int) string { return For(cx).TerminatedMany(n) }
+
+// TerminatedMany is the package's TerminatedMany in the language of msgs.
+func (msgs Messages) TerminatedMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TerminatedMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "terminatedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TerminatedMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "terminatedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TerminatedMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance terminated")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances terminated")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已终止 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例")
+			}
+			return b.String()
+		}
+	}
+}
+
+// TerminateManyTitle says "{n, plural, one {Terminate # instance?} other {Terminate # instances?}}"
+// in the language the app shows under cx.
+func TerminateManyTitle(cx *core.Scope, n int) string { return For(cx).TerminateManyTitle(n) }
+
+// TerminateManyTitle is the package's TerminateManyTitle in the language of msgs.
+func (msgs Messages) TerminateManyTitle(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TerminateManyTitle(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "terminateManyTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TerminateManyTitle; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "terminateManyTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TerminateManyTitle; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Terminate ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance?")
+			default:
+				b.WriteString("Terminate ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances?")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("终止 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例？")
+			}
+			return b.String()
+		}
+	}
+}
+
+// TerminateManyText says "They stop now and cannot be resumed. What their steps did stays."
+// in the language the app shows under cx.
+func TerminateManyText(cx *core.Scope) string { return textFor(cx, textTerminateManyText) }
+
+// TerminateManyText is the package's TerminateManyText in the language of msgs.
+func (msgs Messages) TerminateManyText() string { return msgs.text(textTerminateManyText) }
+
+// StayAsTheyAre says "{n, plural, one {# other selected instance stays as it is.} other {# other selected instances stay as they are.}}"
+// in the language the app shows under cx.
+//
+// Follows the text of a question about several instances: those whose status does not allow the action.
+func StayAsTheyAre(cx *core.Scope, n int) string { return For(cx).StayAsTheyAre(n) }
+
+// StayAsTheyAre is the package's StayAsTheyAre in the language of msgs.
+func (msgs Messages) StayAsTheyAre(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.StayAsTheyAre(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "stayAsTheyAre", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].StayAsTheyAre; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "stayAsTheyAre", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].StayAsTheyAre; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" other selected instance stays as it is.")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" other selected instances stay as they are.")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("另外选中的 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例保持不变。")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Progress says "{done, number} of {all, number}"
+// in the language the app shows under cx.
+func Progress(cx *core.Scope, done int, all int) string { return For(cx).Progress(done, all) }
+
+// Progress is the package's Progress in the language of msgs.
+func (msgs Messages) Progress(done int, all int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Progress(done, all))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "progress", done, all); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Progress; f != nil {
+					return f(done, all)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "progress", done, all); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Progress; f != nil {
+					return f(done, all)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(i18n.FormatNumber("en", float64(done))) + " of " + msgs.arg(i18n.FormatNumber("en", float64(all)))
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(done)) + " / " + i18n.FormatNumber("zh-Hans", float64(all))
+		}
+	}
+}
+
+// FailedMany says "{n, plural, one {# failed} other {# failed}}"
+// in the language the app shows under cx.
+func FailedMany(cx *core.Scope, n int) string { return For(cx).FailedMany(n) }
+
+// FailedMany is the package's FailedMany in the language of msgs.
+func (msgs Messages) FailedMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FailedMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "failedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FailedMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "failedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FailedMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" failed")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" failed")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个失败")
+			}
+			return b.String()
+		}
+	}
+}
+
+// NotTried says "{n, plural, one {# instance was not tried} other {# instances were not tried}}"
+// in the language the app shows under cx.
+func NotTried(cx *core.Scope, n int) string { return For(cx).NotTried(n) }
+
+// NotTried is the package's NotTried in the language of msgs.
+func (msgs Messages) NotTried(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotTried(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notTried", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotTried; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notTried", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotTried; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instance was not tried")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" instances were not tried")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("还有 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个实例没有处理")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Failures says "Failures"
+// in the language the app shows under cx.
+func Failures(cx *core.Scope) string { return textFor(cx, textFailures) }
+
+// Failures is the package's Failures in the language of msgs.
+func (msgs Messages) Failures() string { return msgs.text(textFailures) }
+
+// Stop says "Stop"
+// in the language the app shows under cx.
+func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
+
+// Stop is the package's Stop in the language of msgs.
+func (msgs Messages) Stop() string { return msgs.text(textStop) }
+
+// Close says "Close"
+// in the language the app shows under cx.
+func Close(cx *core.Scope) string { return textFor(cx, textClose) }
+
+// Close is the package's Close in the language of msgs.
+func (msgs Messages) Close() string { return msgs.text(textClose) }
+
+// RetentionSaved says "Retention saved"
+// in the language the app shows under cx.
+func RetentionSaved(cx *core.Scope) string { return textFor(cx, textRetentionSaved) }
+
+// RetentionSaved is the package's RetentionSaved in the language of msgs.
+func (msgs Messages) RetentionSaved() string { return msgs.text(textRetentionSaved) }
+
+// Default says "Default"
+// in the language the app shows under cx.
+func Default(cx *core.Scope) string { return textFor(cx, textDefault) }
+
+// Default is the package's Default in the language of msgs.
+func (msgs Messages) Default() string { return msgs.text(textDefault) }
+
+// ChangedElsewhere says "The retention was changed elsewhere meanwhile. Save again to replace it."
+// in the language the app shows under cx.
+func ChangedElsewhere(cx *core.Scope) string { return textFor(cx, textChangedElsewhere) }
+
+// ChangedElsewhere is the package's ChangedElsewhere in the language of msgs.
+func (msgs Messages) ChangedElsewhere() string { return msgs.text(textChangedElsewhere) }
+
+// NewVersionNote says "For new instances. Saving makes a new version of the workflow; the next deployment of the Worker may set the retention again."
+// in the language the app shows under cx.
+func NewVersionNote(cx *core.Scope) string { return textFor(cx, textNewVersionNote) }
+
+// NewVersionNote is the package's NewVersionNote in the language of msgs.
+func (msgs Messages) NewVersionNote() string { return msgs.text(textNewVersionNote) }
+
+// StepsOf says "Steps of {version}"
+// in the language the app shows under cx.
+//
+// The title of a page with what a version of a workflow does. version is the start of its ID.
+func StepsOf(cx *core.Scope, version string) string { return For(cx).StepsOf(version) }
+
+// StepsOf is the package's StepsOf in the language of msgs.
+func (msgs Messages) StepsOf(version string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.StepsOf(version))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "stepsOf", version); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].StepsOf; f != nil {
+					return f(version)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "stepsOf", version); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].StepsOf; f != nil {
+					return f(version)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Steps of " + msgs.arg(version)
+		case "zh-Hans":
+			return version + " 的步骤"
+		}
+	}
+}
+
+// NoGraph says "Cloudflare has no steps for this version"
+// in the language the app shows under cx.
+func NoGraph(cx *core.Scope) string { return textFor(cx, textNoGraph) }
+
+// NoGraph is the package's NoGraph in the language of msgs.
+func (msgs Messages) NoGraph() string { return msgs.text(textNoGraph) }
+
+// Expand says "Expand"
+// in the language the app shows under cx.
+func Expand(cx *core.Scope) string { return textFor(cx, textExpand) }
+
+// Expand is the package's Expand in the language of msgs.
+func (msgs Messages) Expand() string { return msgs.text(textExpand) }
+
+// TriedAgain says "{n, plural, =0 {no retries} one {up to # retry} other {up to # retries}}"
+// in the language the app shows under cx.
+func TriedAgain(cx *core.Scope, n int) string { return For(cx).TriedAgain(n) }
+
+// TriedAgain is the package's TriedAgain in the language of msgs.
+func (msgs Messages) TriedAgain(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TriedAgain(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "triedAgain", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TriedAgain; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "triedAgain", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TriedAgain; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("no retries")
+			default:
+				switch i18n.Cardinal("en", float64(n)) {
+				case i18n.One:
+					b.WriteString("up to ")
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" retry")
+				default:
+					b.WriteString("up to ")
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" retries")
+				}
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("不重试")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString("最多重试 ")
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 次")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// AtMost says "at most {time}"
+// in the language the app shows under cx.
+//
+// How long a step waits for an event, such as: at most 24 hours.
+func AtMost(cx *core.Scope, time_ string) string { return For(cx).AtMost(time_) }
+
+// AtMost is the package's AtMost in the language of msgs.
+func (msgs Messages) AtMost(time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AtMost(time_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "atMost", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AtMost; f != nil {
+					return f(time_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "atMost", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AtMost; f != nil {
+					return f(time_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "at most " + msgs.arg(time_)
+		case "zh-Hans":
+			return "最长 " + time_
+		}
+	}
+}
+
+// Loop says "Loop"
+// in the language the app shows under cx.
+func Loop(cx *core.Scope) string { return textFor(cx, textLoop) }
+
+// Loop is the package's Loop in the language of msgs.
+func (msgs Messages) Loop() string { return msgs.text(textLoop) }
+
+// Parallel says "In parallel"
+// in the language the app shows under cx.
+func Parallel(cx *core.Scope) string { return textFor(cx, textParallel) }
+
+// Parallel is the package's Parallel in the language of msgs.
+func (msgs Messages) Parallel() string { return msgs.text(textParallel) }
+
+// UntilOneSucceeds says "Until one succeeds"
+// in the language the app shows under cx.
+func UntilOneSucceeds(cx *core.Scope) string { return textFor(cx, textUntilOneSucceeds) }
+
+// UntilOneSucceeds is the package's UntilOneSucceeds in the language of msgs.
+func (msgs Messages) UntilOneSucceeds() string { return msgs.text(textUntilOneSucceeds) }
+
+// UntilOneEnds says "Until one ends"
+// in the language the app shows under cx.
+func UntilOneEnds(cx *core.Scope) string { return textFor(cx, textUntilOneEnds) }
+
+// UntilOneEnds is the package's UntilOneEnds in the language of msgs.
+func (msgs Messages) UntilOneEnds() string { return msgs.text(textUntilOneEnds) }
+
+// EvenIfSomeFail says "Even if some fail"
+// in the language the app shows under cx.
+func EvenIfSomeFail(cx *core.Scope) string { return textFor(cx, textEvenIfSomeFail) }
+
+// EvenIfSomeFail is the package's EvenIfSomeFail in the language of msgs.
+func (msgs Messages) EvenIfSomeFail() string { return msgs.text(textEvenIfSomeFail) }
+
+// Condition says "Condition"
+// in the language the app shows under cx.
+func Condition(cx *core.Scope) string { return textFor(cx, textCondition) }
+
+// Condition is the package's Condition in the language of msgs.
+func (msgs Messages) Condition() string { return msgs.text(textCondition) }
+
+// ConditionOn says "Depending on {what}"
+// in the language the app shows under cx.
+func ConditionOn(cx *core.Scope, what string) string { return For(cx).ConditionOn(what) }
+
+// ConditionOn is the package's ConditionOn in the language of msgs.
+func (msgs Messages) ConditionOn(what string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConditionOn(what))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "conditionOn", what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ConditionOn; f != nil {
+					return f(what)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "conditionOn", what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ConditionOn; f != nil {
+					return f(what)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Depending on " + msgs.arg(what)
+		case "zh-Hans":
+			return "取决于 " + what
+		}
+	}
+}
+
+// When says "If {condition}"
+// in the language the app shows under cx.
+//
+// condition is JavaScript from the user's code.
+func When(cx *core.Scope, condition string) string { return For(cx).When(condition) }
+
+// When is the package's When in the language of msgs.
+func (msgs Messages) When(condition string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.When(condition))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "when", condition); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].When; f != nil {
+					return f(condition)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "when", condition); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].When; f != nil {
+					return f(condition)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "If " + msgs.arg(condition)
+		case "zh-Hans":
+			return "如果 " + condition
+		}
+	}
+}
+
+// Otherwise says "Otherwise"
+// in the language the app shows under cx.
+func Otherwise(cx *core.Scope) string { return textFor(cx, textOtherwise) }
+
+// Otherwise is the package's Otherwise in the language of msgs.
+func (msgs Messages) Otherwise() string { return msgs.text(textOtherwise) }
+
+// Try says "Try"
+// in the language the app shows under cx.
+func Try(cx *core.Scope) string { return textFor(cx, textTry) }
+
+// Try is the package's Try in the language of msgs.
+func (msgs Messages) Try() string { return msgs.text(textTry) }
+
+// OnFailure says "If that fails"
+// in the language the app shows under cx.
+func OnFailure(cx *core.Scope) string { return textFor(cx, textOnFailure) }
+
+// OnFailure is the package's OnFailure in the language of msgs.
+func (msgs Messages) OnFailure() string { return msgs.text(textOnFailure) }
+
+// InAnyCase says "In any case"
+// in the language the app shows under cx.
+func InAnyCase(cx *core.Scope) string { return textFor(cx, textInAnyCase) }
+
+// InAnyCase is the package's InAnyCase in the language of msgs.
+func (msgs Messages) InAnyCase() string { return msgs.text(textInAnyCase) }
+
+// FunctionCall says "Function"
+// in the language the app shows under cx.
+func FunctionCall(cx *core.Scope) string { return textFor(cx, textFunctionCall) }
+
+// FunctionCall is the package's FunctionCall in the language of msgs.
+func (msgs Messages) FunctionCall() string { return msgs.text(textFunctionCall) }
+
+// EndsHere says "Ends here"
+// in the language the app shows under cx.
+func EndsHere(cx *core.Scope) string { return textFor(cx, textEndsHere) }
+
+// EndsHere is the package's EndsHere in the language of msgs.
+func (msgs Messages) EndsHere() string { return msgs.text(textEndsHere) }
+
+// LeavesLoop says "Leaves the loop"
+// in the language the app shows under cx.
+func LeavesLoop(cx *core.Scope) string { return textFor(cx, textLeavesLoop) }
+
+// LeavesLoop is the package's LeavesLoop in the language of msgs.
+func (msgs Messages) LeavesLoop() string { return msgs.text(textLeavesLoop) }
 
 // Versions says "Versions"
 // in the language the app shows under cx.

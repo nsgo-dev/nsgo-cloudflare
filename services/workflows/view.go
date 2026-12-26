@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's workflows, with the instances of each, which it starts, follows, stops and starts again, and their steps. It fills what holds it.
+// View lists an account's workflows, with the instances of each, which it starts, follows, stops and starts again, one or several, and their steps. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -24,11 +24,12 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the stack: the workflows, the one called workflow, the instance with this ID of the workflow's page of, or the step of the instance's page in.
+// route is a page of the stack: the workflows, the one called workflow, the instance with this ID of the workflow's page of, what its version does, or the step of the instance's page in.
 type route struct {
 	workflow string
 	of       *workflowPage
 	instance string
+	version  Version
 	in       *instancePage
 	step     stepKey
 }
@@ -75,6 +76,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		switch {
 		case r.in != nil:
 			return r.in.stepPage(cx, r.step)
+		case r.of != nil && r.version.ID != "":
+			return r.of.plan(cx, r.version)
 		case r.of != nil:
 			return r.of.instance(cx, r.instance, top)
 		case r.workflow != "":
