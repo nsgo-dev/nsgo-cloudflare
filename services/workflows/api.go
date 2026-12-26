@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -353,16 +354,34 @@ func (t trigger) event() string {
 	return t.Event.Type
 }
 
+// Filter is which instances Find returns, all of them when zero.
+type Filter struct {
+	Status Status
+	// From and To bound when they were created.
+	From, To time.Time
+}
+
 // Instances returns a page of a workflow's instances, the newest first, those with status alone when it is set. It starts after next, empty for the first page, and returns the next page's, empty after the last.
 func (c *Client) Instances(ctx context.Context, account, workflow string, status Status, next string) ([]Instance, string, error) {
+	return c.Find(ctx, account, workflow, Filter{Status: status}, next)
+}
+
+// Find is Instances with a filter by more than the status.
+func (c *Client) Find(ctx context.Context, account, workflow string, f Filter, next string) ([]Instance, string, error) {
 	query, err := url.ParseQuery(next)
 	if err != nil {
 		return nil, "", err
 	}
 	query.Set("per_page", strconv.Itoa(PageSize))
 	query.Set("direction", "desc")
-	if status != "" {
-		query.Set("status", string(status))
+	if f.Status != "" {
+		query.Set("status", string(f.Status))
+	}
+	if !f.From.IsZero() {
+		query.Set("date_start", f.From.UTC().Format(time.RFC3339))
+	}
+	if !f.To.IsZero() {
+		query.Set("date_end", f.To.UTC().Format(time.RFC3339))
 	}
 	// The SDK reads the pages by number, which Cloudflare has given up for cursors, and keeps the cursor to itself.
 	resp, err := c.session.Do(ctx, http.MethodGet, at(account, workflow, "instances"), query, "", nil)
@@ -673,4 +692,80 @@ func (c *Client) Retention(ctx context.Context, account string) (Retention, erro
 	}
 	err := c.session.JSON(ctx, http.MethodGet, at(account, "settings"), nil, nil, &got)
 	return retention(got.Default.Success, got.Default.Error), err
+}
+
+// MaxRetention is the longest an instance is kept, which takes the Paid plan.
+const MaxRetention = 30 * 24 * time.Hour
+
+// ErrChanged says that somebody changed what was to be changed since it was read.
+var ErrChanged = errors.New("workflows: changed elsewhere meanwhile")
+
+// SetRetention changes how long a workflow's new instances are kept, 0 for the account's default, from was to now, and returns what the workflow has then. It leaves alone what is the same in both. When the newest version has something else than was in what is not, it changes nothing and returns ErrChanged with what that has. Cloudflare makes a new version of the workflow for it with the same code. The next deployment of the Worker brings the retention of its configuration back.
+func (c *Client) SetRetention(ctx context.Context, account, workflow string, was, now Retention) (Retention, error) {
+	versions, err := c.Versions(ctx, account, workflow)
+	if err != nil {
+		return Retention{}, err
+	}
+	if len(versions) == 0 {
+		return Retention{}, ErrChanged
+	}
+	var w struct {
+		Class     string `json:"class_name"`
+		Script    string `json:"script_name"`
+		Schedules []struct {
+			Cron string `json:"cron"`
+		} `json:"schedules"`
+	}
+	if err := c.session.JSON(ctx, http.MethodGet, at(account, workflow), nil, nil, &w); err != nil {
+		return Retention{}, err
+	}
+	// The request takes the place of all that is set, so that what is not in it is gone: a limit goes back as it came, with what this package does not know of it.
+	var version struct {
+		Concurrency json.RawMessage            `json:"concurrency"`
+		Limits      json.RawMessage            `json:"limits"`
+		Retention   map[string]json.RawMessage `json:"default_retention"`
+	}
+	if err := c.session.JSON(ctx, http.MethodGet, at(account, workflow, "versions", versions[0].ID), nil, nil, &version); err != nil {
+		return Retention{}, err
+	}
+	var kept struct{ Success, Error int64 }
+	_ = json.Unmarshal(version.Retention["success_retention"], &kept.Success)
+	_ = json.Unmarshal(version.Retention["error_retention"], &kept.Error)
+	found := retention(kept.Success, kept.Error)
+	next := found
+	if now.Success != was.Success {
+		next.Success = now.Success
+	}
+	if now.Error != was.Error {
+		next.Error = now.Error
+	}
+	switch {
+	case now.Success != was.Success && found.Success != was.Success, now.Error != was.Error && found.Error != was.Error:
+		return found, ErrChanged
+	case next == found:
+		return found, nil
+	}
+	body := map[string]any{"class_name": w.Class, "script_name": w.Script}
+	for name, raw := range map[string]json.RawMessage{"concurrency": version.Concurrency, "limits": version.Limits} {
+		if words(raw) != "" {
+			body[name] = raw
+		}
+	}
+	if w.Schedules != nil {
+		body["schedules"] = w.Schedules
+	}
+	set := map[string]any{}
+	for name, raw := range version.Retention {
+		set[name] = raw
+	}
+	for name, d := range map[string]time.Duration{"success_retention": next.Success, "error_retention": next.Error} {
+		delete(set, name)
+		if d > 0 {
+			set[name] = d.Milliseconds()
+		}
+	}
+	if len(set) > 0 {
+		body["default_retention"] = set
+	}
+	return next, c.session.JSON(ctx, http.MethodPut, at(account, workflow), nil, body, nil)
 }
