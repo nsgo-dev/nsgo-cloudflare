@@ -36,7 +36,9 @@ A view's `Render` calls `kit.Root`, which adds toasts and builds the view again 
 
 Work that leaving would lose holds the console: a page with unsaved fields (`kit.Page.Unsaved`), an upload under way, SQL not yet run. The console asks before it switches the service or the account. A view says so with `kit.Hold`, an app's own with `console.Hold`.
 
-The SDK sends a request again after a conflict, a server error or a lost answer, creations included. `session.Once()` stops that for what must not happen twice, and `session.Gone(err)` takes a deletion that finds nothing as done. A refusal that asks for a wait of more than ten seconds, such as the five minutes after too many requests, is returned at once rather than slept through.
+The SDK sends a request again after a conflict, a server error or a lost answer, creations included. `session.Once()` stops that for what must not happen twice, and `session.Gone(err)` takes a deletion that finds nothing as done. A refusal that asks for a wait of more than ten seconds, such as the five minutes after too many requests, is returned at once rather than slept through. `Do`, `JSON` and `GraphQL` repeat only what reads, after 502, 503, 504 and a broken connection.
+
+Every request, each attempt of the SDK's included, passes `Session.exchange` before it leaves, where it waits for its turn with a `Config.Pace`.
 
 ## cftest
 
