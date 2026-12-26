@@ -240,21 +240,8 @@ func (s *scanPage) answered(list []Record) {
 	s.found.Set(slices.DeleteFunc(core.Untracked(s.cx, s.fresh), func(r Record) bool { return gone[what(r)] }))
 }
 
-// table is the found records. Their checkboxes lead in a wide table, and end the row where its columns stack.
+// table is the found records.
 func (s *scanPage) table(cx *core.Scope, fresh func() []Record) core.Node {
-	width := core.NewSignal(cx, core.Points(0))
-	narrow := core.NewMemo(cx, func() bool { return width.Get() < kit.CompactWidth })
-	name := func(r Record) string { return r.Type + " " + r.Name }
-	check := kit.Column[Record]{Width: 16, Trailing: true, Cell: func(cx *core.Scope, row func() Record) core.Node {
-		return ui.Checkbox{LabelFunc: func() string { r := row(); return locales.Select(cx, name(r), r.Content) }, Checked: func() bool { return !s.out.Get()[what(row())] },
-			OnChange: func(on bool) { s.choose(on, core.Untracked(cx, row)) }}
-	}}
-	columns := s.columns(cx)
-	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{core.Dynamic(func(cx *core.Scope) core.Node {
-		all := slices.Insert(slices.Clone(columns), 0, check)
-		if narrow.Get() {
-			all = append(slices.Clone(columns), check)
-		}
-		return kit.Table[Record]{TestID: "found", Label: locales.Scan(cx), Rows: fresh, Key: func(r Record) string { return r.ID }, Name: name, Columns: all}
-	})}}
+	return checked{on: func(r Record) bool { return !s.out.Get()[what(r)] }, change: func(on bool, r Record) { s.choose(on, r) },
+		table: kit.Table[Record]{TestID: "found", Label: locales.Scan(cx), Rows: fresh, Key: func(r Record) string { return r.ID }, Name: func(r Record) string { return r.Type + " " + r.Name }, Columns: s.columns(cx)}}
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"mime/multipart"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -43,7 +44,7 @@ func writeDNS(b *bench, ctx context.Context) {
 			return err
 		}
 		for _, r := range before {
-			if !slices.Contains(after, r) {
+			if !slices.ContainsFunc(after, func(now dns.Record) bool { return reflect.DeepEqual(now, r) }) {
 				b.Errorf("a %s record that was there before is changed", r.Type)
 			}
 		}

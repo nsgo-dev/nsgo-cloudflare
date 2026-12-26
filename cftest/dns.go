@@ -1,8 +1,12 @@
 package cftest
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"maps"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/netip"
 	"slices"
@@ -48,12 +52,14 @@ func dnsData(s *Server) {
 	srv["priority"], srv["data"] = 10, map[string]any{"port": 5060, "priority": 10, "target": "sip.example.com", "weight": 5}
 	caa := record("CAA", "example.com", `0 issue "letsencrypt.org"`, false)
 	caa["data"] = map[string]any{"flags": 0, "tag": "issue", "value": "letsencrypt.org"}
+	staging := record("A", "staging.example.com", "192.0.2.24", false)
+	staging["tags"] = []string{"team:web", "temporary"}
 	zones := map[string][]map[string]any{ZoneID: {
 		record("A", "example.com", "192.0.2.10", true),
 		record("AAAA", "example.com", "2001:db8::10", true),
 		record("CNAME", "www.example.com", "example.com", true),
 		record("CNAME", "docs.example.com", "acme-docs.pages.dev", true),
-		record("A", "staging.example.com", "192.0.2.24", false),
+		staging,
 		mx,
 		record("TXT", "example.com", "v=spf1 include:_spf.example.net ~all", false),
 		srv,
@@ -105,6 +111,15 @@ func dnsData(s *Server) {
 		}
 		if n, ok := m["ttl"].(float64); ok && n != 1 && (n < 30 || n > 86400) {
 			return no(9021, "Invalid TTL. Must be between 60 and 86400 seconds, or 1 for Automatic.")
+		}
+		// Only the demo's first zone has a paid plan.
+		paid := zone == ZoneID
+		tags, _ := m["tags"].([]any)
+		if quota := map[bool]int{true: 20}[paid]; len(tags) > quota {
+			return no(9300, fmt.Sprintf("DNS record has %d tags, exceeding the quota of %d.", len(tags), quota))
+		}
+		if settings, _ := m["settings"].(map[string]any); settings["flatten_cname"] == true && !paid {
+			return no(9301, "CNAME flattening of single records is not available on this plan.")
 		}
 		points := func(typ any) bool { return typ == "A" || typ == "AAAA" || typ == "CNAME" }
 		for _, old := range zones[zone] {
@@ -160,6 +175,69 @@ func dnsData(s *Server) {
 		zones[r.PathValue("zone")] = slices.Delete(zones[r.PathValue("zone")], i, i+1)
 		return Result(map[string]any{"id": r.PathValue("record")})
 	})
+	s.Handle("POST /zones/{zone}/dns_records/batch", func(r *Request) Response {
+		zone := r.PathValue("zone")
+		var in struct{ Deletes, Patches, Posts, Puts []map[string]any }
+		r.Decode(&in)
+		if n, most := len(in.Deletes)+len(in.Patches)+len(in.Posts)+len(in.Puts), map[bool]int{true: 3500, false: 200}[zone == ZoneID]; n > most {
+			return Refuse(http.StatusBadRequest, 9205, fmt.Sprintf("Batch has %d operations, exceeding the limit of %d.", n, most))
+		}
+		before, deleted, patched, put, posted := slices.Clone(zones[zone]), []map[string]any{}, []map[string]any{}, []map[string]any{}, []map[string]any{}
+		no := func(why Response) Response {
+			zones[zone] = before
+			return why
+		}
+		at := func(one map[string]any) int {
+			return slices.IndexFunc(zones[zone], func(m map[string]any) bool { return m["id"] == one["id"] })
+		}
+		for _, one := range in.Deletes {
+			i := at(one)
+			if i < 0 {
+				return no(missing)
+			}
+			deleted = append(deleted, zones[zone][i])
+			zones[zone] = slices.Delete(slices.Clone(zones[zone]), i, i+1)
+		}
+		change := func(one map[string]any, whole bool) *Response {
+			i := at(one)
+			if i < 0 {
+				return &missing
+			}
+			full := record("A", "", "", false)
+			if !whole {
+				full = maps.Clone(zones[zone][i])
+			}
+			maps.Copy(full, one)
+			if why := check(zone, full); why != nil {
+				return why
+			}
+			zones[zone] = slices.Clone(zones[zone])
+			zones[zone][i] = full
+			return nil
+		}
+		for _, one := range in.Patches {
+			if why := change(one, false); why != nil {
+				return no(*why)
+			}
+			patched = append(patched, zones[zone][at(one)])
+		}
+		for _, one := range in.Puts {
+			if why := change(one, true); why != nil {
+				return no(*why)
+			}
+			put = append(put, zones[zone][at(one)])
+		}
+		for _, one := range in.Posts {
+			full := record("A", "", "", false)
+			maps.Copy(full, one)
+			if why := check(zone, full); why != nil {
+				return no(*why)
+			}
+			zones[zone] = append(slices.Clone(zones[zone]), full)
+			posted = append(posted, full)
+		}
+		return Result(map[string]any{"deletes": deleted, "patches": patched, "puts": put, "posts": posted})
+	})
 	s.Handle("GET /zones/{zone}/dns_records/export", func(r *Request) Response {
 		var b strings.Builder
 		for _, m := range zones[r.PathValue("zone")] {
@@ -168,11 +246,25 @@ func dnsData(s *Server) {
 		return Raw("text/plain", []byte(b.String()))
 	})
 	s.Handle("POST /zones/{zone}/dns_records/import", func(r *Request) Response {
-		added := 0
-		for line := range strings.Lines(string(r.Body)) {
+		added, file, proxied := 0, string(r.Body), false
+		if _, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); params["boundary"] != "" {
+			form := multipart.NewReader(bytes.NewReader(r.Body), params["boundary"])
+			for part, err := form.NextPart(); err == nil; part, err = form.NextPart() {
+				text, _ := io.ReadAll(part)
+				switch part.FormName() {
+				case "file":
+					file = string(text)
+				case "proxied":
+					proxied = string(text) == "true"
+				}
+			}
+		}
+		for line := range strings.Lines(file) {
 			f := strings.Fields(line)
 			if len(f) == 5 && f[2] == "IN" {
-				zones[r.PathValue("zone")] = append(zones[r.PathValue("zone")], record(f[3], strings.TrimSuffix(f[0], "."), f[4], false))
+				one := record(f[3], strings.TrimSuffix(f[0], "."), f[4], false)
+				one["proxied"] = proxied && one["proxiable"] == true
+				zones[r.PathValue("zone")] = append(zones[r.PathValue("zone")], one)
 				added++
 			}
 		}
