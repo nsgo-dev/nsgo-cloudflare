@@ -257,6 +257,316 @@ func TestPastedHostname(t *testing.T) {
 	}
 }
 
+// TestOrigin changes how the connector speaks to a host, over what holds for the whole configuration, and leaves the settings Origin does not have.
+func TestOrigin(t *testing.T) {
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	config, err := c.Config(t.Context(), cftest.AccountID, id)
+	if err != nil || config.Hosts[0].Origin != (tunnels.Origin{HostHeader: "app.internal"}) || config.Hosts[1].Origin != (tunnels.Origin{NoTLSVerify: true}) {
+		t.Fatalf("Config = %+v, %v", config, err)
+	}
+	var put string
+	s.Handle("GET /accounts/{account}/cfd_tunnel/{tunnel}/configurations", func(*cftest.Request) cftest.Response {
+		return cftest.Raw("application/json", []byte(`{"success":true,"result":{"version":3,"config":{"originRequest":{"noTLSVerify":true,"originServerName":"origin.example.com"},"ingress":[
+			{"hostname":"a.example.com","service":"https://localhost:1","originRequest":{"connectTimeout":10}},
+			{"hostname":"b.example.com","service":"https://localhost:2"},
+			{"hostname":"c.example.com","service":"https://localhost:3","originRequest":null},
+			{"service":"http_status:404"}]}}}`))
+	})
+	s.Handle("PUT /accounts/{account}/cfd_tunnel/{tunnel}/configurations", func(r *cftest.Request) cftest.Response {
+		put = string(r.Body)
+		return cftest.Result(map[string]any{"version": 4})
+	})
+	if _, err := c.Configure(t.Context(), cftest.AccountID, id, func(c *tunnels.Config) error {
+		if want := (tunnels.Origin{NoTLSVerify: true, ServerName: "origin.example.com"}); c.Hosts[0].Origin != want || c.Hosts[1].Origin != want {
+			t.Errorf("the hosts do not have the configuration's settings: %+v", c.Hosts)
+		}
+		c.Hosts[0].Origin = tunnels.Origin{HostHeader: "a.internal"}
+		c.Hosts[2].Origin.NoTLSVerify = false
+		c.Hosts = append(c.Hosts, tunnels.Host{Hostname: "d.example.com", Service: "https://localhost:4"})
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"originRequest":{"connectTimeout":10,"httpHostHeader":"a.internal","noTLSVerify":false,"originServerName":""}`, `{"hostname":"b.example.com","service":"https://localhost:2"}`, `{"hostname":"d.example.com","service":"https://localhost:4"}`,
+		`"originRequest":{"noTLSVerify":false}`, `{"service":"http_status:404"}`, `"originRequest":{"noTLSVerify":true,"originServerName":"origin.example.com"}`} {
+		if !strings.Contains(put, want) {
+			t.Errorf("the saved configuration lacks %s: %s", want, put)
+		}
+	}
+}
+
+// TestUnroute deletes only the record that leads to the tunnel.
+func TestUnroute(t *testing.T) {
+	c := tunnels.NewClient(cftest.Demo().Session())
+	if err := c.Route(t.Context(), cftest.ZoneID, "new.example.com", "some-tunnel"); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{"another-tunnel": false, "some-tunnel": true} {
+		if got, err := c.Routed(t.Context(), cftest.ZoneID, "new.example.com", id); err != nil || got != want {
+			t.Errorf("Routed to %s = %v, %v", id, got, err)
+		}
+	}
+	for _, id := range []string{"another-tunnel", "some-tunnel", "some-tunnel"} {
+		if err := c.Unroute(t.Context(), cftest.ZoneID, "new.example.com", id); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := c.Routed(t.Context(), cftest.ZoneID, "new.example.com", "some-tunnel"); err != nil || got != (id == "another-tunnel") {
+			t.Errorf("after Unroute from %s the record is there: %v, %v", id, got, err)
+		}
+	}
+}
+
+// TestEditOrigin offers each setting where the service's scheme has it, and saves what was changed.
+func TestEditOrigin(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:http://localhost:8080", 5*time.Second)
+	app.Press("text:http://localhost:8080")
+	app.WaitFor("id:host-header", 5*time.Second)
+	if got := app.Find("id:host-header").Text; got != "app.internal" || app.Exists("id:host-no-verify") {
+		t.Fatalf("over HTTP the Host header is %q, and TLS is offered: %v", got, app.Exists("id:host-no-verify"))
+	}
+	app.Find("id:host-settings >> text:connectTimeout")
+	if app.Exists("text:httpHostHeader") {
+		t.Error("a setting with a field shows among the others too")
+	}
+	app.Clear("id:host-address")
+	app.Type("id:host-address", "https://localhost:8443")
+	app.WaitFor("label:Disable TLS verification", 5*time.Second)
+	app.Press("id:host-no-verify")
+	app.Type("id:host-server-name", "Origin.Example.com")
+	app.Clear("id:host-header")
+	app.Type("id:host-header", "app internal")
+	if app.Enabled("id:host-form-submit") {
+		t.Error("a Host header with a space can be saved")
+	}
+	app.Clear("id:host-header")
+	app.Type("id:host-header", "app.internal:8443")
+	app.Press("id:host-form-submit")
+	app.WaitForGone("id:host-form", 5*time.Second)
+	c := tunnels.NewClient(s.Session())
+	config, err := c.Config(t.Context(), cftest.AccountID, find(t, c, "office-gateway").ID)
+	if want := (tunnels.Origin{NoTLSVerify: true, HostHeader: "app.internal:8443", ServerName: "origin.example.com"}); err != nil || config.Hosts[0].Origin != want {
+		t.Fatalf("Origin = %+v, %v", config.Hosts[0].Origin, err)
+	}
+	if got := config.Hosts[0].Settings(); got[0] != (tunnels.Setting{Name: "connectTimeout", Value: "10"}) {
+		t.Fatalf("Settings = %+v", got)
+	}
+}
+
+// TestOriginDefaults starts a new hostname from the settings of the whole configuration, which the form then turns off for it alone, and leaves the catch-all without any.
+func TestOriginDefaults(t *testing.T) {
+	const wait = 5 * time.Second
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "ci-runner").ID
+	if err := s.Session().JSON(t.Context(), http.MethodPut, "accounts/"+cftest.AccountID+"/cfd_tunnel/"+id+"/configurations", nil, map[string]any{"config": map[string]any{
+		"originRequest": map[string]any{"noTLSVerify": true}, "ingress": []any{map[string]any{"service": tunnels.NotFound}}}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	app := start(t, s, 900)
+	app.WaitFor("text:ci-runner", wait)
+	app.Press("text:ci-runner")
+	app.WaitUntil(wait, func() bool { return app.Exists("id:add-hostname") && app.Enabled("id:add-hostname") })
+	app.Press("id:add-hostname")
+	app.Type("id:host-name", "ci.example.test")
+	app.Type("id:host-address", "https://localhost:9443")
+	app.WaitFor("id:host-no-verify", wait)
+	app.Press("id:host-no-verify")
+	app.Press("id:host-form-submit")
+	app.WaitForGone("id:host-form", wait)
+	config, err := c.Config(t.Context(), cftest.AccountID, id)
+	if err != nil || len(config.Hosts) != 1 {
+		t.Fatalf("Config = %+v, %v", config, err)
+	}
+	if h := config.Hosts[0]; h.Origin.NoTLSVerify || !slices.Equal(h.Settings(), []tunnels.Setting{{Name: "noTLSVerify", Value: "false"}}) {
+		t.Errorf("the new hostname has %+v, %+v", h.Origin, h.Settings())
+	}
+
+	var put string
+	s.Handle("GET /accounts/{account}/cfd_tunnel/{tunnel}/configurations", func(*cftest.Request) cftest.Response {
+		return cftest.Raw("application/json", []byte(`{"success":true,"result":{"version":1,"config":{"originRequest":{"noTLSVerify":true}}}}`))
+	})
+	s.Handle("PUT /accounts/{account}/cfd_tunnel/{tunnel}/configurations", func(r *cftest.Request) cftest.Response {
+		put = string(r.Body)
+		return cftest.Result(map[string]any{"version": 2})
+	})
+	if _, err := c.Configure(t.Context(), cftest.AccountID, id, func(*tunnels.Config) error { return nil }); err != nil || !strings.Contains(put, `"ingress":[{"service":"http_status:404"}]`) {
+		t.Errorf("a configuration without rules is saved as %s, %v", put, err)
+	}
+}
+
+// TestOriginElsewhere saves the one setting that was changed over what was changed elsewhere since the page loaded, and nothing of a scheme that was picked for a moment.
+func TestOriginElsewhere(t *testing.T) {
+	const wait = 5 * time.Second
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	app := start(t, s, 900)
+	app.WaitFor("text:office-gateway", wait)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:https://localhost:8443", wait)
+	app.Press("text:https://localhost:8443")
+	app.WaitFor("id:host-header", wait)
+	if _, err := c.Configure(t.Context(), cftest.AccountID, id, func(c *tunnels.Config) error {
+		c.Hosts[1].Origin.ServerName = "origin.example.com"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	app.Type("id:host-header", "api.internal")
+	app.Press("id:host-form-submit")
+	app.WaitForGone("id:host-form", wait)
+	config, err := c.Config(t.Context(), cftest.AccountID, id)
+	if want := (tunnels.Origin{NoTLSVerify: true, HostHeader: "api.internal", ServerName: "origin.example.com"}); err != nil || config.Hosts[1].Origin != want {
+		t.Errorf("Origin = %+v, %v", config.Hosts[1].Origin, err)
+	}
+
+	app.Press("text:ssh://localhost:22")
+	app.WaitFor("id:host-address", wait)
+	app.Clear("id:host-address")
+	app.Type("id:host-address", "https://localhost:22")
+	app.WaitFor("id:host-no-verify", wait)
+	app.Press("id:host-no-verify")
+	app.Type("id:host-header", "not a host")
+	app.Clear("id:host-address")
+	app.Type("id:host-address", "ssh://localhost:2222")
+	app.WaitForGone("id:host-no-verify", wait)
+	if !app.Enabled("id:host-form-submit") {
+		t.Fatal("a field that no longer shows keeps the form from being saved")
+	}
+	app.Press("id:host-form-submit")
+	app.WaitForGone("id:host-form", wait)
+	if config, err = c.Config(t.Context(), cftest.AccountID, id); err != nil || config.Hosts[2].Service != "ssh://localhost:2222" || config.Hosts[2].Origin != (tunnels.Origin{}) {
+		t.Errorf("the host is %+v, %v", config.Hosts[2], err)
+	}
+}
+
+// remove opens the dialog that deletes a hostname of office-gateway.
+func remove(app *nsgotest.App, hostname string) {
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("id:hostname-"+hostname, 5*time.Second)
+	app.Press("id:hostname-" + hostname + " >> id:hostname-menu")
+	app.Press("id:hostname-delete")
+	app.WaitFor("id:remove-action", 5*time.Second)
+}
+
+// TestRemoveRecord deletes a hostname's DNS record with it when asked to, and never offers it while another path of the hostname needs the record.
+func TestRemoveRecord(t *testing.T) {
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	for _, hostname := range []string{"git.example.com", "app.example.com"} {
+		if err := c.Route(t.Context(), cftest.ZoneID, hostname, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	routed := func(hostname string) bool {
+		found, err := c.Routed(t.Context(), cftest.ZoneID, hostname, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found
+	}
+	app := start(t, s, 900)
+	remove(app, "app.example.com")
+	app.Advance(time.Second)
+	if app.Exists("id:remove-record") {
+		t.Error("the record of a hostname with another path is offered")
+	}
+	app.Press("id:remove-cancel")
+	app.WaitForGone("id:remove-dialog", 5*time.Second)
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	app.Press("id:hostname-delete")
+	app.WaitFor("text:Delete its DNS record in example.com too", 5*time.Second)
+	app.Press("id:remove-record")
+	app.Press("id:remove-action")
+	app.WaitForGone("id:hostname-git.example.com", 5*time.Second)
+	if routed("git.example.com") || !routed("app.example.com") {
+		t.Errorf("git has its record: %v, app: %v", routed("git.example.com"), routed("app.example.com"))
+	}
+}
+
+// TestRecordKept says what became of the DNS record when it could not be read or not be deleted.
+func TestRecordKept(t *testing.T) {
+	refuse := func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+	}
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	if err := c.Route(t.Context(), cftest.ZoneID, "git.example.com", find(t, c, "office-gateway").ID); err != nil {
+		t.Fatal(err)
+	}
+	s.Handle("DELETE /zones/{zone}/dns_records/{record}", refuse)
+	app := start(t, s, 900)
+	remove(app, "git.example.com")
+	app.WaitFor("id:remove-record", 5*time.Second)
+	app.Press("id:remove-record")
+	app.Press("id:remove-action")
+	app.WaitForGone("id:hostname-git.example.com", 5*time.Second)
+	app.WaitFor("text:/its DNS record stays/", 5*time.Second)
+
+	s = cftest.Demo()
+	s.Handle("GET /zones/{zone}/dns_records", refuse)
+	app = start(t, s, 900)
+	remove(app, "git.example.com")
+	app.WaitFor("id:remove-unread", 5*time.Second)
+	app.Press("id:remove-action")
+	app.WaitForGone("id:hostname-git.example.com", 5*time.Second)
+}
+
+// TestRemoveLost loses the answer to a deletion: trying again takes the hostname as gone, and still deletes its DNS record.
+func TestRemoveLost(t *testing.T) {
+	const wait = 5 * time.Second
+	demo := cftest.Demo()
+	routed(t, demo)
+	s := faulty.New(demo)
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return tunnels.View{Session: s.Session(), AccountID: cftest.AccountID} }, nsgotest.Size(900, 700),
+		nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	remove(app, "git.example.com")
+	app.WaitFor("id:remove-record", wait)
+	app.Press("id:remove-record")
+	lost := s.Fail(faulty.At(http.MethodPut, "/configurations"), faulty.Lost)
+	app.Press("id:remove-action")
+	app.WaitFor("id:remove-error", wait)
+	lost.Stop()
+	app.Press("id:remove-action")
+	app.WaitForGone("id:remove-dialog", wait)
+	app.WaitForGone("id:hostname-git.example.com", wait)
+	if found, err := c.Routed(t.Context(), cftest.ZoneID, "git.example.com", id); err != nil || found {
+		t.Errorf("the DNS record is still there: %v, %v", found, err)
+	}
+}
+
+// TestRemoveRefused keeps the dialog with Cloudflare's reason, and the DNS record with the hostname.
+func TestRemoveRefused(t *testing.T) {
+	s := cftest.Demo()
+	c := tunnels.NewClient(s.Session())
+	id := find(t, c, "office-gateway").ID
+	if err := c.Route(t.Context(), cftest.ZoneID, "git.example.com", id); err != nil {
+		t.Fatal(err)
+	}
+	s.Handle("PUT /accounts/{account}/cfd_tunnel/{tunnel}/configurations", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusBadRequest, 1056, "Bad Configuration: the origin is unknown")
+	})
+	app := start(t, s, 900)
+	remove(app, "git.example.com")
+	app.WaitFor("id:remove-record", 5*time.Second)
+	app.Press("id:remove-record")
+	app.Press("id:remove-action")
+	app.WaitFor("text:/the origin is unknown/", 5*time.Second)
+	if found, err := c.Routed(t.Context(), cftest.ZoneID, "git.example.com", id); err != nil || !found {
+		t.Errorf("the record of a hostname that stays is gone: %v", err)
+	}
+}
+
 // TestEditHostname leaves the DNS alone when the hostname stays, and keeps the settings the dialog only shows.
 func TestEditHostname(t *testing.T) {
 	s := cftest.Demo()
@@ -265,8 +575,7 @@ func TestEditHostname(t *testing.T) {
 	app.Press("text:office-gateway")
 	app.WaitFor("text:https://localhost:8443", 5*time.Second)
 	app.Press("text:https://localhost:8443")
-	app.WaitFor("id:host-settings", 5*time.Second)
-	app.Find("text:noTLSVerify")
+	app.WaitFor("id:host-no-verify", 5*time.Second)
 	app.Clear("id:host-address")
 	if app.Enabled("id:host-form-submit") {
 		t.Fatal("a hostname without a service can be saved")
@@ -303,7 +612,7 @@ func TestOrderAndRemove(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return hosts()[1] == "git.example.com" })
 	app.Press("id:hostname-git.example.com >> id:hostname-menu")
 	app.Press("id:hostname-delete")
-	app.Press("id:confirm-action")
+	app.Press("id:remove-action")
 	app.WaitForGone("text:git.example.com", 5*time.Second)
 	if got := hosts(); len(got) != 3 || got[0] != "app.example.com" || got[1] != "app.example.com^/api/" {
 		t.Fatalf("the hostnames are %v", got)
@@ -495,9 +804,19 @@ func TestPhone(t *testing.T) {
 	app.WaitFor("text:git.example.com", 5*time.Second)
 }
 
+// routed gives git.example.com its DNS record, which the demo's zone lacks.
+func routed(t *testing.T, s *cftest.Server) *cftest.Server {
+	t.Helper()
+	c := tunnels.NewClient(s.Session())
+	if err := c.Route(t.Context(), cftest.ZoneID, "git.example.com", find(t, c, "office-gateway").ID); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
 // TestLook saves how the pages look; only a run on a platform draws.
 func TestLook(t *testing.T) {
-	app := start(t, cftest.Demo(), 900)
+	app := start(t, routed(t, cftest.Demo()), 900)
 	app.WaitFor("text:office-gateway", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("tunnels")
@@ -510,6 +829,13 @@ func TestLook(t *testing.T) {
 	app.Advance(time.Second)
 	app.Screenshot("hostname")
 	app.Press("id:host-form-cancel")
+	app.Advance(time.Second)
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	app.Press("id:hostname-delete")
+	app.WaitFor("id:remove-record", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("hostname-delete")
+	app.Press("id:remove-cancel")
 	app.Advance(time.Second)
 	app.Press("text:Connectors")
 	app.WaitFor("text:fra13", 5*time.Second)
@@ -549,6 +875,35 @@ func TestInstallSheet(t *testing.T) {
 		}
 	}
 	app.Screenshot("phone-install-sheet")
+}
+
+// TestPhoneHostname keeps both dialogs of a hostname inside a narrow window, with their buttons in reach.
+func TestPhoneHostname(t *testing.T) {
+	app := start(t, routed(t, cftest.Demo()), 360, nsgotest.Size(360, 560))
+	app.WaitFor("text:office-gateway", 5*time.Second)
+	app.Press("text:office-gateway")
+	app.WaitFor("text:https://localhost:8443", 5*time.Second)
+	inside := func(ids ...string) {
+		t.Helper()
+		for _, id := range ids {
+			if f := app.Find("id:" + id).WindowFrame(); f.Origin.X < 0 || f.Origin.X+f.Size.Width > 360 || f.Origin.Y+f.Size.Height > 560 {
+				t.Errorf("%s stands at %v, past a window of 360 by 560 points", id, f)
+			}
+		}
+	}
+	app.Press("text:https://localhost:8443")
+	app.WaitFor("id:host-dns", 5*time.Second)
+	app.Advance(time.Second)
+	inside("host-form-submit", "host-name", "host-delete")
+	app.Screenshot("phone-hostname")
+	app.Press("id:host-form-cancel")
+	app.Advance(time.Second)
+	app.Press("id:hostname-git.example.com >> id:hostname-menu")
+	app.Press("id:hostname-delete")
+	app.WaitFor("id:remove-record", 5*time.Second)
+	app.Advance(time.Second)
+	inside("remove-record", "remove-action")
+	app.Screenshot("phone-hostname-delete")
 }
 
 func TestLookPhone(t *testing.T) {
