@@ -209,6 +209,41 @@ func (in *flowInstance) modified() time.Time {
 	return in.created
 }
 
+// graph is what Cloudflare reads out of the flow's code, nil for a flow without a plan.
+func (f *flow) graph() any {
+	if f.plan == nil {
+		return nil
+	}
+	do := func(name string, limit int) map[string]any {
+		return map[string]any{"type": "step_do", "name": name, "config": flowConfig(limit, "10 seconds", "exponential", "10 minutes")}
+	}
+	nodes, functions := []any{}, map[string]any{}
+	if f.name == "order-fulfilment" {
+		// The code does more than an instance shows.
+		block := func(nodes ...any) map[string]any { return map[string]any{"type": "block", "nodes": nodes} }
+		functions["notifyCustomer"] = map[string]any{"type": "function_def", "name": "notifyCustomer", "nodes": []any{do("send confirmation", 5)}}
+		nodes = append(nodes, do("reserve stock", 5),
+			map[string]any{"type": "try", "try_block": block(do("charge card", 3)), "finally_block": nil,
+				"catch_block": block(map[string]any{"type": "function_call", "name": "notifyCustomer"}, map[string]any{"type": "break", "kind": "return"})},
+			map[string]any{"type": "parallel", "kind": "all", "nodes": []any{do("plan picking", 5), do("print label", 5)}},
+			map[string]any{"type": "step_wait_for_event", "name": "wait for packing", "options": map[string]any{"event_type": "order-packed", "timeout": "24 hours"}},
+			map[string]any{"type": "if", "branches": []any{
+				map[string]any{"condition": "order.total > 100", "nodes": []any{map[string]any{"type": "loop", "nodes": []any{do("ask for a signature", 2), map[string]any{"type": "step_sleep", "name": "wait a day", "duration": "1 day"}}}}},
+				map[string]any{"condition": nil, "nodes": []any{map[string]any{"type": "step_sleep", "name": "let the courier collect", "duration": 600000}}}}},
+			map[string]any{"type": "function_call", "name": "notifyCustomer"})
+	} else {
+		for _, p := range f.plan {
+			name := strings.TrimSuffix(p.name, "-1")
+			if p.kind == "sleep" {
+				nodes = append(nodes, map[string]any{"type": "step_sleep", "name": name, "duration": p.timeout.Milliseconds()})
+				continue
+			}
+			nodes = append(nodes, do(name, 5))
+		}
+	}
+	return map[string]any{"version": 1, "workflow": map[string]any{"class_name": f.class, "functions": functions, "nodes": nodes, "payload": map[string]any{"type": "unknown"}}}
+}
+
 // workflowsData answers Workflows. The first account has a few, with an instance in every state.
 func workflowsData(s *Server) {
 	accounts := map[string][]*flow{}
@@ -451,6 +486,62 @@ func workflowsData(s *Server) {
 		accounts[account] = slices.DeleteFunc(accounts[account], func(o *flow) bool { return o == f })
 		return Result(map[string]any{"status": "ok", "success": true})
 	})
+	on("PUT ", func(r *Request, f *flow) Response {
+		var b struct {
+			Class       string           `json:"class_name"`
+			Script      string           `json:"script_name"`
+			Concurrency map[string]any   `json:"concurrency"`
+			Limits      map[string]any   `json:"limits"`
+			Retention   map[string]any   `json:"default_retention"`
+			Schedules   []map[string]any `json:"schedules"`
+		}
+		if json.Unmarshal(r.Body, &b) != nil || b.Class == "" || b.Script == "" {
+			return bad
+		}
+		if f.scriptDeleted {
+			return Refuse(http.StatusNotFound, 10200, "workflows.api.error.script.not_found")
+		}
+		for _, kept := range b.Retention {
+			if ms, number := kept.(float64); number && ms > 30*24*3600*1000 {
+				return bad
+			}
+		}
+		// What the request leaves out is gone, as a deployment without it has it.
+		more := map[string]any{}
+		for name, set := range map[string]map[string]any{"concurrency": b.Concurrency, "limits": b.Limits, "default_retention": b.Retention} {
+			if set != nil {
+				more[name] = set
+			}
+		}
+		next := map[any]any{}
+		for _, s := range f.schedules {
+			next[s["cron"]] = s["next_instance"]
+		}
+		for _, s := range b.Schedules {
+			s["next_instance"] = next[s["cron"]]
+		}
+		f.class, f.script, f.schedules = b.Class, b.Script, b.Schedules
+		out := describe(f)
+		out["version_id"] = version(f, time.Now(), more)
+		return Result(out)
+	})
+	noVersion := Refuse(http.StatusNotFound, 10300, "workflows.api.error.version.not_found")
+	on("GET /versions/{version}", func(r *Request, f *flow) Response {
+		for _, v := range f.versions {
+			if v["id"] == r.PathValue("version") {
+				return Result(v)
+			}
+		}
+		return noVersion
+	})
+	on("GET /versions/{version}/graph", func(r *Request, f *flow) Response {
+		for _, v := range f.versions {
+			if v["id"] == r.PathValue("version") {
+				return Result(map[string]any{"id": v["id"], "class_name": f.class, "created_on": v["created_on"], "modified_on": v["modified_on"], "workflow_id": f.id, "graph": f.graph()})
+			}
+		}
+		return noVersion
+	})
 	on("GET /versions", func(r *Request, f *flow) Response { return Page(r, f.versions) })
 	on("GET /instances", func(r *Request, f *flow) Response {
 		q := r.URL.Query()
@@ -464,6 +555,16 @@ func workflowsData(s *Server) {
 		if size > 100 {
 			return bad
 		}
+		var from, to time.Time
+		for name, bound := range map[string]*time.Time{"date_start": &from, "date_end": &to} {
+			if text := q.Get(name); text != "" {
+				at, err := time.Parse(time.RFC3339, text)
+				if err != nil || !strings.HasSuffix(text, "Z") {
+					return bad
+				}
+				*bound = at
+			}
+		}
 		all, info := []map[string]any{}, map[string]any{"per_page": size}
 		// The cursor is the last instance's place, so that those started since move nothing.
 		before := len(f.instances)
@@ -473,7 +574,7 @@ func workflowsData(s *Server) {
 		for i := before - 1; i >= 0; i-- {
 			in := f.instances[i]
 			in.tick(f)
-			if want := q.Get("status"); want != "" && in.status != want {
+			if want := q.Get("status"); want != "" && in.status != want || in.created.Before(from) || !to.IsZero() && in.created.After(to) {
 				continue
 			}
 			if len(all) == size {

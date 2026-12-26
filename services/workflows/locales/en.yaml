@@ -7,6 +7,78 @@ worker: "Worker"
 class: "Class"
 instances: "Instances"
 metrics: "Metrics"
+selectNamed: "Select {id}"
+selectAll: "Select all"
+selected:
+  message: "{n, plural, one {# selected} other {# selected}}"
+clearSelection: "Clear"
+actions: "Actions"
+createdOn: "Created on"
+pausingMany:
+  message: "{n, plural, one {Pausing # instance} other {Pausing # instances}}"
+pausedMany:
+  message: "{n, plural, one {# instance paused} other {# instances paused}}"
+resumingMany:
+  message: "{n, plural, one {Resuming # instance} other {Resuming # instances}}"
+resumedMany:
+  message: "{n, plural, one {# instance resumed} other {# instances resumed}}"
+restartingMany:
+  message: "{n, plural, one {Restarting # instance} other {Restarting # instances}}"
+restartedMany:
+  message: "{n, plural, one {# instance restarted} other {# instances restarted}}"
+restartManyTitle:
+  message: "{n, plural, one {Restart # instance?} other {Restart # instances?}}"
+restartManyText: "Each runs again from its first step with the same parameters. Logs and outputs are lost."
+terminatingMany:
+  message: "{n, plural, one {Terminating # instance} other {Terminating # instances}}"
+terminatedMany:
+  message: "{n, plural, one {# instance terminated} other {# instances terminated}}"
+terminateManyTitle:
+  message: "{n, plural, one {Terminate # instance?} other {Terminate # instances?}}"
+terminateManyText: "They stop now and cannot be resumed. What their steps did stays."
+stayAsTheyAre:
+  message: "{n, plural, one {# other selected instance stays as it is.} other {# other selected instances stay as they are.}}"
+  description: "Follows the text of a question about several instances: those whose status does not allow the action."
+progress:
+  message: "{done, number} of {all, number}"
+failedMany:
+  message: "{n, plural, one {# failed} other {# failed}}"
+notTried:
+  message: "{n, plural, one {# instance was not tried} other {# instances were not tried}}"
+failures: "Failures"
+stop: "Stop"
+close: "Close"
+retentionSaved: "Retention saved"
+default: "Default"
+changedElsewhere: "The retention was changed elsewhere meanwhile. Save again to replace it."
+newVersionNote: "For new instances. Saving makes a new version of the workflow; the next deployment of the Worker may set the retention again."
+stepsOf:
+  message: "Steps of {version}"
+  description: "The title of a page with what a version of a workflow does. version is the start of its ID."
+noGraph: "Cloudflare has no steps for this version"
+expand: "Expand"
+triedAgain:
+  message: "{n, plural, =0 {no retries} one {up to # retry} other {up to # retries}}"
+atMost:
+  message: "at most {time}"
+  description: "How long a step waits for an event, such as: at most 24 hours."
+loop: "Loop"
+parallel: "In parallel"
+untilOneSucceeds: "Until one succeeds"
+untilOneEnds: "Until one ends"
+evenIfSomeFail: "Even if some fail"
+condition: "Condition"
+conditionOn: "Depending on {what}"
+when:
+  message: "If {condition}"
+  description: "condition is JavaScript from the user's code."
+otherwise: "Otherwise"
+try: "Try"
+onFailure: "If that fails"
+inAnyCase: "In any case"
+functionCall: "Function"
+endsHere: "Ends here"
+leavesLoop: "Leaves the loop"
 versions: "Versions"
 details: "Details"
 more: "More"
