@@ -1,0 +1,57 @@
+package dns
+
+import (
+	"context"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Cloudflare deletes and changes this many records at once, of a zone on the free plan and of the others.
+const (
+	MaxBatchFree = 200
+	MaxBatch     = 3500
+)
+
+// Change is what Batch changes of the record ID. What is nil stays.
+type Change struct {
+	ID      string
+	Proxied *bool
+	TTL     *int
+	Content *string
+}
+
+// Batch removes the records whose IDs are deletes and then changes others, all of it or, when Cloudflare refuses one of them, nothing. Its answers for the records reach the world one by one, however.
+func (c *Client) Batch(ctx context.Context, zoneID string, deletes []string, changes []Change) error {
+	params := cfdns.RecordBatchParams{ZoneID: cloudflare.F(zoneID)}
+	if len(deletes) > 0 {
+		gone := make([]cfdns.RecordBatchParamsDelete, len(deletes))
+		for i, id := range deletes {
+			gone[i].ID = cloudflare.F(id)
+		}
+		params.Deletes = cloudflare.F(gone)
+	}
+	if len(changes) > 0 {
+		patches := make([]cfdns.BatchPatchUnionParam, len(changes))
+		for i, one := range changes {
+			// The SDK has a type for each type of record, which differ in nothing of this.
+			patch := cfdns.BatchPatchARecordParam{ID: cloudflare.F(one.ID)}
+			if one.Proxied != nil {
+				patch.Proxied = cloudflare.F(*one.Proxied)
+			}
+			if one.TTL != nil {
+				patch.TTL = cloudflare.F(cfdns.TTL(*one.TTL))
+			}
+			if one.Content != nil {
+				patch.Content = cloudflare.F(*one.Content)
+			}
+			patches[i] = patch
+		}
+		params.Patches = cloudflare.F(patches)
+	}
+	// Sent again after a lost answer, it would be refused for the records the first one deleted.
+	_, err := c.records.Batch(ctx, params, session.Once())
+	return err
+}
