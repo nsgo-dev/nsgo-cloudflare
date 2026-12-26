@@ -15,6 +15,27 @@ func init() { services = append(services, dnsData) }
 // demoTime is when the demo's things were last changed.
 var demoTime = time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
 
+// structures are the types whose records have data: what has to be in it, in the order that format writes it as the record's content.
+var structures = map[string]*struct {
+	keys   []string
+	format string
+}{
+	"CAA":    {[]string{"flags", "tag", "value"}, "%v %v %q"},
+	"SRV":    {[]string{"weight", "port", "target"}, "%v %v %v"},
+	"HTTPS":  {[]string{"priority", "target", "value"}, "%v %v %v"},
+	"SVCB":   {[]string{"priority", "target", "value"}, "%v %v %v"},
+	"TLSA":   {[]string{"usage", "selector", "matching_type", "certificate"}, "%v %v %v %v"},
+	"SMIMEA": {[]string{"usage", "selector", "matching_type", "certificate"}, "%v %v %v %v"},
+	"DS":     {[]string{"key_tag", "algorithm", "digest_type", "digest"}, "%v %v %v %v"},
+	"DNSKEY": {[]string{"flags", "protocol", "algorithm", "public_key"}, "%v %v %v %v"},
+	"SSHFP":  {[]string{"algorithm", "type", "fingerprint"}, "%v %v %v"},
+	"URI":    {[]string{"weight", "target"}, "%v %q"},
+	"NAPTR":  {[]string{"order", "preference", "flags", "service", "regex", "replacement"}, "%v %v %q %q %q %v"},
+	"CERT":   {[]string{"type", "key_tag", "algorithm", "certificate"}, "%v %v %v %v"},
+	"LOC": {[]string{"lat_degrees", "lat_minutes", "lat_seconds", "lat_direction", "long_degrees", "long_minutes", "long_seconds", "long_direction", "altitude", "size", "precision_horz", "precision_vert"},
+		"IN LOC %v %v %v %v %v %v %v %v %vm %vm %vm %vm"},
+}
+
 // dnsData answers the records of every zone; only the first zone has some to start with.
 func dnsData(s *Server) {
 	record := func(typ, name, content string, proxied bool) map[string]any {
@@ -24,7 +45,9 @@ func dnsData(s *Server) {
 	mx := record("MX", "example.com", "mail.example.com", false)
 	mx["priority"] = 10
 	srv := record("SRV", "_sip._tcp.example.com", "5 5060 sip.example.com", false)
-	srv["data"] = map[string]any{"port": 5060, "priority": 10, "target": "sip.example.com", "weight": 5}
+	srv["priority"], srv["data"] = 10, map[string]any{"port": 5060, "priority": 10, "target": "sip.example.com", "weight": 5}
+	caa := record("CAA", "example.com", `0 issue "letsencrypt.org"`, false)
+	caa["data"] = map[string]any{"flags": 0, "tag": "issue", "value": "letsencrypt.org"}
 	zones := map[string][]map[string]any{ZoneID: {
 		record("A", "example.com", "192.0.2.10", true),
 		record("AAAA", "example.com", "2001:db8::10", true),
@@ -34,6 +57,7 @@ func dnsData(s *Server) {
 		mx,
 		record("TXT", "example.com", "v=spf1 include:_spf.example.net ~all", false),
 		srv,
+		caa,
 	}}
 	index := func(r *Request) int {
 		return slices.IndexFunc(zones[r.PathValue("zone")], func(m map[string]any) bool { return m["id"] == r.PathValue("record") })
@@ -42,6 +66,27 @@ func dnsData(s *Server) {
 	// check is what the API would say of m among the zone's other records, nil when it takes it.
 	check := func(zone string, m map[string]any) *Response {
 		no := func(code int, message string) *Response { r := Refuse(http.StatusBadRequest, code, message); return &r }
+		if parts := structures[fmt.Sprint(m["type"])]; parts != nil {
+			data, _ := m["data"].(map[string]any)
+			said := make([]any, len(parts.keys))
+			for i, key := range parts.keys {
+				v, ok := data[key]
+				if !ok {
+					return no(9101, key+" is a required data field.")
+				}
+				said[i] = v
+			}
+			// Cloudflare writes the content, which what is sent as such does not change.
+			m["content"] = strings.TrimSpace(fmt.Sprintf(parts.format, said...))
+			if m["type"] == "SRV" {
+				m["priority"] = data["priority"]
+				if target := fmt.Sprint(data["target"]); !strings.Contains(target, ".") || strings.ContainsAny(target, " /:") {
+					return no(9101, "Invalid SRV target. Target must be a hostname")
+				}
+			}
+		} else {
+			delete(m, "data")
+		}
 		content, _ := m["content"].(string)
 		ip, err := netip.ParseAddr(content)
 		switch m["type"] {
@@ -53,7 +98,7 @@ func dnsData(s *Server) {
 			if err != nil || !ip.Is6() {
 				return no(9006, "Content for AAAA record must be a valid IPv6 address.")
 			}
-		case "MX":
+		case "MX", "URI":
 			if n, ok := m["priority"].(float64); ok && (n < 0 || n > 65535) {
 				return no(9102, "Priority must be between 0 and 65535.")
 			}
