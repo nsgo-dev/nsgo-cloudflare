@@ -294,7 +294,7 @@ func TestLook(t *testing.T) {
 			app.Screenshot(c.name)
 		})
 	}
-	look("light", 1180, "en-US", false, "home", "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
+	look("light", 1180, "en-US", false, "home", "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "containers", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
 	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
 	look("chinese", 1180, "zh-Hans-CN", false, "home", "zones", "r2", "aigateway")
 	look("phone", 390, "en-US", false, "home", "zones", "workers", "tunnels", "access", "tokens")

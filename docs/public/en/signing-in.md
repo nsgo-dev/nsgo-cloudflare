@@ -75,6 +75,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Cloud Connector of Rules | **Cloud Connector: Edit** |
 | Testing a policy of Access | **Access: Policy Test: Edit** |
 | Client certificates of Hyperdrive | **Account: SSL and Certificates: Read** |
+| Containers | **Containers: Edit** |
 
 ### See security insights
 

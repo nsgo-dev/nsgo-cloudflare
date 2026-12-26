@@ -21,6 +21,7 @@ var items = map[string]struct{ row, page string }{
 	"workers":        {"id:script-acme-api", "id:worker"},
 	"durableobjects": {"id:namespace-" + cftest.DurableObjectsID, "id:namespace-page"},
 	"workflows":      {"id:workflow-onboarding", "id:workflow-page"},
+	"containers":     {"id:app-" + cftest.ContainerID, "id:app-page"},
 	"pages":          {"id:project-acme-docs", "id:project >> id:menu"},
 	"queues":         {"text:newsletter", "id:queue-page"},
 	"r2":             {"id:bucket-acme-assets", "id:objects"},

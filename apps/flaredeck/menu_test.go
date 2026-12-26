@@ -96,6 +96,8 @@ func TestMenuKeys(t *testing.T) {
 				t.Errorf("%v: key %d shows service %d", os, i+1, at+1)
 			}
 		}
+		app.Press("id:service-queues")
+		app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:create") && app.Enabled("id:create") })
 		app.Key("mod+n")
 		app.WaitFor("id:queue-form", 5*time.Second)
 		app.Press("id:queue-form-cancel")

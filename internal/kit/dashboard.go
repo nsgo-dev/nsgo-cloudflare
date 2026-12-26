@@ -40,6 +40,7 @@ const (
 	DashDurableObjects Place = "workers/durable-objects"
 	DashNamespace      Place = "workers/durable-objects/view/{}"
 	DashWorkflows      Place = "workers/workflows"
+	DashContainers     Place = "workers/containers"
 	DashWorkflow       Place = "workers/workflows/{}"
 	DashInstance       Place = "workers/workflows/{}/instance/{}"
 	DashPages          Place = "pages/view/{}"

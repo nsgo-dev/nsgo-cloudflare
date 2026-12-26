@@ -107,6 +107,7 @@ const (
 	textCustomHostnames
 	textDurableObjects
 	textWorkflows
+	textContainers
 	textHyperdrive
 	textVectorize
 	textSecretsStore
@@ -194,6 +195,7 @@ var keyOfText = [numTexts]string{
 	"customHostnames",
 	"durableObjects",
 	"workflows",
+	"containers",
 	"hyperdrive",
 	"vectorize",
 	"secretsStore",
@@ -279,6 +281,7 @@ Load balancing
 Custom hostnames
 Durable Objects
 Workflows
+Containers
 Hyperdrive
 Vectorize
 Secrets Store
@@ -364,6 +367,7 @@ Turnstile
 自定义主机名
 Durable Objects
 Workflows
+容器
 Hyperdrive
 Vectorize
 Secrets Store
@@ -753,6 +757,13 @@ func Workflows(cx *core.Scope) string { return textFor(cx, textWorkflows) }
 
 // Workflows is the package's Workflows in the language of msgs.
 func (msgs Messages) Workflows() string { return msgs.text(textWorkflows) }
+
+// Containers says "Containers"
+// in the language the app shows under cx.
+func Containers(cx *core.Scope) string { return textFor(cx, textContainers) }
+
+// Containers is the package's Containers in the language of msgs.
+func (msgs Messages) Containers() string { return msgs.text(textContainers) }
 
 // Hyperdrive says "Hyperdrive"
 // in the language the app shows under cx.
