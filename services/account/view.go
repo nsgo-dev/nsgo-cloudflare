@@ -19,6 +19,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Back, when set, puts a back button before the title.
+	Back func()
 }
 
 // Render implements core.Node.
@@ -144,7 +146,7 @@ func (p *page) screen(cx *core.Scope) core.Node {
 		place := map[tab]kit.Place{accountTab: kit.DashConfigurations, profileTab: kit.DashProfile, membershipsTab: kit.DashAccounts}[p.tab.Get()]
 		return kit.DashboardMenu(cx, place.In(p.AccountID))
 	})
-	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, edit}, TestID: "account"})
+	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Back: p.Back, Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, edit}, TestID: "account"})
 }
 
 // lockedNote says what the session needs for something of the user's.

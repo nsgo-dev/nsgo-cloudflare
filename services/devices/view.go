@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Back, when set, puts a back button before the list's title.
+	Back func()
 }
 
 // Render implements core.Node.
@@ -115,6 +117,9 @@ func (v View) build(cx *core.Scope) core.Node {
 				return newLocalsPage(p, cx, r).screen(cx)
 			case r.profile != nil:
 				return newProfilePage(p, cx, r.key, *r.profile).screen(cx)
+			}
+			if v.Back != nil {
+				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
 			}
 			return p.screen(cx)
 		}),
