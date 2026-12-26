@@ -12,7 +12,10 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/option"
 )
 
-var errNotJSON = errors.New("Cloudflare's answer cannot be read: it is a web page")
+var (
+	errNotJSON = errors.New("Cloudflare's answer cannot be read: it is a web page")
+	errNothing = errors.New("Cloudflare's answer cannot be read: there is nothing in it")
+)
 
 // checked reads an answer before the SDK does, which takes a refusal that came with HTTP 200 for a success, and names Go types in its errors.
 func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
@@ -45,6 +48,9 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 			resp.Header.Set("Content-Type", "application/json")
 		} else if kind == "text/html" {
 			return resp, errNotJSON
+		} else if string(bytes.TrimSpace(data)) == "null" {
+			// The SDK makes no page of it at all, which its callers read from.
+			return resp, errNothing
 		} else if err := refusal(resp.StatusCode, data); err != nil {
 			return resp, err
 		}
