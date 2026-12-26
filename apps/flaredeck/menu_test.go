@@ -31,7 +31,7 @@ func item(t *testing.T, app *nsgotest.App, path ...string) nsgotest.MenuItem {
 func desktopApp(t *testing.T, os core.OS, width core.Points) *nsgotest.App {
 	t.Helper()
 	t.Setenv(tokenVariable, "")
-	return nsgotest.StartApp(t, App, nsgotest.Size(width, 720), nsgotest.Environment(core.Environment{OS: os, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	return nsgotest.StartApp(t, alone, nsgotest.Size(width, 720), nsgotest.Environment(core.Environment{OS: os, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 }
 
 // TestMenu runs the console's actions from the application menu, and offers there only what the page in front can do.
