@@ -109,7 +109,7 @@ func (d *locationPage) screen(cx *core.Scope) base.NavPage {
 	open := core.NewSignal(cx, false)
 	actions := []core.Node{
 		kit.Refresh(cx, d.location.Loading, d.location.Refetch),
-		kit.More(open, locales.MoreFor(cx, core.Untracked(cx, d.now).Label()),
+		kit.More(open, locales.MoreFor(cx, core.Untracked(cx, d.now).Label()), kit.InDashboard(cx, kit.DashLocations.In(d.AccountID)),
 			ui.MenuItem{Text: locales.DeleteLocation(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove}),
 		ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, TestID: "edit", OnPress: func() {
 			l := core.Untracked(cx, d.now)

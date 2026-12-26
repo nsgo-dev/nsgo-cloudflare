@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -206,7 +207,11 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 		return core.Group{}
 	})
-	return kit.Page{Title: locales.Title(cx), TestID: "gateway", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		place := map[string]kit.Place{tabLocations: kit.DashLocations, tabLists: kit.DashFilterLists, tabActivity: kit.DashQueries}[p.tab.Get()]
+		return kit.DashboardMenu(cx, cmp.Or(place, kit.DashFilters).In(p.AccountID))
+	})
+	return kit.Page{Title: locales.Title(cx), TestID: "gateway", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 
 // tabs choose what the first page lists. They scroll sideways where they do not fit, as on a phone.

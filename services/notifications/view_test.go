@@ -371,7 +371,7 @@ func TestDisconnectPagerDuty(t *testing.T) {
 	app.WaitFor("id:no-pagerduty", wait)
 	app.WaitForGone("id:disconnect", wait)
 	press(app, "id:connect")
-	if len(app.OpenedURLs) != 1 || app.OpenedURLs[0] != "https://dash.cloudflare.com/?to=/:account/notifications" {
+	if len(app.OpenedURLs) != 1 || app.OpenedURLs[0] != "https://dash.cloudflare.com/"+cftest.AccountID+"/notifications" {
 		t.Errorf("opened %v", app.OpenedURLs)
 	}
 }
