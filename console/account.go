@@ -33,7 +33,7 @@ func (a accountInfo) Render(cx *core.Scope) core.Node {
 			return kit.Info{Open: open, Title: account.Name, TestID: "account-info", Children: []core.Node{
 				ui.FormSection{Children: []core.Node{
 					// The ID has no room beside its title on a phone.
-					ui.FormRow{Title: locales.AccountID(cx), Detail: account.ID, DetailStyle: core.Style{FontFamily: ui.Mono}, TestID: "account-id",
+					ui.FormRow{Title: locales.AccountID(cx), Detail: account.ID, DetailStyle: core.Style{FontFamily: ui.Mono, FontSize: 11}, TestID: "account-id",
 						Control: kit.CopyButton(cx, locales.AccountID(cx), func() string { return account.ID })},
 				}},
 				kit.Async[session.Credential]{Resource: credential, Style: core.Style{Padding: core.All(core.Zero), FlexGrow: 0}, Then: func(cx *core.Scope, get func() session.Credential) core.Node {

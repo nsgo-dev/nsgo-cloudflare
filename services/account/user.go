@@ -35,8 +35,8 @@ func (p *page) profileView(cx *core.Scope) core.Node {
 						}
 						return ""
 					}},
-					kit.Value(cx, locales.UserId(cx), func() string { return get().value.ID }),
 				}},
+				ui.FormSection{Children: []core.Node{kit.Value(cx, locales.UserId(cx), func() string { return get().value.ID })}},
 			)
 		}}
 	}}
