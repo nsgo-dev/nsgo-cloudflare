@@ -124,6 +124,20 @@ const (
 	textCreateToken
 	textDemo
 	textReachesNoAccount
+	textAccountDetails
+	textAccountID
+	textSignedInWith
+	textCredentialKind
+	textUserToken
+	textAccountToken
+	textTokenName
+	textUser
+	textStatus
+	textActive
+	textDisabled
+	textExpired
+	textExpires
+	textNoExpiry
 	numTexts
 )
 
@@ -182,24 +196,40 @@ var keyOfText = [numTexts]string{
 	"createToken",
 	"demo",
 	"reachesNoAccount",
+	"accountDetails",
+	"accountID",
+	"signedInWith",
+	"credentialKind",
+	"userToken",
+	"accountToken",
+	"tokenName",
+	"user",
+	"status",
+	"active",
+	"disabled",
+	"expired",
+	"expires",
+	"noExpiry",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesRegistrarWeb AnalyticsWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayAI SearchTunnelsTurnstileListsSecurity insightsFirewallDurable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccessAccount and profileMembersGatewayDevicesAPI tokensAudit logNotificationsBillingManage accountEmail RoutingRulesLeave without saving?Files on their way stop, and what is not saved is lost.LeaveConnect to CloudflareAPI tokenGlobal API keyEmailConnectCreate a tokenLook around with sample dataThese credentials reach no account. Check the permissions of the token.",
+var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesRegistrarWeb AnalyticsWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayAI SearchTunnelsTurnstileListsSecurity insightsFirewallDurable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccessAccount and profileMembersGatewayDevicesAPI tokensAudit logNotificationsBillingManage accountEmail RoutingRulesLeave without saving?Files on their way stop, and what is not saved is lost.LeaveConnect to CloudflareAPI tokenGlobal API keyEmailConnectCreate a tokenLook around with sample dataThese credentials reach no account. Check the permissions of the token.Account detailsAccount IDSigned in withTypeUser API tokenAccount API tokenNameUserStatusActiveDisabledExpiredExpiresNo expiry",
 	[]uint16{
 		7, 34, 7, 7, 7, 2, 20, 8, 9, 13, 7, 5, 6, 17, 12, 10,
 		10, 10, 9, 7, 9, 5, 17, 8, 15, 9, 10, 9, 13, 6, 19, 7,
 		7, 7, 10, 9, 13, 7, 14, 13, 5, 21, 55, 5, 21, 9, 14, 5,
-		7, 14, 28, 71,
+		7, 14, 28, 71, 15, 10, 14, 4, 14, 17, 4, 4, 6, 6, 8, 7,
+		7, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站域名注册Web AnalyticsWorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI GatewayAI Search隧道Turnstile列表安全洞察防火墙Durable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccess账户与个人资料成员Gateway设备API 令牌审计日志通知账单管理账户电子邮件路由规则不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。离开连接 CloudflareAPI 令牌Global API Key邮箱连接创建令牌用示例数据体验这些凭据没有可访问的账户，请检查令牌的权限。",
+var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站域名注册Web AnalyticsWorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI GatewayAI Search隧道Turnstile列表安全洞察防火墙Durable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccess账户与个人资料成员Gateway设备API 令牌审计日志通知账单管理账户电子邮件路由规则不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。离开连接 CloudflareAPI 令牌Global API Key邮箱连接创建令牌用示例数据体验这些凭据没有可访问的账户，请检查令牌的权限。账户详情账户 ID登录凭据类型用户 API 令牌账户 API 令牌名称用户状态有效已停用已过期到期时间永不过期",
 	[]uint16{
 		6, 36, 6, 6, 6, 2, 15, 6, 12, 13, 7, 5, 6, 15, 12, 10,
 		10, 10, 9, 6, 9, 6, 12, 9, 15, 9, 10, 9, 13, 6, 21, 6,
 		7, 6, 10, 12, 6, 6, 12, 18, 6, 21, 66, 6, 17, 10, 14, 6,
-		6, 12, 21, 66,
+		6, 12, 21, 66, 12, 9, 12, 6, 17, 17, 6, 6, 6, 6, 9, 9,
+		12, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -731,3 +761,101 @@ func ReachesNoAccount(cx *core.Scope) string { return textFor(cx, textReachesNoA
 
 // ReachesNoAccount is the package's ReachesNoAccount in the language of msgs.
 func (msgs Messages) ReachesNoAccount() string { return msgs.text(textReachesNoAccount) }
+
+// AccountDetails says "Account details"
+// in the language the app shows under cx.
+func AccountDetails(cx *core.Scope) string { return textFor(cx, textAccountDetails) }
+
+// AccountDetails is the package's AccountDetails in the language of msgs.
+func (msgs Messages) AccountDetails() string { return msgs.text(textAccountDetails) }
+
+// AccountID says "Account ID"
+// in the language the app shows under cx.
+func AccountID(cx *core.Scope) string { return textFor(cx, textAccountID) }
+
+// AccountID is the package's AccountID in the language of msgs.
+func (msgs Messages) AccountID() string { return msgs.text(textAccountID) }
+
+// SignedInWith says "Signed in with"
+// in the language the app shows under cx.
+func SignedInWith(cx *core.Scope) string { return textFor(cx, textSignedInWith) }
+
+// SignedInWith is the package's SignedInWith in the language of msgs.
+func (msgs Messages) SignedInWith() string { return msgs.text(textSignedInWith) }
+
+// CredentialKind says "Type"
+// in the language the app shows under cx.
+func CredentialKind(cx *core.Scope) string { return textFor(cx, textCredentialKind) }
+
+// CredentialKind is the package's CredentialKind in the language of msgs.
+func (msgs Messages) CredentialKind() string { return msgs.text(textCredentialKind) }
+
+// UserToken says "User API token"
+// in the language the app shows under cx.
+func UserToken(cx *core.Scope) string { return textFor(cx, textUserToken) }
+
+// UserToken is the package's UserToken in the language of msgs.
+func (msgs Messages) UserToken() string { return msgs.text(textUserToken) }
+
+// AccountToken says "Account API token"
+// in the language the app shows under cx.
+func AccountToken(cx *core.Scope) string { return textFor(cx, textAccountToken) }
+
+// AccountToken is the package's AccountToken in the language of msgs.
+func (msgs Messages) AccountToken() string { return msgs.text(textAccountToken) }
+
+// TokenName says "Name"
+// in the language the app shows under cx.
+func TokenName(cx *core.Scope) string { return textFor(cx, textTokenName) }
+
+// TokenName is the package's TokenName in the language of msgs.
+func (msgs Messages) TokenName() string { return msgs.text(textTokenName) }
+
+// User says "User"
+// in the language the app shows under cx.
+func User(cx *core.Scope) string { return textFor(cx, textUser) }
+
+// User is the package's User in the language of msgs.
+func (msgs Messages) User() string { return msgs.text(textUser) }
+
+// Status says "Status"
+// in the language the app shows under cx.
+func Status(cx *core.Scope) string { return textFor(cx, textStatus) }
+
+// Status is the package's Status in the language of msgs.
+func (msgs Messages) Status() string { return msgs.text(textStatus) }
+
+// Active says "Active"
+// in the language the app shows under cx.
+func Active(cx *core.Scope) string { return textFor(cx, textActive) }
+
+// Active is the package's Active in the language of msgs.
+func (msgs Messages) Active() string { return msgs.text(textActive) }
+
+// Disabled says "Disabled"
+// in the language the app shows under cx.
+func Disabled(cx *core.Scope) string { return textFor(cx, textDisabled) }
+
+// Disabled is the package's Disabled in the language of msgs.
+func (msgs Messages) Disabled() string { return msgs.text(textDisabled) }
+
+// Expired says "Expired"
+// in the language the app shows under cx.
+func Expired(cx *core.Scope) string { return textFor(cx, textExpired) }
+
+// Expired is the package's Expired in the language of msgs.
+func (msgs Messages) Expired() string { return msgs.text(textExpired) }
+
+// Expires says "Expires"
+// in the language the app shows under cx.
+func Expires(cx *core.Scope) string { return textFor(cx, textExpires) }
+
+// Expires is the package's Expires in the language of msgs.
+func (msgs Messages) Expires() string { return msgs.text(textExpires) }
+
+// NoExpiry says "No expiry"
+// in the language the app shows under cx.
+func NoExpiry(cx *core.Scope) string { return textFor(cx, textNoExpiry) }
+
+// NoExpiry is the package's NoExpiry in the language of msgs.
+func (msgs Messages) NoExpiry() string { return msgs.text(textNoExpiry) }

@@ -245,7 +245,11 @@ func tokensData(s *Server) {
 		if i < 0 {
 			return Refuse(http.StatusUnauthorized, 1000, "Invalid API Token")
 		}
-		return envelope(http.StatusOK, map[string]any{"result": map[string]any{"id": OwnTokenID, "status": mine[i]["status"]}, "messages": []map[string]any{{"code": 10000, "message": "This API Token is valid and active"}}})
+		result := map[string]any{"id": OwnTokenID, "status": mine[i]["status"]}
+		if at, ok := mine[i]["expires_on"]; ok {
+			result["expires_on"] = at
+		}
+		return envelope(http.StatusOK, map[string]any{"result": result, "messages": []map[string]any{{"code": 10000, "message": "This API Token is valid and active"}}})
 	})
 	s.Handle("GET /accounts/{account}/tokens/verify", func(*Request) Response {
 		return Refuse(http.StatusUnauthorized, 1000, "Invalid API Token")

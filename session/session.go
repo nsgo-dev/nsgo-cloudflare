@@ -76,17 +76,19 @@ type Config struct {
 // Session is one signed-in user. It never changes once made, so any goroutine may use it; signing in as someone else makes another Session.
 type Session struct {
 	// sign adds the credentials to a request. They are kept nowhere else, since a struct's printing reaches its fields: a View holds a Session, and logs hold views.
-	sign    func(*http.Request)
-	baseURL string
-	http    *http.Client
-	guarded *http.Client
-	options []option.RequestOption
+	sign func(*http.Request)
+	// globalKey says that sign adds a user's global key rather than a token.
+	globalKey bool
+	baseURL   string
+	http      *http.Client
+	guarded   *http.Client
+	options   []option.RequestOption
 }
 
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{sign: c.apply, baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient}
+	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}

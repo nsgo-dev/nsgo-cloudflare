@@ -95,6 +95,10 @@ CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
 - 没有钥匙串时（例如没有运行相应服务的 Linux 桌面），Flaredeck 会给出提示，登录状态保持到退出应用为止。
 - **设置 > 退出登录**会从钥匙串里删除凭据。令牌本身仍然有效，直到你在 Cloudflare 删除它。
 
+## 查看当前的登录凭据
+
+侧边栏顶部账户名旁的信息按钮会显示账户 ID（可以复制）和正在使用的凭据：是用户令牌、账户令牌还是 Global API Key，令牌是否有效，什么时候到期。令牌有 **API Tokens: Read** 权限（账户令牌是 **Account API Tokens: Read**）时会显示它的名称，有 **User Details: Read** 权限时会显示用户的邮箱。
+
 ## 登录遇到问题
 
 | 提示 | 怎么办 |

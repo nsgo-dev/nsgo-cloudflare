@@ -224,6 +224,19 @@ func TestLook(t *testing.T) {
 	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")
 	look("phone", 390, "en-US", false, "zones", "workers", "tunnels", "access", "tokens")
 
+	for name, width := range map[string]core.Points{"details": 1000, "phone-details": 360} {
+		t.Run(name, func(t *testing.T) {
+			s := cftest.Demo()
+			expiring(s, 12*24*time.Hour+time.Hour)
+			app := start(t, width, console.View{Session: s.Session(), Services: console.Services()})
+			app.WaitFor("id:account-details", 5*time.Second)
+			app.Press("id:account-details")
+			app.WaitFor("id:credential", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name)
+		})
+	}
+
 	t.Run("own page", func(t *testing.T) {
 		services := append(console.Services()[:2:2], console.Service{ID: "own", Section: words("Own"), Title: words("On call"), Icon: lucide.Phone, View: func(*session.Session, session.Account) core.Node {
 			return console.Page{Title: "On call", Body: core.Text{Content: "An app's page", Style: core.Style{Margin: core.All(16)}}}

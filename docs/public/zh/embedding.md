@@ -61,7 +61,7 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 
 ## 显示控制台
 
-`console.View` 有账户切换器和列出所有服务的侧边栏，窗口窄于 720 点时一次只显示一栏：
+`console.View` 的侧边栏里有账户切换器和所有服务，切换器旁的信息按钮会显示账户 ID 和当前的登录凭据。窗口窄于 720 点时一次只显示一栏：
 
 ```go
 console.View{Session: s}
