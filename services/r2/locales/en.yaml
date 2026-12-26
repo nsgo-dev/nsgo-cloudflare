@@ -107,6 +107,26 @@ catalogText:
   message: "Basin Catalog is on for {bucket}. Changing it from outside can leave its tables in an invalid state."
 catalogAction: "Change anyway"
 
+publicLink: "Public link"
+notPublic: "The bucket is not public"
+noLink: "No link can lead to this key"
+shareLink: "Create temporary link…"
+shareUpload: "Create upload link…"
+linkTitle: "Create temporary link"
+uploadLinkTitle: "Create upload link"
+createLink: "Create link"
+linkLife: "Works for"
+accessKeyId: "Access Key ID"
+accessKeyIdRule: "32 characters, 0–9 and a–f"
+secretAccessKey: "Secret Access Key"
+secretAccessKeyRule: "64 characters, 0–9 and a–f. The API token's own value does not work here."
+linkMade: "Temporary link"
+link: "Link"
+linkUntil:
+  message: "Anyone with this link can download {name} until {time}."
+uploadLinkUntil:
+  message: "Anyone with this link can upload {name} with a PUT request until {time}."
+
 settingsOf:
   message: "{name} settings"
 notMeasured: "Not measured yet"

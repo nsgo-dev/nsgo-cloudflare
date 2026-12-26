@@ -81,12 +81,14 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 	if r.Prefix != "" {
 		title = displayName(r.Prefix)
 	}
+	links, share := p.linkDialogs(cx, false)
+	uploadLinks, shareUpload := p.linkDialogs(cx, true)
 	return kit.Page{Title: title, Back: v.back, TestID: "objects",
-		Body: core.Group{p.dropZone(cx, p.path(cx), body), p.dialog(cx), p.confirm},
+		Body: core.Group{p.dropZone(cx, p.path(cx), body), p.dialog(cx, share), links, uploadLinks, p.confirm},
 		Actions: []core.Node{
 			kit.Refresh(cx, p.loaded.Loading, p.loaded.Refetch),
 			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), TestID: "settings", OnPress: func() { v.nav.Push(route{Page: pageSettings, Bucket: r.Bucket}) }},
-			p.menu(cx),
+			p.menu(cx, func() { shareUpload("") }),
 			ui.Button{Text: locales.Upload(cx), Icon: lucide.Upload, OnPress: p.pick, TestID: "upload"},
 		}}.Screen(cx)
 }
@@ -403,12 +405,12 @@ func (p *folder) delete(keys []string) {
 	p.confirm.Ask(title, text, kit.DeleteLabel(cx), work, done)
 }
 
-func (p *folder) menu(cx *core.Scope) core.Node {
+func (p *folder) menu(cx *core.Scope, shareUpload func()) core.Node {
 	open, going, path := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, "")
 	items := []core.Node{ui.MenuItem{Text: locales.GoTo(cx), Icon: lucide.FolderInput, TestID: "go-to", OnSelect: func() {
 		path.Set(p.prefix)
 		going.Set(true)
-	}}}
+	}}, ui.MenuItem{Text: locales.ShareUpload(cx), Icon: lucide.Link, TestID: "share-upload", OnSelect: shareUpload}}
 	if p.prefix != "" {
 		items = append(items, ui.MenuItem{Text: locales.DeleteFolder(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-folder", OnSelect: p.deleteFolder})
 	}

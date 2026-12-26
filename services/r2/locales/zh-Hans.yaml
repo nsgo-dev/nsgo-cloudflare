@@ -107,6 +107,26 @@ catalogText:
   message: "{bucket} 已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。"
 catalogAction: "仍要更改"
 
+publicLink: "公开链接"
+notPublic: "存储桶未公开"
+noLink: "没有链接能指向这个键"
+shareLink: "创建临时链接…"
+shareUpload: "创建上传链接…"
+linkTitle: "创建临时链接"
+uploadLinkTitle: "创建上传链接"
+createLink: "创建链接"
+linkLife: "有效期"
+accessKeyId: "访问密钥 ID"
+accessKeyIdRule: "32 个字符，0–9 和 a–f"
+secretAccessKey: "机密访问密钥"
+secretAccessKeyRule: "64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。"
+linkMade: "临时链接"
+link: "链接"
+linkUntil:
+  message: "在 {time} 之前，任何持有此链接的人都可以下载 {name}。"
+uploadLinkUntil:
+  message: "在 {time} 之前，任何持有此链接的人都可以用 PUT 请求上传 {name}。"
+
 settingsOf:
   message: "{name} 设置"
 notMeasured: "尚未统计"

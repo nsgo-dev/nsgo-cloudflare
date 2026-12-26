@@ -95,16 +95,18 @@ func (p *folder) preview(ctx context.Context, o Object) (preview, error) {
 	return out, nil
 }
 
-// dialog shows the object that was opened.
-func (p *folder) dialog(cx *core.Scope) core.Node {
+// dialog shows the object that was opened. share asks for a link to it.
+func (p *folder) dialog(cx *core.Scope, share func(key string)) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		o := p.opened.Get()
 		if o.Key == "" {
 			return nil
 		}
+		title := func(label string) core.Node {
+			return core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(96), FlexShrink: core.NoShrink})}
+		}
 		meta := func(label, text string) core.Node {
-			return core.HStack(core.Style{Gap: 12, AlignItems: core.AlignBaseline},
-				core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(96), FlexShrink: core.NoShrink})},
+			return core.HStack(core.Style{Gap: 12, AlignItems: core.AlignBaseline}, title(label),
 				core.Text{Content: text, Selectable: core.SelectableOn, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})})
 		}
 		children := []core.Node{}
@@ -112,16 +114,21 @@ func (p *folder) dialog(cx *core.Scope) core.Node {
 			children = append(children, p.previewBox(cx, o))
 		}
 		children = append(children, core.VStack(core.Style{Gap: 6},
-			core.HStack(core.Style{Gap: 12},
-				core.Text{Content: locales.Key(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(96), FlexShrink: core.NoShrink})},
+			core.HStack(core.Style{Gap: 12}, title(locales.Key(cx)),
 				core.Text{Content: o.Key, Selectable: core.SelectableOn, TestID: "object-key", Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 				kit.CopyButton(cx, locales.Key(cx), func() string { return o.Key })),
+			p.publicRow(cx, o, func(value ...core.Node) core.Node {
+				return core.HStack(core.Style{Gap: 12, MinHeight: core.Pt(28)}, append([]core.Node{title(locales.PublicLink(cx))}, value...)...)
+			}),
 			meta(locales.Size(cx), kit.Bytes(cx, float64(o.Size))),
 			meta(locales.Type(cx), o.ContentType),
 			meta(locales.Modified(cx), kit.Time(cx, o.Modified)),
 			meta(locales.StorageClass(cx), className(cx, o.StorageClass)),
 			meta("ETag", o.ETag),
-		))
+		), ui.Button{Text: locales.ShareLink(cx), Icon: lucide.Link, Variant: ui.ButtonSecondary, Style: core.Style{AlignSelf: core.AlignStart}, TestID: "object-link", OnPress: func() {
+			p.open.Set(false)
+			share(o.Key)
+		}})
 		return ui.Dialog{Open: p.open.Get, OnOpenChange: func(open bool, _ base.Reason) { p.open.Set(open) }, Title: displayName(o.Key), TestID: "object-info", StyleFunc: kit.DialogWidth(cx, 600), Children: children,
 			Footer: []core.Node{
 				ui.Button{Text: kit.DeleteLabel(cx), Variant: ui.ButtonDanger, TestID: "object-delete", OnPress: func() {

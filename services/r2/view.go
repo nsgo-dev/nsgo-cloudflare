@@ -56,6 +56,8 @@ type view struct {
 	files   *transfers
 	// objects and rules count the app's own changes, for the pages that show them to load again.
 	objects, rules *core.Signal[int]
+	// s3 is the key the last link was signed with, for the next one. It is kept nowhere else.
+	s3 S3Key
 }
 
 func (v View) build(cx *core.Scope) core.Node {
