@@ -72,7 +72,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	}, tabOverview)
 	s.deployments = newFeed(s, p.client.Deployments, func(d Deployment) string { return d.ID }, tabOverview, tabDeployments)
 	s.versions = newFeed(s, p.client.Versions, func(v Version) string { return v.ID }, tabOverview, tabDeployments)
-	s.dev = load(s, p.client.WorkersDev, tabTriggers)
+	s.dev = load(s, p.client.WorkersDev, tabDeployments, tabTriggers)
 	s.domains = load(s, p.client.Domains, tabTriggers)
 	s.routes = load(s, p.client.Routes, tabTriggers)
 	s.crons = load(s, p.client.Crons, tabTriggers)
@@ -85,7 +85,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	parts := map[tab][]loader{
 		tabOverview:    {s.settings, s.observed, s.metrics, s.deployments.first, s.versions.first},
 		tabLogs:        {s.archive.first, s.observed},
-		tabDeployments: {s.deployments.first, s.versions.first},
+		tabDeployments: {s.deployments.first, s.versions.first, s.dev},
 		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
 		tabSecrets:     {s.secrets, s.settings},
 		tabCode:        {s.modules},

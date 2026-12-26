@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -278,8 +277,6 @@ func TestBindingPhone(t *testing.T) {
 }
 
 func TestBindingChinese(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	env := desktop
 	env.Locale = "zh-Hans"
 	app := show(t, cftest.Demo().Session(), 900, env)

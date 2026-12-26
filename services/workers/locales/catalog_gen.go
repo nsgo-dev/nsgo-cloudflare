@@ -260,6 +260,10 @@ const (
 	textRollBackText
 	textSecretsText
 	textDeployAnyway
+	textUpload
+	textUploadVersion
+	textUploadText
+	textVersionUploaded
 	textRealTime
 	textStored
 	textSearchLogs
@@ -499,6 +503,10 @@ var keyOfText = [numTexts]string{
 	"rollBackText",
 	"secretsText",
 	"deployAnyway",
+	"upload",
+	"uploadVersion",
+	"uploadText",
+	"versionUploaded",
 	"realTime",
 	"stored",
 	"searchLogs",
@@ -736,6 +744,10 @@ Deploy
 It takes all traffic. Data in databases, buckets and other bindings stays as it is.
 Secrets changed since this version was made. Its code will run with the ones there are now.
 Deploy anyway
+Upload
+Upload version
+It takes no traffic until you deploy it. Its code is this file alone; bindings and settings are those of the newest version.
+Version uploaded, not deployed
 Real-time
 Stored
 Search logs
@@ -973,6 +985,10 @@ ID
 它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。
 这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。
 仍然部署
+上传
+上传版本
+部署之前它不接收流量。它的代码只有这个文件，绑定和设置沿用最新版本的。
+版本已上传，尚未部署
 实时日志
 已存储
 搜索日志
@@ -2740,6 +2756,34 @@ func DeployAnyway(cx *core.Scope) string { return textFor(cx, textDeployAnyway) 
 
 // DeployAnyway is the package's DeployAnyway in the language of msgs.
 func (msgs Messages) DeployAnyway() string { return msgs.text(textDeployAnyway) }
+
+// Upload says "Upload"
+// in the language the app shows under cx.
+func Upload(cx *core.Scope) string { return textFor(cx, textUpload) }
+
+// Upload is the package's Upload in the language of msgs.
+func (msgs Messages) Upload() string { return msgs.text(textUpload) }
+
+// UploadVersion says "Upload version"
+// in the language the app shows under cx.
+func UploadVersion(cx *core.Scope) string { return textFor(cx, textUploadVersion) }
+
+// UploadVersion is the package's UploadVersion in the language of msgs.
+func (msgs Messages) UploadVersion() string { return msgs.text(textUploadVersion) }
+
+// UploadText says "It takes no traffic until you deploy it. Its code is this file alone; bindings and settings are those of the newest version."
+// in the language the app shows under cx.
+func UploadText(cx *core.Scope) string { return textFor(cx, textUploadText) }
+
+// UploadText is the package's UploadText in the language of msgs.
+func (msgs Messages) UploadText() string { return msgs.text(textUploadText) }
+
+// VersionUploaded says "Version uploaded, not deployed"
+// in the language the app shows under cx.
+func VersionUploaded(cx *core.Scope) string { return textFor(cx, textVersionUploaded) }
+
+// VersionUploaded is the package's VersionUploaded in the language of msgs.
+func (msgs Messages) VersionUploaded() string { return msgs.text(textVersionUploaded) }
 
 // RealTime says "Real-time"
 // in the language the app shows under cx.

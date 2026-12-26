@@ -30,6 +30,16 @@ func (w WorkersDev) Host(script string) string {
 	return script + "." + w.Subdomain + ".workers.dev"
 }
 
+// VersionHost is the address of the version id of script, whatever traffic it takes. It answers while Previews is on, for a version whose Preview is; it is empty while the account has no subdomain.
+func (w WorkersDev) VersionHost(script, id string) string {
+	host := w.Host(script)
+	if host == "" {
+		return ""
+	}
+	prefix, _, _ := strings.Cut(id, "-")
+	return prefix + "-" + host
+}
+
 // WorkersDev returns the script's state on workers.dev.
 func (c *Client) WorkersDev(ctx context.Context, accountID, script string) (WorkersDev, error) {
 	state, err := c.scripts.Subdomain.Get(ctx, script, cfworkers.ScriptSubdomainGetParams{AccountID: cloudflare.F(accountID)})
