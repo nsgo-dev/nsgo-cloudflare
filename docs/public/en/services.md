@@ -23,6 +23,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `containers` | Container applications with their health and how many instances run, the instances, versions and rollouts of each, the limit of instances, the images in Cloudflare's registry |
 | | `pages` | Projects, deployments with their build logs and the live logs of their Functions, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
 | | `queues` | Queues, consumers, messages, event subscriptions, metrics |
+| | `flagship` | Flagship: apps and their feature flags, turning them on and off, variants, targeting rules with percentages, what a flag comes to for someone, its history |
 | Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS, lifecycle and lock rules, event notifications to a queue, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, the statements that take the most and recommended indexes, import and export of SQL files, migrations, time travel, read replication, restoring a deleted database for 7 days |
 | | `kv` | Namespaces, keys and values, metrics, import and export in the JSON of `wrangler kv bulk put` |

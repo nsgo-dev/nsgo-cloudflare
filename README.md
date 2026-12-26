@@ -26,7 +26,7 @@
 
 ## What it covers
 
-A page that sums up the account; domains and their registration, DNS, email, rules, the firewall, waiting rooms and Web Analytics; Workers, Durable Objects, Workflows, Containers, Pages and Queues; R2, D1, KV, Hyperdrive, Vectorize and Secrets Store; Workers AI, AI Gateway and AI Search; Access, Gateway, devices, tunnels, Workers VPC, Turnstile, lists, bulk redirects and security insights; the account, your profile, members, API tokens, the audit log, notifications and billing. Each service is a package under `services/` with a `Client` and a `View`, and an app links only those it imports. [Services](docs/public/en/services.md) says what each does.
+A page that sums up the account; domains and their registration, DNS, email, rules, the firewall, waiting rooms and Web Analytics; Workers, Durable Objects, Workflows, Containers, Pages, Queues and Flagship; R2, D1, KV, Hyperdrive, Vectorize and Secrets Store; Workers AI, AI Gateway and AI Search; Access, Gateway, devices, tunnels, Workers VPC, Turnstile, lists, bulk redirects and security insights; the account, your profile, members, API tokens, the audit log, notifications and billing. Each service is a package under `services/` with a `Client` and a `View`, and an app links only those it imports. [Services](docs/public/en/services.md) says what each does.
 
 ## Flaredeck
 

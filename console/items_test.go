@@ -24,6 +24,7 @@ var items = map[string]struct{ row, page string }{
 	"containers":     {"id:app-" + cftest.ContainerID, "id:app-page"},
 	"pages":          {"id:project-acme-docs", "id:project >> id:menu"},
 	"queues":         {"text:newsletter", "id:queue-page"},
+	"flagship":       {"id:app-" + cftest.FlagshipAppID, "id:flags-page"},
 	"r2":             {"id:bucket-acme-assets", "id:objects"},
 	"d1":             {"id:database-" + cftest.D1DatabaseID, "id:database >> id:menu"},
 	"kv":             {"text:sessions", "id:keys"},

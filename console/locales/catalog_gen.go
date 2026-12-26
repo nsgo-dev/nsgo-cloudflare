@@ -92,6 +92,7 @@ const (
 	textWorkers
 	textPages
 	textQueues
+	textFlagship
 	textR2
 	textD1
 	textKv
@@ -181,6 +182,7 @@ var keyOfText = [numTexts]string{
 	"workers",
 	"pages",
 	"queues",
+	"flagship",
 	"r2",
 	"d1",
 	"kv",
@@ -268,6 +270,7 @@ Web Analytics
 Workers
 Pages
 Queues
+Flagship
 R2 object storage
 D1 databases
 Workers KV
@@ -355,6 +358,7 @@ Web Analytics
 Workers
 Pages
 队列
+Flagship
 R2 对象存储
 D1 数据库
 Workers KV
@@ -656,6 +660,13 @@ func Queues(cx *core.Scope) string { return textFor(cx, textQueues) }
 
 // Queues is the package's Queues in the language of msgs.
 func (msgs Messages) Queues() string { return msgs.text(textQueues) }
+
+// Flagship says "Flagship"
+// in the language the app shows under cx.
+func Flagship(cx *core.Scope) string { return textFor(cx, textFlagship) }
+
+// Flagship is the package's Flagship in the language of msgs.
+func (msgs Messages) Flagship() string { return msgs.text(textFlagship) }
 
 // R2 says "R2 object storage"
 // in the language the app shows under cx.
