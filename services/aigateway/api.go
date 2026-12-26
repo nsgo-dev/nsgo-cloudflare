@@ -20,6 +20,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/ai_gateway"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -64,11 +65,12 @@ type Client struct {
 	accountID string
 	base      string
 	logs      *ai_gateway.LogService
+	secrets   *secretsstore.Client
 }
 
 // NewClient returns a client for the account, sending its requests as s.
 func NewClient(s *session.Session, accountID string) *Client {
-	return &Client{session: s, accountID: accountID, base: "accounts/" + url.PathEscape(accountID) + "/ai-gateway/gateways", logs: ai_gateway.NewLogService(s.Options()...)}
+	return &Client{session: s, accountID: accountID, base: "accounts/" + url.PathEscape(accountID) + "/ai-gateway/gateways", logs: ai_gateway.NewLogService(s.Options()...), secrets: secretsstore.NewClient(s)}
 }
 
 func (c *Client) path(id string) string { return c.base + "/" + url.PathEscape(id) }
@@ -77,6 +79,10 @@ func (c *Client) path(id string) string { return c.base + "/" + url.PathEscape(i
 type rawGateway struct {
 	ID             string          `json:"id"`
 	Default        bool            `json:"is_default"`
+	InternalID     string          `json:"internal_id"`
+	StoreID        string          `json:"store_id"`
+	SecretFormat   string          `json:"secret_name_format"`
+	SecretPrefix   string          `json:"secret_name_prefix"`
 	CacheTTL       int             `json:"cache_ttl"`
 	RateLimit      int             `json:"rate_limiting_limit"`
 	RateInterval   int             `json:"rate_limiting_interval"`
@@ -96,7 +102,7 @@ type rawGateway struct {
 	Modified       stamp           `json:"modified_at"`
 }
 
-// stamp is a time of a gateway, which Cloudflare writes as "2026-12-25 01:38:33" in UTC, though its reference says RFC 3339. One it cannot read is left zero: a gateway is worth showing without it.
+// stamp is a time of a gateway, which Cloudflare writes as "2026-12-25 01:38:33" in UTC, though its reference says RFC 3339, or a day. One it cannot read is left zero: a gateway is worth showing without it.
 type stamp struct{ time.Time }
 
 func (t *stamp) UnmarshalJSON(data []byte) error {
@@ -104,7 +110,7 @@ func (t *stamp) UnmarshalJSON(data []byte) error {
 	if json.Unmarshal(data, &s) != nil {
 		return nil
 	}
-	for _, layout := range []string{time.DateTime, time.RFC3339} {
+	for _, layout := range []string{time.DateTime, time.RFC3339, time.DateOnly} {
 		if at, err := time.Parse(layout, s); err == nil {
 			t.Time = at
 			return nil

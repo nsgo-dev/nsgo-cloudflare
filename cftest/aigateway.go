@@ -138,7 +138,7 @@ func aiGatewayData(s *Server) {
 	at := func(t time.Time) string { return t.UTC().Format(time.DateTime) }
 	gateway := func(id string, fields map[string]any) map[string]any {
 		g := map[string]any{"id": id, "internal_id": s.ID(), "is_default": false, "created_at": at(demoTime.AddDate(0, -8, 0)), "modified_at": at(demoTime), "cache_invalidate_on_update": false, "cache_ttl": 0, "collect_logs": true,
-			"rate_limiting_interval": 0, "rate_limiting_limit": 0, "rate_limiting_technique": "fixed", "authentication": true, "guardrails": nil, "logpush": false, "retry_max_attempts": nil, "store_id": ""}
+			"rate_limiting_interval": 0, "rate_limiting_limit": 0, "rate_limiting_technique": "fixed", "authentication": true, "guardrails": nil, "logpush": false, "retry_max_attempts": nil, "store_id": "", "secret_name_format": "id", "secret_name_prefix": id + "_"}
 		maps.Copy(g, fields)
 		return g
 	}
@@ -152,6 +152,10 @@ func aiGatewayData(s *Server) {
 		gateway("support-bot", map[string]any{"cache_ttl": 300, "authentication": false, "modified_at": at(demoTime.AddDate(0, -2, 0))}),
 		gateway("experiments", map[string]any{"collect_logs": false, "rate_limiting_limit": 50, "rate_limiting_interval": 600, "modified_at": at(demoTime.AddDate(0, -1, 0))}),
 	}
+	key := func(gateway, provider, alias, preview string, used any) map[string]any {
+		return map[string]any{"id": s.ID(), "gateway_id": gateway, "provider_slug": provider, "alias": alias, "default_config": alias == "default", "secret_id": s.ID(), "secret_name": gateway + "_" + provider + "_" + alias, "secret_preview": preview, "modified_at": demoTime, "last_used_at": used}
+	}
+	keys := map[string][]map[string]any{"production": {key("production", "openai", "default", "sk-…9fQ2", demoTime.Format(time.DateOnly)), key("production", "openai", "batch", "sk-…t7Lm", nil), key("production", "anthropic", "default", "sk-…c0Xe", demoTime.AddDate(0, 0, -1).Format(time.DateOnly))}}
 	logs := map[string][]map[string]any{"production": gatewayLogs(s, 130), "support-bot": gatewayLogs(s, 12)}
 	s.events["ai-gateway"] = sync.OnceValue(func() []map[string]any { return aiGatewayEvents(logs) })
 	find := func(id string) int {
@@ -245,7 +249,62 @@ func aiGatewayData(s *Server) {
 		gone := list[i]
 		list = slices.Delete(list, i, i+1)
 		delete(logs, r.PathValue("id"))
+		delete(keys, r.PathValue("id"))
 		return Result(gone)
+	})
+
+	// The gateways find the secrets of their keys by name. Those of the demo's own keys are not in the Secrets Store here.
+	inKeys := func(pattern string, do func(r *Request, i int) Response) {
+		method, path, _ := strings.Cut(pattern, " ")
+		s.Handle(method+" /accounts/{account}/ai-gateway/gateways/{id}/provider_configs"+path, func(r *Request) Response {
+			if find(r.PathValue("id")) < 0 {
+				return missing
+			}
+			i := slices.IndexFunc(keys[r.PathValue("id")], func(k map[string]any) bool { return k["id"] == r.PathValue("key") })
+			if i < 0 && path != "" {
+				return missing
+			}
+			return do(r, i)
+		})
+	}
+	inKeys("GET ", func(r *Request, _ int) Response { return Page(r, keys[r.PathValue("id")]) })
+	inKeys("POST ", func(r *Request, _ int) Response {
+		var in struct {
+			Provider string `json:"provider_slug"`
+			Alias    string
+			Default  *bool `json:"default_config"`
+		}
+		r.Decode(&in)
+		g := list[find(r.PathValue("id"))]
+		dash := "_"
+		if g["secret_name_format"] == "internal_id" {
+			dash = "-"
+		}
+		name := fmt.Sprint(g["secret_name_prefix"], in.Provider, dash, in.Alias)
+		at := slices.IndexFunc(*s.secrets, func(m map[string]any) bool { return m["name"] == name })
+		if in.Provider == "" || in.Alias == "" || in.Default == nil || at < 0 || slices.ContainsFunc(keys[r.PathValue("id")], func(k map[string]any) bool { return k["secret_name"] == name }) {
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		}
+		k := key(r.PathValue("id"), in.Provider, in.Alias, "sk-…"+(*s.secrets)[at]["id"].(string)[28:], nil)
+		k["secret_id"], k["secret_name"] = (*s.secrets)[at]["id"], name
+		keys[r.PathValue("id")] = append(keys[r.PathValue("id")], k)
+		return Result(k)
+	})
+	inKeys("PUT /{key}", func(r *Request, i int) Response {
+		var in struct{ Secret string }
+		r.Decode(&in)
+		if in.Secret == "" {
+			return Refuse(http.StatusBadRequest, 7001, "Input validation error")
+		}
+		k := keys[r.PathValue("id")][i]
+		k["secret_preview"], k["modified_at"] = "sk-…"+s.ID()[28:], time.Now().UTC()
+		return Result(k)
+	})
+	inKeys("DELETE /{key}", func(r *Request, i int) Response {
+		k := keys[r.PathValue("id")][i]
+		keys[r.PathValue("id")] = slices.Delete(keys[r.PathValue("id")], i, i+1)
+		*s.secrets = slices.DeleteFunc(*s.secrets, func(m map[string]any) bool { return m["name"] == k["secret_name"] })
+		return Result(k)
 	})
 
 	s.Handle("GET /accounts/{account}/ai-gateway/gateways/{id}/logs", func(r *Request) Response {

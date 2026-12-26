@@ -24,16 +24,18 @@ type tab uint8
 const (
 	tabLogs tab = iota
 	tabUsage
+	tabKeys
 	tabEndpoints
 )
 
-// gatewayPage is a gateway's logs, numbers and URLs.
+// gatewayPage is a gateway's logs, numbers, provider keys and URLs.
 type gatewayPage struct {
 	*overview
 	cx      *core.Scope
 	gateway *core.Signal[Gateway]
 	tab     *core.Signal[tab]
 	history *history
+	keys    *keyring
 	confirm *kit.Confirm
 
 	search, model, provider *core.Signal[string]
@@ -170,6 +172,8 @@ func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
 		next: core.NewSignal(cx, mark{}), loading: core.NewSignal(cx, false), failed: core.NewSignal[error](cx, nil)}
 	usage := core.NewMemo(cx, func() bool { return p.tab.Get() == tabUsage })
 	p.history = newHistory(cx, o.client, g.ID, usage.Get)
+	keys := core.NewMemo(cx, func() bool { return p.tab.Get() == tabKeys })
+	p.keys = newKeyring(cx, o.client, g.ID, func() bool { return p.gateway.Get().Authentication }, p.confirm, keys.Get)
 	p.first = core.NewResource(cx, func() (filters, bool) { return p.filters(), true }, func(ctx context.Context, f filters, info core.ResourceInfo) (firstPage, error) {
 		at := p.found.Load()
 		if at == nil || info.Refetching {
@@ -307,23 +311,30 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 					return kit.Refresh(cx, p.first.Loading, func() { p.first.Refetch(); p.gateways.Refetch() })
 				case tabUsage:
 					return kit.Refresh(cx, p.history.usage.Loading, p.history.usage.Refetch)
+				case tabKeys:
+					return kit.Refresh(cx, p.keys.keys.Loading, p.keys.keys.Refetch)
 				}
 				return nil
 			}),
 			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), OnPress: p.settings, TestID: "settings"},
 			kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashGateway.In(p.client.accountID, id)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
+			core.Show{When: func() bool { return p.tab.Get() == tabKeys }, Then: func(cx *core.Scope) core.Node {
+				return kit.New(ui.Button{Text: locales.AddKey(cx), Icon: lucide.Plus, OnPress: p.keys.add, TestID: "add-key"})
+			}},
 		},
 		Body: core.Group{core.VStack(ui.FillRest,
-			kit.Bar(ui.Tabs[tab]{Label: id, Value: p.tab.Get, OnChange: p.tab.Set, Options: []ui.Option[tab]{{Value: tabLogs, Label: locales.Logs(cx), TestID: "tab-logs"}, {Value: tabUsage, Label: locales.Analytics(cx), TestID: "tab-analytics"}, {Value: tabEndpoints, Label: locales.Endpoints(cx), TestID: "tab-endpoints"}}, TestID: "tabs"}),
+			kit.Bar(ui.Tabs[tab]{Label: id, Value: p.tab.Get, OnChange: p.tab.Set, Options: []ui.Option[tab]{{Value: tabLogs, Label: locales.Logs(cx), TestID: "tab-logs"}, {Value: tabUsage, Label: locales.Analytics(cx), TestID: "tab-analytics"}, {Value: tabKeys, Label: locales.Keys(cx), TestID: "tab-keys"}, {Value: tabEndpoints, Label: locales.Endpoints(cx), TestID: "tab-endpoints"}}, TestID: "tabs"}),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				switch p.tab.Get() {
 				case tabUsage:
 					return p.history.view(cx)
+				case tabKeys:
+					return p.keys.view(cx)
 				case tabEndpoints:
 					return p.endpoints(cx)
 				}
 				return p.logs(cx)
-			})), p.confirm},
+			})), p.keys.form(), p.confirm},
 	}.Screen(cx)
 }
 

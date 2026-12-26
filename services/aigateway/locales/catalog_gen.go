@@ -67,6 +67,14 @@ var Parameters = map[string][]string{
 	"InWhat":       {"hazard", "where"},
 	"Profiles":     {"n"},
 	"Spend":        {"amount", "interval"},
+	"AliasNote":    {"header", "alias"},
+	"ReplaceKeyOf": {"name"},
+	"DeleteKeyOf":  {"name"},
+	"KeyName":      {"provider", "alias"},
+	"LastUsed":     {"date"},
+	"MoreFor":      {"name"},
+	"SecretTaken":  {"name"},
+	"SecretLeft":   {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -87,6 +95,14 @@ type Translation struct {
 	InWhat       func(hazard string, where string) string
 	Profiles     func(n int) string
 	Spend        func(amount string, interval string) string
+	AliasNote    func(header string, alias string) string
+	ReplaceKeyOf func(name string) string
+	DeleteKeyOf  func(name string) string
+	KeyName      func(provider string, alias string) string
+	LastUsed     func(date string) string
+	MoreFor      func(name string) string
+	SecretTaken  func(name string) string
+	SecretLeft   func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -223,6 +239,25 @@ const (
 	textInDashboard
 	textDlp
 	textSpendLimit
+	textKeys
+	textNoKeys
+	textAddKey
+	textAddProviderKey
+	textKeyAdded
+	textChooseProvider
+	textAlias
+	textAliasRule
+	textKey
+	textOpenWithKey
+	textReplaceKey
+	textReplace
+	textKeyReplaced
+	textDeleteKey
+	textDeleteKeyText
+	textDeleteRoleText
+	textKeyDeleted
+	textNoStore
+	textKeyLocked
 	numTexts
 )
 
@@ -357,6 +392,25 @@ var keyOfText = [numTexts]string{
 	"inDashboard",
 	"dlp",
 	"spendLimit",
+	"keys",
+	"noKeys",
+	"addKey",
+	"addProviderKey",
+	"keyAdded",
+	"chooseProvider",
+	"alias",
+	"aliasRule",
+	"key",
+	"openWithKey",
+	"replaceKey",
+	"replace",
+	"keyReplaced",
+	"deleteKey",
+	"deleteKeyText",
+	"deleteRoleText",
+	"keyDeleted",
+	"noStore",
+	"keyLocked",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -489,6 +543,25 @@ Code interpreter abuse
 Set in the dashboard
 Data loss prevention
 Spend limit
+Keys
+No provider keys
+Add key
+Add provider key
+Key added
+Choose a provider
+Alias
+Use letters, digits, _ and hyphens.
+Key
+This gateway is open to anyone, who could then use this key. Require a Cloudflare token in its settings first.
+Replace key…
+Replace
+Key replaced
+Delete key…
+Its secret in the Secrets Store goes too. Requests that rely on it fail from then on.
+Requests that rely on it fail from then on.
+Key deleted
+This account has no Secrets Store. Create it on the page Secrets Store first.
+This needs the permissions AI Gateway: Edit and Secrets Store: Edit.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -621,6 +694,25 @@ Workers Logs 未说明每个请求经过哪个网关，因此这里是所有网�
 在控制台中设置
 数据丢失防护
 消费限额
+密钥
+没有提供商密钥
+添加密钥
+添加提供商密钥
+密钥已添加
+选择提供商
+别名
+请使用字母、数字、_ 和连字符。
+密钥
+此网关对所有人开放，任何人都能使用这个密钥。请先在设置中要求 Cloudflare 令牌。
+替换密钥…
+替换
+密钥已替换
+删除密钥…
+它也会从 Secrets Store 中删除。依赖它的请求随即会失败。
+依赖它的请求随即会失败。
+密钥已删除
+此账户没有 Secrets Store。请先在 Secrets Store 页面创建。
+此操作需要 AI Gateway: Edit 和 Secrets Store: Edit 权限。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -705,6 +797,14 @@ func init() {
 		i18n.MessageSpec{Key: "inWhat", Params: []i18n.Param{{Name: "hazard", Kind: i18n.ParamString}, {Name: "where", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "profiles", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "spend", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}, {Name: "interval", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "aliasNote", Params: []i18n.Param{{Name: "header", Kind: i18n.ParamString}, {Name: "alias", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "replaceKeyOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteKeyOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "keyName", Params: []i18n.Param{{Name: "provider", Kind: i18n.ParamString}, {Name: "alias", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "lastUsed", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "secretTaken", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "secretLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -773,6 +873,30 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Spend != nil {
 		s.Spend = t.Spend
+	}
+	if t.AliasNote != nil {
+		s.AliasNote = t.AliasNote
+	}
+	if t.ReplaceKeyOf != nil {
+		s.ReplaceKeyOf = t.ReplaceKeyOf
+	}
+	if t.DeleteKeyOf != nil {
+		s.DeleteKeyOf = t.DeleteKeyOf
+	}
+	if t.KeyName != nil {
+		s.KeyName = t.KeyName
+	}
+	if t.LastUsed != nil {
+		s.LastUsed = t.LastUsed
+	}
+	if t.MoreFor != nil {
+		s.MoreFor = t.MoreFor
+	}
+	if t.SecretTaken != nil {
+		s.SecretTaken = t.SecretTaken
+	}
+	if t.SecretLeft != nil {
+		s.SecretLeft = t.SecretLeft
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2230,3 +2354,488 @@ func (msgs Messages) Spend(amount string, interval string) string {
 		}
 	}
 }
+
+// Keys says "Keys"
+// in the language the app shows under cx.
+func Keys(cx *core.Scope) string { return textFor(cx, textKeys) }
+
+// Keys is the package's Keys in the language of msgs.
+func (msgs Messages) Keys() string { return msgs.text(textKeys) }
+
+// NoKeys says "No provider keys"
+// in the language the app shows under cx.
+func NoKeys(cx *core.Scope) string { return textFor(cx, textNoKeys) }
+
+// NoKeys is the package's NoKeys in the language of msgs.
+func (msgs Messages) NoKeys() string { return msgs.text(textNoKeys) }
+
+// AddKey says "Add key"
+// in the language the app shows under cx.
+func AddKey(cx *core.Scope) string { return textFor(cx, textAddKey) }
+
+// AddKey is the package's AddKey in the language of msgs.
+func (msgs Messages) AddKey() string { return msgs.text(textAddKey) }
+
+// AddProviderKey says "Add provider key"
+// in the language the app shows under cx.
+func AddProviderKey(cx *core.Scope) string { return textFor(cx, textAddProviderKey) }
+
+// AddProviderKey is the package's AddProviderKey in the language of msgs.
+func (msgs Messages) AddProviderKey() string { return msgs.text(textAddProviderKey) }
+
+// KeyAdded says "Key added"
+// in the language the app shows under cx.
+func KeyAdded(cx *core.Scope) string { return textFor(cx, textKeyAdded) }
+
+// KeyAdded is the package's KeyAdded in the language of msgs.
+func (msgs Messages) KeyAdded() string { return msgs.text(textKeyAdded) }
+
+// ChooseProvider says "Choose a provider"
+// in the language the app shows under cx.
+func ChooseProvider(cx *core.Scope) string { return textFor(cx, textChooseProvider) }
+
+// ChooseProvider is the package's ChooseProvider in the language of msgs.
+func (msgs Messages) ChooseProvider() string { return msgs.text(textChooseProvider) }
+
+// Alias says "Alias"
+// in the language the app shows under cx.
+func Alias(cx *core.Scope) string { return textFor(cx, textAlias) }
+
+// Alias is the package's Alias in the language of msgs.
+func (msgs Messages) Alias() string { return msgs.text(textAlias) }
+
+// AliasRule says "Use letters, digits, _ and hyphens."
+// in the language the app shows under cx.
+func AliasRule(cx *core.Scope) string { return textFor(cx, textAliasRule) }
+
+// AliasRule is the package's AliasRule in the language of msgs.
+func (msgs Messages) AliasRule() string { return msgs.text(textAliasRule) }
+
+// AliasNote says "A request names its key in the header {header}, and gets {alias} without it."
+// in the language the app shows under cx.
+//
+// header is a request header's name, alias the word default as it is written there.
+func AliasNote(cx *core.Scope, header string, alias string) string {
+	return For(cx).AliasNote(header, alias)
+}
+
+// AliasNote is the package's AliasNote in the language of msgs.
+func (msgs Messages) AliasNote(header string, alias string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AliasNote(header, alias))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "aliasNote", header, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AliasNote; f != nil {
+					return f(header, alias)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "aliasNote", header, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AliasNote; f != nil {
+					return f(header, alias)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "A request names its key in the header " + msgs.arg(header) + ", and gets " + msgs.arg(alias) + " without it."
+		case "zh-Hans":
+			return "请求用标头 " + header + " 指定密钥，不指定时使用 " + alias + "。"
+		}
+	}
+}
+
+// Key says "Key"
+// in the language the app shows under cx.
+func Key(cx *core.Scope) string { return textFor(cx, textKey) }
+
+// Key is the package's Key in the language of msgs.
+func (msgs Messages) Key() string { return msgs.text(textKey) }
+
+// OpenWithKey says "This gateway is open to anyone, who could then use this key. Require a Cloudflare token in its settings first."
+// in the language the app shows under cx.
+func OpenWithKey(cx *core.Scope) string { return textFor(cx, textOpenWithKey) }
+
+// OpenWithKey is the package's OpenWithKey in the language of msgs.
+func (msgs Messages) OpenWithKey() string { return msgs.text(textOpenWithKey) }
+
+// ReplaceKey says "Replace key…"
+// in the language the app shows under cx.
+func ReplaceKey(cx *core.Scope) string { return textFor(cx, textReplaceKey) }
+
+// ReplaceKey is the package's ReplaceKey in the language of msgs.
+func (msgs Messages) ReplaceKey() string { return msgs.text(textReplaceKey) }
+
+// ReplaceKeyOf says "Replace the key for {name}"
+// in the language the app shows under cx.
+func ReplaceKeyOf(cx *core.Scope, name string) string { return For(cx).ReplaceKeyOf(name) }
+
+// ReplaceKeyOf is the package's ReplaceKeyOf in the language of msgs.
+func (msgs Messages) ReplaceKeyOf(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReplaceKeyOf(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "replaceKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReplaceKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "replaceKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReplaceKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Replace the key for " + msgs.arg(name)
+		case "zh-Hans":
+			return "替换 " + name + " 的密钥"
+		}
+	}
+}
+
+// Replace says "Replace"
+// in the language the app shows under cx.
+func Replace(cx *core.Scope) string { return textFor(cx, textReplace) }
+
+// Replace is the package's Replace in the language of msgs.
+func (msgs Messages) Replace() string { return msgs.text(textReplace) }
+
+// KeyReplaced says "Key replaced"
+// in the language the app shows under cx.
+func KeyReplaced(cx *core.Scope) string { return textFor(cx, textKeyReplaced) }
+
+// KeyReplaced is the package's KeyReplaced in the language of msgs.
+func (msgs Messages) KeyReplaced() string { return msgs.text(textKeyReplaced) }
+
+// DeleteKey says "Delete key…"
+// in the language the app shows under cx.
+func DeleteKey(cx *core.Scope) string { return textFor(cx, textDeleteKey) }
+
+// DeleteKey is the package's DeleteKey in the language of msgs.
+func (msgs Messages) DeleteKey() string { return msgs.text(textDeleteKey) }
+
+// DeleteKeyOf says "Delete the key for {name}?"
+// in the language the app shows under cx.
+func DeleteKeyOf(cx *core.Scope, name string) string { return For(cx).DeleteKeyOf(name) }
+
+// DeleteKeyOf is the package's DeleteKeyOf in the language of msgs.
+func (msgs Messages) DeleteKeyOf(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteKeyOf(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete the key for " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "删除 " + name + " 的密钥？"
+		}
+	}
+}
+
+// DeleteKeyText says "Its secret in the Secrets Store goes too. Requests that rely on it fail from then on."
+// in the language the app shows under cx.
+func DeleteKeyText(cx *core.Scope) string { return textFor(cx, textDeleteKeyText) }
+
+// DeleteKeyText is the package's DeleteKeyText in the language of msgs.
+func (msgs Messages) DeleteKeyText() string { return msgs.text(textDeleteKeyText) }
+
+// DeleteRoleText says "Requests that rely on it fail from then on."
+// in the language the app shows under cx.
+func DeleteRoleText(cx *core.Scope) string { return textFor(cx, textDeleteRoleText) }
+
+// DeleteRoleText is the package's DeleteRoleText in the language of msgs.
+func (msgs Messages) DeleteRoleText() string { return msgs.text(textDeleteRoleText) }
+
+// KeyDeleted says "Key deleted"
+// in the language the app shows under cx.
+func KeyDeleted(cx *core.Scope) string { return textFor(cx, textKeyDeleted) }
+
+// KeyDeleted is the package's KeyDeleted in the language of msgs.
+func (msgs Messages) KeyDeleted() string { return msgs.text(textKeyDeleted) }
+
+// KeyName says "{provider}, {alias}"
+// in the language the app shows under cx.
+//
+// How a key is called where it has to be told from the others.
+func KeyName(cx *core.Scope, provider string, alias string) string {
+	return For(cx).KeyName(provider, alias)
+}
+
+// KeyName is the package's KeyName in the language of msgs.
+func (msgs Messages) KeyName(provider string, alias string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeyName(provider, alias))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keyName", provider, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeyName; f != nil {
+					return f(provider, alias)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keyName", provider, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeyName; f != nil {
+					return f(provider, alias)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(provider) + ", " + msgs.arg(alias)
+		case "zh-Hans":
+			return provider + "（" + alias + "）"
+		}
+	}
+}
+
+// LastUsed says "last used {date}"
+// in the language the app shows under cx.
+func LastUsed(cx *core.Scope, date string) string { return For(cx).LastUsed(date) }
+
+// LastUsed is the package's LastUsed in the language of msgs.
+func (msgs Messages) LastUsed(date string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LastUsed(date))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "lastUsed", date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LastUsed; f != nil {
+					return f(date)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "lastUsed", date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LastUsed; f != nil {
+					return f(date)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "last used " + msgs.arg(date)
+		case "zh-Hans":
+			return "上次使用：" + date
+		}
+	}
+}
+
+// MoreFor says "Actions for {name}"
+// in the language the app shows under cx.
+func MoreFor(cx *core.Scope, name string) string { return For(cx).MoreFor(name) }
+
+// MoreFor is the package's MoreFor in the language of msgs.
+func (msgs Messages) MoreFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreFor(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Actions for " + msgs.arg(name)
+		case "zh-Hans":
+			return name + " 的操作"
+		}
+	}
+}
+
+// SecretTaken says "The Secrets Store already has a secret called {name}. Choose another alias, or delete that secret there."
+// in the language the app shows under cx.
+func SecretTaken(cx *core.Scope, name string) string { return For(cx).SecretTaken(name) }
+
+// SecretTaken is the package's SecretTaken in the language of msgs.
+func (msgs Messages) SecretTaken(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SecretTaken(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "secretTaken", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SecretTaken; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "secretTaken", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SecretTaken; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The Secrets Store already has a secret called " + msgs.arg(name) + ". Choose another alias, or delete that secret there."
+		case "zh-Hans":
+			return "Secrets Store 中已有名为 " + name + " 的密钥。请换一个别名，或在那里删除它。"
+		}
+	}
+}
+
+// SecretLeft says "The secret {name} is still in the Secrets Store. Delete it there."
+// in the language the app shows under cx.
+func SecretLeft(cx *core.Scope, name string) string { return For(cx).SecretLeft(name) }
+
+// SecretLeft is the package's SecretLeft in the language of msgs.
+func (msgs Messages) SecretLeft(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SecretLeft(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "secretLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SecretLeft; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "secretLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SecretLeft; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The secret " + msgs.arg(name) + " is still in the Secrets Store. Delete it there."
+		case "zh-Hans":
+			return "密钥 " + name + " 仍在 Secrets Store 中，请在那里删除。"
+		}
+	}
+}
+
+// NoStore says "This account has no Secrets Store. Create it on the page Secrets Store first."
+// in the language the app shows under cx.
+func NoStore(cx *core.Scope) string { return textFor(cx, textNoStore) }
+
+// NoStore is the package's NoStore in the language of msgs.
+func (msgs Messages) NoStore() string { return msgs.text(textNoStore) }
+
+// KeyLocked says "This needs the permissions AI Gateway: Edit and Secrets Store: Edit."
+// in the language the app shows under cx.
+func KeyLocked(cx *core.Scope) string { return textFor(cx, textKeyLocked) }
+
+// KeyLocked is the package's KeyLocked in the language of msgs.
+func (msgs Messages) KeyLocked() string { return msgs.text(textKeyLocked) }
