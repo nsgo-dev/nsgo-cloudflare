@@ -185,7 +185,7 @@ var places = []struct {
 	{"zones", "caching", []string{zone}, "id:page-caching", "id:purge-custom"},
 	{"zones", "ssl", []string{zone}, "id:page-ssl", "id:tls_1_3"},
 	{"zones", "security", []string{zone}, "id:page-security", "id:browser_check"},
-	{"zones", "speed", []string{zone}, "id:page-speed", "id:brotli"},
+	{"zones", "speed", []string{zone}, "id:page-speed", "id:rocket_loader"},
 	{"zones", "rules", []string{zone}, "id:page-rules", "id:tab-managed"},
 	{"zones", "managed transforms", []string{zone, "id:page-rules"}, "id:tab-managed", "id:switch-add_security_headers"},
 	{"zones", "page rules", []string{zone, "id:page-rules"}, "id:tab-pagerules", "text:http://example.com/blog/*"},
