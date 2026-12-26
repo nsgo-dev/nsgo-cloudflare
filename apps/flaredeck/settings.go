@@ -36,44 +36,44 @@ var languages = []ui.Option[string]{{Value: "en", Label: "English"}, {Value: "zh
 
 const settingsShortcut = "mod+,"
 
-func (s *state) openSettings() { s.settingsOpen.Set(true) }
+func (w *window) openSettings() { w.settingsOpen.Set(true) }
 
 // settingsButton opens the settings from under the sidebar, which is the way to them on phones and on Linux desktops without a menu bar.
-func (s *state) settingsButton(cx *core.Scope) core.Node {
-	return ui.Button{Icon: lucide.Settings, LabelFunc: func() string { return locales.Settings(cx) }, Variant: ui.ButtonGhost, OnPress: s.openSettings, TestID: "settings"}
+func (w *window) settingsButton(cx *core.Scope) core.Node {
+	return ui.Button{Icon: lucide.Settings, LabelFunc: func() string { return locales.Settings(cx) }, Variant: ui.ButtonGhost, OnPress: w.openSettings, TestID: "settings"}
 }
 
 // settings are over what the window shows, and a page of their own where that is narrow.
-func (s *state) settings(cx *core.Scope) core.Node {
-	kit.Covers(cx, s.settingsOpen.Get)
+func (w *window) settings(cx *core.Scope) core.Node {
+	kit.Covers(cx, w.settingsOpen.Get)
 	cx.Effect(func() {
-		if s.settingsOpen.Get() {
-			cx.DeviceCredentialAvailable(s.lock.offered.Set)
-			if !core.Untracked(cx, s.proxy.task.Busy) {
-				s.proxy.way.Set(s.proxy.stored.GetUntracked().Way)
+		if w.settingsOpen.Get() {
+			cx.DeviceCredentialAvailable(w.lock.offered.Set)
+			if !core.Untracked(cx, w.proxy.task.Busy) {
+				w.proxy.way.Set(w.proxy.stored.GetUntracked().Way)
 			}
 		}
 	})
 	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < ui.CompactWidth })
 	label := func() string { return locales.Settings(cx) }
-	change := func(open bool, _ base.Reason) { s.settingsOpen.Set(open) }
-	closing := func() { s.settingsOpen.Set(false) }
+	change := func(open bool, _ base.Reason) { w.settingsOpen.Set(open) }
+	closing := func() { w.settingsOpen.Set(false) }
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if compact.Get() {
-			return base.Dialog{Open: s.settingsOpen.Get, OnOpenChange: change, LabelFunc: label, TestID: "settings-page",
+			return base.Dialog{Open: w.settingsOpen.Get, OnOpenChange: change, LabelFunc: label, TestID: "settings-page",
 				LayerStyle: core.Style{JustifyContent: core.JustifyStart, AlignItems: core.AlignStretch},
 				PopupStyle: ui.FillRest.Merge(core.Style{Background: core.ColorBackground, Color: core.ColorText, PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea, Bottom: core.EnvSafeArea}}),
 				Children: []core.Node{core.Func(func(cx *core.Scope) core.Node {
 					return kit.Root(cx, func(cx *core.Scope) core.Node {
 						return core.VStack(ui.FillRest, ui.NavHeader{Title: locales.Settings(cx), OnBack: closing, BackLabel: locales.Back(cx)},
-							s.settingsPages(cx, ui.Settings{HideHeading: true, Narrow: func() bool { return true }}))
+							w.settingsPages(cx, ui.Settings{HideHeading: true, Narrow: func() bool { return true }}))
 					})
 				})}}
 		}
-		return ui.SettingsDialog{Open: s.settingsOpen.Get, OnOpenChange: change, Label: core.Untracked(cx, label), TestID: "settings-dialog", Content: func(narrow func() bool) core.Node {
+		return ui.SettingsDialog{Open: w.settingsOpen.Get, OnOpenChange: change, Label: core.Untracked(cx, label), TestID: "settings-dialog", Content: func(narrow func() bool) core.Node {
 			return core.Func(func(cx *core.Scope) core.Node {
 				return kit.Root(cx, func(cx *core.Scope) core.Node {
-					return s.settingsPages(cx, ui.Settings{Title: locales.Settings(cx), Narrow: narrow, OnClose: closing, CloseLabel: locales.Close(cx)})
+					return w.settingsPages(cx, ui.Settings{Title: locales.Settings(cx), Narrow: narrow, OnClose: closing, CloseLabel: locales.Close(cx)})
 				})
 			})
 		}}
@@ -81,14 +81,14 @@ func (s *state) settings(cx *core.Scope) core.Node {
 }
 
 // settingsPages has view show the settings.
-func (s *state) settingsPages(cx *core.Scope, view ui.Settings) core.Node {
-	view.HideSearch, view.Category, view.TestID = true, s.category, "settings-pages"
-	signedIn := core.NewMemo(cx, func() bool { return s.session.Get() != nil })
-	lockable := core.NewMemo(cx, func() bool { return s.lock.offered.Get() || s.lock.after.Get() > 0 })
+func (w *window) settingsPages(cx *core.Scope, view ui.Settings) core.Node {
+	view.HideSearch, view.Category, view.TestID = true, w.category, "settings-pages"
+	signedIn := core.NewMemo(cx, func() bool { return w.session.Get() != nil })
+	lockable := core.NewMemo(cx, func() bool { return w.lock.offered.Get() || w.lock.after.Get() > 0 })
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		view.Categories = []ui.SettingsCategory{s.general(cx, view.Narrow, signedIn.Get(), lockable.Get()),
-			{ID: "sidebar", Title: locales.Sidebar(cx), Icon: lucide.PanelLeft, Groups: []ui.SettingsGroup{{ID: "services", Items: []ui.SettingsItem{{ID: "services", Content: inCard(view.Narrow, s.sidebarSettings)}}}}},
-			{ID: "network", Title: locales.Network(cx), Icon: lucide.Network, Groups: []ui.SettingsGroup{{ID: "proxy", Items: []ui.SettingsItem{{ID: "proxy", Content: inCard(view.Narrow, s.network)}}}}}, s.help(cx)}
+		view.Categories = []ui.SettingsCategory{w.general(cx, view.Narrow, signedIn.Get(), lockable.Get()),
+			{ID: "sidebar", Title: locales.Sidebar(cx), Icon: lucide.PanelLeft, Groups: []ui.SettingsGroup{{ID: "services", Items: []ui.SettingsItem{{ID: "services", Content: inCard(view.Narrow, w.sidebarSettings)}}}}},
+			{ID: "network", Title: locales.Network(cx), Icon: lucide.Network, Groups: []ui.SettingsGroup{{ID: "proxy", Items: []ui.SettingsItem{{ID: "proxy", Content: inCard(view.Narrow, w.network)}}}}}, w.help(cx)}
 		return view
 	})
 }
@@ -103,25 +103,25 @@ func inCard(narrow func() bool, content func(cx *core.Scope, inset core.Edges) c
 	})
 }
 
-func (s *state) general(cx *core.Scope, narrow func() bool, signedIn, lockable bool) ui.SettingsCategory {
+func (w *window) general(cx *core.Scope, narrow func() bool, signedIn, lockable bool) ui.SettingsCategory {
 	choice := func(id, title string, value func() string, set func(string), options func() []ui.Option[string]) ui.SettingsItem {
 		return ui.SettingsItem{ID: id, Title: title, Control: ui.Select[string]{Label: title, Value: value, OnChange: set, OptionsFunc: options, TestID: id, Style: core.Style{Width: core.Pt(168)}}}
 	}
 	groups := []ui.SettingsGroup{{ID: "app", Items: []ui.SettingsItem{
-		choice("appearance", locales.Appearance(cx), s.appearance.Get, s.appearance.Set, func() []ui.Option[string] {
+		choice("appearance", locales.Appearance(cx), w.appearance.Get, w.appearance.Set, func() []ui.Option[string] {
 			var options []ui.Option[string]
-			for _, a := range s.appearanceChoices(cx) {
+			for _, a := range w.appearanceChoices(cx) {
 				options = append(options, ui.Option[string]{Value: a.value, Label: a.label})
 			}
 			return options
 		}),
-		choice("language", locales.Language(cx), s.language.Get, s.speak, func() []ui.Option[string] {
+		choice("language", locales.Language(cx), w.language.Get, w.speak, func() []ui.Option[string] {
 			return slices.Concat([]ui.Option[string]{{Label: locales.System(cx)}}, languages)
 		}),
-		choice("start", locales.OpenWith(cx), s.start.Get, s.start.Set, func() []ui.Option[string] {
+		choice("start", locales.OpenWith(cx), w.start.Get, w.start.Set, func() []ui.Option[string] {
 			options := []ui.Option[string]{{Label: locales.LastUsed(cx)}}
-			for _, v := range s.services() {
-				if s.has(v.ID) {
+			for _, v := range w.services() {
+				if w.has(v.ID) {
 					options = append(options, ui.Option[string]{Value: v.ID, Label: v.Title(cx)})
 				}
 			}
@@ -129,7 +129,7 @@ func (s *state) general(cx *core.Scope, narrow func() bool, signedIn, lockable b
 		}),
 	}}}
 	if lockable {
-		groups[0].Items = append(groups[0].Items, ui.SettingsItem{ID: "lock", Title: locales.Lock(cx), Description: locales.LockAtLaunch(cx), Control: ui.Select[int]{Label: locales.Lock(cx), Value: s.lock.after.Get, OnChange: s.lockAfter, TestID: "lock-after", Style: core.Style{Width: core.Pt(168)}, OptionsFunc: func() []ui.Option[int] {
+		groups[0].Items = append(groups[0].Items, ui.SettingsItem{ID: "lock", Title: locales.Lock(cx), Description: locales.LockAtLaunch(cx), Control: ui.Select[int]{Label: locales.Lock(cx), Value: w.lock.after.Get, OnChange: w.lockAfter, TestID: "lock-after", Style: core.Style{Width: core.Pt(168)}, OptionsFunc: func() []ui.Option[int] {
 			options := []ui.Option[int]{{Label: locales.Off(cx)}}
 			for _, m := range lockMinutes {
 				options = append(options, ui.Option[int]{Value: m, Label: locales.AfterMinutes(cx, m)})
@@ -138,45 +138,45 @@ func (s *state) general(cx *core.Scope, narrow func() bool, signedIn, lockable b
 		}}})
 	}
 	if signedIn {
-		groups = append(groups, ui.SettingsGroup{ID: "sign-ins", Title: locales.SignIns(cx), Items: []ui.SettingsItem{{ID: "sign-ins", Content: inCard(narrow, s.signIns)}}})
+		groups = append(groups, ui.SettingsGroup{ID: "sign-ins", Title: locales.SignIns(cx), Items: []ui.SettingsItem{{ID: "sign-ins", Content: inCard(narrow, w.signIns)}}})
 	}
 	return ui.SettingsCategory{ID: "general", Title: locales.General(cx), Icon: lucide.Settings, Groups: groups}
 }
 
 // speak has the app use language, or the system's for "". Its views are built anew for it, so the user is asked when they hold something.
-func (s *state) speak(language string) {
-	if language == s.language.GetUntracked() {
+func (w *window) speak(language string) {
+	if language == w.language.GetUntracked() {
 		return
 	}
-	s.ask(locales.Leave(s.app), func() {
-		s.language.Set(language)
-		s.app.SetLocale(language)
+	w.ask(locales.Leave(w.app), func() {
+		w.language.Set(language)
+		w.app.SetLocale(language)
 	})
 }
 
 // signIns are the saved logins with the one in use, and the ways to another and out.
-func (s *state) signIns(cx *core.Scope, inset core.Edges) core.Node {
+func (w *window) signIns(cx *core.Scope, inset core.Edges) core.Node {
 	then := func(work func()) func() {
 		return func() {
-			s.settingsOpen.Set(false)
+			w.settingsOpen.Set(false)
 			work()
 		}
 	}
 	return core.VStack(core.Style{Gap: 12, Padding: inset},
-		core.Show{When: func() bool { return !s.demo.Get() && len(s.logins.Get().All) > 0 }, Then: func(cx *core.Scope) core.Node {
-			return core.VStack(core.Style{Gap: 2}, core.Each(func() []login { return s.logins.Get().All }, keyOf, func(cx *core.Scope, l func() login, _ func() int) core.Node {
+		core.Show{When: func() bool { return !w.demo.Get() && len(w.logins.Get().All) > 0 }, Then: func(cx *core.Scope) core.Node {
+			return core.VStack(core.Style{Gap: 2}, core.Each(func() []login { return w.logins.Get().All }, keyOf, func(cx *core.Scope, l func() login, _ func() int) core.Node {
 				key := core.Untracked(cx, l).Key
-				using := func() bool { return s.using() == key }
-				return ui.ListRow{TitleFunc: func() string { name, _ := s.called(cx, key); return name }, SubtitleFunc: func() string { _, detail := s.called(cx, key); return detail }, LabelFunc: func() string { return s.label(cx, key) },
-					Selected: using, OnPress: then(func() { s.use(key) }), TestID: "use-" + key,
+				using := func() bool { return w.using() == key }
+				return ui.ListRow{TitleFunc: func() string { name, _ := w.called(cx, key); return name }, SubtitleFunc: func() string { _, detail := w.called(cx, key); return detail }, LabelFunc: func() string { return w.label(cx, key) },
+					Selected: using, OnPress: then(func() { w.use(key) }), TestID: "use-" + key,
 					Trailing: core.Show{When: using, Then: func(cx *core.Scope) core.Node {
 						return core.Icon{SVGFunc: lucide.Check, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorText}}
 					}}}
 			}))
 		}},
 		core.HStack(core.Style{Gap: 8, RowGap: 8, Wrap: core.Wrap},
-			core.Show{When: func() bool { return !s.demo.Get() }, Then: func(cx *core.Scope) core.Node {
-				return ui.Button{Text: locales.AddSignIn(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, OnPress: then(s.another), TestID: "add-sign-in"}
+			core.Show{When: func() bool { return !w.demo.Get() }, Then: func(cx *core.Scope) core.Node {
+				return ui.Button{Text: locales.AddSignIn(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, OnPress: then(w.another), TestID: "add-sign-in"}
 			}},
-			ui.Button{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, Variant: ui.ButtonSecondary, OnPress: then(s.leave), TestID: "sign-out"}))
+			ui.Button{TextFunc: func() string { return w.leaveLabel(cx) }, Icon: lucide.LogOut, Variant: ui.ButtonSecondary, OnPress: then(w.leave), TestID: "sign-out"}))
 }

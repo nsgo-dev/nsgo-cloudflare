@@ -31,11 +31,15 @@ func (c *counted) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // guarded launches the app where d answers for the system, with what an earlier run stored.
-func guarded(t *testing.T, d *doorman, c *counted, k keychain, stored map[string]string, width core.Points) *nsgotest.App {
+func guarded(t *testing.T, d *doorman, c *counted, k keychain, stored map[string]string, width core.Points, os ...core.OS) *nsgotest.App {
 	t.Helper()
 	t.Setenv(tokenVariable, "")
+	env := environmentOf(core.LifecycleActive)
+	if len(os) > 0 {
+		env.OS = os[0]
+	}
 	var app *nsgotest.App
-	app = nsgotest.StartApp(t, func(app *core.Scope) { open(app, session.Config{HTTPClient: &http.Client{Transport: c}}, k) }, nsgotest.Size(width, 720), nsgotest.Environment(environmentOf(core.LifecycleActive)), nsgotest.Storage(stored), func(a *nsgotest.App) {
+	app = nsgotest.StartApp(t, func(app *core.Scope) { open(app, session.Config{HTTPClient: &http.Client{Transport: c}}, k) }, nsgotest.Size(width, 720), nsgotest.Environment(env), nsgotest.Storage(stored), func(a *nsgotest.App) {
 		a.DeviceCredentialAvailable = !d.none
 		a.AuthenticationAnswer = func(nsgotest.AuthenticationRequest) core.BiometricResult { return d.answer }
 	})

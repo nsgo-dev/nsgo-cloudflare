@@ -187,7 +187,9 @@ func TestBarsSafeArea(t *testing.T) {
 	inUse(app, "Acme Labs")
 	app.WaitFor("id:incident", 5*time.Second)
 	bottom := func(id string) core.Points { b := app.Find(id).Bounds(); return b.Origin.Y + b.Size.Height }
-	room := func(from string) core.Points { return app.Find("role:combobox Account").Bounds().Origin.Y - bottom(from) }
+	room := func(from string) core.Points {
+		return app.Find("role:combobox Account").Bounds().Origin.Y - bottom(from)
+	}
 	if got := room("id:incident"); got > 40 {
 		t.Errorf("the account is %v under the line", got)
 	}

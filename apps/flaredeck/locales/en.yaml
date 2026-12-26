@@ -31,6 +31,7 @@ removeText: "Its credentials are deleted from the keychain. They stay valid at C
 leave: "Leave"
 gone: "The keychain no longer has these credentials. Sign in with them again."
 new: "New…"
+newWindow: "New window"
 find: "Find…"
 refresh: "Refresh"
 back: "Back"
