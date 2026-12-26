@@ -25,6 +25,7 @@ import (
 // bindingPart is the script's bindings, and the dialogs that show, add, change and delete one.
 type bindingPart struct {
 	*scriptPage
+	env *envForm
 	// One dialog shows binding.
 	showing *core.Signal[bool]
 	binding *core.Signal[Binding]
@@ -137,7 +138,7 @@ func kindOf(typ string) bindingKind {
 
 func newBindingPart(s *scriptPage, cx *core.Scope) *bindingPart {
 	text := func() *core.Signal[string] { return core.NewSignal(cx, "") }
-	p := &bindingPart{scriptPage: s, showing: core.NewSignal(cx, false), binding: core.NewSignal(cx, Binding{}), editing: core.NewSignal(cx, false), old: core.NewSignal(cx, Binding{}), typ: core.NewSignal(cx, bindingKinds[0].typ),
+	p := &bindingPart{scriptPage: s, env: newEnvForm(s, cx), showing: core.NewSignal(cx, false), binding: core.NewSignal(cx, Binding{}), editing: core.NewSignal(cx, false), old: core.NewSignal(cx, Binding{}), typ: core.NewSignal(cx, bindingKinds[0].typ),
 		name: text(), text: text(), value: text(), entrypoint: text(), lines: core.NewSignal(cx, false), to: core.NewSignal(cx, Binding{}), opening: core.NewSignal(cx, 0)}
 	type wanted struct {
 		typ     string
@@ -170,6 +171,7 @@ func (p *bindingPart) section(cx *core.Scope) core.Node {
 			})
 		}),
 		ui.FormRow{Title: locales.AddBinding(cx), Variant: ui.FormRowAccent, OnPress: func() { p.edit(Binding{Type: bindingKinds[0].typ}) }, TestID: "add-binding"},
+		ui.FormRow{Title: locales.ImportEnv(cx), Variant: ui.FormRowAccent, OnPress: func() { p.env.open.Set(true) }, TestID: "import-env"},
 	}}
 }
 
@@ -197,7 +199,7 @@ func (p *bindingPart) place(b Binding) Binding {
 }
 
 func (p *bindingPart) dialogs(cx *core.Scope) core.Node {
-	return core.Group{core.Dynamic(func(cx *core.Scope) core.Node { return p.info(cx, p.binding.Get()) }), p.form(cx)}
+	return core.Group{core.Dynamic(func(cx *core.Scope) core.Node { return p.info(cx, p.binding.Get()) }), p.form(cx), p.env.dialog(cx)}
 }
 
 // info shows b whole, with what can be done to it.
