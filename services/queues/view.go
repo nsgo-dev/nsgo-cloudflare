@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's queues, with each one's settings, consumers and messages, which it changes, sends and pulls. It fills what holds it.
+// View lists an account's queues, with each one's settings, consumers, event subscriptions and messages, which it changes, sends and pulls. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -43,16 +43,17 @@ type page struct {
 	query   *core.Signal[string]
 	confirm *kit.Confirm
 
-	settings settingsForm
-	consumer consumerForm
-	send     sendForm
-	shown    shownMessage
+	settings  settingsForm
+	consumer  consumerForm
+	subscribe subscribeForm
+	send      sendForm
+	shown     shownMessage
 }
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx),
-		settings: newSettingsForm(cx), consumer: newConsumerForm(cx), send: newSendForm(cx), shown: newShownMessage(cx)}
+		settings: newSettingsForm(cx), consumer: newConsumerForm(cx), subscribe: newSubscribeForm(cx), send: newSendForm(cx), shown: newShownMessage(cx)}
 	p.queues = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Queue, error) {
 		return client.List(ctx, v.AccountID)
 	})
@@ -65,7 +66,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		}
 		return p.list(cx)
 	})
-	return core.View{Style: ui.FillRest, Children: []core.Node{stack, core.Dynamic(p.settingsDialog), core.Dynamic(p.consumerDialog), core.Dynamic(p.sendDialog), core.Dynamic(p.messageDialog), p.confirm}}
+	return core.View{Style: ui.FillRest, Children: []core.Node{stack, core.Dynamic(p.settingsDialog), core.Dynamic(p.consumerDialog), core.Dynamic(p.subscribeDialog), core.Dynamic(p.sendDialog), core.Dynamic(p.messageDialog), p.confirm}}
 }
 
 func (p *page) back() { p.nav.Pop(1) }

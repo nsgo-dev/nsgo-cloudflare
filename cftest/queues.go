@@ -49,6 +49,96 @@ func (q *queueState) spent(m *queueMessage) bool {
 	return m.attempts >= most
 }
 
+// eventSources are the types of source Cloudflare takes in a subscription to events, with the fields that say which of them it is. There are more by now, with events of their own.
+var eventSources = map[string][]string{"artifacts": nil, "artifacts.repo": {"namespace", "repo_name"}, "browserRun": nil, "email.sending": {"zone_id", "domain"}, "images": nil, "kv": nil, "r2": nil, "superSlurper": nil, "vectorize": nil,
+	"workersAi.model": {"model_name"}, "workersBuilds.worker": {"worker_name"}, "workers.script": {"script_tag"}, "workflows.workflow": {"workflow_name"}}
+
+// subscriptionsData answers the subscriptions of the account's queues to events, those in list to start with. exists reports whether the account in r has a queue.
+func subscriptionsData(s *Server, list []map[string]any, exists func(r *Request, queue string) bool) {
+	accounts := map[string][]map[string]any{AccountID: list}
+	// How Cloudflare words these is not known.
+	bad := func(what string) Response { return Refuse(http.StatusBadRequest, 1001, "Invalid "+what) }
+	missing := Refuse(http.StatusNotFound, 1002, "Subscription not found")
+	const base = "/accounts/{account}/event_subscriptions/subscriptions"
+	s.Handle("GET "+base, func(r *Request) Response {
+		found := []map[string]any{}
+		for _, one := range accounts[r.PathValue("account")] {
+			if to := one["destination"].(map[string]any)["queue_id"]; r.URL.Query().Get("queue_id") == "" || to == r.URL.Query().Get("queue_id") {
+				found = append(found, one)
+			}
+		}
+		return Page(r, found)
+	})
+	s.Handle("POST "+base, func(r *Request) Response {
+		var b struct {
+			Name        string         `json:"name"`
+			Enabled     *bool          `json:"enabled"`
+			Source      map[string]any `json:"source"`
+			Events      []string       `json:"events"`
+			Destination map[string]any `json:"destination"`
+		}
+		r.Decode(&b)
+		kind, _ := b.Source["type"].(string)
+		keys, known := eventSources[kind]
+		queue, _ := b.Destination["queue_id"].(string)
+		switch {
+		case b.Name == "":
+			return bad("name")
+		case !known || slices.ContainsFunc(keys, func(key string) bool { return b.Source[key] == nil || b.Source[key] == "" }):
+			return bad("source")
+		case len(b.Events) == 0:
+			return bad("events")
+		case b.Destination["type"] != "queues.queue" || !exists(r, queue):
+			return bad("destination")
+		}
+		now := time.Now().UTC()
+		one := map[string]any{"id": s.ID(), "name": b.Name, "enabled": b.Enabled == nil || *b.Enabled, "source": b.Source, "events": b.Events, "destination": b.Destination, "created_at": now, "modified_at": now}
+		accounts[r.PathValue("account")] = append(accounts[r.PathValue("account")], one)
+		return Result(one)
+	})
+	of := func(h func(r *Request, one map[string]any) Response) func(r *Request) Response {
+		return func(r *Request) Response {
+			for _, one := range accounts[r.PathValue("account")] {
+				if one["id"] == r.PathValue("subscription") {
+					return h(r, one)
+				}
+			}
+			return missing
+		}
+	}
+	s.Handle("GET "+base+"/{subscription}", of(func(_ *Request, one map[string]any) Response { return Result(one) }))
+	s.Handle("PATCH "+base+"/{subscription}", of(func(r *Request, one map[string]any) Response {
+		var b struct {
+			Name    *string   `json:"name"`
+			Enabled *bool     `json:"enabled"`
+			Events  *[]string `json:"events"`
+		}
+		r.Decode(&b)
+		if b.Name != nil && *b.Name == "" {
+			return bad("name")
+		}
+		if b.Events != nil && len(*b.Events) == 0 {
+			return bad("events")
+		}
+		if b.Name != nil {
+			one["name"] = *b.Name
+		}
+		if b.Enabled != nil {
+			one["enabled"] = *b.Enabled
+		}
+		if b.Events != nil {
+			one["events"] = *b.Events
+		}
+		one["modified_at"] = time.Now().UTC()
+		return Result(one)
+	}))
+	s.Handle("DELETE "+base+"/{subscription}", of(func(r *Request, one map[string]any) Response {
+		account := r.PathValue("account")
+		accounts[account] = slices.DeleteFunc(accounts[account], func(other map[string]any) bool { return other["id"] == one["id"] })
+		return Result(one)
+	}))
+}
+
 // queuesData answers Queues. The first account has queues to start with.
 func queuesData(s *Server) {
 	accounts := map[string][]*queueState{}
@@ -89,7 +179,19 @@ func queuesData(s *Server) {
 		send(uploads, "json", fmt.Sprintf(`{"action":"PutObject","bucket":"acme-media","object":{"key":"products/%04d.jpg","size":%d}}`, 130-i, 180000+i*977), time.Duration(130-i)*7*time.Minute)
 	}
 
-	add(AccountID, "newsletter")
+	newsletter := add(AccountID, "newsletter")
+
+	subscription := func(q *queueState, name string, enabled bool, source map[string]any, events ...string) map[string]any {
+		return map[string]any{"id": s.ID(), "name": name, "enabled": enabled, "source": source, "events": events, "destination": map[string]any{"type": "queues.queue", "queue_id": q.id}, "created_at": demoTime, "modified_at": demoTime}
+	}
+	subscriptionsData(s, []map[string]any{
+		subscription(failed, "fulfilment failures", true, map[string]any{"type": "workflows.workflow", "workflow_name": "order-fulfilment"}, "instance.errored", "instance.terminated"),
+		subscription(failed, "deploys", false, map[string]any{"type": "workersBuilds.worker", "worker_name": "order-worker"}, "build.failed"),
+		subscription(newsletter, "bounces", true, map[string]any{"type": "email.sending", "domain": "example.com", "zone_id": ZoneID}, "message.bounced", "message.complained"),
+		subscription(newsletter, "videos", true, map[string]any{"type": "stream"}, "video_state.ready", "video_state.errored"),
+	}, func(r *Request, queue string) bool {
+		return slices.ContainsFunc(accounts[r.PathValue("account")], func(q *queueState) bool { return q.id == queue })
+	})
 
 	describe := func(q *queueState) map[string]any {
 		return map[string]any{"queue_id": q.id, "queue_name": q.name, "created_on": q.created, "modified_on": q.created,
