@@ -118,6 +118,16 @@ const (
 	textGone
 	textDiscardTitle
 	textDiscard
+	textTemplates
+	textBlockCountry
+	textChallengeLogin
+	textAdminAddresses
+	textNoAgent
+	textOtherSites
+	textBlockXmlrpc
+	textBlockTor
+	textLimitLogin
+	textLimitApi
 	textKept
 	textBlock
 	textManagedChallenge
@@ -256,6 +266,16 @@ var keyOfText = [numTexts]string{
 	"gone",
 	"discardTitle",
 	"discard",
+	"templates",
+	"blockCountry",
+	"challengeLogin",
+	"adminAddresses",
+	"noAgent",
+	"otherSites",
+	"blockXmlrpc",
+	"blockTor",
+	"limitLogin",
+	"limitApi",
 	"kept",
 	"block",
 	"managedChallenge",
@@ -392,6 +412,16 @@ This rule was changed elsewhere. Refresh, then try again.
 This rule was deleted elsewhere. Go back and refresh.
 Discard changes?
 Discard
+Templates
+Block a country
+Challenge the login page
+Admin area from known addresses only
+Challenge requests without a user agent
+Block other websites from using images
+Block WordPress XML-RPC
+Block Tor
+Limit login attempts
+Limit API requests
 Other settings
 Block
 Managed challenge
@@ -528,6 +558,16 @@ IP 访问
 此规则已在别处删除。请返回并刷新。
 放弃更改？
 放弃
+模板
+阻止某个国家/地区
+质询登录页
+管理后台只允许已知地址
+质询没有用户代理的请求
+阻止其他网站使用图片
+阻止 WordPress XML-RPC
+阻止 Tor
+限制登录尝试
+限制 API 请求
 其他设置
 阻止
 托管质询
@@ -1119,6 +1159,76 @@ func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
 
 // Discard is the package's Discard in the language of msgs.
 func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// Templates says "Templates"
+// in the language the app shows under cx.
+func Templates(cx *core.Scope) string { return textFor(cx, textTemplates) }
+
+// Templates is the package's Templates in the language of msgs.
+func (msgs Messages) Templates() string { return msgs.text(textTemplates) }
+
+// BlockCountry says "Block a country"
+// in the language the app shows under cx.
+func BlockCountry(cx *core.Scope) string { return textFor(cx, textBlockCountry) }
+
+// BlockCountry is the package's BlockCountry in the language of msgs.
+func (msgs Messages) BlockCountry() string { return msgs.text(textBlockCountry) }
+
+// ChallengeLogin says "Challenge the login page"
+// in the language the app shows under cx.
+func ChallengeLogin(cx *core.Scope) string { return textFor(cx, textChallengeLogin) }
+
+// ChallengeLogin is the package's ChallengeLogin in the language of msgs.
+func (msgs Messages) ChallengeLogin() string { return msgs.text(textChallengeLogin) }
+
+// AdminAddresses says "Admin area from known addresses only"
+// in the language the app shows under cx.
+func AdminAddresses(cx *core.Scope) string { return textFor(cx, textAdminAddresses) }
+
+// AdminAddresses is the package's AdminAddresses in the language of msgs.
+func (msgs Messages) AdminAddresses() string { return msgs.text(textAdminAddresses) }
+
+// NoAgent says "Challenge requests without a user agent"
+// in the language the app shows under cx.
+func NoAgent(cx *core.Scope) string { return textFor(cx, textNoAgent) }
+
+// NoAgent is the package's NoAgent in the language of msgs.
+func (msgs Messages) NoAgent() string { return msgs.text(textNoAgent) }
+
+// OtherSites says "Block other websites from using images"
+// in the language the app shows under cx.
+func OtherSites(cx *core.Scope) string { return textFor(cx, textOtherSites) }
+
+// OtherSites is the package's OtherSites in the language of msgs.
+func (msgs Messages) OtherSites() string { return msgs.text(textOtherSites) }
+
+// BlockXmlrpc says "Block WordPress XML-RPC"
+// in the language the app shows under cx.
+func BlockXmlrpc(cx *core.Scope) string { return textFor(cx, textBlockXmlrpc) }
+
+// BlockXmlrpc is the package's BlockXmlrpc in the language of msgs.
+func (msgs Messages) BlockXmlrpc() string { return msgs.text(textBlockXmlrpc) }
+
+// BlockTor says "Block Tor"
+// in the language the app shows under cx.
+func BlockTor(cx *core.Scope) string { return textFor(cx, textBlockTor) }
+
+// BlockTor is the package's BlockTor in the language of msgs.
+func (msgs Messages) BlockTor() string { return msgs.text(textBlockTor) }
+
+// LimitLogin says "Limit login attempts"
+// in the language the app shows under cx.
+func LimitLogin(cx *core.Scope) string { return textFor(cx, textLimitLogin) }
+
+// LimitLogin is the package's LimitLogin in the language of msgs.
+func (msgs Messages) LimitLogin() string { return msgs.text(textLimitLogin) }
+
+// LimitApi says "Limit API requests"
+// in the language the app shows under cx.
+func LimitApi(cx *core.Scope) string { return textFor(cx, textLimitApi) }
+
+// LimitApi is the package's LimitApi in the language of msgs.
+func (msgs Messages) LimitApi() string { return msgs.text(textLimitApi) }
 
 // Kept says "Other settings"
 // in the language the app shows under cx.

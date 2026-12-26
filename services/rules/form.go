@@ -216,14 +216,6 @@ func (f *rulePage) leave() {
 	})
 }
 
-// zone is the zone's name, or an example of one.
-func (f *rulePage) zone() string {
-	if f.ZoneName == "" {
-		return "example.com"
-	}
-	return f.ZoneName
-}
-
 func (f *rulePage) example() string {
 	switch f.phase {
 	case CacheRules:
@@ -243,6 +235,7 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 	}
 	actions = append(actions, ui.Button{Text: kit.SaveLabel(cx), Busy: f.saving.Busy, Disabled: func() bool { return !f.valid() }, OnPress: f.save, TestID: "form-save"})
 	fields := []core.Node{
+		core.Show{When: func() bool { return f.old.ID == "" }, Then: f.templates},
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
 		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(cx, f.phase, f.expression, locales.Expression(cx), f.example(), 3, "expression")},
 		f.part.view(cx),
