@@ -262,11 +262,26 @@ func (f *rulePage) headerCard(cx *core.Scope, r *headerRow, index func() int, re
 		}
 	}
 	number := func() string { return strconv.Itoa(index() + 1) }
-	return core.View{Style: core.Style{Gap: 8, Padding: core.All(10), CornerRadius: ui.RadiusControl, BorderWidth: 1, BorderColor: ui.ColorLine}, TestIDFunc: func() string { return "header-" + number() }, Children: []core.Node{
-		core.HStack(core.Style{Gap: 8},
-			ui.Select[string]{Options: options, Value: r.op.Get, OnChange: choose, Label: locales.Change(cx), Style: core.Style{Width: core.Pt(130)}, TestID: "header-op"},
-			ui.Input{Label: locales.HeaderName(cx), Placeholder: locales.HeaderName(cx), Value: r.name.Get, OnChange: r.name.Set, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "header-name", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}},
-			ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return locales.LeaveOut(cx, number()) }, OnPress: func() { remove(r.key) }, TestID: "header-remove"}),
+	width := core.NewSignal(cx, core.Points(0))
+	narrow := core.NewMemo(cx, func() bool {
+		w := width.Get()
+		if w == 0 {
+			w = cx.Env().Window().Width
+		}
+		return w < 420
+	})
+	return core.View{Style: core.Style{Gap: 8, Padding: core.All(10), CornerRadius: ui.RadiusControl, BorderWidth: 1, BorderColor: ui.ColorLine}, TestIDFunc: func() string { return "header-" + number() }, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			operation := ui.Select[string]{Options: options, Value: r.op.Get, OnChange: choose, Label: locales.Change(cx), Style: core.Style{Width: core.Pt(130)}, TestID: "header-op"}
+			name := ui.Input{Label: locales.HeaderName(cx), Placeholder: locales.HeaderName(cx), Value: r.name.Get, OnChange: r.name.Set, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "header-name"}
+			leave := ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return locales.LeaveOut(cx, number()) }, OnPress: func() { remove(r.key) }, TestID: "header-remove"}
+			if narrow.Get() {
+				// Beside the operation a name such as Content-Security-Policy would be cut.
+				return core.VStack(core.Style{Gap: 8}, core.HStack(core.Style{Gap: 8, JustifyContent: core.JustifySpaceBetween}, operation, leave), name)
+			}
+			name.Style = core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
+			return core.HStack(core.Style{Gap: 8}, operation, name, leave)
+		}),
 		core.Show{When: func() bool { return r.op.Get() != RemoveHeader }, Then: func(cx *core.Scope) core.Node {
 			return r.value.input(f.phase, locales.HeaderValue(cx), locales.HeaderValue(cx), "ip.src.country", "header-value")
 		}},
