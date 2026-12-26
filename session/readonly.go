@@ -17,7 +17,7 @@ func (s *Session) ReadOnly() bool { return s.readOnly }
 
 var (
 	// questions are the paths of a POST that asks for something: those whose reference takes a token that may only read. A Worker's live log is among them, which begins with a POST and ends with the DELETE that tailEnd matches.
-	questions = regexp.MustCompile(`^accounts/[^/]+/(vectorize/v2/indexes/[^/]+/(query|get_by_ids)|workers/observability/telemetry/(query|keys|values)|storage/kv/namespaces/[^/]+/bulk/get|queues/[^/]+/messages/peek|registrar/domain-check|workers/scripts/[^/]+/tails)$`)
+	questions = regexp.MustCompile(`^accounts/[^/]+/(vectorize/v2/indexes/[^/]+/(query|get_by_ids)|workers/observability/telemetry/(query|keys|values)|storage/kv/namespaces/[^/]+/bulk/get|queues/[^/]+/messages/peek|registrar/domain-check|request-tracer/trace|workers/scripts/[^/]+/tails)$`)
 	tailEnd   = regexp.MustCompile(`^accounts/[^/]+/workers/scripts/[^/]+/tails/[^/]+$`)
 	// statements are where D1 and Durable Objects run SQL, which may do anything.
 	statements = regexp.MustCompile(`^accounts/[^/]+/(d1/database/[^/]+/(query|raw)|workers/durable_objects/namespaces/[^/]+/query/v2)$`)

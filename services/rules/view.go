@@ -15,13 +15,13 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's rules of every phase of this package, edits them, its snippets and its error pages, turns its managed transforms and URL normalization on and off, and lists its page rules. It fills what holds it.
+// View shows a zone's rules of every phase of this package, edits them, its snippets and its error pages, tries which of them a request meets, turns its managed transforms and URL normalization on and off, and lists its page rules. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
 	// ZoneName stands in the examples of empty fields.
 	ZoneName string
-	// AccountID is for the way to Cloudflare's dashboard, which asks for the account without it.
+	// AccountID is for the trace of a request, which is not there without it, and for the way to Cloudflare's dashboard, which asks for the account then.
 	AccountID string
 	// Back, when set, puts a back button before the title, as in a page of a zone.
 	Back func()
@@ -44,11 +44,12 @@ var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders),
 // tabsWidth is about what every tab takes; a narrower page has a menu of them, and where a font is wider the tabs scroll.
 const tabsWidth core.Points = 1000
 
-// route is a page of the stack: the tabs, the form of a rule of phase, whose rule has no ID when it is new, or that of snippet, which has no name then.
+// route is a page of the stack: the tabs, the form of a rule of phase, whose rule has no ID when it is new, or that of snippet, which has no name then, or the trace of a request.
 type route struct {
 	phase   Phase
 	rule    Rule
 	snippet *Snippet
+	trace   bool
 }
 
 // page is the view's state. Each tab loads as it is first shown.
@@ -81,6 +82,9 @@ func (v View) build(cx *core.Scope) core.Node {
 			}
 			if r.snippet != nil {
 				return newSnippetPage(p.snippets, cx, r.snippet).screen(cx)
+			}
+			if r.trace {
+				return newTracePage(p, cx).screen(cx)
 			}
 			if v.Back != nil {
 				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -168,13 +172,21 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		return core.Group{}
 	})
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		place := kit.DashRules
 		switch p.tab.Get() {
 		case tabPageRules:
-			return kit.DashboardMenu(cx, kit.DashPageRules.In(p.AccountID, p.ZoneName))
+			place = kit.DashPageRules
 		case tabErrorPages:
-			return kit.DashboardMenu(cx, kit.DashErrorPages.In(p.AccountID, p.ZoneName))
+			place = kit.DashErrorPages
 		}
-		return kit.DashboardMenu(cx, kit.DashRules.In(p.AccountID, p.ZoneName))
+		address := place.In(p.AccountID, p.ZoneName)
+		if p.AccountID == "" {
+			return kit.DashboardMenu(cx, address)
+		}
+		// A trace needs the account.
+		return kit.More(core.NewSignal(cx, false), locales.More(cx),
+			ui.MenuItem{Text: locales.TraceTitle(cx), Icon: lucide.Crosshair, TestID: "trace-request", OnSelect: func() { p.nav.Push(route{trace: true}) }},
+			kit.InDashboard(cx, address))
 	})
 	return kit.Page{Title: locales.Title(cx), TestID: "rules", Body: body, Actions: []core.Node{
 		kit.Refresh(cx, func() bool { return p.at(p.tab.Get()).loading() }, func() { p.at(p.tab.GetUntracked()).refresh() }), menu, add}}.Screen(cx)

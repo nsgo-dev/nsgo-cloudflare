@@ -52,7 +52,7 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 | 字段 | 界面 | 用途 |
 | --- | --- | --- |
 | `Back` | 全部 | 在第一页的标题前放一个返回按钮，供你把界面作为自己导航里的一页时使用 |
-| `AccountID` | `dns`、`rules`、`firewall`、`customhostnames`、`zaraz`；`zones` 的 `Caching`、`SSL`、`Speed`、`SpeedTests`、`HealthChecks` 和 `Crawlers` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
+| `AccountID` | `dns`、`rules`、`firewall`、`customhostnames`、`zaraz`；`zones` 的 `Caching`、`SSL`、`Speed`、`SpeedTests`、`HealthChecks` 和 `Crawlers` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问。`rules` 的跟踪请求需要它 |
 | `Free` | `dns`；`zones` 的 `HealthChecks` 和 `Crawlers` | 隐藏免费计划的网站没有的内容，例如 DNS 记录的标签 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
 | `Item` | 列表里的项目有自己页面的全部服务，即除 `home`、`account`、`audit`、`billing` 和单个网站的视图以外 | 在列表之上直接打开这个 ID 或名称的项目。有管辖区或命名空间时写在前面，例如 `r2` 的 `eu/backups`，具体见各个包的说明。项目已不存在时会提示，并留在列表 |

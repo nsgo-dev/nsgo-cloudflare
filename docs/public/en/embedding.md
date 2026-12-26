@@ -52,7 +52,7 @@ Some take more:
 | Field | Views | Purpose |
 | --- | --- | --- |
 | `Back` | Every one | Puts a back button before the first page's title, for a view that is a page of your own navigation |
-| `AccountID` | `dns`, `rules`, `firewall`, `customhostnames`, `zaraz`; `Caching`, `SSL`, `Speed`, `SpeedTests`, `HealthChecks` and `Crawlers` of `zones` | Has **Open in dashboard** go to the account without asking which |
+| `AccountID` | `dns`, `rules`, `firewall`, `customhostnames`, `zaraz`; `Caching`, `SSL`, `Speed`, `SpeedTests`, `HealthChecks` and `Crawlers` of `zones` | Has **Open in dashboard** go to the account without asking which. The request trace of `rules` needs it |
 | `Free` | `dns`; `HealthChecks` and `Crawlers` of `zones` | Leaves out what a zone on the free plan does not have, such as tags of DNS records |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
 | `Item` | Every one that lists what has a page: all but `home`, `account`, `audit`, `billing` and those of a website | Opens the item with this ID or name over the list, with its jurisdiction or namespace before it where the package says so, as in `eu/backups` for `r2`. One that is gone says so and leaves the list |

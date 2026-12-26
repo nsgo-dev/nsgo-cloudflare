@@ -325,6 +325,18 @@ const (
 	textPageWafChallenge
 	textPageInteractive
 	textPageNonInteractive
+	textMore
+	textTraceTitle
+	textTraceMethod
+	textTraceCountry
+	textTraceRun
+	textTraceAll
+	textTraceMissed
+	textTraceNone
+	textTraceOther
+	textPhaseFirewall
+	textPhaseManaged
+	textPhaseLimits
 	numTexts
 )
 
@@ -552,6 +564,18 @@ var keyOfText = [numTexts]string{
 	"pageWafChallenge",
 	"pageInteractive",
 	"pageNonInteractive",
+	"more",
+	"traceTitle",
+	"traceMethod",
+	"traceCountry",
+	"traceRun",
+	"traceAll",
+	"traceMissed",
+	"traceNone",
+	"traceOther",
+	"phaseFirewall",
+	"phaseManaged",
+	"phaseLimits",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -777,6 +801,18 @@ IP or country challenge
 WAF challenge
 Interactive challenge
 Non-interactive challenge
+More
+Trace a request
+Method
+Country
+Trace
+Show what did not match
+No match
+Nothing matched this request.
+Others
+Custom rules
+Managed rules
+Rate limiting rules
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1002,6 +1038,18 @@ IP 或国家/地区质询
 WAF 质询
 交互式质询
 非交互式质询
+更多
+跟踪请求
+方法
+国家/地区
+跟踪
+显示未匹配的项目
+未匹配
+没有规则匹配此请求。
+其他
+自定义规则
+托管规则
+速率限制规则
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3508,3 +3556,87 @@ func PageNonInteractive(cx *core.Scope) string { return textFor(cx, textPageNonI
 
 // PageNonInteractive is the package's PageNonInteractive in the language of msgs.
 func (msgs Messages) PageNonInteractive() string { return msgs.text(textPageNonInteractive) }
+
+// More says "More"
+// in the language the app shows under cx.
+func More(cx *core.Scope) string { return textFor(cx, textMore) }
+
+// More is the package's More in the language of msgs.
+func (msgs Messages) More() string { return msgs.text(textMore) }
+
+// TraceTitle says "Trace a request"
+// in the language the app shows under cx.
+func TraceTitle(cx *core.Scope) string { return textFor(cx, textTraceTitle) }
+
+// TraceTitle is the package's TraceTitle in the language of msgs.
+func (msgs Messages) TraceTitle() string { return msgs.text(textTraceTitle) }
+
+// TraceMethod says "Method"
+// in the language the app shows under cx.
+func TraceMethod(cx *core.Scope) string { return textFor(cx, textTraceMethod) }
+
+// TraceMethod is the package's TraceMethod in the language of msgs.
+func (msgs Messages) TraceMethod() string { return msgs.text(textTraceMethod) }
+
+// TraceCountry says "Country"
+// in the language the app shows under cx.
+func TraceCountry(cx *core.Scope) string { return textFor(cx, textTraceCountry) }
+
+// TraceCountry is the package's TraceCountry in the language of msgs.
+func (msgs Messages) TraceCountry() string { return msgs.text(textTraceCountry) }
+
+// TraceRun says "Trace"
+// in the language the app shows under cx.
+func TraceRun(cx *core.Scope) string { return textFor(cx, textTraceRun) }
+
+// TraceRun is the package's TraceRun in the language of msgs.
+func (msgs Messages) TraceRun() string { return msgs.text(textTraceRun) }
+
+// TraceAll says "Show what did not match"
+// in the language the app shows under cx.
+func TraceAll(cx *core.Scope) string { return textFor(cx, textTraceAll) }
+
+// TraceAll is the package's TraceAll in the language of msgs.
+func (msgs Messages) TraceAll() string { return msgs.text(textTraceAll) }
+
+// TraceMissed says "No match"
+// in the language the app shows under cx.
+func TraceMissed(cx *core.Scope) string { return textFor(cx, textTraceMissed) }
+
+// TraceMissed is the package's TraceMissed in the language of msgs.
+func (msgs Messages) TraceMissed() string { return msgs.text(textTraceMissed) }
+
+// TraceNone says "Nothing matched this request."
+// in the language the app shows under cx.
+func TraceNone(cx *core.Scope) string { return textFor(cx, textTraceNone) }
+
+// TraceNone is the package's TraceNone in the language of msgs.
+func (msgs Messages) TraceNone() string { return msgs.text(textTraceNone) }
+
+// TraceOther says "Others"
+// in the language the app shows under cx.
+func TraceOther(cx *core.Scope) string { return textFor(cx, textTraceOther) }
+
+// TraceOther is the package's TraceOther in the language of msgs.
+func (msgs Messages) TraceOther() string { return msgs.text(textTraceOther) }
+
+// PhaseFirewall says "Custom rules"
+// in the language the app shows under cx.
+func PhaseFirewall(cx *core.Scope) string { return textFor(cx, textPhaseFirewall) }
+
+// PhaseFirewall is the package's PhaseFirewall in the language of msgs.
+func (msgs Messages) PhaseFirewall() string { return msgs.text(textPhaseFirewall) }
+
+// PhaseManaged says "Managed rules"
+// in the language the app shows under cx.
+func PhaseManaged(cx *core.Scope) string { return textFor(cx, textPhaseManaged) }
+
+// PhaseManaged is the package's PhaseManaged in the language of msgs.
+func (msgs Messages) PhaseManaged() string { return msgs.text(textPhaseManaged) }
+
+// PhaseLimits says "Rate limiting rules"
+// in the language the app shows under cx.
+func PhaseLimits(cx *core.Scope) string { return textFor(cx, textPhaseLimits) }
+
+// PhaseLimits is the package's PhaseLimits in the language of msgs.
+func (msgs Messages) PhaseLimits() string { return msgs.text(textPhaseLimits) }

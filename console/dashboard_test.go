@@ -195,16 +195,12 @@ func TestDashboardZonePages(t *testing.T) {
 		app.Press("id:page-" + page)
 		app.WaitForGone("id:page-dns", 5*time.Second)
 		app.Advance(time.Second)
-		menu := "id:" + page + " >> id:menu"
-		if page == "dns" || page == "zaraz" {
-			menu = "id:" + page + " >> label:More"
-		}
 		at := dash + `example\.com/` + want
 		if page == "loadbalancing" || page == "zaraz" {
 			// The dashboard has them among the account's pages: the pools are the account's, and Zaraz asks for the website there.
 			at = dash + want
 		}
-		opens(t, app, menu, at)
+		opens(t, app, "id:"+page+" >> label:More", at)
 		app.Back()
 	}
 }
