@@ -87,7 +87,10 @@ func (p *page) policyTable(cx *core.Scope, kind string, open func(Policy)) core.
 			if kind == DNS {
 				columns = append(columns, kit.Column[Policy]{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() Policy) core.Node {
 					// Nothing of a shared one can be changed here.
-					return core.Show{When: func() bool { return !row().ReadOnly }, Then: func(cx *core.Scope) core.Node { return p.policyMenu(cx, row, all.Get, index) }}
+					return core.Show{When: func() bool { return !row().ReadOnly }, Then: func(cx *core.Scope) core.Node { return p.policyMenu(cx, row, all.Get, index) }, Else: func(*core.Scope) core.Node {
+						// The menu's place stays, or the switch beside it would leave the line of the others where rows stack.
+						return core.View{Style: core.Style{Visibility: core.VisibilityHidden}, Children: []core.Node{menuButton(func() string { return "" })}}
+					}}
 				}})
 			}
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.FilterPolicies(cx))),
@@ -146,8 +149,12 @@ func (p *page) policyMenu(cx *core.Scope, row func() Policy, all func() []Policy
 	open := core.NewSignal(cx, false)
 	label := func() string { return locales.MoreFor(cx, policyName(cx, row())) }
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, LabelFunc: label, TestID: "policy-menu",
-		Trigger: ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
+		Trigger: menuButton(label), Placement: core.PlaceBottom, Align: core.AlignEnd,
 		Children: p.policyItems(cx, row, all, index)}
+}
+
+func menuButton(label func() string) ui.Button {
+	return ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}
 }
 
 // current is the policies as they show.

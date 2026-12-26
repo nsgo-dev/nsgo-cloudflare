@@ -162,7 +162,8 @@ func (d *locationPage) sections(cx *core.Scope) core.Node {
 				ui.FormRow{Title: locales.Updated(cx), Value: func() string { return kit.Time(cx, l.Updated) }},
 			}})
 		if list := l.Settings(); len(list) > 0 {
-			sections = append(sections, kept(cx, list))
+			sections = append(sections, ui.FormSection{Title: locales.Kept(cx), Children: []core.Node{core.View{Style: core.Style{Padding: core.Symmetric(8, 12)}, Children: []core.Node{
+				core.Text{Content: settingLines(list), Selectable: core.SelectableOn, Style: ui.TypeCode, TestID: "kept"}}}}})
 		}
 		return kit.Scroll(sections...)
 	})

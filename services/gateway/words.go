@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
@@ -166,13 +165,15 @@ func (p *page) valueText(kind ConditionKind, value string) string {
 func (p *page) summary(cx *core.Scope, o Policy) string {
 	text := oneLine(o.Traffic)
 	if m, ok := ParseMatch(o.Traffic); ok {
-		parts := make([]string, len(m.Conditions))
 		for i, c := range m.Conditions {
-			parts[i] = p.conditionText(cx, c)
-		}
-		lang := cx.Env().Language()
-		if text = i18n.FormatList(lang, parts, i18n.Conjunction, i18n.LongWidth); m.Any {
-			text = i18n.FormatList(lang, parts, i18n.Disjunction, i18n.LongWidth)
+			switch next := p.conditionText(cx, c); {
+			case i == 0:
+				text = next
+			case m.Any:
+				text = locales.EitherOf(cx, text, next)
+			default:
+				text = locales.BothOf(cx, text, next)
+			}
 		}
 	}
 	var more []string
@@ -216,11 +217,16 @@ func code(text string, testID string) core.Node {
 
 // kept is a box of the settings that show but are edited elsewhere.
 func kept(cx *core.Scope, list []Setting) core.Node {
+	return kit.Field{Label: locales.Kept(cx), Control: code(settingLines(list), "kept")}
+}
+
+// settingLines is list with a line for each.
+func settingLines(list []Setting) string {
 	lines := make([]string, len(list))
 	for i, s := range list {
 		lines[i] = s.Name + ": " + s.Value
 	}
-	return kit.Field{Label: locales.Kept(cx), Control: code(strings.Join(lines, "\n"), "kept")}
+	return strings.Join(lines, "\n")
 }
 
 func complaint(text func() string, testID string) core.Node {

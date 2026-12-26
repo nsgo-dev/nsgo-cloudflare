@@ -171,13 +171,23 @@ func ranking[T any](cx *core.Scope, a *activity, list []T, row func(T) (ui.FormR
 			text := kit.Count(cx, count)
 			// The two are counted one after the other, so a list may be ahead.
 			if all := a.total(); all > 0 {
-				text += " · " + i18n.FormatNumberWith(cx.Env().Language(), min(count/all, 1), i18n.NumberOptions{Percent: true, MaxFraction: 1})
+				text += " · " + shareText(cx, min(count/all, 1))
 			}
 			return text
 		}
 		rows[i] = kit.Row(r)
 	}
 	return ui.FormSection{TestID: "ranking", Children: rows}
+}
+
+// shareText is a part of all in percent. What rounds to nothing is still there.
+func shareText(cx *core.Scope, share float64) string {
+	const least = 0.001
+	less := ""
+	if share > 0 && share < least/2 {
+		less, share = "<", least
+	}
+	return less + i18n.FormatNumberWith(cx.Env().Language(), share, i18n.NumberOptions{Percent: true, MaxFraction: 1})
 }
 
 // decisionText is what Gateway did with a query, and why.

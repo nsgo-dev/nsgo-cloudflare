@@ -343,7 +343,7 @@ func TestLocationKeepsSettings(t *testing.T) {
 func TestCatalog(t *testing.T) {
 	c := client(cftest.Demo())
 	categories, err := c.Categories(t.Context(), cftest.AccountID)
-	if err != nil || len(categories) != 8 || categories[1].Name != "Adult Themes" || len(categories[1].Children) != 3 {
+	if err != nil || len(categories) != 9 || categories[1].Name != "Adult Themes" || len(categories[1].Children) != 3 {
 		t.Fatalf("Categories = %+v, %v", categories, err)
 	}
 	apps, err := c.Apps(t.Context(), cftest.AccountID)

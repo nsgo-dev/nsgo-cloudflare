@@ -62,6 +62,8 @@ var Parameters = map[string][]string{
 	"DeleteTitle":    {"name"},
 	"DeleteUsedText": {"n"},
 	"IsNot":          {"what", "values"},
+	"BothOf":         {"first", "second"},
+	"EitherOf":       {"first", "second"},
 	"Choose":         {"kind"},
 	"AllIn":          {"name"},
 	"BadDomain":      {"value"},
@@ -83,6 +85,8 @@ type Translation struct {
 	DeleteTitle    func(name string) string
 	DeleteUsedText func(n int) string
 	IsNot          func(what string, values string) string
+	BothOf         func(first string, second string) string
+	EitherOf       func(first string, second string) string
 	Choose         func(kind string) string
 	AllIn          func(name string) string
 	BadDomain      func(value string) string
@@ -478,6 +482,8 @@ func init() {
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteUsedText", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "isNot", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}, {Name: "values", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "bothOf", Params: []i18n.Param{{Name: "first", Kind: i18n.ParamString}, {Name: "second", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "eitherOf", Params: []i18n.Param{{Name: "first", Kind: i18n.ParamString}, {Name: "second", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "choose", Params: []i18n.Param{{Name: "kind", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "allIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badDomain", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
@@ -537,6 +543,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.IsNot != nil {
 		s.IsNot = t.IsNot
+	}
+	if t.BothOf != nil {
+		s.BothOf = t.BothOf
+	}
+	if t.EitherOf != nil {
+		s.EitherOf = t.EitherOf
 	}
 	if t.Choose != nil {
 		s.Choose = t.Choose
@@ -1442,6 +1454,98 @@ func (msgs Messages) IsNot(what string, values string) string {
 			return msgs.arg(what) + " not " + msgs.arg(values)
 		case "zh-Hans":
 			return what + "不是 " + values
+		}
+	}
+}
+
+// BothOf says "{first} and {second}"
+// in the language the app shows under cx.
+//
+// Conditions of a policy that all hold, such as: Application type File Sharing and Application not Dropbox.
+func BothOf(cx *core.Scope, first string, second string) string { return For(cx).BothOf(first, second) }
+
+// BothOf is the package's BothOf in the language of msgs.
+func (msgs Messages) BothOf(first string, second string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BothOf(first, second))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "bothOf", first, second); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BothOf; f != nil {
+					return f(first, second)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "bothOf", first, second); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BothOf; f != nil {
+					return f(first, second)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(first) + " and " + msgs.arg(second)
+		case "zh-Hans":
+			return first + "，且" + second
+		}
+	}
+}
+
+// EitherOf says "{first} or {second}"
+// in the language the app shows under cx.
+//
+// Conditions of a policy of which one is enough.
+func EitherOf(cx *core.Scope, first string, second string) string {
+	return For(cx).EitherOf(first, second)
+}
+
+// EitherOf is the package's EitherOf in the language of msgs.
+func (msgs Messages) EitherOf(first string, second string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EitherOf(first, second))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "eitherOf", first, second); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EitherOf; f != nil {
+					return f(first, second)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "eitherOf", first, second); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EitherOf; f != nil {
+					return f(first, second)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(first) + " or " + msgs.arg(second)
+		case "zh-Hans":
+			return first + "，或" + second
 		}
 	}
 }

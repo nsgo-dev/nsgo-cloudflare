@@ -180,7 +180,10 @@ func drawn(v *nsgotest.View) (texts []string) {
 // within are the names of the controls inside v that can be used now.
 func within(v *nsgotest.View) (names []string) {
 	for _, c := range v.Children {
-		if c.Events.Has(nsgotest.EventPress) && !c.Style.Hidden && !c.Props.Disabled {
+		if c.Style.Hidden {
+			continue
+		}
+		if c.Events.Has(nsgotest.EventPress) && !c.Props.Disabled {
 			names = append(names, c.Props.Label)
 			continue
 		}

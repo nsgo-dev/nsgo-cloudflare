@@ -564,6 +564,13 @@ func TestPhone(t *testing.T) {
 		t.Fatal("the columns' titles show on a phone")
 	}
 	within("policies", "policy-enabled", "policy-menu", "add")
+	switches := app.Query("id:policy-enabled")
+	for _, v := range switches {
+		// The shared policy has no menu beside its switch.
+		if x, want := v.Bounds().Origin.X, switches[0].Bounds().Origin.X; x != want {
+			t.Errorf("a policy's switch stands at %v, the first at %v", x, want)
+		}
+	}
 	app.Press("text:No file sharing for contractors")
 	app.WaitFor("id:condition >> nth=1", wait)
 	within("policy", "condition", "condition-kind", "condition-not", "condition-remove", "condition-pick", "form-save", "policy-action")
