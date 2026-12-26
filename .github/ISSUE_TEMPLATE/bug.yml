@@ -1,0 +1,46 @@
+name: Bug report / 问题报告
+description: Something fails, shows wrong data or differs from the docs. / 出错、数据不对或与文档不符。
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Leave out tokens, keys, account IDs and domains, in text and in pictures. / 文字和截图里都不要包含令牌、密钥、账号 ID 和域名。
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens and what you expected / 实际与预期
+      description: The steps that show it, and the message Cloudflare gave with its number, if any. / 复现步骤，以及 Cloudflare 给出的错误信息和编号（如有）。
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where / 哪一部分
+      options:
+        - Flaredeck
+        - A view or client in my own app / 自己应用里的视图或客户端
+    validations:
+      required: true
+  - type: input
+    id: service
+    attributes:
+      label: Service / 服务
+      placeholder: DNS, Workers, R2
+  - type: input
+    id: version
+    attributes:
+      label: Version / 版本
+      description: The commit Flaredeck was built from, or the output of `go list -m github.com/nsgo-dev/nsgo-cloudflare`. / 构建 Flaredeck 所用的提交，或 `go list -m github.com/nsgo-dev/nsgo-cloudflare` 的输出。
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System / 系统
+      placeholder: macOS 27.1, Windows 11 25H2, Ubuntu 26.04
+    validations:
+      required: true
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots / 截图
