@@ -74,7 +74,7 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 	d.metrics = newMetrics(cx, d)
 
 	query := core.NewSignal(cx, "")
-	tabs := ui.Tabs[string]{Value: d.tab.Get, OnChange: d.tab.Set, Label: locales.Section(cx), TestID: "tabs", Options: []ui.Option[string]{
+	tabs := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: d.tab.Get, OnChange: d.tab.Set, Label: locales.Section(cx), TestID: "tabs", Options: []ui.Option[string]{
 		{Value: tabTables, Label: locales.Tables(cx), TestID: "tab-tables"},
 		{Value: tabConsole, Label: locales.Console(cx), TestID: "tab-console"},
 		{Value: tabMetrics, Label: locales.Metrics(cx), TestID: "tab-metrics"},
@@ -82,8 +82,10 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 	}}
 	shows := func(tab string) func() bool { return func() bool { return d.tab.Get() == tab } }
 	body := core.VStack(ui.FillRest,
-		kit.TabBar(tabs, shows(tabTables), func(cx *core.Scope) core.Node { return kit.Search(cx, query, locales.FilterTables(cx)) }),
-		core.Show{When: shows(tabTables), Then: func(cx *core.Scope) core.Node { return d.tableList(cx, query) }},
+		kit.Strip(cx, tabs),
+		core.Show{When: shows(tabTables), Then: func(cx *core.Scope) core.Node {
+			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, query, locales.FilterTables(cx))), d.tableList(cx, query))
+		}},
 		core.Show{When: shows(tabConsole), Then: d.console.render},
 		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(d.metrics) }},
 		core.Show{When: shows(tabSettings), Then: d.settings},
