@@ -519,6 +519,49 @@ func TestVariables(t *testing.T) {
 	app.WaitFor("text:https://staging.example.com/v2", 5*time.Second)
 }
 
+// TestLanguageWhileTyping keeps the value that was typed when the system's language changes, and speaks the new one once the dialog is closed.
+func TestLanguageWhileTyping(t *testing.T) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	defer i18n.SetApp(nil)
+	app := start(t, cftest.Demo(), 900, "acme-docs")
+	app.WaitFor("id:tabs", 5*time.Second)
+	app.Press("text:Variables")
+	app.Press("id:variable-SEARCH_API_KEY")
+	app.Type("id:variable-value", "hush-hush")
+	app.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-CN"})
+	if app.Find("id:variable-value").Text != "hush-hush" {
+		t.Fatal("the value went with the language")
+	}
+	app.Press("id:variable-form-submit")
+	app.WaitForGone("id:variable-form", 5*time.Second)
+	app.WaitFor("label:刷新", 5*time.Second)
+}
+
+// TestLanguageOnTabs does the same in the tabs whose dialogs live no longer than they do.
+func TestLanguageOnTabs(t *testing.T) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	defer i18n.SetApp(nil)
+	for field, steps := range map[string][]string{
+		"build-command": {"id:tab-settings", "id:command"},
+		"binding-name":  {"id:tab-functions", "id:add-binding"},
+		"domain-name":   {"id:tab-domains", "id:add-domain"},
+	} {
+		app := start(t, cftest.Demo(), 900, "acme-docs")
+		app.WaitFor("id:tabs", 5*time.Second)
+		for _, step := range steps {
+			app.WaitFor(step, 5*time.Second)
+			app.Press(step)
+		}
+		app.WaitFor("id:"+field, 5*time.Second)
+		app.Clear("id:" + field)
+		app.Type("id:"+field, "half a word")
+		app.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-CN"})
+		if !app.Exists("id:"+field) || app.Find("id:"+field).Text != "half a word" {
+			t.Errorf("%s lost what was typed", field)
+		}
+	}
+}
+
 // TestVariableLineBreaks changes a line of a value without changing how the others end.
 func TestVariableLineBreaks(t *testing.T) {
 	s := cftest.Demo()
