@@ -61,6 +61,7 @@ var Parameters = map[string][]string{
 	"Offline":            {"detail"},
 	"Unanswered":         {"detail"},
 	"RateLimitedBecause": {"detail"},
+	"ChartLabel":         {"metric", "reading"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -76,6 +77,7 @@ type Translation struct {
 	Offline            func(detail string) string
 	Unanswered         func(detail string) string
 	RateLimitedBecause func(detail string) string
+	ChartLabel         func(metric string, reading string) string
 }
 
 var supplyMu sync.Mutex
@@ -107,6 +109,12 @@ const (
 	textTurnOff
 	textSelect
 	textDeselect
+	textMetrics
+	textPeriodLabel
+	textHours24
+	textDays7
+	textDays30
+	textNoData
 	numTexts
 )
 
@@ -136,20 +144,26 @@ var keyOfText = [numTexts]string{
 	"turnOff",
 	"select",
 	"deselect",
+	"metrics",
+	"periodLabel",
+	"hours24",
+	"days7",
+	"days30",
+	"noData",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RetryRefreshCancelCloseDeleteSaveBackCopiedLoadingLoad moreSearchCloudflare did not accept these credentials. Sign in again.Too many requests. Wait a moment, then try again.Something went wrongStopped waiting. Cloudflare may have done it already.Discard changes?DiscardOnOffTurn onTurn offSelectDeselect",
+var textsEn = i18n.NewTexts("RetryRefreshCancelCloseDeleteSaveBackCopiedLoadingLoad moreSearchCloudflare did not accept these credentials. Sign in again.Too many requests. Wait a moment, then try again.Something went wrongStopped waiting. Cloudflare may have done it already.Discard changes?DiscardOnOffTurn onTurn offSelectDeselectMetricsPeriod24 hours7 days30 daysNothing in this period",
 	[]uint16{
 		5, 7, 6, 5, 6, 4, 4, 6, 7, 9, 6, 59, 49, 20, 53, 16,
-		7, 2, 3, 7, 8, 6, 8,
+		7, 2, 3, 7, 8, 6, 8, 7, 6, 8, 6, 7, 22,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("重试刷新取消关闭删除保存返回已复制正在加载加载更多搜索Cloudflare 不接受当前凭据，请重新登录。请求过于频繁，请稍后再试。操作失败已停止等待，但 Cloudflare 可能已经执行。放弃更改？放弃开启关闭开启关闭选择取消选择",
+var textsZhHans = i18n.NewTexts("重试刷新取消关闭删除保存返回已复制正在加载加载更多搜索Cloudflare 不接受当前凭据，请重新登录。请求过于频繁，请稍后再试。操作失败已停止等待，但 Cloudflare 可能已经执行。放弃更改？放弃开启关闭开启关闭选择取消选择指标时间段24 小时7 天30 天此时间段内没有数据",
 	[]uint16{
 		6, 6, 6, 6, 6, 6, 6, 9, 12, 12, 6, 53, 39, 12, 54, 15,
-		6, 6, 6, 6, 6, 6, 12,
+		6, 6, 6, 6, 6, 6, 12, 6, 9, 9, 5, 6, 27,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -229,6 +243,7 @@ func init() {
 		i18n.MessageSpec{Key: "offline", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "unanswered", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rateLimitedBecause", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "reading", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -282,6 +297,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RateLimitedBecause != nil {
 		s.RateLimitedBecause = t.RateLimitedBecause
+	}
+	if t.ChartLabel != nil {
+		s.ChartLabel = t.ChartLabel
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -774,3 +792,90 @@ func Deselect(cx *core.Scope) string { return textFor(cx, textDeselect) }
 
 // Deselect is the package's Deselect in the language of msgs.
 func (msgs Messages) Deselect() string { return msgs.text(textDeselect) }
+
+// Metrics says "Metrics"
+// in the language the app shows under cx.
+func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
+
+// Metrics is the package's Metrics in the language of msgs.
+func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
+
+// PeriodLabel says "Period"
+// in the language the app shows under cx.
+func PeriodLabel(cx *core.Scope) string { return textFor(cx, textPeriodLabel) }
+
+// PeriodLabel is the package's PeriodLabel in the language of msgs.
+func (msgs Messages) PeriodLabel() string { return msgs.text(textPeriodLabel) }
+
+// Hours24 says "24 hours"
+// in the language the app shows under cx.
+func Hours24(cx *core.Scope) string { return textFor(cx, textHours24) }
+
+// Hours24 is the package's Hours24 in the language of msgs.
+func (msgs Messages) Hours24() string { return msgs.text(textHours24) }
+
+// Days7 says "7 days"
+// in the language the app shows under cx.
+func Days7(cx *core.Scope) string { return textFor(cx, textDays7) }
+
+// Days7 is the package's Days7 in the language of msgs.
+func (msgs Messages) Days7() string { return msgs.text(textDays7) }
+
+// Days30 says "30 days"
+// in the language the app shows under cx.
+func Days30(cx *core.Scope) string { return textFor(cx, textDays30) }
+
+// Days30 is the package's Days30 in the language of msgs.
+func (msgs Messages) Days30() string { return msgs.text(textDays30) }
+
+// NoData says "Nothing in this period"
+// in the language the app shows under cx.
+func NoData(cx *core.Scope) string { return textFor(cx, textNoData) }
+
+// NoData is the package's NoData in the language of msgs.
+func (msgs Messages) NoData() string { return msgs.text(textNoData) }
+
+// ChartLabel says "{metric}, highest {reading}"
+// in the language the app shows under cx.
+func ChartLabel(cx *core.Scope, metric string, reading string) string {
+	return For(cx).ChartLabel(metric, reading)
+}
+
+// ChartLabel is the package's ChartLabel in the language of msgs.
+func (msgs Messages) ChartLabel(metric string, reading string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ChartLabel(metric, reading))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "chartLabel", metric, reading); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ChartLabel; f != nil {
+					return f(metric, reading)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "chartLabel", metric, reading); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ChartLabel; f != nil {
+					return f(metric, reading)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(metric) + ", highest " + msgs.arg(reading)
+		case "zh-Hans":
+			return metric + "，最高 " + reading
+		}
+	}
+}
