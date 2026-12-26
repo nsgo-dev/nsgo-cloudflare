@@ -24,6 +24,7 @@ func (s Series) plot() kit.Series {
 // newMetrics loads the numbers once shows holds, and from then on with each period.
 func newMetrics(cx *core.Scope, k *keysPage, shows func() bool) *metrics {
 	m := &metrics{Metrics: kit.NewMetrics(cx)}
+	m.Untitled = true
 	shown := false
 	period := func() (Period, bool) {
 		shown = shown || shows()

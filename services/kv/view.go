@@ -117,7 +117,7 @@ func (p *page) form(*core.Scope) core.Node {
 		if n.ID != "" {
 			heading, done = locales.Rename(cx), locales.Renamed(cx)
 		}
-		return kit.Form{Open: p.open, Title: heading, TestID: "namespace-form",
+		return kit.Form{Open: p.open, Title: heading, Action: heading, TestID: "namespace-form",
 			Fields: []core.Node{kit.TextField(locales.Name(cx), p.title, ui.Input{AutoFocus: true, TestID: "namespace-name", MaxLength: 512})},
 			Valid:  func() bool { t := strings.TrimSpace(p.title.Get()); return t != "" && t != n.Title },
 			Submit: func() func(ctx context.Context) error {
@@ -188,20 +188,20 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 	})
 	width := core.NewSignal(cx, core.Points(0))
 	narrow := core.NewMemo(cx, func() bool { return width.Get() < kit.CompactWidth })
-	tabs := ui.Tabs[string]{Value: k.tab.Get, OnChange: k.tab.Set, Label: locales.Section(cx), TestID: "tabs", Options: []ui.Option[string]{
+	tabs := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: k.tab.Get, OnChange: k.tab.Set, Label: locales.Section(cx), TestID: "tabs", Options: []ui.Option[string]{
 		{Value: tabKeys, Label: locales.Keys(cx), TestID: "tab-keys"},
 		{Value: tabMetrics, Label: locales.Metrics(cx), TestID: "tab-metrics"},
 	}}
 	body := core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
-		core.Show{When: func() bool { return len(k.selected.Get()) > 0 }, Then: func(cx *core.Scope) core.Node { return k.selection(cx, narrow.Get) },
-			Else: func(cx *core.Scope) core.Node {
-				return kit.TabBar(tabs, shows(tabKeys), func(cx *core.Scope) core.Node { return kit.Search(cx, k.typed, locales.Prefix(cx)) })
-			}},
+		kit.Strip(cx, tabs),
 		core.Show{When: shows(tabKeys), Then: func(cx *core.Scope) core.Node {
-			return kit.Async[Page]{Resource: k.first, IsEmpty: func(p Page) bool { return len(p.Keys) == 0 }, Empty: core.Dynamic(k.empty),
-				Then: func(cx *core.Scope, get func() Page) core.Node {
-					return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return k.table(cx, get, narrow.Get()) }), k.foot(cx, get))
-				}}
+			return core.VStack(ui.FillRest,
+				core.Show{When: func() bool { return len(k.selected.Get()) > 0 }, Then: func(cx *core.Scope) core.Node { return k.selection(cx, narrow.Get) },
+					Else: func(cx *core.Scope) core.Node { return kit.Bar(kit.Search(cx, k.typed, locales.Prefix(cx))) }},
+				kit.Async[Page]{Resource: k.first, IsEmpty: func(p Page) bool { return len(p.Keys) == 0 }, Empty: core.Dynamic(k.empty),
+					Then: func(cx *core.Scope, get func() Page) core.Node {
+						return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return k.table(cx, get, narrow.Get()) }), k.foot(cx, get))
+					}})
 		}},
 		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(k.metrics) }},
 	}}
@@ -272,10 +272,6 @@ func (k *keysPage) table(cx *core.Scope, get func() Page, narrow bool) core.Node
 	if narrow {
 		columns = append(columns, check)
 	} else {
-		// The table mutes every column after the first, which the checkboxes are here.
-		columns[0].Cell = func(_ *core.Scope, row func() Key) core.Node {
-			return core.Text{ContentFunc: func() string { return row().Name }, MaxLines: 1, Style: ui.TypeLabel}
-		}
 		columns = append([]kit.Column[Key]{check}, columns...)
 	}
 	return kit.Table[Key]{TestID: "key", Label: locales.Keys(cx), Rows: func() []Key { return get().Keys }, Key: func(k Key) string { return k.Name },

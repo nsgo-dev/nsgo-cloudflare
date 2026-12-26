@@ -24,6 +24,7 @@ func (s Series) plot() kit.Series {
 // newMetrics loads the numbers once the tab of them shows.
 func newMetrics(cx *core.Scope, d *databasePage) *metrics {
 	m := &metrics{Metrics: kit.NewMetrics(cx)}
+	m.Untitled = true
 	shown := d.on(tabMetrics)
 	period := func() (Period, bool) {
 		_, ok := shown()

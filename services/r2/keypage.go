@@ -70,7 +70,26 @@ func (v *view) keysPage(cx *core.Scope, near Ref) base.NavPage {
 		return list, explained(err)
 	})
 	making, open, about, confirm := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignalFunc(cx, Key{}, nil), kit.NewConfirm(cx)
-	list := kit.Async[[]Key]{Resource: keys, IsEmpty: func(l []Key) bool { return len(l) == 0 },
+	width := core.NewSignal(cx, core.Points(0))
+	// The table stacks its rows below this width too, where no title says what a time is of.
+	narrow := core.NewMemo(cx, func() bool {
+		w := width.Get()
+		if w == 0 {
+			w = cx.Env().Window().Width
+		}
+		return w < kit.CompactWidth
+	})
+	expires := func(k Key) string {
+		text, stopped := validity(cx, k)
+		switch {
+		case stopped || !narrow.Get():
+			return text
+		case k.Expires.IsZero():
+			return locales.NeverExpires(cx)
+		}
+		return locales.ExpiresIn(cx, text)
+	}
+	list := core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{kit.Async[[]Key]{Resource: keys, IsEmpty: func(l []Key) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.KeyRound, Title: locales.NoKeys(cx), TestID: "no-keys"},
 		Then: func(cx *core.Scope, get func() []Key) core.Node {
 			return kit.Table[Key]{TestID: "key", Label: locales.AccessKeys(cx), Rows: get, Key: func(k Key) string { return k.ID }, OnOpen: func(k Key) {
@@ -78,12 +97,14 @@ func (v *view) keysPage(cx *core.Scope, near Ref) base.NavPage {
 				open.Set(true)
 			}, Columns: []kit.Column[Key]{
 				{Title: locales.Name(cx), Flex: 3, Text: func(k Key) string { return k.Name }},
-				{Title: locales.Permission(cx), Flex: 2, Text: func(k Key) string { return grantsText(k, func(g KeyGrant) string { return grantName(cx, g) }) }},
+				{Title: locales.Permission(cx), Width: 150, Text: func(k Key) string { return grantsText(k, func(g KeyGrant) string { return grantName(cx, g) }) }},
 				{Title: locales.Buckets(cx), Flex: 3, Text: func(k Key) string { return grantsText(k, func(g KeyGrant) string { return bucketsText(cx, g) }) }},
 				{Title: locales.LastUsed(cx), Width: 110, Wide: true, Text: func(k Key) string { return usedText(cx, k) }},
-				{Title: locales.Expires(cx), Width: 104, Trailing: true, Text: func(k Key) string { text, _ := validity(cx, k); return text }, Cell: validityCell},
+				{Title: locales.Expires(cx), Width: 104, Trailing: true, Text: expires, Cell: func(cx *core.Scope, row func() Key) core.Node {
+					return validityCell(cx, row, func() string { return expires(row()) })
+				}},
 			}}
-		}}
+		}}}}
 	revoke := func(k Key) {
 		explained := keyError(v.cx)
 		confirm.Ask(locales.RevokeTitle(v.cx, k.Name), locales.RevokeText(v.cx), locales.Revoke(v.cx), func(ctx context.Context) error {
@@ -162,8 +183,7 @@ func validity(cx *core.Scope, k Key) (text string, stopped bool) {
 	return kit.FromNow(cx, k.Expires), false
 }
 
-func validityCell(cx *core.Scope, row func() Key) core.Node {
-	text := func() string { t, _ := validity(cx, row()); return t }
+func validityCell(cx *core.Scope, row func() Key, text func() string) core.Node {
 	return core.Show{When: func() bool { _, stopped := validity(cx, row()); return stopped }, Then: func(*core.Scope) core.Node {
 		return ui.Badge{TextFunc: text}
 	}, Else: func(*core.Scope) core.Node {

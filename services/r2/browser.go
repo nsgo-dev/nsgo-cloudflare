@@ -123,9 +123,8 @@ func (p *folder) tabs(cx *core.Scope, files core.Node) core.Node {
 		return files
 	}
 	return core.Group{
-		core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine, Padding: core.Symmetric(0, 2)}, Children: []core.Node{
-			ui.Tabs[bool]{Variant: ui.TabsUnderline, Label: p.bucket.Name, TestID: "tabs", Value: p.charts.Get, OnChange: p.charts.Set, Options: []ui.Option[bool]{
-				{Value: false, Label: locales.Objects(cx), TestID: "tab-objects"}, {Value: true, Label: locales.Metrics(cx), TestID: "tab-metrics"}}}}},
+		kit.Strip(cx, ui.Tabs[bool]{Variant: ui.TabsUnderline, Label: p.bucket.Name, TestID: "tabs", Value: p.charts.Get, OnChange: p.charts.Set, Options: []ui.Option[bool]{
+			{Value: false, Label: locales.Objects(cx), TestID: "tab-objects"}, {Value: true, Label: locales.Metrics(cx), TestID: "tab-metrics"}}}),
 		core.Show{When: p.charts.Get, Then: p.metrics.tab, Else: func(*core.Scope) core.Node { return files }},
 	}
 }

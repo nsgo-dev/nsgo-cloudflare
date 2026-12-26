@@ -133,7 +133,7 @@ func (p *tablePage) columnsPage(cx *core.Scope) base.NavPage {
 			Columns: []kit.Column[Column]{
 				{Title: locales.Name(cx), Flex: 1, Text: func(c Column) string { return c.Name }},
 				{Title: locales.Type(cx), Width: 110, Mono: true, Text: func(c Column) string { return c.Type }},
-				{Title: locales.Constraints(cx), Flex: 2, Mono: true, Wide: true, Text: takes},
+				{Title: locales.Constraints(cx), Flex: 2, Mono: true, Text: takes},
 			}}
 	}}
 	return kit.Page{Title: locales.Columns(cx), Back: func() { p.nav.Pop(1) }, TestID: "columns-page", Body: core.Group{body, p.columnDialog(cx, picked, editing, ask), p.newColumnDialog(cx, adding), ask},

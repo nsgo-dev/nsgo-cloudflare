@@ -140,8 +140,7 @@ func (m *migrating) dialog(*core.Scope) core.Node {
 				kit.Notify(d.cx, locales.MigrationsApplied(d.cx, len(files)))
 				d.changed(before, undoMigrations)
 			},
-			Fields: []core.Node{scrolled(cx, rows...),
-				core.Text{Content: locales.ApplyNote(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})}}}
+			Fields: append(rows, core.Text{Content: locales.ApplyNote(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})})}
 	})
 }
 
@@ -184,7 +183,7 @@ func (m *migrating) row(cx *core.Scope, i int, f MigrationFile) core.Node {
 			case "running":
 				return ui.Spinner{Size: 14, Label: locales.StateRunning(cx)}
 			}
-			return mark(lucide.Circle, locales.StateWaiting(cx), ui.ColorFaint)
+			return mark(lucide.CircleDashed, locales.StateWaiting(cx), ui.ColorFaint)
 		})}},
 		core.VStack(core.Style{Gap: 2, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, lines...))
 }

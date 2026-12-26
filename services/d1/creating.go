@@ -146,7 +146,7 @@ func (c *creating) dialog(cx *core.Scope) core.Node {
 			d.tables.Refetch()
 			d.nav.Push(route{table: &tableRoute{table: made, from: d}})
 		},
-		Fields: []core.Node{scrolled(cx,
+		Fields: []core.Node{
 			kit.TextField(locales.Name(cx), c.name, ui.Input{AutoFocus: true, TestID: "new-table-name"}),
 			core.VStack(core.Style{Gap: 8},
 				core.Text{Content: locales.Columns(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
@@ -156,7 +156,7 @@ func (c *creating) dialog(cx *core.Scope) core.Node {
 				}},
 				core.HStack(core.Style{}, ui.Button{Text: locales.AddColumn(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, OnPress: c.add, TestID: "new-column"}),
 			),
-		)}}
+		}}
 }
 
 // column are the fields of one column: its name and type, and under them what it takes.

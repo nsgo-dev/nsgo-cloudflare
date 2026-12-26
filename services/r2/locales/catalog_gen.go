@@ -81,6 +81,7 @@ var Parameters = map[string][]string{
 	"UploadLinkUntil":   {"name", "time_"},
 	"BandwidthNote":     {"size"},
 	"EndpointOf":        {"jurisdiction"},
+	"ExpiresIn":         {"when"},
 	"RevokeTitle":       {"name"},
 	"Revoked":           {"name"},
 	"SettingsOf":        {"name"},
@@ -134,6 +135,7 @@ type Translation struct {
 	UploadLinkUntil   func(name string, time_ string) string
 	BandwidthNote     func(size string) string
 	EndpointOf        func(jurisdiction string) string
+	ExpiresIn         func(when string) string
 	RevokeTitle       func(name string) string
 	Revoked           func(name string) string
 	SettingsOf        func(name string) string
@@ -259,6 +261,7 @@ const (
 	textChooseBuckets
 	textExpires
 	textNever
+	textNeverExpires
 	textUntilRevoked
 	textStatus
 	textDisabled
@@ -412,6 +415,7 @@ var keyOfText = [numTexts]string{
 	"chooseBuckets",
 	"expires",
 	"never",
+	"neverExpires",
 	"untilRevoked",
 	"status",
 	"disabled",
@@ -464,7 +468,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkMetricsClass A operationsClass B operationsDownloadedUploadedS3 APIEndpointAccess keysNo access keysCreate keyCreatePermissionObject read onlyObject read and writeAdmin read onlyAdmin read and writeBucketsChosen bucketsAll bucketsChoose bucketsExpiresNeverUntil revokedStatusDisabledExpiredLast usedNeverAccess keys are API tokens of the account. Making or revoking one takes a sign-in with the Account API Tokens: Edit permission.Copy the secret now. Cloudflare does not show it again.Copy Secret Access KeyCopiedDoneRevoke…RevokePrograms that use this key, and links signed with it, stop working at once.Not measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
+var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkMetricsClass A operationsClass B operationsDownloadedUploadedS3 APIEndpointAccess keysNo access keysCreate keyCreatePermissionObject read onlyObject read and writeAdmin read onlyAdmin read and writeBucketsChosen bucketsAll bucketsChoose bucketsExpiresNeverNever expiresUntil revokedStatusDisabledExpiredLast usedNeverAccess keys are API tokens of the account. Making or revoking one takes a sign-in with the Account API Tokens: Edit permission.Copy the secret now. Cloudflare does not show it again.Copy Secret Access KeyCopiedDoneRevoke…RevokePrograms that use this key, and links signed with it, stop working at once.Not measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
 	[]uint16{
 		2, 13, 13, 10, 16, 14, 4, 44, 8, 12, 4, 9, 13, 15, 8, 17,
 		7, 21, 21, 14, 14, 12, 7, 14, 13, 7, 10, 24, 16, 4, 6, 4,
@@ -472,14 +476,14 @@ var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets ma
 		22, 16, 15, 7, 7, 10, 7, 9, 50, 49, 103, 30, 13, 11, 24, 28,
 		24, 21, 21, 18, 11, 9, 13, 30, 17, 77, 14, 4, 7, 18, 18, 10,
 		8, 6, 8, 11, 14, 10, 6, 10, 16, 21, 15, 20, 7, 14, 11, 14,
-		7, 5, 13, 6, 8, 7, 9, 5, 127, 55, 22, 6, 4, 9, 6, 75,
-		16, 5, 13, 14, 11, 124, 10, 3, 6, 41, 6, 7, 7, 5, 3, 6,
-		94, 10, 8, 15, 8, 12, 8, 27, 7, 21, 20, 84, 31, 98, 5, 15,
-		61, 16, 36,
+		7, 5, 13, 13, 6, 8, 7, 9, 5, 127, 55, 22, 6, 4, 9, 6,
+		75, 16, 5, 13, 14, 11, 124, 10, 3, 6, 41, 6, 7, 7, 5, 3,
+		6, 94, 10, 8, 15, 8, 12, 8, 27, 7, 21, 20, 84, 31, 98, 5,
+		15, 61, 16, 36,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接指标A 类操作B 类操作下载量上传量S3 API端点访问密钥没有访问密钥创建密钥创建权限对象只读对象读写管理员只读管理员读写存储桶所选存储桶所有存储桶选择存储桶过期时间永不直到吊销状态已停用已过期上次使用从未访问密钥是账户的 API 令牌。创建或吊销密钥需要用具有“Account API Tokens: Edit”权限的凭据登录。请立即复制机密访问密钥，Cloudflare 不会再次显示。复制机密访问密钥已复制完成吊销…吊销使用此密钥的程序和用它签名的链接会立即失效。尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
+var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接指标A 类操作B 类操作下载量上传量S3 API端点访问密钥没有访问密钥创建密钥创建权限对象只读对象读写管理员只读管理员读写存储桶所选存储桶所有存储桶选择存储桶过期时间永不永不过期直到吊销状态已停用已过期上次使用从未访问密钥是账户的 API 令牌。创建或吊销密钥需要用具有“Account API Tokens: Edit”权限的凭据登录。请立即复制机密访问密钥，Cloudflare 不会再次显示。复制机密访问密钥已复制完成吊销…吊销使用此密钥的程序和用它签名的链接会立即失效。尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
 	[]uint16{
 		2, 15, 15, 15, 24, 15, 6, 43, 6, 9, 3, 6, 12, 15, 6, 15,
 		12, 12, 12, 6, 6, 6, 9, 6, 6, 6, 12, 27, 12, 6, 9, 6,
@@ -487,10 +491,10 @@ var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶
 		24, 18, 15, 6, 9, 12, 6, 6, 51, 50, 95, 45, 12, 12, 18, 30,
 		21, 21, 18, 18, 12, 9, 15, 30, 18, 76, 12, 6, 6, 11, 11, 9,
 		9, 6, 6, 12, 18, 12, 6, 6, 12, 12, 15, 15, 9, 15, 15, 15,
-		12, 6, 12, 6, 9, 9, 12, 6, 128, 68, 24, 9, 6, 9, 6, 66,
-		12, 9, 12, 13, 6, 124, 12, 6, 6, 45, 9, 9, 9, 6, 9, 6,
-		92, 11, 12, 18, 12, 15, 12, 27, 6, 15, 24, 87, 33, 104, 6, 18,
-		69, 18, 30,
+		12, 6, 12, 12, 6, 9, 9, 12, 6, 128, 68, 24, 9, 6, 9, 6,
+		66, 12, 9, 12, 13, 6, 124, 12, 6, 6, 45, 9, 9, 9, 6, 9,
+		6, 92, 11, 12, 18, 12, 15, 12, 27, 6, 15, 24, 87, 33, 104, 6,
+		18, 69, 18, 30,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -589,6 +593,7 @@ func init() {
 		i18n.MessageSpec{Key: "uploadLinkUntil", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "bandwidthNote", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "endpointOf", Params: []i18n.Param{{Name: "jurisdiction", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "expiresIn", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "revoked", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "settingsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -718,6 +723,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.EndpointOf != nil {
 		s.EndpointOf = t.EndpointOf
+	}
+	if t.ExpiresIn != nil {
+		s.ExpiresIn = t.ExpiresIn
 	}
 	if t.RevokeTitle != nil {
 		s.RevokeTitle = t.RevokeTitle
@@ -2646,6 +2654,58 @@ func Never(cx *core.Scope) string { return textFor(cx, textNever) }
 
 // Never is the package's Never in the language of msgs.
 func (msgs Messages) Never() string { return msgs.text(textNever) }
+
+// ExpiresIn says "Expires {when}"
+// in the language the app shows under cx.
+//
+// when is a relative time, such as: in 3 days.
+func ExpiresIn(cx *core.Scope, when string) string { return For(cx).ExpiresIn(when) }
+
+// ExpiresIn is the package's ExpiresIn in the language of msgs.
+func (msgs Messages) ExpiresIn(when string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ExpiresIn(when))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "expiresIn", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ExpiresIn; f != nil {
+					return f(when)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "expiresIn", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ExpiresIn; f != nil {
+					return f(when)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Expires " + msgs.arg(when)
+		case "zh-Hans":
+			return when + "过期"
+		}
+	}
+}
+
+// NeverExpires says "Never expires"
+// in the language the app shows under cx.
+func NeverExpires(cx *core.Scope) string { return textFor(cx, textNeverExpires) }
+
+// NeverExpires is the package's NeverExpires in the language of msgs.
+func (msgs Messages) NeverExpires() string { return msgs.text(textNeverExpires) }
 
 // UntilRevoked says "Until revoked"
 // in the language the app shows under cx.

@@ -80,7 +80,7 @@ func (p *tablePage) addDialog(cx *core.Scope) core.Node {
 			rows = append(rows, f.render(cx, columns[i]))
 		}
 		notKept := errors.New(locales.RowNotKept(cx))
-		return kit.Form{Open: p.adding, Title: locales.AddRow(cx), Action: locales.Add(cx), TestID: "add-form", Fields: []core.Node{scrolled(cx, rows...)},
+		return kit.Form{Open: p.adding, Title: locales.AddRow(cx), Action: locales.Add(cx), TestID: "add-form", Fields: rows,
 			Valid:   func() bool { return !slices.ContainsFunc(cells, func(f newCell) bool { return !f.valid() }) },
 			Unsaved: func() bool { return slices.ContainsFunc(cells, func(f newCell) bool { return f.text.Get() != "" }) },
 			Submit: func() func(ctx context.Context) error {
