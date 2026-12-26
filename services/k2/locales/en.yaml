@@ -1,0 +1,69 @@
+title: "Streams"
+filter: "Search streams"
+none: "No K2 streams"
+noMatch: "No stream matches"
+add: "Create stream"
+create: "Create"
+edit: "Edit stream"
+editShort: "Edit"
+more: "More"
+name: "Name"
+badName: "Up to 128 letters, digits and underscores"
+nameNote: "The name cannot be changed later."
+writtenBy:
+  message: "Written by"
+  description: "What writes records to a stream: Workers, HTTP or both."
+workersAndHttp: "Workers, HTTP"
+retention:
+  message: "Keeps records for"
+  description: "How long a stream keeps its records."
+fromWorkers:
+  message: "Workers write to it"
+  description: "A switch in a stream's form."
+overHttp:
+  message: "Write over HTTP"
+  description: "A switch in a stream's form."
+oneInput: "Turn on at least one of them."
+needToken:
+  message: "Writing needs an API token"
+  description: "A switch in a stream's form."
+openNote: "Anyone who knows the address can write."
+withToken:
+  message: "With an API token"
+  description: "Who may write to a stream over HTTP."
+anyone:
+  message: "Anyone"
+  description: "Who may write to a stream over HTTP."
+origins:
+  message: "Allowed websites"
+  description: "Websites whose pages may write to a stream."
+noOrigins: "None"
+anyOrigin: "Any website"
+badOrigins: "Up to 5 addresses such as https://example.com, or * alone"
+remove:
+  message: "Remove {name}"
+endpoint: "Address"
+id: "ID"
+created: "Created"
+changed: "Changed"
+saved: "Saved"
+changedElsewhere: "This stream was changed elsewhere meanwhile. Close and open it again."
+delete: "Delete stream"
+deleteTitle:
+  message: "Delete {name}?"
+deleteText: "Its records and subscriptions go with it."
+deleted: "Stream deleted"
+subscriptions: "Subscriptions"
+noSubscriptions: "No subscriptions"
+fromStart:
+  message: "From the oldest record."
+  description: "Where a subscription began to read."
+fromEnd:
+  message: "From new records on."
+  description: "Where a subscription began to read."
+sinceTime:
+  message: "Created {ago}."
+  description: "When a subscription was made, such as: Created 3 days ago."
+upToDate: "Up to date"
+behind:
+  message: "{n, plural, one {# record behind} other {# records behind}}"

@@ -33,6 +33,7 @@ var unlisted = map[string]string{
 	"containers": "Containers",
 	"vpc":        "Connectivity Directory",
 	"flagship":   "Flagship",
+	"k2":         "K2 Config",
 }
 
 // TestRefusedServices marks every service that Cloudflare refuses, with what it needs on its page, and none that was not opened. The mark goes once the service loads.

@@ -27,6 +27,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/k2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
@@ -85,6 +86,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"queues": func(s *session.Session, item string, back func()) core.Node {
 		return queues.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"k2": func(s *session.Session, item string, back func()) core.Node {
+		return k2.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"flagship": func(s *session.Session, item string, back func()) core.Node {
 		return flagship.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

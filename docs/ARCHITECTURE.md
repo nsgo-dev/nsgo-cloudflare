@@ -6,7 +6,7 @@ apps/flaredeck      keychain, menu, theme
    console          sign-in; sidebar + account + the selected service
       │
 services/
-  home   zones dns email rules firewall loadbalancing customhostnames zaraz waitingrooms webanalytics registrar   workers durableobjects workflows containers pages queues flagship
+  home   zones dns email rules firewall loadbalancing customhostnames zaraz waitingrooms webanalytics registrar   workers durableobjects workflows containers pages queues k2 flagship
   r2 d1 kv hyperdrive vectorize secretsstore   workersai aigateway aisearch   access gateway devices tunnels vpc turnstile lists securitycenter
   account members tokens audit notifications billing
   │   view.go  ── internal/kit   pages, tables, dialogs, loading and failure

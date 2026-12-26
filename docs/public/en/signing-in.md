@@ -76,6 +76,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Testing a policy of Access | **Access: Policy Test: Edit** |
 | Client certificates of Hyperdrive and Workers VPC | **Account: SSL and Certificates: Read** |
 | Containers | **Containers: Edit** |
+| K2 | **K2 Config: Edit** |
 | Flagship | **Flagship: Edit**, and **Flagship: Evaluate** to try a flag |
 | Workers VPC, and choosing its services in Hyperdrive | **Connectivity Directory: Admin** |
 

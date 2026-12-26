@@ -45,6 +45,10 @@ func TestDashboard(t *testing.T) {
 	for _, width := range []core.Points{1000, 360} {
 		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
 		for _, s := range console.Services() {
+			if s.ID == "k2" {
+				// Cloudflare documents no page of the dashboard for it.
+				continue
+			}
 			if want[s.ID] == "" {
 				t.Errorf("nothing says where %s leads", s.ID)
 				continue

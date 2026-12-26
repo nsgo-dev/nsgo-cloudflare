@@ -76,6 +76,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 测试 Access 策略 | **Access: Policy Test: Edit** |
 | Hyperdrive 和 Workers VPC 的客户端证书 | **Account: SSL and Certificates: Read** |
 | 容器 | **Containers: Edit** |
+| K2 | **K2 Config: Edit** |
 | Flagship | **Flagship: Edit**，试算功能开关还需要 **Flagship: Evaluate** |
 | Workers VPC，以及在 Hyperdrive 里选择它的服务 | **Connectivity Directory: Admin** |
 

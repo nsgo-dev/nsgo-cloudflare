@@ -39,3 +39,25 @@ func TestDashboardMenu(t *testing.T) {
 		t.Fatal("a menu shows without a place to go")
 	}
 }
+
+// TestWithoutAddress is the menu of what the dashboard has no page of: it is there for what the console and its app add to it.
+func TestWithoutAddress(t *testing.T) {
+	can := false
+	app := start(t, func(cx *core.Scope) core.Node {
+		kit.PinKey.Provide(cx, &kit.Pin{Can: func() bool { return can }, On: func() bool { return false }, Toggle: func() {}})
+		return kit.DashboardMenu(cx, "")
+	})
+	if app.Exists("id:menu") {
+		t.Error("a menu shows for a place that cannot be pinned")
+	}
+	can = true
+	app = start(t, func(cx *core.Scope) core.Node {
+		kit.PinKey.Provide(cx, &kit.Pin{Can: func() bool { return can }, On: func() bool { return false }, Toggle: func() {}})
+		kit.LinkKey.Provide(cx, func() string { return "flaredeck://acc/k2" })
+		return kit.DashboardMenu(cx, "")
+	})
+	app.Press("id:menu")
+	if !app.Exists("id:pin") || !app.Exists("id:copy-link") || app.Exists("id:dashboard") {
+		t.Errorf("the menu has a pin: %v, a link: %v, the dashboard: %v", app.Exists("id:pin"), app.Exists("id:copy-link"), app.Exists("id:dashboard"))
+	}
+}

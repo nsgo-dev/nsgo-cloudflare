@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/k2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
@@ -84,6 +85,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "queues", Section: locales.Compute, Title: locales.Queues, Icon: lucide.ListOrdered, Permissions: []Permission{edit("queues"), read("account_analytics")}, items: queueItems, View: func(s *session.Session, a session.Account) core.Node {
 			return queues.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "k2", Section: locales.Compute, Title: locales.K2, Icon: lucide.Radio, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"K2 Config"}, k2.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "flagship", Section: locales.Compute, Title: locales.Flagship, Icon: lucide.Flag, View: func(s *session.Session, a session.Account) core.Node {
 			return kit.Needing([]string{"Flagship"}, flagship.View{Session: s, AccountID: a.ID})
