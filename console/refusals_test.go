@@ -33,6 +33,7 @@ var unlisted = map[string]string{
 	"containers": "Containers",
 	"vpc":        "Connectivity Directory",
 	"flagship":   "Flagship",
+	"browser":    "Browser Rendering",
 	"k2":         "K2 Config",
 	"pipelines":  "Workers Pipelines, Workers R2 Storage",
 }

@@ -46,6 +46,7 @@ const (
 	Importing Work = "import"
 	Exporting Work = "export"
 	Encoding  Work = "encoding"
+	Crawling  Work = "crawl"
 )
 
 // TellWork is Tell for work of name, called id where there may be several at a time.

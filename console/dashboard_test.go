@@ -37,7 +37,7 @@ func opens(t *testing.T, app *nsgotest.App, menu, want string) {
 func TestDashboard(t *testing.T) {
 	want := map[string]string{
 		"home": dash + "home", "zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "containers": dash + "workers/containers", "pages": dash + "workers-and-pages",
-		"queues": dash + "workers/queues", "flagship": dash + "flagship", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize", "analyticsengine": dash + "workers/analytics-engine", "pipelines": dash + "pipelines/overview",
+		"queues": dash + "workers/queues", "flagship": dash + "flagship", "browser": dash + "workers/browser-run", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize", "analyticsengine": dash + "workers/analytics-engine", "pipelines": dash + "pipelines/overview",
 		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "vpc": dash + "workers/vpc", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log", "logpush": dash + "logs",
 		"registrar": dash + "domains/registrations", "webanalytics": dash + "web-analytics", "secretsstore": dash + "secrets-store", "aisearch": dash + "ai/ai-search", "gateway": one + "gateway/policies", "devices": one + "team-resources/devices", "lists": dash + "configurations", "securitycenter": dash + "security-center",
 		"account": dash + "configurations", "members": dash + "members", "notifications": dash + "notifications", "billing": dash + "billing", "images": dash + "images/hosted", "stream": dash + "stream/videos",
@@ -57,7 +57,7 @@ func TestDashboard(t *testing.T) {
 			app.Press("id:service-" + s.ID)
 			app.Advance(time.Second)
 			menu := "id:menu"
-			if s.ID == "r2" || s.ID == "secretsstore" || s.ID == "aigateway" || s.ID == "workers" {
+			if s.ID == "r2" || s.ID == "secretsstore" || s.ID == "aigateway" || s.ID == "workers" || s.ID == "browser" {
 				// These menus have more than the link.
 				menu = "id:more"
 			}
@@ -98,6 +98,7 @@ func TestParseDashboardURL(t *testing.T) {
 		"/pipelines/overview":                                 {Service: "pipelines"},
 		"/pipelines/sinks":                                    {Service: "pipelines"},
 		"/workers/d1/databases/" + cftest.D1DatabaseID:        {Service: "d1", Item: cftest.D1DatabaseID},
+		"/workers/browser-run":                                {Service: "browser"},
 		"/images/variants":                                    {Service: "images"},
 		"/stream/inputs":                                      {Service: "stream"},
 	} {

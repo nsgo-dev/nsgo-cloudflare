@@ -140,6 +140,32 @@ func TestVideoEnds(t *testing.T) {
 	ends(t, app, told, "stream", "Encoding of Cat finished", false)
 }
 
+// TestCrawlEnds hears of the end of a crawl on its page, and in the view that the user left for another app, and nothing of one that was cancelled.
+func TestCrawlEnds(t *testing.T) {
+	begin := func(t *testing.T) (app *nsgotest.App, told *[]console.Ended, be func(core.Lifecycle)) {
+		app, told, be = follow(t, faulty.New(cftest.Demo()), "browser", true)
+		walk(app, "id:tab-crawls", "id:add", "id:crawl-address <- https://shop.example.com", "id:crawl-form-submit")
+		app.WaitFor("id:about", wait)
+		return app, told, be
+	}
+	app, told, _ := begin(t)
+	ends(t, app, told, "browser", "Crawl of shop.example.com finished", false)
+
+	app, told, be := begin(t)
+	app.Back()
+	app.WaitForGone("id:crawl-page", wait)
+	be(core.LifecycleInactive)
+	ends(t, app, told, "browser", "Crawl of shop.example.com finished", false)
+
+	app, told, _ = begin(t)
+	walk(app, "id:crawl-page >> id:more", "id:cancel", "id:confirm-action")
+	app.WaitFor("id:crawl-page >> text:Cancelled >> nth=0", wait)
+	app.Advance(time.Minute)
+	if len(*told) != 0 {
+		t.Errorf("told of %+v", *told)
+	}
+}
+
 // TestFilesEnd hears of an upload to a bucket, one that fails and one that does not, and of an export.
 func TestFilesEnd(t *testing.T) {
 	s := faulty.New(cftest.Demo())
