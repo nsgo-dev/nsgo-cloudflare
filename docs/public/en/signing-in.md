@@ -45,6 +45,10 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Lists, bulk redirects | Not filled in. Add **Account Filter Lists: Edit** and **Bulk URL Redirects: Edit** in the form. |
 | API tokens of the account | `account_api_tokens` (read) |
 
+### See registered domains
+
+The filled-in form does not ask for this. Add the account permission for Registrar: read shows the domains, and write also turns auto-renew on and off.
+
 ### Manage API tokens
 
 The filled-in form does not let Flaredeck change API tokens. Sign in with a token that may:
