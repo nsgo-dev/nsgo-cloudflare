@@ -20,6 +20,7 @@ import (
 func (s *scriptPage) overview(cx *core.Scope) core.Node {
 	binding := core.NewSignal(cx, Binding{})
 	open := core.NewSignal(cx, false)
+	observability, sampling := s.observability(cx)
 	return core.Group{
 		kit.Scroll(
 			ui.FormSection{Title: locales.LastDay(cx), TestID: "metrics", Children: []core.Node{
@@ -29,6 +30,7 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 					Empty: ui.FormRow{Title: locales.NotDeployed(cx)}, Then: s.active, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx)}},
 			ui.FormSection{Title: locales.Runtime(cx), TestID: "runtime", Children: []core.Node{
 				kit.Async[Settings]{Resource: s.settings, Then: s.runtime, Style: core.Style{MinHeight: core.Pt(80)}}.Render(cx)}},
+			observability,
 			// The settings' failure shows once, above.
 			core.Show{When: func() bool { v, ok := s.settings.Get(); return ok && s.settings.Err() == nil && len(v.Bindings) > 0 }, Then: func(cx *core.Scope) core.Node {
 				return ui.FormSection{Title: locales.Bindings(cx), TestID: "bindings", Children: []core.Node{
@@ -49,6 +51,7 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 					core.Text{Content: b.Target, Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 					kit.CopyButton(cx, b.Name, func() string { return b.Target })))}}
 		}),
+		sampling,
 	}
 }
 
