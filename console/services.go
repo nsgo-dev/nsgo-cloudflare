@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/durableobjects"
@@ -143,7 +144,7 @@ func Services(own ...zones.Page) []Service {
 	}
 }
 
-// zonePages are a zone's: those of zones, with email beside the DNS records it writes, and what decides on requests at the end.
+// zonePages are a zone's: those of zones, with email beside the DNS records it writes, then what decides on requests, and what Cloudflare adds to a website.
 func zonePages() []zones.Page {
 	pages := slices.Insert(zones.Pages(), 1, zones.Page{ID: "email", Title: locales.Email, Icon: lucide.Mail, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return email.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
@@ -152,5 +153,7 @@ func zonePages() []zones.Page {
 		return rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}}, zones.Page{ID: "firewall", Title: locales.Firewall, Icon: lucide.ShieldAlert, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+	}}, zones.Page{ID: "customhostnames", Title: locales.CustomHostnames, Icon: lucide.Globe, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return customhostnames.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}})
 }

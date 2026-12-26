@@ -2,6 +2,7 @@ package zones
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +22,8 @@ type SSL struct {
 	ZoneID  string
 	// ZoneName and AccountID are for the way to Cloudflare's dashboard: without a name there is none, and without an account the dashboard asks for it. A new certificate for the server is for ZoneName and the hosts one level under it, unless the user says otherwise.
 	ZoneName, AccountID string
+	// NoUploads leaves out the certificates from elsewhere, which the Free and Pro plans do not take.
+	NoUploads bool
 	// Back, when set, puts a back button before the title.
 	Back func()
 }
@@ -39,12 +42,25 @@ func (v SSL) build(cx *core.Scope) core.Node {
 	})
 	header, confirm := core.NewSignal(cx, false), kit.NewConfirm(cx)
 	origin := newOrigins(cx, client, v.ZoneID, v.ZoneName, confirm)
+	clients := newClientCertificates(cx, client, v.ZoneID, v.ZoneName, confirm)
+	var custom *customCertificates
+	if !v.NoUploads {
+		custom = newCustomCertificates(cx, client, v.ZoneID, confirm)
+	}
 	refresh := func() {
 		certificates.Refetch()
 		universal.Refetch()
 		origin.list.Refetch()
+		clients.refetch()
+		if custom != nil {
+			custom.list.Refetch()
+		}
 	}
 	page := s.page(cx, locales.Ssl(cx), "ssl", kit.DashSSL.In(v.AccountID, v.ZoneName), v.Back, refresh, func(cx *core.Scope) []core.Node {
+		uploaded := core.Node(core.Group{})
+		if custom != nil {
+			uploaded = custom.section(cx)
+		}
 		return []core.Node{
 			modes(cx, s),
 			ui.FormSection{Title: locales.Connections(cx), Children: []core.Node{
@@ -55,11 +71,17 @@ func (v SSL) build(cx *core.Scope) core.Node {
 				s.choice(locales.MinTls(cx), MinTLSVersion, []ui.Option[string]{{Value: "1.0", Label: "TLS 1.0"}, {Value: "1.1", Label: "TLS 1.1"}, {Value: "1.2", Label: "TLS 1.2"}, {Value: "1.3", Label: "TLS 1.3"}}),
 				s.hstsRow(cx, header),
 			}},
-			certificateList(cx, client, v.ZoneID, certificates, universalRow(cx, client, v.ZoneID, universal, certificates.Refetch, confirm)),
+			certificateList(cx, client, v.ZoneID, certificates, custom, universalRow(cx, client, v.ZoneID, universal, certificates.Refetch, confirm), advancedRow(cx, kit.DashEdgeCerts.In(v.AccountID, v.ZoneName))),
+			uploaded,
 			origin.section(cx),
+			clients.section(cx),
 		}
 	})
-	return core.Group{page, s.hstsForm(cx, header), origin.dialogs(cx), confirm}
+	dialogs := core.Group{s.hstsForm(cx, header), origin.dialogs(cx), clients.dialogs(cx)}
+	if custom != nil {
+		dialogs = append(dialogs, custom.dialogs(cx))
+	}
+	return core.Group{page, dialogs, confirm}
 }
 
 // universalRow is the switch of the zone's own certificate, which asks before it goes. changed runs after either.
@@ -85,6 +107,14 @@ func universalRow(cx *core.Scope, client *Client, zoneID string, universal *core
 			}
 			confirm.Ask(locales.UniversalTitle(cx), locales.UniversalText(cx), locales.TurnOff(cx), work, done)
 		}}}
+}
+
+// advancedRow leads to where a certificate for other hosts can be ordered, which costs money and is therefore not done here. There is none without an address.
+func advancedRow(cx *core.Scope, address string) core.Node {
+	if address == "" {
+		return core.Group{}
+	}
+	return kit.Row(ui.FormRow{Title: locales.OrderAdvanced(cx), Detail: locales.OrderAdvancedDetail(cx), Variant: ui.FormRowAccent, TestID: "order-advanced", Control: core.Icon{SVGFunc: lucide.ExternalLink, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted}}, OnPress: func() { cx.OpenURL(address, nil) }})
 }
 
 // modes is how a visitor's request goes on to the origin, one of which holds.
@@ -114,7 +144,8 @@ func modes(cx *core.Scope, s *settings) core.Node {
 	}}
 }
 
-func certificateList(cx *core.Scope, client *Client, zoneID string, certificates *core.Resource[[]Certificate], first core.Node) core.Node {
+// certificateList is what Cloudflare serves visitors but for what custom lists, between first and last.
+func certificateList(cx *core.Scope, client *Client, zoneID string, certificates *core.Resource[[]Certificate], custom *customCertificates, first, last core.Node) core.Node {
 	open, shown := core.NewSignal(cx, false), core.NewSignalFunc(cx, Certificate{}, nil)
 	task := kit.NewTask(cx)
 	task.Follow(open)
@@ -155,8 +186,9 @@ func certificateList(cx *core.Scope, client *Client, zoneID string, certificates
 			kit.Async[[]Certificate]{Resource: certificates, IsEmpty: func(l []Certificate) bool { return len(l) == 0 },
 				Empty: kit.Blank{Icon: lucide.ShieldOff, Title: locales.NoCertificates(cx), TestID: "no-certificates"},
 				Then: func(_ *core.Scope, get func() []Certificate) core.Node {
-					return core.Each(get, func(c Certificate) string { return c.ID }, row)
+					return core.Each(func() []Certificate { return slices.DeleteFunc(slices.Clone(get()), custom.has) }, func(c Certificate) string { return c.ID }, row)
 				}}.Render(cx),
+			last,
 		}},
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			c := shown.Get()

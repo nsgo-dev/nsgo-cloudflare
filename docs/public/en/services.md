@@ -14,7 +14,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Section | Package | Covers |
 | --- | --- | --- |
 | | `home` | The account at a glance: requests and errors of Workers and websites in the last 24 hours, websites that are not active, tunnels that lost connections and projects whose latest deployment failed, each leading to its place |
-| Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS, edge certificates and origin certificates made on your device, security settings, speed and network settings, health checks of its servers |
+| Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS, edge certificates and your own ones, origin and client certificates made on your device, security settings, speed and network settings, health checks of its servers |
 | | `registrar` | Domains registered with Cloudflare: expiry, auto-renew, transfer lock, contacts; finding others and registering them |
 | | `webanalytics` | Web Analytics: sites and their snippets, rules, visits, page views, top pages, countries, referrers, browsers, Core Web Vitals |
 | Compute | `workers` | Scripts, versions with their own URLs, uploading one without deploying it, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, requiring sign-in with Access, metrics of a day, a week or 30 days with how the runs ended, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, Workers Builds with their logs, settings and variables, editing the code of a single module and publishing it, publishing code with static assets |
@@ -57,5 +57,6 @@ In the console, these open from a website's page:
 | `email` | Email Routing: rules, destination addresses, the catch-all, DNS records, and activity: messages by outcome over time and one by one. Email Sending: sending domains with their DNS records, suppressed addresses, a test message. Authentication: the SPF and DMARC records with a form for each, a check of the SPF record, and whether Cloudflare gets the DMARC reports |
 | `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules and custom errors, each with templates to start from, error pages, snippets, managed transforms, URL normalization, page rules |
 | `firewall` | WAF custom rules with templates to start from, IP access rules, rate limiting rules, managed rules: which rulesets run, OWASP sensitivity, changes to single rules, exceptions, leaked password detection; bot settings, security events with filters and top addresses, countries, paths, hosts and rules |
+| `customhostnames` | Custom hostnames of Cloudflare for SaaS with their state, certificate and the records their owners add, the fallback origin |
 
 Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL`, `Security`, `Speed` and `HealthChecks`.

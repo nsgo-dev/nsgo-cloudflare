@@ -55,19 +55,22 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"DeleteTitle":      {"name"},
-	"Replacing":        {"servers"},
-	"Until":            {"time_"},
-	"OfWhichCached":    {"value", "cached"},
-	"ChartLabel":       {"metric", "total", "peakTime", "peak"},
-	"HstsOn":           {"time_"},
-	"TypeUntil":        {"type_", "date"},
-	"Remove":           {"name"},
-	"SaveNamed":        {"name"},
-	"RevokeTitle":      {"hosts"},
-	"EverySeconds":     {"n"},
-	"RemoveCode":       {"code"},
-	"DeleteCheckTitle": {"name"},
+	"DeleteTitle":            {"name"},
+	"Replacing":              {"servers"},
+	"Until":                  {"time_"},
+	"OfWhichCached":          {"value", "cached"},
+	"ChartLabel":             {"metric", "total", "peakTime", "peak"},
+	"HstsOn":                 {"time_"},
+	"TypeUntil":              {"type_", "date"},
+	"Remove":                 {"name"},
+	"SaveNamed":              {"name"},
+	"RevokeTitle":            {"hosts"},
+	"EverySeconds":           {"n"},
+	"RemoveCode":             {"code"},
+	"DeleteCheckTitle":       {"name"},
+	"ChooseFileFor":          {"name"},
+	"DeleteCertificateTitle": {"hosts"},
+	"ValidUntil":             {"date"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -75,20 +78,23 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts            map[string]string
-	DeleteTitle      func(name string) string
-	Replacing        func(servers string) string
-	Until            func(time_ string) string
-	OfWhichCached    func(value string, cached string) string
-	ChartLabel       func(metric string, total string, peakTime string, peak string) string
-	HstsOn           func(time_ string) string
-	TypeUntil        func(type_ string, date string) string
-	Remove           func(name string) string
-	SaveNamed        func(name string) string
-	RevokeTitle      func(hosts string) string
-	EverySeconds     func(n int) string
-	RemoveCode       func(code string) string
-	DeleteCheckTitle func(name string) string
+	Texts                  map[string]string
+	DeleteTitle            func(name string) string
+	Replacing              func(servers string) string
+	Until                  func(time_ string) string
+	OfWhichCached          func(value string, cached string) string
+	ChartLabel             func(metric string, total string, peakTime string, peak string) string
+	HstsOn                 func(time_ string) string
+	TypeUntil              func(type_ string, date string) string
+	Remove                 func(name string) string
+	SaveNamed              func(name string) string
+	RevokeTitle            func(hosts string) string
+	EverySeconds           func(n int) string
+	RemoveCode             func(code string) string
+	DeleteCheckTitle       func(name string) string
+	ChooseFileFor          func(name string) string
+	DeleteCertificateTitle func(hosts string) string
+	ValidUntil             func(date string) string
 }
 
 var supplyMu sync.Mutex
@@ -340,6 +346,41 @@ const (
 	textCheckChanged
 	textDeleteCheckText
 	textCheckName
+	textOrderAdvanced
+	textOrderAdvancedDetail
+	textCustomCertificates
+	textCustomCertificate
+	textUploadCertificate
+	textUploadShort
+	textReplaceCertificate
+	textChain
+	textBundleCompatible
+	textBundleModern
+	textBundleAsIs
+	textCertificateRule
+	textKeyRule
+	textChooseFile
+	textCertificateUploaded
+	textCertificateDeleted
+	textDeleteCertificateText
+	textClientCertificates
+	textClientCertificate
+	textClientFooter
+	textClientHosts
+	textClientNoHosts
+	textClientHostsRule
+	textClientHostsChanged
+	textClientHostsSaved
+	textClientRevoked
+	textCreateClient
+	textClientName
+	textClientNameHint
+	textClientKeyOnce
+	textRevokeClientText
+	textRestore
+	textRestored
+	textIssued
+	textSerial
 	numTexts
 )
 
@@ -589,6 +630,41 @@ var keyOfText = [numTexts]string{
 	"checkChanged",
 	"deleteCheckText",
 	"checkName",
+	"orderAdvanced",
+	"orderAdvancedDetail",
+	"customCertificates",
+	"customCertificate",
+	"uploadCertificate",
+	"uploadShort",
+	"replaceCertificate",
+	"chain",
+	"bundleCompatible",
+	"bundleModern",
+	"bundleAsIs",
+	"certificateRule",
+	"keyRule",
+	"chooseFile",
+	"certificateUploaded",
+	"certificateDeleted",
+	"deleteCertificateText",
+	"clientCertificates",
+	"clientCertificate",
+	"clientFooter",
+	"clientHosts",
+	"clientNoHosts",
+	"clientHostsRule",
+	"clientHostsChanged",
+	"clientHostsSaved",
+	"clientRevoked",
+	"createClient",
+	"clientName",
+	"clientNameHint",
+	"clientKeyOnce",
+	"revokeClientText",
+	"restore",
+	"restored",
+	"issued",
+	"serial",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -836,6 +912,41 @@ Check deleted
 This check was changed elsewhere. Refresh, then try again.
 Cloudflare stops checking the server and sending notifications about it.
 Name
+Order an advanced certificate
+A paid add-on, ordered in the dashboard
+Your own certificates
+Your own certificate
+Upload certificate
+Upload
+Replace certificate
+Certificate chain
+Completed for the most browsers
+Completed, as short as possible
+Served as uploaded
+A certificate as PEM text that is valid for 14 more days
+Not the key of this certificate, or protected by a password
+Choose file…
+Certificate uploaded
+Certificate deleted
+HTTPS fails for its hosts unless another certificate covers them.
+Client certificates
+Client certificate
+Only a firewall rule turns away requests without a valid one.
+Hosts that ask for one
+None
+Names of this website without a wildcard, such as api.example.com
+These hosts were changed elsewhere. Refresh, then try again.
+Hosts saved
+Revoked
+Create client certificate
+Name
+The device or person it is for
+Put both on the device that uses them. The private key was made on this device and shows only now.
+Rules that only ask for a certificate still let it in: they have to check for revoked ones too. You can restore it later.
+Restore
+Certificate restored
+Issued
+Serial number
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1083,6 +1194,41 @@ Host 标头
 此检查已在别处更改。请刷新后重试。
 Cloudflare 将不再检查该服务器，也不再发送相关通知。
 名称
+订购高级证书
+付费附加服务，在控制台订购
+自有证书
+自有证书
+上传证书
+上传
+替换证书
+证书链
+补全，兼容最多浏览器
+补全，尽可能短
+按上传内容提供
+PEM 文本格式的证书，至少还有 14 天有效期
+不是该证书的私钥，或受密码保护
+选择文件…
+证书已上传
+证书已删除
+如果没有其他证书覆盖这些主机，它们的 HTTPS 将失败。
+客户端证书
+客户端证书
+只有防火墙规则才会拒绝没有有效证书的请求。
+要求证书的主机
+无
+本网站的主机名，不含通配符，例如 api.example.com
+这些主机已在别处更改。请刷新后重试。
+主机已保存
+已吊销
+创建客户端证书
+名称
+使用它的设备或人
+请将两者放到要使用它们的设备上。私钥在本设备上生成，仅在此时显示。
+仅检查是否有证书的规则仍会放行它，规则还需要检查证书是否已吊销。之后可以恢复。
+恢复
+证书已恢复
+颁发时间
+序列号
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1168,6 +1314,9 @@ func init() {
 		i18n.MessageSpec{Key: "everySeconds", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "removeCode", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteCheckTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "chooseFileFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteCertificateTitle", Params: []i18n.Param{{Name: "hosts", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "validUntil", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1239,6 +1388,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteCheckTitle != nil {
 		s.DeleteCheckTitle = t.DeleteCheckTitle
+	}
+	if t.ChooseFileFor != nil {
+		s.ChooseFileFor = t.ChooseFileFor
+	}
+	if t.DeleteCertificateTitle != nil {
+		s.DeleteCertificateTitle = t.DeleteCertificateTitle
+	}
+	if t.ValidUntil != nil {
+		s.ValidUntil = t.ValidUntil
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3541,3 +3699,379 @@ func CheckName(cx *core.Scope) string { return textFor(cx, textCheckName) }
 
 // CheckName is the package's CheckName in the language of msgs.
 func (msgs Messages) CheckName() string { return msgs.text(textCheckName) }
+
+// OrderAdvanced says "Order an advanced certificate"
+// in the language the app shows under cx.
+func OrderAdvanced(cx *core.Scope) string { return textFor(cx, textOrderAdvanced) }
+
+// OrderAdvanced is the package's OrderAdvanced in the language of msgs.
+func (msgs Messages) OrderAdvanced() string { return msgs.text(textOrderAdvanced) }
+
+// OrderAdvancedDetail says "A paid add-on, ordered in the dashboard"
+// in the language the app shows under cx.
+func OrderAdvancedDetail(cx *core.Scope) string { return textFor(cx, textOrderAdvancedDetail) }
+
+// OrderAdvancedDetail is the package's OrderAdvancedDetail in the language of msgs.
+func (msgs Messages) OrderAdvancedDetail() string { return msgs.text(textOrderAdvancedDetail) }
+
+// CustomCertificates says "Your own certificates"
+// in the language the app shows under cx.
+func CustomCertificates(cx *core.Scope) string { return textFor(cx, textCustomCertificates) }
+
+// CustomCertificates is the package's CustomCertificates in the language of msgs.
+func (msgs Messages) CustomCertificates() string { return msgs.text(textCustomCertificates) }
+
+// CustomCertificate says "Your own certificate"
+// in the language the app shows under cx.
+func CustomCertificate(cx *core.Scope) string { return textFor(cx, textCustomCertificate) }
+
+// CustomCertificate is the package's CustomCertificate in the language of msgs.
+func (msgs Messages) CustomCertificate() string { return msgs.text(textCustomCertificate) }
+
+// UploadCertificate says "Upload certificate"
+// in the language the app shows under cx.
+func UploadCertificate(cx *core.Scope) string { return textFor(cx, textUploadCertificate) }
+
+// UploadCertificate is the package's UploadCertificate in the language of msgs.
+func (msgs Messages) UploadCertificate() string { return msgs.text(textUploadCertificate) }
+
+// UploadShort says "Upload"
+// in the language the app shows under cx.
+func UploadShort(cx *core.Scope) string { return textFor(cx, textUploadShort) }
+
+// UploadShort is the package's UploadShort in the language of msgs.
+func (msgs Messages) UploadShort() string { return msgs.text(textUploadShort) }
+
+// ReplaceCertificate says "Replace certificate"
+// in the language the app shows under cx.
+func ReplaceCertificate(cx *core.Scope) string { return textFor(cx, textReplaceCertificate) }
+
+// ReplaceCertificate is the package's ReplaceCertificate in the language of msgs.
+func (msgs Messages) ReplaceCertificate() string { return msgs.text(textReplaceCertificate) }
+
+// Chain says "Certificate chain"
+// in the language the app shows under cx.
+func Chain(cx *core.Scope) string { return textFor(cx, textChain) }
+
+// Chain is the package's Chain in the language of msgs.
+func (msgs Messages) Chain() string { return msgs.text(textChain) }
+
+// BundleCompatible says "Completed for the most browsers"
+// in the language the app shows under cx.
+func BundleCompatible(cx *core.Scope) string { return textFor(cx, textBundleCompatible) }
+
+// BundleCompatible is the package's BundleCompatible in the language of msgs.
+func (msgs Messages) BundleCompatible() string { return msgs.text(textBundleCompatible) }
+
+// BundleModern says "Completed, as short as possible"
+// in the language the app shows under cx.
+func BundleModern(cx *core.Scope) string { return textFor(cx, textBundleModern) }
+
+// BundleModern is the package's BundleModern in the language of msgs.
+func (msgs Messages) BundleModern() string { return msgs.text(textBundleModern) }
+
+// BundleAsIs says "Served as uploaded"
+// in the language the app shows under cx.
+func BundleAsIs(cx *core.Scope) string { return textFor(cx, textBundleAsIs) }
+
+// BundleAsIs is the package's BundleAsIs in the language of msgs.
+func (msgs Messages) BundleAsIs() string { return msgs.text(textBundleAsIs) }
+
+// CertificateRule says "A certificate as PEM text that is valid for 14 more days"
+// in the language the app shows under cx.
+func CertificateRule(cx *core.Scope) string { return textFor(cx, textCertificateRule) }
+
+// CertificateRule is the package's CertificateRule in the language of msgs.
+func (msgs Messages) CertificateRule() string { return msgs.text(textCertificateRule) }
+
+// KeyRule says "Not the key of this certificate, or protected by a password"
+// in the language the app shows under cx.
+func KeyRule(cx *core.Scope) string { return textFor(cx, textKeyRule) }
+
+// KeyRule is the package's KeyRule in the language of msgs.
+func (msgs Messages) KeyRule() string { return msgs.text(textKeyRule) }
+
+// ChooseFile says "Choose file…"
+// in the language the app shows under cx.
+func ChooseFile(cx *core.Scope) string { return textFor(cx, textChooseFile) }
+
+// ChooseFile is the package's ChooseFile in the language of msgs.
+func (msgs Messages) ChooseFile() string { return msgs.text(textChooseFile) }
+
+// ChooseFileFor says "Choose a file for {name}"
+// in the language the app shows under cx.
+func ChooseFileFor(cx *core.Scope, name string) string { return For(cx).ChooseFileFor(name) }
+
+// ChooseFileFor is the package's ChooseFileFor in the language of msgs.
+func (msgs Messages) ChooseFileFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ChooseFileFor(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "chooseFileFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ChooseFileFor; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "chooseFileFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ChooseFileFor; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Choose a file for " + msgs.arg(name)
+		case "zh-Hans":
+			return "为" + name + "选择文件"
+		}
+	}
+}
+
+// CertificateUploaded says "Certificate uploaded"
+// in the language the app shows under cx.
+func CertificateUploaded(cx *core.Scope) string { return textFor(cx, textCertificateUploaded) }
+
+// CertificateUploaded is the package's CertificateUploaded in the language of msgs.
+func (msgs Messages) CertificateUploaded() string { return msgs.text(textCertificateUploaded) }
+
+// CertificateDeleted says "Certificate deleted"
+// in the language the app shows under cx.
+func CertificateDeleted(cx *core.Scope) string { return textFor(cx, textCertificateDeleted) }
+
+// CertificateDeleted is the package's CertificateDeleted in the language of msgs.
+func (msgs Messages) CertificateDeleted() string { return msgs.text(textCertificateDeleted) }
+
+// DeleteCertificateTitle says "Delete the certificate for {hosts}?"
+// in the language the app shows under cx.
+func DeleteCertificateTitle(cx *core.Scope, hosts string) string {
+	return For(cx).DeleteCertificateTitle(hosts)
+}
+
+// DeleteCertificateTitle is the package's DeleteCertificateTitle in the language of msgs.
+func (msgs Messages) DeleteCertificateTitle(hosts string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteCertificateTitle(hosts))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteCertificateTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteCertificateTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteCertificateTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteCertificateTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete the certificate for " + msgs.arg(hosts) + "?"
+		case "zh-Hans":
+			return "删除 " + hosts + " 的证书？"
+		}
+	}
+}
+
+// DeleteCertificateText says "HTTPS fails for its hosts unless another certificate covers them."
+// in the language the app shows under cx.
+func DeleteCertificateText(cx *core.Scope) string { return textFor(cx, textDeleteCertificateText) }
+
+// DeleteCertificateText is the package's DeleteCertificateText in the language of msgs.
+func (msgs Messages) DeleteCertificateText() string { return msgs.text(textDeleteCertificateText) }
+
+// ClientCertificates says "Client certificates"
+// in the language the app shows under cx.
+func ClientCertificates(cx *core.Scope) string { return textFor(cx, textClientCertificates) }
+
+// ClientCertificates is the package's ClientCertificates in the language of msgs.
+func (msgs Messages) ClientCertificates() string { return msgs.text(textClientCertificates) }
+
+// ClientCertificate says "Client certificate"
+// in the language the app shows under cx.
+func ClientCertificate(cx *core.Scope) string { return textFor(cx, textClientCertificate) }
+
+// ClientCertificate is the package's ClientCertificate in the language of msgs.
+func (msgs Messages) ClientCertificate() string { return msgs.text(textClientCertificate) }
+
+// ClientFooter says "Only a firewall rule turns away requests without a valid one."
+// in the language the app shows under cx.
+func ClientFooter(cx *core.Scope) string { return textFor(cx, textClientFooter) }
+
+// ClientFooter is the package's ClientFooter in the language of msgs.
+func (msgs Messages) ClientFooter() string { return msgs.text(textClientFooter) }
+
+// ClientHosts says "Hosts that ask for one"
+// in the language the app shows under cx.
+func ClientHosts(cx *core.Scope) string { return textFor(cx, textClientHosts) }
+
+// ClientHosts is the package's ClientHosts in the language of msgs.
+func (msgs Messages) ClientHosts() string { return msgs.text(textClientHosts) }
+
+// ClientNoHosts says "None"
+// in the language the app shows under cx.
+func ClientNoHosts(cx *core.Scope) string { return textFor(cx, textClientNoHosts) }
+
+// ClientNoHosts is the package's ClientNoHosts in the language of msgs.
+func (msgs Messages) ClientNoHosts() string { return msgs.text(textClientNoHosts) }
+
+// ClientHostsRule says "Names of this website without a wildcard, such as api.example.com"
+// in the language the app shows under cx.
+func ClientHostsRule(cx *core.Scope) string { return textFor(cx, textClientHostsRule) }
+
+// ClientHostsRule is the package's ClientHostsRule in the language of msgs.
+func (msgs Messages) ClientHostsRule() string { return msgs.text(textClientHostsRule) }
+
+// ClientHostsChanged says "These hosts were changed elsewhere. Refresh, then try again."
+// in the language the app shows under cx.
+func ClientHostsChanged(cx *core.Scope) string { return textFor(cx, textClientHostsChanged) }
+
+// ClientHostsChanged is the package's ClientHostsChanged in the language of msgs.
+func (msgs Messages) ClientHostsChanged() string { return msgs.text(textClientHostsChanged) }
+
+// ClientHostsSaved says "Hosts saved"
+// in the language the app shows under cx.
+func ClientHostsSaved(cx *core.Scope) string { return textFor(cx, textClientHostsSaved) }
+
+// ClientHostsSaved is the package's ClientHostsSaved in the language of msgs.
+func (msgs Messages) ClientHostsSaved() string { return msgs.text(textClientHostsSaved) }
+
+// ClientRevoked says "Revoked"
+// in the language the app shows under cx.
+func ClientRevoked(cx *core.Scope) string { return textFor(cx, textClientRevoked) }
+
+// ClientRevoked is the package's ClientRevoked in the language of msgs.
+func (msgs Messages) ClientRevoked() string { return msgs.text(textClientRevoked) }
+
+// CreateClient says "Create client certificate"
+// in the language the app shows under cx.
+func CreateClient(cx *core.Scope) string { return textFor(cx, textCreateClient) }
+
+// CreateClient is the package's CreateClient in the language of msgs.
+func (msgs Messages) CreateClient() string { return msgs.text(textCreateClient) }
+
+// ClientName says "Name"
+// in the language the app shows under cx.
+func ClientName(cx *core.Scope) string { return textFor(cx, textClientName) }
+
+// ClientName is the package's ClientName in the language of msgs.
+func (msgs Messages) ClientName() string { return msgs.text(textClientName) }
+
+// ClientNameHint says "The device or person it is for"
+// in the language the app shows under cx.
+func ClientNameHint(cx *core.Scope) string { return textFor(cx, textClientNameHint) }
+
+// ClientNameHint is the package's ClientNameHint in the language of msgs.
+func (msgs Messages) ClientNameHint() string { return msgs.text(textClientNameHint) }
+
+// ClientKeyOnce says "Put both on the device that uses them. The private key was made on this device and shows only now."
+// in the language the app shows under cx.
+func ClientKeyOnce(cx *core.Scope) string { return textFor(cx, textClientKeyOnce) }
+
+// ClientKeyOnce is the package's ClientKeyOnce in the language of msgs.
+func (msgs Messages) ClientKeyOnce() string { return msgs.text(textClientKeyOnce) }
+
+// RevokeClientText says "Rules that only ask for a certificate still let it in: they have to check for revoked ones too. You can restore it later."
+// in the language the app shows under cx.
+func RevokeClientText(cx *core.Scope) string { return textFor(cx, textRevokeClientText) }
+
+// RevokeClientText is the package's RevokeClientText in the language of msgs.
+func (msgs Messages) RevokeClientText() string { return msgs.text(textRevokeClientText) }
+
+// Restore says "Restore"
+// in the language the app shows under cx.
+func Restore(cx *core.Scope) string { return textFor(cx, textRestore) }
+
+// Restore is the package's Restore in the language of msgs.
+func (msgs Messages) Restore() string { return msgs.text(textRestore) }
+
+// Restored says "Certificate restored"
+// in the language the app shows under cx.
+func Restored(cx *core.Scope) string { return textFor(cx, textRestored) }
+
+// Restored is the package's Restored in the language of msgs.
+func (msgs Messages) Restored() string { return msgs.text(textRestored) }
+
+// Issued says "Issued"
+// in the language the app shows under cx.
+func Issued(cx *core.Scope) string { return textFor(cx, textIssued) }
+
+// Issued is the package's Issued in the language of msgs.
+func (msgs Messages) Issued() string { return msgs.text(textIssued) }
+
+// Serial says "Serial number"
+// in the language the app shows under cx.
+func Serial(cx *core.Scope) string { return textFor(cx, textSerial) }
+
+// Serial is the package's Serial in the language of msgs.
+func (msgs Messages) Serial() string { return msgs.text(textSerial) }
+
+// ValidUntil says "Until {date}"
+// in the language the app shows under cx.
+func ValidUntil(cx *core.Scope, date string) string { return For(cx).ValidUntil(date) }
+
+// ValidUntil is the package's ValidUntil in the language of msgs.
+func (msgs Messages) ValidUntil(date string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ValidUntil(date))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "validUntil", date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ValidUntil; f != nil {
+					return f(date)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "validUntil", date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ValidUntil; f != nil {
+					return f(date)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Until " + msgs.arg(date)
+		case "zh-Hans":
+			return date + " 到期"
+		}
+	}
+}

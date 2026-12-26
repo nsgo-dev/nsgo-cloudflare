@@ -23,6 +23,8 @@ const (
 	DashEmail          Place = "{}/email/routing"
 	DashCaching        Place = "{}/caching/configuration"
 	DashSSL            Place = "{}/ssl-tls"
+	DashEdgeCerts      Place = "{}/ssl-tls/edge-certificates"
+	DashHostnames      Place = "{}/ssl-tls/custom-hostnames"
 	DashSecurity       Place = "{}/security/settings"
 	DashSpeed          Place = "{}/speed/optimization"
 	DashRules          Place = "{}/rules/overview"
