@@ -371,7 +371,7 @@ func (c *Client) TurnOnManaged(ctx context.Context, zoneID, id, name string) err
 
 // EditManaged reads the zone's rule ruleID again, which runs a managed set, has change edit it and saves what is different, so what was changed elsewhere stays, as does what ManagedSet does not show. An error of change saves nothing.
 func (c *Client) EditManaged(ctx context.Context, zoneID, ruleID string, change func(*ManagedSet) error) error {
-	return c.editManaged(ctx, zoneID, ruleID, func(r Rule, fields map[string]json.RawMessage) error {
+	return c.editManaged(ctx, zoneID, ManagedRules, ruleID, func(r Rule, fields map[string]json.RawMessage) error {
 		was := managedSet(r)
 		next := was
 		if err := change(&next); err != nil {
@@ -401,7 +401,7 @@ func (c *Client) AddException(ctx context.Context, zoneID string, e Exception) e
 
 // EditException is EditManaged for the exception id.
 func (c *Client) EditException(ctx context.Context, zoneID, id string, change func(*Exception) error) error {
-	return c.editManaged(ctx, zoneID, id, func(r Rule, fields map[string]json.RawMessage) error {
+	return c.editManaged(ctx, zoneID, ManagedRules, id, func(r Rule, fields map[string]json.RawMessage) error {
 		was := exceptionOf(r)
 		next := was
 		if err := change(&next); err != nil {
@@ -423,9 +423,9 @@ func (c *Client) DeleteException(ctx context.Context, zoneID, rulesetID, id stri
 	return err
 }
 
-// editManaged reads a rule of the zone's managed phase again and sends it back with what change does to its fields.
-func (c *Client) editManaged(ctx context.Context, zoneID, id string, change func(r Rule, fields map[string]json.RawMessage) error) error {
-	set, err := c.entry(ctx, zoneID, ManagedRules)
+// editManaged reads a rule of the zone's rules of phase again and sends it back with what change does to its fields.
+func (c *Client) editManaged(ctx context.Context, zoneID, phase, id string, change func(r Rule, fields map[string]json.RawMessage) error) error {
+	set, err := c.entry(ctx, zoneID, phase)
 	if err != nil {
 		return err
 	}

@@ -124,6 +124,36 @@ func checkManaged(plan string, fields map[string]any, others []map[string]any) *
 	return nil
 }
 
+// The ruleset against floods of HTTP requests, which runs in every zone, and the phase of what zones change about it.
+const (
+	ddosSet   = "4d21379b4f9f4bb088e0729962c8b3cf"
+	ddosPhase = "ddos_l7"
+)
+
+// checkDDoS refuses a rule that changes the protection against floods as Cloudflare would. Neither the wording nor the codes are in its documentation.
+func checkDDoS(plan string, fields map[string]any, others []map[string]any) *Response {
+	no := func(code int, format string, args ...any) *Response {
+		r := Refuse(http.StatusBadRequest, code, fmt.Sprintf(format, args...))
+		return &r
+	}
+	params, _ := fields["action_parameters"].(map[string]any)
+	overrides, _ := params["overrides"].(map[string]any)
+	level, action := overrides["sensitivity_level"], overrides["action"]
+	switch {
+	case fields["action"] != "execute" || params["id"] != ddosSet:
+		return no(20119, "rules[0].action: only the managed ruleset of the phase %s can be executed", ddosPhase)
+	case plan != "enterprise" && (fields["expression"] != "true" || action == "log"):
+		return no(20123, "the zone is not entitled to a custom expression or the log action in the phase %s", ddosPhase)
+	case plan != "enterprise" && len(others) > 0:
+		return no(50001, "exceeded the maximum number of rules in the phase %s: %d out of 1", ddosPhase, len(others)+1)
+	case level != nil && !slices.Contains([]any{"default", "medium", "low", "eoff"}, level):
+		return no(20126, "rules[0].action_parameters.overrides.sensitivity_level: %v is not a valid level", level)
+	case action != nil && !slices.Contains([]any{"block", "managed_challenge", "challenge", "log"}, action):
+		return no(20126, "rules[0].action_parameters.overrides.action: %v is not a valid action", action)
+	}
+	return nil
+}
+
 func (m managedSet) shown(rules bool) map[string]any {
 	out := map[string]any{"id": m.id, "name": m.name, "description": m.description, "source": "firewall_managed", "kind": "managed", "version": "180", "last_updated": demoTime, "phase": managedPhase}
 	if !rules {

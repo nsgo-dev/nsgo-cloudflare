@@ -325,6 +325,13 @@ const (
 	textCryptomining
 	textSeenOn
 	textNoScriptMatch
+	textDdos
+	textDdosHigh
+	textDdosMedium
+	textDdosLow
+	textDdosOff
+	textDdosOffText
+	textDdosPartial
 	numTexts
 )
 
@@ -557,6 +564,13 @@ var keyOfText = [numTexts]string{
 	"cryptomining",
 	"seenOn",
 	"noScriptMatch",
+	"ddos",
+	"ddosHigh",
+	"ddosMedium",
+	"ddosLow",
+	"ddosOff",
+	"ddosOffText",
+	"ddosPartial",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -787,6 +801,13 @@ Magecart score
 Crypto mining score
 Pages
 No matching scripts
+HTTP DDoS protection
+High
+Medium
+Low
+Essentially off
+Only very large attacks are stopped.
+Exceptions for some requests
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1017,6 +1038,13 @@ Magecart 分数
 加密货币挖矿分数
 页面
 没有匹配的脚本
+HTTP DDoS 防护
+高
+中
+低
+基本关闭
+只会拦截规模极大的攻击。
+部分请求另有设置
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3514,3 +3542,52 @@ func NoScriptMatch(cx *core.Scope) string { return textFor(cx, textNoScriptMatch
 
 // NoScriptMatch is the package's NoScriptMatch in the language of msgs.
 func (msgs Messages) NoScriptMatch() string { return msgs.text(textNoScriptMatch) }
+
+// Ddos says "HTTP DDoS protection"
+// in the language the app shows under cx.
+func Ddos(cx *core.Scope) string { return textFor(cx, textDdos) }
+
+// Ddos is the package's Ddos in the language of msgs.
+func (msgs Messages) Ddos() string { return msgs.text(textDdos) }
+
+// DdosHigh says "High"
+// in the language the app shows under cx.
+func DdosHigh(cx *core.Scope) string { return textFor(cx, textDdosHigh) }
+
+// DdosHigh is the package's DdosHigh in the language of msgs.
+func (msgs Messages) DdosHigh() string { return msgs.text(textDdosHigh) }
+
+// DdosMedium says "Medium"
+// in the language the app shows under cx.
+func DdosMedium(cx *core.Scope) string { return textFor(cx, textDdosMedium) }
+
+// DdosMedium is the package's DdosMedium in the language of msgs.
+func (msgs Messages) DdosMedium() string { return msgs.text(textDdosMedium) }
+
+// DdosLow says "Low"
+// in the language the app shows under cx.
+func DdosLow(cx *core.Scope) string { return textFor(cx, textDdosLow) }
+
+// DdosLow is the package's DdosLow in the language of msgs.
+func (msgs Messages) DdosLow() string { return msgs.text(textDdosLow) }
+
+// DdosOff says "Essentially off"
+// in the language the app shows under cx.
+func DdosOff(cx *core.Scope) string { return textFor(cx, textDdosOff) }
+
+// DdosOff is the package's DdosOff in the language of msgs.
+func (msgs Messages) DdosOff() string { return msgs.text(textDdosOff) }
+
+// DdosOffText says "Only very large attacks are stopped."
+// in the language the app shows under cx.
+func DdosOffText(cx *core.Scope) string { return textFor(cx, textDdosOffText) }
+
+// DdosOffText is the package's DdosOffText in the language of msgs.
+func (msgs Messages) DdosOffText() string { return msgs.text(textDdosOffText) }
+
+// DdosPartial says "Exceptions for some requests"
+// in the language the app shows under cx.
+func DdosPartial(cx *core.Scope) string { return textFor(cx, textDdosPartial) }
+
+// DdosPartial is the package's DdosPartial in the language of msgs.
+func (msgs Messages) DdosPartial() string { return msgs.text(textDdosPartial) }

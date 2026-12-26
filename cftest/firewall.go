@@ -68,6 +68,9 @@ func firewallData(s *Server) {
 		if phase == managedPhase {
 			return checkManaged(s.plan(zone), r, others)
 		}
+		if phase == ddosPhase {
+			return checkDDoS(s.plan(zone), r, others)
+		}
 		return nil
 	}
 	// room refuses a rate limiting rule more than the plan has.
@@ -83,6 +86,7 @@ func firewallData(s *Server) {
 		for _, m := range managedSets {
 			list = append(list, m.shown(false))
 		}
+		list = append(list, map[string]any{"id": ddosSet, "name": "HTTP DDoS Attack Protection", "description": "Automatic mitigation of HTTP-based DDoS attacks.", "source": "firewall_managed", "kind": "managed", "version": "2310", "last_updated": demoTime, "phase": ddosPhase})
 		for _, set := range sets[r.PathValue("zone")] {
 			list = append(list, map[string]any{"id": set.id, "name": "default", "kind": "zone", "phase": set.phase, "version": "4", "last_updated": demoTime})
 		}
