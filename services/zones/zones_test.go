@@ -115,7 +115,7 @@ func TestSettings(t *testing.T) {
 	if v, err := c.Set(ctx, cftest.ZoneID, zones.BrowserCacheTTL, "3600"); err != nil || v.Value != "3600" || body != `{"value":3600}` {
 		t.Errorf("Set = %+v, %v after sending %s", v, err, body)
 	}
-	for id, value := range map[string]string{zones.ChallengeTTL: "3600", "origin_max_http_version": "1", "ciphers": `["AES128-SHA"]`} {
+	for id, value := range map[string]string{zones.ChallengeTTL: "3600", zones.OriginHTTPVersion: "1", "ciphers": `["AES128-SHA"]`} {
 		if v, err := c.Set(ctx, cftest.ZoneID, id, value); err != nil || v.Value != value {
 			t.Errorf("Set %s = %+v, %v", id, v, err)
 		}
@@ -470,7 +470,7 @@ func TestRollBack(t *testing.T) {
 	s.Handle("PATCH /zones/{zone}/settings/http3", func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting http3")
 	})
-	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 900)
+	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 900, nsgotest.Size(900, 1200))
 	app.WaitFor("id:http3", 5*time.Second)
 	app.Press("id:http3")
 	app.WaitFor("text:Invalid value for zone setting", 5*time.Second)
@@ -530,7 +530,7 @@ func TestLeave(t *testing.T) {
 		}
 		return r.Method == http.MethodPatch
 	}, open: make(chan struct{})}
-	app := show(t, zones.View{Session: g.session(), AccountID: cftest.AccountID}, 900)
+	app := show(t, zones.View{Session: g.session(), AccountID: cftest.AccountID}, 900, nsgotest.Size(900, 1200))
 	open(t, app, "speed")
 	app.WaitFor("id:http3", 5*time.Second)
 	app.Press("id:http3")
@@ -571,7 +571,7 @@ func TestForbidden(t *testing.T) {
 	s.Handle("GET /zones/{zone}/settings/{setting}", func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 9109, "Unauthorized to access requested resource")
 	})
-	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 390)
+	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 390, nsgotest.Size(390, 1200))
 	app.WaitFor("id:refused", 5*time.Second)
 	if app.Enabled("id:websockets") || app.Exists("id:websockets-row >> text:/lacks the permission/") {
 		t.Fatal("a refused setting is not just disabled")
@@ -764,6 +764,68 @@ func TestSecurity(t *testing.T) {
 	}
 	if _, err := c.Set(t.Context(), cftest.ZoneID, zones.ChallengeTTL, "600"); err == nil {
 		t.Error("a time Cloudflare does not take is set")
+	}
+}
+
+// TestSpeed changes what Cloudflare does to pages, images and connections, in a phone's width.
+func TestSpeed(t *testing.T) {
+	s := cftest.Demo()
+	c := zones.NewClient(s.Session())
+	value := func(id string) string { v, _ := c.Setting(t.Context(), cftest.ZoneID, id); return v.Value }
+	if _, err := c.Set(t.Context(), cftest.ZoneID, zones.HTTP2Priorities, "custom"); err != nil {
+		t.Fatal(err)
+	}
+	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 360, nsgotest.Size(360, 1200))
+	app.WaitFor("id:rocket_loader", 5*time.Second)
+	for id, label := range map[string]string{zones.RocketLoader: "Rocket Loader", zones.SpeedBrain: "Speed Brain", zones.CloudflareFonts: "Cloudflare Fonts", zones.Polish: "Polish", zones.WebP: "Convert to WebP", zones.AVIF: "Convert to AVIF",
+		zones.HTTP2: "HTTP/2", zones.HTTP2Priorities: "Enhanced HTTP/2 prioritization", zones.OriginHTTPVersion: "HTTP/2 to origin"} {
+		if got := app.Find("id:" + id).Props.Label; got != label {
+			t.Errorf("%s reads %q", id, got)
+		}
+		fits(t, app, "id:"+id+"-row", 360)
+		fits(t, app, "id:"+id, 360)
+	}
+	for _, change := range []struct{ id, want string }{{zones.RocketLoader, zones.On}, {zones.SpeedBrain, zones.Off}, {zones.CloudflareFonts, zones.On}, {zones.AVIF, zones.On}, {zones.HTTP2, zones.Off}, {zones.OriginHTTPVersion, "1"}, {zones.OriginHTTPVersion, "2"},
+		// An order that Workers give comes back as it was.
+		{zones.HTTP2Priorities, zones.Off}, {zones.HTTP2Priorities, "custom"}} {
+		app.Press("id:" + change.id)
+		app.WaitUntil(5*time.Second, func() bool { return value(change.id) == change.want })
+		app.Settle()
+	}
+	app.Press("id:polish")
+	app.Press("role:option Lossy")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.Polish) == "lossy" })
+	app.Press("id:polish")
+	app.Press("role:option Off")
+	app.WaitForGone("id:webp", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.Polish) == zones.Off })
+	s.Handle("PATCH /zones/{zone}/settings/rocket_loader", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusBadRequest, 1007, "Invalid value for zone setting rocket_loader")
+	})
+	app.Press("id:rocket_loader")
+	app.WaitFor("text:Invalid value for zone setting rocket_loader", 5*time.Second)
+	if !app.Exists("id:rocket_loader-row >> state:checked") {
+		t.Error("the switch keeps a change Cloudflare refused")
+	}
+}
+
+// TestSpeedFree says what the free plan fixes.
+func TestSpeedFree(t *testing.T) {
+	s := cftest.Demo()
+	list, err := zones.NewClient(s.Session()).List(t.Context(), cftest.AccountID)
+	i := slices.IndexFunc(list, func(z zones.Zone) bool { return z.Name == "acme-shop.example" })
+	if err != nil || i < 0 {
+		t.Fatalf("List = %+v, %v", list, err)
+	}
+	app := show(t, zones.Speed{Session: s.Session(), ZoneID: list[i].ID}, 900, nsgotest.Size(900, 1200))
+	app.WaitFor("id:polish-row >> text:Fixed by the plan", 5*time.Second)
+	for _, id := range []string{zones.Polish, zones.HTTP2, zones.HTTP2Priorities} {
+		if app.Enabled("id:" + id) {
+			t.Errorf("%s can be changed on the free plan", id)
+		}
+	}
+	if !app.Enabled("id:rocket_loader") || app.Exists("id:webp") {
+		t.Error("the free plan has too little, or a format for images nothing converts")
 	}
 }
 
@@ -1002,7 +1064,7 @@ func TestLook(t *testing.T) {
 		app.Advance(time.Second)
 		app.Screenshot("phone-certificate")
 		app.Press("id:certificate-close")
-		for _, page := range []string{"security"} {
+		for _, page := range []string{"security", "speed"} {
 			app.Press("label:Back")
 			app.Press("id:page-" + page)
 			app.Advance(time.Second)

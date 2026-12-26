@@ -136,12 +136,19 @@ func zonesData(s *Server) {
 				"opportunistic_encryption": "on", "security_header": map[string]any{"strict_transport_security": map[string]any{"enabled": false, "max_age": 0, "include_subdomains": false, "preload": false, "nosniff": false}},
 				"brotli": "on", "http3": "on", "0rtt": "off", "early_hints": "on", "websockets": "on", "ipv6": "on",
 				"browser_check": "on", "challenge_ttl": 1800, "email_obfuscation": "on", "hotlink_protection": "off",
-				"ciphers": []string{}, "origin_max_http_version": "2",
+				"rocket_loader": "off", "speed_brain": "on", "fonts": "off", "polish": "lossless", "webp": "on", "avif": "off", "http2": "on", "h2_prioritization": "off", "origin_max_http_version": "2",
+				"ciphers": []string{},
 			} {
 				of[id] = map[string]any{"id": id, "value": value, "editable": true, "modified_on": demoTime}
 			}
 			// One setting the plan fixes, to show it.
 			of["ipv6"]["editable"] = false
+			if i := slices.IndexFunc(zones, func(m map[string]any) bool { return m["id"] == zone }); i >= 0 && zones[i]["plan"].(map[string]any)["id"] == "free" {
+				of["polish"]["value"], of["webp"]["value"] = "off", "off"
+				for _, id := range []string{"polish", "webp", "avif", "http2", "h2_prioritization"} {
+					of[id]["editable"] = false
+				}
+			}
 			of["development_mode"]["time_remaining"] = false
 			settings[zone] = of
 		}
@@ -289,7 +296,7 @@ var zoneName = regexp.MustCompile(`^([a-zA-Z0-9][-a-zA-Z0-9]*\.)+[-a-zA-Z0-9]{2,
 
 // choices are the values of the settings that are more than a switch.
 var choices = map[string][]string{
-	"cache_level": {"aggressive", "basic", "simplified"}, "min_tls_version": {"1.0", "1.1", "1.2", "1.3"}, "origin_max_http_version": {"1", "2"}, "security_level": {"off", "essentially_off", "low", "medium", "high", "under_attack"},
+	"cache_level": {"aggressive", "basic", "simplified"}, "h2_prioritization": {"on", "off", "custom"}, "min_tls_version": {"1.0", "1.1", "1.2", "1.3"}, "origin_max_http_version": {"1", "2"}, "polish": {"off", "lossless", "lossy"}, "security_level": {"off", "essentially_off", "low", "medium", "high", "under_attack"},
 	"ssl": {"off", "flexible", "full", "strict", "origin_pull"}, "tls_1_3": {"on", "off", "zrt"},
 }
 
