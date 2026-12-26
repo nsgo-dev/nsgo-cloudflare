@@ -152,10 +152,15 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 	if list == nil {
 		list = []Record{}
 	}
+	return sorted(list), nil
+}
+
+// sorted puts list in the order the views show, by name and then type.
+func sorted(list []Record) []Record {
 	slices.SortStableFunc(list, func(a, b Record) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Type, b.Type), strings.Compare(a.Content, b.Content))
 	})
-	return list, nil
+	return list
 }
 
 // Create adds r, whose ID is ignored, and returns it as Cloudflare keeps it.
