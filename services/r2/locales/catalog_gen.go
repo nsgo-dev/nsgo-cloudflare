@@ -77,6 +77,8 @@ var Parameters = map[string][]string{
 	"Downloaded":        {"name"},
 	"TooLarge":          {"limit"},
 	"CatalogText":       {"bucket"},
+	"LinkUntil":         {"name", "time_"},
+	"UploadLinkUntil":   {"name", "time_"},
 	"SettingsOf":        {"name"},
 	"MakePublicTitle":   {"name"},
 	"RemoveDomain":      {"name"},
@@ -124,6 +126,8 @@ type Translation struct {
 	Downloaded        func(name string) string
 	TooLarge          func(limit string) string
 	CatalogText       func(bucket string) string
+	LinkUntil         func(name string, time_ string) string
+	UploadLinkUntil   func(name string, time_ string) string
 	SettingsOf        func(name string) string
 	MakePublicTitle   func(name string) string
 	RemoveDomain      func(name string) string
@@ -210,6 +214,21 @@ const (
 	textCatalogOn
 	textCatalogTitle
 	textCatalogAction
+	textPublicLink
+	textNotPublic
+	textNoLink
+	textShareLink
+	textShareUpload
+	textLinkTitle
+	textUploadLinkTitle
+	textCreateLink
+	textLinkLife
+	textAccessKeyId
+	textAccessKeyIdRule
+	textSecretAccessKey
+	textSecretAccessKeyRule
+	textLinkMade
+	textLink
 	textNotMeasured
 	textSaved
 	textPublicAccess
@@ -312,6 +331,21 @@ var keyOfText = [numTexts]string{
 	"catalogOn",
 	"catalogTitle",
 	"catalogAction",
+	"publicLink",
+	"notPublic",
+	"noLink",
+	"shareLink",
+	"shareUpload",
+	"linkTitle",
+	"uploadLinkTitle",
+	"createLink",
+	"linkLife",
+	"accessKeyId",
+	"accessKeyIdRule",
+	"secretAccessKey",
+	"secretAccessKeyRule",
+	"linkMade",
+	"link",
 	"notMeasured",
 	"saved",
 	"publicAccess",
@@ -350,25 +384,27 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayNot measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
+var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkNot measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
 	[]uint16{
 		2, 13, 13, 10, 16, 14, 4, 44, 8, 12, 4, 9, 13, 15, 8, 17,
 		7, 21, 21, 14, 14, 12, 7, 14, 13, 7, 10, 24, 16, 4, 6, 4,
 		8, 3, 15, 6, 8, 5, 4, 10, 8, 9, 15, 12, 4, 4, 40, 10,
-		22, 16, 15, 7, 7, 10, 7, 9, 50, 49, 103, 30, 13, 16, 5, 13,
-		14, 11, 124, 10, 3, 6, 41, 6, 7, 7, 5, 3, 6, 94, 10, 8,
-		15, 8, 12, 8, 27, 7, 21, 20, 84, 31, 98, 5, 15, 61, 16, 36,
+		22, 16, 15, 7, 7, 10, 7, 9, 50, 49, 103, 30, 13, 11, 24, 28,
+		24, 21, 21, 18, 11, 9, 13, 30, 17, 77, 14, 4, 16, 5, 13, 14,
+		11, 124, 10, 3, 6, 41, 6, 7, 7, 5, 3, 6, 94, 10, 8, 15,
+		8, 12, 8, 27, 7, 21, 20, 84, 31, 98, 5, 15, 61, 16, 36,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
+var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
 	[]uint16{
 		2, 15, 15, 15, 24, 15, 6, 43, 6, 9, 3, 6, 12, 15, 6, 15,
 		12, 12, 12, 6, 6, 6, 9, 6, 6, 6, 12, 27, 12, 6, 9, 6,
 		12, 3, 15, 6, 6, 6, 6, 6, 12, 12, 18, 15, 6, 6, 45, 12,
-		24, 18, 15, 6, 9, 12, 6, 6, 51, 50, 95, 45, 12, 12, 9, 12,
-		13, 6, 124, 12, 6, 6, 45, 9, 9, 9, 6, 9, 6, 92, 11, 12,
-		18, 12, 15, 12, 27, 6, 15, 24, 87, 33, 104, 6, 18, 69, 18, 30,
+		24, 18, 15, 6, 9, 12, 6, 6, 51, 50, 95, 45, 12, 12, 18, 30,
+		21, 21, 18, 18, 12, 9, 15, 30, 18, 76, 12, 6, 12, 9, 12, 13,
+		6, 124, 12, 6, 6, 45, 9, 9, 9, 6, 9, 6, 92, 11, 12, 18,
+		12, 15, 12, 27, 6, 15, 24, 87, 33, 104, 6, 18, 69, 18, 30,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -463,6 +499,8 @@ func init() {
 		i18n.MessageSpec{Key: "downloaded", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "tooLarge", Params: []i18n.Param{{Name: "limit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "catalogText", Params: []i18n.Param{{Name: "bucket", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "linkUntil", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "uploadLinkUntil", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "settingsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "makePublicTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeDomain", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -578,6 +616,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.CatalogText != nil {
 		s.CatalogText = t.CatalogText
+	}
+	if t.LinkUntil != nil {
+		s.LinkUntil = t.LinkUntil
+	}
+	if t.UploadLinkUntil != nil {
+		s.UploadLinkUntil = t.UploadLinkUntil
 	}
 	if t.SettingsOf != nil {
 		s.SettingsOf = t.SettingsOf
@@ -2065,6 +2109,201 @@ func CatalogAction(cx *core.Scope) string { return textFor(cx, textCatalogAction
 
 // CatalogAction is the package's CatalogAction in the language of msgs.
 func (msgs Messages) CatalogAction() string { return msgs.text(textCatalogAction) }
+
+// PublicLink says "Public link"
+// in the language the app shows under cx.
+func PublicLink(cx *core.Scope) string { return textFor(cx, textPublicLink) }
+
+// PublicLink is the package's PublicLink in the language of msgs.
+func (msgs Messages) PublicLink() string { return msgs.text(textPublicLink) }
+
+// NotPublic says "The bucket is not public"
+// in the language the app shows under cx.
+func NotPublic(cx *core.Scope) string { return textFor(cx, textNotPublic) }
+
+// NotPublic is the package's NotPublic in the language of msgs.
+func (msgs Messages) NotPublic() string { return msgs.text(textNotPublic) }
+
+// NoLink says "No link can lead to this key"
+// in the language the app shows under cx.
+func NoLink(cx *core.Scope) string { return textFor(cx, textNoLink) }
+
+// NoLink is the package's NoLink in the language of msgs.
+func (msgs Messages) NoLink() string { return msgs.text(textNoLink) }
+
+// ShareLink says "Create temporary link…"
+// in the language the app shows under cx.
+func ShareLink(cx *core.Scope) string { return textFor(cx, textShareLink) }
+
+// ShareLink is the package's ShareLink in the language of msgs.
+func (msgs Messages) ShareLink() string { return msgs.text(textShareLink) }
+
+// ShareUpload says "Create upload link…"
+// in the language the app shows under cx.
+func ShareUpload(cx *core.Scope) string { return textFor(cx, textShareUpload) }
+
+// ShareUpload is the package's ShareUpload in the language of msgs.
+func (msgs Messages) ShareUpload() string { return msgs.text(textShareUpload) }
+
+// LinkTitle says "Create temporary link"
+// in the language the app shows under cx.
+func LinkTitle(cx *core.Scope) string { return textFor(cx, textLinkTitle) }
+
+// LinkTitle is the package's LinkTitle in the language of msgs.
+func (msgs Messages) LinkTitle() string { return msgs.text(textLinkTitle) }
+
+// UploadLinkTitle says "Create upload link"
+// in the language the app shows under cx.
+func UploadLinkTitle(cx *core.Scope) string { return textFor(cx, textUploadLinkTitle) }
+
+// UploadLinkTitle is the package's UploadLinkTitle in the language of msgs.
+func (msgs Messages) UploadLinkTitle() string { return msgs.text(textUploadLinkTitle) }
+
+// CreateLink says "Create link"
+// in the language the app shows under cx.
+func CreateLink(cx *core.Scope) string { return textFor(cx, textCreateLink) }
+
+// CreateLink is the package's CreateLink in the language of msgs.
+func (msgs Messages) CreateLink() string { return msgs.text(textCreateLink) }
+
+// LinkLife says "Works for"
+// in the language the app shows under cx.
+func LinkLife(cx *core.Scope) string { return textFor(cx, textLinkLife) }
+
+// LinkLife is the package's LinkLife in the language of msgs.
+func (msgs Messages) LinkLife() string { return msgs.text(textLinkLife) }
+
+// AccessKeyId says "Access Key ID"
+// in the language the app shows under cx.
+func AccessKeyId(cx *core.Scope) string { return textFor(cx, textAccessKeyId) }
+
+// AccessKeyId is the package's AccessKeyId in the language of msgs.
+func (msgs Messages) AccessKeyId() string { return msgs.text(textAccessKeyId) }
+
+// AccessKeyIdRule says "32 characters, 0–9 and a–f"
+// in the language the app shows under cx.
+func AccessKeyIdRule(cx *core.Scope) string { return textFor(cx, textAccessKeyIdRule) }
+
+// AccessKeyIdRule is the package's AccessKeyIdRule in the language of msgs.
+func (msgs Messages) AccessKeyIdRule() string { return msgs.text(textAccessKeyIdRule) }
+
+// SecretAccessKey says "Secret Access Key"
+// in the language the app shows under cx.
+func SecretAccessKey(cx *core.Scope) string { return textFor(cx, textSecretAccessKey) }
+
+// SecretAccessKey is the package's SecretAccessKey in the language of msgs.
+func (msgs Messages) SecretAccessKey() string { return msgs.text(textSecretAccessKey) }
+
+// SecretAccessKeyRule says "64 characters, 0–9 and a–f. The API token's own value does not work here."
+// in the language the app shows under cx.
+func SecretAccessKeyRule(cx *core.Scope) string { return textFor(cx, textSecretAccessKeyRule) }
+
+// SecretAccessKeyRule is the package's SecretAccessKeyRule in the language of msgs.
+func (msgs Messages) SecretAccessKeyRule() string { return msgs.text(textSecretAccessKeyRule) }
+
+// LinkMade says "Temporary link"
+// in the language the app shows under cx.
+func LinkMade(cx *core.Scope) string { return textFor(cx, textLinkMade) }
+
+// LinkMade is the package's LinkMade in the language of msgs.
+func (msgs Messages) LinkMade() string { return msgs.text(textLinkMade) }
+
+// Link says "Link"
+// in the language the app shows under cx.
+func Link(cx *core.Scope) string { return textFor(cx, textLink) }
+
+// Link is the package's Link in the language of msgs.
+func (msgs Messages) Link() string { return msgs.text(textLink) }
+
+// LinkUntil says "Anyone with this link can download {name} until {time}."
+// in the language the app shows under cx.
+func LinkUntil(cx *core.Scope, name string, time_ string) string {
+	return For(cx).LinkUntil(name, time_)
+}
+
+// LinkUntil is the package's LinkUntil in the language of msgs.
+func (msgs Messages) LinkUntil(name string, time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LinkUntil(name, time_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "linkUntil", name, time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LinkUntil; f != nil {
+					return f(name, time_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "linkUntil", name, time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LinkUntil; f != nil {
+					return f(name, time_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Anyone with this link can download " + msgs.arg(name) + " until " + msgs.arg(time_) + "."
+		case "zh-Hans":
+			return "在 " + time_ + " 之前，任何持有此链接的人都可以下载 " + name + "。"
+		}
+	}
+}
+
+// UploadLinkUntil says "Anyone with this link can upload {name} with a PUT request until {time}."
+// in the language the app shows under cx.
+func UploadLinkUntil(cx *core.Scope, name string, time_ string) string {
+	return For(cx).UploadLinkUntil(name, time_)
+}
+
+// UploadLinkUntil is the package's UploadLinkUntil in the language of msgs.
+func (msgs Messages) UploadLinkUntil(name string, time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.UploadLinkUntil(name, time_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "uploadLinkUntil", name, time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].UploadLinkUntil; f != nil {
+					return f(name, time_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "uploadLinkUntil", name, time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].UploadLinkUntil; f != nil {
+					return f(name, time_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Anyone with this link can upload " + msgs.arg(name) + " with a PUT request until " + msgs.arg(time_) + "."
+		case "zh-Hans":
+			return "在 " + time_ + " 之前，任何持有此链接的人都可以用 PUT 请求上传 " + name + "。"
+		}
+	}
+}
 
 // SettingsOf says "{name} settings"
 // in the language the app shows under cx.
