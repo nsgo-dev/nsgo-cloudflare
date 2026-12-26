@@ -3,6 +3,7 @@ package aigateway
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -289,8 +290,64 @@ func (p *gatewayPage) settings() {
 	p.nav.Push(route{gateway: p.gateway.GetUntracked(), settings: true, elsewhere: p.at.GetUntracked().workers})
 }
 
+// deleteLogs deletes the logs the filters find.
+func (p *gatewayPage) deleteLogs() {
+	cx, id, chosen := p.cx, p.gateway.GetUntracked().ID, core.Untracked(p.cx, p.filters)
+	title, text := locales.DeleteAllLogs(cx), locales.DeleteAllLogsText(cx)
+	if chosen != (filters{}) {
+		title, text = locales.DeleteTheseLogs(cx), locales.DeleteTheseLogsText(cx, strings.Join(p.said(chosen), " · "))
+	}
+	// The logs shown may still be those of other filters.
+	query, unlike := chosen.query(time.Now()), errors.New(locales.FilterIgnored(cx))
+	p.confirm.AskTyped(id, title, text, kit.DeleteLabel(cx), func(ctx context.Context) error {
+		err := p.client.DeleteLogs(ctx, id, query)
+		if errors.Is(err, ErrNoFilter) {
+			return unlike
+		}
+		return err
+	}, func() {
+		kit.Notify(cx, locales.LogsDeleted(cx))
+		p.first.Refetch()
+	})
+}
+
+// said is what the filters keep, in words.
+func (p *gatewayPage) said(f filters) []string {
+	cx := p.cx
+	var all []string
+	switch f.period {
+	case time.Hour:
+		all = append(all, locales.LastHour(cx))
+	case 24 * time.Hour:
+		all = append(all, locales.LastDay(cx))
+	case 7 * 24 * time.Hour:
+		all = append(all, locales.LastWeek(cx))
+	case 30 * 24 * time.Hour:
+		all = append(all, locales.LastMonth(cx))
+	}
+	if f.provider != "" {
+		all = append(all, ProviderName(f.provider))
+	}
+	if f.model != "" {
+		all = append(all, f.model)
+	}
+	switch f.outcome {
+	case yes:
+		all = append(all, locales.Succeeded(cx))
+	case no:
+		all = append(all, locales.Failed(cx))
+	}
+	switch f.cached {
+	case yes:
+		all = append(all, locales.Cached(cx))
+	case no:
+		all = append(all, locales.NotCached(cx))
+	}
+	return all
+}
+
 func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
-	menu := core.NewSignal(cx, false)
+	always := func() bool { return true }
 	id := p.gateway.GetUntracked().ID
 	remove := func() {
 		text := locales.DeleteText(cx)
@@ -317,7 +374,15 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 				return nil
 			}),
 			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), OnPress: p.settings, TestID: "settings"},
-			kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashGateway.In(p.client.accountID, id)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
+			kit.MoreWhile(locales.More(cx), kit.Choice{When: always, Item: kit.InDashboard(cx, kit.DashGateway.In(p.client.accountID, id))},
+				// Logs in Workers Logs go by themselves after a week.
+				kit.Choice{When: func() bool { return p.tab.Get() == tabLogs && p.seen.Get() && !p.at.Get().workers }, Item: ui.MenuItem{TextFunc: func() string {
+					if p.search.Get() != "" {
+						return locales.DeleteLogsSearch(cx)
+					}
+					return locales.DeleteLogs(cx)
+				}, Icon: lucide.Eraser, Variant: ui.MenuItemDanger, Disabled: func() bool { return p.search.Get() != "" || len(p.rows.Get()) == 0 }, OnSelect: p.deleteLogs, TestID: "delete-logs"}},
+				kit.Choice{When: always, Item: ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}}),
 			core.Show{When: func() bool { return p.tab.Get() == tabKeys }, Then: func(cx *core.Scope) core.Node {
 				return kit.New(ui.Button{Text: locales.AddKey(cx), Icon: lucide.Plus, OnPress: p.keys.add, TestID: "add-key"})
 			}},
