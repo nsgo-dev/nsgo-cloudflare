@@ -15,7 +15,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | --- | --- | --- |
 | Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS and edge certificates, security settings, speed and network settings |
 | | `registrar` | Domains registered with Cloudflare: expiry, auto-renew, transfer lock, contacts; finding others and registering them |
-| Compute | `workers` | Scripts, versions and rollback, secrets, cron triggers, domains and routes, metrics, live logs, recording of logs and traces, publishing code with static assets |
+| Compute | `workers` | Scripts, versions and rollback, secrets, cron triggers, domains and routes, metrics, live and stored logs, recording of logs and traces, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | | `workflows` | Workflows, their instances step by step, events |
 | | `pages` | Projects, deployments and their logs, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
