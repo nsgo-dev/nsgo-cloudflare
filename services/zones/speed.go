@@ -22,12 +22,13 @@ type Speed struct {
 // Render implements core.Node.
 func (v Speed) Render(cx *core.Scope) core.Node {
 	return kit.Root(cx, func(cx *core.Scope) core.Node {
-		s := newSettings(cx, NewClient(v.Session), v.ZoneID, RocketLoader, SpeedBrain, CloudflareFonts, Brotli, Polish, WebP, AVIF, HTTP2, HTTP2Priorities, OriginHTTPVersion, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6, PseudoIPv4, IPGeolocation, OnionRouting)
+		s := newSettings(cx, NewClient(v.Session), v.ZoneID, RocketLoader, SpeedBrain, CloudflareFonts, Brotli, Polish, WebP, AVIF, HTTP2, HTTP2Priorities, OriginHTTPVersion, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6, PseudoIPv4, IPGeolocation, OnionRouting, PlatformOptimization)
 		return s.page(cx, locales.Speed(cx), "speed", kit.DashSpeed.In(v.AccountID, v.ZoneName), v.Back, nil, func(cx *core.Scope) []core.Node {
 			return []core.Node{
 				ui.FormSection{Title: locales.SpeedPages(cx), Children: []core.Node{
 					s.toggle("Rocket Loader", RocketLoader), s.toggle("Speed Brain", SpeedBrain), s.toggle("Cloudflare Fonts", CloudflareFonts),
 				}},
+				s.apo(cx),
 				ui.FormSection{Title: locales.Images(cx), Children: []core.Node{
 					s.choice("Polish", Polish, []ui.Option[string]{{Value: Off, Label: locales.PolishOff(cx)}, {Value: "lossless", Label: locales.Lossless(cx)}, {Value: "lossy", Label: locales.Lossy(cx)}}),
 					// Only Polish answers in these.

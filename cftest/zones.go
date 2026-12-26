@@ -141,11 +141,17 @@ func zonesData(s *Server) {
 			} {
 				of[id] = map[string]any{"id": id, "value": value, "editable": true, "modified_on": demoTime}
 			}
+			i := slices.IndexFunc(zones, func(m map[string]any) bool { return m["id"] == zone })
+			apo := map[string]any{"enabled": false, "cf": true, "wordpress": false, "wp_plugin": false, "hostnames": []string{}, "cache_by_device_type": false}
+			if zone == ZoneID {
+				apo = map[string]any{"enabled": true, "cf": true, "wordpress": true, "wp_plugin": true, "hostnames": []string{"blog.example.com"}, "cache_by_device_type": false}
+			}
+			of["automatic_platform_optimization"] = map[string]any{"id": "automatic_platform_optimization", "value": apo, "editable": true}
 			// One setting the plan fixes, to show it.
 			of["ipv6"]["editable"] = false
-			if i := slices.IndexFunc(zones, func(m map[string]any) bool { return m["id"] == zone }); i >= 0 && zones[i]["plan"].(map[string]any)["id"] == "free" {
+			if i >= 0 && zones[i]["plan"].(map[string]any)["id"] == "free" {
 				of["polish"]["value"], of["webp"]["value"] = "off", "off"
-				for _, id := range []string{"polish", "webp", "avif", "http2", "h2_prioritization"} {
+				for _, id := range []string{"polish", "webp", "avif", "http2", "h2_prioritization", "automatic_platform_optimization"} {
 					of[id]["editable"] = false
 				}
 			}
@@ -322,6 +328,15 @@ func settable(id string, value any) bool {
 		}
 		return v >= 0 && v <= 31536000
 	case map[string]any:
+		if id == "automatic_platform_optimization" {
+			// Every part of it is required.
+			for _, part := range []string{"enabled", "cf", "wordpress", "wp_plugin", "hostnames", "cache_by_device_type"} {
+				if v[part] == nil {
+					return false
+				}
+			}
+			return true
+		}
 		header, ok := v["strict_transport_security"].(map[string]any)
 		age, _ := header["max_age"].(float64)
 		return ok && age >= 0

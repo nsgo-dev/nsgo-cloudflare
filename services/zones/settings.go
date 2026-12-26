@@ -81,6 +81,8 @@ const (
 	Polish = "polish"
 	WebP   = "webp"
 	AVIF   = "avif"
+	// PlatformOptimization is Automatic Platform Optimization for WordPress. It holds an object: Setting.APO reads it, and Client.UpdateAPO changes it.
+	PlatformOptimization = "automatic_platform_optimization"
 )
 
 // Values of settings.
