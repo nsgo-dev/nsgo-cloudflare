@@ -32,15 +32,21 @@ type Service struct {
 // View is the console. It fills what holds it, and shows one column at a time in a narrow window. With a session that is read-only it leaves out the buttons that add something, and its forms only show what they hold.
 type View struct {
 	Session *session.Session
-	// Services are the sidebar's: Services() when nil, and none when empty.
-	Services []Service
+	// Services are the sidebar's: Services() when nil, and none when empty. ServicesFunc replaces them and may change while the console shows, as when the user orders them: the page in front stays while its service is among them.
+	Services     []Service
+	ServicesFunc func() []Service
 	// Selected and Account are the service's and the account's IDs, kept by the app when set, as to open where the user left; the console keeps its own otherwise.
 	Selected, Account *core.Signal[string]
+	// Opened has a narrow window start with the selected service, and not with the sidebar.
+	Opened bool
 	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
 	Footer []core.Node
 	// Back, when set, leads out of the console, by a button before the account and by the system's back where nothing inside takes it. The console asks first when something would be lost.
 	Back   func()
 	TestID string
+
+	// detail reports whether a narrow window shows the service rather than the sidebar.
+	detail *core.Signal[bool]
 }
 
 // Hold says that a service's view, whose scope is cx, loses something by going away while lost holds, such as text not saved. The console then asks before it shows another service or account.
@@ -62,8 +68,12 @@ func (v View) Render(cx *core.Scope) core.Node {
 	if v.Session.ReadOnly() {
 		kit.ReadOnlyKey.Provide(cx, true)
 	}
-	if v.Services == nil {
-		v.Services = Services()
+	if v.ServicesFunc == nil {
+		services := v.Services
+		if services == nil {
+			services = Services()
+		}
+		v.ServicesFunc = func() []Service { return services }
 	}
 	if v.Selected == nil {
 		v.Selected = core.NewSignal(cx, "")
@@ -71,6 +81,7 @@ func (v View) Render(cx *core.Scope) core.Node {
 	if v.Account == nil {
 		v.Account = core.NewSignal(cx, "")
 	}
+	v.detail = core.NewSignal(cx, v.Opened)
 	return kit.Root(cx, v.build)
 }
 
@@ -123,19 +134,20 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 		return all[0]
 	})
 	selected := core.NewMemo(cx, func() string {
-		for _, s := range v.Services {
+		services := v.ServicesFunc()
+		for _, s := range services {
 			if s.ID == v.Selected.Get() {
 				return s.ID
 			}
 		}
-		if len(v.Services) == 0 {
+		if len(services) == 0 {
 			return ""
 		}
-		return v.Services[0].ID
+		return services[0].ID
 	})
 	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < compactWidth })
 	// In a narrow window the sidebar is the first page, and a service the one after it.
-	detail := core.NewSignal(cx, false)
+	detail := v.detail
 	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
 	pick := func(id string) {
 		if id == selected.GetUntracked() {
@@ -149,9 +161,12 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	}
 	kit.ProvideSwitcher(cx, &kit.Switcher{Pick: pick, ShowSidebar: func() { detail.Set(false) },
 		Covers: func() bool { return compact.Get() && !detail.Get() && !base.SplitViewNative(cx) }})
-	for i, s := range v.Services[:min(len(v.Services), 9)] {
-		cx.OnKeyWith(ServiceShortcut(i), core.KeyOptions{YieldsToMenu: true, Title: func() string { return s.Title(cx) }}, func() { pick(s.ID) })
-	}
+	cx.Effect(func() {
+		services := v.ServicesFunc()
+		for i, s := range services[:min(len(services), 9)] {
+			cx.OnKeyWith(ServiceShortcut(i), core.KeyOptions{YieldsToMenu: true, Title: func() string { return s.Title(cx) }}, func() { pick(s.ID) })
+		}
+	})
 	return ui.SplitView{TestID: v.TestID, HandleLabel: locales.ResizeSidebar(cx), CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
 		Visibility: func() base.ColumnVisibility {
 			if compact.Get() && detail.Get() {
@@ -167,29 +182,34 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 		}),
 		Detail: core.Dynamic(func(cx *core.Scope) core.Node {
 			a, id := account.Get(), selected.Get()
-			for _, s := range v.Services {
-				if s.ID == id {
-					return core.Untracked(cx, func() core.Node { return s.View(v.Session, a) })
+			return core.Untracked(cx, func() core.Node {
+				for _, s := range v.ServicesFunc() {
+					if s.ID == id {
+						return s.View(v.Session, a)
+					}
 				}
-			}
-			return nil
+				return nil
+			})
 		}),
 	}
 }
 
 func (v View) sidebar(accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
-		var sections []ui.SidebarSection
-		for _, s := range v.Services {
-			title := ""
-			if s.Section != nil {
-				title = s.Section(cx)
+		sections := func() []ui.SidebarSection {
+			var sections []ui.SidebarSection
+			for _, s := range v.ServicesFunc() {
+				title := ""
+				if s.Section != nil {
+					title = s.Section(cx)
+				}
+				if len(sections) == 0 || sections[len(sections)-1].Title != title {
+					sections = append(sections, ui.SidebarSection{Title: title})
+				}
+				last := &sections[len(sections)-1]
+				last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID})
 			}
-			if len(sections) == 0 || sections[len(sections)-1].Title != title {
-				sections = append(sections, ui.SidebarSection{Title: title})
-			}
-			last := &sections[len(sections)-1]
-			last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID})
+			return sections
 		}
 		top := core.Edges{Top: 12, Right: 12, Bottom: 12, Left: 12}
 		var back core.Node
@@ -207,7 +227,7 @@ func (v View) sidebar(accounts func() []session.Account, account func() session.
 						return options
 					}},
 				accountInfo{session: v.Session, account: account}),
-			core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{TestID: "services", Sections: sections, Selected: selected, OnSelect: pick}}},
+			core.View{Style: ui.FillRest, Children: []core.Node{ui.Sidebar{TestID: "services", SectionsFunc: sections, Selected: selected, OnSelect: pick}}},
 		}
 		return core.VStack(ui.FillRest, append(children, v.footer())...)
 	})

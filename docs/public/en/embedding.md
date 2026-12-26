@@ -72,6 +72,8 @@ console.View{Session: s}
 | --- | --- |
 | `Services` | What the sidebar lists, `console.Services()` when nil |
 | `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
+| `ServicesFunc` | The services as a function, for an app whose user hides or orders them while the console shows |
+| `Opened` | Starts a phone with the selected service instead of the sidebar |
 | `Footer` | Nodes under the sidebar, such as a settings button |
 | `Back` | Leads out of the console, by a button before the account and the system's back. The console asks first when something is not saved |
 

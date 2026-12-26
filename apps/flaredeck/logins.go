@@ -355,19 +355,6 @@ func (s *state) label(cx *core.Scope, key string) string {
 
 func keyOf(l login) string { return l.Key }
 
-// loginItems are the menu items that switch between the logins, while there is one to switch to.
-func (s *state) loginItems(cx *core.Scope) core.Node {
-	return core.Show{When: s.switchable, Then: func(cx *core.Scope) core.Node {
-		return core.Group{
-			core.Each(func() []login { return s.logins.Get().All }, keyOf, func(cx *core.Scope, l func() login, _ func() int) core.Node {
-				key := core.Untracked(cx, l).Key
-				return ui.MenuItem{TextFunc: func() string { return s.label(cx, key) }, Checked: func() bool { return s.using() == key }, OnSelect: func() { s.use(key) }, TestID: "use-" + key}
-			}),
-			ui.MenuSeparator{},
-		}
-	}}
-}
-
 // savedLogins lists the logins under the sign-in form.
 func (s *state) savedLogins(cx *core.Scope) core.Node {
 	return core.Show{When: func() bool { return len(s.logins.Get().All) > 0 }, Then: func(cx *core.Scope) core.Node {
