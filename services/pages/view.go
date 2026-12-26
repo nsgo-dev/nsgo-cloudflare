@@ -69,6 +69,7 @@ func (s *service) back() { s.nav.Pop(1) }
 // list is the account's projects.
 func (s *service) list(cx *core.Scope) base.NavPage {
 	query := core.NewSignal(cx, "")
+	create, creating := s.creation(cx)
 	table := kit.Async[[]Project]{Resource: s.projects, IsEmpty: func(l []Project) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.PanelsTopLeft, Title: locales.NoProjects(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Project) core.Node {
@@ -116,7 +117,7 @@ func (s *service) list(cx *core.Scope) base.NavPage {
 						}},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "projects", Body: table, Actions: []core.Node{kit.Refresh(cx, s.projects.Loading, s.projects.Refetch)}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "projects", Body: core.Group{table, creating}, Actions: []core.Node{kit.Refresh(cx, s.projects.Loading, s.projects.Refetch), create}}.Screen(cx)
 }
 
 // host is where people reach the project: its own domain before Cloudflare's.

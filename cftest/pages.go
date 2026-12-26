@@ -2,6 +2,8 @@ package cftest
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"io"
 	"maps"
@@ -17,9 +19,10 @@ import (
 
 func init() { services = append(services, pagesData) }
 
-// pagesName and pagesDomain are what a project and its custom domain can be called.
+// pagesName and pagesDomain are what a project and its custom domain can be called, and pagesHash an uploaded file.
 var (
 	pagesName   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+	pagesHash   = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	pagesDomain = regexp.MustCompile(`^([a-zA-Z0-9][-a-zA-Z0-9]*\.)+[-a-zA-Z0-9]{2,20}$`)
 )
 
@@ -364,14 +367,54 @@ func pagesData(s *Server) {
 		}
 		return Page(r, list)
 	})
+	on("GET /upload-token", func(*Request, object) Response {
+		token := "pages-" + s.ID()
+		s.grants[token] = "/pages/assets/"
+		return Result(object{"jwt": token})
+	})
+	// stored are the files that were uploaded, by the hashes the uploads gave them.
+	stored := map[string]bool{}
+	// assets answers a request to the files' store, which takes the tokens for uploads alone.
+	assets := func(path string, h func(r *Request) Response) {
+		s.Handle("POST /pages/assets"+path, func(r *Request) Response {
+			if s.grants[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")] != "/pages/assets/" {
+				return Refuse(http.StatusUnauthorized, 8000013, "Authorization failed")
+			}
+			return h(r)
+		})
+	}
+	assets("/check-missing", func(r *Request) Response {
+		var in struct{ Hashes []string }
+		r.Decode(&in)
+		return Result(slices.DeleteFunc(append([]string{}, in.Hashes...), func(hash string) bool { return stored[hash] }))
+	})
+	assets("/upload", func(r *Request) Response {
+		var in []struct {
+			Key, Value string
+			Base64     bool
+		}
+		r.Decode(&in)
+		failed := []string{}
+		for _, f := range in {
+			if _, err := base64.StdEncoding.DecodeString(f.Value); err != nil || !f.Base64 {
+				failed = append(failed, f.Key)
+				continue
+			}
+			stored[f.Key] = true
+		}
+		return Result(object{"successful_key_count": len(in) - len(failed), "unsuccessful_keys": failed})
+	})
+	assets("/upsert-hashes", func(*Request) Response { return Result(nil) })
 	on("POST /deployments", func(r *Request, p object) Response {
-		branch, uploaded := "", false
+		branch, uploaded, manifest := "", false, map[string]string{}
 		if _, params, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && params["boundary"] != "" {
 			form := multipart.NewReader(bytes.NewReader(r.Body), params["boundary"])
 			for part, err := form.NextPart(); err == nil; part, err = form.NextPart() {
-				uploaded = uploaded || part.FormName() == "manifest"
-				if part.FormName() == "branch" {
-					v, _ := io.ReadAll(part)
+				v, _ := io.ReadAll(part)
+				switch part.FormName() {
+				case "manifest":
+					uploaded = json.Unmarshal(v, &manifest) == nil
+				case "branch":
 					branch = string(v)
 				}
 			}
@@ -379,11 +422,20 @@ func pagesData(s *Server) {
 		if p["source"] == nil && !uploaded {
 			return Refuse(http.StatusBadRequest, 8000096, "A \"manifest\" field was expected in the request body but was not provided.")
 		}
+		for _, hash := range manifest {
+			if !pagesHash.MatchString(hash) {
+				return Refuse(http.StatusBadRequest, 8000144, "The manifest has an asset hash that is not valid.")
+			}
+		}
 		env := "preview"
 		if branch == "" || branch == p["production_branch"] {
 			env, branch = "production", p["production_branch"].(string)
 		}
-		return Result(start(p, env, branch, "Document the retry policy"))
+		message := "Document the retry policy"
+		if uploaded {
+			message = ""
+		}
+		return Result(start(p, env, branch, message))
 	})
 	on("GET /deployments/{deployment}", func(r *Request, _ object) Response {
 		d := deployment(r)

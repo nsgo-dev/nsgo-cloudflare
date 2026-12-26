@@ -120,7 +120,8 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 			}
 		},
 		Done: func() { p.started(started) }}
-	return kit.Page{Title: name, Back: s.back, TestID: "project", Body: core.Group{body, form, p.confirm}, Actions: []core.Node{
+	upload := newUploadForm(p)
+	return kit.Page{Title: name, Back: s.back, TestID: "project", Body: core.Group{body, form, upload.dialog(cx), p.confirm}, Actions: []core.Node{
 		core.Show{When: func() bool { v, _ := p.project.Get(); return v.Live != nil }, Then: func(cx *core.Scope) core.Node {
 			return ui.IconButton{Icon: lucide.ExternalLink, Label: locales.Visit(cx), TestID: "visit", OnPress: func() {
 				v, _ := now(p.cx, p.project)
@@ -134,6 +135,9 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 				branch.Set(v.ProductionBranch)
 				deploying.Set(true)
 			}}
+		}},
+		core.Show{When: func() bool { v, ok := p.project.Get(); return ok && v.Source == nil }, Then: func(cx *core.Scope) core.Node {
+			return ui.Button{Text: locales.Deploy(cx), Icon: lucide.Rocket, TestID: "upload", OnPress: upload.show}
 		}},
 	}}.Screen(cx)
 }
