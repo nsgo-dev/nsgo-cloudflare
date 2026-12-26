@@ -54,6 +54,7 @@ Models of Workers AI that only answer over a WebSocket do not run in the playgro
 | --- | --- |
 | Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. |
 | Value in KV | 25 MiB |
+| Value in Secrets Store | 64 KiB |
 | SQL file imported into D1 | 5 GiB |
 | Static asset of a Worker | 25 MiB for each file |
 | CSV file for a list | 32 MiB |

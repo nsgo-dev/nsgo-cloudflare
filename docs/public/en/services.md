@@ -26,6 +26,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `kv` | Namespaces, keys and values, metrics |
 | | `hyperdrive` | Database configurations: connection, TLS, caching |
 | | `vectorize` | Indexes, vectors, queries, metadata indexes |
+| | `secretsstore` | Secrets that Workers and other services share: who may use them, new values, copies |
 | AI | `workersai` | The model catalogue and a playground |
 | | `aigateway` | Gateways and their logs |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
