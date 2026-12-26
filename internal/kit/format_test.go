@@ -92,3 +92,21 @@ func TestMatches(t *testing.T) {
 		t.Errorf("Filter BETA = %v", got)
 	}
 }
+
+func TestSentences(t *testing.T) {
+	for _, c := range []struct {
+		parts []string
+		want  string
+	}{
+		{nil, ""},
+		{[]string{"One.", "Two."}, "One. Two."},
+		{[]string{"", "One.", "", "Two.", ""}, "One. Two."},
+		{[]string{"第一句。", "第二句。"}, "第一句。第二句。"},
+		{[]string{"第一句。", "Cloudflare said no."}, "第一句。Cloudflare said no."},
+		{[]string{"Cloudflare said no.", "第二句。"}, "Cloudflare said no. 第二句。"},
+	} {
+		if got := kit.Sentences(c.parts...); got != c.want {
+			t.Errorf("%q make %q, not %q", c.parts, got, c.want)
+		}
+	}
+}
