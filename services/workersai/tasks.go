@@ -209,7 +209,7 @@ func (c *Client) Translate(ctx context.Context, model, text, from, to string) (s
 	return answer.Text, nil
 }
 
-// Label is a class a text may have, with how sure the model is from 0 to 1.
+// Label is a class a text or a picture may have, with how sure the model is from 0 to 1.
 type Label struct {
 	Name  string  `json:"label"`
 	Score float64 `json:"score"`
@@ -218,6 +218,11 @@ type Label struct {
 // Classify returns the classes of text, the surest first.
 func (c *Client) Classify(ctx context.Context, model, text string) ([]Label, error) {
 	out, err := c.Run(ctx, model, map[string]any{"text": text})
+	return labelsOf(out, err)
+}
+
+// labelsOf reads a classification, the surest class first.
+func labelsOf(out Output, err error) ([]Label, error) {
 	if err != nil {
 		return nil, err
 	}

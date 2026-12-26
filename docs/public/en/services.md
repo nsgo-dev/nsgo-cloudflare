@@ -27,7 +27,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `hyperdrive` | Database configurations: connection, TLS, caching |
 | | `vectorize` | Indexes, vectors, queries, metadata indexes |
 | | `secretsstore` | Secrets that Workers and other services share: who may use them, new values, copies |
-| AI | `workersai` | The model catalogue and a playground |
+| AI | `workersai` | The model catalogue and a playground: chat, with pictures for models that see, making pictures, asking about one and finding things in it, speech from text and text from speech, translation, classification and embeddings |
 | | `aigateway` | Gateways, their settings such as guardrails and retries, their provider keys, their logs, those in Workers Logs among them, which can be deleted and their answers rated outside Workers Logs, and their requests, tokens, cost, errors and cache rate |
 | | `aisearch` | Instances made from a bucket or a website, their syncs and items, and a playground |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
