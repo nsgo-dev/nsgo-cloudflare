@@ -1,4 +1,4 @@
-// Package d1 shows and changes an account's D1 databases: Client for a program's own use, with statements, table rows, exports and time travel, and View for an app's screen.
+// Package d1 shows and changes an account's D1 databases: Client for a program's own use, with statements, table rows, imports, exports, migrations and time travel, and View for an app's screen.
 package d1
 
 import (
@@ -49,7 +49,7 @@ var Jurisdictions = []string{"eu", "us", "fedramp"}
 type Client struct {
 	session   *session.Session
 	databases *cfd1.DatabaseService
-	// pollEvery is how long Export waits between asking how far it is.
+	// pollEvery is how long Export and Import wait between asking how far they are.
 	pollEvery time.Duration
 }
 

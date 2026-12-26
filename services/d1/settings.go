@@ -41,6 +41,7 @@ func (d *databasePage) settings(cx *core.Scope) core.Node {
 	}
 	return kit.Scroll(
 		ui.FormSection{Children: facts},
+		d.imports(cx),
 		d.exports(cx),
 		d.timeTravel(cx),
 		ui.FormSection{Title: locales.Danger(cx), Children: []core.Node{
@@ -126,9 +127,22 @@ func (d *databasePage) export() {
 	})
 }
 
+// imports is what brings SQL in: a file, and the migrations.
+func (d *databasePage) imports(cx *core.Scope) core.Node {
+	return ui.FormSection{Title: locales.Import(cx), Children: []core.Node{
+		ui.FormRow{Title: locales.SqlFile(cx), Control: ui.Button{Text: locales.ImportChoose(cx), Label: locales.ImportSql(cx), Variant: ui.ButtonSecondary, OnPress: d.importing.pick, TestID: "import"}},
+		kit.Row(ui.FormRow{Title: locales.Migrations(cx), TestID: "migrations", OnPress: func() { d.nav.Push(route{migrations: d}) }, Value: func() string {
+			if l, ok := d.migrations.Get(); ok && d.migrations.Err() == nil {
+				return locales.Applied(cx, len(l))
+			}
+			return ""
+		}}),
+	}}
+}
+
 func (d *databasePage) exports(cx *core.Scope) core.Node {
 	return ui.FormSection{Title: locales.Export(cx), Footer: locales.ExportNote(cx), Children: []core.Node{
-		ui.FormRow{Title: locales.ExportSql(cx), DetailFunc: func() string {
+		ui.FormRow{Title: locales.SqlFile(cx), DetailFunc: func() string {
 			if d.exporting.Busy() {
 				return d.progress.Get()
 			}
@@ -210,9 +224,14 @@ func (d *databasePage) timeTravel(cx *core.Scope) core.Node {
 				}, SubmitBehavior: core.SubmitBehaviorSubmit,
 				Style: core.Style{Width: core.Pct(100), MaxWidth: core.Pt(320), FontFamily: ui.Mono, FontSize: 12}}),
 			Control: button(locales.ToBookmark(cx), locales.Restore(cx), "restore-to-bookmark", func() bool { return strings.TrimSpace(bookmark.Get()) == "" }, func() { d.restoreTo(strings.TrimSpace(bookmark.GetUntracked())) })},
-		core.Show{When: func() bool { return d.previous.Get() != "" }, Then: func(cx *core.Scope) core.Node {
-			return ui.FormRow{Title: locales.BeforeRestore(cx), Control: button(locales.BeforeRestore(cx), locales.Undo(cx), "restore-undo", nil, func() { d.restoreTo(d.previous.GetUntracked()) })}
-		}},
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			last := d.undo.Get()
+			if last.bookmark == "" {
+				return nil
+			}
+			what := map[string]string{undoRestore: locales.BeforeRestore(cx), undoImport: locales.BeforeImport(cx), undoMigrations: locales.BeforeMigrations(cx)}[last.change]
+			return ui.FormRow{Title: what, Control: button(what, locales.Undo(cx), "restore-undo", nil, func() { d.restoreTo(last.bookmark) })}
+		}),
 	}}
 }
 
@@ -237,15 +256,11 @@ func (d *databasePage) restore(text string, bookmark func(ctx context.Context) (
 		// The database may be restored although the answer never comes, and this is then the only way back. Failing to read it is no reason not to restore.
 		before, _ := d.client.Bookmark(ctx, d.AccountID, d.db.ID, time.Time{})
 		if previous, err = d.client.Restore(ctx, d.AccountID, d.db.ID, b); err != nil && before != "" && unsure(err) {
-			d.cx.Post(func() {
-				d.previous.Set(before)
-				d.reload()
-			})
+			d.cx.Post(func() { d.changed(before, undoRestore) })
 		}
 		return err
 	}, func() {
-		d.previous.Set(previous)
 		kit.Notify(d.cx, locales.Restored(d.cx))
-		d.reload()
+		d.changed(previous, undoRestore)
 	})
 }

@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's databases, with a page for each: its tables and their rows, a console for SQL, exports and time travel. It fills what holds it.
+// View lists an account's databases, with a page for each: its tables and their rows, a console for SQL, imports, exports, migrations and time travel. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -24,10 +24,11 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the view: the list of databases, or with db a database's, or with table one of its tables'.
+// route is a page of the view: the list of databases, or with db a database's, or with table one of its tables', or with migrations that of the migrations of the database whose page it is, which stays under it.
 type route struct {
-	db    Database
-	table *tableRoute
+	db         Database
+	table      *tableRoute
+	migrations *databasePage
 }
 
 type tableRoute struct {
@@ -64,6 +65,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		switch {
 		case r.table != nil:
 			return r.table.from.tablePage(cx, r.table.table)
+		case r.migrations != nil:
+			return r.migrations.migrationsPage(cx)
 		case r.db.ID != "":
 			return p.databasePage(cx, r.db)
 		}

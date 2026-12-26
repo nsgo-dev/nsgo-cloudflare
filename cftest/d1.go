@@ -1,6 +1,7 @@
 package cftest
 
 import (
+	"crypto/md5"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -29,7 +30,10 @@ type d1Column struct {
 	notNull   bool
 	fallback  string
 	key       int
+	unique    bool
 	generated bool
+	// expression is what a generated column holds.
+	expression string
 }
 
 type d1Table struct {
@@ -216,6 +220,45 @@ func d1Data(s *Server) {
 		}
 		return envelope(status, map[string]any{"result": answer})
 	})
+	// uploads are the files to import by their name, and importing how each import under way ends, by its bookmark.
+	uploads, importing := map[string][]byte{}, map[string]map[string]any{}
+	handle("POST /import", func(d *d1Database, r *Request) Response {
+		var in struct {
+			Action, Etag, Filename string
+			Bookmark               string `json:"current_bookmark"`
+		}
+		r.Decode(&in)
+		answer := map[string]any{"type": "import", "success": true}
+		switch in.Action {
+		case "init":
+			in.Filename = d.info["uuid"].(string) + "." + in.Etag + ".sql"
+			if uploads[in.Filename] == nil {
+				answer["filename"], answer["upload_url"] = in.Filename, base+"/signed/d1/"+in.Filename
+				return Result(answer)
+			}
+		case "ingest":
+			if sum := md5.Sum(uploads[in.Filename]); uploads[in.Filename] == nil || hex.EncodeToString(sum[:]) != in.Etag {
+				return Refuse(http.StatusBadRequest, 7400, "The uploaded file could not be found")
+			}
+		case "poll":
+			if end := importing[in.Bookmark]; end != nil {
+				return Result(end)
+			}
+			return Result(map[string]any{"type": "import", "success": false, "error": "Not currently importing anything."})
+		default:
+			return Refuse(http.StatusBadRequest, 7400, "The request is malformed.")
+		}
+		at := d.bookmark(d.tables, demoTime.Unix())
+		answer["status"], answer["at_bookmark"], answer["messages"] = "active", at, []string{"Processed 0 queries."}
+		importing[at] = d.ingest(uploads[in.Filename])
+		return Result(answer)
+	})
+	s.Handle("PUT /signed/d1/{file}", func(r *Request) Response {
+		uploads[r.PathValue("file")] = r.Body
+		resp := Raw("text/plain", nil)
+		resp.Header = http.Header{"Etag": {fmt.Sprintf(`"%x"`, md5.Sum(r.Body))}}
+		return resp
+	})
 	// What the export's signed URL answers, which stands outside the API and takes no credentials.
 	s.Handle("GET /signed/d1/{data}/{file}", func(r *Request) Response {
 		data, _ := base64.RawURLEncoding.DecodeString(r.PathValue("data"))
@@ -251,7 +294,7 @@ func d1Shop() []*d1Table {
 	names := []string{"Ada Park", "Bruno Costa", "Chiara Conti", "Dev Mehta", "Elif Kaya", "Farid Nasser", "Grace O'Neil", "Hana Mori", "Ivo Novak", "Jun Watanabe"}
 	plans := []string{"free", "pro", "free", "team", "free"}
 	users := &d1Table{name: "users", sql: "CREATE TABLE users (\n  id INTEGER PRIMARY KEY,\n  email TEXT NOT NULL UNIQUE,\n  name TEXT,\n  plan TEXT NOT NULL DEFAULT 'free',\n  credits REAL NOT NULL DEFAULT 0,\n  avatar BLOB,\n  created_at INTEGER NOT NULL\n)",
-		columns: []d1Column{{name: "id", typ: "INTEGER", key: 1}, {name: "email", typ: "TEXT", notNull: true}, {name: "name", typ: "TEXT"}, {name: "plan", typ: "TEXT", notNull: true, fallback: "'free'"},
+		columns: []d1Column{{name: "id", typ: "INTEGER", key: 1}, {name: "email", typ: "TEXT", notNull: true, unique: true}, {name: "name", typ: "TEXT"}, {name: "plan", typ: "TEXT", notNull: true, fallback: "'free'"},
 			{name: "credits", typ: "REAL", notNull: true, fallback: "0"}, {name: "avatar", typ: "BLOB"}, {name: "created_at", typ: "INTEGER", notNull: true}}}
 	for i := range 240 {
 		name := names[i%len(names)]
@@ -278,7 +321,7 @@ func d1Shop() []*d1Table {
 		events.rows, events.ids = append(events.rows, []any{id, i%12 + 1, kinds[i%4], payload}), append(events.ids, id)
 	}
 	items := &d1Table{name: "order_items", withoutRowID: true, sql: "CREATE TABLE order_items (\n  order_id INTEGER NOT NULL,\n  sku TEXT NOT NULL,\n  quantity INTEGER NOT NULL DEFAULT 1,\n  price REAL NOT NULL,\n  total REAL GENERATED ALWAYS AS (quantity * price),\n  PRIMARY KEY (order_id, sku)\n) WITHOUT ROWID",
-		columns: []d1Column{{name: "order_id", typ: "INTEGER", notNull: true, key: 1}, {name: "sku", typ: "TEXT", notNull: true, key: 2}, {name: "quantity", typ: "INTEGER", notNull: true, fallback: "1"}, {name: "price", typ: "REAL", notNull: true}, {name: "total", typ: "REAL", generated: true}}}
+		columns: []d1Column{{name: "order_id", typ: "INTEGER", notNull: true, key: 1}, {name: "sku", typ: "TEXT", notNull: true, key: 2}, {name: "quantity", typ: "INTEGER", notNull: true, fallback: "1"}, {name: "price", typ: "REAL", notNull: true}, {name: "total", typ: "REAL", generated: true, expression: "quantity * price"}}}
 	for i := range int64(24) {
 		quantity, price := i%3+1, 4.5+float64(i%5)*3
 		items.rows, items.ids = append(items.rows, []any{1001 + i/3, []string{"MUG-01", "TEE-M", "CAP-RED"}[i%3], quantity, price, float64(quantity) * price}), append(items.ids, i+1)
@@ -290,7 +333,7 @@ func d1Shop() []*d1Table {
 		}
 	}
 	migrations := &d1Table{name: "d1_migrations", sql: "CREATE TABLE d1_migrations(\n\t\tid         INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\tname       TEXT UNIQUE,\n\t\tapplied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL\n)",
-		columns: []d1Column{{name: "id", typ: "INTEGER", key: 1}, {name: "name", typ: "TEXT"}, {name: "applied_at", typ: "TIMESTAMP", notNull: true, fallback: "CURRENT_TIMESTAMP"}},
+		columns: []d1Column{{name: "id", typ: "INTEGER", key: 1}, {name: "name", typ: "TEXT", unique: true}, {name: "applied_at", typ: "TIMESTAMP", notNull: true, fallback: "CURRENT_TIMESTAMP"}},
 		rows:    [][]any{{int64(1), "0001_init.sql", "2026-02-04 09:30:00"}, {int64(2), "0002_events.sql", "2026-06-18 14:02:11"}}, ids: []int64{1, 2}}
 	return []*d1Table{migrations, events, items, active, users}
 }
@@ -437,6 +480,21 @@ var d1Nameable = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 // d1Verbs start the statements SQLite knows.
 var d1Verbs = []string{"SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP", "ALTER", "PRAGMA", "WITH", "REPLACE", "EXPLAIN", "VALUES", "ANALYZE", "REINDEX", "VACUUM", "BEGIN", "COMMIT", "ROLLBACK"}
 
+// ingest runs an imported file, and is what its last poll answers.
+func (d *d1Database) ingest(file []byte) map[string]any {
+	before, writes := d1Clone(d.tables), d.writes
+	statements := d1Split(string(file))
+	for _, sql := range statements {
+		if _, refused := d.run(sql, nil); refused != "" {
+			d.tables, d.writes = before, writes
+			return map[string]any{"type": "import", "success": false, "status": "error", "error": string(refused) + ": SQLITE_ERROR", "messages": []string{}}
+		}
+	}
+	meta := d1Meta(len(statements), d.writes-writes, true)
+	return map[string]any{"type": "import", "success": true, "status": "complete", "messages": []string{fmt.Sprintf("Processed %d queries.", len(statements))},
+		"result": map[string]any{"num_queries": len(statements), "final_bookmark": d.bookmark(d.tables, demoTime.Unix()), "meta": meta}}
+}
+
 func (d *d1Database) run(sql string, params []any) (any, d1Error) {
 	for strings.HasPrefix(sql, "--") {
 		_, sql, _ = strings.Cut(sql, "\n")
@@ -491,6 +549,15 @@ func (d *d1Database) run(sql string, params []any) (any, d1Error) {
 		}
 		d.writes += len(at)
 		return d1Returning(at, returning), ""
+	case "CREATE":
+		return d.create(rest)
+	case "INSERT":
+		name, rest := d1Name(strings.TrimPrefix(strings.TrimPrefix(rest, "into "), "INTO "))
+		t := d.table(name)
+		if t == nil {
+			return nil, unknown(name)
+		}
+		return d.insert(t, rest, params)
 	case "DROP":
 		what, rest := d1Name(rest)
 		name, _ := d1Name(rest)
@@ -526,6 +593,9 @@ func (d *d1Database) pragma(rest string) (any, d1Error) {
 			rows = append(rows, []any{"main", t.name, d1Kind(t), len(t.columns), d1Flag(t.withoutRowID), 0})
 		}
 		return d1Answer([]string{"schema", "name", "type", "ncol", "wr", "strict"}, rows, 0, 0), ""
+	}
+	if strings.HasPrefix(strings.ToLower(rest), "defer_foreign_keys") || strings.HasPrefix(strings.ToLower(rest), "foreign_keys") {
+		return d1Answer(nil, nil, 0, 0), ""
 	}
 	name, ok := strings.CutPrefix(rest, "table_xinfo(")
 	if !ok {
@@ -612,6 +682,14 @@ func (d *d1Database) selectRows(rest string, params []any) (any, d1Error) {
 			title = as
 		}
 		return d1Answer([]string{t.columns[by].name, title}, rows, len(t.rows), 0), ""
+	case strings.HasPrefix(strings.ToUpper(after), "ORDER BY "):
+		by, _ := d1Name(after[len("ORDER BY "):])
+		i := t.column(by)
+		if i < 0 {
+			return nil, d1Error("no such column: " + by)
+		}
+		t = t.clone()
+		slices.SortStableFunc(t.rows, func(a, b []any) int { return d1Compare(a[i], b[i]) })
 	case after != "":
 		return nil, "not authorized"
 	case strings.EqualFold(what, "count(*)"):
@@ -648,6 +726,9 @@ func (d *d1Database) selectRows(rest string, params []any) (any, d1Error) {
 // cell is the value of t."name" or of a rowid in row i.
 func (t *d1Table) cell(i int, term string) any {
 	name := strings.TrimPrefix(term, "t.")
+	if bare := t.column(name); bare >= 0 {
+		return t.rows[i][bare]
+	}
 	if !strings.HasPrefix(name, `"`) {
 		return t.ids[i]
 	}
@@ -717,18 +798,19 @@ func (t *d1Table) match(where string, params *[]any) ([]int, d1Error) {
 	type term struct {
 		column string
 		value  any
+		other  bool
 	}
 	var terms []term
 	for _, part := range d1Parts(where, " AND ") {
-		i, op := d1Outside(part, " = ", " IS ")
+		i, op := d1Outside(part, " = ", " IS ", " <> ")
 		if i < 0 {
 			return nil, "not authorized"
 		}
-		terms = append(terms, term{part[:i], d1Value(part[i+len(op):], params)})
+		terms = append(terms, term{part[:i], d1Value(part[i+len(op):], params), op == " <> "})
 	}
 	var at []int
 	for i := range t.rows {
-		if !slices.ContainsFunc(terms, func(m term) bool { return d1Compare(t.cell(i, m.column), m.value) != 0 }) {
+		if !slices.ContainsFunc(terms, func(m term) bool { return (d1Compare(t.cell(i, m.column), m.value) != 0) != m.other }) {
 			at = append(at, i)
 		}
 	}
@@ -738,19 +820,8 @@ func (t *d1Table) match(where string, params *[]any) ([]int, d1Error) {
 // d1Value is what a term the d1 package binds stands for.
 func d1Value(term string, params *[]any) any {
 	term = strings.TrimSpace(term)
-	if term == "NULL" {
-		return nil
-	}
-	if blob, ok := strings.CutPrefix(term, "X'"); ok {
-		b, _ := hex.DecodeString(strings.TrimSuffix(blob, "'"))
-		return b
-	}
-	if text, ok := strings.CutPrefix(term, "'"); ok {
-		return strings.ReplaceAll(strings.TrimSuffix(text, "'"), "''", "'")
-	}
-	if !strings.Contains(term, "?") || len(*params) == 0 {
-		n, _ := strconv.ParseInt(term, 10, 64)
-		return n
+	if v, ok := d1Literal(term); ok || !strings.Contains(term, "?") || len(*params) == 0 {
+		return v
 	}
 	text, _ := (*params)[0].(string)
 	*params = (*params)[1:]
@@ -820,6 +891,9 @@ func (d *d1Database) update(t *d1Table, rest string, params []any) (any, d1Error
 				return nil, d1Error("NOT NULL constraint failed: " + t.name + "." + t.columns[c.column].name)
 			}
 			t.rows[i][c.column] = c.value
+			if err := t.check(t.rows[i], i); err != "" {
+				return nil, err
+			}
 			if id, ok := c.value.(int64); ok && t.columns[c.column].key > 0 && !t.withoutRowID {
 				t.ids[i] = id
 			}
@@ -865,7 +939,10 @@ func d1Compare(a, b any) int {
 func (d *d1Database) dump(noSchema, noData bool, only []string) []byte {
 	b := strings.Builder{}
 	b.WriteString("PRAGMA defer_foreign_keys=TRUE;\n")
-	for _, k := range slices.Sorted(maps.Keys(d.tables)) {
+	names := slices.Sorted(maps.Keys(d.tables))
+	// A view comes after what it shows.
+	slices.SortStableFunc(names, func(a, b string) int { return int(d1Flag(d.tables[a].view) - d1Flag(d.tables[b].view)) })
+	for _, k := range names {
 		t := d.tables[k]
 		if len(only) > 0 && !slices.Contains(only, t.name) {
 			continue
@@ -877,9 +954,11 @@ func (d *d1Database) dump(noSchema, noData bool, only []string) []byte {
 			continue
 		}
 		for _, r := range t.rows {
-			cells := make([]string, len(r))
+			var cells []string
 			for i, v := range r {
-				cells[i] = d1Quote(v)
+				if !t.columns[i].generated {
+					cells = append(cells, d1Quote(v))
+				}
 			}
 			fmt.Fprintf(&b, "INSERT INTO %s VALUES(%s);\n", `"`+strings.ReplaceAll(t.name, `"`, `""`)+`"`, strings.Join(cells, ","))
 		}
