@@ -34,9 +34,11 @@ type workersDemo struct {
 	placement   map[string]any
 	limits      map[string]any
 	bindings    []map[string]any
+	exports     map[string]any // what the newest version says of its exports
 	modules     []workersModule
-	versions    []map[string]any // the newest first
-	deployments []map[string]any // the newest first
+	uploaded    map[string][]workersModule // those of versions uploaded and not yet deployed, by their IDs
+	versions    []map[string]any           // the newest first
+	deployments []map[string]any           // the newest first
 	crons       []string
 	ran         []string // the triggers that were there all along
 	dev         map[string]any
@@ -120,10 +122,15 @@ func workersData(s *Server) {
 		for _, b := range d.bindings {
 			bound = append(bound, b)
 		}
+		// A Worker with a Durable Object of its own has no URLs for its versions.
+		implements := slices.ContainsFunc(bound, func(b map[string]any) bool { return b["type"] == "durable_object_namespace" && b["script_name"] == nil })
 		v := map[string]any{"id": s.uuid(), "number": number, "annotations": notes,
-			"metadata": map[string]any{"author_email": author, "author_id": "5f1c2d3e", "created_on": at, "modified_on": at, "source": source, "hasPreview": true},
+			"metadata": map[string]any{"author_email": author, "author_id": "5f1c2d3e", "created_on": at, "modified_on": at, "source": source, "hasPreview": !implements},
 			"resources": map[string]any{"bindings": bound, "script": map[string]any{"etag": s.ID(), "handlers": d.fields["handlers"], "last_deployed_from": source},
 				"script_runtime": map[string]any{"compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "limits": d.limits}}}
+		if d.exports != nil {
+			v["resources"].(map[string]any)["script_runtime"].(map[string]any)["exports"] = d.exports
+		}
 		d.versions = append([]map[string]any{v}, d.versions...)
 		return v
 	}
@@ -207,11 +214,15 @@ func workersData(s *Server) {
 		script("webhooks", 95*24*time.Hour, 45, []string{"fetch", "email"}, []map[string]any{}),
 	}
 	scripts[5].faulty = 9
+	scripts[3].dev["previews_enabled"] = true
 	// They are many, and few tests ask for them.
 	api.stored = sync.OnceValue(func() []map[string]any {
 		return workersStored(s, "acme-api", "api.example.com", api.versions[1]["id"].(string), workersRuns)
 	})
 	auth := scripts[1]
+	// Its answers are about who asks, so the cache stays out of them.
+	auth.exports = map[string]any{"default": map[string]any{"type": "worker", "cache": map[string]any{"enabled": false}}}
+	auth.versions[0]["resources"].(map[string]any)["script_runtime"].(map[string]any)["exports"] = auth.exports
 	auth.stored = sync.OnceValue(func() []map[string]any {
 		return workersStored(s, "auth", "auth."+subdomain+".workers.dev", auth.versions[0]["id"].(string), []func(string) map[string]any{workersRequest("GET", "/verify", 200, "JP", 1, nil), workersRequest("GET", "/verify", 401, "US", 1, []map[string]any{{"level": "warn", "message": []any{"session expired"}}})})
 	})
@@ -273,10 +284,10 @@ func workersData(s *Server) {
 			d.fields["created_on"] = time.Now().UTC()
 			scripts = append(scripts, d)
 		}
-		d.modules, d.bindings, d.flags = modules, bound, append([]string{}, metadata.CompatibilityFlags...)
+		d.modules, d.bindings, d.exports, d.flags = modules, bound, metadata.Exports, append([]string{}, metadata.CompatibilityFlags...)
 		d.compat = cmp.Or(metadata.CompatibilityDate, d.compat)
 		d.fields["compatibility_date"], d.fields["last_deployed_from"] = d.compat, "api"
-		d.fields["has_assets"], d.fields["has_modules"] = metadata.Assets != nil, len(modules) > 0
+		d.fields["has_assets"], d.fields["has_modules"] = metadata.Assets != nil || metadata.KeepAssets && d.fields["has_assets"] == true, len(modules) > 0
 		deploy(d, time.Now().UTC(), "api", "", share(addVersion(d, time.Now().UTC(), "api", "upload", ""), 100))
 		return Result(d.fields)
 	})
@@ -412,6 +423,27 @@ func workersData(s *Server) {
 		}
 		return Refuse(http.StatusNotFound, 10222, "The version could not be found.")
 	})
+	on("POST /versions", func(r *Request, d *workersDemo) Response {
+		metadata, modules, err := workersUpload(r)
+		if err != nil {
+			return Refuse(http.StatusBadRequest, 10021, err.Error())
+		}
+		bound, err := workersBindings(metadata, d)
+		if err != nil {
+			return Refuse(http.StatusBadRequest, 10057, err.Error())
+		}
+		if metadata.KeepAssets && d.fields["has_assets"] != true {
+			return Refuse(http.StatusBadRequest, 10021, "There are no static assets to keep.")
+		}
+		d.exports = metadata.Exports
+		d.bindings, d.flags, d.compat = bound, append([]string{}, metadata.CompatibilityFlags...), cmp.Or(metadata.CompatibilityDate, d.compat)
+		v := addVersion(d, time.Now().UTC(), "api", "upload", metadata.Annotations["workers/message"])
+		if d.uploaded == nil {
+			d.uploaded = map[string][]workersModule{}
+		}
+		d.uploaded[v["id"].(string)] = modules
+		return Result(v)
+	})
 	on("GET /deployments", func(r *Request, d *workersDemo) Response { return workersPage(r, "deployments", d.deployments) })
 	on("POST /deployments", func(r *Request, d *workersDemo) Response {
 		var in struct {
@@ -435,6 +467,9 @@ func workersData(s *Server) {
 		}
 		if math.Abs(total-100) > 1e-6 {
 			return Refuse(http.StatusBadRequest, 10021, "The percentages of a deployment must add up to 100.")
+		}
+		if modules := d.uploaded[in.Versions[0].ID]; modules != nil {
+			d.modules = modules
 		}
 		return Result(deploy(d, time.Now().UTC(), "api", in.Annotations["workers/message"], shares...))
 	})
@@ -605,6 +640,9 @@ type workersMetadata struct {
 	CompatibilityFlags []string         `json:"compatibility_flags"`
 	Bindings           []map[string]any `json:"bindings"`
 	Assets             *struct{ JWT string }
+	KeepAssets         bool              `json:"keep_assets"`
+	Annotations        map[string]string `json:"annotations"`
+	Exports            map[string]any    `json:"exports"`
 }
 
 // workersBindings are those an upload asks for, with the inherited ones as d, which it replaces, has them.

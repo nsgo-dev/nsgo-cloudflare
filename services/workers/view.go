@@ -191,6 +191,16 @@ const maxModule = 64 << 20
 
 // pick asks for the module of a new script, then for its name.
 func (p *page) pick() {
+	p.pickModule(func(name string, source []byte) {
+		p.source = source
+		p.file.Set(name)
+		p.name.Set(scriptName(name))
+		p.naming.Set(true)
+	})
+}
+
+// pickModule asks for a file of a script's code, and hands over its name and content.
+func (p *page) pickModule(picked func(name string, source []byte)) {
 	p.cx.PickFiles(core.PickFilesOptions{Types: []string{".js", ".mjs"}, TypesName: locales.Modules(p.cx)}, func(files []core.File, err error) {
 		if err != nil {
 			kit.Fail(p.cx, err)
@@ -214,12 +224,7 @@ func (p *page) pick() {
 				err = errors.New(tooLarge)
 			}
 			return err
-		}, func() {
-			p.source = source
-			p.file.Set(name)
-			p.name.Set(scriptName(name))
-			p.naming.Set(true)
-		})
+		}, func() { picked(name, source) })
 	})
 }
 
@@ -237,13 +242,18 @@ func scriptName(file string) string {
 	return name
 }
 
+// moduleField names the picked file in a form.
+func moduleField(cx *core.Scope, file func() string) core.Node {
+	return kit.Field{Label: locales.Module(cx), Control: core.Text{ContentFunc: file, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: ui.TypeCode}}
+}
+
 // create is the dialog that uploads the picked file.
 func (p *page) create(cx *core.Scope) core.Node {
 	return kit.Form{Open: p.naming, Title: locales.Add(cx), Action: locales.Create(cx), TestID: "create",
 		Reload: p.scripts.Refetch,
 		Valid:  func() bool { return strings.TrimSpace(p.name.Get()) != "" },
 		Fields: []core.Node{
-			kit.Field{Label: locales.Module(cx), Control: core.Text{ContentFunc: p.file.Get, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: ui.TypeCode}},
+			moduleField(cx, p.file.Get),
 			kit.TextField(locales.Name(cx), p.name, ui.Input{Placeholder: "my-worker", AutoFocus: true, TestID: "create-name"}),
 		},
 		Submit: func() func(ctx context.Context) error {
