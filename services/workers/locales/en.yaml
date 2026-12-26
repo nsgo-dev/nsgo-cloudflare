@@ -231,6 +231,14 @@ cronText: "Minute, hour, day of month, month, day of week, in UTC."
 deleteCronTitle: "Delete this cron trigger?"
 deleteCronText:
   message: "The Worker no longer runs at {expression}."
+lastRun:
+  message: "Last run {ago}: {result}"
+  description: "ago is how long ago, such as 3 hr. ago; result is how the run ended, such as Succeeded."
+pastRuns: "Past runs"
+noRuns:
+  message: "No runs listed for the last {weeks, plural, one {# week} other {# weeks}}"
+runExceeded: "Exceeded limits"
+runInternal: "Internal error"
 triggersSaved: "Triggers updated"
 deleteNamed:
   message: "Delete {name}"
