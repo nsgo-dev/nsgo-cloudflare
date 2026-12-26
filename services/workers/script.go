@@ -56,6 +56,9 @@ type scriptPage struct {
 	editing     *codeEdit
 	log         *kit.Live[Event]
 	archive     *archive
+	// previews load once seePreviews is set.
+	previews    *core.Resource[[]Preview]
+	seePreviews *core.Signal[bool]
 }
 
 // loader is a part of a page that Refresh loads again.
@@ -89,6 +92,10 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.editing = newCodeEdit(s)
 	s.log = kit.NewLive[Event](cx)
 	s.archive = newArchive(s)
+	s.seePreviews = core.NewSignal(cx, false)
+	s.previews = kit.NewResource(cx, p.Session, p.AccountID+"/"+r.script, func() (struct{}, bool) { return struct{}{}, s.seePreviews.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Preview, error) {
+		return p.client.Previews(ctx, p.AccountID, r.script)
+	})
 	p.open[r.script] = s
 
 	parts := map[tab][]loader{
@@ -117,7 +124,10 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		Actions: []core.Node{
 			// The live log has nothing to load again.
 			core.Show{When: func() bool { return s.tab.Get() != tabLogs || s.archive.shown.Get() }, Then: func(cx *core.Scope) core.Node { return kit.Refresh(cx, loading, refetch) }},
-			kit.More(core.NewSignal(cx, false), locales.More(cx), kit.InDashboard(cx, kit.DashWorker.In(p.AccountID, r.script)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: s.delete}),
+			kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Previews(cx), Icon: lucide.GitBranch, TestID: "previews", OnSelect: func() {
+				s.seePreviews.Set(true)
+				p.nav.Push(route{script: r.script, previews: true})
+			}}, kit.InDashboard(cx, kit.DashWorker.In(p.AccountID, r.script)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: s.delete}),
 		},
 		Body: core.Group{s.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
 			tab := s.tab.Get()

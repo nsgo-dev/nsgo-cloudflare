@@ -33,12 +33,14 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the view: the list, or the script it names, opened at a tab, or a build of it.
+// route is a page of the view: the list, or the script it names, opened at a tab, or a build of it, its previews, or one of those.
 type route struct {
 	script string
 	tab    tab
 	// build is the build's ID, and short what its page is called by.
 	build, short string
+	previews     bool
+	preview      *Preview
 }
 
 // page is the view's state.
@@ -50,7 +52,7 @@ type page struct {
 	scripts *core.Resource[[]Script]
 	usage   *core.Resource[Usage]
 	query   *core.Signal[string]
-	// open are the scripts' pages in the stack, by name, for the pages of their builds above them.
+	// open are the scripts' pages in the stack, by name, for the pages of their builds and previews above them.
 	open map[string]*scriptPage
 
 	// The dialog names the file that was picked.
@@ -74,6 +76,10 @@ func (v View) build(cx *core.Scope) core.Node {
 		switch {
 		case r.build != "":
 			return p.build(cx, r)
+		case r.preview != nil:
+			return p.preview(cx, r)
+		case r.previews:
+			return p.previewList(cx, r)
 		case r.script != "":
 			return p.script(cx, r)
 		}

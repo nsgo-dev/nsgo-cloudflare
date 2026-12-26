@@ -442,3 +442,10 @@ closeText: "This application lets people in without sign-in. Without it, the oth
 exceptionRemoved: "Exception removed"
 turnOffNamed:
   message: "Turn off {name}"
+
+previews: "Previews"
+noPreviews: "No previews"
+tags: "Tags"
+deletePreview: "Delete preview…"
+deletePreviewText: "Its addresses stop answering. Its deployments, secrets and Durable Objects, with their data, go with it."
+previewDeleted: "Preview deleted"
