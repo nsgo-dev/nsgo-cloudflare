@@ -288,3 +288,16 @@ newestNote:
   message: "This changes {version}, the newest version, which may then take all traffic."
 newestFirst: "The newest version is not deployed, and Cloudflare changes only that one. Deploy it first."
 dropped: "The Worker was deployed, but Cloudflare did not keep these bindings:"
+
+editRuntime: "Edit runtime"
+cpuLimit: "CPU limit"
+cpuLimitMs: "CPU limit in ms, with Workers Paid"
+placedDefault: "Near the visitor"
+placedNear: "Near a region or host"
+near: "Region or host"
+dateRule: "A date up to today, such as 2026-01-31."
+nearRule: "One of aws:us-east-1, db.example.com:5432 or api.example.com."
+limitRule:
+  message: "From 1 to {most}, or nothing for the plan’s own."
+runtimeSaved: "Runtime saved and deployed"
+settingKept: "Cloudflare kept the placement or the limit that was cleared. Clear it in its dashboard."
