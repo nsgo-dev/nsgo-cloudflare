@@ -302,6 +302,27 @@ func writeKV(b *bench, ctx context.Context) {
 	failed, err := c.DeleteAll(ctx, b.account, n.ID, []string{"x", "y"})
 	b.do("delete all", err)
 	b.is("delete all", len(failed) == 0)
+	// What a request for many values makes of a byte order mark, and of bytes that are no text, is not documented.
+	const file = `[{"key":"m/bytes","value":"AP+A","base64":true,"metadata":{"v":1}},{"key":"m/mark","value":"\ufeffx"},{"key":"m/text","value":"x","expiration_ttl":3600}]`
+	w, err := c.PutAll(ctx, b.account, n.ID, kv.ReadJSON(strings.NewReader(file)), nil)
+	b.do("put all", err)
+	b.is("put all", len(w.Keys) == 3)
+	b.within(2*time.Minute, "export", func() bool {
+		var out bytes.Buffer
+		count, err := c.Export(ctx, b.account, n.ID, c.All(ctx, b.account, n.ID, "m/"), &out, nil)
+		if err != nil || count < 3 {
+			return false
+		}
+		got := map[string]kv.Entry{}
+		for e, err := range kv.ReadJSON(&out) {
+			b.do("read export", err)
+			got[e.Name] = e
+		}
+		b.is("bytes", bytes.Equal(got["m/bytes"].Value, []byte{0, 0xff, 0x80}) && got["m/bytes"].Metadata != nil)
+		b.is("byte order mark", string(got["m/mark"].Value) == "\ufeffx")
+		b.is("expiry", !got["m/text"].Expires.IsZero())
+		return true
+	})
 }
 
 func writeD1(b *bench, ctx context.Context) {

@@ -206,6 +206,21 @@ func (c *Client) Get(ctx context.Context, accountID, namespaceID, name string) (
 }
 
 func (c *Client) read(ctx context.Context, accountID, namespaceID, name string, value bool) (Entry, error) {
+	e, err := c.value(ctx, accountID, namespaceID, name, value)
+	if err != nil {
+		return Entry{}, err
+	}
+	// value took this name just now.
+	at, _ := path(accountID, namespaceID, "metadata", name)
+	if err := c.session.JSON(ctx, http.MethodGet, at, nil, nil, &e.Metadata); err != nil {
+		return Entry{}, err
+	}
+	e.Metadata = metadataOf(e.Metadata)
+	return e, nil
+}
+
+// value reads a key's expiry, and its value when asked to.
+func (c *Client) value(ctx context.Context, accountID, namespaceID, name string, value bool) (Entry, error) {
 	at, err := path(accountID, namespaceID, "values", name)
 	if err != nil {
 		return Entry{}, err
@@ -224,12 +239,6 @@ func (c *Client) read(ctx context.Context, accountID, namespaceID, name string, 
 			return Entry{}, err
 		}
 	}
-	// path took this name just now.
-	at, _ = path(accountID, namespaceID, "metadata", name)
-	if err := c.session.JSON(ctx, http.MethodGet, at, nil, nil, &e.Metadata); err != nil {
-		return Entry{}, err
-	}
-	e.Metadata = metadataOf(e.Metadata)
 	return e, nil
 }
 

@@ -157,6 +157,8 @@ type keysPage struct {
 	selected      *core.Signal[map[string]bool]
 	tab           *core.Signal[string]
 	metrics       *metrics
+	importing     *importing
+	exporting     *exporting
 }
 
 const (
@@ -175,6 +177,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 	k.first = core.NewResource(cx, func() (string, bool) { return k.prefix.Get(), true }, func(ctx context.Context, prefix string, _ core.ResourceInfo) (Page, error) {
 		return p.client.List(ctx, p.AccountID, ns.ID, Query{Prefix: prefix})
 	})
+	k.importing, k.exporting = newImporting(k), newExporting(k)
 	core.Watch(cx, k.typed.Get, func(typed string) {
 		cx.AfterFunc(typingRest, func() {
 			if typed != k.prefix.GetUntracked() {
@@ -190,7 +193,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 		{Value: tabMetrics, Label: locales.Metrics(cx), TestID: "tab-metrics"},
 	}}
 	body := core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
-		core.Show{When: func() bool { return len(k.selected.Get()) > 0 }, Then: k.selection,
+		core.Show{When: func() bool { return len(k.selected.Get()) > 0 }, Then: func(cx *core.Scope) core.Node { return k.selection(cx, narrow.Get) },
 			Else: func(cx *core.Scope) core.Node {
 				return kit.TabBar(tabs, shows(tabKeys), func(cx *core.Scope) core.Node { return kit.Search(cx, k.typed, locales.Prefix(cx)) })
 			}},
@@ -203,7 +206,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(k.metrics) }},
 	}}
 	menu := core.NewSignal(cx, false)
-	return kit.Page{TitleFunc: k.title.Get, Back: p.back, TestID: "keys", Body: body, Actions: []core.Node{
+	return kit.Page{TitleFunc: k.title.Get, Back: p.back, TestID: "keys", Body: core.Group{body, k.importing, k.exporting}, Actions: []core.Node{
 		kit.Refresh(cx, func() bool {
 			if k.tab.Get() == tabMetrics {
 				return k.metrics.loading()
@@ -221,6 +224,8 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 			ui.MenuItem{Text: locales.Rename(cx), Icon: lucide.Pencil, TestID: "rename", OnSelect: func() {
 				p.name(Namespace{ID: ns.ID, Title: k.title.GetUntracked()}, k.title.Set)
 			}},
+			ui.MenuItem{Text: locales.ImportFile(cx), Icon: lucide.Upload, TestID: "import", OnSelect: k.importing.pick},
+			ui.MenuItem{Text: locales.ExportFile(cx), Icon: lucide.Download, TestID: "export", OnSelect: func() { k.exporting.show(nil) }},
 			ui.MenuItem{Text: locales.DeleteNamespace(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-namespace", OnSelect: func() {
 				name := k.title.GetUntracked()
 				p.confirm.AskTyped(name, locales.DeleteNamespaceTitle(p.cx), locales.DeleteNamespaceText(p.cx, name), locales.DeleteNamespace(p.cx),
@@ -293,8 +298,9 @@ func (k *keysPage) choose(on bool, names ...string) {
 }
 
 // selection takes the prefix field's place while keys are selected.
-func (k *keysPage) selection(cx *core.Scope) core.Node {
+func (k *keysPage) selection(cx *core.Scope, narrow func() bool) core.Node {
 	all := func() bool { p, _ := k.first.Get(); return len(k.selected.Get()) == len(p.Keys) }
+	clear := func() { k.selected.Set(map[string]bool{}) }
 	return kit.Bar(
 		ui.Checkbox{Label: locales.SelectAll(cx), Checked: all, Indeterminate: func() bool { return !all() }, TestID: "select-all", OnChange: func(on bool) {
 			if !on {
@@ -310,9 +316,21 @@ func (k *keysPage) selection(cx *core.Scope) core.Node {
 		}},
 		core.Text{ContentFunc: func() string { return locales.Selected(cx, len(k.selected.Get())) }, Style: ui.TypeLabel, TestID: "selected"},
 		core.Spacer(),
-		ui.Button{Text: locales.ClearSelection(cx), Variant: ui.ButtonGhost, TestID: "clear-selection", OnPress: func() { k.selected.Set(map[string]bool{}) }},
+		core.Show{When: narrow, Then: func(cx *core.Scope) core.Node {
+			return ui.IconButton{Icon: lucide.X, Label: locales.ClearSelection(cx), TestID: "clear-selection", OnPress: clear}
+		}, Else: func(cx *core.Scope) core.Node {
+			return ui.Button{Text: locales.ClearSelection(cx), Variant: ui.ButtonGhost, TestID: "clear-selection", OnPress: clear}
+		}},
+		ui.IconButton{Icon: lucide.Download, Label: locales.ExportSelected(cx), TestID: "export-keys", OnPress: func() { k.exporting.show(k.chosen()) }},
 		ui.Button{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.ButtonDanger, TestID: "delete-keys", OnPress: k.deleteSelected},
 	)
+}
+
+// chosen are the selected keys, in the list's order.
+func (k *keysPage) chosen() []Key {
+	now, _ := k.loaded()
+	selected := k.selected.GetUntracked()
+	return slices.DeleteFunc(slices.Clone(now.Keys), func(key Key) bool { return !selected[key.Name] })
 }
 
 // deleteSelected asks, naming the first few of the keys.
@@ -412,21 +430,26 @@ func (k *keysPage) gone(names ...string) {
 	})
 }
 
-// put shows a saved key in its place on the list, which Cloudflare may take about a minute to do.
-func (k *keysPage) put(key Key) {
-	if !strings.HasPrefix(key.Name, k.prefix.GetUntracked()) {
+// put shows saved keys in their places on the list, which Cloudflare may take about a minute to do.
+func (k *keysPage) put(keys ...Key) {
+	prefix := k.prefix.GetUntracked()
+	saved := map[string]Key{}
+	for _, key := range keys {
+		if strings.HasPrefix(key.Name, prefix) {
+			saved[key.Name] = key
+		}
+	}
+	if len(saved) == 0 {
 		return
 	}
 	k.change(func(now Page) Page {
-		i, there := slices.BinarySearchFunc(now.Keys, key, func(a, b Key) int { return cmp.Compare(a.Name, b.Name) })
-		switch {
-		case there:
-			now.Keys = slices.Clone(now.Keys)
-			now.Keys[i] = key
-		case i < len(now.Keys) || now.Cursor == "":
-			now.Keys = slices.Insert(slices.Clone(now.Keys), i, key)
+		if now.Cursor != "" && len(now.Keys) > 0 {
+			// Those past the end come with the keys not loaded yet.
+			last := now.Keys[len(now.Keys)-1].Name
+			maps.DeleteFunc(saved, func(name string, _ Key) bool { return name > last })
 		}
-		// One past the end comes with the keys not loaded yet.
+		now.Keys = slices.DeleteFunc(slices.Clone(now.Keys), func(key Key) bool { _, there := saved[key.Name]; return there })
+		now.Keys = slices.SortedFunc(slices.Values(slices.AppendSeq(now.Keys, maps.Values(saved))), func(a, b Key) int { return cmp.Compare(a.Name, b.Name) })
 		return now
 	})
 }
