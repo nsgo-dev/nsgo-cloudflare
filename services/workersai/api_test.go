@@ -71,7 +71,8 @@ func TestUseOf(t *testing.T) {
 		"gpt-oss-120b": workersai.UseChat, "llama-3.3-70b-instruct-fp8-fast": workersai.UseChat, "clef": workersai.UseOther, "flux-1-schnell": workersai.UseImage,
 		"flux-2-klein-9b": workersai.UseImage, "bge-m3": workersai.UseEmbed, "embeddinggemma-2": workersai.UseEmbed, "m2m100-1.2b": workersai.UseTranslate,
 		"indictrans2-en-indic-1B": workersai.UseTranslate, "distilbert-sst-2-int8": workersai.UseClassify, "bge-reranker-base": workersai.UseRank, "bart-large-cnn": workersai.UseSummarize,
-		"whisper-large-v3-turbo": workersai.UseTranscribe, "nova-3": workersai.UseTranscribe, "flux": workersai.UseOther, "aura-2-en": workersai.UseOther,
+		"whisper-large-v3-turbo": workersai.UseTranscribe, "nova-3": workersai.UseTranscribe, "flux": workersai.UseOther, "aura-2-en": workersai.UseSpeak,
+		"moondream3.1-9B-A2B": workersai.UseLook, "resnet-50": workersai.UseClassifyPicture, "llama-3.2-11b-vision-instruct": workersai.UseChat,
 	}
 	for _, m := range models {
 		schema, err := c.Schema(t.Context(), m.Name)

@@ -47,6 +47,12 @@ type playground struct {
 	without, imageWidth, imageHeight    *core.Signal[string]
 	steps, seed                         *core.Signal[string]
 	from, to, language, limit, contexts *core.Signal[string]
+	voice                               *core.Signal[string]
+	look                                *core.Signal[LookTask]
+
+	// pictures go with the next request, and reading is the files they come from.
+	pictures *core.Signal[[]Picture]
+	reading  *kit.Task
 
 	// recording is the copy of a file the system made for the newest run, which its Retry reads again; "" where there is none.
 	recording string
@@ -58,6 +64,8 @@ type run struct {
 	prompt string
 	// request sends it and reports through the run's own methods; Retry sends it again.
 	request func(ctx context.Context, r *run) error
+	// pictures went with the prompt.
+	pictures []Picture
 	// messages are what the prompt was sent with, for the next turn of a chat to follow.
 	messages []Message
 	cancel   context.CancelFunc
@@ -76,6 +84,9 @@ type answer struct {
 	picture *Picture
 	vector  []float64
 	scores  []score
+	speech  *Speech
+	// look is what was found in picture.
+	look *Look
 }
 
 // score is a class or a document with how well it fits.
@@ -96,7 +107,8 @@ func newPlayground(cx *core.Scope, client *Client, m Model) *playground {
 	p := &playground{cx: cx, client: client, model: m, confirm: kit.NewConfirm(cx), state: chat.NewConversationState(cx),
 		runs: core.NewSignalFunc[[]*run](cx, nil, nil), draft: text(""), width: core.NewSignal(cx, core.Points(0)), details: core.NewSignal(cx, false),
 		system: text(""), temperature: text(""), maxTokens: text(strconv.Itoa(chatTokens)), without: text(""), imageWidth: text(""), imageHeight: text(""), steps: text(""), seed: text(""),
-		from: text("en"), to: text(""), language: text(""), limit: text(""), contexts: text("")}
+		from: text("en"), to: text(""), language: text(""), limit: text(""), contexts: text(""),
+		voice: text(""), look: core.NewSignal(cx, LookAsk), pictures: core.NewSignalFunc[[]Picture](cx, nil, nil), reading: kit.NewTask(cx)}
 	p.schema = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Schema, error) {
 		return client.Schema(ctx, m.Name)
 	})
@@ -114,6 +126,9 @@ func (p *playground) page(cx *core.Scope, back func()) base.NavPage {
 		use := UseOf(p.model, schema)
 		if p.to.GetUntracked() == "" {
 			p.to.Set(cmp.Or(schema.Fields["target_language"].Default, "fr"))
+		}
+		if p.voice.GetUntracked() == "" {
+			p.voice.Set(schema.Fields["speaker"].Default)
 		}
 		side := core.NewMemo(cx, p.wide)
 		return core.HStack(ui.FillRest.Merge(core.Style{AlignItems: core.AlignStretch}),
@@ -176,7 +191,10 @@ func (p *playground) transcript(cx *core.Scope, schema Schema, use Use) core.Nod
 		return core.VStack(ui.FillRest, kit.Blank{Icon: lucide.CircleSlash, Title: title, TestID: "no-playground"})
 	}
 	bar := p.composer(cx, schema, use)
-	if use == UseTranscribe {
+	switch use {
+	case UseClassifyPicture:
+		bar = ui.Button{Text: locales.ChoosePicture(cx), Icon: lucide.ImagePlus, Busy: func() bool { return p.running() || p.reading.Busy() }, OnPress: func() { p.choosePictures(false, p.classifyPicture) }, TestID: "choose-picture", Style: core.Style{AlignSelf: core.AlignCenter}}
+	case UseTranscribe:
 		bar = ui.Button{Text: locales.ChooseAudio(cx), Icon: lucide.AudioLines, Busy: p.running, OnPress: p.pickAudio, TestID: "choose-audio", Style: core.Style{AlignSelf: core.AlignCenter}}
 	}
 	return core.VStack(ui.FillRest,
@@ -207,6 +225,10 @@ func useIcon(use Use) func() *core.SVG {
 		return lucide.Languages
 	case UseTranscribe:
 		return lucide.AudioLines
+	case UseSpeak:
+		return lucide.Volume2
+	case UseClassifyPicture, UseLook:
+		return lucide.Image
 	case UseClassify, UseRank:
 		return lucide.Tags
 	case UseSummarize:
@@ -226,6 +248,12 @@ func invitation(cx *core.Scope, use Use) string {
 		return locales.InviteTranslate(cx)
 	case UseTranscribe:
 		return locales.InviteTranscribe(cx)
+	case UseSpeak:
+		return locales.InviteSpeak(cx)
+	case UseClassifyPicture:
+		return locales.InviteClassifyPicture(cx)
+	case UseLook:
+		return locales.InviteLook(cx)
 	case UseClassify:
 		return locales.InviteClassify(cx)
 	case UseRank:
@@ -247,11 +275,22 @@ func (p *playground) composer(cx *core.Scope, schema Schema, use Use) core.Node 
 		label, action = locales.Text(cx), locales.Translate(cx)
 	case UseRank:
 		label, action = locales.Query(cx), locales.Run(cx)
+	case UseSpeak:
+		label, action = locales.Text(cx), locales.Speak(cx)
+	case UseLook:
+		action = locales.Run(cx)
 	}
 	c := chat.Composer{Draft: p.draft.Get, OnDraftChange: p.draft.Set, Label: label, Placeholder: label, SendLabel: action, StopLabel: locales.Stop(cx), AutoFocus: !ui.Touch(cx), TestID: "composer",
 		Running: p.running, OnStop: p.stop, OnSend: func() { p.send(schema, use) }, SendDisabled: func() bool { return p.running() || !p.valid(schema, use) }}
 	if use == UseTranslate {
 		c.Accessory = func(cx *core.Scope) core.Node { return p.languages(cx, schema) }
+	}
+	if use == UseLook {
+		c.Accessory, c.Placeholder, c.PlaceholderFunc = p.lookTasks, "", func() string { return p.lookHint(cx) }
+	}
+	if use == UseLook || use == UseChat && p.model.Vision {
+		c.Trailing, c.Attachments, c.HasAttachments = p.pictureButton(use), p.attached, func() bool { return len(p.pictures.Get()) > 0 }
+		c.OnDropFiles = func(uris []string) { p.dropPictures(uris, p.attach(use)) }
 	}
 	if use != UseRank {
 		// In a narrow window what is wrong with a setting stands in a closed dialog.
@@ -305,7 +344,7 @@ func decimal(text string) (*float64, bool) {
 
 // valid holds Send until there is what the settings need.
 func (p *playground) valid(schema Schema, use Use) bool {
-	return p.settingsFit(schema, use) && (use != UseRank || len(p.documents()) > 0)
+	return p.settingsFit(schema, use) && !p.reading.Busy() && (use != UseRank || len(p.documents()) > 0) && (use != UseLook || p.lookReady())
 }
 
 // settingsFit reports whether the model takes the settings as they are, with none of their fields marked invalid.
@@ -341,9 +380,12 @@ func (p *playground) send(schema Schema, use Use) {
 	c, model := p.client, p.model.Name
 	var request func(ctx context.Context, r *run) error
 	var messages []Message
+	draft := ""
+	pictures := p.pictures.GetUntracked()
 	switch use {
 	case UseChat:
-		messages = p.history(prompt)
+		messages = p.history(prompt, pictures)
+		p.pictures.Set(nil)
 		r := ChatRequest{Messages: messages, MaxTokens: number(p.maxTokens)}
 		if system := strings.TrimSpace(p.system.GetUntracked()); system != "" {
 			r.Messages = append([]Message{{Role: "system", Content: system}}, messages...)
@@ -392,20 +434,55 @@ func (p *playground) send(schema Schema, use Use) {
 			p.give(run, &answer{scores: scores}, err)
 			return err
 		}
+	case UseSpeak:
+		voice := p.voice.GetUntracked()
+		request = func(ctx context.Context, run *run) error {
+			speech, err := c.Speak(ctx, model, prompt, voice)
+			p.give(run, &answer{speech: &speech}, err)
+			return err
+		}
+	case UseLook:
+		// The picture stays for the next question about it.
+		task := p.look.GetUntracked()
+		if task == LookDescribe {
+			// Nor is a text for one of the other tasks lost.
+			draft, prompt = p.draft.GetUntracked(), ""
+		}
+		request = p.lookAt(LookRequest{Task: task, Picture: pictures[0], Text: prompt})
+		switch task {
+		case LookDescribe:
+			prompt = lookName(p.cx, task)
+		case LookFind, LookPoint:
+			prompt = locales.TaskFor(p.cx, lookName(p.cx, task), prompt)
+		}
 	}
-	p.draft.Set("")
-	p.start(prompt, messages, request)
+	p.draft.Set(draft)
+	p.start(prompt, pictures, messages, request)
 }
 
-// history is the conversation so far, without the turns that failed, and prompt after it.
-func (p *playground) history(prompt string) []Message {
+// classifyPicture asks what the first of pictures shows.
+func (p *playground) classifyPicture(pictures []Picture) {
+	c, model := p.client, p.model.Name
+	p.start("", pictures[:1], nil, func(ctx context.Context, run *run) error {
+		labels, err := c.ClassifyPicture(ctx, model, pictures[0])
+		scores := make([]score, len(labels))
+		for i, l := range labels {
+			scores[i] = score{l.Name, l.Score}
+		}
+		p.give(run, &answer{scores: scores}, err)
+		return err
+	})
+}
+
+// history is the conversation so far, without the turns that failed, and prompt with its pictures after it.
+func (p *playground) history(prompt string, pictures []Picture) []Message {
 	var out []Message
 	for _, r := range p.runs.GetUntracked() {
 		if text := r.text.GetUntracked(); text != "" {
-			out = append(out, Message{Role: "user", Content: r.prompt}, Message{Role: "assistant", Content: text})
+			out = append(out, Message{Role: "user", Content: r.prompt, Pictures: r.pictures}, Message{Role: "assistant", Content: text})
 		}
 	}
-	return append(out, Message{Role: "user", Content: prompt})
+	return append(out, Message{Role: "user", Content: prompt, Pictures: pictures})
 }
 
 // forget deletes the newest run's copy of a recording: the app's to delete, once nothing asks for it again.
@@ -417,10 +494,10 @@ func (p *playground) forget() {
 }
 
 // start adds a run and sends it.
-func (p *playground) start(prompt string, messages []Message, request func(ctx context.Context, r *run) error) {
+func (p *playground) start(prompt string, pictures []Picture, messages []Message, request func(ctx context.Context, r *run) error) {
 	p.forget()
 	p.next++
-	r := &run{id: p.next, prompt: prompt, request: request, messages: messages, status: core.NewSignal(p.cx, chat.Running), text: core.NewSignal(p.cx, ""), reasoning: core.NewSignal(p.cx, ""),
+	r := &run{id: p.next, prompt: prompt, pictures: pictures, request: request, messages: messages, status: core.NewSignal(p.cx, chat.Running), text: core.NewSignal(p.cx, ""), reasoning: core.NewSignal(p.cx, ""),
 		answer: core.NewSignal[*answer](p.cx, nil), usage: core.NewSignal(p.cx, Usage{}), cut: core.NewSignal(p.cx, false), took: core.NewSignal(p.cx, time.Duration(0)), err: core.NewSignal[error](p.cx, nil)}
 	p.runs.Set(append(slices.Clone(p.runs.GetUntracked()), r))
 	p.state.JumpToLatest()
@@ -531,7 +608,7 @@ func (p *playground) pickAudio() {
 		file := files[0]
 		language := strings.TrimSpace(p.language.GetUntracked())
 		tooLarge := errors.New(locales.TooLarge(p.cx, kit.Bytes(p.cx, maxAudio)))
-		p.start(file.Name, nil, p.write(func(ctx context.Context) (string, error) {
+		p.start(file.Name, nil, nil, p.write(func(ctx context.Context) (string, error) {
 			f, err := file.Open()
 			if err != nil {
 				return "", err
