@@ -121,7 +121,7 @@ func (p *deploymentPage) retry() {
 
 func (p *deploymentPage) rollback() {
 	d, _ := now(p.cx, p.deployment)
-	p.confirm.Ask(locales.RollbackTitle(p.cx), locales.RollbackText(p.cx, d.ShortID), locales.RollbackAction(p.cx),
+	p.confirm.AskPlain(locales.RollbackTitle(p.cx), locales.RollbackText(p.cx, d.ShortID), locales.RollbackAction(p.cx),
 		func(ctx context.Context) error { return p.client.Rollback(ctx, p.AccountID, p.name, p.id) },
 		func() {
 			kit.Notify(p.cx, locales.RolledBack(p.cx))

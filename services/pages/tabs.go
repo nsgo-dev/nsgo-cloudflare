@@ -354,9 +354,9 @@ func (p *projectPage) settingsTab(cx *core.Scope, get func() Project) core.Node 
 	pushes := newGitForm(p, cx, get)
 	return core.Group{kit.Scroll(
 		ui.FormSection{Title: locales.Project(cx), Children: []core.Node{
-			detail(locales.Host(cx), detailText(func() string { return get().Subdomain }), kit.CopyButton(cx, locales.Host(cx), func() string { return get().Subdomain })),
-			detail(locales.From(cx), detailText(func() string { return sourceText(cx, get()) })),
-			detail(locales.Created(cx), detailText(func() string { return kit.Time(cx, get().Created) })),
+			kit.Value(cx, locales.Host(cx), func() string { return get().Subdomain }),
+			ui.FormRow{Title: locales.From(cx), Value: func() string { return sourceText(cx, get()) }},
+			ui.FormRow{Title: locales.Created(cx), Value: func() string { return kit.Time(cx, get().Created) }},
 		}},
 		pushes.section(cx),
 		core.Show{When: git, Then: func(cx *core.Scope) core.Node {
