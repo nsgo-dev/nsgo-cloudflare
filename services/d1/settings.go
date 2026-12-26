@@ -41,6 +41,7 @@ func (d *databasePage) settings(cx *core.Scope) core.Node {
 	}
 	return kit.Scroll(
 		ui.FormSection{Children: facts},
+		d.replication(cx),
 		d.imports(cx),
 		d.exports(cx),
 		d.timeTravel(cx),
@@ -48,6 +49,28 @@ func (d *databasePage) settings(cx *core.Scope) core.Node {
 			ui.FormRow{Title: locales.Delete(cx), Control: ui.Button{Text: kit.DeleteLabel(cx), Label: locales.Delete(cx), Variant: ui.ButtonDanger, OnPress: d.delete, TestID: "delete"}},
 		}},
 	)
+}
+
+// replication turns the copies around the world on and off, once it is known which they are: the list of databases does not say.
+func (d *databasePage) replication(cx *core.Scope) core.Node {
+	task := kit.NewTask(cx)
+	return core.Show{When: func() bool { _, ok := d.info.Get(); return ok && d.info.Err() == nil }, Then: func(cx *core.Scope) core.Node {
+		return ui.FormSection{Footer: locales.ReplicationNote(cx), Children: []core.Node{ui.FormRow{Title: locales.Replication(cx), Control: ui.Switch{Label: locales.Replication(cx), TestID: "replication", Disabled: task.Busy,
+			Checked: func() bool { now, _ := d.info.Get(); return now.Replicated },
+			OnChange: func(on bool) {
+				now := core.Untracked(cx, func() Database { now, _ := d.info.Get(); return now })
+				task.Run(func(ctx context.Context) error {
+					err := d.client.SetReplication(ctx, d.AccountID, d.db.ID, on)
+					if err != nil && unsure(err) {
+						d.cx.Post(d.info.Refetch)
+					}
+					return err
+				}, func() {
+					now.Replicated = on
+					kit.Settle(cx, d.info, now)
+				})
+			}}}}}
+	}}
 }
 
 // versionName is the storage behind a database in words: alpha is what Cloudflare no longer runs queries on.
@@ -67,10 +90,24 @@ func (d *databasePage) delete() {
 	d.confirm.AskTyped(d.db.Name, locales.DeleteTitle(d.cx, d.db.Name), locales.DeleteText(d.cx), kit.DeleteLabel(d.cx),
 		func(ctx context.Context) error { return d.client.Delete(ctx, d.AccountID, d.db.ID) },
 		func() {
-			kit.Notify(d.cx, locales.Deleted(d.cx))
+			d.undelete.offer(d.db)
 			d.databases.Refetch()
-			d.pop()
+			// The user may have gone to another page while Cloudflare worked.
+			d.nav.Remove(func(r route) bool { return d.holds(r) })
 		})
+}
+
+// holds reports whether r is a page of this database: its own, or one over it.
+func (d *databasePage) holds(r route) bool {
+	switch {
+	case r.table != nil:
+		return r.table.from.db.ID == d.db.ID
+	case r.columns != nil:
+		return r.columns.db.ID == d.db.ID
+	case r.migrations != nil:
+		return r.migrations.db.ID == d.db.ID
+	}
+	return r.db.ID == d.db.ID
 }
 
 const (

@@ -18,10 +18,11 @@ import (
 
 func init() { services = append(services, d1Data) }
 
-// D1DatabaseID is the demo's main D1 database, acme-prod, and D1LegacyID one whose tables have names no one should give.
+// D1DatabaseID is the demo's main D1 database, acme-prod, D1LegacyID one whose tables have names no one should give, and D1ForgottenID one deleted too long ago to come back.
 const (
-	D1DatabaseID = "7c2f0d3a-91b4-4e55-8a6d-2f1c0b9e4d10"
-	D1LegacyID   = "3e8a5b7c-0f42-4c9d-b1e6-9d7f6a2c8e33"
+	D1DatabaseID  = "7c2f0d3a-91b4-4e55-8a6d-2f1c0b9e4d10"
+	D1LegacyID    = "3e8a5b7c-0f42-4c9d-b1e6-9d7f6a2c8e33"
+	D1ForgottenID = "c4f7e210-58ab-4b6e-a3d9-0e1f8b7c6d25"
 )
 
 // d1Column and d1Table hold rows as SQLite does: a cell is nil, an int64, a float64, a string or a []byte.
@@ -61,8 +62,10 @@ func (t *d1Table) clone() *d1Table {
 }
 
 type d1Database struct {
-	info   map[string]any
-	tables map[string]*d1Table
+	info map[string]any
+	// deleted is when it was deleted, zero for one that is there.
+	deleted time.Time
+	tables  map[string]*d1Table
 	// writes counts the changes, which bookmarks count too. states are what bookmarks name.
 	writes int
 	states map[string]map[string]*d1Table
@@ -171,9 +174,59 @@ func d1Data(s *Server) {
 		return Result(show(d))
 	})
 	handle("GET ", func(d *d1Database, _ *Request) Response { return Result(show(d)) })
+	// deleted are the databases Cloudflare still keeps, the first since longer than it does.
+	deleted := []*d1Database{made(D1ForgottenID, "acme-2025", "production", demoTime.AddDate(-1, 0, 0))}
+	deleted[0].deleted = demoTime.AddDate(0, 0, -8)
 	handle("DELETE ", func(d *d1Database, _ *Request) Response {
 		databases = slices.DeleteFunc(databases, func(o *d1Database) bool { return o == d })
+		d.deleted = demoTime
+		deleted = append(deleted, d)
 		return Result(nil)
+	})
+	s.Handle("POST "+path+"/{db}/undelete", func(r *Request) Response {
+		var in struct {
+			Name string `json:"new_name"`
+		}
+		r.Decode(&in)
+		if d := find(r); d != nil {
+			if in.Name != "" && in.Name != d.info["name"] {
+				return Refuse(http.StatusBadRequest, 7400, "The database is not deleted")
+			}
+			return Result(show(d))
+		}
+		i := slices.IndexFunc(deleted, func(d *d1Database) bool {
+			return d.info["uuid"] == r.PathValue("db") && demoTime.Sub(d.deleted) <= 7*24*time.Hour
+		})
+		if i < 0 {
+			return Refuse(http.StatusNotFound, 7404, "The database "+r.PathValue("db")+" could not be found")
+		}
+		d := deleted[i]
+		if in.Name == "" {
+			in.Name = d.info["name"].(string)
+		}
+		if !d1Nameable.MatchString(in.Name) {
+			return Refuse(http.StatusBadRequest, 7400, "The request is malformed.")
+		}
+		if slices.ContainsFunc(databases, func(o *d1Database) bool { return o.info["name"] == in.Name }) {
+			return Refuse(http.StatusBadRequest, 7502, "A database with that name already exists")
+		}
+		deleted = slices.Delete(deleted, i, i+1)
+		d.info["name"], d.deleted = in.Name, time.Time{}
+		// Its past ends here.
+		d.states, d.start = map[string]map[string]*d1Table{}, d1Clone(d.tables)
+		databases = append(databases, d)
+		return Result(show(d))
+	})
+	handle("PATCH ", func(d *d1Database, r *Request) Response {
+		var in struct {
+			Replication struct{ Mode string } `json:"read_replication"`
+		}
+		r.Decode(&in)
+		if !slices.Contains([]string{"auto", "disabled"}, in.Replication.Mode) {
+			return Refuse(http.StatusBadRequest, 7400, "The request is malformed.")
+		}
+		d.info["read_replication"] = map[string]any{"mode": in.Replication.Mode}
+		return Result(show(d))
 	})
 
 	handle("POST /raw", func(d *d1Database, r *Request) Response {

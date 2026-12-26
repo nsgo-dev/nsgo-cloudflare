@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -29,6 +30,8 @@ type Database struct {
 	Created time.Time
 	// Jurisdiction is where its data must stay, empty when anywhere.
 	Jurisdiction string
+	// Replicated reports whether read replication is on: Cloudflare keeps copies around the world, which answer the queries of Workers that use D1's Sessions API. List leaves it out.
+	Replicated bool
 }
 
 // Location is where a new database runs. The zero value leaves it to Cloudflare, near who asks.
@@ -59,7 +62,7 @@ func NewClient(s *session.Session) *Client {
 }
 
 func databaseOf(d *cfd1.D1) Database {
-	return Database{ID: d.UUID, Name: d.Name, Version: d.Version, Size: int64(d.FileSize), Created: d.CreatedAt, Jurisdiction: string(d.Jurisdiction)}
+	return Database{ID: d.UUID, Name: d.Name, Version: d.Version, Size: int64(d.FileSize), Created: d.CreatedAt, Jurisdiction: string(d.Jurisdiction), Replicated: d.ReadReplication.Mode == cfd1.D1ReadReplicationModeAuto}
 }
 
 // List returns every database of the account, by name.
@@ -102,10 +105,47 @@ func (c *Client) Create(ctx context.Context, accountID, name string, at Location
 	return databaseOf(d), nil
 }
 
-// Delete removes a database with all it holds.
+// Delete removes a database with all it holds, which Undelete brings back for UndeleteFor.
 func (c *Client) Delete(ctx context.Context, accountID, databaseID string) error {
 	_, err := c.databases.Delete(ctx, databaseID, cfd1.DatabaseDeleteParams{AccountID: cloudflare.F(accountID)})
 	return session.Gone(err)
+}
+
+// UndeleteFor is how long after its deletion a database can be brought back.
+const UndeleteFor = 7 * 24 * time.Hour
+
+// ErrDatabaseID is returned for a text that is not the ID of a database.
+var ErrDatabaseID = errors.New("d1: not the ID of a database")
+
+var uuid = regexp.MustCompile(`^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$`)
+
+// ValidDatabaseID reports whether id is written as the ID of a database.
+func ValidDatabaseID(id string) bool { return uuid.MatchString(id) }
+
+// Undelete brings a deleted database back with all it held, called name, or as before when that is empty. It takes the database's ID, which no list has once it is deleted, and another name when a database has taken the old one since. Time travel does not go back to before it.
+func (c *Client) Undelete(ctx context.Context, accountID, id, name string) (Database, error) {
+	if !ValidDatabaseID(id) {
+		return Database{}, ErrDatabaseID
+	}
+	p := cfd1.DatabaseUndeleteParams{AccountID: cloudflare.F(accountID)}
+	if name != "" {
+		p.NewName = cloudflare.F(name)
+	}
+	d, err := c.databases.Undelete(ctx, id, p)
+	if err != nil {
+		return Database{}, err
+	}
+	return databaseOf(d), nil
+}
+
+// SetReplication turns read replication on or off. Copies may answer for up to a day after it is off.
+func (c *Client) SetReplication(ctx context.Context, accountID, databaseID string, on bool) error {
+	mode := cfd1.DatabaseEditParamsReadReplicationModeDisabled
+	if on {
+		mode = cfd1.DatabaseEditParamsReadReplicationModeAuto
+	}
+	_, err := c.databases.Edit(ctx, databaseID, cfd1.DatabaseEditParams{AccountID: cloudflare.F(accountID), ReadReplication: cloudflare.F(cfd1.DatabaseEditParamsReadReplication{Mode: cloudflare.F(mode)})})
+	return err
 }
 
 // Bookmark returns the name of the database's state at a time, the nearest one before it, or of its state now for the zero time. Cloudflare keeps 30 days, 7 on the free plan.
