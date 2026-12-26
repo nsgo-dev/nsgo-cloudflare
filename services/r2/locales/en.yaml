@@ -222,6 +222,23 @@ after:
   message: "after {span}"
 onDay:
   message: "on {day}"
+notifications: "Event notifications"
+noNotifications: "No notifications"
+addNotification: "Add notification"
+removeNotification:
+  message: "Remove the notification to {queue}, {keys}"
+removeNotificationTitle:
+  message: "Stop telling {queue}?"
+events: "Events"
+objectStored: "Object created or overwritten"
+objectDeleted: "Object deleted or expired"
+everyObject: "every object"
+queue: "Queue"
+queueID: "Queue ID"
+chooseQueue: "Choose a queue"
+noQueues: "No queues"
+keyStarts: "Key starts with"
+keyEnds: "Key ends with"
 editJson: "Edit as JSON"
 addRule: "Add rule"
 badJson:
