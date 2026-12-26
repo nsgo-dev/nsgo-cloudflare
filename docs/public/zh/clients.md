@@ -144,6 +144,7 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 - 再次发布时只上传改动过的文件，Worker 的机密、绑定、触发器和设置保持不变。
 - `Create` 对新脚本做同样的事，但遇到同名脚本时返回 `workers.ErrExists`，不会替换它。
 - `UploadVersion` 上传一个新版本，用 `Deploy` 分给它流量之前，它不接收请求。设置 `KeepAssets` 会沿用最新版本的静态文件。
+- `EditableCode` 返回由单个 JavaScript 模块组成的 Worker 的代码及其所属版本，`PublishCode` 让改过的代码接收全部流量。期间如果有其他版本上传或部署，它会返回 `ErrVersionChanged`。
 - 只发布静态资源时，不填 `File`、`Source` 和 `Modules`。
 - `Files` 里的所有文件都会公开，包括以点开头的文件，除非用 `Assets.Ignore` 排除。顶层有 `.assetsignore` 或 `_worker.js` 时，必须设置 `Ignore`。
 - 单页应用请把 `Assets.NotFoundHandling` 设为 `"single-page-application"`。
