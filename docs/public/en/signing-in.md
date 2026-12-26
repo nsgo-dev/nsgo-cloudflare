@@ -133,6 +133,7 @@ CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
 
 - They are kept in the system's keychain: Keychain on macOS and iOS, Credential Manager on Windows, the Secret Service (GNOME Keyring, KWallet) on Linux, the Android Keystore.
 - The list of sign-ins, with the names of accounts and tokens and no credentials, is in Flaredeck's own settings.
+- A proxy's user name and password are kept in the keychain too.
 - Flaredeck sends the credentials to `api.cloudflare.com` alone.
 - Without a keychain, as on a Linux desktop that runs none, Flaredeck says so, and you stay signed in until you quit.
 - **Settings > Sign out** deletes those in use from the keychain. The token itself stays valid until you delete it at Cloudflare.
