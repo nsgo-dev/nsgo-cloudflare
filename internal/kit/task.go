@@ -76,8 +76,8 @@ func unsure(err error) bool {
 // lost reports whether err is that of a change that went out and got no answer. Trying it again could make a second one.
 func lost(err error) bool {
 	e, ok := errors.AsType[*url.Error](err)
-	// The analytics are asked for with a POST.
-	return ok && !strings.EqualFold(e.Op, http.MethodGet) && !strings.HasSuffix(e.URL, "/graphql") && unsure(err)
+	// The analytics and whether domains are for sale are asked for with a POST.
+	return ok && !strings.EqualFold(e.Op, http.MethodGet) && !strings.HasSuffix(e.URL, "/graphql") && !strings.HasSuffix(e.URL, "/registrar/domain-check") && unsure(err)
 }
 
 // Follow ties t to a dialog: opening it forgets the last failure, and closing it gives up the request it sent, which Cloudflare may have carried out all the same.

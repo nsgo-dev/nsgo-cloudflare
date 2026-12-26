@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
@@ -41,6 +42,9 @@ func Services() []Service {
 	return []Service{
 		{ID: "zones", Section: locales.Domains, Title: locales.Zones, Icon: lucide.Globe, View: func(s *session.Session, a session.Account) core.Node {
 			return zones.View{Session: s, AccountID: a.ID, Pages: zonePages()}
+		}},
+		{ID: "registrar", Section: locales.Domains, Title: locales.Registrar, Icon: lucide.BadgeCheck, View: func(s *session.Session, a session.Account) core.Node {
+			return registrar.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "workers", Section: locales.Compute, Title: locales.Workers, Icon: lucide.Zap, View: func(s *session.Session, a session.Account) core.Node {
 			return workers.View{Session: s, AccountID: a.ID}

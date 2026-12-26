@@ -45,6 +45,10 @@ order: 5
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
 | 账户的 API 令牌 | `account_api_tokens`（read） |
 
+### 查看已注册的域名
+
+预先填好的权限不包括这一项。请加上账户的 Registrar 权限：读取可以查看域名，写入还可以开关自动续费。
+
 ### 管理 API 令牌
 
 预先填好的权限不允许 Flaredeck 改动 API 令牌。要改动它们，请用有相应权限的令牌登录：

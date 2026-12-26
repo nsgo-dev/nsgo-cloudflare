@@ -30,3 +30,12 @@ func TestUnsure(t *testing.T) {
 		}
 	}
 }
+
+// TestLost says of no question that was asked with a POST that it may have changed something.
+func TestLost(t *testing.T) {
+	for path, want := range map[string]bool{"/zones": true, "/graphql": false, "/accounts/a/registrar/domain-check": false, "/accounts/a/registrar/registrations": true} {
+		if got := lost(&url.Error{Op: "Post", URL: "https://api.cloudflare.com/client/v4" + path, Err: &net.OpError{Op: "read", Err: errors.New("connection reset by peer")}}); got != want {
+			t.Errorf("%s: lost is %v", path, got)
+		}
+	}
+}

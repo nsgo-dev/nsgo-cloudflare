@@ -71,6 +71,8 @@ func TestRules(t *testing.T) {
 		"KV title":                    {http.MethodPost, kv, object{"title": long(513)}, object{"title": long(512)}},
 		"KV without a title":          {http.MethodPost, kv, object{}, object{"title": "a"}},
 		"notification's filters":      {http.MethodPost, notices, object{"name": "n", "alert_type": "http_alert_origin_error"}, object{"name": "n", "alert_type": "http_alert_origin_error", "filters": object{"zones": []string{cftest.ZoneID}}}},
+		"Registrar check of nothing":  {http.MethodPost, account + "/registrar/domain-check", object{"domains": []string{}}, object{"domains": []string{"example.com"}}},
+		"Registrar check of too many": {http.MethodPost, account + "/registrar/domain-check", object{"domains": slices.Repeat([]string{"example.com"}, 21)}, object{"domains": slices.Repeat([]string{"example.com"}, 20)}},
 		"Turnstile name":              {http.MethodPost, widgets, with(widget, "name", long(255)), with(widget, "name", long(254))},
 		"Turnstile mode":              {http.MethodPost, widgets, with(widget, "mode", "visible"), with(widget, "mode", "invisible")},
 		"Turnstile clearance":         {http.MethodPost, widgets, with(widget, "clearance_level", "all"), with(widget, "clearance_level", "interactive")},
