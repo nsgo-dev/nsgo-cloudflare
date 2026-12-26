@@ -81,6 +81,9 @@ func TestRules(t *testing.T) {
 		"invitation of a member":      {http.MethodPost, people, with(invitation, "email", "lee@example.com"), invitation},
 		"invitation without roles":    {http.MethodPost, people, object{"email": "ana@example.net"}, invitation},
 		"invitation's role":           {http.MethodPost, people, with(invitation, "roles", []string{"none"}), invitation},
+		"account's name":              {http.MethodPut, account, object{"name": long(66)}, object{"name": long(65)}},
+		"account's abuse contact":     {http.MethodPut, account, object{"name": "a", "settings": object{"abuse_contact_email": "abuse"}}, object{"name": "a", "settings": object{"abuse_contact_email": ""}}},
+		"profile's phone":             {http.MethodPatch, "user", object{"telephone": long(21)}, object{"telephone": long(20)}},
 	} {
 		if err := cftest.Demo().Session().JSON(t.Context(), one.method, one.path, nil, one.bad, nil); session.Message(err) == "" {
 			t.Errorf("%s: taken", name)

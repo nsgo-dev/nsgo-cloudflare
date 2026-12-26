@@ -8,6 +8,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/console/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
@@ -82,6 +83,9 @@ func Services() []Service {
 		}},
 		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, View: func(s *session.Session, a session.Account) core.Node {
 			return turnstile.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "account", Section: locales.Manage, Title: locales.AccountProfile, Icon: lucide.Settings, View: func(s *session.Session, a session.Account) core.Node {
+			return account.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "members", Section: locales.Manage, Title: locales.Members, Icon: lucide.Users, View: func(s *session.Session, a session.Account) core.Node {
 			return members.View{Session: s, AccountID: a.ID}

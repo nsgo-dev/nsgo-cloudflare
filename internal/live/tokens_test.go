@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
@@ -13,7 +14,7 @@ import (
 )
 
 func init() {
-	reads["tokens"], reads["audit"], reads["members"] = readTokens, readAudit, readMembers
+	reads["tokens"], reads["audit"], reads["members"], reads["account"] = readTokens, readAudit, readMembers, readAccount
 }
 
 func readTokens(t *testing.T, ctx context.Context, s *session.Session, account string) {
@@ -58,4 +59,12 @@ func readMembers(t *testing.T, ctx context.Context, s *session.Session, account 
 		report[members.Member](t, "member", nil)(c.Get(ctx, account, m.ID))
 	}
 	report(t, "roles", many[members.Role])(c.Roles(ctx, account))
+}
+
+func readAccount(t *testing.T, ctx context.Context, s *session.Session, id string) {
+	c := account.NewClient(s)
+	report[account.Account](t, "account", nil)(c.Account(ctx, id))
+	report[account.Profile](t, "profile", nil)(c.Profile(ctx))
+	in, _, err := c.Memberships(ctx)
+	report(t, "memberships", many[account.Membership])(in, err)
 }
