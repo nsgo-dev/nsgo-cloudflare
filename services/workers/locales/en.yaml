@@ -316,3 +316,14 @@ takenBy:
   description: "kind is what the name is now, such as D1 database; it cannot be replaced here."
 namesTaken: "Another binding or a secret has one of these names by now."
 envSaved: "Variables and secrets saved and deployed"
+
+changeTraffic: "Change traffic"
+trafficOf:
+  message: "Traffic of {version}"
+share: "Share of traffic, %"
+shareRule: "Above 0 and up to 100, with two decimals at most."
+rest: "The rest goes to"
+splitText:
+  message: "{version} takes {share}, {other} takes {rest}. Data in databases, buckets and other bindings is the same for both."
+nowShares:
+  message: "{version} takes {share} of the traffic"

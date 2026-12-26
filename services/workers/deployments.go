@@ -14,8 +14,8 @@ import (
 
 // history is the script's deployments and versions, and going back to an older version.
 func (s *scriptPage) history(cx *core.Scope) core.Node {
-	h := &history{scriptPage: s, cx: cx, versions: core.NewSignal(cx, false), open: core.NewSignal(cx, false), version: core.NewSignal(cx, ""),
-		deploymentOpen: core.NewSignal(cx, false), deployment: core.NewSignalFunc(cx, Deployment{}, nil), rolling: core.NewSignal(cx, false), target: core.NewSignal(cx, Version{}), message: core.NewSignal(cx, "")}
+	h := &history{scriptPage: s, form: newDeployForm(s, cx), versions: core.NewSignal(cx, false), open: core.NewSignal(cx, false), version: core.NewSignal(cx, ""),
+		deploymentOpen: core.NewSignal(cx, false), deployment: core.NewSignalFunc(cx, Deployment{}, nil)}
 	h.details = core.NewResource(cx, func() (string, bool) { return h.version.Get(), h.version.Get() != "" }, func(ctx context.Context, id string, _ core.ResourceInfo) (VersionDetails, error) {
 		return s.client.Version(ctx, s.AccountID, s.name, id)
 	})
@@ -23,13 +23,13 @@ func (s *scriptPage) history(cx *core.Scope) core.Node {
 		kit.Bar(ui.Tabs[bool]{Label: locales.Deployments(cx), Value: h.versions.Get, OnChange: h.versions.Set, TestID: "history", Options: []ui.Option[bool]{
 			{Label: locales.Deployments(cx), TestID: "show-deployments"}, {Value: true, Label: locales.Versions(cx), TestID: "show-versions"}}}),
 		core.Show{When: h.versions.Get, Then: h.versionTable, Else: h.deploymentTable},
-		h.deploymentDialog(cx), h.versionDialog(cx), h.rollback(cx),
+		h.deploymentDialog(cx), h.versionDialog(cx), h.form.dialog(cx),
 	}
 }
 
 type history struct {
 	*scriptPage
-	cx *core.Scope
+	form *deployForm
 	// versions shows the versions in place of the deployments.
 	versions *core.Signal[bool]
 
@@ -39,11 +39,6 @@ type history struct {
 	details        *core.Resource[VersionDetails]
 	deploymentOpen *core.Signal[bool]
 	deployment     *core.Signal[Deployment]
-
-	// The form that gives target the traffic, with a message for the list of deployments.
-	rolling *core.Signal[bool]
-	target  *core.Signal[Version]
-	message *core.Signal[string]
 }
 
 // current is the deployment that takes the traffic now.
@@ -229,12 +224,10 @@ func (h *history) versionDialog(cx *core.Scope) core.Node {
 		id := h.version.Get()
 		return kit.Info{Open: h.open, Title: core.Untracked(cx, func() string { return h.versionName(id) }), TestID: "version-info",
 			Danger: core.Show{When: func() bool { v, ok := h.details.Get(); return ok && v.ID == id && h.share(id) < 100 }, Then: func(cx *core.Scope) core.Node {
-				return ui.Button{TextFunc: h.verb, Variant: ui.ButtonTinted, TestID: "deploy", OnPress: func() {
+				return ui.Button{TextFunc: func() string { v, _ := h.details.Get(); return h.deployVerb(cx, v.Version) }, Variant: ui.ButtonTinted, TestID: "deploy", OnPress: func() {
 					v, _ := h.details.Get()
 					h.open.Set(false)
-					h.target.Set(v.Version)
-					h.message.Set("")
-					h.rolling.Set(true)
+					h.form.edit(v.Version)
 				}}
 			}},
 			Children: []core.Node{kit.Async[VersionDetails]{Resource: h.details, Style: core.Style{MinHeight: core.Pt(200)}, Then: func(cx *core.Scope, get func() VersionDetails) core.Node {
@@ -252,67 +245,5 @@ func (h *history) versionDialog(cx *core.Scope) core.Node {
 					return scrolled(sections...)
 				})
 			}}}}
-	})
-}
-
-// verb is what giving the shown version all the traffic is called: going back when a newer one has it now.
-func (h *history) verb() string {
-	v, _ := h.details.Get()
-	if h.older(v.Version) {
-		return locales.RollBack(h.cx)
-	}
-	return locales.DeployVersion(h.cx)
-}
-
-func (h *history) older(v Version) bool {
-	for _, share := range h.current().Shares {
-		for _, other := range h.scriptPage.versions.items() {
-			if other.ID == share.VersionID && other.Number > v.Number {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func (h *history) rollback(cx *core.Scope) core.Node {
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		v := h.target.Get()
-		name, back := h.versionName(v.ID), core.Untracked(cx, func() bool { return h.older(v) })
-		title, action := locales.DeployTitle(cx, name), locales.DeployVersion(cx)
-		if back {
-			title, action = locales.RollBackTitle(cx, name), locales.RollBack(cx)
-		}
-		// blocked is set where Cloudflare refuses because of secrets, which the user may decide on.
-		blocked, message := false, ""
-		deploy := func(force bool) func(ctx context.Context) error {
-			return func(ctx context.Context) error {
-				err := h.client.Deploy(ctx, h.AccountID, h.name, []Share{{VersionID: v.ID, Percentage: 100}}, message, force)
-				if blocked = SecretsChanged(err) && !force; blocked {
-					return nil
-				}
-				return err
-			}
-		}
-		done := func() {
-			kit.Notify(h.page.cx, locales.NowDeployed(h.cx, name))
-			h.changed()
-		}
-		return kit.Form{Open: h.rolling, Title: title, Action: action, TestID: "roll-back",
-			Fields: []core.Node{
-				core.Text{Content: locales.RollBackText(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
-				kit.TextField(locales.Message(cx), h.message, ui.Input{TestID: "roll-back-message"}),
-			},
-			Submit: func() func(ctx context.Context) error {
-				message = strings.TrimSpace(h.message.GetUntracked())
-				return deploy(false)
-			},
-			Done: func() {
-				if !blocked {
-					done()
-					return
-				}
-				h.confirm.Ask(locales.SecretsTitle(h.cx, name), locales.SecretsText(h.cx), locales.DeployAnyway(h.cx), deploy(true), done)
-			}}
 	})
 }
