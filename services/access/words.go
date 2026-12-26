@@ -25,7 +25,7 @@ func typeText(cx *core.Scope, kind string) string {
 	case "ssh", "vnc", "rdp":
 		return strings.ToUpper(kind)
 	case "app_launcher":
-		return "App Launcher"
+		return locales.AppLauncher(cx)
 	case "warp":
 		return "WARP"
 	case "biso":
