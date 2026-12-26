@@ -52,7 +52,7 @@ func (t *d1Table) column(name string) int {
 
 func (t *d1Table) clone() *d1Table {
 	c := *t
-	c.ids = slices.Clone(t.ids)
+	c.ids, c.columns = slices.Clone(t.ids), slices.Clone(t.columns)
 	c.rows = make([][]any, len(t.rows))
 	for i, r := range t.rows {
 		c.rows[i] = slices.Clone(r)
@@ -585,6 +585,8 @@ func (d *d1Database) run(sql string, params []any) (any, d1Error) {
 		return d1Returning(at, returning), ""
 	case "CREATE":
 		return d.create(rest)
+	case "ALTER":
+		return d.alter(rest)
 	case "INSERT":
 		name, rest := d1Name(strings.TrimPrefix(strings.TrimPrefix(rest, "into "), "INTO "))
 		t := d.table(name)
@@ -597,6 +599,11 @@ func (d *d1Database) run(sql string, params []any) (any, d1Error) {
 		name, _ := d1Name(rest)
 		if t := d.table(name); t == nil || !strings.EqualFold(what, d1Kind(t)) {
 			return nil, d1Error("no such " + strings.ToLower(what) + ": " + name)
+		}
+		if t := d.table(name); len(t.rows) > 0 && slices.ContainsFunc(slices.Collect(maps.Values(d.tables)), func(o *d1Table) bool {
+			return o != t && len(o.rows) > 0 && d1Names(name).MatchString(o.sql) && strings.Contains(strings.ToUpper(o.sql), "REFERENCES")
+		}) {
+			return nil, "FOREIGN KEY constraint failed"
 		}
 		delete(d.tables, strings.ToLower(name))
 		d.writes++

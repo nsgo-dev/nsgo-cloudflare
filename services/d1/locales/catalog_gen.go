@@ -55,6 +55,9 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
+	"OfColumn":          {"what", "n"},
+	"SameName":          {"name"},
+	"DeleteColumnText":  {"table"},
 	"RowCount":          {"n"},
 	"FirstRows":         {"n"},
 	"RemoveFilter":      {"filter"},
@@ -62,6 +65,8 @@ var Parameters = map[string][]string{
 	"Row":               {"key"},
 	"IsNull":            {"column"},
 	"Bytes":             {"size"},
+	"IsDefault":         {"column"},
+	"IsAutomatic":       {"column"},
 	"DeleteRowText":     {"key", "table"},
 	"ResultN":           {"n", "statement"},
 	"Changed":           {"n"},
@@ -90,6 +95,9 @@ var Parameters = map[string][]string{
 // catalog.
 type Translation struct {
 	Texts             map[string]string
+	OfColumn          func(what string, n string) string
+	SameName          func(name string) string
+	DeleteColumnText  func(table string) string
 	RowCount          func(n int) string
 	FirstRows         func(n int) string
 	RemoveFilter      func(filter string) string
@@ -97,6 +105,8 @@ type Translation struct {
 	Row               func(key string) string
 	IsNull            func(column string) string
 	Bytes             func(size string) string
+	IsDefault         func(column string) string
+	IsAutomatic       func(column string) string
 	DeleteRowText     func(key string, table string) string
 	ResultN           func(n string, statement string) string
 	Changed           func(n int) string
@@ -166,6 +176,27 @@ const (
 	textKindVirtual
 	textKindShadow
 	textReadOnly
+	textCreateTable
+	textCreateAction
+	textTableCreated
+	textPrimaryKey
+	textDefaultValue
+	textConstraints
+	textAddColumn
+	textRemoveColumn
+	textRenameTable
+	textRename
+	textTableRenamed
+	textDeleteTable
+	textDeleteTableText
+	textTableDeleted
+	textDeleteView
+	textDeleteViewText
+	textViewDeleted
+	textColumnAdded
+	textColumnRenamed
+	textDeleteColumn
+	textColumnDeleted
 	textLoadMore
 	textNoRows
 	textNoRowMatch
@@ -188,6 +219,10 @@ const (
 	textOpenConsole
 	textGenerated
 	textLong
+	textAddRow
+	textAdd
+	textRowAdded
+	textRowNotKept
 	textRowSaved
 	textRowDeleted
 	textRowGone
@@ -306,6 +341,27 @@ var keyOfText = [numTexts]string{
 	"kindVirtual",
 	"kindShadow",
 	"readOnly",
+	"createTable",
+	"createAction",
+	"tableCreated",
+	"primaryKey",
+	"defaultValue",
+	"constraints",
+	"addColumn",
+	"removeColumn",
+	"renameTable",
+	"rename",
+	"tableRenamed",
+	"deleteTable",
+	"deleteTableText",
+	"tableDeleted",
+	"deleteView",
+	"deleteViewText",
+	"viewDeleted",
+	"columnAdded",
+	"columnRenamed",
+	"deleteColumn",
+	"columnDeleted",
 	"loadMore",
 	"noRows",
 	"noRowMatch",
@@ -328,6 +384,10 @@ var keyOfText = [numTexts]string{
 	"openConsole",
 	"generated",
 	"long",
+	"addRow",
+	"add",
+	"rowAdded",
+	"rowNotKept",
 	"rowSaved",
 	"rowDeleted",
 	"rowGone",
@@ -402,31 +462,33 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsNo rows matchFilterColumnComparisonValueisis notcontainsstarts withis less thanis at mostis more thanis at leastis NULLis not NULLMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90Copy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
+var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyCreate tableCreateTable createdPrimary keyDefaultConstraintsAdd columnRemoveRename tableRenameTable renamedDelete tableThe table and its rows are deleted for good.Table deletedDelete viewThe rows it shows stay in their tables.View deletedColumn addedColumn renamedDelete columnColumn deletedLoad moreNo rowsNo rows matchFilterColumnComparisonValueisis notcontainsstarts withis less thanis at mostis more thanis at leastis NULLis not NULLMoreDefinitionQuery in consolecomputedToo long to edit hereAdd rowAddRow addedThe table did not keep the row. One of its triggers may have turned it away.Row savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90Copy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
 	[]uint16{
 		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
 		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 7, 8, 7, 13,
-		9, 15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 13, 6, 6, 10, 5,
-		2, 6, 8, 11, 12, 10, 12, 11, 7, 11, 4, 10, 16, 8, 21, 9,
-		11, 68, 16, 14, 3, 13, 17, 6, 14, 9, 12, 12, 13, 12, 11, 11,
-		6, 7, 2, 12, 6, 8, 64, 53, 35, 15, 11, 9, 9, 6, 15, 9,
-		6, 105, 16, 22, 72, 31, 53, 102, 10, 7, 21, 8, 31, 6, 5, 126,
-		7, 6, 8, 11, 22, 26, 11, 16, 9, 13, 4, 10, 7, 72, 17, 23,
-		7, 11, 15, 79, 16, 12,
+		9, 15, 4, 7, 5, 4, 13, 12, 9, 12, 6, 13, 11, 7, 11, 10,
+		6, 12, 6, 13, 12, 44, 13, 11, 39, 12, 12, 14, 13, 14, 9, 7,
+		13, 6, 6, 10, 5, 2, 6, 8, 11, 12, 10, 12, 11, 7, 11, 4,
+		10, 16, 8, 21, 7, 3, 9, 76, 9, 11, 68, 16, 14, 3, 13, 17,
+		6, 14, 9, 12, 12, 13, 12, 11, 11, 6, 7, 2, 12, 6, 8, 64,
+		53, 35, 15, 11, 9, 9, 6, 15, 9, 6, 105, 16, 22, 72, 31, 53,
+		102, 10, 7, 21, 8, 31, 6, 5, 126, 7, 6, 8, 11, 22, 26, 11,
+		16, 9, 13, 4, 10, 7, 72, 17, 23, 7, 11, 15, 79, 16, 12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据没有匹配的行筛选列比较值等于不等于包含开头是小于小于等于大于大于等于为 NULL不为 NULL更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
+var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读创建表创建表已创建主键默认值约束添加列移除重命名表重命名表已重命名删除表表和其中的行将被永久删除。表已删除删除视图它显示的行仍保留在原来的表中。视图已删除列已添加列已重命名删除列列已删除加载更多没有数据没有匹配的行筛选列比较值等于不等于包含开头是小于小于等于大于大于等于为 NULL不为 NULL更多定义在控制台中查询自动计算内容过长，无法在此编辑添加行添加行已添加表没有保留这一行，可能被它的触发器拒绝了。行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
 	[]uint16{
 		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
 		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 6, 9,
-		9, 18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 18, 6, 3, 6, 3,
-		6, 9, 6, 9, 6, 12, 6, 12, 8, 11, 6, 6, 21, 12, 33, 12,
-		12, 66, 18, 10, 6, 12, 15, 6, 15, 12, 12, 9, 9, 12, 13, 13,
-		9, 9, 2, 9, 6, 10, 57, 50, 30, 15, 9, 9, 9, 6, 17, 9,
-		6, 105, 18, 18, 68, 21, 50, 96, 6, 12, 24, 9, 30, 6, 6, 132,
-		9, 6, 12, 9, 18, 18, 12, 12, 18, 18, 6, 9, 6, 66, 18, 18,
-		9, 12, 15, 77, 18, 15,
+		9, 18, 6, 3, 3, 6, 9, 9, 6, 9, 6, 12, 6, 9, 6, 9,
+		6, 12, 9, 15, 9, 39, 12, 12, 45, 15, 12, 15, 9, 12, 12, 12,
+		18, 6, 3, 6, 3, 6, 9, 6, 9, 6, 12, 6, 12, 8, 11, 6,
+		6, 21, 12, 33, 9, 6, 12, 63, 12, 12, 66, 18, 10, 6, 12, 15,
+		6, 15, 12, 12, 9, 9, 12, 13, 13, 9, 9, 2, 9, 6, 10, 57,
+		50, 30, 15, 9, 9, 9, 6, 17, 9, 6, 105, 18, 18, 68, 21, 50,
+		96, 6, 12, 24, 9, 30, 6, 6, 132, 9, 6, 12, 9, 18, 18, 12,
+		12, 18, 18, 6, 9, 6, 66, 18, 18, 9, 12, 15, 77, 18, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -499,6 +561,9 @@ func textFor(cx *core.Scope, i int) string {
 // Register the catalog's message schema for runtime partial merges.
 func init() {
 	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "ofColumn", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "sameName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteColumnText", Params: []i18n.Param{{Name: "table", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rowCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "firstRows", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "removeFilter", Params: []i18n.Param{{Name: "filter", Kind: i18n.ParamString}}},
@@ -506,6 +571,8 @@ func init() {
 		i18n.MessageSpec{Key: "row", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "isNull", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "bytes", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "isDefault", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "isAutomatic", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteRowText", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}, {Name: "table", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "resultN", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "statement", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "changed", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
@@ -559,6 +626,15 @@ func Supply(lang string, t Translation) {
 		maps.Copy(next, *old)
 	}
 	s := next[lang]
+	if t.OfColumn != nil {
+		s.OfColumn = t.OfColumn
+	}
+	if t.SameName != nil {
+		s.SameName = t.SameName
+	}
+	if t.DeleteColumnText != nil {
+		s.DeleteColumnText = t.DeleteColumnText
+	}
 	if t.RowCount != nil {
 		s.RowCount = t.RowCount
 	}
@@ -579,6 +655,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Bytes != nil {
 		s.Bytes = t.Bytes
+	}
+	if t.IsDefault != nil {
+		s.IsDefault = t.IsDefault
+	}
+	if t.IsAutomatic != nil {
+		s.IsAutomatic = t.IsAutomatic
 	}
 	if t.DeleteRowText != nil {
 		s.DeleteRowText = t.DeleteRowText
@@ -940,6 +1022,282 @@ func ReadOnly(cx *core.Scope) string { return textFor(cx, textReadOnly) }
 
 // ReadOnly is the package's ReadOnly in the language of msgs.
 func (msgs Messages) ReadOnly() string { return msgs.text(textReadOnly) }
+
+// CreateTable says "Create table"
+// in the language the app shows under cx.
+func CreateTable(cx *core.Scope) string { return textFor(cx, textCreateTable) }
+
+// CreateTable is the package's CreateTable in the language of msgs.
+func (msgs Messages) CreateTable() string { return msgs.text(textCreateTable) }
+
+// CreateAction says "Create"
+// in the language the app shows under cx.
+func CreateAction(cx *core.Scope) string { return textFor(cx, textCreateAction) }
+
+// CreateAction is the package's CreateAction in the language of msgs.
+func (msgs Messages) CreateAction() string { return msgs.text(textCreateAction) }
+
+// TableCreated says "Table created"
+// in the language the app shows under cx.
+func TableCreated(cx *core.Scope) string { return textFor(cx, textTableCreated) }
+
+// TableCreated is the package's TableCreated in the language of msgs.
+func (msgs Messages) TableCreated() string { return msgs.text(textTableCreated) }
+
+// PrimaryKey says "Primary key"
+// in the language the app shows under cx.
+func PrimaryKey(cx *core.Scope) string { return textFor(cx, textPrimaryKey) }
+
+// PrimaryKey is the package's PrimaryKey in the language of msgs.
+func (msgs Messages) PrimaryKey() string { return msgs.text(textPrimaryKey) }
+
+// DefaultValue says "Default"
+// in the language the app shows under cx.
+func DefaultValue(cx *core.Scope) string { return textFor(cx, textDefaultValue) }
+
+// DefaultValue is the package's DefaultValue in the language of msgs.
+func (msgs Messages) DefaultValue() string { return msgs.text(textDefaultValue) }
+
+// Constraints says "Constraints"
+// in the language the app shows under cx.
+func Constraints(cx *core.Scope) string { return textFor(cx, textConstraints) }
+
+// Constraints is the package's Constraints in the language of msgs.
+func (msgs Messages) Constraints() string { return msgs.text(textConstraints) }
+
+// AddColumn says "Add column"
+// in the language the app shows under cx.
+func AddColumn(cx *core.Scope) string { return textFor(cx, textAddColumn) }
+
+// AddColumn is the package's AddColumn in the language of msgs.
+func (msgs Messages) AddColumn() string { return msgs.text(textAddColumn) }
+
+// RemoveColumn says "Remove"
+// in the language the app shows under cx.
+func RemoveColumn(cx *core.Scope) string { return textFor(cx, textRemoveColumn) }
+
+// RemoveColumn is the package's RemoveColumn in the language of msgs.
+func (msgs Messages) RemoveColumn() string { return msgs.text(textRemoveColumn) }
+
+// OfColumn says "{what}, column {n}"
+// in the language the app shows under cx.
+func OfColumn(cx *core.Scope, what string, n string) string { return For(cx).OfColumn(what, n) }
+
+// OfColumn is the package's OfColumn in the language of msgs.
+func (msgs Messages) OfColumn(what string, n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OfColumn(what, n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "ofColumn", what, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].OfColumn; f != nil {
+					return f(what, n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "ofColumn", what, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].OfColumn; f != nil {
+					return f(what, n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(what) + ", column " + msgs.arg(n)
+		case "zh-Hans":
+			return what + "，第 " + n + " 列"
+		}
+	}
+}
+
+// SameName says "Two columns are called {name}"
+// in the language the app shows under cx.
+func SameName(cx *core.Scope, name string) string { return For(cx).SameName(name) }
+
+// SameName is the package's SameName in the language of msgs.
+func (msgs Messages) SameName(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SameName(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "sameName", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SameName; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "sameName", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SameName; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Two columns are called " + msgs.arg(name)
+		case "zh-Hans":
+			return "有两列都叫 " + name
+		}
+	}
+}
+
+// RenameTable says "Rename table"
+// in the language the app shows under cx.
+func RenameTable(cx *core.Scope) string { return textFor(cx, textRenameTable) }
+
+// RenameTable is the package's RenameTable in the language of msgs.
+func (msgs Messages) RenameTable() string { return msgs.text(textRenameTable) }
+
+// Rename says "Rename"
+// in the language the app shows under cx.
+func Rename(cx *core.Scope) string { return textFor(cx, textRename) }
+
+// Rename is the package's Rename in the language of msgs.
+func (msgs Messages) Rename() string { return msgs.text(textRename) }
+
+// TableRenamed says "Table renamed"
+// in the language the app shows under cx.
+func TableRenamed(cx *core.Scope) string { return textFor(cx, textTableRenamed) }
+
+// TableRenamed is the package's TableRenamed in the language of msgs.
+func (msgs Messages) TableRenamed() string { return msgs.text(textTableRenamed) }
+
+// DeleteTable says "Delete table"
+// in the language the app shows under cx.
+func DeleteTable(cx *core.Scope) string { return textFor(cx, textDeleteTable) }
+
+// DeleteTable is the package's DeleteTable in the language of msgs.
+func (msgs Messages) DeleteTable() string { return msgs.text(textDeleteTable) }
+
+// DeleteTableText says "The table and its rows are deleted for good."
+// in the language the app shows under cx.
+func DeleteTableText(cx *core.Scope) string { return textFor(cx, textDeleteTableText) }
+
+// DeleteTableText is the package's DeleteTableText in the language of msgs.
+func (msgs Messages) DeleteTableText() string { return msgs.text(textDeleteTableText) }
+
+// TableDeleted says "Table deleted"
+// in the language the app shows under cx.
+func TableDeleted(cx *core.Scope) string { return textFor(cx, textTableDeleted) }
+
+// TableDeleted is the package's TableDeleted in the language of msgs.
+func (msgs Messages) TableDeleted() string { return msgs.text(textTableDeleted) }
+
+// DeleteView says "Delete view"
+// in the language the app shows under cx.
+func DeleteView(cx *core.Scope) string { return textFor(cx, textDeleteView) }
+
+// DeleteView is the package's DeleteView in the language of msgs.
+func (msgs Messages) DeleteView() string { return msgs.text(textDeleteView) }
+
+// DeleteViewText says "The rows it shows stay in their tables."
+// in the language the app shows under cx.
+func DeleteViewText(cx *core.Scope) string { return textFor(cx, textDeleteViewText) }
+
+// DeleteViewText is the package's DeleteViewText in the language of msgs.
+func (msgs Messages) DeleteViewText() string { return msgs.text(textDeleteViewText) }
+
+// ViewDeleted says "View deleted"
+// in the language the app shows under cx.
+func ViewDeleted(cx *core.Scope) string { return textFor(cx, textViewDeleted) }
+
+// ViewDeleted is the package's ViewDeleted in the language of msgs.
+func (msgs Messages) ViewDeleted() string { return msgs.text(textViewDeleted) }
+
+// ColumnAdded says "Column added"
+// in the language the app shows under cx.
+func ColumnAdded(cx *core.Scope) string { return textFor(cx, textColumnAdded) }
+
+// ColumnAdded is the package's ColumnAdded in the language of msgs.
+func (msgs Messages) ColumnAdded() string { return msgs.text(textColumnAdded) }
+
+// ColumnRenamed says "Column renamed"
+// in the language the app shows under cx.
+func ColumnRenamed(cx *core.Scope) string { return textFor(cx, textColumnRenamed) }
+
+// ColumnRenamed is the package's ColumnRenamed in the language of msgs.
+func (msgs Messages) ColumnRenamed() string { return msgs.text(textColumnRenamed) }
+
+// DeleteColumn says "Delete column"
+// in the language the app shows under cx.
+func DeleteColumn(cx *core.Scope) string { return textFor(cx, textDeleteColumn) }
+
+// DeleteColumn is the package's DeleteColumn in the language of msgs.
+func (msgs Messages) DeleteColumn() string { return msgs.text(textDeleteColumn) }
+
+// DeleteColumnText says "What the rows of {table} hold in it is deleted for good."
+// in the language the app shows under cx.
+func DeleteColumnText(cx *core.Scope, table string) string { return For(cx).DeleteColumnText(table) }
+
+// DeleteColumnText is the package's DeleteColumnText in the language of msgs.
+func (msgs Messages) DeleteColumnText(table string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteColumnText(table))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteColumnText", table); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteColumnText; f != nil {
+					return f(table)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteColumnText", table); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteColumnText; f != nil {
+					return f(table)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "What the rows of " + msgs.arg(table) + " hold in it is deleted for good."
+		case "zh-Hans":
+			return table + " 各行在这一列中的内容将被永久删除。"
+		}
+	}
+}
+
+// ColumnDeleted says "Column deleted"
+// in the language the app shows under cx.
+func ColumnDeleted(cx *core.Scope) string { return textFor(cx, textColumnDeleted) }
+
+// ColumnDeleted is the package's ColumnDeleted in the language of msgs.
+func (msgs Messages) ColumnDeleted() string { return msgs.text(textColumnDeleted) }
 
 // RowCount says "{n, plural, one {# row} other {# rows}}"
 // in the language the app shows under cx.
@@ -1426,6 +1784,120 @@ func Long(cx *core.Scope) string { return textFor(cx, textLong) }
 
 // Long is the package's Long in the language of msgs.
 func (msgs Messages) Long() string { return msgs.text(textLong) }
+
+// AddRow says "Add row"
+// in the language the app shows under cx.
+func AddRow(cx *core.Scope) string { return textFor(cx, textAddRow) }
+
+// AddRow is the package's AddRow in the language of msgs.
+func (msgs Messages) AddRow() string { return msgs.text(textAddRow) }
+
+// Add says "Add"
+// in the language the app shows under cx.
+func Add(cx *core.Scope) string { return textFor(cx, textAdd) }
+
+// Add is the package's Add in the language of msgs.
+func (msgs Messages) Add() string { return msgs.text(textAdd) }
+
+// RowAdded says "Row added"
+// in the language the app shows under cx.
+func RowAdded(cx *core.Scope) string { return textFor(cx, textRowAdded) }
+
+// RowAdded is the package's RowAdded in the language of msgs.
+func (msgs Messages) RowAdded() string { return msgs.text(textRowAdded) }
+
+// RowNotKept says "The table did not keep the row. One of its triggers may have turned it away."
+// in the language the app shows under cx.
+func RowNotKept(cx *core.Scope) string { return textFor(cx, textRowNotKept) }
+
+// RowNotKept is the package's RowNotKept in the language of msgs.
+func (msgs Messages) RowNotKept() string { return msgs.text(textRowNotKept) }
+
+// IsDefault says "Default in {column}"
+// in the language the app shows under cx.
+func IsDefault(cx *core.Scope, column string) string { return For(cx).IsDefault(column) }
+
+// IsDefault is the package's IsDefault in the language of msgs.
+func (msgs Messages) IsDefault(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.IsDefault(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "isDefault", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].IsDefault; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "isDefault", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].IsDefault; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Default in " + msgs.arg(column)
+		case "zh-Hans":
+			return column + " 使用默认值"
+		}
+	}
+}
+
+// IsAutomatic says "Automatic in {column}"
+// in the language the app shows under cx.
+func IsAutomatic(cx *core.Scope, column string) string { return For(cx).IsAutomatic(column) }
+
+// IsAutomatic is the package's IsAutomatic in the language of msgs.
+func (msgs Messages) IsAutomatic(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.IsAutomatic(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "isAutomatic", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].IsAutomatic; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "isAutomatic", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].IsAutomatic; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Automatic in " + msgs.arg(column)
+		case "zh-Hans":
+			return column + " 自动生成"
+		}
+	}
+}
 
 // RowSaved says "Row saved"
 // in the language the app shows under cx.
