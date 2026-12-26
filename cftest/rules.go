@@ -16,7 +16,7 @@ func init() { services = append(services, rulesData) }
 // rulesData answers the rulesets of the phases that are not the firewall's, managed transforms, URL normalization and page rules. Only the first zone has rules, and no compression rules, whose phase answers 404 until the first one.
 func rulesData(s *Server) {
 	actions := map[string]string{"http_request_dynamic_redirect": "redirect", "http_request_transform": "rewrite", "http_request_late_transform": "rewrite", "http_response_headers_transform": "rewrite",
-		"http_request_cache_settings": "set_cache_settings", "http_request_origin": "route", "http_config_settings": "set_config", "http_response_compression": "compress_response"}
+		"http_request_cache_settings": "set_cache_settings", "http_request_origin": "route", "http_config_settings": "set_config", "http_response_compression": "compress_response", "http_custom_errors": "serve_error"}
 	type ruleset struct {
 		id, phase string
 		version   int
@@ -70,6 +70,13 @@ func rulesData(s *Server) {
 	demo("http_config_settings",
 		m{"description": "Admin area", "expression": `starts_with(http.request.uri.path, "/admin")`, "action_parameters": m{"ssl": "strict", "rocket_loader": false, "disable_rum": true, "mirage": false}})
 
+	// Its IDs are fixed, so that those of all other data stay as they were.
+	sets[ZoneID] = append(sets[ZoneID], &ruleset{id: "c6f0a1b2d3e44f5a8b9c0d1e2f3a4b5c", phase: "http_custom_errors", version: 2, rules: []map[string]any{
+		{"id": "d7a1b2c3e4f5406b9cad1e2f3a4b5c6d", "ref": "d7a1b2c3e4f5406b9cad1e2f3a4b5c6d", "version": "1", "last_updated": demoTime, "enabled": true, "description": "API errors", "action": "serve_error", "expression": `starts_with(http.request.uri.path, "/api/") and http.response.code ge 500`,
+			"action_parameters": m{"content_type": "application/json", "content": "{\"error\": \"unavailable\", \"ray\": \"::RAY_ID::\"}", "status_code": 503, "headers": []any{m{"name": "X-Error-Source", "value": "edge"}}}},
+		{"id": "e8b2c3d4f5a6417cadbe2f3a4b5c6d7e", "ref": "e8b2c3d4f5a6417cadbe2f3a4b5c6d7e", "version": "1", "last_updated": demoTime, "enabled": true, "description": "Lost pages", "action": "serve_error", "expression": "http.response.code eq 404",
+			"action_parameters": m{"content_type": "text/html", "asset_name": "lost_page"}}}})
+
 	answer := func(set *ruleset) Response {
 		return Result(m{"id": set.id, "name": "default", "description": "", "kind": "zone", "phase": set.phase, "version": fmt.Sprint(set.version), "last_updated": demoTime, "rules": set.rules})
 	}
@@ -91,12 +98,17 @@ func rulesData(s *Server) {
 				Target map[string]string `json:"target_url"`
 				Status int               `json:"status_code"`
 			} `json:"from_value"`
-			URI     map[string]map[string]string `json:"uri"`
-			Headers map[string]map[string]string `json:"headers"`
+			URI map[string]map[string]string `json:"uri"`
+			// Headers are an object where a rule changes them, and a list in a custom error.
+			Headers json.RawMessage `json:"headers"`
 			Origin  struct {
 				Port *int `json:"port"`
 			} `json:"origin"`
 			Algorithms []map[string]string `json:"algorithms"`
+			Content    string              `json:"content"`
+			Asset      string              `json:"asset_name"`
+			Type       string              `json:"content_type"`
+			Status     *int                `json:"status_code"`
 			Edge       struct {
 				Mode  string `json:"mode"`
 				Codes []struct {
@@ -130,10 +142,12 @@ func rulesData(s *Server) {
 				return refuse("the action 'rewrite' needs a path or a query to rewrite")
 			}
 		case "http_request_late_transform", "http_response_headers_transform":
-			if len(p.Headers) == 0 {
+			var headers map[string]map[string]string
+			_ = json.Unmarshal(p.Headers, &headers)
+			if len(headers) == 0 {
 				return refuse("the action 'rewrite' needs headers to modify")
 			}
-			for name, h := range p.Headers {
+			for name, h := range headers {
 				if low := strings.ToLower(name); strings.HasPrefix(low, "cf-") && low != "cf-connecting-ip" || strings.HasPrefix(low, "x-cf-") {
 					return refuse("'%s' is not a valid value for operation because it cannot be used on header '%s'", h["operation"], name)
 				}
@@ -160,6 +174,17 @@ func rulesData(s *Server) {
 			if len(p.Key.Custom.Query) > 1 {
 				return refuse("include and exclude cannot both be set for query_string")
 			}
+		case "http_custom_errors":
+			switch {
+			case (p.Content == "") == (p.Asset == ""):
+				return refuse("the action 'serve_error' needs either content or asset_name")
+			case len(p.Content) > 10<<10:
+				return refuse("content must not be larger than 10 KB")
+			case (p.Asset == "" || p.Type != "") && !slices.Contains([]string{"text/html", "text/plain", "application/json", "text/xml"}, p.Type):
+				return refuse("'%s' is not a valid value for content_type", p.Type)
+			case p.Status != nil && (*p.Status < 400 || *p.Status > 999):
+				return refuse("'%d' is not a valid value for status_code", *p.Status)
+			}
 		case "http_response_compression":
 			if len(p.Algorithms) == 0 {
 				return refuse("algorithms must contain at least one item")
@@ -171,6 +196,14 @@ func rulesData(s *Server) {
 		}
 		if len(params) == 0 {
 			return refuse("the action '%v' needs parameters", r["action"])
+		}
+		return nil
+	}
+	// room refuses more custom error rules than the plan has.
+	room := func(zone, phase string, rules int) *Response {
+		if most, limited := map[string]int{"free": 0, "pro": 25, "business": 50}[s.plan(zone)]; phase == "http_custom_errors" && limited && rules > most {
+			no := Refuse(http.StatusBadRequest, 50001, fmt.Sprintf("exceeded the maximum number of rules in the phase %s: %d out of %d", phase, rules, most))
+			return &no
 		}
 		return nil
 	}
@@ -207,6 +240,9 @@ func rulesData(s *Server) {
 		if slices.ContainsFunc(sets[zone], func(set *ruleset) bool { return set.phase == in.Phase }) {
 			return Refuse(http.StatusBadRequest, 20217, fmt.Sprintf("'zone' is not a valid value for kind because exceeded maximum number of zone rulesets for phase %s", in.Phase)), true
 		}
+		if no := room(zone, in.Phase, len(in.Rules)); no != nil {
+			return *no, true
+		}
 		set := &ruleset{id: s.ID(), phase: in.Phase, version: 1}
 		for _, fields := range in.Rules {
 			if no := check(in.Phase, fields); no != nil {
@@ -236,7 +272,7 @@ func rulesData(s *Server) {
 	on("POST /zones/{zone}/rulesets/{ruleset}/rules", func(r *Request, set *ruleset, _ int) Response {
 		fields := map[string]any{}
 		r.Decode(&fields)
-		if no := check(set.phase, fields); no != nil {
+		if no := cmp.Or(check(set.phase, fields), room(r.PathValue("zone"), set.phase, len(set.rules)+1)); no != nil {
 			return *no
 		}
 		set.rules = append(set.rules, rule(fields))
