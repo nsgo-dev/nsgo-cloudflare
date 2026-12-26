@@ -338,8 +338,11 @@ func (t Table[T]) stackedRow(cx *core.Scope, item func() T) []core.Node {
 		case c.Trailing:
 			// A badge aligns itself to its line's start; the box puts it in the row's middle.
 			end = append(end, core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{c.cell(cx, item, muted)}})
+		case c.Cell != nil:
+			under = append(under, c.Cell(cx, item))
 		default:
-			under = append(under, c.cell(cx, item, kept(c)))
+			// An empty text would still take the line's gap.
+			under = append(under, core.Show{When: func() bool { return c.Text(item()) != "" }, Then: func(cx *core.Scope) core.Node { return c.cell(cx, item, kept(c)) }})
 		}
 	}
 	if len(under) > 0 {

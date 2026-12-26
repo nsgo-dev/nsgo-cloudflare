@@ -281,9 +281,9 @@ func (p *page) ownBadge(id func() string) core.Node {
 func (p *page) warn(text, id string) string {
 	switch own, known := p.owns(id); {
 	case !known:
-		return text + " " + locales.OwnUnknown(p.cx)
+		return kit.Sentences(text, locales.OwnUnknown(p.cx))
 	case own:
-		return text + " " + locales.OwnWarning(p.cx)
+		return kit.Sentences(text, locales.OwnWarning(p.cx))
 	}
 	return text
 }

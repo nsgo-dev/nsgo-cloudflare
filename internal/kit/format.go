@@ -2,7 +2,9 @@ package kit
 
 import (
 	"math"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
@@ -95,4 +97,19 @@ func Time(cx *core.Scope, t time.Time) string {
 // Date writes the parts of t that skeleton names, in t's own zone and with the 12 or 24 hours the user chose in the system's settings.
 func Date(cx *core.Scope, t time.Time, skeleton string) string {
 	return i18n.FormatDate(i18n.WithHourCycle(cx, i18n.Language(cx)), t, i18n.DateOptions{Skeleton: skeleton})
+}
+
+// Sentences is parts as one text, without the empty ones: a space comes between two, unless the first ends in a full-width mark, as Chinese and Japanese ones do.
+func Sentences(parts ...string) string {
+	var b strings.Builder
+	for _, part := range parts {
+		if part == "" {
+			continue
+		}
+		if last, _ := utf8.DecodeLastRuneInString(b.String()); b.Len() > 0 && !strings.ContainsRune("。！？；：，、）」』", last) {
+			b.WriteByte(' ')
+		}
+		b.WriteString(part)
+	}
+	return b.String()
 }

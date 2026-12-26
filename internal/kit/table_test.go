@@ -86,3 +86,26 @@ func TestTableNumber(t *testing.T) {
 		t.Fatalf("the cost has %v points beside long texts, and needs %v", beside, whole)
 	}
 }
+
+// TestEmptyBesideFull leaves no room on a phone for a column with nothing to say, before those that say something.
+func TestEmptyBesideFull(t *testing.T) {
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return kit.Table[string]{Rows: func() []string { return []string{"a", "b"} }, Key: func(s string) string { return s }, TestID: "row", Columns: []kit.Column[string]{
+			{Title: "Name", Text: func(s string) string { return "name " + s }},
+			{Title: "Email", Text: func(s string) string {
+				if s == "a" {
+					return ""
+				}
+				return "b@example.com"
+			}},
+			{Title: "Role", Text: func(s string) string { return "role " + s }},
+		}}
+	}, nsgotest.Size(360, 600))
+	name, role := app.Find("text:name a").Bounds(), app.Find("text:role a").Bounds()
+	if name.Origin.X != role.Origin.X {
+		t.Errorf("the role starts at %v below a name at %v", role.Origin.X, name.Origin.X)
+	}
+	if email, role := app.Find("text:b@example.com").Bounds(), app.Find("text:role b").Bounds(); role.Origin.X < email.Origin.X+email.Size.Width {
+		t.Errorf("the role at %+v covers the address at %+v", role, email)
+	}
+}

@@ -740,19 +740,21 @@ func TestLook(t *testing.T) {
 			shot("kept")
 		})
 	}
-	t.Run("own", func(t *testing.T) {
-		app := start(t, cftest.Demo(), look{})
-		app.WaitFor("id:own", wait)
-		open(t, app, "Flaredeck")
-		app.Press("id:edit")
-		app.WaitFor("id:remove >> nth=0", wait)
-		app.Press("id:remove >> nth=0")
-		app.WaitUntil(wait, func() bool { return app.Enabled("id:form-save") })
-		app.Press("id:form-save")
-		app.WaitFor("id:confirm-action", wait)
-		app.Advance(time.Second)
-		app.Screenshot("own")
-	})
+	for name, l := range map[string]look{"own": {}, "chinese-own": {locale: "zh-Hans"}} {
+		t.Run(name, func(t *testing.T) {
+			app := start(t, cftest.Demo(), l)
+			app.WaitFor("id:own", wait)
+			open(t, app, "Flaredeck")
+			app.Press("id:edit")
+			app.WaitFor("id:remove >> nth=0", wait)
+			app.Press("id:remove >> nth=0")
+			app.WaitUntil(wait, func() bool { return app.Enabled("id:form-save") })
+			app.Press("id:form-save")
+			app.WaitFor("id:confirm-action", wait)
+			app.Advance(time.Second)
+			app.Screenshot(name)
+		})
+	}
 	t.Run("locked", func(t *testing.T) {
 		s := cftest.Demo()
 		s.Handle("GET /user/tokens", func(*cftest.Request) cftest.Response {
