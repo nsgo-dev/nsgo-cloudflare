@@ -91,7 +91,7 @@ func (x *indexPage) vectors(cx *core.Scope) core.Node {
 					}
 					return slices.DeleteFunc(slices.Clone(get().IDs), func(id string) bool { return !kit.Matches(q, id) })
 				}, nil)
-				return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return x.table(cx, shown.Get, narrow.Get()) }), x.foot(cx, get))
+				return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return x.table(cx, shown.Get, narrow.Get()) }), x.foot(cx, get, func() (int, bool) { return len(shown.Get()), typed() != "" }))
 			}},
 	}}
 }
@@ -116,9 +116,13 @@ func (x *indexPage) table(cx *core.Scope, rows func() []string, narrow bool) cor
 		OnOpen: x.openVector, Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoIdMatch(cx), TestID: "no-id-match"}, Columns: columns}
 }
 
-func (x *indexPage) foot(cx *core.Scope, get func() Page) core.Node {
+// foot counts the loaded vectors: those that match, while matches says that a search is on, else those there are.
+func (x *indexPage) foot(cx *core.Scope, get func() Page, matches func() (n int, searched bool)) core.Node {
 	return core.HStack(core.Style{Gap: 12, MinHeight: core.Pt(40), Padding: core.Symmetric(4, kit.Gutter), Borders: core.Edges{Top: 1}, BorderColor: ui.ColorLine},
 		core.Text{TestID: "count", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1}), ContentFunc: func() string {
+			if n, searched := matches(); searched {
+				return locales.ShownOf(cx, kit.Count(cx, float64(n)), kit.Count(cx, float64(len(get().IDs))))
+			}
 			if p := get(); p.Cursor != "" {
 				return locales.ShownOf(cx, kit.Count(cx, float64(len(p.IDs))), kit.Count(cx, float64(p.Total)))
 			}

@@ -209,6 +209,7 @@ const (
 	textNoQuery
 	textNoResults
 	textAddVectors
+	textAdd
 	textAddVectorsFrom
 	textChecking
 	textEmptyFile
@@ -303,6 +304,7 @@ var keyOfText = [numTexts]string{
 	"noQuery",
 	"noResults",
 	"addVectors",
+	"add",
 	"addVectorsFrom",
 	"checking",
 	"emptyFile",
@@ -312,25 +314,25 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("VectorizeSearch indexesNo indexesNo indexes matchCreate indexIndex createdName2 to 64 lower-case letters, digits, - and _, starting with a letter and ending with a letter or digitDescriptionEmbedding modelCustom sizeDimensionsMetricCosineEuclideanDot productNeither the size nor the metric can be changed later.CreatedSectionOverviewVectorsQueryMoreThis index has been deleted.Processing changes…Last change processedNeverMutationMetadata indexesNo property to filter byAdd metadata indexVectors already stored are found by it only after they are upserted again.10 is the most an index can have.PropertyNot \", | or a leading $, and at most 512 charactersAlready indexedTypeStringNumberBooleanQueries can no longer filter by it. The vectors keep their metadata.Delete indexDelete this index?Index deletedNo vectorsSearch or open an IDOpenNo loaded ID matchesIDLoad moreSelect allClearVectorNo vector with this IDNamespaceNoneValuesMetadataNo metadataCopy as JSONCopiedFind similarNearA vectorA stored vectorNot a list of numbersMatchesAt most 64 bytesAnyMetadata filterNo metadata index to filter byNot a JSON objectMust be under 2,048 bytesReturn metadataNoneIndexed propertiesAllReturn values, for exact scoresRun queryNo query yetNo matchesAdd vectorsNDJSONChecking the file…No vectors in this fileVectors whose ID existsReplaceSkip",
+var textsEn = i18n.NewTexts("VectorizeSearch indexesNo indexesNo indexes matchCreate indexIndex createdName2 to 64 lower-case letters, digits, - and _, starting with a letter and ending with a letter or digitDescriptionEmbedding modelCustom sizeDimensionsMetricCosineEuclideanDot productNeither the size nor the metric can be changed later.CreatedSectionOverviewVectorsQueryMoreThis index has been deleted.Processing changes…Last change processedNeverMutationMetadata indexesNo property to filter byAdd metadata indexVectors already stored are found by it only after they are upserted again.10 is the most an index can have.PropertyNot \", | or a leading $, and at most 512 charactersAlready indexedTypeStringNumberBooleanQueries can no longer filter by it. The vectors keep their metadata.Delete indexDelete this index?Index deletedNo vectorsSearch or open an IDOpenNo loaded ID matchesIDLoad moreSelect allClearVectorNo vector with this IDNamespaceNoneValuesMetadataNo metadataCopy as JSONCopiedFind similarNearA vectorA stored vectorNot a list of numbersMatchesAt most 64 bytesAnyMetadata filterNo metadata index to filter byNot a JSON objectMust be under 2,048 bytesReturn metadataNoneIndexed propertiesAllReturn values, for exact scoresRun queryNo query yetNo matchesAdd vectorsAddNDJSONChecking the file…No vectors in this fileVectors whose ID existsReplaceSkip",
 	[]uint16{
 		9, 14, 10, 16, 12, 13, 4, 101, 11, 15, 11, 10, 6, 6, 9, 11,
 		53, 7, 7, 8, 7, 5, 4, 28, 21, 21, 5, 8, 16, 24, 18, 74,
 		33, 8, 51, 15, 4, 6, 6, 7, 68, 12, 18, 13, 10, 20, 4, 20,
 		2, 9, 10, 5, 6, 22, 9, 4, 6, 8, 11, 12, 6, 12, 4, 8,
 		15, 21, 7, 16, 3, 15, 30, 17, 25, 15, 4, 18, 3, 31, 9, 12,
-		10, 11, 6, 20, 23, 23, 7, 4,
+		10, 11, 3, 6, 20, 23, 23, 7, 4,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Vectorize搜索索引没有索引没有匹配的索引创建索引索引已创建名称2 至 64 个小写字母、数字、- 或 _，以字母开头，以字母或数字结尾描述嵌入模型自定义维度维度距离度量余弦欧氏距离点积维度和距离度量创建后无法更改。创建时间分区概览向量查询更多这个索引已被删除。正在处理更改…上次处理更改从未变更 ID元数据索引没有可用于筛选的属性添加元数据索引已存入的向量重新写入后，才能按这个属性筛选。每个索引最多 10 个。属性不能含 \" 或 |，不能以 $ 开头，最多 512 个字符已有索引类型字符串数字布尔值查询将无法再按它筛选，向量的元数据不受影响。删除索引删除这个索引？索引已删除没有向量搜索或打开 ID打开已加载的 ID 中没有匹配项ID加载更多全选取消选择向量没有这个 ID 的向量命名空间无数值元数据没有元数据复制为 JSON已复制查找相似查询依据输入向量已存向量不是数字列表结果数最多 64 字节不限元数据筛选没有可用于筛选的元数据索引不是 JSON 对象必须小于 2,048 字节返回元数据不返回已索引的属性全部返回数值，分数更精确运行查询尚未查询没有匹配的向量添加向量NDJSON正在检查文件…文件中没有向量ID 已存在的向量替换跳过",
+var textsZhHans = i18n.NewTexts("Vectorize搜索索引没有索引没有匹配的索引创建索引索引已创建名称2 至 64 个小写字母、数字、- 或 _，以字母开头，以字母或数字结尾描述嵌入模型自定义维度维度距离度量余弦欧氏距离点积维度和距离度量创建后无法更改。创建时间分区概览向量查询更多这个索引已被删除。正在处理更改…上次处理更改从未变更 ID元数据索引没有可用于筛选的属性添加元数据索引已存入的向量重新写入后，才能按这个属性筛选。每个索引最多 10 个。属性不能含 \" 或 |，不能以 $ 开头，最多 512 个字符已有索引类型字符串数字布尔值查询将无法再按它筛选，向量的元数据不受影响。删除索引删除这个索引？索引已删除没有向量搜索或打开 ID打开已加载的 ID 中没有匹配项ID加载更多全选取消选择向量没有这个 ID 的向量命名空间无数值元数据没有元数据复制为 JSON已复制查找相似查询依据输入向量已存向量不是数字列表结果数最多 64 字节不限元数据筛选没有可用于筛选的元数据索引不是 JSON 对象必须小于 2,048 字节返回元数据不返回已索引的属性全部返回数值，分数更精确运行查询尚未查询没有匹配的向量添加向量添加NDJSON正在检查文件…文件中没有向量ID 已存在的向量替换跳过",
 	[]uint16{
 		9, 12, 12, 21, 12, 15, 6, 88, 6, 12, 15, 6, 12, 6, 12, 6,
 		45, 12, 6, 6, 6, 6, 6, 27, 21, 18, 6, 9, 15, 30, 21, 66,
 		28, 6, 61, 12, 6, 9, 6, 9, 66, 12, 21, 15, 12, 18, 6, 34,
 		2, 12, 6, 12, 6, 25, 12, 3, 6, 9, 15, 14, 9, 12, 12, 12,
 		12, 18, 9, 16, 6, 15, 39, 18, 25, 15, 9, 18, 6, 30, 12, 12,
-		21, 12, 6, 21, 21, 21, 6, 6,
+		21, 12, 6, 6, 21, 21, 21, 6, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2073,6 +2075,15 @@ func AddVectors(cx *core.Scope) string { return textFor(cx, textAddVectors) }
 
 // AddVectors is the package's AddVectors in the language of msgs.
 func (msgs Messages) AddVectors() string { return msgs.text(textAddVectors) }
+
+// Add says "Add"
+// in the language the app shows under cx.
+//
+// The button that adds vectors, in a window without room for its whole name.
+func Add(cx *core.Scope) string { return textFor(cx, textAdd) }
+
+// Add is the package's Add in the language of msgs.
+func (msgs Messages) Add() string { return msgs.text(textAdd) }
 
 // AddVectorsFrom says "NDJSON"
 // in the language the app shows under cx.

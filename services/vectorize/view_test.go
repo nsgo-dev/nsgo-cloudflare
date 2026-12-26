@@ -199,6 +199,7 @@ func TestVectorList(t *testing.T) {
 	says(t, app, "count", "1,320 vectors")
 	app.Type("id:search", "ja/releases/regions#1")
 	app.WaitForGone("id:vector-en/guides/install#0", 5*time.Second)
+	says(t, app, "count", "6 of 1,320 vectors")
 	app.Press("label:Select ja/releases/regions#1")
 	app.WaitFor("id:selected", 5*time.Second)
 	app.Press("id:select-all")

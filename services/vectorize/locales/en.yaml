@@ -118,6 +118,9 @@ results:
 scoreOf:
   message: "{id}, score {score}"
 addVectors: "Add vectors"
+add:
+  message: "Add"
+  description: "The button that adds vectors, in a window without room for its whole name."
 addVectorsFrom: "NDJSON"
 checking: "Checking the file…"
 found:
