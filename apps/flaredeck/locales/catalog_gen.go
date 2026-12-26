@@ -68,6 +68,8 @@ var Parameters = map[string][]string{
 	"AfterMinutes": {"n"},
 	"ProxyFailed":  {"detail"},
 	"ProxyNotKept": {"detail"},
+	"Incident":     {"name"},
+	"Incidents":    {"name", "n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -84,6 +86,8 @@ type Translation struct {
 	AfterMinutes func(n int) string
 	ProxyFailed  func(detail string) string
 	ProxyNotKept func(detail string) string
+	Incident     func(name string) string
+	Incidents    func(name string, n int) string
 }
 
 var supplyMu sync.Mutex
@@ -148,6 +152,7 @@ const (
 	textProxySave
 	textProxyWorks
 	textProxyInvalid
+	textStatusPage
 	numTexts
 )
 
@@ -210,6 +215,7 @@ var keyOfText = [numTexts]string{
 	"proxySave",
 	"proxyWorks",
 	"proxyInvalid",
+	"statusPage",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -270,6 +276,7 @@ Password
 Check and save
 The proxy works
 Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5.
+Status page
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -330,6 +337,7 @@ Flaredeck 已锁定
 检查并保存
 代理可用
 请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。
+状态页
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -410,6 +418,8 @@ func init() {
 		i18n.MessageSpec{Key: "afterMinutes", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "proxyFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "proxyNotKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "incident", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "incidents", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -466,6 +476,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ProxyNotKept != nil {
 		s.ProxyNotKept = t.ProxyNotKept
+	}
+	if t.Incident != nil {
+		s.Incident = t.Incident
+	}
+	if t.Incidents != nil {
+		s.Incidents = t.Incidents
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1247,3 +1263,121 @@ func (msgs Messages) ProxyNotKept(detail string) string {
 		}
 	}
 }
+
+// Incident says "Cloudflare is having a problem: {name}"
+// in the language the app shows under cx.
+//
+// name is the incident's title, in English.
+func Incident(cx *core.Scope, name string) string { return For(cx).Incident(name) }
+
+// Incident is the package's Incident in the language of msgs.
+func (msgs Messages) Incident(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Incident(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "incident", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Incident; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "incident", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Incident; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare is having a problem: " + msgs.arg(name)
+		case "zh-Hans":
+			return "Cloudflare 出现故障：" + name
+		}
+	}
+}
+
+// Incidents says "Cloudflare is having problems: {name}, and {n, plural, one {# more} other {# more}}"
+// in the language the app shows under cx.
+//
+// name is an incident's title, in English.
+func Incidents(cx *core.Scope, name string, n int) string { return For(cx).Incidents(name, n) }
+
+// Incidents is the package's Incidents in the language of msgs.
+func (msgs Messages) Incidents(name string, n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Incidents(name, n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "incidents", name, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Incidents; f != nil {
+					return f(name, n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "incidents", name, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Incidents; f != nil {
+					return f(name, n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			b.WriteString("Cloudflare is having problems: ")
+			b.WriteString(msgs.arg(name))
+			b.WriteString(", and ")
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			b.WriteString("Cloudflare 出现故障：")
+			b.WriteString(name)
+			b.WriteString("，另有 ")
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 起")
+			}
+			return b.String()
+		}
+	}
+}
+
+// StatusPage says "Status page"
+// in the language the app shows under cx.
+func StatusPage(cx *core.Scope) string { return textFor(cx, textStatusPage) }
+
+// StatusPage is the package's StatusPage in the language of msgs.
+func (msgs Messages) StatusPage() string { return msgs.text(textStatusPage) }

@@ -77,4 +77,8 @@ go tool nsgo build -target macos_arm64  # 只构建其中一个
 
 Flaredeck 不会读取系统网络设置里的代理。
 
+## Cloudflare 出现故障时
+
+Cloudflare 处理故障期间，窗口顶部会显示故障的名称，以及[状态页](https://www.cloudflarestatus.com)的链接。关闭之后，出现新的故障时才会再次显示。Flaredeck 在前台时每五分钟查询一次状态页，不会带上你的凭据。
+
 接下来[登录](signing-in.md)自己的账户。
