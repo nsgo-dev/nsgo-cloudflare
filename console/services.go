@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/securitycenter"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
@@ -82,6 +83,9 @@ func Services() []Service {
 		}},
 		{ID: "vectorize", Section: locales.Storage, Title: locales.Vectorize, Icon: lucide.Radar, View: func(s *session.Session, a session.Account) core.Node {
 			return vectorize.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "secretsstore", Section: locales.Storage, Title: locales.SecretsStore, Icon: lucide.Vault, View: func(s *session.Session, a session.Account) core.Node {
+			return secretsstore.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "workersai", Section: locales.Ai, Title: locales.WorkersAI, Icon: lucide.Sparkles, View: func(s *session.Session, a session.Account) core.Node {
 			return workersai.View{Session: s, AccountID: a.ID}
