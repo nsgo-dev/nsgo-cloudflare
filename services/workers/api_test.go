@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
@@ -273,18 +272,29 @@ func TestLostAnswer(t *testing.T) {
 
 func TestMetrics(t *testing.T) {
 	c, ctx := workers.NewClient(cftest.Demo().Session()), t.Context()
-	m, err := c.Metrics(ctx, account, "acme-api", 24)
-	if err != nil || len(m.Hours) != 24 || m.Hours[0].Requests == 0 || m.Hours[23].Requests == 0 || m.CPUP50 != 2140*time.Microsecond || m.Errors == 0 {
-		t.Fatalf("Metrics = %+v, %v", m, err)
+	for period, points := range map[workers.Period]int{workers.Last24Hours: 24, workers.Last7Days: 7, workers.Last30Days: 30} {
+		m, err := c.Metrics(ctx, account, "acme-api", period)
+		if err != nil || len(m.Requests.Values) != points || len(m.Requests.Times) != points || m.Requests.Values[0] == 0 || m.Requests.Values[points-1] == 0 || m.CPUP50.Total != 2.14 || m.WallP99.Total != 412 || m.WallP50.Values[0] == 0 || m.Errors.Total == 0 {
+			t.Fatalf("Metrics = %+v, %v", m, err)
+		}
+		for name, s := range map[string]workers.Series{"requests": m.Requests, "errors": m.Errors, "subrequests": m.Subrequests} {
+			total := 0.0
+			for _, v := range s.Values {
+				total += v
+			}
+			if total != s.Total {
+				t.Errorf("the %s add up to %v of %v", name, total, s.Total)
+			}
+		}
+		runs := 0
+		for _, o := range m.Outcomes {
+			runs += o.Runs
+		}
+		if len(m.Outcomes) != 4 || m.Outcomes[0].Status != "success" || float64(runs) != m.Requests.Total {
+			t.Errorf("Outcomes = %+v of %v", m.Outcomes, m.Requests.Total)
+		}
 	}
-	total := 0
-	for _, h := range m.Hours {
-		total += h.Requests
-	}
-	if total != m.Requests {
-		t.Errorf("the hours add up to %d of %d", total, m.Requests)
-	}
-	if m, err := c.Metrics(ctx, account, "unknown", 24); err != nil || m.Requests != 0 || len(m.Hours) != 24 {
+	if m, err := c.Metrics(ctx, account, "unknown", workers.Last7Days); err != nil || m.Requests.Total != 0 || len(m.Requests.Values) != 7 || len(m.Outcomes) != 0 {
 		t.Fatalf("Metrics of a Worker nobody asked = %+v, %v", m, err)
 	}
 }
