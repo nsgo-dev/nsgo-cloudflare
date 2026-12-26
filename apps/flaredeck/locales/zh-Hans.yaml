@@ -25,6 +25,7 @@ removeText: "钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然�
 leave: "离开"
 gone: "钥匙串中已经没有这些凭据，请重新登录。"
 new: "新建…"
+newWindow: "新建窗口"
 find: "查找…"
 refresh: "刷新"
 back: "返回"

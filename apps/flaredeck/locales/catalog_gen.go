@@ -120,6 +120,7 @@ const (
 	textLeave
 	textGone
 	textNew
+	textNewWindow
 	textFind
 	textRefresh
 	textBack
@@ -189,6 +190,7 @@ var keyOfText = [numTexts]string{
 	"leave",
 	"gone",
 	"new",
+	"newWindow",
 	"find",
 	"refresh",
 	"back",
@@ -256,6 +258,7 @@ Its credentials are deleted from the keychain. They stay valid at Cloudflare.
 Leave
 The keychain no longer has these credentials. Sign in with them again.
 New…
+New window
 Find…
 Refresh
 Back
@@ -323,6 +326,7 @@ var textsZhHans = i18n.NewTextLines(`
 离开
 钥匙串中已经没有这些凭据，请重新登录。
 新建…
+新建窗口
 查找…
 刷新
 返回
@@ -823,6 +827,13 @@ func New(cx *core.Scope) string { return textFor(cx, textNew) }
 
 // New is the package's New in the language of msgs.
 func (msgs Messages) New() string { return msgs.text(textNew) }
+
+// NewWindow says "New window"
+// in the language the app shows under cx.
+func NewWindow(cx *core.Scope) string { return textFor(cx, textNewWindow) }
+
+// NewWindow is the package's NewWindow in the language of msgs.
+func (msgs Messages) NewWindow() string { return msgs.text(textNewWindow) }
 
 // Find says "Find…"
 // in the language the app shows under cx.

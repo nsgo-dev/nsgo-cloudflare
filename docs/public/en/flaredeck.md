@@ -49,11 +49,16 @@ They are in the menus too, and work on a tablet or phone with a keyboard.
 | Refresh the page | ⌘R | Ctrl+R |
 | Go to the page's filter | ⌘F | Ctrl+F |
 | Add something, such as a DNS record or a Worker | ⌘N | Ctrl+N |
+| Open another window | | Ctrl+Shift+N |
 | Go back a page | ⌘[ | Alt+← |
 | Show one of the first nine services | ⌘1–⌘9 | Ctrl+1–Ctrl+9 |
 | Open the settings | ⌘, | Ctrl+, |
 
 The menu greys out what the page in front does not have. **Go** lists all services.
+
+## More than one window
+
+On Windows and Linux, **File > New window** opens another window with the same sign-in, at the service of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.
 
 ## Settings
 
