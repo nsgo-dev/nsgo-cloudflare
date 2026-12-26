@@ -137,7 +137,7 @@ func (p *page) first(cx *core.Scope) base.NavPage {
 			p.refreshUsage()
 		}
 	}
-	return kit.Page{Title: locales.Title(cx), TestID: "billing", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh)}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "billing", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), kit.DashboardMenu(cx, kit.DashBilling.In(p.AccountID))}}.Screen(cx)
 }
 
 func (p *page) subscriptionsView(cx *core.Scope) core.Node {

@@ -214,7 +214,7 @@ func (d *listPage) screen(cx *core.Scope) base.NavPage {
 	open := core.NewSignal(cx, false)
 	actions := []core.Node{
 		kit.Refresh(cx, d.items.Loading, d.reload),
-		kit.More(open, locales.MoreFor(cx, first.Label()),
+		kit.More(open, locales.MoreFor(cx, first.Label()), kit.InDashboard(cx, kit.DashFilterLists.In(d.AccountID)),
 			ui.MenuItem{Text: locales.EditList(cx), Icon: lucide.Pencil, TestID: "edit", OnSelect: func() { d.listing.edit(d.list.GetUntracked(), d.list.Set) }},
 			ui.MenuItem{Text: locales.DeleteList(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove}),
 	}

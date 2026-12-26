@@ -82,7 +82,7 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 			d.purchase.Refetch()
 		}
 	})
-	return kit.Page{Title: d.name, Body: core.Group{body, d.confirm}, Back: d.back, TestID: "domain-page", Actions: []core.Node{refresh}}.Screen(cx)
+	return kit.Page{Title: d.name, Body: core.Group{body, d.confirm}, Back: d.back, TestID: "domain-page", Actions: []core.Node{refresh, kit.DashboardMenu(cx, kit.DashRegistrations.In(d.AccountID))}}.Screen(cx)
 }
 
 func (d *detail) underway() *Purchase {

@@ -128,7 +128,7 @@ func (d *detail) refetch() {
 
 func (d *detail) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
-	return kit.More(open, locales.More(cx),
+	return kit.More(open, locales.More(cx), kit.InDashboard(cx, kit.DashWebAnalytics.In(d.AccountID)),
 		ui.MenuItem{Text: locales.DeleteSite(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() {
 			name := core.Untracked(cx, d.now).Name
 			d.confirm.AskTyped(name, locales.DeleteTitle(d.cx, name), locales.DeleteText(d.cx), kit.DeleteLabel(d.cx),

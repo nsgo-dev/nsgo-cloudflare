@@ -89,6 +89,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 		return locales.Remove(cx)
 	}
 	return kit.MoreWhile(locales.More(cx),
+		kit.Choice{When: func() bool { return true }, Item: kit.InDashboard(cx, kit.DashMembers.In(d.AccountID))},
 		kit.Choice{When: func() bool { return invited() && len(d.now().Policies) > 0 }, Item: ui.MenuItem{Text: locales.InviteAgain(cx), Icon: lucide.Send, TestID: "again", OnSelect: d.again}},
 		kit.Choice{When: func() bool { return true }, Item: ui.MenuItem{TextFunc: remove, Icon: lucide.UserMinus, Variant: ui.MenuItemDanger, TestID: "remove", OnSelect: d.remove}})
 }
