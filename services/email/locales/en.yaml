@@ -129,6 +129,13 @@ noSubject: "No subject"
 time: "Time"
 rule: "Rule"
 checks: "Checks"
+checkPass:
+  message: "Passed"
+  description: "The result of a message's SPF, DKIM or DMARC check, as are the next two."
+checkFail: "Failed"
+checkNone:
+  message: "None"
+  description: "The sender's domain has no such record or signature to check."
 spam: "Spam"
 yes: "Yes"
 
