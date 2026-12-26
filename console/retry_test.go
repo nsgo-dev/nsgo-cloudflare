@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -100,6 +101,9 @@ func TestOnce(t *testing.T) {
 		"application":  func() error { _, err := access.NewClient(s).CreateApp(ctx, "a", access.App{}); return err },
 		"policy":       func() error { _, err := access.NewClient(s).CreatePolicy(ctx, "a", access.Policy{}); return err },
 		"group":        func() error { _, err := access.NewClient(s).CreateGroup(ctx, "a", access.Group{}); return err },
+		"DNS policy":   func() error { _, err := gateway.NewClient(s).AddPolicy(ctx, "a", gateway.Policy{}); return err },
+		"entries":      func() error { return gateway.NewClient(s).AddItems(ctx, "a", "l", nil) },
+		"DNS location": func() error { _, err := gateway.NewClient(s).AddLocation(ctx, "a", gateway.Location{}); return err },
 		"service token": func() error {
 			_, err := access.NewClient(s).CreateToken(ctx, "a", "ci", "8760h")
 			return err
@@ -169,6 +173,8 @@ func TestGone(t *testing.T) {
 		"policy":        func() error { return access.NewClient(s).DeletePolicy(ctx, "a", "p") },
 		"group":         func() error { return access.NewClient(s).DeleteGroup(ctx, "a", "g") },
 		"service token": func() error { return access.NewClient(s).DeleteToken(ctx, "a", "t") },
+		"DNS policy":    func() error { return gateway.NewClient(s).DeletePolicy(ctx, "a", "p") },
+		"DNS location":  func() error { return gateway.NewClient(s).DeleteLocation(ctx, "a", "l") },
 		"workflow":      func() error { return workflows.NewClient(s).Delete(ctx, "a", "w") },
 		"configuration": func() error { return hyperdrive.NewClient(s).Delete(ctx, "a", "c") },
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },

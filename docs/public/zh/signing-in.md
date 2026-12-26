@@ -40,6 +40,7 @@ order: 5
 | Workers AI | `ai` |
 | AI Gateway | `aig` |
 | Access | `access`、`access_acct`、`access_service_token`、`access_audit_log`（read） |
+| Gateway | `teams` |
 | 隧道 | `argotunnel` |
 | Turnstile | `challenge_widgets` |
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
