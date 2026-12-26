@@ -71,6 +71,8 @@ const (
 	DashLogins         Place = "one:logs/access"
 	DashBalancing      Place = "load-balancing"
 	DashCrawlers       Place = "{}/ai"
+	DashZaraz          Place = "tag-management/zaraz"
+	DashZarazHistory   Place = "tag-management/history"
 	DashConfigurations Place = "configurations"
 	DashProfile        Place = "/profile"
 	DashAccounts       Place = "/"

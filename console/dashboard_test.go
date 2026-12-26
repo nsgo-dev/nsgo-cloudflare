@@ -189,19 +189,19 @@ func TestDashboardZonePages(t *testing.T) {
 	app.Press("id:service-zones")
 	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "speedtests": "speed/test", "health": "traffic/health-checks", "crawlers": "ai", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames"} {
+	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "speedtests": "speed/test", "health": "traffic/health-checks", "crawlers": "ai", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames", "zaraz": "tag-management/zaraz"} {
 		app.WaitFor("id:page-"+page, 5*time.Second)
 		app.ScrollIntoView("id:page-" + page)
 		app.Press("id:page-" + page)
 		app.WaitForGone("id:page-dns", 5*time.Second)
 		app.Advance(time.Second)
 		menu := "id:" + page + " >> id:menu"
-		if page == "dns" {
-			menu = "id:dns >> label:More"
+		if page == "dns" || page == "zaraz" {
+			menu = "id:" + page + " >> label:More"
 		}
 		at := dash + `example\.com/` + want
-		if page == "loadbalancing" {
-			// The account has its pools, and the dashboard one page for them all.
+		if page == "loadbalancing" || page == "zaraz" {
+			// The dashboard has them among the account's pages: the pools are the account's, and Zaraz asks for the website there.
 			at = dash + want
 		}
 		opens(t, app, menu, at)

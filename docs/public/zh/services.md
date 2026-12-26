@@ -59,5 +59,6 @@ order: 2
 | `firewall` | WAF 自定义规则（可从模板开始）、IP 访问规则、速率限制规则、托管规则（启用规则集、OWASP 敏感度、更改单条规则、例外、泄露密码检测）、自动程序设置、安全事件（可筛选，并统计最多的 IP 地址、国家/地区、路径、主机和规则） |
 | `loadbalancing` | 网站的负载均衡器及其服务器池的顺序；服务器池及其服务器的健康状况，可逐个关闭和启用；监视器 |
 | `customhostnames` | Cloudflare for SaaS 的自定义主机名及其状态、证书和所有者需要添加的记录，备用源站 |
+| `zaraz` | Zaraz 加载的第三方工具，可逐个开关；触发器和变量；发布、已发布的版本并可恢复、导出 |
 
 `zones` 包还把网站自己的页面做成了单独的界面：`ZoneView`、`Caching`、`SSL`、`Security`、`Speed`、`SpeedTests`、`HealthChecks` 和 `Crawlers`。
