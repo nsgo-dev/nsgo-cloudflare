@@ -80,7 +80,30 @@ type Source struct {
 	// Provider is "github" or "gitlab".
 	Provider    string
 	Owner, Repo string
+	Git         GitSettings
 }
+
+// GitSettings are which pushes to a Source are deployed by themselves. The rules for branches and paths are names that may start or end with *, which stands for anything, slashes too. Exclusions come first, and what no rule includes is skipped.
+type GitSettings struct {
+	// Production deploys pushes to the production branch.
+	Production bool
+	// Previews says which other branches are deployed, and BranchIncludes and BranchExcludes which those are for SomePreviews.
+	Previews                       PreviewSetting
+	BranchIncludes, BranchExcludes []string
+	// PathIncludes and PathExcludes say which files a push has to change one of, to whatever branch.
+	PathIncludes, PathExcludes []string
+	// Comments has Cloudflare tell of the deployments of a pull request in a comment there.
+	Comments bool
+}
+
+// PreviewSetting is which branches have previews.
+type PreviewSetting string
+
+const (
+	AllPreviews  PreviewSetting = "all"
+	NoPreviews   PreviewSetting = "none"
+	SomePreviews PreviewSetting = "custom"
+)
 
 // BuildSettings are how Cloudflare builds a project of a Git repository.
 type BuildSettings struct {
@@ -175,6 +198,8 @@ var (
 	ErrVariableExists = errors.New("a variable with this name exists already")
 	// ErrEmptySecret refuses to replace a secret by nothing, which is what a secret read from Cloudflare holds.
 	ErrEmptySecret = errors.New("a secret needs a value")
+	// ErrNoSource is SetGit's for a project that takes uploads.
+	ErrNoSource = errors.New("the project has no repository")
 )
 
 // Client reads and changes the Pages projects of accounts.
@@ -227,7 +252,7 @@ func projectOf(p *cfpages.Project) Project {
 		Build:   BuildSettings{Command: p.BuildConfig.BuildCommand, Output: p.BuildConfig.DestinationDir, Root: p.BuildConfig.RootDir, Cache: p.BuildConfig.BuildCaching},
 		Configs: map[Environment]Config{}}
 	if p.Source.Type != "" {
-		out.Source = &Source{Provider: string(p.Source.Type), Owner: p.Source.Config.Owner, Repo: p.Source.Config.RepoName}
+		out.Source = &Source{Provider: string(p.Source.Type), Owner: p.Source.Config.Owner, Repo: p.Source.Config.RepoName, Git: gitOf(&p.Source.Config)}
 		out.ProductionBranch = cmp.Or(out.ProductionBranch, p.Source.Config.ProductionBranch)
 	}
 	if p.LatestDeployment.ID != "" {
@@ -250,6 +275,16 @@ func projectOf(p *cfpages.Project) Project {
 		out.Configs[env] = c
 	}
 	return out
+}
+
+func gitOf(c *cfpages.ProjectSourceConfig) GitSettings {
+	g := GitSettings{Production: c.ProductionDeploymentsEnabled, Previews: cmp.Or(PreviewSetting(c.PreviewDeploymentSetting), AllPreviews), BranchIncludes: c.PreviewBranchIncludes, BranchExcludes: c.PreviewBranchExcludes,
+		PathIncludes: c.PathIncludes, PathExcludes: c.PathExcludes, Comments: c.PrCommentsEnabled}
+	if f := c.JSON.DeploymentsEnabled; !f.IsMissing() && !f.IsNull() && !c.DeploymentsEnabled {
+		// The older setting, which turns off both.
+		g.Production, g.Previews = false, NoPreviews
+	}
+	return g
 }
 
 // add keeps no value of a secret, whatever stands for it in the answer.
@@ -329,6 +364,68 @@ func (c *Client) SetBuild(ctx context.Context, accountID, name string, b BuildSe
 	maps.DeleteFunc(build, func(_ string, v any) bool { return v == nil })
 	build["build_command"], build["destination_dir"], build["root_dir"], build["build_caching"] = b.Command, b.Output, b.Root, b.Cache
 	return c.session.JSON(ctx, http.MethodPatch, path, nil, map[string]any{"build_config": build}, nil)
+}
+
+// gitSource is a project's source as Cloudflare has it.
+type gitSource struct {
+	Type   string         `json:"type"`
+	Config map[string]any `json:"config"`
+}
+
+// source returns the project's source to change and send back, nil for a project without one. It goes back whole: Cloudflare does not say whether a field left out of it stays.
+func (c *Client) source(ctx context.Context, path string) (*gitSource, error) {
+	var now struct {
+		Source *gitSource `json:"source"`
+	}
+	if err := c.session.JSON(ctx, http.MethodGet, path, nil, nil, &now); err != nil || now.Source == nil || now.Source.Type == "" {
+		return nil, err
+	}
+	config := map[string]any{}
+	maps.Copy(config, now.Source.Config)
+	maps.DeleteFunc(config, func(_ string, v any) bool { return v == nil })
+	now.Source.Config = config
+	return now.Source, nil
+}
+
+// SetGit changes which pushes to the project's Source are deployed, from the next push on, or returns ErrNoSource.
+func (c *Client) SetGit(ctx context.Context, accountID, name string, g GitSettings) error {
+	path := projectPath(accountID, name)
+	source, err := c.source(ctx, path)
+	if err != nil {
+		return err
+	}
+	if source == nil {
+		return ErrNoSource
+	}
+	config := source.Config
+	if _, ok := config["deployments_enabled"]; ok {
+		// Off, it would keep the two others from working.
+		config["deployments_enabled"] = g.Production || g.Previews != NoPreviews
+	}
+	config["production_deployments_enabled"], config["preview_deployment_setting"], config["pr_comments_enabled"] = g.Production, g.Previews, g.Comments
+	for key, rules := range map[string][]string{"preview_branch_includes": g.BranchIncludes, "preview_branch_excludes": g.BranchExcludes, "path_includes": g.PathIncludes, "path_excludes": g.PathExcludes} {
+		// Without a list everything is included, where an empty one may include nothing: one that was never set stays so.
+		if _, ok := config[key]; ok || len(rules) > 0 {
+			config[key] = append([]string{}, rules...)
+		}
+	}
+	return c.session.JSON(ctx, http.MethodPatch, path, nil, map[string]any{"source": source}, nil)
+}
+
+// SetProductionBranch has the deployments of branch be Production, from the next one on. What production serves stays until then.
+func (c *Client) SetProductionBranch(ctx context.Context, accountID, name, branch string) error {
+	path := projectPath(accountID, name)
+	source, err := c.source(ctx, path)
+	if err != nil {
+		return err
+	}
+	change := map[string]any{"production_branch": branch}
+	if source != nil {
+		// The source names the branch too.
+		source.Config["production_branch"] = branch
+		change["source"] = source
+	}
+	return c.session.JSON(ctx, http.MethodPatch, path, nil, change, nil)
 }
 
 // AddVariable adds v to env, or returns ErrVariableExists.
