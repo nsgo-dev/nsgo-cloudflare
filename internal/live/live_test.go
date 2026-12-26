@@ -192,8 +192,12 @@ func readStorage(t *testing.T, ctx context.Context, s *session.Session, account 
 		if b.Jurisdiction == "" {
 			report[r2.Catalog](t, "catalog", nil)(buckets.Catalog(ctx, account, b.Name))
 		}
+		report[r2.Sippy](t, "sippy", nil)(buckets.Sippy(ctx, account, b.Ref))
 		report[r2.Usage](t, "usage", nil)(buckets.Usage(ctx, account, b.Ref))
 		report(t, "objects", func(l r2.Listing) int { return len(l.Objects) + len(l.Folders) })(buckets.Objects(ctx, account, b.Ref, r2.Query{Delimiter: r2.Delimiter, Limit: 10}))
+	}
+	for _, m := range first(report(t, "migrations", many[r2.Migration])(buckets.Migrations(ctx, account))) {
+		report[r2.Progress](t, "migration's progress", nil)(buckets.Progress(ctx, account, m.ID))
 	}
 	databases := d1.NewClient(s)
 	for _, d := range first(report(t, "databases", many[d1.Database])(databases.List(ctx, account))) {
