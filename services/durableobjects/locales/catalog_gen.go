@@ -60,7 +60,6 @@ var Parameters = map[string][]string{
 	"CountWithData":   {"shown", "loaded"},
 	"StorageOf":       {"n"},
 	"GigabyteSeconds": {"n"},
-	"ChartLabel":      {"metric", "reading"},
 	"RiskTitle":       {"n"},
 	"RiskAllRows":     {"sql"},
 	"RiskDrop":        {"sql"},
@@ -80,7 +79,6 @@ type Translation struct {
 	CountWithData   func(shown string, loaded string) string
 	StorageOf       func(n int) string
 	GigabyteSeconds func(n string) string
-	ChartLabel      func(metric string, reading string) string
 	RiskTitle       func(n int) string
 	RiskAllRows     func(sql string) string
 	RiskDrop        func(sql string) string
@@ -124,15 +122,9 @@ const (
 	textAnywhere
 	textEu
 	textUs
-	textMetrics
-	textPeriodLabel
-	textHours24
-	textDays7
-	textDays30
 	textRequests
 	textErrors
 	textDuration
-	textNoData
 	textDatabase
 	textExportNote
 	textAsOf
@@ -189,15 +181,9 @@ var keyOfText = [numTexts]string{
 	"anywhere",
 	"eu",
 	"us",
-	"metrics",
-	"periodLabel",
-	"hours24",
-	"days7",
-	"days30",
 	"requests",
 	"errors",
 	"duration",
-	"noData",
 	"database",
 	"exportNote",
 	"asOf",
@@ -222,21 +208,21 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Durable ObjectsSearch namespacesNo Durable ObjectsNo namespaces matchNameClassWorkerNamespaceIDStorageSQLiteKey-valueDetailsOverviewObjectsNo objectsWith data onlyNone of the loaded objects has dataDataStoredNoneLoad moreOpen objectOpenID or nameJurisdictionNoneEuropean UnionUnited StatesMetricsPeriod24 hours7 days30 daysRequestsErrorsDuration, GB-sNothing in this periodDatabaseA ZIP of the SQLite database, from durable storage. The object's last writes may be missing.As ofLatestTimeSave…Cloudflare sent an archive that cannot be read.The export is incompleteCloudflare could not read all of the object's history. The saved file holds an earlier state than asked for.SQLRuns in the live object, and is billed.TablesRunRun selectionResultResults show hereNo rowsDoneCopy as CSVSave as CSVCopied",
+var textsEn = i18n.NewTexts("Durable ObjectsSearch namespacesNo Durable ObjectsNo namespaces matchNameClassWorkerNamespaceIDStorageSQLiteKey-valueDetailsOverviewObjectsNo objectsWith data onlyNone of the loaded objects has dataDataStoredNoneLoad moreOpen objectOpenID or nameJurisdictionNoneEuropean UnionUnited StatesRequestsErrorsDuration, GB-sDatabaseA ZIP of the SQLite database, from durable storage. The object's last writes may be missing.As ofLatestTimeSave…Cloudflare sent an archive that cannot be read.The export is incompleteCloudflare could not read all of the object's history. The saved file holds an earlier state than asked for.SQLRuns in the live object, and is billed.TablesRunRun selectionResultResults show hereNo rowsDoneCopy as CSVSave as CSVCopied",
 	[]uint16{
 		15, 17, 18, 19, 4, 5, 6, 9, 2, 7, 6, 9, 7, 8, 7, 10,
-		14, 35, 4, 6, 4, 9, 11, 4, 10, 12, 4, 14, 13, 7, 6, 8,
-		6, 7, 8, 6, 14, 22, 8, 92, 5, 6, 4, 7, 47, 24, 108, 3,
-		39, 6, 3, 13, 6, 17, 7, 4, 11, 11, 6,
+		14, 35, 4, 6, 4, 9, 11, 4, 10, 12, 4, 14, 13, 8, 6, 14,
+		8, 92, 5, 6, 4, 7, 47, 24, 108, 3, 39, 6, 3, 13, 6, 17,
+		7, 4, 11, 11, 6,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Durable Objects搜索命名空间没有 Durable Objects没有匹配的命名空间名称类Worker命名空间ID存储SQLite键值详细信息概览对象没有对象仅显示有数据的已加载的对象都没有数据数据有无加载更多打开对象打开ID 或名称管辖区无欧盟美国指标时间段24 小时7 天30 天请求错误时长（GB-s）此时间段内没有数据数据库SQLite 数据库的 ZIP 文件，取自持久存储，可能缺少最近的写入。截至最新时间保存…Cloudflare 返回的压缩包无法读取。导出不完整Cloudflare 未能读取此对象的全部历史。保存的文件是比所选时间更早的状态。SQL在线上对象中运行，并计费。数据表运行运行所选结果结果会显示在这里没有行已完成复制为 CSV保存为 CSV已复制",
+var textsZhHans = i18n.NewTexts("Durable Objects搜索命名空间没有 Durable Objects没有匹配的命名空间名称类Worker命名空间ID存储SQLite键值详细信息概览对象没有对象仅显示有数据的已加载的对象都没有数据数据有无加载更多打开对象打开ID 或名称管辖区无欧盟美国请求错误时长（GB-s）数据库SQLite 数据库的 ZIP 文件，取自持久存储，可能缺少最近的写入。截至最新时间保存…Cloudflare 返回的压缩包无法读取。导出不完整Cloudflare 未能读取此对象的全部历史。保存的文件是比所选时间更早的状态。SQL在线上对象中运行，并计费。数据表运行运行所选结果结果会显示在这里没有行已完成复制为 CSV保存为 CSV已复制",
 	[]uint16{
 		15, 18, 22, 27, 6, 3, 6, 12, 2, 6, 6, 6, 12, 6, 6, 12,
-		21, 33, 6, 3, 3, 12, 12, 6, 12, 9, 3, 6, 6, 6, 9, 9,
-		5, 6, 6, 6, 16, 27, 9, 84, 6, 6, 6, 9, 44, 15, 101, 3,
-		39, 9, 6, 12, 6, 24, 9, 9, 13, 13, 9,
+		21, 33, 6, 3, 3, 12, 12, 6, 12, 9, 3, 6, 6, 6, 6, 16,
+		9, 84, 6, 6, 6, 9, 44, 15, 101, 3, 39, 9, 6, 12, 6, 24,
+		9, 9, 13, 13, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -314,7 +300,6 @@ func init() {
 		i18n.MessageSpec{Key: "countWithData", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamString}, {Name: "loaded", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "storageOf", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "gigabyteSeconds", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "reading", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "riskTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "riskAllRows", Params: []i18n.Param{{Name: "sql", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "riskDrop", Params: []i18n.Param{{Name: "sql", Kind: i18n.ParamString}}},
@@ -368,9 +353,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.GigabyteSeconds != nil {
 		s.GigabyteSeconds = t.GigabyteSeconds
-	}
-	if t.ChartLabel != nil {
-		s.ChartLabel = t.ChartLabel
 	}
 	if t.RiskTitle != nil {
 		s.RiskTitle = t.RiskTitle
@@ -769,41 +751,6 @@ func Us(cx *core.Scope) string { return textFor(cx, textUs) }
 // Us is the package's Us in the language of msgs.
 func (msgs Messages) Us() string { return msgs.text(textUs) }
 
-// Metrics says "Metrics"
-// in the language the app shows under cx.
-func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
-
-// Metrics is the package's Metrics in the language of msgs.
-func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
-
-// PeriodLabel says "Period"
-// in the language the app shows under cx.
-func PeriodLabel(cx *core.Scope) string { return textFor(cx, textPeriodLabel) }
-
-// PeriodLabel is the package's PeriodLabel in the language of msgs.
-func (msgs Messages) PeriodLabel() string { return msgs.text(textPeriodLabel) }
-
-// Hours24 says "24 hours"
-// in the language the app shows under cx.
-func Hours24(cx *core.Scope) string { return textFor(cx, textHours24) }
-
-// Hours24 is the package's Hours24 in the language of msgs.
-func (msgs Messages) Hours24() string { return msgs.text(textHours24) }
-
-// Days7 says "7 days"
-// in the language the app shows under cx.
-func Days7(cx *core.Scope) string { return textFor(cx, textDays7) }
-
-// Days7 is the package's Days7 in the language of msgs.
-func (msgs Messages) Days7() string { return msgs.text(textDays7) }
-
-// Days30 says "30 days"
-// in the language the app shows under cx.
-func Days30(cx *core.Scope) string { return textFor(cx, textDays30) }
-
-// Days30 is the package's Days30 in the language of msgs.
-func (msgs Messages) Days30() string { return msgs.text(textDays30) }
-
 // Requests says "Requests"
 // in the language the app shows under cx.
 func Requests(cx *core.Scope) string { return textFor(cx, textRequests) }
@@ -925,58 +872,6 @@ func (msgs Messages) GigabyteSeconds(n string) string {
 			return msgs.arg(n) + " GB-s"
 		case "zh-Hans":
 			return n + " GB-s"
-		}
-	}
-}
-
-// NoData says "Nothing in this period"
-// in the language the app shows under cx.
-func NoData(cx *core.Scope) string { return textFor(cx, textNoData) }
-
-// NoData is the package's NoData in the language of msgs.
-func (msgs Messages) NoData() string { return msgs.text(textNoData) }
-
-// ChartLabel says "{metric}, highest {reading}"
-// in the language the app shows under cx.
-func ChartLabel(cx *core.Scope, metric string, reading string) string {
-	return For(cx).ChartLabel(metric, reading)
-}
-
-// ChartLabel is the package's ChartLabel in the language of msgs.
-func (msgs Messages) ChartLabel(metric string, reading string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ChartLabel(metric, reading))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "chartLabel", metric, reading); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ChartLabel; f != nil {
-					return f(metric, reading)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "chartLabel", metric, reading); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ChartLabel; f != nil {
-					return f(metric, reading)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(metric) + ", highest " + msgs.arg(reading)
-		case "zh-Hans":
-			return metric + "，最高 " + reading
 		}
 	}
 }
