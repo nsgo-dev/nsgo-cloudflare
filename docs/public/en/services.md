@@ -29,6 +29,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `secretsstore` | Secrets that Workers and other services share: who may use them, new values, copies |
 | AI | `workersai` | The model catalogue and a playground |
 | | `aigateway` | Gateways and their logs |
+| | `aisearch` | Instances made from a bucket or a website, their syncs and items, and a playground |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
 | | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists, DNS queries over time and by domain, decision and policy |
 | | `devices` | Devices with the client, whose they are, revoking one, client profiles with split tunnels and local domains |

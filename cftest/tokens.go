@@ -40,7 +40,7 @@ func tokensData(s *Server) {
 		}
 	}
 	both(account, "developer_platform", "Workers Scripts", "Workers KV Storage", "Workers R2 Storage", "D1", "Queues", "Pages", "Hyperdrive", "Vectorize", "Secrets Store")
-	both(account, "ai_and_machine_learning", "Workers AI", "AI Gateway")
+	both(account, "ai_and_machine_learning", "Workers AI", "AI Gateway", "AI Search")
 	both(account, "account_and_billing", "Account Settings", "Billing", "Account API Tokens")
 	both(account, "cloudflare_one_and_zero_trust", "Cloudflare Tunnel", "Access: Apps and Policies")
 	both(account, "app_security", "Turnstile Sites", "Account Firewall Access Rules", "Account Rule Lists", "Mass URL Redirects")

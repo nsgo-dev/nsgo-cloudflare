@@ -271,7 +271,7 @@ func TestWrite(t *testing.T) {
 	for service, write := range map[string]func(*bench, context.Context){
 		"rules": writeRules, "pagerules": writePageRules, "email": writeEmail, "access": writeAccess, "tokens": writeTokens, "hyperdrive": writeHyperdrive, "vectorize": writeVectorize, "durableobjects": writeDurableObjects, "workflows": writeWorkflows,
 		"kv": writeKV, "d1": writeD1, "r2": writeR2, "queues": writeQueues, "workers": writeWorkers, "tunnels": writeTunnels, "turnstile": writeTurnstile, "lists": writeLists, "webanalytics": writeWebAnalytics, "aigateway": writeGateway, "firewall": writeFirewall,
-		"dns": writeDNS, "zone": writeZone, "pages": writePages, "workersai": writeAI, "secretsstore": writeSecrets,
+		"dns": writeDNS, "zone": writeZone, "pages": writePages, "workersai": writeAI, "secretsstore": writeSecrets, "aisearch": writeSearch,
 	} {
 		t.Run(service, func(t *testing.T) {
 			t.Parallel()

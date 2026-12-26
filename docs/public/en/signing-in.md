@@ -61,7 +61,7 @@ The filled-in form does not ask for this. Add the account permission for Registr
 
 The filled-in form does not ask for Email Sending, whose key Cloudflare does not document. For the **Sending** tab of a website's email, add **Email Sending: Edit** among the account's permissions.
 
-The form does not ask for Secrets Store. To use it, add **Account > Secrets Store: Edit** there.
+The form does not ask for Secrets Store or AI Search. To use them, add **Account > Secrets Store: Edit**, or **Account > AI Search: Edit** and **Account > AI Search: Run**, there.
 
 ### Manage API tokens
 
