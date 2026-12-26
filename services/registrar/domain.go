@@ -23,6 +23,8 @@ type detail struct {
 	name     string
 	domain   *core.Resource[Domain]
 	contacts *core.Resource[[]Contact]
+	// purchase is how far the registration is while that is under way.
+	purchase *core.Resource[*Purchase]
 	confirm  *kit.Confirm
 }
 
@@ -33,6 +35,9 @@ func newDetail(p *page, cx *core.Scope, first Domain) *detail {
 	})
 	d.contacts = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Contact, error) {
 		return p.client.Contacts(ctx, p.AccountID, first.Name)
+	})
+	d.purchase = core.NewResource(cx, func() (time.Time, bool) { now, _ := d.domain.Get(); return now.Registered, now.Status == Registering }, func(ctx context.Context, _ time.Time, _ core.ResourceInfo) (*Purchase, error) {
+		return p.client.Underway(ctx, p.AccountID, first.Name)
 	})
 	return d
 }
@@ -52,6 +57,9 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 		}
 		return kit.Scroll(
 			core.HStack(core.Style{Gap: 8}, badge(cx, get)),
+			core.Show{When: func() bool { return get().Status == Registering && d.underway() != nil }, Then: func(cx *core.Scope) core.Node {
+				return ui.FormSection{Children: []core.Node{progress(cx, d.underway, nil)}}
+			}},
 			ui.FormSection{Title: locales.Registration(cx), Children: []core.Node{
 				ui.FormRow{Title: locales.Expires(cx), DetailFunc: func() string { return kit.FromNow(cx, get().Expires) }, Value: func() string { return day(cx, get().Expires) }, TestID: "expires"},
 				value(locales.Registered(cx), "registered", func() string { return day(cx, get().Registered) }),
@@ -70,8 +78,16 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 	refresh := kit.Refresh(cx, func() bool { return d.domain.Loading() || d.contacts.Loading() }, func() {
 		d.domain.Refetch()
 		d.contacts.Refetch()
+		if d.underway() != nil {
+			d.purchase.Refetch()
+		}
 	})
 	return kit.Page{Title: d.name, Body: core.Group{body, d.confirm}, Back: d.back, TestID: "domain-page", Actions: []core.Node{refresh}}.Screen(cx)
+}
+
+func (d *detail) underway() *Purchase {
+	p, _ := d.purchase.Get()
+	return p
 }
 
 func (p *page) toDashboard(cx *core.Scope) core.Node {

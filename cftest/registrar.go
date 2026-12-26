@@ -9,7 +9,7 @@ import (
 
 func init() { services = append(services, registrarData) }
 
-// registrarData answers the domains the account registered with Cloudflare, who they are registered to, and what others cost.
+// registrarData answers the domains the account registered with Cloudflare, who they are registered to and what others cost, and sells them.
 func registrarData(s *Server) {
 	const at = "/accounts/{account}/registrar/"
 	now := time.Now().UTC().Truncate(time.Second)
@@ -158,5 +158,76 @@ func registrarData(s *Server) {
 			return Refuse(http.StatusBadRequest, 1008, "None of the provided domains are valid or have supported extensions")
 		}
 		return Result(map[string]any{"domains": found})
+	})
+
+	// flows are the registrations made since the server started, by domain.
+	flows := map[string]map[string]any{}
+	s.Handle("POST "+at+"registrations", func(r *Request) Response {
+		var in struct {
+			Name      string `json:"domain_name"`
+			Years     int
+			AutoRenew bool   `json:"auto_renew"`
+			Privacy   string `json:"privacy_mode"`
+		}
+		r.Decode(&in)
+		_, extension, _ := strings.Cut(in.Name, ".")
+		least := 1
+		if extension == "ai" {
+			least = 2
+		}
+		if in.Years == 0 {
+			in.Years = least
+		}
+		why := ""
+		switch o := offer(in.Name); {
+		case in.Name == "":
+			why = "domain_name is required"
+		case o["reason"] == "extension_not_supported" || o["reason"] == "extension_not_supported_via_api":
+			why = "Registration is not supported for this extension"
+		case r.PathValue("account") != AccountID || o["registrable"] != true:
+			why = "Domain is not available for registration"
+		case len(domains) >= 500:
+			why = "Domain limit reached: you cannot register more than 500 domains."
+		case in.Years < least || in.Years > 10:
+			why = "Invalid registration period"
+		case extension == "co.uk":
+			why = "contact_extensions is required"
+		}
+		if why != "" {
+			return Refuse(http.StatusBadRequest, 10000, why)
+		}
+		d := domain(in.Name, "active", 0, 0, in.AutoRenew, true, in.Privacy != "off")
+		d["created_at"], d["expires_at"] = time.Now().UTC(), time.Now().UTC().AddDate(in.Years, 0, 0)
+		domains = append(domains, d)
+		flows[in.Name] = workflow(in.Name, "registration-status", d)
+		made := Result(flows[in.Name])
+		made.Status = http.StatusCreated
+		return made
+	})
+	s.Handle("GET "+at+"registrations/{domain}/registration-status", func(r *Request) Response {
+		if w := flows[r.PathValue("domain")]; w != nil {
+			return Result(w)
+		}
+		return Refuse(http.StatusNotFound, 10000, "No workflow found for "+r.PathValue("domain"))
+	})
+	s.Handle("GET "+at+"extensions/{extension}", func(r *Request) Response {
+		extension := r.PathValue("extension")
+		if !slices.ContainsFunc(prices, func(p struct{ extension, price string }) bool { return p.extension == extension }) {
+			return Refuse(http.StatusNotFound, 7003, "No route for the URI")
+		}
+		years := map[string]any{"type": "integer", "minimum": 1, "maximum": 10}
+		if extension == "ai" {
+			years["minimum"] = 2
+		}
+		fields := map[string]any{"domain_name": map[string]any{"type": "string"}, "years": years, "auto_renew": map[string]any{"type": "boolean"}, "contacts": map[string]any{"type": "object", "required": []string{"registrant"}}}
+		required := []string{"domain_name"}
+		if extension == "co.uk" {
+			fields["contact_extensions"] = map[string]any{"type": "object", "required": []string{"registrant_type"}}
+			required = append(required, "contact_extensions")
+		} else {
+			fields["privacy_mode"] = map[string]any{"type": "string", "enum": []string{"off", "redaction"}}
+		}
+		return Result(map[string]any{"metadata": map[string]any{"name": extension, "tld": extension[strings.LastIndex(extension, ".")+1:]},
+			"registration_schema": map[string]any{"type": "object", "properties": fields, "required": required}, "transfer_schema": map[string]any{"type": "object"}})
 	})
 }

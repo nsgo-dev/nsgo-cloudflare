@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -54,13 +55,19 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Fax":           {"number"},
-	"RenewOnTitle":  {"name"},
-	"RenewOnText":   {"date"},
-	"RenewOffTitle": {"name"},
-	"RenewOffText":  {"date"},
-	"Amount":        {"amount", "currency"},
-	"NotDomain":     {"name"},
+	"Fax":            {"number"},
+	"RenewOnTitle":   {"name"},
+	"RenewOnText":    {"date"},
+	"RenewOffTitle":  {"name"},
+	"RenewOffText":   {"date"},
+	"Amount":         {"amount", "currency"},
+	"NotDomain":      {"name"},
+	"Years":          {"n"},
+	"RegisterTitle":  {"name"},
+	"RegisterText":   {"total", "years"},
+	"RegisterAction": {"total"},
+	"IsRegistered":   {"name"},
+	"ConfirmAt":      {"address"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -68,14 +75,20 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts         map[string]string
-	Fax           func(number string) string
-	RenewOnTitle  func(name string) string
-	RenewOnText   func(date string) string
-	RenewOffTitle func(name string) string
-	RenewOffText  func(date string) string
-	Amount        func(amount string, currency string) string
-	NotDomain     func(name string) string
+	Texts          map[string]string
+	Fax            func(number string) string
+	RenewOnTitle   func(name string) string
+	RenewOnText    func(date string) string
+	RenewOffTitle  func(name string) string
+	RenewOffText   func(date string) string
+	Amount         func(amount string, currency string) string
+	NotDomain      func(name string) string
+	Years          func(n int) string
+	RegisterTitle  func(name string) string
+	RegisterText   func(total string, years string) string
+	RegisterAction func(total string) string
+	IsRegistered   func(name string) string
+	ConfirmAt      func(address string) string
 }
 
 var supplyMu sync.Mutex
@@ -144,6 +157,28 @@ const (
 	textUnsupportedText
 	textClosedText
 	textRegister
+	textMoreText
+	textTerm
+	textRedact
+	textDefaultContact
+	textTotal
+	textNoRefund
+	textOrdering
+	textRegisterRenews
+	textPriceChanged
+	textNoLongerAvailable
+	textNotRegistered
+	textUnsure
+	textLookAgain
+	textNotKnown
+	textWaitsForRegistry
+	textWaitsForYou
+	textConfirmMail
+	textInDashboard
+	textIsDone
+	textLeaveTitle
+	textLeaveText
+	textLeave
 	numTexts
 )
 
@@ -210,24 +245,50 @@ var keyOfText = [numTexts]string{
 	"unsupportedText",
 	"closedText",
 	"register",
+	"moreText",
+	"term",
+	"redact",
+	"defaultContact",
+	"total",
+	"noRefund",
+	"ordering",
+	"registerRenews",
+	"priceChanged",
+	"noLongerAvailable",
+	"notRegistered",
+	"unsure",
+	"lookAgain",
+	"notKnown",
+	"waitsForRegistry",
+	"waitsForYou",
+	"confirmMail",
+	"inDashboard",
+	"isDone",
+	"leaveTitle",
+	"leaveText",
+	"leave",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RegistrarSearch domainsNo domains registered with CloudflareNo matching domainsDomainExpiresAuto-renewStatusActiveExpires soonRegisteringTransferringExpiredSuspendedRedemptionBeing deletedRegistrationRegisteredRenew, restore or transferOpen dashboardProtectionTransfer lockLockedUnlockedContacts in WHOISRedactedPublicContactsNone on fileRegistrantAdministratorTechnicalBillingThis domain expires within 30 days, so Cloudflare may charge the account right away, at today's price. Renewals are not refunded.Turn onTurn offAuto-renew is onAuto-renew is offCloudflare is still making this change. Refresh in a while to see it.Find a domainName or domainSearchLook for a name or a domainNo domains foundPriceFirst yearEach year afterAvailableTakenPremiumIn the dashboardNot soldClosedUnavailableIt is registered already, or kept back by its registry.Its registry asks a premium price, and such domains cannot be registered here.Domains with this extension are registered in the dashboard.Cloudflare does not sell this extension.The registry of this extension takes no new domains now.Register",
+var textsEn = i18n.NewTexts("RegistrarSearch domainsNo domains registered with CloudflareNo matching domainsDomainExpiresAuto-renewStatusActiveExpires soonRegisteringTransferringExpiredSuspendedRedemptionBeing deletedRegistrationRegisteredRenew, restore or transferOpen dashboardProtectionTransfer lockLockedUnlockedContacts in WHOISRedactedPublicContactsNone on fileRegistrantAdministratorTechnicalBillingThis domain expires within 30 days, so Cloudflare may charge the account right away, at today's price. Renewals are not refunded.Turn onTurn offAuto-renew is onAuto-renew is offCloudflare is still making this change. Refresh in a while to see it.Find a domainName or domainSearchLook for a name or a domainNo domains foundPriceFirst yearEach year afterAvailableTakenPremiumIn the dashboardNot soldClosedUnavailableIt is registered already, or kept back by its registry.Its registry asks a premium price, and such domains cannot be registered here.Domains with this extension are registered in the dashboard.Cloudflare does not sell this extension.The registry of this extension takes no new domains now.RegisterThe registry of this extension asks for more about the registrant, which is given in the dashboard.TermRedact contacts in WHOISThe account's default contactTotalNot refundableThis can take a minuteAfter that the domain renews by itself, at the price then.The price has changed. Nothing was bought.The domain can no longer be registered. Nothing was bought.The domain is not registered. You can try again.Cloudflare's answer was lost, and the domain may have been bought. Look again to find out.Look againNot known yetWaiting for the registryWaiting for youConfirm the address in the message sent to the registrant.Continue in the dashboardRegisteredLeave while the order is on its way?The domain may be bought all the same. Look for it among your domains later.Leave",
 	[]uint16{
 		9, 14, 37, 19, 6, 7, 10, 6, 6, 12, 11, 12, 7, 9, 10, 13,
 		12, 10, 26, 14, 10, 13, 6, 8, 17, 8, 6, 8, 12, 10, 13, 9,
 		7, 129, 7, 8, 16, 17, 69, 13, 14, 6, 27, 16, 5, 10, 15, 9,
-		5, 7, 16, 8, 6, 11, 55, 78, 60, 40, 56, 8,
+		5, 7, 16, 8, 6, 11, 55, 78, 60, 40, 56, 8, 99, 4, 24, 29,
+		5, 14, 22, 58, 42, 59, 48, 90, 10, 13, 24, 15, 58, 25, 10, 36,
+		76, 5,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("域名注册搜索域名没有在 Cloudflare 注册的域名没有匹配的域名域名到期自动续费状态有效即将到期注册中转移中已过期已暂停赎回期删除中注册信息注册于续费、赎回或转移打开控制台保护转移锁已锁定未锁定WHOIS 中的联系人已隐藏公开联系人没有记录注册人管理联系人技术联系人账单联系人这个域名 30 天内到期，Cloudflare 可能马上按今天的价格向账户扣款。续费不退款。开启关闭已开启自动续费已关闭自动续费Cloudflare 仍在处理这项更改，请稍后刷新查看。查找域名名称或域名搜索输入名称或域名来查找没有找到域名价格首年之后每年可注册已被注册溢价限控制台不出售停止注册不可注册它已被注册，或由注册局保留。注册局对它收取溢价，这类域名不能在这里注册。这个后缀的域名要在控制台注册。Cloudflare 不出售这个后缀。这个后缀的注册局目前不接受新域名。注册",
+var textsZhHans = i18n.NewTexts("域名注册搜索域名没有在 Cloudflare 注册的域名没有匹配的域名域名到期自动续费状态有效即将到期注册中转移中已过期已暂停赎回期删除中注册信息注册于续费、赎回或转移打开控制台保护转移锁已锁定未锁定WHOIS 中的联系人已隐藏公开联系人没有记录注册人管理联系人技术联系人账单联系人这个域名 30 天内到期，Cloudflare 可能马上按今天的价格向账户扣款。续费不退款。开启关闭已开启自动续费已关闭自动续费Cloudflare 仍在处理这项更改，请稍后刷新查看。查找域名名称或域名搜索输入名称或域名来查找没有找到域名价格首年之后每年可注册已被注册溢价限控制台不出售停止注册不可注册它已被注册，或由注册局保留。注册局对它收取溢价，这类域名不能在这里注册。这个后缀的域名要在控制台注册。Cloudflare 不出售这个后缀。这个后缀的注册局目前不接受新域名。注册这个后缀的注册局要求提供更多注册人信息，请在控制台填写并注册。年限在 WHOIS 中隐藏联系人账户的默认联系人合计不可退款可能需要一分钟到期后按当时的价格自动续费。价格已变动，没有购买。这个域名不能再注册了，没有购买。这个域名没有注册，可以重试。没有收到 Cloudflare 的答复，域名可能已经买下。请再查一次。再查一次尚不清楚等待注册局等待你操作请在发给注册人的邮件中确认地址。请到控制台继续已注册订单仍在处理，要离开吗？域名仍可能被买下，请稍后在域名列表中查看。离开",
 	[]uint16{
 		12, 12, 36, 21, 6, 6, 12, 6, 6, 12, 9, 9, 9, 9, 9, 9,
 		12, 9, 24, 15, 6, 9, 9, 9, 21, 9, 6, 9, 12, 9, 15, 15,
 		15, 108, 6, 6, 21, 21, 62, 12, 15, 6, 30, 18, 6, 6, 12, 9,
-		12, 6, 12, 9, 12, 12, 42, 66, 45, 35, 51, 6,
+		12, 6, 12, 9, 12, 12, 42, 66, 45, 35, 51, 6, 93, 6, 28, 24,
+		6, 12, 21, 42, 33, 48, 42, 81, 12, 12, 15, 15, 48, 21, 9, 36,
+		63, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -307,6 +368,12 @@ func init() {
 		i18n.MessageSpec{Key: "renewOffText", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "amount", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}, {Name: "currency", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notDomain", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "years", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "registerTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "registerText", Params: []i18n.Param{{Name: "total", Kind: i18n.ParamString}, {Name: "years", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "registerAction", Params: []i18n.Param{{Name: "total", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "isRegistered", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "confirmAt", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -360,6 +427,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NotDomain != nil {
 		s.NotDomain = t.NotDomain
+	}
+	if t.Years != nil {
+		s.Years = t.Years
+	}
+	if t.RegisterTitle != nil {
+		s.RegisterTitle = t.RegisterTitle
+	}
+	if t.RegisterText != nil {
+		s.RegisterText = t.RegisterText
+	}
+	if t.RegisterAction != nil {
+		s.RegisterAction = t.RegisterAction
+	}
+	if t.IsRegistered != nil {
+		s.IsRegistered = t.IsRegistered
+	}
+	if t.ConfirmAt != nil {
+		s.ConfirmAt = t.ConfirmAt
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1119,3 +1204,438 @@ func Register(cx *core.Scope) string { return textFor(cx, textRegister) }
 
 // Register is the package's Register in the language of msgs.
 func (msgs Messages) Register() string { return msgs.text(textRegister) }
+
+// MoreText says "The registry of this extension asks for more about the registrant, which is given in the dashboard."
+// in the language the app shows under cx.
+func MoreText(cx *core.Scope) string { return textFor(cx, textMoreText) }
+
+// MoreText is the package's MoreText in the language of msgs.
+func (msgs Messages) MoreText() string { return msgs.text(textMoreText) }
+
+// Term says "Term"
+// in the language the app shows under cx.
+//
+// How many years a domain is registered for.
+func Term(cx *core.Scope) string { return textFor(cx, textTerm) }
+
+// Term is the package's Term in the language of msgs.
+func (msgs Messages) Term() string { return msgs.text(textTerm) }
+
+// Years says "{n, plural, one {# year} other {# years}}"
+// in the language the app shows under cx.
+func Years(cx *core.Scope, n int) string { return For(cx).Years(n) }
+
+// Years is the package's Years in the language of msgs.
+func (msgs Messages) Years(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Years(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "years", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Years; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "years", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Years; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" year")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" years")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 年")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Redact says "Redact contacts in WHOIS"
+// in the language the app shows under cx.
+func Redact(cx *core.Scope) string { return textFor(cx, textRedact) }
+
+// Redact is the package's Redact in the language of msgs.
+func (msgs Messages) Redact() string { return msgs.text(textRedact) }
+
+// DefaultContact says "The account's default contact"
+// in the language the app shows under cx.
+func DefaultContact(cx *core.Scope) string { return textFor(cx, textDefaultContact) }
+
+// DefaultContact is the package's DefaultContact in the language of msgs.
+func (msgs Messages) DefaultContact() string { return msgs.text(textDefaultContact) }
+
+// Total says "Total"
+// in the language the app shows under cx.
+func Total(cx *core.Scope) string { return textFor(cx, textTotal) }
+
+// Total is the package's Total in the language of msgs.
+func (msgs Messages) Total() string { return msgs.text(textTotal) }
+
+// NoRefund says "Not refundable"
+// in the language the app shows under cx.
+func NoRefund(cx *core.Scope) string { return textFor(cx, textNoRefund) }
+
+// NoRefund is the package's NoRefund in the language of msgs.
+func (msgs Messages) NoRefund() string { return msgs.text(textNoRefund) }
+
+// Ordering says "This can take a minute"
+// in the language the app shows under cx.
+func Ordering(cx *core.Scope) string { return textFor(cx, textOrdering) }
+
+// Ordering is the package's Ordering in the language of msgs.
+func (msgs Messages) Ordering() string { return msgs.text(textOrdering) }
+
+// RegisterTitle says "Register {name}?"
+// in the language the app shows under cx.
+func RegisterTitle(cx *core.Scope, name string) string { return For(cx).RegisterTitle(name) }
+
+// RegisterTitle is the package's RegisterTitle in the language of msgs.
+func (msgs Messages) RegisterTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RegisterTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "registerTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RegisterTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "registerTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RegisterTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Register " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "注册 " + name + "？"
+		}
+	}
+}
+
+// RegisterText says "Cloudflare charges {total} for {years} to the account's default payment method now. This cannot be cancelled or refunded."
+// in the language the app shows under cx.
+//
+// total is an amount with its currency, years a term such as 2 years.
+func RegisterText(cx *core.Scope, total string, years string) string {
+	return For(cx).RegisterText(total, years)
+}
+
+// RegisterText is the package's RegisterText in the language of msgs.
+func (msgs Messages) RegisterText(total string, years string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RegisterText(total, years))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "registerText", total, years); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RegisterText; f != nil {
+					return f(total, years)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "registerText", total, years); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RegisterText; f != nil {
+					return f(total, years)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare charges " + msgs.arg(total) + " for " + msgs.arg(years) + " to the account's default payment method now. This cannot be cancelled or refunded."
+		case "zh-Hans":
+			return "Cloudflare 将立即从账户的默认付款方式扣除 " + years + "的费用 " + total + "。注册后不能取消，也不退款。"
+		}
+	}
+}
+
+// RegisterRenews says "After that the domain renews by itself, at the price then."
+// in the language the app shows under cx.
+func RegisterRenews(cx *core.Scope) string { return textFor(cx, textRegisterRenews) }
+
+// RegisterRenews is the package's RegisterRenews in the language of msgs.
+func (msgs Messages) RegisterRenews() string { return msgs.text(textRegisterRenews) }
+
+// RegisterAction says "Pay {total}"
+// in the language the app shows under cx.
+func RegisterAction(cx *core.Scope, total string) string { return For(cx).RegisterAction(total) }
+
+// RegisterAction is the package's RegisterAction in the language of msgs.
+func (msgs Messages) RegisterAction(total string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RegisterAction(total))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "registerAction", total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RegisterAction; f != nil {
+					return f(total)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "registerAction", total); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RegisterAction; f != nil {
+					return f(total)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Pay " + msgs.arg(total)
+		case "zh-Hans":
+			return "支付 " + total
+		}
+	}
+}
+
+// IsRegistered says "{name} is registered"
+// in the language the app shows under cx.
+func IsRegistered(cx *core.Scope, name string) string { return For(cx).IsRegistered(name) }
+
+// IsRegistered is the package's IsRegistered in the language of msgs.
+func (msgs Messages) IsRegistered(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.IsRegistered(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "isRegistered", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].IsRegistered; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "isRegistered", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].IsRegistered; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " is registered"
+		case "zh-Hans":
+			return name + " 已注册"
+		}
+	}
+}
+
+// PriceChanged says "The price has changed. Nothing was bought."
+// in the language the app shows under cx.
+func PriceChanged(cx *core.Scope) string { return textFor(cx, textPriceChanged) }
+
+// PriceChanged is the package's PriceChanged in the language of msgs.
+func (msgs Messages) PriceChanged() string { return msgs.text(textPriceChanged) }
+
+// NoLongerAvailable says "The domain can no longer be registered. Nothing was bought."
+// in the language the app shows under cx.
+func NoLongerAvailable(cx *core.Scope) string { return textFor(cx, textNoLongerAvailable) }
+
+// NoLongerAvailable is the package's NoLongerAvailable in the language of msgs.
+func (msgs Messages) NoLongerAvailable() string { return msgs.text(textNoLongerAvailable) }
+
+// NotRegistered says "The domain is not registered. You can try again."
+// in the language the app shows under cx.
+func NotRegistered(cx *core.Scope) string { return textFor(cx, textNotRegistered) }
+
+// NotRegistered is the package's NotRegistered in the language of msgs.
+func (msgs Messages) NotRegistered() string { return msgs.text(textNotRegistered) }
+
+// Unsure says "Cloudflare's answer was lost, and the domain may have been bought. Look again to find out."
+// in the language the app shows under cx.
+func Unsure(cx *core.Scope) string { return textFor(cx, textUnsure) }
+
+// Unsure is the package's Unsure in the language of msgs.
+func (msgs Messages) Unsure() string { return msgs.text(textUnsure) }
+
+// LookAgain says "Look again"
+// in the language the app shows under cx.
+func LookAgain(cx *core.Scope) string { return textFor(cx, textLookAgain) }
+
+// LookAgain is the package's LookAgain in the language of msgs.
+func (msgs Messages) LookAgain() string { return msgs.text(textLookAgain) }
+
+// NotKnown says "Not known yet"
+// in the language the app shows under cx.
+//
+// A row's title while it is not known whether a domain was bought.
+func NotKnown(cx *core.Scope) string { return textFor(cx, textNotKnown) }
+
+// NotKnown is the package's NotKnown in the language of msgs.
+func (msgs Messages) NotKnown() string { return msgs.text(textNotKnown) }
+
+// WaitsForRegistry says "Waiting for the registry"
+// in the language the app shows under cx.
+func WaitsForRegistry(cx *core.Scope) string { return textFor(cx, textWaitsForRegistry) }
+
+// WaitsForRegistry is the package's WaitsForRegistry in the language of msgs.
+func (msgs Messages) WaitsForRegistry() string { return msgs.text(textWaitsForRegistry) }
+
+// WaitsForYou says "Waiting for you"
+// in the language the app shows under cx.
+func WaitsForYou(cx *core.Scope) string { return textFor(cx, textWaitsForYou) }
+
+// WaitsForYou is the package's WaitsForYou in the language of msgs.
+func (msgs Messages) WaitsForYou() string { return msgs.text(textWaitsForYou) }
+
+// ConfirmAt says "Confirm the address in the message sent to {address}."
+// in the language the app shows under cx.
+func ConfirmAt(cx *core.Scope, address string) string { return For(cx).ConfirmAt(address) }
+
+// ConfirmAt is the package's ConfirmAt in the language of msgs.
+func (msgs Messages) ConfirmAt(address string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ConfirmAt(address))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "confirmAt", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ConfirmAt; f != nil {
+					return f(address)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "confirmAt", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ConfirmAt; f != nil {
+					return f(address)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Confirm the address in the message sent to " + msgs.arg(address) + "."
+		case "zh-Hans":
+			return "请在发往 " + address + " 的邮件中确认地址。"
+		}
+	}
+}
+
+// ConfirmMail says "Confirm the address in the message sent to the registrant."
+// in the language the app shows under cx.
+func ConfirmMail(cx *core.Scope) string { return textFor(cx, textConfirmMail) }
+
+// ConfirmMail is the package's ConfirmMail in the language of msgs.
+func (msgs Messages) ConfirmMail() string { return msgs.text(textConfirmMail) }
+
+// InDashboard says "Continue in the dashboard"
+// in the language the app shows under cx.
+func InDashboard(cx *core.Scope) string { return textFor(cx, textInDashboard) }
+
+// InDashboard is the package's InDashboard in the language of msgs.
+func (msgs Messages) InDashboard() string { return msgs.text(textInDashboard) }
+
+// IsDone says "Registered"
+// in the language the app shows under cx.
+func IsDone(cx *core.Scope) string { return textFor(cx, textIsDone) }
+
+// IsDone is the package's IsDone in the language of msgs.
+func (msgs Messages) IsDone() string { return msgs.text(textIsDone) }
+
+// LeaveTitle says "Leave while the order is on its way?"
+// in the language the app shows under cx.
+func LeaveTitle(cx *core.Scope) string { return textFor(cx, textLeaveTitle) }
+
+// LeaveTitle is the package's LeaveTitle in the language of msgs.
+func (msgs Messages) LeaveTitle() string { return msgs.text(textLeaveTitle) }
+
+// LeaveText says "The domain may be bought all the same. Look for it among your domains later."
+// in the language the app shows under cx.
+func LeaveText(cx *core.Scope) string { return textFor(cx, textLeaveText) }
+
+// LeaveText is the package's LeaveText in the language of msgs.
+func (msgs Messages) LeaveText() string { return msgs.text(textLeaveText) }
+
+// Leave says "Leave"
+// in the language the app shows under cx.
+func Leave(cx *core.Scope) string { return textFor(cx, textLeave) }
+
+// Leave is the package's Leave in the language of msgs.
+func (msgs Messages) Leave() string { return msgs.text(textLeave) }

@@ -2,10 +2,7 @@ package registrar
 
 import "time"
 
-// Hurry shortens the waits of c.
-func (c *Client) Hurry() *Client {
-	for i := range c.waits {
-		c.waits[i] = time.Millisecond
-	}
-	return c
+// Hurry shortens the waits of every client.
+func Hurry() {
+	waits = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond, time.Millisecond}
 }

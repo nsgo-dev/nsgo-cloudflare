@@ -15,7 +15,10 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	registrar.Hurry()
+	nsgotest.Main(m)
+}
 
 const wait = 5 * time.Second
 
@@ -214,7 +217,7 @@ func TestFindOdd(t *testing.T) {
 
 // TestNotSold says why a domain cannot be registered.
 func TestNotSold(t *testing.T) {
-	for query, why := range map[string]string{"example.com": "/registered already/", "ai.com": "/premium price/", "acme-shop.lol": "/registered in the dashboard/", "acme-shop.example": "/does not sell this extension/"} {
+	for query, why := range map[string]string{"acme.com": "/registered already/", "ai.com": "/premium price/", "acme-shop.lol": "/registered in the dashboard/", "acme-shop.example": "/does not sell this extension/"} {
 		t.Run(query, func(t *testing.T) {
 			app := start(t, cftest.Demo(), 900, false)
 			look(t, app, query)

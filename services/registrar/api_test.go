@@ -101,7 +101,7 @@ func TestSlowChange(t *testing.T) {
 				}
 				return flow(state, map[string]any{"error": map[string]any{"code": "registry_error", "message": "The registry refused the change"}})
 			})
-			if _, err := registrar.NewClient(s.Session()).Hurry().SetAutoRenew(t.Context(), cftest.AccountID, "example.com", false); !want(err) {
+			if _, err := registrar.NewClient(s.Session()).SetAutoRenew(t.Context(), cftest.AccountID, "example.com", false); !want(err) {
 				t.Errorf("SetAutoRenew: %v", err)
 			}
 			if sent != 1 || asked < 3 || asked > 6 {

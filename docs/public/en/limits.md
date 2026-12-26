@@ -32,7 +32,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Notifications | Connecting PagerDuty, which asks for consent there, though it can be disconnected here; silencing notifications for a time; headers of a webhook's own. What was sent is kept for 30 days, or 90 on an Enterprise plan. |
 | Members | Roles on single domains and user groups, which stay as they are when roles change here. Skipping the invitation email. |
 | Pages | Creating projects and uploading files. A deployment started here builds a branch of the project's repository. |
-| Registrar | Registering, renewing by hand, restoring and transferring domains, and changing contacts, the transfer lock and what WHOIS shows. |
+| Registrar | Renewing by hand, restoring and transferring domains, changing contacts, the transfer lock and what WHOIS shows, and registering premium domains or those whose registry asks for more about the registrant, such as .us, .uk and .ca. A domain is registered to the account's default contact, which is set there with the payment method. |
 | Rules | Adding and editing page rules, which can be viewed and deleted. |
 
 Models of Workers AI that only answer over a WebSocket do not run in the playground.
