@@ -81,7 +81,7 @@ func (o *objectPage) overview(cx *core.Scope) core.Node {
 		rows = append(rows, ui.FormRow{Title: locales.Data(cx), Value: func() string { return storedText(cx, *o.stored) }})
 	}
 	rows = append(rows, ui.FormRow{Title: locales.Namespace(cx), Value: func() string { return title(o.ns) }})
-	sections := []core.Node{o.metrics.section(cx), ui.FormSection{Title: locales.Details(cx), TestID: "details", Children: rows}}
+	sections := []core.Node{o.metrics, ui.FormSection{Title: locales.Details(cx), TestID: "details", Children: rows}}
 	if o.ns.SQLite {
 		sections = append(sections, o.export(cx))
 	}
