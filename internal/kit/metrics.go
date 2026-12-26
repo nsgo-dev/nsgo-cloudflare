@@ -155,16 +155,20 @@ func (m *Metrics) totals(cx *core.Scope) core.Node {
 		tabs = append(tabs, base.Tab{Selected: func() bool { return m.metric.Get() == i }, OnPress: func(core.PressEvent) { m.metric.Set(i) }, LabelFunc: func() string { return one.Title(cx) + ", " + value() }, TestID: "metric-" + one.ID,
 			Style: core.Style{Gap: 2, Padding: core.Symmetric(10, 12), MinWidth: core.Pt(0), CornerRadius: ui.RadiusCard, BorderCurve: core.BorderCurveContinuous, BorderWidth: 1, BorderColor: ui.ColorLine,
 				Selected: &core.Style{BorderColor: core.ColorAccent}, FocusVisible: ui.FocusRing(2)},
+			StyleFunc: func() core.Style {
+				if n := len(m.All); i == 0 && n%2 == 1 && m.narrow() {
+					// The first of an odd number takes a row, so that the others stand in pairs.
+					return core.Style{GridColumn: core.GridLines{Start: core.GridSpan(min(n, 2))}}
+				}
+				return core.Style{}
+			},
 			Children: []core.Node{
 				core.Text{ContentFunc: func() string { return one.Title(cx) }, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
-				core.Text{ContentFunc: value, MaxLines: 1, Style: ui.TypeHeading.Merge(core.Style{Color: core.ColorText, FontVariant: core.FontTabularNums})},
+				core.Text{ContentFunc: value, MaxLines: 1, AdjustsFontSizeToFit: true, MinimumFontScale: 0.6, Style: ui.TypeHeading.Merge(core.Style{Color: core.ColorText, FontVariant: core.FontTabularNums})},
 			}})
 	}
 	return base.Tabs{Axis: new(base.Horizontal), Label: locales.Metrics(cx), TestID: "metrics", Children: tabs, Style: core.Style{Display: core.DisplayGrid, Gap: 8}, StyleFunc: func() core.Style {
 		switch n := len(m.All); {
-		case n == 3 && m.narrow():
-			// The last one's title has a unit.
-			return core.Style{GridTemplateColumns: "minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr)"}
 		case m.narrow():
 			return core.Style{GridTemplateColumns: columns(min(n, 2))}
 		case n == 6:
