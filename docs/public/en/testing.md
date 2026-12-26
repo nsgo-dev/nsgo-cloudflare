@@ -40,21 +40,16 @@ Run it with `go tool nsgo test`, or `go test`. [NSGo's testing guide](https://ns
 
 `cftest.AccountID` and `cftest.ZoneID` name the first account and its zone `example.com`. Each `Demo()` starts afresh.
 
-## Change one answer
+## Bring your own data
 
-`Handle` replaces what answers a method and a path, here to see a refusal:
+What a service's client can create, create with it before the view starts, as above: the other views know of it too. For the rest, `Handle` replaces what answers a method and a path, with the JSON that [Cloudflare's reference](https://developers.cloudflare.com/api/) has for it:
 
 ```go
-func TestRefused(t *testing.T) {
-	fake := cftest.Demo()
-	fake.Handle("GET /zones/{zone}/dns_records", func(*cftest.Request) cftest.Response {
-		return cftest.Refuse(403, 9109, "Unauthorized to access requested resource")
+fake.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response {
+	return cftest.Page(r, []map[string]any{
+		{"id": "c2547eb745079dac9320b638f5e225cf", "type": "A", "name": "shop.example.com", "content": "192.0.2.80", "ttl": 1},
 	})
-	_, err := dns.NewClient(fake.Session()).List(t.Context(), cftest.ZoneID)
-	if session.KindOf(err) != session.KindForbidden {
-		t.Fatal(err)
-	}
-}
+})
 ```
 
 Patterns are those of `net/http`, relative to the API's base. A handler returns one of these:
@@ -67,6 +62,38 @@ Patterns are those of `net/http`, relative to the API's base. A handler returns 
 | `cftest.Refuse(status, code, message)` | An error of Cloudflare's |
 
 `r.Decode(&v)` reads the request's JSON, and `r.PathValue("zone")` a wildcard. `HandleGraphQL` answers the analytics queries that name a dataset.
+
+## Fail a request
+
+`Fail` refuses a request until you call what it returns, which puts the sample data back. So a test can press **Retry**:
+
+```go
+func TestRetry(t *testing.T) {
+	fake := cftest.Demo()
+	restore := fake.Fail("GET /zones/{zone}/dns_records", cftest.Refuse(403, 9109, "Unauthorized to access requested resource"))
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		return dns.View{Session: fake.Session(), ZoneID: cftest.ZoneID, ZoneName: "example.com"}
+	}, nsgotest.Size(900, 700))
+	app.WaitFor("id:retry", 5*time.Second)
+	restore()
+	app.Press("id:retry")
+	app.WaitFor("text:acme-docs.pages.dev", 5*time.Second)
+}
+```
+
+- A pattern for `POST`, `PATCH` or `DELETE` fails a change. `POST /graphql` fails every analytics query.
+- For Cloudflare's limit on requests, answer 429 and set `Header` of the response to `http.Header{"Retry-After": {"300"}}`.
+- The clients send a request that meets 429 or 5xx again, as they do with Cloudflare, unless `Retry-After` is over ten seconds. Such a test takes a second or two.
+
+No answer at all is a matter of the transport:
+
+```go
+type offline struct{}
+
+func (offline) RoundTrip(*http.Request) (*http.Response, error) { return nil, errors.New("no network") }
+
+s := session.New(session.Credentials{Token: cftest.Token}, session.Config{HTTPClient: &http.Client{Transport: offline{}}})
+```
 
 ## Check what was sent
 

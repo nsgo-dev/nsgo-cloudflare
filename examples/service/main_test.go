@@ -46,14 +46,12 @@ func TestView(t *testing.T) {
 
 func TestRefused(t *testing.T) {
 	fake := demo()
-	fake.Handle("GET /ips", func(*cftest.Request) cftest.Response { return cftest.Refuse(400, 7003, "Could not route to /ips") })
+	restore := fake.Fail("GET /ips", cftest.Refuse(400, 7003, "Could not route to /ips"))
 	app := start(t, fake, 1000)
 	app.WaitFor("text:Could not route to /ips", wait)
-	fake.Handle("GET /ips", func(*cftest.Request) cftest.Response {
-		return cftest.Result(map[string]any{"ipv4_cidrs": []string{"203.0.113.0/24"}})
-	})
+	restore()
 	app.Press("id:retry")
-	app.WaitFor("text:203.0.113.0/24", wait)
+	app.WaitFor("text:192.0.2.0/24", wait)
 }
 
 func TestLook(t *testing.T) {

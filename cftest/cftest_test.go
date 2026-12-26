@@ -3,6 +3,7 @@ package cftest_test
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -41,6 +42,43 @@ func TestHandleAgain(t *testing.T) {
 	var got string
 	if err := s.Session().JSON(t.Context(), "POST", "accounts/a/ai/run/@cf/x/y", nil, json.RawMessage("{}"), &got); err != nil || got != "@cf/x/y" {
 		t.Errorf("answers %q, %v", got, err)
+	}
+}
+
+// TestFail refuses until told otherwise, and then answers as before.
+func TestFail(t *testing.T) {
+	const path = "/zones/" + cftest.ZoneID + "/dns_records"
+	s := cftest.Demo()
+	ask := func(method, path string) (status int, body string) {
+		t.Helper()
+		resp, err := s.Session().Do(t.Context(), method, strings.TrimPrefix(path, "/"), nil, "", nil)
+		if err != nil {
+			e, ok := session.AsAPIError(err)
+			if !ok {
+				t.Fatal(err)
+			}
+			return e.Status, e.Error()
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	_, whole := ask("GET", path)
+	resp := cftest.Refuse(http.StatusTooManyRequests, 10429, "Please wait")
+	resp.Header = http.Header{"Retry-After": {"300"}}
+	// Its wildcards may have other names than Demo's, which count again afterwards.
+	restore := s.Fail("GET /zones/{website}/dns_records", resp)
+	if status, said := ask("GET", path); status != http.StatusTooManyRequests || said != "Please wait (10429)" {
+		t.Errorf("while it fails: %d %s", status, said)
+	}
+	restore()
+	if status, now := ask("GET", path); status != http.StatusOK || now != whole {
+		t.Errorf("afterwards: %d %s", status, now)
+	}
+
+	s.Fail("GET /elsewhere", cftest.Refuse(http.StatusForbidden, 1, "No"))()
+	if status, said := ask("GET", "/elsewhere"); status != http.StatusNotFound || !strings.Contains(said, "no answer for GET") {
+		t.Errorf("a path nobody handles: %d %s", status, said)
 	}
 }
 
