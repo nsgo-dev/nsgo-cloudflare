@@ -156,8 +156,8 @@ func (h *historyTab) view(cx *core.Scope) core.Node {
 // recordPage is all there is to something that was sent.
 func (p *page) recordPage(cx *core.Scope, r Record) base.NavPage {
 	rows := []core.Node{
-		ui.FormRow{Title: locales.Type(cx), DetailFunc: func() string { return p.typeText(r.Type) }},
-		ui.FormRow{Title: locales.Recipients(cx), DetailFunc: func() string { return p.targetText(cx, r) }},
+		ui.FormRow{Title: locales.Type(cx), Value: func() string { return p.typeText(r.Type) }},
+		ui.FormRow{Title: locales.Recipients(cx), Value: func() string { return p.targetText(cx, r) }},
 		ui.FormRow{Title: locales.Via(cx), Value: func() string { return viaText(cx, r.Mechanism) }},
 		ui.FormRow{Title: locales.Time(cx), Value: func() string { return kit.Time(cx, r.Sent) }},
 	}
