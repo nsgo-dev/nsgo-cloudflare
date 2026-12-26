@@ -38,7 +38,7 @@ func TestDashboard(t *testing.T) {
 	want := map[string]string{
 		"home": dash + "home", "zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "containers": dash + "workers/containers", "pages": dash + "workers-and-pages",
 		"queues": dash + "workers/queues", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize",
-		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log",
+		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "vpc": dash + "workers/vpc", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log",
 		"registrar": dash + "domains/registrations", "webanalytics": dash + "web-analytics", "secretsstore": dash + "secrets-store", "aisearch": dash + "ai/ai-search", "gateway": one + "gateway/policies", "devices": one + "team-resources/devices", "lists": dash + "configurations", "securitycenter": dash + "security-center",
 		"account": dash + "configurations", "members": dash + "members", "notifications": dash + "notifications", "billing": dash + "billing",
 	}
@@ -86,6 +86,7 @@ func TestParseDashboardURL(t *testing.T) {
 		"/r2/eu/buckets/acme-customer-records/settings":       {Service: "r2", Item: "eu/acme-customer-records"},
 		"/r2/overview":                                        {Service: "r2"},
 		"/workers/containers/app/1":                           {Service: "containers"},
+		"/workers/vpc/services":                               {Service: "vpc"},
 		"/workers/d1/databases/" + cftest.D1DatabaseID:        {Service: "d1", Item: cftest.D1DatabaseID},
 	} {
 		if got, place, ok := console.ParseDashboardURL(dash + cftest.AccountID + path); !ok || got != cftest.AccountID || place != want {
@@ -128,6 +129,7 @@ func TestDashboardDetail(t *testing.T) {
 		{"aigateway", "id:gateway-production", "id:gateway-page >> id:more", dash + "ai/ai-gateway/gateways/production"},
 		{"access", "text:Grafana", "id:app-page >> id:more", one + "access/apps"},
 		{"tunnels", "text:office-gateway", "id:tunnel-page >> id:more", dash + "tunnels/" + id},
+		{"vpc", "id:service-" + cftest.VPCServiceID, "id:service-page >> id:more", dash + "workers/vpc"},
 		{"turnstile", "text:Checkout", "id:widget-page >> id:more", dash + "turnstile/widget/0x4[0-9A-Za-z_-]+"},
 		{"tokens", "text:DNS automation", "id:token-page >> id:more", `^https://dash\.cloudflare\.com/profile/api-tokens`},
 		{"registrar", "text:example.net", "id:domain-page >> id:menu", dash + "domains/registrations"},

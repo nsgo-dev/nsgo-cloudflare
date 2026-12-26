@@ -40,6 +40,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/vpc"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
@@ -121,6 +122,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "tunnels", Section: locales.Security, Title: locales.Tunnels, Icon: lucide.Cable, Permissions: []Permission{edit("argotunnel"), edit("dns"), read("zone")}, items: tunnelItems, View: func(s *session.Session, a session.Account) core.Node {
 			return tunnels.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "vpc", Section: locales.Security, Title: locales.Vpc, Icon: lucide.EthernetPort, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"Connectivity Directory"}, vpc.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, Permissions: []Permission{edit("challenge_widgets"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return turnstile.View{Session: s, AccountID: a.ID}

@@ -37,6 +37,7 @@ var items = map[string]struct{ row, page string }{
 	"gateway":        {"text:/^Blocked domains$/", "id:policy-form"},
 	"devices":        {"text:ACME-LT-014", "id:device-page"},
 	"tunnels":        {"text:office-gateway", "id:tunnel-page"},
+	"vpc":            {"id:service-" + cftest.VPCServiceID, "id:service-page"},
 	"turnstile":      {"text:Checkout", "id:widget-page"},
 	"lists":          {"text:office_ips", "id:items"},
 	"securitycenter": {"text:old.example.com", "id:insight-page"},

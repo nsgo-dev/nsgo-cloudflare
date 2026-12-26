@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -193,7 +194,7 @@ func TestCreateBehindAccess(t *testing.T) {
 	app.WaitFor("text:Tunnel with Access", wait)
 }
 
-// TestCreateBehindService takes the ID of a Workers VPC service, which has its own TLS.
+// TestCreateBehindService chooses a Workers VPC service that takes TCP, which has its own TLS.
 func TestCreateBehindService(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
 	app.WaitFor("text:acme-orders", wait)
@@ -202,16 +203,42 @@ func TestCreateBehindService(t *testing.T) {
 	app.Type("id:form-name", "private")
 	app.Press("id:reach-vpc")
 	app.WaitForGone("id:form-mode", wait)
-	app.Type("id:form-service", "0198-vpc")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:form-service") })
+	app.Press("id:form-service")
+	app.WaitFor("id:service-"+cftest.VPCServiceID, wait)
+	if app.Exists("text:wiki") {
+		t.Error("an HTTP service is offered to a database")
+	}
+	app.Press("id:service-" + cftest.VPCServiceID)
+	app.Type("id:form-database", "app")
+	app.Type("id:form-user", "worker")
+	app.Type("id:form-password", "s3cret")
+	app.Press("id:form-save")
+	app.WaitFor("id:config-page", wait)
+	app.WaitFor("text:"+cftest.VPCServiceID, wait)
+	if app.Exists("id:tls-mode") {
+		t.Fatal("a service's TLS shows as the configuration's")
+	}
+}
+
+// TestServiceTyped takes a service's ID where the token may not list the services.
+func TestServiceTyped(t *testing.T) {
+	s := faulty.New(cftest.Demo())
+	s.Fail(faulty.At(http.MethodGet, "/directory/services"), faulty.Refused(http.StatusForbidden, 10000, "Authentication error"))
+	app := show(t, s.Session(), 360)
+	app.WaitFor("text:acme-orders", wait)
+	app.Press("id:add")
+	app.WaitFor("id:form-name", wait)
+	app.Type("id:form-name", "private")
+	app.Press("id:reach-vpc")
+	app.WaitFor("id:form-service-id", wait)
+	app.Type("id:form-service-id", "0198-vpc")
 	app.Type("id:form-database", "app")
 	app.Type("id:form-user", "worker")
 	app.Type("id:form-password", "s3cret")
 	app.Press("id:form-save")
 	app.WaitFor("id:config-page", wait)
 	app.WaitFor("text:0198-vpc", wait)
-	if app.Exists("id:tls-mode") {
-		t.Fatal("a service's TLS shows as the configuration's")
-	}
 }
 
 // TestUnreachable keeps the form with Cloudflare's reason while the database cannot be reached, and creates it once it can.
@@ -501,6 +528,12 @@ func TestLook(t *testing.T) {
 			app.Press("id:form-save")
 			app.WaitFor("id:form-error", wait)
 			shot("refused")
+			app.Press("id:reach-vpc")
+			app.WaitUntil(wait, func() bool { return app.Enabled("id:form-service") })
+			app.Press("id:form-service")
+			app.WaitFor("id:service-"+cftest.VPCServiceID, wait)
+			shot("service")
+			app.Press("id:service-" + cftest.VPCServiceID)
 			app.Press("id:reach-access")
 			app.Press("id:form-mode")
 			app.WaitFor("id:mode-verify-full", wait)

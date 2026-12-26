@@ -74,8 +74,9 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Tracing a request in Rules | **Allow Request Tracer: Read** of the account |
 | Cloud Connector of Rules | **Cloud Connector: Edit** |
 | Testing a policy of Access | **Access: Policy Test: Edit** |
-| Client certificates of Hyperdrive | **Account: SSL and Certificates: Read** |
+| Client certificates of Hyperdrive and Workers VPC | **Account: SSL and Certificates: Read** |
 | Containers | **Containers: Edit** |
+| Workers VPC, and choosing its services in Hyperdrive | **Connectivity Directory: Admin** |
 
 ### See security insights
 

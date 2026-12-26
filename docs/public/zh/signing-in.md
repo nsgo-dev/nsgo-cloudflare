@@ -74,8 +74,9 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 规则里的跟踪请求 | 账户的 **Allow Request Tracer: Read** |
 | 规则里的 Cloud Connector | **Cloud Connector: Edit** |
 | 测试 Access 策略 | **Access: Policy Test: Edit** |
-| Hyperdrive 的客户端证书 | **Account: SSL and Certificates: Read** |
+| Hyperdrive 和 Workers VPC 的客户端证书 | **Account: SSL and Certificates: Read** |
 | 容器 | **Containers: Edit** |
+| Workers VPC，以及在 Hyperdrive 里选择它的服务 | **Connectivity Directory: Admin** |
 
 ### 查看安全洞察
 

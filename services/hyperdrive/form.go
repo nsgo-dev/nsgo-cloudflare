@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/vpc"
 )
 
 // How the form gets to the database.
@@ -47,6 +48,7 @@ type form struct {
 	maxAge, stale, limit                   *core.Signal[string]
 	mode, ca, clientCert                   *core.Signal[string]
 	certificates                           *core.Resource[[]Certificate]
+	services                               *core.Resource[[]vpc.Service]
 }
 
 func newForm(p *page, cx *core.Scope, r route) *form {
@@ -75,6 +77,9 @@ func newForm(p *page, cx *core.Scope, r route) *form {
 		mode: text(string(c.TLS.Mode)), ca: text(c.TLS.CA), clientCert: text(c.TLS.Client)}
 	f.certificates = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Certificate, error) {
 		return p.client.Certificates(ctx, p.AccountID)
+	})
+	f.services = kit.NewResource(cx, p.Session, p.AccountID, func() (struct{}, bool) { return struct{}{}, f.reach.Get() == reachVPC }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]vpc.Service, error) {
+		return vpc.NewClient(p.Session).List(ctx, p.AccountID)
 	})
 	return f
 }
@@ -354,7 +359,7 @@ func (f *form) connection(cx *core.Scope) core.Node {
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch f.reach.Get() {
 			case reachVPC:
-				return kit.TextField(locales.Service(cx), f.service, ui.Input{TestID: "form-service"})
+				return f.serviceField(cx)
 			case reachAccess:
 				return core.VStack(core.Style{Gap: 14},
 					kit.TextField(locales.Hostname(cx), f.host, ui.Input{KeyboardType: core.KeyboardURL, Placeholder: "db.example.com", TestID: "form-host"}),
@@ -398,6 +403,37 @@ func (f *form) security(cx *core.Scope) core.Node {
 		kit.Field{Label: locales.Mode(cx), Control: ui.Select[string]{Options: modes, Value: f.mode.Get, OnChange: f.mode.Set, Label: locales.Mode(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "form-mode"}},
 		core.Show{When: func() bool { return TLSMode(f.mode.Get()).NeedsCA() }, Then: func(cx *core.Scope) core.Node { return f.certificate(cx, locales.Ca(cx), f.ca, true, "form-ca") }},
 		f.certificate(cx, locales.ClientCertificate(cx), f.clientCert, false, "form-client"))
+}
+
+// serviceField chooses one of the account's Workers VPC services that take TCP, as a database does, or takes its ID where the token may not list them.
+func (f *form) serviceField(cx *core.Scope) core.Node {
+	return core.Show{When: func() bool { return f.services.Err() != nil },
+		Then: func(cx *core.Scope) core.Node {
+			return kit.TextField(locales.Service(cx), f.service, ui.Input{TestID: "form-service-id"})
+		},
+		Else: func(cx *core.Scope) core.Node {
+			label := locales.VpcService(cx)
+			options := func() []ui.Option[string] {
+				var list []ui.Option[string]
+				all, _ := f.services.Get()
+				for _, one := range all {
+					if one.Kind == vpc.TCP {
+						list = append(list, ui.Option[string]{Value: one.ID, Label: one.Name, TestID: "service-" + one.ID})
+					}
+				}
+				if now := f.service.Get(); now != "" && !slices.ContainsFunc(list, func(o ui.Option[string]) bool { return o.Value == now }) {
+					list = append(list, ui.Option[string]{Value: now, Label: now})
+				}
+				return list
+			}
+			return kit.Field{Label: label, Control: ui.Select[string]{OptionsFunc: options, Value: f.service.Get, OnChange: f.service.Set, Label: label, Style: core.Style{Width: core.Pct(100)}, TestID: "form-service", Disabled: func() bool { return len(options()) == 0 },
+				PlaceholderFunc: func() string {
+					if len(options()) == 0 && !f.services.Loading() {
+						return locales.NoServices(cx)
+					}
+					return locales.ChooseService(cx)
+				}}}
+		}}
 }
 
 // certificate chooses one of the account's certificates, or takes its ID where the token may not list them.
