@@ -134,6 +134,7 @@ func TestCreateKey(t *testing.T) {
 		}
 	}
 	within("add-key", "more")
+	app.WaitFor("text:Never expires", 5*time.Second)
 	app.Press("id:add-key")
 	app.WaitFor("id:key-form", 5*time.Second)
 	for id, label := range map[string]string{"key-write": "Permission", "key-all": "Buckets", "key-life": "Works for"} {

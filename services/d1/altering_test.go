@@ -338,4 +338,10 @@ func TestSchemaOnPhone(t *testing.T) {
 	if !app.Exists("label:plan 使用默认值") {
 		t.Error("the check of a default has no name of its own")
 	}
+	app.Press("id:add-form-cancel")
+	app.WaitForGone("id:add-form", wait)
+	app.Press("id:more")
+	app.WaitFor("id:columns", wait)
+	app.Press("id:columns")
+	app.WaitFor("id:column-id >> text:PRIMARY KEY", wait)
 }
