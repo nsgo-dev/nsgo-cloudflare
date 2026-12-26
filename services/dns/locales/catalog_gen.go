@@ -272,13 +272,13 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.",
+var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horiz. precision (m)Vert. precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.",
 	[]uint16{
 		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
 		6, 9, 19, 4, 19, 19, 43, 12, 14, 59, 3, 5, 5, 6, 4, 6,
 		10, 17, 8, 13, 11, 7, 9, 11, 6, 8, 10, 16, 11, 5, 10, 7,
-		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 24,
-		22, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11, 16,
+		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 20,
+		19, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11, 16,
 		10, 19, 120, 22, 3, 10, 7, 63,
 	})
 
@@ -1088,14 +1088,14 @@ func Size(cx *core.Scope) string { return textFor(cx, textSize) }
 // Size is the package's Size in the language of msgs.
 func (msgs Messages) Size() string { return msgs.text(textSize) }
 
-// PrecisionHorz says "Horizontal precision (m)"
+// PrecisionHorz says "Horiz. precision (m)"
 // in the language the app shows under cx.
 func PrecisionHorz(cx *core.Scope) string { return textFor(cx, textPrecisionHorz) }
 
 // PrecisionHorz is the package's PrecisionHorz in the language of msgs.
 func (msgs Messages) PrecisionHorz() string { return msgs.text(textPrecisionHorz) }
 
-// PrecisionVert says "Vertical precision (m)"
+// PrecisionVert says "Vert. precision (m)"
 // in the language the app shows under cx.
 func PrecisionVert(cx *core.Scope) string { return textFor(cx, textPrecisionVert) }
 

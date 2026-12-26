@@ -252,8 +252,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 				kit.Notify(p.cx, locales.Saved(p.cx))
 				p.records.Refetch()
 			},
-			// A dialog clips what is taller than the window, as the fields of a LOC record are, or any on a phone with its keyboard up. The padding leaves room for the ring around a focused field.
-			Fields: []core.Node{core.Scroll{TestID: "record-fields", Style: core.Style{FlexShrink: core.Shrink(1), Margin: core.All(-2)}, Children: []core.Node{core.VStack(core.Style{Gap: 12, Padding: core.All(2)},
+			Fields: []core.Node{
 				kit.Field{Label: locales.Type(cx), Control: ui.Select[string]{Options: types, Value: p.typ.Get, OnChange: p.typ.Set, Label: locales.Type(cx), Style: full, TestID: "record-type"}},
 				core.Dynamic(func(cx *core.Scope) core.Node {
 					t := p.typ.Get()
@@ -274,7 +273,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 						ui.Switch{Label: locales.Proxy(cx), Checked: p.proxied.Get, OnChange: p.proxied.Set, TestID: "record-proxied"})
 				}},
 				kit.TextField(locales.Comment(cx), p.comment, ui.Input{TestID: "record-comment"}),
-			)}}}}
+			}}
 		if r.ID != "" {
 			f.Danger = p.deleteButton(cx, r)
 		}
