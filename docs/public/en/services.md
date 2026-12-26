@@ -23,7 +23,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `queues` | Queues, consumers, messages, event subscriptions, metrics |
 | Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS and lifecycle, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, import and export of SQL files, migrations, time travel |
-| | `kv` | Namespaces, keys and values, metrics |
+| | `kv` | Namespaces, keys and values, metrics, import and export in the JSON of `wrangler kv bulk put` |
 | | `hyperdrive` | Database configurations: connection, TLS, caching |
 | | `vectorize` | Indexes, vectors, queries, metadata indexes |
 | | `secretsstore` | Secrets that Workers and other services share: who may use them, new values, copies |

@@ -58,6 +58,20 @@ var Parameters = map[string][]string{
 	"DeleteNamespaceText": {"name"},
 	"ExpiresIn":           {"when"},
 	"NoPrefix":            {"prefix"},
+	"EveryKeyWith":        {"prefix"},
+	"ChosenKeys":          {"n"},
+	"KeysRead":            {"n"},
+	"WrittenOf":           {"done", "all"},
+	"AlreadyHere":         {"n"},
+	"Imported":            {"n"},
+	"ImportedExpired":     {"n", "m"},
+	"NotWritten":          {"n"},
+	"NotPair":             {"n"},
+	"FileKey":             {"n"},
+	"FileBase64":          {"key"},
+	"FileValue":           {"key"},
+	"FileMetadata":        {"key"},
+	"FileTtl":             {"key"},
 	"Count":               {"n"},
 	"CountMore":           {"n"},
 	"Select":              {"name"},
@@ -80,6 +94,20 @@ type Translation struct {
 	DeleteNamespaceText func(name string) string
 	ExpiresIn           func(when string) string
 	NoPrefix            func(prefix string) string
+	EveryKeyWith        func(prefix string) string
+	ChosenKeys          func(n int) string
+	KeysRead            func(n int) string
+	WrittenOf           func(done string, all string) string
+	AlreadyHere         func(n int) string
+	Imported            func(n int) string
+	ImportedExpired     func(n int, m int) string
+	NotWritten          func(n int) string
+	NotPair             func(n string) string
+	FileKey             func(n string) string
+	FileBase64          func(key string) string
+	FileValue           func(key string) string
+	FileMetadata        func(key string) string
+	FileTtl             func(key string) string
 	Count               func(n int) string
 	CountMore           func(n int) string
 	Select              func(name string) string
@@ -129,6 +157,20 @@ const (
 	textMetadata
 	textNoKeys
 	textAddKey
+	textImportFile
+	textExportFile
+	textImportKeys
+	textImport
+	textExportKeys
+	textExport
+	textExportSelected
+	textEveryKey
+	textChecking
+	textLeaveThem
+	textReplaceThem
+	textNotWrittenKeys
+	textEmptyFile
+	textNotList
 	textLoadMore
 	textSelectAll
 	textClearSelection
@@ -192,6 +234,20 @@ var keyOfText = [numTexts]string{
 	"metadata",
 	"noKeys",
 	"addKey",
+	"importFile",
+	"exportFile",
+	"importKeys",
+	"import",
+	"exportKeys",
+	"export",
+	"exportSelected",
+	"everyKey",
+	"checking",
+	"leaveThem",
+	"replaceThem",
+	"notWrittenKeys",
+	"emptyFile",
+	"notList",
 	"loadMore",
 	"selectAll",
 	"clearSelection",
@@ -222,21 +278,23 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Workers KVSearch namespacesNameIDNo namespacesNo namespaces matchCreate namespaceNamespace createdRenameNamespace renamedDelete namespaceDelete this namespace?Namespace deletedMoreKey prefixReadsWritesDeletesListsStorageMetricsSectionKeyKeysExpiresNeverNever expiresMetadataNo keysAdd keyLoad moreSelect allClear selectionDelete this key?Key deletedValueTextJSONInvalid JSONBinary dataToo large to edit hereDownloadReplace with a file…Open a file…A value holds at most 25 MB.On a dateExpiry dateAt least a minute from nowNot valid JSONLonger than 1,024 bytesA key has 1 to 512 bytes and is not “.” or “..”A key with this name already exists.Key savedOverwrite newer changes?OverwriteDiscard your changes?Discard",
+var textsEn = i18n.NewTexts("Workers KVSearch namespacesNameIDNo namespacesNo namespaces matchCreate namespaceNamespace createdRenameNamespace renamedDelete namespaceDelete this namespace?Namespace deletedMoreKey prefixReadsWritesDeletesListsStorageMetricsSectionKeyKeysExpiresNeverNever expiresMetadataNo keysAdd keyImport JSON…Export…Import keysImportExport keysExportExport the selected keysEvery keyChecking…LeaveReplaceNot writtenThis file has no keys.Not a JSON list of keys, as wrangler writes and reads itLoad moreSelect allClear selectionDelete this key?Key deletedValueTextJSONInvalid JSONBinary dataToo large to edit hereDownloadReplace with a file…Open a file…A value holds at most 25 MB.On a dateExpiry dateAt least a minute from nowNot valid JSONLonger than 1,024 bytesA key has 1 to 512 bytes and is not “.” or “..”A key with this name already exists.Key savedOverwrite newer changes?OverwriteDiscard your changes?Discard",
 	[]uint16{
 		10, 17, 4, 2, 13, 19, 16, 17, 6, 17, 16, 22, 17, 4, 10, 5,
-		6, 7, 5, 7, 7, 7, 3, 4, 7, 5, 13, 8, 7, 7, 9, 10,
-		15, 16, 11, 5, 4, 4, 12, 11, 22, 8, 22, 14, 28, 9, 11, 26,
-		14, 23, 55, 36, 9, 24, 9, 21, 7,
+		6, 7, 5, 7, 7, 7, 3, 4, 7, 5, 13, 8, 7, 7, 14, 9,
+		11, 6, 11, 6, 24, 9, 11, 5, 7, 11, 22, 56, 9, 10, 15, 16,
+		11, 5, 4, 4, 12, 11, 22, 8, 22, 14, 28, 9, 11, 26, 14, 23,
+		55, 36, 9, 24, 9, 21, 7,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers KV搜索命名空间名称ID没有命名空间没有匹配的命名空间创建命名空间命名空间已创建重命名命名空间已重命名删除命名空间删除这个命名空间？命名空间已删除更多键前缀读取写入删除列出存储指标栏目键键过期时间永不永不过期元数据没有键添加键加载更多全选取消选择删除这个键？键已删除值文本JSONJSON 无效二进制数据内容过大，无法在此编辑下载用文件替换…打开文件…值最大为 25 MB。指定日期过期日期至少在一分钟之后不是有效的 JSON超过 1,024 字节键长 1 至 512 字节，且不能是“.”或“..”已有同名的键。键已保存覆盖较新的更改？覆盖放弃更改？放弃",
+var textsZhHans = i18n.NewTexts("Workers KV搜索命名空间名称ID没有命名空间没有匹配的命名空间创建命名空间命名空间已创建重命名命名空间已重命名删除命名空间删除这个命名空间？命名空间已删除更多键前缀读取写入删除列出存储指标栏目键键过期时间永不永不过期元数据没有键添加键导入 JSON…导出…导入键导入导出键导出导出所选的键所有键正在检查…保留替换未写入此文件里没有键。不是 wrangler 读写的那种 JSON 键列表加载更多全选取消选择删除这个键？键已删除值文本JSONJSON 无效二进制数据内容过大，无法在此编辑下载用文件替换…打开文件…值最大为 25 MB。指定日期过期日期至少在一分钟之后不是有效的 JSON超过 1,024 字节键长 1 至 512 字节，且不能是“.”或“..”已有同名的键。键已保存覆盖较新的更改？覆盖放弃更改？放弃",
 	[]uint16{
 		10, 18, 6, 2, 18, 27, 18, 21, 9, 24, 18, 27, 21, 6, 9, 6,
-		6, 6, 6, 6, 6, 6, 3, 3, 12, 6, 12, 9, 9, 9, 12, 6,
-		12, 18, 12, 3, 6, 4, 11, 15, 33, 6, 18, 15, 21, 12, 12, 24,
-		20, 19, 56, 21, 12, 24, 6, 15, 6,
+		6, 6, 6, 6, 6, 6, 3, 3, 12, 6, 12, 9, 9, 9, 14, 9,
+		9, 6, 9, 6, 18, 9, 15, 6, 6, 9, 24, 46, 12, 6, 12, 18,
+		12, 3, 6, 4, 11, 15, 33, 6, 18, 15, 21, 12, 12, 24, 20, 19,
+		56, 21, 12, 24, 6, 15, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -312,6 +370,20 @@ func init() {
 		i18n.MessageSpec{Key: "deleteNamespaceText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "expiresIn", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "noPrefix", Params: []i18n.Param{{Name: "prefix", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "everyKeyWith", Params: []i18n.Param{{Name: "prefix", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "chosenKeys", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "keysRead", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "writtenOf", Params: []i18n.Param{{Name: "done", Kind: i18n.ParamString}, {Name: "all", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "alreadyHere", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "imported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "importedExpired", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "m", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "notWritten", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "notPair", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "fileKey", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "fileBase64", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "fileValue", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "fileMetadata", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "fileTtl", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "count", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "countMore", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "select", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -364,6 +436,48 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NoPrefix != nil {
 		s.NoPrefix = t.NoPrefix
+	}
+	if t.EveryKeyWith != nil {
+		s.EveryKeyWith = t.EveryKeyWith
+	}
+	if t.ChosenKeys != nil {
+		s.ChosenKeys = t.ChosenKeys
+	}
+	if t.KeysRead != nil {
+		s.KeysRead = t.KeysRead
+	}
+	if t.WrittenOf != nil {
+		s.WrittenOf = t.WrittenOf
+	}
+	if t.AlreadyHere != nil {
+		s.AlreadyHere = t.AlreadyHere
+	}
+	if t.Imported != nil {
+		s.Imported = t.Imported
+	}
+	if t.ImportedExpired != nil {
+		s.ImportedExpired = t.ImportedExpired
+	}
+	if t.NotWritten != nil {
+		s.NotWritten = t.NotWritten
+	}
+	if t.NotPair != nil {
+		s.NotPair = t.NotPair
+	}
+	if t.FileKey != nil {
+		s.FileKey = t.FileKey
+	}
+	if t.FileBase64 != nil {
+		s.FileBase64 = t.FileBase64
+	}
+	if t.FileValue != nil {
+		s.FileValue = t.FileValue
+	}
+	if t.FileMetadata != nil {
+		s.FileMetadata = t.FileMetadata
+	}
+	if t.FileTtl != nil {
+		s.FileTtl = t.FileTtl
 	}
 	if t.Count != nil {
 		s.Count = t.Count
@@ -754,6 +868,827 @@ func AddKey(cx *core.Scope) string { return textFor(cx, textAddKey) }
 
 // AddKey is the package's AddKey in the language of msgs.
 func (msgs Messages) AddKey() string { return msgs.text(textAddKey) }
+
+// ImportFile says "Import JSON…"
+// in the language the app shows under cx.
+func ImportFile(cx *core.Scope) string { return textFor(cx, textImportFile) }
+
+// ImportFile is the package's ImportFile in the language of msgs.
+func (msgs Messages) ImportFile() string { return msgs.text(textImportFile) }
+
+// ExportFile says "Export…"
+// in the language the app shows under cx.
+func ExportFile(cx *core.Scope) string { return textFor(cx, textExportFile) }
+
+// ExportFile is the package's ExportFile in the language of msgs.
+func (msgs Messages) ExportFile() string { return msgs.text(textExportFile) }
+
+// ImportKeys says "Import keys"
+// in the language the app shows under cx.
+func ImportKeys(cx *core.Scope) string { return textFor(cx, textImportKeys) }
+
+// ImportKeys is the package's ImportKeys in the language of msgs.
+func (msgs Messages) ImportKeys() string { return msgs.text(textImportKeys) }
+
+// Import says "Import"
+// in the language the app shows under cx.
+func Import(cx *core.Scope) string { return textFor(cx, textImport) }
+
+// Import is the package's Import in the language of msgs.
+func (msgs Messages) Import() string { return msgs.text(textImport) }
+
+// ExportKeys says "Export keys"
+// in the language the app shows under cx.
+func ExportKeys(cx *core.Scope) string { return textFor(cx, textExportKeys) }
+
+// ExportKeys is the package's ExportKeys in the language of msgs.
+func (msgs Messages) ExportKeys() string { return msgs.text(textExportKeys) }
+
+// Export says "Export"
+// in the language the app shows under cx.
+func Export(cx *core.Scope) string { return textFor(cx, textExport) }
+
+// Export is the package's Export in the language of msgs.
+func (msgs Messages) Export() string { return msgs.text(textExport) }
+
+// ExportSelected says "Export the selected keys"
+// in the language the app shows under cx.
+func ExportSelected(cx *core.Scope) string { return textFor(cx, textExportSelected) }
+
+// ExportSelected is the package's ExportSelected in the language of msgs.
+func (msgs Messages) ExportSelected() string { return msgs.text(textExportSelected) }
+
+// EveryKey says "Every key"
+// in the language the app shows under cx.
+func EveryKey(cx *core.Scope) string { return textFor(cx, textEveryKey) }
+
+// EveryKey is the package's EveryKey in the language of msgs.
+func (msgs Messages) EveryKey() string { return msgs.text(textEveryKey) }
+
+// EveryKeyWith says "Every key that starts with “{prefix}”"
+// in the language the app shows under cx.
+func EveryKeyWith(cx *core.Scope, prefix string) string { return For(cx).EveryKeyWith(prefix) }
+
+// EveryKeyWith is the package's EveryKeyWith in the language of msgs.
+func (msgs Messages) EveryKeyWith(prefix string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EveryKeyWith(prefix))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "everyKeyWith", prefix); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EveryKeyWith; f != nil {
+					return f(prefix)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "everyKeyWith", prefix); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EveryKeyWith; f != nil {
+					return f(prefix)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Every key that starts with “" + msgs.arg(prefix) + "”"
+		case "zh-Hans":
+			return "以“" + prefix + "”开头的所有键"
+		}
+	}
+}
+
+// ChosenKeys says "{n, plural, one {# selected key} other {# selected keys}}"
+// in the language the app shows under cx.
+func ChosenKeys(cx *core.Scope, n int) string { return For(cx).ChosenKeys(n) }
+
+// ChosenKeys is the package's ChosenKeys in the language of msgs.
+func (msgs Messages) ChosenKeys(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ChosenKeys(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "chosenKeys", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ChosenKeys; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "chosenKeys", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ChosenKeys; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" selected key")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" selected keys")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("所选的 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个键")
+			}
+			return b.String()
+		}
+	}
+}
+
+// KeysRead says "{n, plural, one {# key read} other {# keys read}}"
+// in the language the app shows under cx.
+//
+// Progress of an export.
+func KeysRead(cx *core.Scope, n int) string { return For(cx).KeysRead(n) }
+
+// KeysRead is the package's KeysRead in the language of msgs.
+func (msgs Messages) KeysRead(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeysRead(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keysRead", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeysRead; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keysRead", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeysRead; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" key read")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" keys read")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已读取 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个键")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Checking says "Checking…"
+// in the language the app shows under cx.
+func Checking(cx *core.Scope) string { return textFor(cx, textChecking) }
+
+// Checking is the package's Checking in the language of msgs.
+func (msgs Messages) Checking() string { return msgs.text(textChecking) }
+
+// WrittenOf says "{done} of {all} keys written"
+// in the language the app shows under cx.
+//
+// Progress of an import.
+func WrittenOf(cx *core.Scope, done string, all string) string { return For(cx).WrittenOf(done, all) }
+
+// WrittenOf is the package's WrittenOf in the language of msgs.
+func (msgs Messages) WrittenOf(done string, all string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WrittenOf(done, all))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "writtenOf", done, all); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WrittenOf; f != nil {
+					return f(done, all)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "writtenOf", done, all); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WrittenOf; f != nil {
+					return f(done, all)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(done) + " of " + msgs.arg(all) + " keys written"
+		case "zh-Hans":
+			return "已写入 " + done + " / " + all + " 个键"
+		}
+	}
+}
+
+// AlreadyHere says "{n, plural, one {# of them is already here} other {# of them are already here}}"
+// in the language the app shows under cx.
+//
+// Label of a choice between leaving and replacing keys that a file has and the namespace has too.
+func AlreadyHere(cx *core.Scope, n int) string { return For(cx).AlreadyHere(n) }
+
+// AlreadyHere is the package's AlreadyHere in the language of msgs.
+func (msgs Messages) AlreadyHere(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AlreadyHere(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "alreadyHere", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AlreadyHere; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "alreadyHere", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AlreadyHere; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" of them is already here")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" of them are already here")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("其中 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个键已存在")
+			}
+			return b.String()
+		}
+	}
+}
+
+// LeaveThem says "Leave"
+// in the language the app shows under cx.
+func LeaveThem(cx *core.Scope) string { return textFor(cx, textLeaveThem) }
+
+// LeaveThem is the package's LeaveThem in the language of msgs.
+func (msgs Messages) LeaveThem() string { return msgs.text(textLeaveThem) }
+
+// ReplaceThem says "Replace"
+// in the language the app shows under cx.
+func ReplaceThem(cx *core.Scope) string { return textFor(cx, textReplaceThem) }
+
+// ReplaceThem is the package's ReplaceThem in the language of msgs.
+func (msgs Messages) ReplaceThem() string { return msgs.text(textReplaceThem) }
+
+// Imported says "{n, plural, one {# key imported} other {# keys imported}}"
+// in the language the app shows under cx.
+func Imported(cx *core.Scope, n int) string { return For(cx).Imported(n) }
+
+// Imported is the package's Imported in the language of msgs.
+func (msgs Messages) Imported(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Imported(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "imported", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Imported; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "imported", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Imported; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" key imported")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" keys imported")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已导入 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个键")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ImportedExpired says "{n, plural, one {# key imported} other {# keys imported}}. {m, plural, one {# had expired.} other {# had expired.}}"
+// in the language the app shows under cx.
+func ImportedExpired(cx *core.Scope, n int, m int) string { return For(cx).ImportedExpired(n, m) }
+
+// ImportedExpired is the package's ImportedExpired in the language of msgs.
+func (msgs Messages) ImportedExpired(n int, m int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ImportedExpired(n, m))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "importedExpired", n, m); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ImportedExpired; f != nil {
+					return f(n, m)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "importedExpired", n, m); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ImportedExpired; f != nil {
+					return f(n, m)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" key imported")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" keys imported")
+			}
+			b.WriteString(". ")
+			switch i18n.Cardinal("en", float64(m)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(m))))
+				b.WriteString(" had expired.")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(m))))
+				b.WriteString(" had expired.")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已导入 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个键")
+			}
+			b.WriteString("，")
+			switch i18n.Cardinal("zh-Hans", float64(m)) {
+			default:
+				b.WriteString("另有 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(m)))
+				b.WriteString(" 个已过期")
+			}
+			b.WriteString("。")
+			return b.String()
+		}
+	}
+}
+
+// NotWritten says "{n, plural, one {Cloudflare could not write # key. Import again to try it once more.} other {Cloudflare could not write # keys. Import again to try them once more.}}"
+// in the language the app shows under cx.
+func NotWritten(cx *core.Scope, n int) string { return For(cx).NotWritten(n) }
+
+// NotWritten is the package's NotWritten in the language of msgs.
+func (msgs Messages) NotWritten(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotWritten(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notWritten", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotWritten; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notWritten", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotWritten; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Cloudflare could not write ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" key. Import again to try it once more.")
+			default:
+				b.WriteString("Cloudflare could not write ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" keys. Import again to try them once more.")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("Cloudflare 未能写入 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个键。再次导入即可重试。")
+			}
+			return b.String()
+		}
+	}
+}
+
+// NotWrittenKeys says "Not written"
+// in the language the app shows under cx.
+func NotWrittenKeys(cx *core.Scope) string { return textFor(cx, textNotWrittenKeys) }
+
+// NotWrittenKeys is the package's NotWrittenKeys in the language of msgs.
+func (msgs Messages) NotWrittenKeys() string { return msgs.text(textNotWrittenKeys) }
+
+// EmptyFile says "This file has no keys."
+// in the language the app shows under cx.
+func EmptyFile(cx *core.Scope) string { return textFor(cx, textEmptyFile) }
+
+// EmptyFile is the package's EmptyFile in the language of msgs.
+func (msgs Messages) EmptyFile() string { return msgs.text(textEmptyFile) }
+
+// NotList says "Not a JSON list of keys, as wrangler writes and reads it"
+// in the language the app shows under cx.
+func NotList(cx *core.Scope) string { return textFor(cx, textNotList) }
+
+// NotList is the package's NotList in the language of msgs.
+func (msgs Messages) NotList() string { return msgs.text(textNotList) }
+
+// NotPair says "Entry {n} is not a key with a value, both as text."
+// in the language the app shows under cx.
+func NotPair(cx *core.Scope, n string) string { return For(cx).NotPair(n) }
+
+// NotPair is the package's NotPair in the language of msgs.
+func (msgs Messages) NotPair(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotPair(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notPair", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotPair; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notPair", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotPair; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Entry " + msgs.arg(n) + " is not a key with a value, both as text."
+		case "zh-Hans":
+			return "第 " + n + " 项不是键和值都为文本的条目。"
+		}
+	}
+}
+
+// FileKey says "Entry {n} has a key that is empty, “.”, “..” or longer than 512 bytes."
+// in the language the app shows under cx.
+func FileKey(cx *core.Scope, n string) string { return For(cx).FileKey(n) }
+
+// FileKey is the package's FileKey in the language of msgs.
+func (msgs Messages) FileKey(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FileKey(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "fileKey", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FileKey; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "fileKey", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FileKey; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Entry " + msgs.arg(n) + " has a key that is empty, “.”, “..” or longer than 512 bytes."
+		case "zh-Hans":
+			return "第 " + n + " 项的键为空、是“.”或“..”，或超过 512 字节。"
+		}
+	}
+}
+
+// FileBase64 says "The value of {key} is not base64."
+// in the language the app shows under cx.
+func FileBase64(cx *core.Scope, key string) string { return For(cx).FileBase64(key) }
+
+// FileBase64 is the package's FileBase64 in the language of msgs.
+func (msgs Messages) FileBase64(key string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FileBase64(key))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "fileBase64", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FileBase64; f != nil {
+					return f(key)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "fileBase64", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FileBase64; f != nil {
+					return f(key)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The value of " + msgs.arg(key) + " is not base64."
+		case "zh-Hans":
+			return key + " 的值不是 base64。"
+		}
+	}
+}
+
+// FileValue says "The value of {key} is larger than 25 MB."
+// in the language the app shows under cx.
+func FileValue(cx *core.Scope, key string) string { return For(cx).FileValue(key) }
+
+// FileValue is the package's FileValue in the language of msgs.
+func (msgs Messages) FileValue(key string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FileValue(key))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "fileValue", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FileValue; f != nil {
+					return f(key)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "fileValue", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FileValue; f != nil {
+					return f(key)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The value of " + msgs.arg(key) + " is larger than 25 MB."
+		case "zh-Hans":
+			return key + " 的值超过 25 MB。"
+		}
+	}
+}
+
+// FileMetadata says "The metadata of {key} is longer than 1,024 bytes."
+// in the language the app shows under cx.
+func FileMetadata(cx *core.Scope, key string) string { return For(cx).FileMetadata(key) }
+
+// FileMetadata is the package's FileMetadata in the language of msgs.
+func (msgs Messages) FileMetadata(key string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FileMetadata(key))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "fileMetadata", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FileMetadata; f != nil {
+					return f(key)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "fileMetadata", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FileMetadata; f != nil {
+					return f(key)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The metadata of " + msgs.arg(key) + " is longer than 1,024 bytes."
+		case "zh-Hans":
+			return key + " 的元数据超过 1,024 字节。"
+		}
+	}
+}
+
+// FileTtl says "{key} would expire within a minute."
+// in the language the app shows under cx.
+func FileTtl(cx *core.Scope, key string) string { return For(cx).FileTtl(key) }
+
+// FileTtl is the package's FileTtl in the language of msgs.
+func (msgs Messages) FileTtl(key string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FileTtl(key))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "fileTtl", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FileTtl; f != nil {
+					return f(key)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "fileTtl", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FileTtl; f != nil {
+					return f(key)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(key) + " would expire within a minute."
+		case "zh-Hans":
+			return key + " 会在一分钟内过期。"
+		}
+	}
+}
 
 // Count says "{n, plural, one {# key} other {# keys}}"
 // in the language the app shows under cx.

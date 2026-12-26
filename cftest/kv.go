@@ -2,9 +2,11 @@ package cftest
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"mime"
 	"mime/multipart"
@@ -267,5 +269,83 @@ func kvData(s *Server) {
 		}
 		grown := 0.85 + float64(i)*0.003
 		return []map[string]any{{"max": map[string]any{"keyCount": math.Round(float64(len(ns.items)) * grown), "byteCount": math.Round(float64(size) * grown)}}}
+	}))
+	s.Handle("PUT "+base+"/{ns}/bulk", in(func(r *Request, ns *kvNamespace) Response {
+		var pairs []struct {
+			Key, Value *string
+			Expiration int64
+			TTL        *int64 `json:"expiration_ttl"`
+			Metadata   json.RawMessage
+			Base64     bool
+		}
+		if err := json.Unmarshal(r.Body, &pairs); err != nil {
+			return *refuse("could not parse the request's body as a list of key-value pairs")
+		}
+		if len(pairs) > 10_000 {
+			return *refuse("a request writes at most 10000 key-value pairs")
+		}
+		if len(r.Body) > 100_000_000 {
+			return Refuse(http.StatusRequestEntityTooLarge, 10021, "a request has at most 100 MB")
+		}
+		// One pair that cannot be refuses them all.
+		items := map[string]*kvItem{}
+		now := time.Now().Unix()
+		for _, p := range pairs {
+			if p.Key == nil || p.Value == nil || *p.Key == "" || len(*p.Key) > 512 {
+				return *refuse("a pair has a key of 1 to 512 bytes and a value")
+			}
+			item := &kvItem{value: []byte(*p.Value), expires: p.Expiration}
+			if p.Base64 {
+				var err error
+				if item.value, err = base64.StdEncoding.DecodeString(*p.Value); err != nil {
+					return *refuse("invalid base64 value")
+				}
+			}
+			if string(p.Metadata) != "null" {
+				item.metadata = p.Metadata
+			}
+			if p.TTL != nil {
+				item.expires = now + *p.TTL
+			}
+			switch {
+			case len(item.value) > 25<<20:
+				return Refuse(http.StatusRequestEntityTooLarge, 10021, "a value has at most 25 MiB")
+			case len(item.metadata) > 1024:
+				return *refuse("metadata exceeds the limit of 1024 bytes")
+			case item.expires > 0 && item.expires < now+59:
+				return *refuse("expiration must be at least 60 seconds in the future")
+			}
+			items[*p.Key] = item
+		}
+		maps.Copy(ns.items, items)
+		return Result(map[string]any{"successful_key_count": len(pairs), "unsuccessful_keys": []string{}})
+	}))
+	s.Handle("POST "+base+"/{ns}/bulk/get", in(func(r *Request, ns *kvNamespace) Response {
+		var in struct {
+			Keys         []string
+			WithMetadata bool
+		}
+		r.Decode(&in)
+		if len(in.Keys) == 0 || len(in.Keys) > 100 {
+			return *refuse("a request reads 1 to 100 keys")
+		}
+		values := map[string]any{}
+		for _, name := range in.Keys {
+			item := ns.items[name]
+			if item == nil {
+				values[name] = nil
+				continue
+			}
+			text := strings.ToValidUTF8(string(item.value), "\ufffd")
+			values[name] = text
+			if in.WithMetadata {
+				v := map[string]any{"value": text, "metadata": item.metadata}
+				if item.expires > 0 {
+					v["expiration"] = item.expires
+				}
+				values[name] = v
+			}
+		}
+		return Result(map[string]any{"values": values})
 	}))
 }
