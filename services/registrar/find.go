@@ -78,8 +78,8 @@ func (f *finder) screen(cx *core.Scope) base.NavPage {
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.Nothing(cx), TestID: "no-match"},
 					Columns: []kit.Column[Offer]{
 						{Title: locales.Domain(cx), Flex: 3, Text: func(o Offer) string { return o.Name }},
-						{Title: locales.FirstYear(cx), Width: 110, Text: func(o Offer) string { return money(cx, o.Price, o.Currency) }},
-						{Title: locales.Renewal(cx), Width: 120, Wide: true, Text: func(o Offer) string { return money(cx, o.Renewal, o.Currency) }},
+						{Title: locales.FirstYear(cx), Width: 110, End: true, Text: func(o Offer) string { return money(cx, o.Price, o.Currency) }},
+						{Title: locales.Renewal(cx), Width: 120, Wide: true, End: true, Text: func(o Offer) string { return money(cx, o.Renewal, o.Currency) }},
 						{Title: locales.Status(cx), Width: 130, Trailing: true, Text: func(o Offer) string { text, _ := standing(cx, o); return text }, Cell: offerBadge},
 					}}
 			}}
