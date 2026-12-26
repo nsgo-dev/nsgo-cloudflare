@@ -106,6 +106,8 @@ const (
 	textBringRecordsDetail
 	textFindRecords
 	textSetServers
+	textDnssecFirst
+	textDnssecFirstDetail
 	textAtRegistrar
 	textOthersStay
 	textCheckNow
@@ -284,6 +286,8 @@ var keyOfText = [numTexts]string{
 	"bringRecordsDetail",
 	"findRecords",
 	"setServers",
+	"dnssecFirst",
+	"dnssecFirstDetail",
 	"atRegistrar",
 	"othersStay",
 	"checkNow",
@@ -460,6 +464,8 @@ Bring over the current DNS records first
 Without them the site and its mail go offline once the name servers change.
 Find records
 Name servers to set at your registrar
+Turn DNSSEC off at the registrar first
+If it was on, wait 48 hours before you change the name servers, or the domain can become unreachable.
 No others may stay
 Those of your other DNS provider may stay
 Check now
@@ -636,6 +642,8 @@ DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名�
 缺少这些记录时，更换名称服务器会让网站和邮件中断。
 查找记录
 在注册商处设置这些名称服务器
+先在注册商处关闭 DNSSEC
+如果之前已开启，关闭后请等 48 小时再更换名称服务器，否则域名可能无法访问。
 不要保留其他名称服务器
 可以保留另一家 DNS 服务商的名称服务器
 立即检查
@@ -1129,6 +1137,20 @@ func SetServers(cx *core.Scope) string { return textFor(cx, textSetServers) }
 
 // SetServers is the package's SetServers in the language of msgs.
 func (msgs Messages) SetServers() string { return msgs.text(textSetServers) }
+
+// DnssecFirst says "Turn DNSSEC off at the registrar first"
+// in the language the app shows under cx.
+func DnssecFirst(cx *core.Scope) string { return textFor(cx, textDnssecFirst) }
+
+// DnssecFirst is the package's DnssecFirst in the language of msgs.
+func (msgs Messages) DnssecFirst() string { return msgs.text(textDnssecFirst) }
+
+// DnssecFirstDetail says "If it was on, wait 48 hours before you change the name servers, or the domain can become unreachable."
+// in the language the app shows under cx.
+func DnssecFirstDetail(cx *core.Scope) string { return textFor(cx, textDnssecFirstDetail) }
+
+// DnssecFirstDetail is the package's DnssecFirstDetail in the language of msgs.
+func (msgs Messages) DnssecFirstDetail() string { return msgs.text(textDnssecFirstDetail) }
 
 // Replacing says "Instead of {servers}"
 // in the language the app shows under cx.
