@@ -302,12 +302,17 @@ func logDialog(cx *core.Scope, open *core.Signal[bool], line LogLine) core.Node 
 			kit.CopyButton(cx, locales.LogLine(cx), line.title)),
 		ui.FormSection{Children: []core.Node{row(locales.Time(cx), kit.Time(cx, line.Time)), row(locales.Level(cx), line.Level.name(cx)), row(locales.LogEvent(cx), line.Event)}},
 	}
-	if len(line.Fields) > 0 {
-		details := make([]Setting, 0, len(line.Fields))
-		for _, f := range line.Fields {
+	details := make([]Setting, 0, len(line.Fields))
+	for _, f := range line.Fields {
+		// Without a message the error stands above already.
+		if line.Message != "" || f.Name != "error" {
 			details = append(details, Setting(f))
 		}
+	}
+	if len(details) > 0 {
 		children = append(children, pairs(locales.Details(cx), "log-details", details))
 	}
-	return kit.Info{Open: open, Title: locales.LogLine(cx), TestID: "log-line", Children: []core.Node{scrolled(children...)}}
+	return kit.Info{Open: open, Title: locales.LogLine(cx), TestID: "log-line", Children: []core.Node{
+		// A long line may be taller than the window, whose button it would push out.
+		core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.VStack(core.Style{Gap: 12}, children...)}}}}
 }
