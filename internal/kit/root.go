@@ -31,10 +31,62 @@ func minutes(cx *core.Scope) *core.Signal[int] {
 	return n
 }
 
-// Root is what every exported view renders through. It shows toasts over build's content unless a view above already does, so a view works alone in an app and nested in the console alike, and builds again when the language changes, since pages read their words as they are built.
-func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
-	content := core.Dynamic(func(cx *core.Scope) core.Node {
+// wordingKey has the language of the words a view was built with.
+var wordingKey = core.NewKey[*wording]("nsgo-cloudflare wording", nil)
+
+// wording follows the app's language, but waits while building the view again would take what the user is at: another language must not cost a secret typed in a dialog, or one that Cloudflare shows only once.
+type wording struct {
+	cx       *core.Scope
+	language *core.Signal[string]
+	// held counts what keeps the view as it is, and freed changes when one of them ends.
+	held  int
+	freed *core.Signal[int]
+}
+
+func newWording(cx *core.Scope) *wording {
+	w := &wording{cx: cx, language: core.NewSignal(cx, core.Untracked(cx, cx.Env().Language)), freed: core.NewSignal(cx, 0)}
+	cx.Effect(func() {
+		w.freed.Get()
 		cx.Env().Language()
+		// A dialog whose own words are built anew lets go for a moment.
+		cx.Post(func() {
+			if w.held == 0 {
+				w.language.Set(core.Untracked(cx, cx.Env().Language))
+			}
+		})
+	})
+	return w
+}
+
+// keepWords leaves the view as it was built while lost holds, whatever the language becomes.
+func keepWords(cx *core.Scope, lost func() bool) {
+	w := wordingKey.Use(cx)
+	if w == nil {
+		return
+	}
+	lost = core.NewMemo(cx, lost).Get
+	cx.Effect(func() {
+		if !lost() {
+			return
+		}
+		w.held++
+		cx.Cleanup(func() {
+			w.held--
+			// What closes may open something else at once, as a form that shows the secret it made.
+			w.cx.Post(func() { w.freed.Set(w.freed.GetUntracked() + 1) })
+		})
+	})
+}
+
+// Root is what every exported view renders through. It shows toasts over build's content unless a view above already does, so a view works alone in an app and nested in the console alike, and builds again when the language changes, since pages read their words as they are built. That waits for a dialog to close, and for a page to have nothing unsaved.
+func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
+	words := wordingKey.Use(cx)
+	if words == nil {
+		words = newWording(cx)
+		wordingKey.Provide(cx, words)
+	}
+	content := core.Dynamic(func(cx *core.Scope) core.Node {
+		words.language.Get()
 		// Only the language rebuilds the view: what build itself reads is taken once, as in any component.
 		return core.Untracked(cx, func() core.Node { return build(cx) })
 	})

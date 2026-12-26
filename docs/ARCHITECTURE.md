@@ -30,7 +30,7 @@ The library stores nothing. Flaredeck keeps the credentials in the system's keyc
 
 ## Views
 
-A view's `Render` calls `kit.Root`, which adds toasts and builds the view again when the language changes. Reads are `core.Resource`s and writes `kit.Task`s: both work on goroutines and come back on the engine's, and both end with their scope, so that leaving a page cancels its requests. A dialog closed while its request goes gives that request up. `kit.Refresh`, `kit.Search` and `kit.New` bind their shortcuts where they show, and `kit.Commands` has the page in front answer an app's menu. A playground of Workers AI belongs to its view rather than to its page, since nothing else keeps its answers.
+A view's `Render` calls `kit.Root`, which adds toasts and builds the view again when the language changes, once no dialog is open and no page has anything unsaved. Reads are `core.Resource`s and writes `kit.Task`s: both work on goroutines and come back on the engine's, and both end with their scope, so that leaving a page cancels its requests. A dialog closed while its request goes gives that request up. `kit.Refresh`, `kit.Search` and `kit.New` bind their shortcuts where they show, and `kit.Commands` has the page in front answer an app's menu. A playground of Workers AI belongs to its view rather than to its page, since nothing else keeps its answers.
 
 `kit.ProvideLeave` lets a console in one column give the first page of any service a way back to the sidebar, by a button and the system's back, without the service knowing about consoles. An app's own service gets the same from `console.Page`, or from `console.Back` for a title bar of its own.
 

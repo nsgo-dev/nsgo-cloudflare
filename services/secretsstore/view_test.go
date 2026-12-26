@@ -214,6 +214,20 @@ func TestRotate(t *testing.T) {
 	}
 }
 
+// TestLanguageWhileTyping keeps the value that was typed when the system's language changes, and speaks the new one once the dialog is closed.
+func TestLanguageWhileTyping(t *testing.T) {
+	app := open(t, cftest.Demo().Session(), 900)
+	choose(app, "rotate")
+	app.Type("id:secret-value", "hush-hush")
+	app.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-CN"})
+	if app.Find("id:secret-value").Text != "hush-hush" {
+		t.Fatal("the value went with the language")
+	}
+	app.Press("id:secret-form-submit")
+	app.WaitForGone("id:secret-form", wait)
+	app.WaitFor("text:创建密钥", wait)
+}
+
 // TestDuplicate offers the secret's own services and comment for the copy, under a name of its own.
 func TestDuplicate(t *testing.T) {
 	s := cftest.Demo()

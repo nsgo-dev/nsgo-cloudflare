@@ -90,21 +90,13 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 	}, p.follow)
 
 	body := kit.Async[Project]{Resource: p.project, Then: func(cx *core.Scope, get func() Project) core.Node {
-		return core.VStack(ui.FillRest,
-			p.tabs(cx),
-			core.Dynamic(func(cx *core.Scope) core.Node {
-				switch p.tab.Get() {
-				case tabDomains:
-					return p.domainsTab(cx, get)
-				case tabVariables:
-					return p.variablesTab(cx, get)
-				case tabFunctions:
-					return p.functionsTab(cx, get)
-				case tabSettings:
-					return p.settingsTab(cx, get)
-				}
-				return p.deploymentsTab(cx, get)
+		// Only another tab replaces what shows: what this reads as it is built, such as its words, would take what the tabs' dialogs hold.
+		return core.Untracked(cx, func() core.Node {
+			return core.VStack(ui.FillRest, p.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
+				tab := p.tab.Get()
+				return core.Untracked(cx, func() core.Node { return p.content(cx, tab, get) })
 			}))
+		})
 	}}
 	branch, deploying := core.NewSignal(cx, ""), core.NewSignal(cx, false)
 	var started Deployment
@@ -141,6 +133,21 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 			return ui.Button{Text: locales.Deploy(cx), Icon: lucide.Rocket, TestID: "upload", OnPress: upload.show}
 		}},
 	}}.Screen(cx)
+}
+
+// content is what the tab shows.
+func (p *projectPage) content(cx *core.Scope, tab string, get func() Project) core.Node {
+	switch tab {
+	case tabDomains:
+		return p.domainsTab(cx, get)
+	case tabVariables:
+		return p.variablesTab(cx, get)
+	case tabFunctions:
+		return p.functionsTab(cx, get)
+	case tabSettings:
+		return p.settingsTab(cx, get)
+	}
+	return p.deploymentsTab(cx, get)
 }
 
 func (p *projectPage) tabs(cx *core.Scope) core.Node {

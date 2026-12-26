@@ -631,6 +631,37 @@ func TestChinese(t *testing.T) {
 	app.WaitFor("text:当前部署", wait)
 }
 
+// TestLanguageWhileTyping keeps the secret that was typed when the system's language changes, and speaks the new one once the dialog is closed.
+func TestLanguageWhileTyping(t *testing.T) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	defer i18n.SetApp(nil)
+	for form, add := range map[string]func(app *nsgotest.App){
+		"secret": func(app *nsgotest.App) {
+			open(t, app, "acme-api", "secrets")
+			app.WaitFor("id:add-secret", wait)
+			app.Press("id:add-secret")
+			app.Type("id:secret-name", "API_TOKEN")
+		},
+		"binding": func(app *nsgotest.App) {
+			open(t, app, "acme-api", "overview")
+			addBinding(app, "secret_text", "API_TOKEN")
+		},
+	} {
+		app := start(t, cftest.Demo(), 900)
+		add(app)
+		app.Type("id:secret-value", "hush-hush")
+		env := desktop
+		env.Locale = "zh-CN"
+		app.SetEnvironment(env)
+		if app.Find("id:secret-value").Text != "hush-hush" || app.Find("id:"+form+"-name").Text != "API_TOKEN" {
+			t.Fatalf("the %s went with the language", form)
+		}
+		app.Press("id:" + form + "-form-submit")
+		app.WaitForGone("id:"+form+"-form", wait)
+		app.WaitFor("text:新建 Worker", wait)
+	}
+}
+
 // pick has the user pick a small module of that name when the app asks for a file.
 func pick(t *testing.T, app *nsgotest.App, name string) {
 	t.Helper()

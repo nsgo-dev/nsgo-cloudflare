@@ -159,6 +159,7 @@ func openPage(cx *core.Scope) {
 
 // Covers says that a dialog is over the page while shown holds. A Form, a Confirm and an Info say so themselves.
 func Covers(cx *core.Scope, shown func() bool) {
+	keepWords(cx, shown)
 	c := CommandsKey.Use(cx)
 	if c == nil {
 		return

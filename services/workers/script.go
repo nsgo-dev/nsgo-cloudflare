@@ -109,19 +109,23 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 			kit.More(core.NewSignal(cx, false), locales.More(cx), kit.InDashboard(cx, kit.DashWorker.In(p.AccountID, r.script)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: s.delete}),
 		},
 		Body: core.Group{s.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
-			switch s.tab.Get() {
-			case tabLogs:
-				return s.logTab(cx)
-			case tabDeployments:
-				return s.history(cx)
-			case tabTriggers:
-				return s.triggers(cx)
-			case tabSecrets:
-				return s.secretList(cx)
-			case tabCode:
-				return s.code(cx)
-			}
-			return s.overview(cx)
+			tab := s.tab.Get()
+			// Only another tab replaces this one: what it reads as it is built, such as its words, would take what its dialogs hold.
+			return core.Untracked(cx, func() core.Node {
+				switch tab {
+				case tabLogs:
+					return s.logTab(cx)
+				case tabDeployments:
+					return s.history(cx)
+				case tabTriggers:
+					return s.triggers(cx)
+				case tabSecrets:
+					return s.secretList(cx)
+				case tabCode:
+					return s.code(cx)
+				}
+				return s.overview(cx)
+			})
 		}), s.confirm}}.Screen(cx)
 }
 
