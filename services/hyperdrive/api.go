@@ -4,6 +4,9 @@ package hyperdrive
 import (
 	"cmp"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"net"
 	"net/url"
@@ -214,15 +217,58 @@ type Certificate struct {
 	Expires time.Time
 }
 
+// Upload is a certificate to upload: one authority's that signed databases' certificates, or a client's with the authorities between, and its key.
+type Upload struct {
+	Name string
+	CA   bool
+	// PEM is the certificate, and Key a client's private key, which Cloudflare never gives back.
+	PEM, Key string
+}
+
+var (
+	// ErrCertificate says that Upload.PEM is not a certificate.
+	ErrCertificate = errors.New("hyperdrive: not a certificate in PEM format")
+	// ErrBundle says that Upload.PEM has several authorities, of which Hyperdrive takes one.
+	ErrBundle = errors.New("hyperdrive: more than one certificate authority")
+	// ErrKey says that Upload.Key is not the key of the certificate, or is locked with a password.
+	ErrKey = errors.New("hyperdrive: not the private key of the certificate")
+)
+
+// Check says what Cloudflare would not take of the upload.
+func (u Upload) Check() error {
+	count := 0
+	for rest := []byte(u.PEM); ; count++ {
+		var block *pem.Block
+		if block, rest = pem.Decode(rest); block == nil {
+			break
+		}
+		if _, err := x509.ParseCertificate(block.Bytes); err != nil || block.Type != "CERTIFICATE" {
+			return ErrCertificate
+		}
+	}
+	switch {
+	case count == 0:
+		return ErrCertificate
+	case u.CA && count > 1:
+		return ErrBundle
+	case !u.CA:
+		if _, err := tls.X509KeyPair([]byte(u.PEM), []byte(u.Key)); err != nil {
+			return ErrKey
+		}
+	}
+	return nil
+}
+
 // Client reads and changes the configurations of accounts.
 type Client struct {
 	configs      *cfhyperdrive.ConfigService
 	certificates *cfmtls.MTLSCertificateService
+	enabled      *cfhyperdrive.MTLSService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{configs: cfhyperdrive.NewConfigService(s.Options()...), certificates: cfmtls.NewMTLSCertificateService(s.Options()...)}
+	return &Client{configs: cfhyperdrive.NewConfigService(s.Options()...), certificates: cfmtls.NewMTLSCertificateService(s.Options()...), enabled: cfhyperdrive.NewMTLSService(s.Options()...)}
 }
 
 // rawConfig decodes a configuration directly without the SDK's union reflection.
@@ -495,4 +541,26 @@ func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certific
 	}
 	slices.SortStableFunc(list, func(a, b Certificate) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
+}
+
+// UploadCertificate uploads a certificate to the account and enables it for Hyperdrive, which takes no other. When only the second fails, it returns the certificate as well as the error, for EnableCertificate. It needs the permission to change certificates.
+func (c *Client) UploadCertificate(ctx context.Context, accountID string, u Upload) (Certificate, error) {
+	p := cfmtls.MTLSCertificateNewParams{AccountID: cloudflare.F(accountID), CA: cloudflare.F(u.CA), Certificates: cloudflare.F(u.PEM)}
+	if u.Name != "" {
+		p.Name = cloudflare.F(u.Name)
+	}
+	if !u.CA {
+		p.PrivateKey = cloudflare.F(u.Key)
+	}
+	made, err := c.certificates.New(ctx, p, session.Once())
+	if err != nil {
+		return Certificate{}, err
+	}
+	return Certificate{ID: made.ID, Name: made.Name, CA: made.CA, Expires: made.ExpiresOn}, c.EnableCertificate(ctx, accountID, made.ID)
+}
+
+// EnableCertificate lets configurations use an uploaded certificate, which Cloudflare then takes to its network.
+func (c *Client) EnableCertificate(ctx context.Context, accountID, id string) error {
+	_, err := c.enabled.Bind(ctx, cfhyperdrive.MTLSBindParams{AccountID: cloudflare.F(accountID), MTLSCertificateID: cloudflare.F(id), Enabled: cloudflare.F(true)})
+	return err
 }

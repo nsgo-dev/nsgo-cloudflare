@@ -77,6 +77,18 @@ noCertificates: "No certificates uploaded"
 certificateId:
   message: "Certificate ID"
   description: "Placeholder of a field that takes the ID of an uploaded certificate, where the certificates cannot be listed."
+upload: "Upload"
+uploadCa: "Upload a CA certificate"
+uploadClient: "Upload a client certificate"
+certificate: "Certificate"
+privateKey: "Private key"
+chooseFile: "Choose file"
+chooseFileOf:
+  message: "Choose a file: {field}"
+  description: "What a screen reader calls the button that reads a certificate or its key from a file."
+badCertificate: "Not a certificate in PEM format"
+oneCa: "One CA certificate only, not a bundle"
+badKey: "Not this certificate's key, or locked with a password"
 managed:
   message: "PlanetScale"
   description: "The company whose database this is. Cloudflare keeps its credentials."

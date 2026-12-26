@@ -2,6 +2,7 @@ package hyperdrive
 
 import (
 	"context"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -123,7 +124,9 @@ type detail struct {
 	cx     *core.Scope
 	id     string
 	config *core.Resource[Config]
-	format *core.Signal[string]
+	// certificates have the names of those the configuration uses. A token that may not list them leaves their IDs.
+	certificates *core.Resource[[]Certificate]
+	format       *core.Signal[string]
 }
 
 func newDetail(p *page, cx *core.Scope, c Config) *detail {
@@ -131,12 +134,25 @@ func newDetail(p *page, cx *core.Scope, c Config) *detail {
 	d.config = core.NewResourceWithValue(cx, c, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Config, error) {
 		return p.client.Get(ctx, p.AccountID, d.id)
 	})
+	used := core.NewMemo(cx, func() string { return d.now().TLS.CA + d.now().TLS.Client })
+	d.certificates = kit.NewResource(cx, p.Session, p.AccountID, func() (string, bool) { return used.Get(), used.Get() != "" }, func(ctx context.Context, _ string, _ core.ResourceInfo) ([]Certificate, error) {
+		return p.client.Certificates(ctx, p.AccountID)
+	})
 	return d
 }
 
 func (d *detail) now() Config {
 	c, _ := d.config.Get()
 	return c
+}
+
+// certificate is the name of an uploaded certificate, or its ID while the name is not known.
+func (d *detail) certificate(id string) string {
+	list, _ := d.certificates.Get()
+	if i := slices.IndexFunc(list, func(c Certificate) bool { return c.ID == id && c.Name != "" }); i >= 0 {
+		return list[i].Name
+	}
+	return id
 }
 
 // set shows c, which Cloudflare just answered, and reads it again: a load asked before would put back what it was.
@@ -152,10 +168,15 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 			d.nav.Push(route{form: true, config: core.Untracked(cx, d.now), from: d})
 		}}
 	body := kit.Async[Config]{Resource: d.config, Then: func(cx *core.Scope, get func() Config) core.Node {
-		return kit.Scroll(core.Dynamic(func(cx *core.Scope) core.Node { return core.VStack(core.Style{Gap: 20}, sections(cx, get())...) }), d.binding(cx))
+		return kit.Scroll(core.Dynamic(func(cx *core.Scope) core.Node {
+			return core.VStack(core.Style{Gap: 20}, sections(cx, get(), d.certificate)...)
+		}), d.binding(cx))
 	}}
 	return kit.Page{TitleFunc: func() string { return d.now().Name }, Body: body, Back: func() { d.nav.Pop(1) }, TestID: "config-page",
-		Actions: []core.Node{kit.Refresh(cx, d.config.Loading, d.config.Refetch), d.menu(cx), edit}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.config.Loading() || d.certificates.Loading() }, func() {
+			d.config.Refetch()
+			d.certificates.Refetch()
+		}), d.menu(cx), edit}}.Screen(cx)
 }
 
 func (d *detail) menu(cx *core.Scope) core.Node {
@@ -184,8 +205,8 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 	)
 }
 
-// sections are what the configuration says.
-func sections(cx *core.Scope, c Config) []core.Node {
+// sections are what the configuration says, with the names of its certificates.
+func sections(cx *core.Scope, c Config, certificate func(id string) string) []core.Node {
 	row := func(title, value, testID string) core.Node {
 		return ui.FormRow{Title: title, Value: func() string { return value }, TestID: testID}
 	}
@@ -229,10 +250,10 @@ func sections(cx *core.Scope, c Config) []core.Node {
 	if c.Origin.Service == "" {
 		security := []core.Node{row(locales.Mode(cx), modeText(cx, c.TLS.Mode), "tls-mode")}
 		if c.TLS.CA != "" {
-			security = append(security, copied(locales.Ca(cx), c.TLS.CA))
+			security = append(security, kit.Value(cx, locales.Ca(cx), func() string { return certificate(c.TLS.CA) }))
 		}
 		if c.TLS.Client != "" {
-			security = append(security, copied(locales.ClientCertificate(cx), c.TLS.Client))
+			security = append(security, kit.Value(cx, locales.ClientCertificate(cx), func() string { return certificate(c.TLS.Client) }))
 		}
 		list = append(list, ui.FormSection{Title: locales.Security(cx), Children: security})
 	}

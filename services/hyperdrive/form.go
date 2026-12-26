@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
@@ -75,7 +76,7 @@ func newForm(p *page, cx *core.Scope, r route) *form {
 		host: text(c.Origin.Host), port: number(port), accessID: text(c.Origin.AccessClientID), service: text(c.Origin.Service), database: text(c.Database), user: text(c.User), password: text(""), accessSecret: text(""),
 		cached: core.NewSignal(cx, !c.Caching.Off), maxAge: text(strconv.FormatInt(seconds(c.Caching.MaxAge), 10)), stale: text(strconv.FormatInt(seconds(c.Caching.Stale), 10)), limit: number(c.ConnectionLimit),
 		mode: text(string(c.TLS.Mode)), ca: text(c.TLS.CA), clientCert: text(c.TLS.Client)}
-	f.certificates = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Certificate, error) {
+	f.certificates = kit.NewResource(cx, p.Session, p.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Certificate, error) {
 		return p.client.Certificates(ctx, p.AccountID)
 	})
 	f.services = kit.NewResource(cx, p.Session, p.AccountID, func() (struct{}, bool) { return struct{}{}, f.reach.Get() == reachVPC }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]vpc.Service, error) {
@@ -436,8 +437,18 @@ func (f *form) serviceField(cx *core.Scope) core.Node {
 		}}
 }
 
-// certificate chooses one of the account's certificates, or takes its ID where the token may not list them.
+// certificate chooses one of the account's certificates, or takes its ID where the token may not list them, and uploads another.
 func (f *form) certificate(cx *core.Scope, label string, s *core.Signal[string], ca bool, testID string) core.Node {
+	choice := f.choice(label, s, ca, testID)
+	if kit.ReadOnlyKey.Use(cx) {
+		return choice
+	}
+	u := newUpload(cx, f, s, ca, testID+"-upload")
+	return core.VStack(core.Style{Gap: 8}, choice,
+		ui.Button{Text: locales.Upload(cx), Label: u.title(cx), Icon: lucide.Upload, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, Style: core.Style{AlignSelf: core.AlignStart}, OnPress: func() { u.open.Set(true) }, TestID: testID + "-upload"}, u)
+}
+
+func (f *form) choice(label string, s *core.Signal[string], ca bool, testID string) core.Node {
 	return core.Show{When: func() bool { return f.certificates.Err() != nil },
 		Then: func(cx *core.Scope) core.Node {
 			return kit.TextField(label, s, ui.Input{Placeholder: locales.CertificateId(cx), TestID: testID + "-id"})
