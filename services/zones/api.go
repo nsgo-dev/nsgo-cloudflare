@@ -15,6 +15,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/healthchecks"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/origin_ca_certificates"
+	"github.com/cloudflare/cloudflare-go/v7/speed"
 	"github.com/cloudflare/cloudflare-go/v7/ssl"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
@@ -72,6 +73,7 @@ type Client struct {
 	health      *healthchecks.HealthcheckService
 	clients     *client_certificates.ClientCertificateService
 	custom      *custom_certificates.CustomCertificateService
+	speed       *speed.SpeedService
 }
 
 // NewClient returns a client sending its requests as s.
@@ -80,7 +82,7 @@ func NewClient(s *session.Session) *Client {
 		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...),
 		validations: ssl.NewVerificationService(s.Options()...), universal: ssl.NewUniversalSettingService(s.Options()...),
 		origin: origin_ca_certificates.NewOriginCACertificateService(s.Options()...), health: healthchecks.NewHealthcheckService(s.Options()...),
-		clients: client_certificates.NewClientCertificateService(s.Options()...), custom: custom_certificates.NewCustomCertificateService(s.Options()...)}
+		clients: client_certificates.NewClientCertificateService(s.Options()...), custom: custom_certificates.NewCustomCertificateService(s.Options()...), speed: speed.NewSpeedService(s.Options()...)}
 }
 
 // zoneJSON decodes a zone directly without the SDK's reflection-heavy metadata structs.

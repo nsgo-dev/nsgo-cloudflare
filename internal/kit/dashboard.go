@@ -27,6 +27,7 @@ const (
 	DashHostnames      Place = "{}/ssl-tls/custom-hostnames"
 	DashSecurity       Place = "{}/security/settings"
 	DashSpeed          Place = "{}/speed/optimization"
+	DashSpeedTests     Place = "{}/speed/test"
 	DashRules          Place = "{}/rules/overview"
 	DashPageRules      Place = "{}/rules/page-rules"
 	DashErrorPages     Place = "{}/error-pages"
