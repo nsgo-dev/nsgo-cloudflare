@@ -30,6 +30,7 @@ type finder struct {
 	open  *core.Signal[bool]
 	query *core.Signal[string]
 	lists *core.Signal[map[listed]list]
+	marks *marker
 }
 
 // listed is whose list one is.
@@ -42,8 +43,8 @@ type list struct {
 	err     error
 }
 
-func newFinder(cx *core.Scope, v View, accounts func() []session.Account, account func() session.Account, lead func(string, Place)) *finder {
-	f := &finder{view: v, cx: cx, account: account, accounts: accounts, lead: lead, open: core.NewSignal(cx, false), query: core.NewSignal(cx, ""), lists: core.NewSignalFunc(cx, map[listed]list{}, nil)}
+func newFinder(cx *core.Scope, v View, accounts func() []session.Account, account func() session.Account, lead func(string, Place), marks *marker) *finder {
+	f := &finder{view: v, cx: cx, account: account, accounts: accounts, lead: lead, open: core.NewSignal(cx, false), query: core.NewSignal(cx, ""), lists: core.NewSignalFunc(cx, map[listed]list{}, nil), marks: marks}
 	cx.OnKeyWith(findShortcut, core.KeyOptions{When: core.KeyAlways, YieldsToMenu: true, Title: func() string { return locales.Find(cx) }}, f.show)
 	cx.Effect(func() {
 		if f.open.Get() {
@@ -112,23 +113,30 @@ func (f *finder) found() []base.CommandItem {
 	if account, place, ok := ParseDashboardURL(query); ok {
 		return f.address(account, place)
 	}
-	var services []base.CommandItem
+	var services, marks []base.CommandItem
 	// A website has so many pages that they would keep what the other services have out of sight.
 	var rest, last [][]base.CommandItem
 	account := f.account().ID
 	for i, s := range f.view.ServicesFunc() {
-		title := s.Title(f.cx)
+		name := s.Title(f.cx)
 		var icon *core.SVG
 		if s.Icon != nil {
 			icon = s.Icon()
 		}
-		services = append(services, base.CommandItem{ID: Place{Service: s.ID}.id(), Label: title, Icon: icon, Group: locales.Services(f.cx), Shortcut: ServiceShortcut(i)})
+		if query != "" && f.lists.Get()[listed{account, s.ID}].items == nil {
+			// Its list may not be read before its view is, but what the user had open there can be found.
+			all := f.marks.marks()
+			for _, m := range known([]Service{s}, slices.Concat(all.Pinned, all.others())) {
+				marks = append(marks, base.CommandItem{ID: m.id(), Label: title(f.cx, s, m.Mark), Icon: icon, Group: name, Keywords: []string{m.Item, name}})
+			}
+		}
+		services = append(services, base.CommandItem{ID: Place{Service: s.ID}.id(), Label: name, Icon: icon, Group: locales.Services(f.cx), Shortcut: ServiceShortcut(i)})
 		if query == "" {
 			continue
 		}
 		var items, pages []base.CommandItem
 		for _, item := range f.lists.Get()[listed{account, s.ID}].items {
-			items = append(items, base.CommandItem{ID: Place{Service: s.ID, Item: item.ID}.id(), Label: item.Name, Icon: icon, Group: title, Keywords: []string{item.ID, title}})
+			items = append(items, base.CommandItem{ID: Place{Service: s.ID, Item: item.ID}.id(), Label: item.Name, Icon: icon, Group: name, Keywords: []string{item.ID, name}})
 			for _, p := range s.pages {
 				page := p.Title(f.cx)
 				pages = append(pages, base.CommandItem{ID: Place{Service: s.ID, Item: item.ID, Page: p.ID}.id(), Label: item.Name + " · " + page, Icon: p.Icon(), Group: locales.WebsitePages(f.cx)})
@@ -136,12 +144,32 @@ func (f *finder) found() []base.CommandItem {
 		}
 		rest, last = append(rest, items), append(last, pages)
 	}
+	if query == "" {
+		all := f.marks.marks()
+		pinned, lately := known(f.view.ServicesFunc(), all.Pinned), known(f.view.ServicesFunc(), all.others())
+		called := titles(f.cx, slices.Concat(pinned, lately))
+		for _, m := range pinned {
+			marks = append(marks, mark(m, called(m), locales.Pinned(f.cx)))
+		}
+		for _, m := range lately {
+			marks = append(marks, mark(m, called(m), locales.Recent(f.cx)))
+		}
+		return append(marks, services...)
+	}
 	all := base.FilterCommands(services, query)
-	for _, part := range slices.Concat(rest, last) {
+	for _, part := range slices.Concat(rest, [][]base.CommandItem{marks}, last) {
 		part = base.FilterCommands(part, query)
 		all = append(all, part[:min(len(part), most)]...)
 	}
 	return all
+}
+
+func mark(m marked, name, group string) base.CommandItem {
+	item := base.CommandItem{ID: m.id(), Label: name, Group: group}
+	if m.service.Icon != nil {
+		item.Icon = m.service.Icon()
+	}
+	return item
 }
 
 // address is what the dialog offers for a pasted address of Cloudflare's dashboard.

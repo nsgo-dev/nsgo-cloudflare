@@ -84,3 +84,5 @@ openAddress:
   description: "name is that of a service or of something in one, such as acme-api."
 otherAccount: "This address is in an account that your credentials do not reach"
 retry: "Retry"
+pinned: "Pinned"
+recent: "Recent"

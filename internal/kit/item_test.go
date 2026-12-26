@@ -147,14 +147,14 @@ func TestFollowLanguage(t *testing.T) {
 
 // TestFollowQuiet passes over an item that may well not be there.
 func TestFollowQuiet(t *testing.T) {
-	s := &shelf{load: func() ([]string, error) { return []string{"a"}, nil }}
+	s, gone := &shelf{load: func() ([]string, error) { return []string{"a"}, nil }}, false
 	app := start(t, func(cx *core.Scope) core.Node {
-		kit.VisitKey.Provide(cx, &kit.Visit{Item: "b", Quiet: true})
+		kit.VisitKey.Provide(cx, &kit.Visit{Item: "b", Quiet: true, Gone: func() { gone = true }})
 		return kit.Root(cx, s.build)
 	})
 	app.WaitUntil(wait, func() bool { return s.books.State() == core.ResourceReady })
 	app.Settle()
-	if app.Exists("text:Not found") {
+	if gone || app.Exists("text:Not found") {
 		t.Error("the item is said to be gone")
 	}
 }

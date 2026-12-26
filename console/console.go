@@ -3,6 +3,7 @@ package console
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -46,6 +47,8 @@ type View struct {
 	Place *core.Signal[Place]
 	// Link, when set, is the address that brings the app's users back to a place in an account, for the menus of the pages to copy. It is in the app's own URL scheme.
 	Link func(account string, place Place) string
+	// Marks, when set, keeps what the user pins and had open lately, which the sidebar and the finder then show.
+	Marks Keeper
 	// Opened has a narrow window start with the selected service, and not with the sidebar.
 	Opened bool
 	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
@@ -228,7 +231,11 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			})
 		})
 	}
-	find := newFinder(cx, v, accounts, account.Get, lead)
+	marks := &marker{cx: cx, keeper: v.Marks, account: func() string { return account.Get().ID }, place: v.Place.Get}
+	if v.Marks != nil {
+		kit.PinKey.Provide(cx, marks.pin())
+	}
+	find := newFinder(cx, v, accounts, account.Get, lead, marks)
 	var link func() string
 	if v.Link != nil {
 		link = func() string {
@@ -256,7 +263,13 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			return base.AllColumns
 		},
 		OnVisibilityChange: func(c base.ColumnVisibility) { detail.Set(c == base.DetailOnly) },
-		Sidebar: v.sidebar(find.show, accounts, account.Get, selected.Get, pick, func(id string) {
+		Sidebar: v.sidebar(find.show, marks, accounts, account.Get, selected.Get, func(id string) {
+			if place, ok := marks.placeOf(id); ok {
+				lead(account.GetUntracked().ID, place)
+				return
+			}
+			pick(id)
+		}, func(id string) {
 			if id != account.GetUntracked().ID {
 				leave(func() {
 					cx.Batch(func() {
@@ -278,7 +291,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 				// With another account alone, what was open belongs to the one before, though this one may have something of the same name.
 				quiet := of != "" && at == told && a.ID != of
 				of, told = a.ID, at
-				kit.VisitKey.Provide(cx, &kit.Visit{Item: at.Item, Page: at.Page, Quiet: quiet, Lists: func(items []kit.Item) { find.hear(a.ID, id, items) }, Shows: func(i kit.Item) {
+				kit.VisitKey.Provide(cx, &kit.Visit{Item: at.Item, Page: at.Page, Quiet: quiet, Lists: func(items []kit.Item) { find.hear(a.ID, id, items) }, Gone: func() { marks.lose(at) }, Shows: func(i kit.Item) {
 					now := Place{Service: id, Item: i.ID, Page: i.Page}
 					if i.ID == "" && v.Place.GetUntracked().Service != id {
 						// The service shows for want of one that was asked for.
@@ -286,6 +299,9 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 					}
 					told, known = now, now
 					v.Place.Set(now)
+					if i.ID != "" {
+						marks.visit(Mark{now, i.Name})
+					}
 				}})
 				for _, s := range v.ServicesFunc() {
 					if s.ID == id {
@@ -298,7 +314,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	}}
 }
 
-func (v View) sidebar(find func(), accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
+func (v View) sidebar(find func(), marks *marker, accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		sections := func() []ui.SidebarSection {
 			var sections []ui.SidebarSection
@@ -312,6 +328,13 @@ func (v View) sidebar(find func(), accounts func() []session.Account, account fu
 				}
 				last := &sections[len(sections)-1]
 				last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID})
+			}
+			if all := marks.sections(cx, v.ServicesFunc()); len(all) > 0 {
+				at := 0
+				if len(sections) > 0 && sections[0].Title == "" {
+					at = 1
+				}
+				sections = slices.Insert(sections, at, all...)
 			}
 			return sections
 		}

@@ -75,6 +75,7 @@ console.View{Session: s}
 | `Selected`、`Account` | 保存所选服务和账户 ID 的信号，供应用在下次打开时回到原处 |
 | `Place` | 保存用户所在位置的信号：服务、其中打开的项目，以及网站的页面。写入它就会直接跳转到那里，不会询问；需要询问时先用 [`Leaver`](#关闭前先询问) |
 | `Link` | 用应用自己的 URL scheme 给出某个账户中某处的地址。设置后，页面的菜单里会有**复制链接** |
+| `Marks` | 保存用户固定和最近打开的项目的 `console.Keeper`。设置后，菜单里会有**固定**，侧边栏和查找对话框会显示这两类项目 |
 | `ServicesFunc` | 以函数给出服务，供用户可以随时隐藏服务或调整顺序的应用使用 |
 | `Opened` | 手机上先显示所选的服务，而不是侧边栏 |
 | `Footer` | 侧边栏下方的节点，例如设置按钮 |
@@ -83,6 +84,29 @@ console.View{Session: s}
 `console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。传给它的页面会成为[每个网站的页面](#给每个网站添加页面)。
 
 `console.ParseDashboardURL` 把 Cloudflare 控制台的地址转换为 `Place` 和它所属的账户，供接受用户粘贴地址的应用使用。
+
+### 保存固定的项目
+
+`console.Keeper` 负责读写一个账户的 `Marks`，也就是固定的和最近打开的项目的名称和 ID。在 `Marks` 方法里读取信号，控制台就会跟随它更新。下面的实现把它们存进应用的存储：
+
+```go
+type pins struct {
+	stored *core.Persisted[map[string]console.Marks]
+}
+
+func (p pins) Marks(account string) console.Marks { return p.stored.Get()[account] }
+
+func (p pins) Keep(account string, m console.Marks) {
+	all := maps.Clone(p.stored.GetUntracked())
+	all[account] = m
+	_ = p.stored.Set(all)
+}
+
+keeper := pins{core.NewPersisted(cx, "pins", map[string]console.Marks{}, core.PersistOptions{})}
+console.View{Session: s, Marks: keeper}
+```
+
+用户退出登录时，对存储的值调用 `Reset`。
 
 ## 关闭前先询问
 

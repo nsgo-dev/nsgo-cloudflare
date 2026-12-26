@@ -61,6 +61,7 @@ func (s *state) change(edit func(*logins)) {
 		l.Last = ""
 	}
 	_ = s.loginsStored.Set(l)
+	s.marks.follow()
 }
 
 // using is the key of the login the window shows, empty at the sign-in page and in the demo.
@@ -321,6 +322,7 @@ func (s *state) replace(key string) {
 	}
 	for _, o := range all {
 		if o.Key != key && o.ID == all[i].ID {
+			s.marks.inherit(o.Key, key)
 			s.forget(o.Key)
 		}
 	}
