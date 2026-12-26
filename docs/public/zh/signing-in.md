@@ -22,7 +22,7 @@ order: 5
 
 | 用于 | 键 |
 | --- | --- |
-| 账户、审计日志 | `account_settings`（read） |
+| 账户、成员、审计日志 | `account_settings`（read） |
 | 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`（read）、`analytics`（read） |
 | DNS | `dns` |
 | Email Routing | `email_routing_rule`、`email_routing_address` |
@@ -50,6 +50,10 @@ order: 5
 
 - 管理自己的令牌：用 Cloudflare 的 **Create additional tokens** 模板创建。
 - 管理账户的令牌：加上 **Account API Tokens: Edit** 权限。
+
+### 管理成员
+
+预先填好的权限只让 Flaredeck 列出成员，不能改动。要邀请成员、更改角色或移除成员，请给令牌加上 **Account Settings: Edit** 权限，并且令牌所属的用户必须是超级管理员，邮箱已经验证。
 
 ## 用 Global API Key 登录
 

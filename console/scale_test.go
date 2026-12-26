@@ -55,6 +55,7 @@ func TestLargeAccount(t *testing.T) {
 		"access":         {account + "access/apps", "id", "name", "app", 1000, 100},
 		"tunnels":        {account + "cfd_tunnel", "id", "name", "tunnel", 500, 100},
 		"turnstile":      {account + "challenges/widgets", "sitekey", "name", "widget", 1000, 100},
+		"members":        {account + "members", "id", "email", "member", 500, 50},
 		"tokens":         {"/user/tokens", "id", "name", "token", 500, 50},
 	} {
 		t.Run(service, func(t *testing.T) {

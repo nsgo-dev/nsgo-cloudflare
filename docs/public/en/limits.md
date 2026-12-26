@@ -26,6 +26,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | DNS | Adding and editing types other than A, AAAA, CNAME, TXT, MX, NS and PTR. Others, such as SRV, can be viewed and deleted. |
 | Email Routing | Editing rules with matches or actions the form has no fields for. Rules from a Worker's Wrangler configuration change there. |
 | Firewall | Editing rate limiting rules, which are only listed. |
+| Members | Roles on single domains and user groups, which stay as they are when roles change here. Skipping the invitation email, and who may use the API. |
 | Pages | Creating projects and uploading files. A deployment started here builds a branch of the project's repository. |
 | Rules | Adding and editing page rules, which can be viewed and deleted. |
 

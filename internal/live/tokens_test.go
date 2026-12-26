@@ -7,11 +7,14 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func init() { reads["tokens"], reads["audit"] = readTokens, readAudit }
+func init() {
+	reads["tokens"], reads["audit"], reads["members"] = readTokens, readAudit, readMembers
+}
 
 func readTokens(t *testing.T, ctx context.Context, s *session.Session, account string) {
 	c := tokens.NewClient(s)
@@ -46,4 +49,13 @@ func readAudit(t *testing.T, ctx context.Context, s *session.Session, account st
 			t.Error("the second page of entries is the first again")
 		}
 	}
+}
+
+func readMembers(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := members.NewClient(s)
+	report[string](t, "me", nil)(c.Me(ctx))
+	for _, m := range first(report(t, "members", many[members.Member])(c.List(ctx, account))) {
+		report[members.Member](t, "member", nil)(c.Get(ctx, account, m.ID))
+	}
+	report(t, "roles", many[members.Role])(c.Roles(ctx, account))
 }

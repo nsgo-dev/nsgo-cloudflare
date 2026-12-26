@@ -29,7 +29,8 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Network and security | `access` | Applications, policies, groups, service tokens, the login log |
 | | `tunnels` | Cloudflare Tunnel: status, hostnames, connectors, tokens |
 | | `turnstile` | Widgets and their secrets |
-| Manage account | `tokens` | API tokens of the user and the account |
+| Manage account | `members` | People in the account, their roles, invitations |
+| | `tokens` | API tokens of the user and the account |
 | | `audit` | Who changed what in the account, and what it was before |
 
 Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file.

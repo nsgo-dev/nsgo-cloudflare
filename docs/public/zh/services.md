@@ -29,7 +29,8 @@ order: 2
 | 网络与安全 | `access` | 应用、策略、用户组、服务令牌、登录日志 |
 | | `tunnels` | Cloudflare Tunnel：状态、主机名、连接器、令牌 |
 | | `turnstile` | 小组件及其密钥 |
-| 管理账户 | `tokens` | 用户与账户的 API 令牌 |
+| 管理账户 | `members` | 账户里的人、他们的角色、邀请 |
+| | `tokens` | 用户与账户的 API 令牌 |
 | | `audit` | 谁改了账户里的什么，改之前是什么 |
 
 发布由多个模块组成或带静态资源的 Worker，只有客户端能做（[发布 Worker](clients.md#发布-worker)）。界面上可以用单个文件新建 Worker。
