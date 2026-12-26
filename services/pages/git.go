@@ -207,24 +207,17 @@ func (f *gitForm) dialogs(cx *core.Scope) core.Node {
 				}
 			}, Done: saved},
 		kit.Form{Open: f.open, Title: locales.EditGit(cx), TestID: "git-form", Reload: f.project.Refetch, Unsaved: f.changed, Valid: f.valid,
-			Fields: []core.Node{scrolled(cx,
+			Fields: []core.Node{
 				switched(locales.ProductionPushes(cx), f.production, "git-production"),
 				kit.Field{Label: locales.PreviewPushes(cx), Control: ui.Select[PreviewSetting]{Label: locales.PreviewPushes(cx), Options: previews, Value: f.previews.Get, OnChange: f.previews.Set, TestID: "git-previews", Style: core.Style{Width: core.Pct(100)}}},
 				core.Show{When: func() bool { return f.previews.Get() == SomePreviews }, Then: func(cx *core.Scope) core.Node {
 					return core.VStack(core.Style{Gap: 14}, list(locales.BranchIncludes(cx), f.branches, everything, "git-branches"), list(locales.BranchExcludes(cx), f.noBranches, "dependabot/*", "git-no-branches"))
 				}},
 				list(locales.PathIncludes(cx), f.paths, everything, "git-paths"), list(locales.PathExcludes(cx), f.noPaths, "docs/*", "git-no-paths"),
-				switched(locales.PrComments(cx), f.comments, "git-comments"))},
+				switched(locales.PrComments(cx), f.comments, "git-comments")},
 			Submit: func() func(ctx context.Context) error {
 				g := core.Untracked(cx, f.filled)
 				return func(ctx context.Context) error { return f.client.SetGit(ctx, f.AccountID, f.name, g) }
 			}, Done: saved},
 	}
-}
-
-// scrolled is the fields of a form too long for a phone.
-func scrolled(cx *core.Scope, children ...core.Node) core.Node {
-	return core.Scroll{StyleFunc: func() core.Style {
-		return core.Style{MaxHeight: core.Pt(max(160, cx.Env().Window().Height-180)), FlexShrink: core.Shrink(1)}
-	}, Children: []core.Node{core.VStack(core.Style{Gap: 14}, children...)}}
 }

@@ -272,6 +272,7 @@ const (
 	textDateRule
 	textLimitKept
 	textCreate
+	textCreateShort
 	textProjectCreated
 	textNameRule
 	textCreateNote
@@ -451,6 +452,7 @@ var keyOfText = [numTexts]string{
 	"dateRule",
 	"limitKept",
 	"create",
+	"createShort",
 	"projectCreated",
 	"nameRule",
 	"createNote",
@@ -628,6 +630,7 @@ Error page
 A date up to today, such as 2026-01-31.
 Cloudflare kept the CPU limit.
 Create project
+Create
 Project created
 Lowercase letters, digits and hyphens, and no hyphen first.
 It takes uploads, and cannot be connected to a repository later.
@@ -805,6 +808,7 @@ CPU 上限（毫秒，需要 Workers Paid）
 不晚于今天的日期，例如 2026-01-31。
 Cloudflare 保留了 CPU 上限。
 创建项目
+创建
 项目已创建
 只能用小写字母、数字和连字符，且不能以连字符开头。
 它接受上传，之后不能再连接存储库。
@@ -2723,6 +2727,13 @@ func Create(cx *core.Scope) string { return textFor(cx, textCreate) }
 
 // Create is the package's Create in the language of msgs.
 func (msgs Messages) Create() string { return msgs.text(textCreate) }
+
+// CreateShort says "Create"
+// in the language the app shows under cx.
+func CreateShort(cx *core.Scope) string { return textFor(cx, textCreateShort) }
+
+// CreateShort is the package's CreateShort in the language of msgs.
+func (msgs Messages) CreateShort() string { return msgs.text(textCreateShort) }
 
 // ProjectCreated says "Project created"
 // in the language the app shows under cx.

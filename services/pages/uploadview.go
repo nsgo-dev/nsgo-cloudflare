@@ -29,7 +29,7 @@ func (s *service) creation(cx *core.Scope) (button, dialog core.Node) {
 		Invalid: func() bool { n := strings.TrimSpace(name.Get()); return n != "" && !projectName.MatchString(n) }})
 	called.Rule = locales.NameRule(cx)
 	var made string
-	return button, kit.Form{Open: open, Title: locales.Create(cx), TestID: "create-form", Reload: s.projects.Refetch,
+	return button, kit.Form{Open: open, Title: locales.Create(cx), Action: locales.CreateShort(cx), TestID: "create-form", Reload: s.projects.Refetch,
 		Fields: []core.Node{called, kit.TextField(locales.ProductionBranch(cx), branch, ui.Input{Placeholder: "main", TestID: "create-branch", Style: core.Style{FontFamily: ui.Mono, FontSize: 12}}),
 			note(locales.CreateNote(cx), "create-note")},
 		Valid: func() bool {
