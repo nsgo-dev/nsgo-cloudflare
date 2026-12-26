@@ -74,7 +74,7 @@ func (f *finder) screen(cx *core.Scope) base.NavPage {
 		}, Then: func(cx *core.Scope) core.Node {
 			return kit.Async[[]Offer]{Resource: f.offers, Then: func(cx *core.Scope, get func() []Offer) core.Node {
 				return kit.Table[Offer]{TestID: "offer", Label: locales.Find(cx), Rows: get, Key: func(o Offer) string { return o.Name },
-					OnOpen: func(o Offer) { f.nav.Push(route{offer: o.Name}) },
+					OnOpen: f.open,
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.Nothing(cx), TestID: "no-match"},
 					Columns: []kit.Column[Offer]{
 						{Title: locales.Domain(cx), Flex: 3, Text: func(o Offer) string { return o.Name }},
@@ -85,6 +85,16 @@ func (f *finder) screen(cx *core.Scope) base.NavPage {
 			}}
 		}})
 	return kit.Page{Title: locales.Find(cx), Body: body, Back: f.back, TestID: "find-page"}.Screen(cx)
+}
+
+// open shows o, or the domain itself when it is the account's own.
+func (f *finder) open(o Offer) {
+	own, _ := f.domains.Get()
+	if i := slices.IndexFunc(own, func(d Domain) bool { return d.Name == o.Name }); i >= 0 {
+		f.nav.Push(route{domain: own[i]})
+		return
+	}
+	f.nav.Push(route{offer: o.Name})
 }
 
 // money is an amount as Cloudflare writes it with its currency, empty without one. A price is not rounded or put into another form on its way to who pays it.
