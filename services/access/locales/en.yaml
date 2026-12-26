@@ -39,6 +39,7 @@ dashSso: "Dashboard SSO"
 infrastructure: "Infrastructure"
 mcp: "MCP server"
 mcpPortal: "MCP portal"
+appLauncher: "App Launcher"
 proxyEndpoint: "Proxy endpoint"
 endUser: "End user"
 publicHost: "Public hostname"
@@ -100,8 +101,7 @@ addRuleTo:
 ruleKind:
   message: "Kind of rule {n}"
   description: "What a screen reader calls the choice of the n-th rule's kind."
-choose:
-  message: "Add {kind}"
+pick: "Add…"
 badEmail:
   message: "{value} is not an email address."
 badDomain:

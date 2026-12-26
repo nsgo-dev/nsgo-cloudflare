@@ -391,7 +391,7 @@ func (e *rulesEditor) picker(cx *core.Scope, p *rulesPart, title string, key int
 			return core.HStack(core.Style{Gap: 6, Wrap: core.Wrap}, core.Each(func() []string { return item().values }, func(id string) string { return id }, chip))
 		}},
 		core.Show{When: func() bool { return len(options()) > 0 }, Then: func(cx *core.Scope) core.Node {
-			return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.Choose(cx, kindText(cx, kind)), Label: title + ": " + locales.Choose(cx, kindText(cx, kind)), Style: core.Style{Width: core.Pt(220)}, TestID: p.name + "-pick",
+			return ui.Select[string]{OptionsFunc: options, Value: func() string { return "" }, Placeholder: locales.Pick(cx), Label: title + ": " + kindText(cx, kind) + ": " + locales.Pick(cx), Style: core.Style{Width: core.Pt(220)}, TestID: p.name + "-pick",
 				OnChange: func(id string) { p.change(key, func(r *ruleRow) { r.values = append(slices.Clone(r.values), id) }) }}
 		}},
 		core.Show{When: func() bool { return failed() != nil }, Then: func(cx *core.Scope) core.Node {
