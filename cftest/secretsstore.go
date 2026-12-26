@@ -13,6 +13,7 @@ func init() { services = append(services, secretsStoreData) }
 func secretsStoreData(s *Server) {
 	const quota = 100
 	var stores, secrets []map[string]any
+	s.secrets = &secrets
 	addStore := func(name string, at time.Time) map[string]any {
 		store := map[string]any{"id": s.ID(), "account_id": AccountID, "name": name, "created": at, "modified": at}
 		stores = append(stores, store)

@@ -112,7 +112,9 @@ type Server struct {
 	connectorLogs func(tunnelID, connectorID string) (stream, error)
 	// events are what the products stored in Workers Observability, by its names for their datasets.
 	events map[string]func() []map[string]any
-	next   int
+	// secrets are those in the Secrets Store, which holds the provider keys of the AI gateways.
+	secrets *[]map[string]any
+	next    int
 }
 
 // override is what answers a pattern now, with its wildcards as its own pattern calls them.
