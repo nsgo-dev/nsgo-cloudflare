@@ -81,9 +81,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.ShieldCheck, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Widget) core.Node {
 			shown := func() []Widget {
-				q := p.query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(w Widget) bool {
-					return !kit.Matches(q, append([]string{w.Name, w.Sitekey}, w.Domains...)...)
+				return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, w Widget) bool {
+					return m.Match(w.Name, w.Sitekey) || m.MatchSlice(w.Domains)
 				})
 			}
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),

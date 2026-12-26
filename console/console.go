@@ -100,17 +100,18 @@ func (v View) footer() core.Node {
 
 func (v View) split(cx *core.Scope, accounts func() []session.Account, leave func(func())) core.Node {
 	account := core.NewMemo(cx, func() session.Account {
-		all := accounts()
+		all, want := accounts(), v.Account.Get()
 		for _, a := range all {
-			if a.ID == v.Account.Get() {
+			if a.ID == want {
 				return a
 			}
 		}
 		return all[0]
 	})
 	selected := core.NewMemo(cx, func() string {
+		want := v.Selected.Get()
 		for _, s := range v.Services {
-			if s.ID == v.Selected.Get() {
+			if s.ID == want {
 				return s.ID
 			}
 		}
@@ -180,9 +181,10 @@ func (v View) sidebar(accounts func() []session.Account, account func() session.
 			core.HStack(core.Style{Padding: top, PaddingEnv: core.EnvEdges{Top: core.EnvSafeArea}, Gap: 4, AlignItems: core.AlignCenter}, back,
 				ui.Select[string]{Label: locales.Account(cx), TestID: "account", Style: core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, Value: func() string { return account().ID }, OnChange: move,
 					OptionsFunc: func() []ui.Option[string] {
-						var options []ui.Option[string]
-						for _, a := range accounts() {
-							options = append(options, ui.Option[string]{Value: a.ID, Label: a.Name})
+						all := accounts()
+						options := make([]ui.Option[string], len(all))
+						for i, a := range all {
+							options[i] = ui.Option[string]{Value: a.ID, Label: a.Name}
 						}
 						return options
 					}}),

@@ -15,6 +15,8 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 )
 
 // DefaultBaseURL is Cloudflare's API.
@@ -126,7 +128,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 	if err != nil {
 		return nil, err
 	}
-	var list []Account
+	list := make([]Account, 0, len(found))
 	for _, a := range found {
 		list = append(list, Account{ID: a.ID, Name: a.Name})
 	}
@@ -136,14 +138,18 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 		if err != nil && KindOf(err) != KindForbidden {
 			return nil, err
 		}
+		seen := make(map[string]struct{}, len(reached))
 		for _, z := range reached {
-			if a := z.Account; a.ID != "" && !slices.ContainsFunc(list, func(known Account) bool { return known.ID == a.ID }) {
-				list = append(list, Account{ID: a.ID, Name: cmp.Or(a.Name, a.ID)})
+			if a := z.Account; a.ID != "" {
+				if _, ok := seen[a.ID]; !ok {
+					seen[a.ID] = struct{}{}
+					list = append(list, Account{ID: a.ID, Name: cmp.Or(a.Name, a.ID)})
+				}
 			}
 		}
 	}
 	slices.SortFunc(list, func(a, b Account) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID, b.ID))
+		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.ID, b.ID))
 	})
 	return list, nil
 }

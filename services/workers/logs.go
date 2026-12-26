@@ -128,10 +128,17 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 	shown := core.NewMemoFunc(cx, func() []entry {
 		q, want := query.Get(), status.Get()
 		all := l.entries.Get()
-		if q == "" && want == "" {
+		m := kit.NewMatcher(q)
+		if m.Empty() && want == "" {
 			return all
 		}
-		return slices.DeleteFunc(slices.Clone(all), func(e entry) bool { return !e.matches(q, want) })
+		var out []entry
+		for _, e := range all {
+			if e.matches(m, want) {
+				out = append(out, e)
+			}
+		}
+		return out
 	}, nil).Get
 	blank := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch {
@@ -195,7 +202,7 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 func (l *log) again() { l.retry.Set(l.retry.GetUntracked() + 1) }
 
 // matches reports whether the entry has query somewhere in it and the status wanted.
-func (e entry) matches(query, status string) bool {
+func (e entry) matches(m kit.Matcher, status string) bool {
 	switch status {
 	case "":
 	case failedOnly:
@@ -207,14 +214,23 @@ func (e entry) matches(query, status string) bool {
 			return false
 		}
 	}
-	fields := []string{e.Method + " " + e.URL, e.Subject, e.Outcome, strconv.Itoa(e.Status)}
+	if m.Empty() {
+		return true
+	}
+	if m.MatchOne(e.Subject) || m.MatchOne(e.Outcome) || m.MatchOne(strconv.Itoa(e.Status)) || m.MatchOne(e.Method+" "+e.URL) {
+		return true
+	}
 	for _, line := range e.Logs {
-		fields = append(fields, line.Text)
+		if m.MatchOne(line.Text) {
+			return true
+		}
 	}
 	for _, x := range e.Exceptions {
-		fields = append(fields, x.Name+": "+x.Message)
+		if m.MatchOne(x.Name + ": " + x.Message) {
+			return true
+		}
 	}
-	return kit.Matches(query, fields...)
+	return false
 }
 
 // stateBadge says whether the log is live, and how many events wait while it is paused.

@@ -319,51 +319,118 @@ func ttlOf(raw json.RawMessage) TTL {
 
 func ruleOf(fields map[string]json.RawMessage) Rule {
 	r := Rule{Enabled: true, fields: fields}
-	for name, to := range map[string]any{"id": &r.ID, "description": &r.Description, "expression": &r.Expression, "action": &r.Action, "enabled": &r.Enabled, "last_updated": &r.Modified} {
-		_ = json.Unmarshal(fields[name], to)
+	if raw := fields["id"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.ID)
 	}
-	params := object(fields["action_parameters"])
+	if raw := fields["description"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Description)
+	}
+	if raw := fields["expression"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Expression)
+	}
+	if raw := fields["action"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Action)
+	}
+	if raw := fields["enabled"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Enabled)
+	}
+	if raw := fields["last_updated"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Modified)
+	}
+	rawParams := fields["action_parameters"]
+	if len(rawParams) == 0 {
+		if r.Action == actionRedirect {
+			r.Redirect.Status = http.StatusMovedPermanently
+		} else if r.Action == actionConfigure {
+			r.Config = map[string]string{}
+		}
+		return r
+	}
 	switch r.Action {
 	case actionRedirect:
-		from := object(params["from_value"])
 		// The status a rule has that names none.
 		r.Redirect.Status = http.StatusMovedPermanently
-		_ = json.Unmarshal(from["status_code"], &r.Redirect.Status)
-		_ = json.Unmarshal(from["preserve_query_string"], &r.Redirect.KeepQuery)
-		r.Redirect.Target = valueOf(from["target_url"])
+		var params struct {
+			FromValue struct {
+				Status    *int            `json:"status_code"`
+				KeepQuery bool            `json:"preserve_query_string"`
+				Target    json.RawMessage `json:"target_url"`
+			} `json:"from_value"`
+		}
+		_ = json.Unmarshal(rawParams, &params)
+		if params.FromValue.Status != nil {
+			r.Redirect.Status = *params.FromValue.Status
+		}
+		r.Redirect.KeepQuery = params.FromValue.KeepQuery
+		if len(params.FromValue.Target) > 0 {
+			r.Redirect.Target = valueOf(params.FromValue.Target)
+		}
 	case actionRewrite:
-		uri := object(params["uri"])
-		if raw, ok := uri["path"]; ok {
-			v := valueOf(raw)
+		var params struct {
+			URI struct {
+				Path  json.RawMessage `json:"path"`
+				Query json.RawMessage `json:"query"`
+			} `json:"uri"`
+			Headers map[string]struct {
+				Operation  string  `json:"operation"`
+				Value      string  `json:"value"`
+				Expression *string `json:"expression"`
+			} `json:"headers"`
+		}
+		_ = json.Unmarshal(rawParams, &params)
+		if len(params.URI.Path) > 0 {
+			v := valueOf(params.URI.Path)
 			r.Path = &v
 		}
-		if raw, ok := uri["query"]; ok {
-			v := valueOf(raw)
+		if len(params.URI.Query) > 0 {
+			v := valueOf(params.URI.Query)
 			r.Query = &v
 		}
-		headers := object(params["headers"])
-		for _, name := range slices.Sorted(maps.Keys(headers)) {
-			h := Header{Name: name, Value: valueOf(headers[name])}
-			_ = json.Unmarshal(object(headers[name])["operation"], &h.Operation)
-			r.Headers = append(r.Headers, h)
+		if len(params.Headers) > 0 {
+			r.Headers = make([]Header, 0, len(params.Headers))
+			for _, name := range slices.Sorted(maps.Keys(params.Headers)) {
+				hv := params.Headers[name]
+				v := Value{Text: hv.Value}
+				if hv.Expression != nil {
+					v = Value{Text: *hv.Expression, Dynamic: true}
+				}
+				r.Headers = append(r.Headers, Header{Name: name, Operation: hv.Operation, Value: v})
+			}
 		}
 	case actionCache:
-		var cache *bool
-		_ = json.Unmarshal(params["cache"], &cache)
-		if cache != nil {
+		var params struct {
+			Cache      *bool           `json:"cache"`
+			EdgeTTL    json.RawMessage `json:"edge_ttl"`
+			BrowserTTL json.RawMessage `json:"browser_ttl"`
+		}
+		_ = json.Unmarshal(rawParams, &params)
+		if params.Cache != nil {
 			r.Cache.Eligibility = Bypass
-			if *cache {
+			if *params.Cache {
 				r.Cache.Eligibility = Eligible
 			}
 		}
-		r.Cache.Edge, r.Cache.Browser = ttlOf(params["edge_ttl"]), ttlOf(params["browser_ttl"])
+		if len(params.EdgeTTL) > 0 {
+			r.Cache.Edge = ttlOf(params.EdgeTTL)
+		}
+		if len(params.BrowserTTL) > 0 {
+			r.Cache.Browser = ttlOf(params.BrowserTTL)
+		}
 	case actionRoute:
-		_ = json.Unmarshal(params["host_header"], &r.Origin.HostHeader)
-		_ = json.Unmarshal(object(params["sni"])["value"], &r.Origin.SNI)
-		origin := object(params["origin"])
-		_ = json.Unmarshal(origin["host"], &r.Origin.Host)
-		_ = json.Unmarshal(origin["port"], &r.Origin.Port)
+		var params struct {
+			HostHeader string `json:"host_header"`
+			SNI        struct {
+				Value string `json:"value"`
+			} `json:"sni"`
+			Origin struct {
+				Host string `json:"host"`
+				Port int    `json:"port"`
+			} `json:"origin"`
+		}
+		_ = json.Unmarshal(rawParams, &params)
+		r.Origin = Origin{HostHeader: params.HostHeader, SNI: params.SNI.Value, Host: params.Origin.Host, Port: params.Origin.Port}
 	case actionConfigure:
+		params := object(rawParams)
 		r.Config = map[string]string{}
 		for _, c := range Configurables {
 			var on bool
@@ -377,12 +444,17 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			}
 		}
 	case actionCompress:
-		var algorithms []struct {
-			Name string `json:"name"`
+		var params struct {
+			Algorithms []struct {
+				Name string `json:"name"`
+			} `json:"algorithms"`
 		}
-		_ = json.Unmarshal(params["algorithms"], &algorithms)
-		for _, a := range algorithms {
-			r.Compression = append(r.Compression, a.Name)
+		_ = json.Unmarshal(rawParams, &params)
+		if len(params.Algorithms) > 0 {
+			r.Compression = make([]string, len(params.Algorithms))
+			for i, a := range params.Algorithms {
+				r.Compression[i] = a.Name
+			}
 		}
 	}
 	return r

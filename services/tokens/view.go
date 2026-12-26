@@ -172,8 +172,7 @@ func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owne
 		Then: func(cx *core.Scope, get func() listing) core.Node {
 			table := func(cx *core.Scope) core.Node {
 				shown := func() []Token {
-					q := p.query.Get()
-					return slices.DeleteFunc(slices.Clone(get().tokens), func(t Token) bool { return !kit.Matches(q, t.Name, t.ID, t.Suffix, t.Creator) })
+					return kit.Filter(get().tokens, p.query.Get(), func(m kit.Matcher, t Token) bool { return m.Match(t.Name, t.ID, t.Suffix, t.Creator) })
 				}
 				return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),
 					kit.Table[Token]{TestID: "token", Label: locales.Title(cx), Rows: shown, Key: func(t Token) string { return t.ID }, Name: func(t Token) string {

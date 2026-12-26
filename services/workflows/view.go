@@ -2,7 +2,6 @@ package workflows
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -94,8 +93,7 @@ func (p *page) first(cx *core.Scope) base.NavPage {
 			Empty: kit.Blank{Icon: lucide.Workflow, Title: locales.None(cx), TestID: "no-workflows"},
 			Then: func(cx *core.Scope, get func() []Workflow) core.Node {
 				shown := func() []Workflow {
-					q := p.query.Get()
-					return slices.DeleteFunc(slices.Clone(get()), func(w Workflow) bool { return !kit.Matches(q, w.Name, w.Script, w.Class, w.ID) })
+					return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, w Workflow) bool { return m.Match(w.Name, w.Script, w.Class, w.ID) })
 				}
 				return core.VStack(ui.FillRest,
 					kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),

@@ -3,7 +3,6 @@ package workers
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -51,7 +50,7 @@ func (s *scriptPage) secretList(cx *core.Scope) core.Node {
 					kit.Bar(kit.Search(cx, query, locales.SearchSecrets(cx)), core.Spacer(), add()),
 					kit.Table[Secret]{TestID: "secret", Label: locales.Secrets(cx), Key: func(v Secret) string { return v.Name },
 						Rows: func() []Secret {
-							return slices.DeleteFunc(slices.Clone(get()), func(v Secret) bool { return !kit.Matches(query.Get(), v.Name) })
+							return kit.Filter(get(), query.Get(), func(m kit.Matcher, v Secret) bool { return m.MatchOne(v.Name) })
 						},
 						Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 						Columns: []kit.Column[Secret]{

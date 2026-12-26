@@ -31,18 +31,137 @@ func Bar(children ...core.Node) core.Node {
 	return core.HStack(core.Style{Gap: 8, Padding: core.Edges{Top: 10, Right: Gutter, Bottom: 8, Left: Gutter}}, children...)
 }
 
-// Matches reports whether any of fields holds query, whatever its case; an empty query matches all.
-func Matches(query string, fields ...string) bool {
-	query = strings.ToLower(strings.TrimSpace(input.Narrow(query)))
-	if query == "" {
+// Matcher holds a normalized search query for repeated matching across many rows.
+type Matcher struct {
+	query string
+	ascii bool
+}
+
+// NewMatcher prepares query once for matching against many rows.
+func NewMatcher(query string) Matcher {
+	q := strings.ToLower(strings.TrimSpace(input.Narrow(query)))
+	return Matcher{query: q, ascii: isASCII(q)}
+}
+
+// Empty reports whether m matches every row.
+func (m Matcher) Empty() bool { return m.query == "" }
+
+// Match reports whether any of fields holds m's query, whatever its case.
+func (m Matcher) Match(fields ...string) bool {
+	if m.query == "" {
 		return true
 	}
 	for _, f := range fields {
-		if strings.Contains(strings.ToLower(input.Narrow(f)), query) {
+		if m.MatchOne(f) {
 			return true
 		}
 	}
 	return false
+}
+
+// MatchSlice reports whether any element of fields holds m's query, whatever its case.
+func (m Matcher) MatchSlice(fields []string) bool {
+	if m.query == "" {
+		return true
+	}
+	for _, f := range fields {
+		if m.MatchOne(f) {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchOne reports whether field holds m's query, whatever its case.
+func (m Matcher) MatchOne(field string) bool {
+	if m.query == "" {
+		return true
+	}
+	if m.ascii && isASCII(field) {
+		return containsFoldASCII(field, m.query)
+	}
+	return strings.Contains(strings.ToLower(input.Narrow(field)), m.query)
+}
+
+// Filter returns the elements of items that match query according to keep, or items itself when query is empty.
+func Filter[T any](items []T, query string, keep func(Matcher, T) bool) []T {
+	m := NewMatcher(query)
+	if m.Empty() {
+		return items
+	}
+	var out []T
+	for _, item := range items {
+		if keep(m, item) {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+// Matches reports whether any of fields holds query, whatever its case; an empty query matches all.
+func Matches(query string, fields ...string) bool {
+	if query == "" {
+		return true
+	}
+	return NewMatcher(query).Match(fields...)
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// containsFoldASCII reports whether pure-ASCII s contains lowercase pure-ASCII sub, ignoring ASCII letter case.
+func containsFoldASCII(s, sub string) bool {
+	n := len(sub)
+	if n == 0 {
+		return true
+	}
+	if n > len(s) {
+		return false
+	}
+	c0 := sub[0]
+	limit := len(s) - n
+	if c0 < 'a' || c0 > 'z' {
+		for i := 0; i <= limit; {
+			off := strings.IndexByte(s[i:limit+1], c0)
+			if off < 0 {
+				return false
+			}
+			i += off
+			if matchFoldTailASCII(s[i+1:i+n], sub[1:]) {
+				return true
+			}
+			i++
+		}
+		return false
+	}
+	for i := 0; i <= limit; i++ {
+		if (s[i] | 0x20) != c0 {
+			continue
+		}
+		if matchFoldTailASCII(s[i+1:i+n], sub[1:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchFoldTailASCII(s, sub string) bool {
+	for i := 0; i < len(sub); i++ {
+		b := s[i]
+		if b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		if b != sub[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // CopyButton copies what text returns now, and says so. name is what it copies, to tell it from the others of its page.

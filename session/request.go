@@ -95,7 +95,7 @@ func Read(resp *http.Response, out any) error {
 			return err
 		}
 		if out == nil {
-			out = new(envelope)
+			out = new(refusalEnvelope)
 		}
 		if err = json.Unmarshal(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
 			return errNotJSON

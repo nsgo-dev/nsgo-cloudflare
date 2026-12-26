@@ -83,7 +83,7 @@ func (p *projectPage) domainsTab(cx *core.Scope, get func() Project) core.Node {
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, query, ""), core.Spacer(), add()),
 				kit.Table[Domain]{TestID: "domain", Label: locales.Domains(cx), Key: func(d Domain) string { return d.Name },
 					Rows: func() []Domain {
-						return slices.DeleteFunc(slices.Clone(list()), func(d Domain) bool { return !kit.Matches(query.Get(), d.Name) })
+						return kit.Filter(list(), query.Get(), func(m kit.Matcher, d Domain) bool { return m.MatchOne(d.Name) })
 					},
 					OnOpen: func(d Domain) {
 						p.shown.Set(d.Name)

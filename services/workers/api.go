@@ -22,6 +22,7 @@ import (
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -105,7 +106,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 			CompatibilityDate: s.CompatibilityDate, DeployedFrom: s.LastDeployedFrom})
 	}
 	slices.SortFunc(list, func(a, b Script) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.Name, b.Name))
+		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.Name, b.Name))
 	})
 	return list, nil
 }

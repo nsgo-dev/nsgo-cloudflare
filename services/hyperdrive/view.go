@@ -2,7 +2,6 @@ package hyperdrive
 
 import (
 	"context"
-	"slices"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -70,9 +69,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.DatabaseZap, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Config) core.Node {
 			shown := func() []Config {
-				q := p.query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(c Config) bool {
-					return !kit.Matches(q, c.Name, c.ID, c.Kind.Name(), c.Origin.Address(), c.Database)
+				return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, c Config) bool {
+					return m.Match(c.Name, c.ID, c.Kind.Name(), c.Origin.Address(), c.Database)
 				})
 			}
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),

@@ -20,6 +20,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/ai_gateway"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -110,6 +111,7 @@ const gatewaysPage = 50
 // Gateways returns the account's gateways, by name.
 func (c *Client) Gateways(ctx context.Context) ([]Gateway, error) {
 	list := []Gateway{}
+	seen := map[string]struct{}{}
 	for page := 1; ; page++ {
 		var raw []rawGateway
 		q := url.Values{"page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(gatewaysPage)}}
@@ -118,7 +120,8 @@ func (c *Client) Gateways(ctx context.Context) ([]Gateway, error) {
 		}
 		fresh := false
 		for _, r := range raw {
-			if !slices.ContainsFunc(list, func(g Gateway) bool { return g.ID == r.ID }) {
+			if _, ok := seen[r.ID]; !ok {
+				seen[r.ID] = struct{}{}
 				fresh = true
 				list = append(list, r.gateway())
 			}
@@ -273,20 +276,12 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 	}
 	out := LogPage{Logs: make([]Log, len(answer.Result))}
 	for i, l := range answer.Result {
-		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, l.CollectLogPayload, isSet(l.JSON.RawJSON(), "collect_log_payload"))
+		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, l.CollectLogPayload, !l.JSON.CollectLogPayload.IsNull())
 	}
 	if len(out.Logs) == logsPage {
 		out.Next = page + 1
 	}
 	return out, nil
-}
-
-// isSet reports whether raw has a value for name other than null, which the SDK reads as false.
-func isSet(raw, name string) bool {
-	fields := map[string]json.RawMessage{}
-	_ = json.Unmarshal([]byte(raw), &fields)
-	value, ok := fields[name]
-	return ok && !bytes.Equal(value, []byte("null"))
 }
 
 // Body is what a request sent or was answered. Data is empty where the gateway kept none.
@@ -380,7 +375,7 @@ func sortedProviders(logs []Log) []Provider {
 		}
 	}
 	slices.SortFunc(out, func(a, b Provider) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.Slug, b.Slug))
+		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.Slug, b.Slug))
 	})
 	return out
 }

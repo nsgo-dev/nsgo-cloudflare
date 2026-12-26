@@ -135,8 +135,23 @@ func encode(v any) json.RawMessage {
 
 func ruleOf(fields map[string]json.RawMessage) Rule {
 	r := Rule{Enabled: true, fields: fields}
-	for name, to := range map[string]any{"id": &r.ID, "description": &r.Description, "expression": &r.Expression, "action": &r.Action, "enabled": &r.Enabled, "last_updated": &r.Modified} {
-		_ = json.Unmarshal(fields[name], to)
+	if raw := fields["id"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.ID)
+	}
+	if raw := fields["description"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Description)
+	}
+	if raw := fields["expression"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Expression)
+	}
+	if raw := fields["action"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Action)
+	}
+	if raw := fields["enabled"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Enabled)
+	}
+	if raw := fields["last_updated"]; len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.Modified)
 	}
 	if r.Action == SkipRules {
 		var params struct {

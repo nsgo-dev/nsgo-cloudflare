@@ -85,11 +85,7 @@ func (x *indexPage) vectors(cx *core.Scope) core.Node {
 		kit.Async[Page]{Resource: x.ids, IsEmpty: func(p Page) bool { return len(p.IDs) == 0 }, Empty: kit.Blank{Icon: lucide.Radar, Title: locales.NoVectors(cx), TestID: "no-vectors"},
 			Then: func(cx *core.Scope, get func() Page) core.Node {
 				shown := core.NewMemoFunc(cx, func() []string {
-					q := typed()
-					if q == "" {
-						return get().IDs
-					}
-					return slices.DeleteFunc(slices.Clone(get().IDs), func(id string) bool { return !kit.Matches(q, id) })
+					return kit.Filter(get().IDs, typed(), func(m kit.Matcher, id string) bool { return m.MatchOne(id) })
 				}, nil)
 				return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return x.table(cx, shown.Get, narrow.Get()) }), x.foot(cx, get))
 			}},
@@ -146,8 +142,7 @@ func (x *indexPage) choose(on bool, ids ...string) {
 func (x *indexPage) selection(cx *core.Scope) core.Node {
 	shown := func() []string {
 		p, _ := x.ids.Get()
-		q := x.filter.Get()
-		return slices.DeleteFunc(slices.Clone(p.IDs), func(id string) bool { return !kit.Matches(q, id) })
+		return kit.Filter(p.IDs, x.filter.Get(), func(m kit.Matcher, id string) bool { return m.MatchOne(id) })
 	}
 	all := core.NewMemo(cx, func() bool {
 		selected := x.selected.Get()

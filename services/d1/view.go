@@ -83,8 +83,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.Database, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Database) core.Node {
 			shown := func() []Database {
-				q := query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(d Database) bool { return !kit.Matches(q, d.Name, d.ID) })
+				return kit.Filter(get(), query.Get(), func(m kit.Matcher, d Database) bool { return m.Match(d.Name, d.ID) })
 			}
 			return core.VStack(ui.FillRest,
 				kit.Bar(kit.Search(cx, query, locales.Filter(cx))),

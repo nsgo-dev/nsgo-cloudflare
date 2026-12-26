@@ -2,7 +2,6 @@ package d1
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -90,8 +89,7 @@ func (d *databasePage) tableList(cx *core.Scope, query *core.Signal[string]) cor
 		Empty: kit.Blank{Icon: lucide.Table2, Title: locales.NoTables(cx), TestID: "no-tables"},
 		Then: func(cx *core.Scope, get func() []Table) core.Node {
 			shown := func() []Table {
-				q := query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(t Table) bool { return !kit.Matches(q, t.Name) })
+				return kit.Filter(get(), query.Get(), func(m kit.Matcher, t Table) bool { return m.MatchOne(t.Name) })
 			}
 			return kit.Table[Table]{TestID: "table", Label: locales.Tables(cx), Rows: shown, Key: func(t Table) string { return t.Name },
 				OnOpen: func(t Table) { d.nav.Push(route{table: &tableRoute{table: t, from: d}}) },
