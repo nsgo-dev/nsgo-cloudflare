@@ -49,6 +49,7 @@ globalKey: "Global API key"
 emailAddress: "Email"
 connect: "Connect"
 createToken: "Create a token"
+createReadToken: "Create a read-only token"
 demo: "Look around with sample data"
 notAccepted:
   message: "Cloudflare does not accept these credentials. Check that they are complete and still valid. {detail}"

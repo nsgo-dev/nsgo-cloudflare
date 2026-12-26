@@ -16,40 +16,55 @@ order: 5
 
 ## 权限
 
-表单会申请下面这些权限。缺少权限的服务会显示 Cloudflare 的拒绝信息，其他服务照常使用。如果只想查看、不做改动，把**编辑**改成**读取**。
+表单会申请下面这些权限，另外还有用来列出账户的 `account_settings`（read）。缺少权限的服务会显示 Cloudflare 的拒绝信息，其他服务照常使用。
+
+如果只想查看、不做改动，请点击**创建只读令牌**：表单会把 `edit` 都换成 `read`，并去掉清除缓存的权限。实时日志还需要别的权限：Workers 的要加上 **Workers Tail: Read**，隧道的要加上 **Cloudflare Tunnel: Edit**。要读取 Durable Objects 的数据，请把 **Workers Scripts** 改成 **Edit**。
 
 表中是链接传给 [Cloudflare 令牌表单](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/)的键，没有注明的都申请 `edit`。
 
 | 用于 | 键 |
 | --- | --- |
-| 账户、成员、审计日志、Web Analytics | `account_settings`（read） |
-| 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`（read）、`analytics`（read） |
+| 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`、`analytics`（read） |
 | DNS | `dns` |
-| Email Routing | `email_routing_rule`、`email_routing_address` |
+| 电子邮件 | `email_routing_rule`、`email_routing_address`、`workers_scripts`（read） |
 | 规则 | `dynamic_redirect`、`zone_transform_rules`、`managed_headers`、`cache_settings`、`config_settings`、`origin`、`response_compression`、`page_rules` |
 | 防火墙 | `zone_waf`、`firewall_services` |
-| Workers、Durable Objects、Workflows | `workers_scripts`、`workers_routes` |
-| 账户各项服务的指标、Web Analytics | `account_analytics`（read） |
+| Web Analytics | `account_settings`、`account_analytics`（read）、`zone`（read） |
+| Workers | `workers_scripts`、`workers_routes`、`account_analytics`（read）、`zone`（read） |
+| Durable Objects、Workflows | `workers_scripts`、`account_analytics`（read） |
 | Pages | `page` |
-| 队列 | `queues` |
-| R2 | `workers_r2` |
-| D1 | `d1` |
-| KV | `workers_kv_storage` |
+| 队列 | `queues`、`account_analytics`（read） |
+| R2 对象存储 | `workers_r2`、`account_analytics`（read）、`account_api_tokens`（read）、`zone`（read） |
+| D1 数据库 | `d1`、`account_analytics`（read） |
+| Workers KV | `workers_kv_storage`、`account_analytics`（read） |
 | Hyperdrive | `query_cache` |
 | Vectorize | `vectorize` |
 | Workers AI | `ai` |
 | AI Gateway | `aig` |
-| Access | `access`、`access_acct`、`access_service_token`、`access_audit_log`（read） |
-| Gateway | `teams` |
+| Access | `access`、`access_acct`、`access_service_token`、`access_audit_log`（read）、`teams`（read） |
+| Gateway | `teams`、`account_analytics`（read） |
 | 设备 | `teams` |
-| 隧道 | `argotunnel` |
+| 隧道 | `argotunnel`、`dns`、`zone`（read） |
 | Turnstile | `challenge_widgets` |
+| 账户与个人资料 | `account_settings` |
+| 成员 | `account_settings`、`zone`（read） |
+| API 令牌 | `account_api_tokens`（read）、`zone`（read） |
+| 审计日志 | `account_settings`（read） |
+| 通知 | `account_settings`、`zone`（read）、`page`（read）、`argotunnel`（read）、`access_service_token`（read） |
+| 账单 | `billing`（read） |
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
-| 账户的 API 令牌、R2 的访问密钥 | `account_api_tokens`（read） |
 
-### 改动 Web Analytics 站点
+### 添加表单没有申请的权限
 
-预先填好的权限可以查看站点和它们的数据。要添加、删除站点或改动规则，请在表单里把 **Account Settings** 改成 **Edit**。
+Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到时请自行加上：
+
+| 用于 | 权限 |
+| --- | --- |
+| Workers 保存的日志 | **Workers Observability: Read** |
+| 防火墙的自动程序设置 | **Bot Management: Edit** |
+| 规则里的 URL 规范化 | **Sanitize: Edit** |
+| 测试 Access 策略 | **Access: Policy Test: Edit** |
+| Hyperdrive 的客户端证书 | **Account: SSL and Certificates: Read** |
 
 ### 查看安全洞察
 
@@ -72,9 +87,13 @@ order: 5
 
 ### 管理账户、成员和个人资料
 
-预先填好的权限只让 Flaredeck 列出成员，不能改动。要邀请成员、更改角色或移除成员，请给令牌加上 **Account Settings: Edit** 权限，并且令牌所属的用户必须是超级管理员，邮箱已经验证。更改账户的名称、滥用举报联系人和双因素要求也需要这项权限。
+填好的表单会申请 **Account Settings: Edit** 权限，用于更改账户的名称、滥用举报联系人和双因素要求，邀请成员、更改角色、移除成员，设置通知，以及改动 Web Analytics 站点。不想让 Flaredeck 改动这些，就把它改成 **Read**。改动成员时，令牌所属的用户必须是超级管理员，邮箱已经验证。
 
 个人资料和所属账户归你的用户所有，要用用户令牌（不能用账户令牌）或 Global API Key。更改个人资料需要 **User Details: Edit** 权限，回复邀请和退出账户需要 **Memberships: Edit** 权限。
+
+### 设置支出限额
+
+填好的表单只申请 **Billing: Read** 权限，可以查看用量、费用和限额。要设置和删除限额，请改成 **Edit**。
 
 ## 用 Global API Key 登录
 

@@ -123,6 +123,7 @@ const (
 	textEmailAddress
 	textConnect
 	textCreateToken
+	textCreateReadToken
 	textDemo
 	textReachesNoAccount
 	textAccountDetails
@@ -196,6 +197,7 @@ var keyOfText = [numTexts]string{
 	"emailAddress",
 	"connect",
 	"createToken",
+	"createReadToken",
 	"demo",
 	"reachesNoAccount",
 	"accountDetails",
@@ -267,6 +269,7 @@ Global API key
 Email
 Connect
 Create a token
+Create a read-only token
 Look around with sample data
 These credentials reach no account. Check the permissions of the token.
 Account details
@@ -338,6 +341,7 @@ Global API Key
 邮箱
 连接
 创建令牌
+创建只读令牌
 用示例数据体验
 这些凭据没有可访问的账户，请检查令牌的权限。
 账户详情
@@ -833,6 +837,13 @@ func CreateToken(cx *core.Scope) string { return textFor(cx, textCreateToken) }
 
 // CreateToken is the package's CreateToken in the language of msgs.
 func (msgs Messages) CreateToken() string { return msgs.text(textCreateToken) }
+
+// CreateReadToken says "Create a read-only token"
+// in the language the app shows under cx.
+func CreateReadToken(cx *core.Scope) string { return textFor(cx, textCreateReadToken) }
+
+// CreateReadToken is the package's CreateReadToken in the language of msgs.
+func (msgs Messages) CreateReadToken() string { return msgs.text(textCreateReadToken) }
 
 // Demo says "Look around with sample data"
 // in the language the app shows under cx.
