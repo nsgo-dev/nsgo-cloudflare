@@ -108,7 +108,7 @@ func (c *catalogue) table(cx *core.Scope, get func() []Model) core.Node {
 				}},
 				{Title: locales.Task(cx), Width: 160, Text: func(m Model) string { return taskName(cx, m.Task) }},
 				{Title: locales.Context(cx), Width: 72, End: true, Wide: true, Text: func(m Model) string { return contextText(cx, m) }},
-				{Title: locales.Price(cx), Width: 200, End: true, Text: func(m Model) string { return priceText(cx, m) }},
+				{Title: locales.Price(cx), Width: 276, End: true, Text: func(m Model) string { return priceText(cx, m) }},
 			}},
 	)
 }
