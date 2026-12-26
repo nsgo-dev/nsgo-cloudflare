@@ -173,12 +173,12 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	action := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch p.tab.Get() {
 		case tabPolicies:
-			return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+			return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 				p.picking.Set("")
 				p.nav.Push(route{pick: true})
-			}}
+			}})
 		case tabWebhooks:
-			return ui.Button{Text: locales.AddWebhook(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.webhook.ask}
+			return kit.New(ui.Button{Text: locales.AddWebhook(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.webhook.ask})
 		case tabPagerDuty:
 			return core.Show{When: func() bool { list, _ := p.services.Get(); return len(list) > 0 }, Then: func(cx *core.Scope) core.Node {
 				return ui.Button{Text: locales.Disconnect(cx), Variant: ui.ButtonDanger, TestID: "disconnect", OnPress: p.disconnect}

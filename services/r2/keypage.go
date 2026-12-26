@@ -331,6 +331,7 @@ func (v *view) issuedDialog(cx *core.Scope) core.Node {
 		return kit.Field{Label: label, Control: inset(text, label, testID, copy)}
 	}
 	id, secret := func() string { return v.made.Get().key.ID }, func() string { return v.made.Get().key.Secret }
+	kit.Covers(cx, v.revealing.Get)
 	return ui.Dialog{Open: v.revealing.Get, OnOpenChange: func(bool, base.Reason) {}, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, NoGrabber: true, TestID: "key-made", StyleFunc: kit.DialogWidth(cx, 520),
 		TitleFunc: func() string { return v.made.Get().name }, Description: locales.SecretOnce(cx),
 		Children: []core.Node{

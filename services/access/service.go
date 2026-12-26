@@ -282,6 +282,7 @@ func (s *tokensTab) secret(cx *core.Scope) core.Node {
 			ui.IconButton{Icon: lucide.Copy, Label: copyLabel, OnPress: copy, TestID: "copy-" + testID})}
 	}
 	copied := func() { kit.Notify(s.p.cx, locales.Copied(s.p.cx)) }
+	kit.Covers(cx, s.showing.Get)
 	return ui.Dialog{Open: s.showing.Get, OnOpenChange: func(bool, base.Reason) {}, NoCloseOnEscape: true, NoCloseOnBackdropPress: true, NoGrabber: true,
 		TitleFunc: func() string { return s.made.Get().Name }, Description: locales.SecretOnce(cx), TestID: "secret-dialog", StyleFunc: kit.DialogWidth(cx, 480),
 		Children: []core.Node{core.VStack(core.Style{Gap: 14},

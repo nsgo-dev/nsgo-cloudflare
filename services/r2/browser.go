@@ -113,7 +113,7 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 			}),
 			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), TestID: "settings", OnPress: func() { v.nav.Push(route{Page: pageSettings, Bucket: r.Bucket}) }},
 			p.menu(cx, func() { shareUpload("") }),
-			ui.Button{Text: locales.Upload(cx), Icon: lucide.Upload, OnPress: p.pick, TestID: "upload"},
+			kit.New(ui.Button{Text: locales.Upload(cx), Icon: lucide.Upload, OnPress: p.pick, TestID: "upload"}),
 		}}.Screen(cx)
 }
 

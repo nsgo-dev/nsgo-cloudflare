@@ -202,13 +202,13 @@ func (p *page) add(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		switch p.tab.Get() {
 		case tabRules:
-			return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+			return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 				p.edit(Rule{Enabled: true, Matchers: To(""), Actions: Do(Forward, "")}, false)
-			}}
+			}})
 		case tabDestinations:
-			return ui.Button{Text: locales.AddAddress(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.address.ask}
+			return kit.New(ui.Button{Text: locales.AddAddress(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.address.ask})
 		case tabSending:
-			return ui.Button{Text: locales.AddSending(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.outgoing.askNext}
+			return kit.New(ui.Button{Text: locales.AddSending(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.outgoing.askNext})
 		}
 		return core.Group{}
 	})
