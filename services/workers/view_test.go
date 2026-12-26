@@ -26,7 +26,11 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	// An app's catalog decides which languages show; this one has both.
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 const wait = 5 * time.Second
 
@@ -624,8 +628,6 @@ func TestNarrowLog(t *testing.T) {
 }
 
 func TestChinese(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	env := desktop
 	env.Locale = "zh-Hans"
 	app := show(t, cftest.Demo().Session(), 900, env)
@@ -635,8 +637,6 @@ func TestChinese(t *testing.T) {
 
 // TestLanguageWhileTyping keeps the secret that was typed when the system's language changes, and speaks the new one once the dialog is closed.
 func TestLanguageWhileTyping(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	for form, add := range map[string]func(app *nsgotest.App){
 		"secret": func(app *nsgotest.App) {
 			open(t, app, "acme-api", "secrets")

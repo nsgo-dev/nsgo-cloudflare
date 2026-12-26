@@ -16,7 +16,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS, edge certificates and origin certificates made on your device, security settings, speed and network settings, health checks of its servers |
 | | `registrar` | Domains registered with Cloudflare: expiry, auto-renew, transfer lock, contacts; finding others and registering them |
 | | `webanalytics` | Web Analytics: sites and their snippets, rules, visits, page views, top pages, countries, referrers, browsers, Core Web Vitals |
-| Compute | `workers` | Scripts, versions, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, metrics, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, publishing code with static assets |
+| Compute | `workers` | Scripts, versions with their own URLs, uploading one without deploying it, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, metrics, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | | `workflows` | Workflows and what their versions do, instances step by step or several at once, retention, events, metrics |
 | | `pages` | Projects, deployments with their build logs and the live logs of their Functions, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
@@ -44,7 +44,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `notifications` | What Cloudflare tells people about and whom, webhooks, PagerDuty services, what was sent |
 | | `billing` | Usage and its cost by product and day, spend limits and budget alerts, subscriptions, billing history |
 
-Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file.
+Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file, and uploads another version of one the same way.
 
 ## Services of a website
 
