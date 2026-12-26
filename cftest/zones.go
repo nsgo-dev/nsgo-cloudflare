@@ -209,6 +209,33 @@ func zonesData(s *Server) {
 			return Result(m)
 		}
 	}
+	// The zone's own plan has the price it is paid by the month.
+	price := map[string]int{"free": 0, "pro": 25, "business": 250}
+	s.Handle("GET /zones/{zone}/available_plans", func(r *Request) Response {
+		i := index(r)
+		if i < 0 {
+			return missing
+		}
+		now, list := zones[i]["plan"].(map[string]any)["id"], []map[string]any{}
+		for _, plan := range []string{"Free", "Pro", "Business", "Enterprise"} {
+			id := strings.ToLower(plan)
+			list = append(list, map[string]any{"id": "0feeeeeeeeeeeeeeeeeeeeeeeeee000" + strconv.Itoa(len(list)), "legacy_id": id, "name": plan + " Website", "price": price[id], "currency": "USD", "frequency": "monthly", "is_subscribed": id == now, "can_subscribe": id != now && id != "enterprise", "externally_managed": id == "enterprise"})
+		}
+		return Result(list)
+	})
+	s.Handle("GET /zones/{zone}/subscription", func(r *Request) Response {
+		i := index(r)
+		if i < 0 {
+			return missing
+		}
+		now := zones[i]["plan"].(map[string]any)
+		id := now["id"].(string)
+		if price[id] == 0 {
+			return Refuse(http.StatusNotFound, 1207, "No zone subscription found")
+		}
+		return Result(map[string]any{"id": "506e3185e9c882d175a2d0cb0093d9f2", "currency": "USD", "price": price[id], "frequency": "monthly", "state": "Paid", "current_period_start": demoTime.AddDate(0, 0, -12), "current_period_end": demoTime.AddDate(0, 0, 18),
+			"rate_plan": map[string]any{"id": id, "public_name": strings.TrimSuffix(now["name"].(string), "Website") + "Plan", "currency": "USD", "scope": "zone", "is_contract": false, "externally_managed": false, "sets": []string{}}})
+	})
 	named := func(id string) func(*Request) string { return func(*Request) string { return id } }
 	byPath := func(r *Request) string { return r.PathValue("setting") }
 	s.Handle("GET /zones/{zone}/settings/{setting}", read(byPath))

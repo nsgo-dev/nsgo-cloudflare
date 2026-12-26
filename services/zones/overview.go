@@ -191,6 +191,7 @@ func (o *overview) details(cx *core.Scope, get func() Zone, waiting func() bool)
 			return ui.FormSection{Title: locales.NameServers(cx), Children: []core.Node{servers(cx, get)}}
 		}},
 		ui.FormSection{Title: locales.Details(cx), Children: []core.Node{
+			kit.Row(ui.FormRow{Title: locales.Plan(cx), Value: func() string { return plan(get()) }, TestID: "plan", OnPress: func() { o.nav.Push(route{zone: core.Untracked(cx, get), page: plansPage}) }}),
 			kit.Value(cx, locales.ZoneId(cx), func() string { return get().ID }),
 			ui.FormRow{Title: locales.Added(cx), Value: func() string { return date(cx, get().Created) }},
 		}},

@@ -73,6 +73,10 @@ var Parameters = map[string][]string{
 	"ValidUntil":             {"date"},
 	"TestsLeft":              {"n"},
 	"TestedPageRule":         {"name"},
+	"PriceWeekly":            {"price"},
+	"PriceMonthly":           {"price"},
+	"PriceQuarterly":         {"price"},
+	"PriceYearly":            {"price"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -99,6 +103,10 @@ type Translation struct {
 	ValidUntil             func(date string) string
 	TestsLeft              func(n int) string
 	TestedPageRule         func(name string) string
+	PriceWeekly            func(price string) string
+	PriceMonthly           func(price string) string
+	PriceQuarterly         func(price string) string
+	PriceYearly            func(price string) string
 }
 
 var supplyMu sync.Mutex
@@ -431,6 +439,15 @@ const (
 	textSpeedIndex
 	textTimeToInteractive
 	textFirstByte
+	textPlans
+	textNoPlans
+	textCurrentPlan
+	textNextBill
+	textChangePlan
+	textChangePlanDetail
+	textPlanClosed
+	textPlanContract
+	textPlanFree
 	numTexts
 )
 
@@ -761,6 +778,15 @@ var keyOfText = [numTexts]string{
 	"speedIndex",
 	"timeToInteractive",
 	"firstByte",
+	"plans",
+	"noPlans",
+	"currentPlan",
+	"nextBill",
+	"changePlan",
+	"changePlanDetail",
+	"planClosed",
+	"planContract",
+	"planFree",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -1089,6 +1115,15 @@ First Contentful Paint
 Speed Index
 Time to Interactive
 Time to First Byte
+Plans
+Cloudflare names no plans for this website
+Current plan
+Next bill
+Change the plan in the dashboard
+A change is charged to the account
+Not open to this website
+By contract
+Free
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1417,6 +1452,15 @@ AI 搜索
 速度指数
 可交互时间
 首字节时间
+计划
+Cloudflare 没有给出此网站可用的计划
+当前计划
+下次扣款
+在 Cloudflare 控制台更改计划
+更改会向账户收费
+此网站不能选择
+按合同
+免费
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1507,6 +1551,10 @@ func init() {
 		i18n.MessageSpec{Key: "validUntil", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "testsLeft", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "testedPageRule", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "priceWeekly", Params: []i18n.Param{{Name: "price", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "priceMonthly", Params: []i18n.Param{{Name: "price", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "priceQuarterly", Params: []i18n.Param{{Name: "price", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "priceYearly", Params: []i18n.Param{{Name: "price", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1593,6 +1641,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TestedPageRule != nil {
 		s.TestedPageRule = t.TestedPageRule
+	}
+	if t.PriceWeekly != nil {
+		s.PriceWeekly = t.PriceWeekly
+	}
+	if t.PriceMonthly != nil {
+		s.PriceMonthly = t.PriceMonthly
+	}
+	if t.PriceQuarterly != nil {
+		s.PriceQuarterly = t.PriceQuarterly
+	}
+	if t.PriceYearly != nil {
+		s.PriceYearly = t.PriceYearly
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -4705,3 +4765,238 @@ func FirstByte(cx *core.Scope) string { return textFor(cx, textFirstByte) }
 
 // FirstByte is the package's FirstByte in the language of msgs.
 func (msgs Messages) FirstByte() string { return msgs.text(textFirstByte) }
+
+// Plans says "Plans"
+// in the language the app shows under cx.
+func Plans(cx *core.Scope) string { return textFor(cx, textPlans) }
+
+// Plans is the package's Plans in the language of msgs.
+func (msgs Messages) Plans() string { return msgs.text(textPlans) }
+
+// NoPlans says "Cloudflare names no plans for this website"
+// in the language the app shows under cx.
+func NoPlans(cx *core.Scope) string { return textFor(cx, textNoPlans) }
+
+// NoPlans is the package's NoPlans in the language of msgs.
+func (msgs Messages) NoPlans() string { return msgs.text(textNoPlans) }
+
+// CurrentPlan says "Current plan"
+// in the language the app shows under cx.
+func CurrentPlan(cx *core.Scope) string { return textFor(cx, textCurrentPlan) }
+
+// CurrentPlan is the package's CurrentPlan in the language of msgs.
+func (msgs Messages) CurrentPlan() string { return msgs.text(textCurrentPlan) }
+
+// NextBill says "Next bill"
+// in the language the app shows under cx.
+func NextBill(cx *core.Scope) string { return textFor(cx, textNextBill) }
+
+// NextBill is the package's NextBill in the language of msgs.
+func (msgs Messages) NextBill() string { return msgs.text(textNextBill) }
+
+// ChangePlan says "Change the plan in the dashboard"
+// in the language the app shows under cx.
+func ChangePlan(cx *core.Scope) string { return textFor(cx, textChangePlan) }
+
+// ChangePlan is the package's ChangePlan in the language of msgs.
+func (msgs Messages) ChangePlan() string { return msgs.text(textChangePlan) }
+
+// ChangePlanDetail says "A change is charged to the account"
+// in the language the app shows under cx.
+func ChangePlanDetail(cx *core.Scope) string { return textFor(cx, textChangePlanDetail) }
+
+// ChangePlanDetail is the package's ChangePlanDetail in the language of msgs.
+func (msgs Messages) ChangePlanDetail() string { return msgs.text(textChangePlanDetail) }
+
+// PlanClosed says "Not open to this website"
+// in the language the app shows under cx.
+func PlanClosed(cx *core.Scope) string { return textFor(cx, textPlanClosed) }
+
+// PlanClosed is the package's PlanClosed in the language of msgs.
+func (msgs Messages) PlanClosed() string { return msgs.text(textPlanClosed) }
+
+// PlanContract says "By contract"
+// in the language the app shows under cx.
+func PlanContract(cx *core.Scope) string { return textFor(cx, textPlanContract) }
+
+// PlanContract is the package's PlanContract in the language of msgs.
+func (msgs Messages) PlanContract() string { return msgs.text(textPlanContract) }
+
+// PlanFree says "Free"
+// in the language the app shows under cx.
+func PlanFree(cx *core.Scope) string { return textFor(cx, textPlanFree) }
+
+// PlanFree is the package's PlanFree in the language of msgs.
+func (msgs Messages) PlanFree() string { return msgs.text(textPlanFree) }
+
+// PriceWeekly says "{price} a week"
+// in the language the app shows under cx.
+func PriceWeekly(cx *core.Scope, price string) string { return For(cx).PriceWeekly(price) }
+
+// PriceWeekly is the package's PriceWeekly in the language of msgs.
+func (msgs Messages) PriceWeekly(price string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PriceWeekly(price))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "priceWeekly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PriceWeekly; f != nil {
+					return f(price)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "priceWeekly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PriceWeekly; f != nil {
+					return f(price)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(price) + " a week"
+		case "zh-Hans":
+			return "每周 " + price
+		}
+	}
+}
+
+// PriceMonthly says "{price} a month"
+// in the language the app shows under cx.
+func PriceMonthly(cx *core.Scope, price string) string { return For(cx).PriceMonthly(price) }
+
+// PriceMonthly is the package's PriceMonthly in the language of msgs.
+func (msgs Messages) PriceMonthly(price string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PriceMonthly(price))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "priceMonthly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PriceMonthly; f != nil {
+					return f(price)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "priceMonthly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PriceMonthly; f != nil {
+					return f(price)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(price) + " a month"
+		case "zh-Hans":
+			return "每月 " + price
+		}
+	}
+}
+
+// PriceQuarterly says "{price} a quarter"
+// in the language the app shows under cx.
+func PriceQuarterly(cx *core.Scope, price string) string { return For(cx).PriceQuarterly(price) }
+
+// PriceQuarterly is the package's PriceQuarterly in the language of msgs.
+func (msgs Messages) PriceQuarterly(price string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PriceQuarterly(price))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "priceQuarterly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PriceQuarterly; f != nil {
+					return f(price)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "priceQuarterly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PriceQuarterly; f != nil {
+					return f(price)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(price) + " a quarter"
+		case "zh-Hans":
+			return "每季度 " + price
+		}
+	}
+}
+
+// PriceYearly says "{price} a year"
+// in the language the app shows under cx.
+func PriceYearly(cx *core.Scope, price string) string { return For(cx).PriceYearly(price) }
+
+// PriceYearly is the package's PriceYearly in the language of msgs.
+func (msgs Messages) PriceYearly(price string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PriceYearly(price))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "priceYearly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PriceYearly; f != nil {
+					return f(price)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "priceYearly", price); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PriceYearly; f != nil {
+					return f(price)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(price) + " a year"
+		case "zh-Hans":
+			return "每年 " + price
+		}
+	}
+}

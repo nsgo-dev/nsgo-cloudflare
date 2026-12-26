@@ -213,6 +213,7 @@ var places = []struct {
 	{"home", "summary", nil, "", "id:pages-acme-storefront"},
 	{"zones", "list", nil, "", "id:zone-" + cftest.ZoneID},
 	{"zones", "website", nil, "id:zone-" + cftest.ZoneID, "id:pause"},
+	{"zones", "plans", []string{zone}, "below id:plan", "id:plan-business"},
 	{"zones", "dns", []string{zone}, "id:page-dns", "id:type-filter"},
 	{"zones", "dnssec", []string{zone, "id:page-dns", "label:More"}, "id:open-dnssec", "id:dnssec-switch"},
 	{"zones", "dns queries", []string{zone, "id:page-dns", "label:More"}, "id:open-queries", "id:rank-1"},
@@ -392,10 +393,11 @@ func TestUnreadPages(t *testing.T) {
 				app := startService(t, s, p.service)
 				walk(app, p.before...)
 				if rule == nil {
-					app.WaitFor(p.open, wait)
+					open := strings.TrimPrefix(p.open, "below ")
+					app.WaitFor(open, wait)
 					app.WaitForGone("id:loading", wait)
 					// A button that waits for what the page still loads would lead nowhere once that fails.
-					app.WaitUntil(wait, func() bool { return app.Enabled(p.open) })
+					app.WaitUntil(wait, func() bool { return app.Enabled(open) })
 					// A page that shows what the list knew loads the rest behind it: failing, that takes the place of what is pressed.
 					app.WaitUntil(wait, func() bool { return !app.Exists("id:refresh") || app.Enabled("id:refresh >> nth=0") })
 					rule = s.Fail(faulty.Every, f.fault)
