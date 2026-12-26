@@ -80,9 +80,19 @@ order: 5
 
 选择 **Global API Key**，填写账户的邮箱和密钥。它能做该用户能做的一切，所以最好用令牌。
 
+## 保存多个登录
+
+**设置 > 添加另一个登录**会再次打开登录页，正在使用的登录会保留下来。例如你有第二个用户，或者另一个令牌能访问别的账户。
+
+- 之后**设置**会按账户和令牌名称列出所有登录，选择一个就会切换过去。桌面上也可以用**文件**菜单。
+- 登录页在表单下方列出它们。点旁边的垃圾桶可以把某个登录从 Flaredeck 移除，移除前会先询问。
+- **设置 > 退出登录**会移除正在使用的登录，其他的保留。
+- Flaredeck 启动时会打开上次使用的登录。
+- 用已经保存过的令牌再次登录（例如轮换之后），会替换原来那一个。
+
 ## 从环境变量登录
 
-钥匙串里没有凭据时，Flaredeck 会用 `CLOUDFLARE_API_TOKEN` 里的令牌登录，并且不会保存它：
+没有可以打开的已保存登录时，Flaredeck 会用 `CLOUDFLARE_API_TOKEN` 里的令牌登录，并且不会保存它：
 
 ```sh
 CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
@@ -91,9 +101,10 @@ CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
 ## 凭据保存在哪里
 
 - 保存在系统的钥匙串里：macOS 和 iOS 是钥匙串，Windows 是凭据管理器，Linux 是 Secret Service（GNOME Keyring、KWallet），Android 是 Android Keystore。
-- Flaredeck 只把它们发往 `api.cloudflare.com`。
+- 登录列表存放在 Flaredeck 自己的设置里，只有账户和令牌的名称，没有凭据。
+- Flaredeck 只把凭据发往 `api.cloudflare.com`。
 - 没有钥匙串时（例如没有运行相应服务的 Linux 桌面），Flaredeck 会给出提示，登录状态保持到退出应用为止。
-- **设置 > 退出登录**会从钥匙串里删除凭据。令牌本身仍然有效，直到你在 Cloudflare 删除它。
+- **设置 > 退出登录**会从钥匙串里删除正在使用的凭据。令牌本身仍然有效，直到你在 Cloudflare 删除它。
 
 ## 查看当前的登录凭据
 

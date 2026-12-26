@@ -80,9 +80,19 @@ Your profile and the accounts you are in belong to your user, so they need a use
 
 Choose **Global API key** and enter the account's email and the key. It can do whatever the user can, so prefer a token.
 
+## Keep several sign-ins
+
+**Settings > Add another sign-in** opens the sign-in page again and keeps the sign-in in use, such as for a second user or a token that reaches another account.
+
+- **Settings** then lists the sign-ins by their accounts and the token's name, and choosing one switches to it. On a desktop, **File** does too.
+- The sign-in page lists them under the form. The bin beside one removes it from Flaredeck, after asking.
+- **Settings > Sign out** removes the one in use and leaves the others.
+- Flaredeck opens with the one used last.
+- Signing in with a token that is saved already, such as after rolling it, replaces the saved one.
+
 ## Sign in from the environment
 
-When the keychain holds no credentials, Flaredeck signs in with the token in `CLOUDFLARE_API_TOKEN`, and does not store it:
+When there is no saved sign-in to open, Flaredeck signs in with the token in `CLOUDFLARE_API_TOKEN`, and does not store it:
 
 ```sh
 CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
@@ -91,9 +101,10 @@ CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
 ## Where the credentials are
 
 - They are kept in the system's keychain: Keychain on macOS and iOS, Credential Manager on Windows, the Secret Service (GNOME Keyring, KWallet) on Linux, the Android Keystore.
-- Flaredeck sends them to `api.cloudflare.com` alone.
+- The list of sign-ins, with the names of accounts and tokens and no credentials, is in Flaredeck's own settings.
+- Flaredeck sends the credentials to `api.cloudflare.com` alone.
 - Without a keychain, as on a Linux desktop that runs none, Flaredeck says so, and you stay signed in until you quit.
-- **Settings > Sign out** deletes them from the keychain. The token itself stays valid until you delete it at Cloudflare.
+- **Settings > Sign out** deletes those in use from the keychain. The token itself stays valid until you delete it at Cloudflare.
 
 ## See what you are signed in with
 

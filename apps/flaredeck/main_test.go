@@ -137,7 +137,7 @@ func TestStillKept(t *testing.T) {
 	k.answer <- nil
 	app.WaitUntil(5*time.Second, k.has("set", "delete"))
 	k.answer <- errors.New("the keyring is locked")
-	app.WaitFor("id:notice >> text:/signs in with them again.*the keyring is locked/", 5*time.Second)
+	app.WaitFor("id:notice >> text:/stays in the list.*the keyring is locked/", 5*time.Second)
 	app.WaitFor("id:connect", 5*time.Second)
 }
 
@@ -205,6 +205,30 @@ func TestLook(t *testing.T) {
 	refused.WaitFor("id:failure", 5*time.Second)
 	refused.Advance(time.Second)
 	refused.Screenshot("refused-phone")
+
+	for _, look := range []struct {
+		name  string
+		width core.Points
+	}{{"sign-ins", 1120}, {"sign-ins-phone", 390}} {
+		k := &memory{kept: map[string]string{secretAccount: `{"token":"acme-secret"}`}}
+		app := launch(t, twoPeople(), k, nil, look.width)
+		inUse(app, "Acme Labs")
+		choose(app, "id:add-sign-in")
+		signInWith(app, "side-secret")
+		inUse(app, "Side Projects")
+		app.Press("id:settings")
+		app.WaitFor("text:Side Projects · Deploys", 5*time.Second)
+		app.Advance(time.Second)
+		app.Screenshot(look.name + "-menu")
+		app.Press("id:add-sign-in")
+		app.WaitFor("role:button Side Projects · Deploys", 5*time.Second)
+		app.Advance(time.Second)
+		app.Screenshot(look.name)
+		app.Press("role:button Remove Side Projects · Deploys")
+		app.WaitFor("id:confirm", 5*time.Second)
+		app.Advance(time.Second)
+		app.Screenshot(look.name + "-remove")
+	}
 }
 
 // refusing is a keychain that does not let the app at what it keeps.
