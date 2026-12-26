@@ -361,33 +361,277 @@ var keyOfText = [numTexts]string{
 	"sourceBots",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("FirewallCustom rulesIP accessRate limitsEventsEditNameExpressionfieldfunctionoperatorActionEnabledNo custom rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedRequests it matches go on to the next rule. This cannot be undone.This rule was changed elsewhere. Refresh, then try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsBlockManaged challengeNon-interactive challengeInteractive challengeLogSkipAllowBypassSkipAll remaining custom rulesAll rate limiting rulesAll managed rulesAll Super Bot Fight Mode rulesZone LockdownUser Agent BlockingBrowser Integrity CheckHotlink ProtectionSecurity LevelRate limiting rules (previous version)Managed rules (previous version)Log matching requestsNo IP access rulesNo matching rulesSearch rulesAdd IP access ruleEdit IP access ruleApplies toIP address, range, country or ASNThese rules take ranges of /16 or /24, and of /32, /48 or /64 for IPv6.This is not an IP address, a range, a country's two letters or an ASN.IP addressIP rangeCountryASNNotesCreatedApplies to every zone of the account, and is changed there.Visitors it applies to are treated like all others.No rate limiting rulesLimitRequestsA whole number, 1 or moreScorePeriodScore from headerCounts requests with the sameIP address, with NAT supportOtherCharacteristics, one per lineCount only requests that reach the originCount by another expressionCounted requestsActs forOnly while over the limitBotsBot Fight ModeChallenges whatever looks automated, on the whole website. Skip rules have no effect on it.Still on from an earlier plan. Super Bot Fight Mode takes its place.Super Bot Fight ModeDefinitely automatedAnything but Allow can break Cloudflare Tunnel.Likely automatedVerified botsProtect static filesCan also stop good bots, such as mail clients that load pictures.Optimize for WordPressJavaScript detectionsAI crawlers and agentsSearchAgentsTrainingBlock on pages with adsDisallow in robots.txtTakes effect once Bot Preference Sync is on.Also blocks crawlers that only train.Bot Preference SyncPuts these choices in a managed robots.txt, before your own.AI LabyrinthLeads crawlers that ignore the rules into a maze of links.AI bots (previous version)Managed robots.txt (previous version)No eventsAllPeriodLast 24 hoursLast 7 daysLast 30 daysSome seconds had more events than can be shown.RequestTimeSourceNetworkUser agentRay IDEventCustom rulesManaged rulesRate limitsIP access rulesUser Agent BlockingDDoS protectionBot protection",
-	[]uint16{
-		8, 12, 9, 11, 6, 4, 4, 10, 5, 8, 8, 6, 7, 15, 8, 9,
-		4, 7, 11, 7, 9, 14, 10, 12, 66, 57, 53, 16, 7, 14, 5, 17,
-		25, 21, 3, 4, 5, 6, 4, 26, 23, 17, 30, 13, 19, 23, 18, 14,
-		38, 32, 21, 18, 17, 12, 18, 19, 10, 33, 71, 70, 10, 8, 7, 3,
-		5, 7, 59, 51, 22, 5, 8, 25, 5, 6, 17, 29, 28, 5, 29, 41,
-		27, 16, 8, 25, 4, 14, 91, 68, 20, 20, 47, 16, 13, 20, 65, 22,
-		21, 22, 6, 6, 8, 23, 22, 44, 37, 19, 60, 12, 58, 26, 37, 9,
-		3, 6, 13, 11, 12, 47, 7, 4, 6, 7, 10, 6, 5, 12, 13, 11,
-		15, 19, 15, 14,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Firewall
+Custom rules
+IP access
+Rate limits
+Events
+Edit
+Name
+Expression
+field
+function
+operator
+Action
+Enabled
+No custom rules
+Add rule
+Edit rule
+Rule
+No name
+Move to top
+Move up
+Move down
+Move to bottom
+Rule saved
+Rule deleted
+Requests it matches go on to the next rule. This cannot be undone.
+This rule was changed elsewhere. Refresh, then try again.
+This rule was deleted elsewhere. Go back and refresh.
+Discard changes?
+Discard
+Other settings
+Block
+Managed challenge
+Non-interactive challenge
+Interactive challenge
+Log
+Skip
+Allow
+Bypass
+Skip
+All remaining custom rules
+All rate limiting rules
+All managed rules
+All Super Bot Fight Mode rules
+Zone Lockdown
+User Agent Blocking
+Browser Integrity Check
+Hotlink Protection
+Security Level
+Rate limiting rules (previous version)
+Managed rules (previous version)
+Log matching requests
+No IP access rules
+No matching rules
+Search rules
+Add IP access rule
+Edit IP access rule
+Applies to
+IP address, range, country or ASN
+These rules take ranges of /16 or /24, and of /32, /48 or /64 for IPv6.
+This is not an IP address, a range, a country's two letters or an ASN.
+IP address
+IP range
+Country
+ASN
+Notes
+Created
+Applies to every zone of the account, and is changed there.
+Visitors it applies to are treated like all others.
+No rate limiting rules
+Limit
+Requests
+A whole number, 1 or more
+Score
+Period
+Score from header
+Counts requests with the same
+IP address, with NAT support
+Other
+Characteristics, one per line
+Count only requests that reach the origin
+Count by another expression
+Counted requests
+Acts for
+Only while over the limit
+Bots
+Bot Fight Mode
+Challenges whatever looks automated, on the whole website. Skip rules have no effect on it.
+Still on from an earlier plan. Super Bot Fight Mode takes its place.
+Super Bot Fight Mode
+Definitely automated
+Anything but Allow can break Cloudflare Tunnel.
+Likely automated
+Verified bots
+Protect static files
+Can also stop good bots, such as mail clients that load pictures.
+Optimize for WordPress
+JavaScript detections
+AI crawlers and agents
+Search
+Agents
+Training
+Block on pages with ads
+Disallow in robots.txt
+Takes effect once Bot Preference Sync is on.
+Also blocks crawlers that only train.
+Bot Preference Sync
+Puts these choices in a managed robots.txt, before your own.
+AI Labyrinth
+Leads crawlers that ignore the rules into a maze of links.
+AI bots (previous version)
+Managed robots.txt (previous version)
+No events
+All
+Period
+Last 24 hours
+Last 7 days
+Last 30 days
+Some seconds had more events than can be shown.
+Request
+Time
+Source
+Network
+User agent
+Ray ID
+Event
+Custom rules
+Managed rules
+Rate limits
+IP access rules
+User Agent Blocking
+DDoS protection
+Bot protection
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("防火墙自定义规则IP 访问速率限制事件编辑名称表达式字段函数运算符操作启用没有自定义规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除它匹配的请求将继续由下一条规则处理。此操作无法撤销。此规则已在别处更改。请刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置阻止托管质询非交互式质询交互式质询记录跳过允许绕过跳过其余所有自定义规则所有速率限制规则所有托管规则所有超级自动程序攻击模式规则区域锁定用户代理阻止浏览器完整性检查热链接保护安全级别速率限制规则（旧版）托管规则（旧版）记录匹配的请求没有 IP 访问规则没有匹配的规则搜索规则添加 IP 访问规则编辑 IP 访问规则适用对象IP 地址、范围、国家或 ASN这类规则只接受 /16 或 /24 的范围，IPv6 为 /32、/48 或 /64。这不是 IP 地址、范围、两个字母的国家代码或 ASN。IP 地址IP 范围国家ASN备注创建时间适用于账户的所有域名，需要在账户中更改。它所适用的访客将与其他访客一样处理。没有速率限制规则限制请求数不小于 1 的整数总分统计周期分数来自标头按以下特征分别计数IP 地址（区分 NAT 后的访客）其他特征（每行一个）只统计到达源站的请求用另一个表达式统计计入的请求持续时间仅在超出限制时自动程序自动程序攻击模式质询整个网站上疑似自动程序的请求，跳过规则对它无效。从之前的套餐保留下来，已由超级自动程序攻击模式取代。超级自动程序攻击模式确定是自动程序选择“允许”以外的操作可能会使 Cloudflare Tunnel 断开。可能是自动程序已验证的自动程序保护静态文件也可能拦住正常的自动程序，例如加载图片的邮件客户端。针对 WordPress 优化JavaScript 检测AI 爬虫和智能体搜索智能体训练在有广告的页面上阻止在 robots.txt 中禁止启用“自动程序偏好同步”后生效。同时阻止只用于训练的爬虫。自动程序偏好同步把这些选择写入托管的 robots.txt，排在原有内容之前。AI 迷宫把不守规则的爬虫引入由链接组成的迷宫。AI 自动程序（旧版）托管的 robots.txt（旧版）没有事件全部时间范围过去 24 小时过去 7 天过去 30 天部分时刻的事件过多，无法全部显示。请求时间来源网络用户代理Ray ID事件自定义规则托管规则速率限制IP 访问规则用户代理阻止DDoS 防护自动程序防护",
-	[]uint16{
-		9, 15, 9, 12, 6, 6, 6, 9, 6, 6, 9, 6, 6, 21, 12, 12,
-		6, 9, 12, 6, 6, 12, 15, 15, 78, 51, 51, 15, 6, 12, 6, 12,
-		18, 15, 6, 6, 6, 6, 6, 27, 24, 18, 42, 12, 18, 24, 15, 12,
-		30, 24, 21, 22, 21, 12, 22, 22, 12, 34, 75, 68, 9, 9, 6, 3,
-		6, 12, 60, 54, 24, 6, 9, 21, 6, 12, 18, 27, 38, 6, 24, 30,
-		27, 15, 12, 21, 12, 24, 78, 78, 30, 21, 73, 21, 24, 18, 78, 23,
-		17, 21, 6, 9, 6, 30, 24, 48, 39, 24, 71, 9, 57, 27, 32, 12,
-		6, 12, 16, 12, 13, 51, 6, 6, 6, 6, 12, 6, 6, 15, 12, 12,
-		15, 18, 11, 18,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+防火墙
+自定义规则
+IP 访问
+速率限制
+事件
+编辑
+名称
+表达式
+字段
+函数
+运算符
+操作
+启用
+没有自定义规则
+添加规则
+编辑规则
+规则
+未命名
+移到最前
+上移
+下移
+移到最后
+规则已保存
+规则已删除
+它匹配的请求将继续由下一条规则处理。此操作无法撤销。
+此规则已在别处更改。请刷新后重试。
+此规则已在别处删除。请返回并刷新。
+放弃更改？
+放弃
+其他设置
+阻止
+托管质询
+非交互式质询
+交互式质询
+记录
+跳过
+允许
+绕过
+跳过
+其余所有自定义规则
+所有速率限制规则
+所有托管规则
+所有超级自动程序攻击模式规则
+区域锁定
+用户代理阻止
+浏览器完整性检查
+热链接保护
+安全级别
+速率限制规则（旧版）
+托管规则（旧版）
+记录匹配的请求
+没有 IP 访问规则
+没有匹配的规则
+搜索规则
+添加 IP 访问规则
+编辑 IP 访问规则
+适用对象
+IP 地址、范围、国家或 ASN
+这类规则只接受 /16 或 /24 的范围，IPv6 为 /32、/48 或 /64。
+这不是 IP 地址、范围、两个字母的国家代码或 ASN。
+IP 地址
+IP 范围
+国家
+ASN
+备注
+创建时间
+适用于账户的所有域名，需要在账户中更改。
+它所适用的访客将与其他访客一样处理。
+没有速率限制规则
+限制
+请求数
+不小于 1 的整数
+总分
+统计周期
+分数来自标头
+按以下特征分别计数
+IP 地址（区分 NAT 后的访客）
+其他
+特征（每行一个）
+只统计到达源站的请求
+用另一个表达式统计
+计入的请求
+持续时间
+仅在超出限制时
+自动程序
+自动程序攻击模式
+质询整个网站上疑似自动程序的请求，跳过规则对它无效。
+从之前的套餐保留下来，已由超级自动程序攻击模式取代。
+超级自动程序攻击模式
+确定是自动程序
+选择“允许”以外的操作可能会使 Cloudflare Tunnel 断开。
+可能是自动程序
+已验证的自动程序
+保护静态文件
+也可能拦住正常的自动程序，例如加载图片的邮件客户端。
+针对 WordPress 优化
+JavaScript 检测
+AI 爬虫和智能体
+搜索
+智能体
+训练
+在有广告的页面上阻止
+在 robots.txt 中禁止
+启用“自动程序偏好同步”后生效。
+同时阻止只用于训练的爬虫。
+自动程序偏好同步
+把这些选择写入托管的 robots.txt，排在原有内容之前。
+AI 迷宫
+把不守规则的爬虫引入由链接组成的迷宫。
+AI 自动程序（旧版）
+托管的 robots.txt（旧版）
+没有事件
+全部
+时间范围
+过去 24 小时
+过去 7 天
+过去 30 天
+部分时刻的事件过多，无法全部显示。
+请求
+时间
+来源
+网络
+用户代理
+Ray ID
+事件
+自定义规则
+托管规则
+速率限制
+IP 访问规则
+用户代理阻止
+DDoS 防护
+自动程序防护
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

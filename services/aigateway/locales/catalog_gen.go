@@ -228,25 +228,151 @@ var keyOfText = [numTexts]string{
 	"limitRule",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AI GatewayAdd gatewayGateway addedEdit gatewayGateway savedNo gatewaysNameLogsEndpointsCacheRate limitChangedAccessToken requiredOpen to anyoneOnOffper minuteper hourper dayRequestsNo limitWindowFixed windowSliding windowKeep logsRequire a Cloudflare token (cannot be turned off)MoreDelete gateway…Delete this gateway?Apps that send requests through it fail from then on.The next request through it makes it again, without its present settings.Gateway deletedModelProviderTimeTokensTokens inTokens outCostDurationStatusSuccessFailedCachedNot cachedAll providersAll modelsAny statusAny cacheNo logsNo logs matchThis gateway keeps no logsAccounts new to AI Gateway since September 24, 2026 find them in Workers Logs.Learn moreCloudflare APIBase URLGateway headerToken headerGateway URLsOpenAI-compatible, any providerRequestResponseNot storedNot textPathLog IDMetadataEnter a whole number, or nothing for no limit.",
-	[]uint16{
-		10, 11, 13, 12, 13, 11, 4, 4, 9, 5, 10, 7, 6, 14, 14, 2,
-		3, 10, 8, 7, 8, 8, 6, 12, 14, 9, 49, 4, 17, 20, 53, 73,
-		15, 5, 8, 4, 6, 9, 10, 4, 8, 6, 7, 6, 6, 10, 13, 10,
-		10, 9, 7, 13, 26, 78, 10, 14, 8, 14, 12, 12, 31, 7, 8, 10,
-		8, 4, 6, 8, 46,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+AI Gateway
+Add gateway
+Gateway added
+Edit gateway
+Gateway saved
+No gateways
+Name
+Logs
+Endpoints
+Cache
+Rate limit
+Changed
+Access
+Token required
+Open to anyone
+On
+Off
+per minute
+per hour
+per day
+Requests
+No limit
+Window
+Fixed window
+Sliding window
+Keep logs
+Require a Cloudflare token (cannot be turned off)
+More
+Delete gateway…
+Delete this gateway?
+Apps that send requests through it fail from then on.
+The next request through it makes it again, without its present settings.
+Gateway deleted
+Model
+Provider
+Time
+Tokens
+Tokens in
+Tokens out
+Cost
+Duration
+Status
+Success
+Failed
+Cached
+Not cached
+All providers
+All models
+Any status
+Any cache
+No logs
+No logs match
+This gateway keeps no logs
+Accounts new to AI Gateway since September 24, 2026 find them in Workers Logs.
+Learn more
+Cloudflare API
+Base URL
+Gateway header
+Token header
+Gateway URLs
+OpenAI-compatible, any provider
+Request
+Response
+Not stored
+Not text
+Path
+Log ID
+Metadata
+Enter a whole number, or nothing for no limit.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("AI Gateway添加网关网关已添加编辑网关网关已保存没有网关名称日志端点缓存速率限制更改时间访问需要令牌对所有人开放开启关闭每分钟每小时每天请求数不限制窗口固定窗口滑动窗口保留日志要求 Cloudflare 令牌（开启后无法关闭）更多删除网关…删除此网关？此后，经由它发送请求的应用都会失败。下一个经由它的请求会重新创建它，但不保留现在的设置。网关已删除模型提供商时间Token输入 token输出 token费用耗时状态成功失败已缓存未缓存全部提供商全部模型任何状态任何缓存没有日志没有匹配的日志此网关不保留日志2026 年 9 月 24 日起开始使用 AI Gateway 的账户，日志在 Workers Logs 中。了解更多Cloudflare API基础 URL网关标头令牌标头网关 URLOpenAI 兼容，任何提供商请求响应未存储不是文本路径日志 ID元数据请输入整数，留空表示不限制。",
-	[]uint16{
-		10, 12, 15, 12, 15, 12, 6, 6, 6, 6, 12, 12, 6, 12, 18, 6,
-		6, 9, 9, 6, 9, 9, 6, 12, 12, 12, 51, 6, 15, 18, 54, 78,
-		15, 6, 9, 6, 5, 12, 12, 6, 6, 6, 6, 6, 9, 9, 15, 12,
-		12, 12, 12, 21, 24, 89, 12, 14, 10, 12, 12, 10, 31, 6, 6, 9,
-		12, 6, 9, 9, 42,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+AI Gateway
+添加网关
+网关已添加
+编辑网关
+网关已保存
+没有网关
+名称
+日志
+端点
+缓存
+速率限制
+更改时间
+访问
+需要令牌
+对所有人开放
+开启
+关闭
+每分钟
+每小时
+每天
+请求数
+不限制
+窗口
+固定窗口
+滑动窗口
+保留日志
+要求 Cloudflare 令牌（开启后无法关闭）
+更多
+删除网关…
+删除此网关？
+此后，经由它发送请求的应用都会失败。
+下一个经由它的请求会重新创建它，但不保留现在的设置。
+网关已删除
+模型
+提供商
+时间
+Token
+输入 token
+输出 token
+费用
+耗时
+状态
+成功
+失败
+已缓存
+未缓存
+全部提供商
+全部模型
+任何状态
+任何缓存
+没有日志
+没有匹配的日志
+此网关不保留日志
+2026 年 9 月 24 日起开始使用 AI Gateway 的账户，日志在 Workers Logs 中。
+了解更多
+Cloudflare API
+基础 URL
+网关标头
+令牌标头
+网关 URL
+OpenAI 兼容，任何提供商
+请求
+响应
+未存储
+不是文本
+路径
+日志 ID
+元数据
+请输入整数，留空表示不限制。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

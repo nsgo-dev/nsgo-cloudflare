@@ -147,7 +147,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	for i, s := range v.Services[:min(len(v.Services), 9)] {
 		cx.OnKeyWith(ServiceShortcut(i), core.KeyOptions{YieldsToMenu: true, Title: func() string { return s.Title(cx) }}, func() { pick(s.ID) })
 	}
-	return ui.SplitView{TestID: v.TestID, CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
+	return ui.SplitView{TestID: v.TestID, HandleLabel: locales.ResizeSidebar(cx), CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
 		Visibility: func() base.ColumnVisibility {
 			if compact.Get() && detail.Get() {
 				return base.DetailOnly

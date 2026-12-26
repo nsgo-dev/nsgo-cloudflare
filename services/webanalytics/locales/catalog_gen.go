@@ -204,23 +204,137 @@ var keyOfText = [numTexts]string{
 	"deleted",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Web AnalyticsSearch sitesNo sitesNo matchAdd siteAddMoreSiteWebsite on CloudflareAnother websiteWebsiteSearch websitesChoose a websiteNo website without a siteHostnameSetupAutomaticSnippet in the pagesOffCloudflare adds the snippetI add the snippetAddedSite IDSettingsSnippet for every page, before </body>VisitsPage viewsLargest Contentful Paint (LCP)Interaction to Next Paint (INP)Cumulative Layout Shift (CLS)Core Web Vitals75th percentileGoodNeeds improvementPoorTraffic byPagesCountriesReferrersBrowsersNone (direct)UnknownShow moreNo visitors in this periodRulesAdd ruleEdit ruleActionCountDo not countCountedNot countedPausedPaths, one on each lineRule savedThis rule was deleted elsewhere. Refresh the page.This rule was changed elsewhere. Refresh, then try again.Delete this rule?Rule deletedDelete siteIts visitors are no longer counted, and its numbers and rules no longer show. This cannot be undone.Site deleted",
-	[]uint16{
-		13, 12, 8, 8, 8, 3, 4, 4, 21, 15, 7, 15, 16, 25, 8, 5,
-		9, 20, 3, 27, 17, 5, 7, 8, 38, 6, 10, 30, 31, 29, 15, 15,
-		4, 17, 4, 10, 5, 9, 9, 8, 13, 7, 9, 26, 5, 8, 9, 6,
-		5, 12, 7, 11, 6, 23, 10, 50, 57, 17, 12, 11, 100, 12,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Web Analytics
+Search sites
+No sites
+No match
+Add site
+Add
+More
+Site
+Website on Cloudflare
+Another website
+Website
+Search websites
+Choose a website
+No website without a site
+Hostname
+Setup
+Automatic
+Snippet in the pages
+Off
+Cloudflare adds the snippet
+I add the snippet
+Added
+Site ID
+Settings
+Snippet for every page, before </body>
+Visits
+Page views
+Largest Contentful Paint (LCP)
+Interaction to Next Paint (INP)
+Cumulative Layout Shift (CLS)
+Core Web Vitals
+75th percentile
+Good
+Needs improvement
+Poor
+Traffic by
+Pages
+Countries
+Referrers
+Browsers
+None (direct)
+Unknown
+Show more
+No visitors in this period
+Rules
+Add rule
+Edit rule
+Action
+Count
+Do not count
+Counted
+Not counted
+Paused
+Paths, one on each line
+Rule saved
+This rule was deleted elsewhere. Refresh the page.
+This rule was changed elsewhere. Refresh, then try again.
+Delete this rule?
+Rule deleted
+Delete site
+Its visitors are no longer counted, and its numbers and rules no longer show. This cannot be undone.
+Site deleted
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Web Analytics搜索站点没有站点没有匹配项添加站点添加更多站点Cloudflare 上的网站其他网站网站搜索网站选择网站所有网站都已有站点主机名安装方式自动页面中的代码关闭由 Cloudflare 添加代码自行添加代码添加时间站点 ID设置放在每个页面 </body> 之前的代码访问次数页面浏览量最大内容绘制 (LCP)交互到下次绘制 (INP)累积布局偏移 (CLS)核心网页指标第 75 百分位数良好需要改进较差流量分布页面国家和地区来源网站浏览器无（直接访问）未知显示更多此时间段内没有访客规则添加规则编辑规则操作统计不统计统计不统计已暂停路径，每行一个规则已保存此规则已在别处删除。请刷新页面。此规则已在别处更改。请刷新后重试。删除此规则？规则已删除删除站点将不再统计其访客，已有的数据和规则也不再显示。此操作无法撤销。站点已删除",
-	[]uint16{
-		13, 12, 12, 15, 12, 6, 6, 6, 23, 12, 6, 12, 12, 27, 9, 12,
-		6, 18, 6, 27, 18, 12, 9, 6, 42, 12, 15, 24, 27, 24, 18, 19,
-		6, 12, 6, 12, 6, 15, 12, 9, 21, 6, 12, 27, 6, 12, 12, 6,
-		6, 9, 6, 9, 9, 21, 15, 48, 51, 18, 15, 12, 93, 15,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Web Analytics
+搜索站点
+没有站点
+没有匹配项
+添加站点
+添加
+更多
+站点
+Cloudflare 上的网站
+其他网站
+网站
+搜索网站
+选择网站
+所有网站都已有站点
+主机名
+安装方式
+自动
+页面中的代码
+关闭
+由 Cloudflare 添加代码
+自行添加代码
+添加时间
+站点 ID
+设置
+放在每个页面 </body> 之前的代码
+访问次数
+页面浏览量
+最大内容绘制 (LCP)
+交互到下次绘制 (INP)
+累积布局偏移 (CLS)
+核心网页指标
+第 75 百分位数
+良好
+需要改进
+较差
+流量分布
+页面
+国家和地区
+来源网站
+浏览器
+无（直接访问）
+未知
+显示更多
+此时间段内没有访客
+规则
+添加规则
+编辑规则
+操作
+统计
+不统计
+统计
+不统计
+已暂停
+路径，每行一个
+规则已保存
+此规则已在别处删除。请刷新页面。
+此规则已在别处更改。请刷新后重试。
+删除此规则？
+规则已删除
+删除站点
+将不再统计其访客，已有的数据和规则也不再显示。此操作无法撤销。
+站点已删除
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
