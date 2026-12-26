@@ -78,6 +78,11 @@ var Parameters = map[string][]string{
 	"NotReady":           {"domain"},
 	"Expires":            {"when"},
 	"UnsuppressTitle":    {"email"},
+	"Says":               {"what", "verdict"},
+	"ReportsElsewhere":   {"domain"},
+	"LookupsOf":          {"n", "limit"},
+	"SpfTooMany":         {"limit"},
+	"ReportsText":        {"domain"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -110,6 +115,11 @@ type Translation struct {
 	NotReady           func(domain string) string
 	Expires            func(when string) string
 	UnsuppressTitle    func(email string) string
+	Says               func(what string, verdict string) string
+	ReportsElsewhere   func(domain string) string
+	LookupsOf          func(n string, limit string) string
+	SpfTooMany         func(limit string) string
+	ReportsText        func(domain string) string
 }
 
 var supplyMu sync.Mutex
@@ -264,6 +274,53 @@ const (
 	textUnsuppressBounce
 	textUnsuppressComplaint
 	textUnsuppressed
+	textAuthentication
+	textEdit
+	textAddSpf
+	textEditSpf
+	textAddDmarc
+	textEditDmarc
+	textServers
+	textServersRule
+	textOtherServers
+	textAllFail
+	textAllSoft
+	textAllNeutral
+	textAllPass
+	textAllUnsaid
+	textFailingMail
+	textPolicyNone
+	textPolicyQuarantine
+	textPolicyReject
+	textOnSubdomains
+	textSamePolicy
+	textReportsTo
+	textReportsRule
+	textRecord
+	textRecordSaved
+	textRecordChanged
+	textOneDmarc
+	textAliasText
+	textLookups
+	textChecking
+	textNotChecked
+	textSpfLookupFailed
+	textSpfNotFound
+	textSpfInvalid
+	textSpfInvalidDomain
+	textSpfLoop
+	textSpfInvalidEntry
+	textSpfTooLarge
+	textDmarcReports
+	textToCloudflare
+	textAddCloudflare
+	textReportsTitle
+	textReportsOn
+	textReportsOff
+	textReportsNoRecord
+	textReportsAlias
+	textReportsNoAddress
+	textReportsNotAuthorized
 	numTexts
 )
 
@@ -416,10 +473,57 @@ var keyOfText = [numTexts]string{
 	"unsuppressBounce",
 	"unsuppressComplaint",
 	"unsuppressed",
+	"authentication",
+	"edit",
+	"addSpf",
+	"editSpf",
+	"addDmarc",
+	"editDmarc",
+	"servers",
+	"serversRule",
+	"otherServers",
+	"allFail",
+	"allSoft",
+	"allNeutral",
+	"allPass",
+	"allUnsaid",
+	"failingMail",
+	"policyNone",
+	"policyQuarantine",
+	"policyReject",
+	"onSubdomains",
+	"samePolicy",
+	"reportsTo",
+	"reportsRule",
+	"record",
+	"recordSaved",
+	"recordChanged",
+	"oneDmarc",
+	"aliasText",
+	"lookups",
+	"checking",
+	"notChecked",
+	"spfLookupFailed",
+	"spfNotFound",
+	"spfInvalid",
+	"spfInvalidDomain",
+	"spfLoop",
+	"spfInvalidEntry",
+	"spfTooLarge",
+	"dmarcReports",
+	"toCloudflare",
+	"addCloudflare",
+	"reportsTitle",
+	"reportsOn",
+	"reportsOff",
+	"reportsNoRecord",
+	"reportsAlias",
+	"reportsNoAddress",
+	"reportsNotAuthorized",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksSpamYesSendingSending domainsNo sending domainsAdd domainDomainCloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass.Domain addedTurn on sending…RemoveDomain removedSend a test message…Test messageSubjectTextContinueSend this message?SendAcceptedQueuedBouncedSuppressedThis account's plan has no Email Sending. Nothing was sent.Sending is off for this website or account. Nothing was sent.Cloudflare has paused Email Sending for this account. Nothing was sent.This account's plan sends only to its verified destination addresses. Nothing was sent.Suppressed addressesFind an addressNo suppressed addressesNo address matchesAdded by handReported as spamHard bounceSoft bounceCloudflare's policyAll domainsApplies toExpiresNeverNoteOnly Cloudflare Support can remove this entry.Mail can then be sent to it again.Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now.Its owner reported your mail as spam. Send to it again only if they asked for it.Address removed",
+var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksSpamYesSendingSending domainsNo sending domainsAdd domainDomainCloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass.Domain addedTurn on sending…RemoveDomain removedSend a test message…Test messageSubjectTextContinueSend this message?SendAcceptedQueuedBouncedSuppressedThis account's plan has no Email Sending. Nothing was sent.Sending is off for this website or account. Nothing was sent.Cloudflare has paused Email Sending for this account. Nothing was sent.This account's plan sends only to its verified destination addresses. Nothing was sent.Suppressed addressesFind an addressNo suppressed addressesNo address matchesAdded by handReported as spamHard bounceSoft bounceCloudflare's policyAll domainsApplies toExpiresNeverNoteOnly Cloudflare Support can remove this entry.Mail can then be sent to it again.Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now.Its owner reported your mail as spam. Send to it again only if they asked for it.Address removedAuthenticationEditAdd SPF recordEdit SPF recordAdd DMARC recordEdit DMARC recordServers that may sendWrite one on each line: a domain whose servers may send, an address or a range, or a term such as mx.Mail from other serversFailsSuspiciousNeutralAllowedNot saidMail that fails the checksDelivered as usualTreated as spamRejectedOn subdomainsThe sameSend reports toWrite one email address on each line.RecordRecord savedThe record was changed elsewhere. Refresh, then try again.Only one DMARC record may stand at a name. Delete the others among the DNS records.The CNAME record takes the DMARC record from another name. Change it there.DNS lookupsCheckingNot checkedA DNS lookup failedAn included domain has no SPF recordAn SPF record is not validA domain is not validThe records include each otherAn entry is not validToo large to checkDMARC reportsSend to CloudflareAdd Cloudflare's addressSend DMARC reports to Cloudflare?DMARC reports are onDMARC reports are offThere is no DMARC record.The CNAME record leads to no DMARC record.The DMARC record does not name Cloudflare's address.A domain that is to get the reports has not allowed them.",
 	[]uint16{
 		5, 5, 12, 8, 12, 14, 7, 6, 4, 7, 19, 13, 4, 8, 9, 14,
 		7, 6, 11, 19, 17, 20, 6, 23, 15, 30, 7, 5, 2, 3, 72, 48,
@@ -430,11 +534,14 @@ var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules 
 		10, 4, 4, 6, 4, 3, 7, 15, 18, 10, 6, 175, 12, 18, 6, 14,
 		22, 12, 7, 4, 8, 18, 4, 8, 6, 7, 10, 59, 61, 71, 87, 20,
 		15, 23, 18, 13, 16, 11, 11, 19, 11, 10, 7, 5, 4, 46, 34, 105,
-		81, 15,
+		81, 15, 14, 4, 14, 15, 16, 17, 21, 101, 23, 5, 10, 7, 7, 8,
+		26, 18, 15, 8, 13, 8, 15, 37, 6, 12, 58, 83, 75, 11, 8, 11,
+		19, 36, 26, 21, 30, 21, 18, 13, 18, 24, 33, 20, 21, 25, 42, 52,
+		57,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证垃圾邮件是发送发送域名没有发送域名添加域名域名Cloudflare 会为它添加 MX、SPF 和 DKIM 记录。如果没有 DMARC 记录，还会添加一条策略为拒绝的记录，其他以此域名发信的服务也必须通过它。域名已添加开启发送…移除域名已移除发送测试邮件…测试邮件主题正文继续发送这封邮件？发送已接受排队中已退回已禁止发送此账户的套餐不包含 Email Sending。邮件未发送。此网站或账户已关闭发送。邮件未发送。Cloudflare 已暂停此账户的 Email Sending。邮件未发送。此账户的套餐只能发送到已验证的目标地址。邮件未发送。禁止发送的地址查找地址没有禁止发送的地址没有匹配的地址手动添加被举报为垃圾邮件硬退信软退信Cloudflare 策略所有域名适用于到期时间永不备注只有 Cloudflare 支持团队能移除此条目。之后可以再次向它发送邮件。它的服务器曾永久拒收邮件。除非地址现在可用，否则再次发送会损害域名信誉。它的主人曾把你的邮件举报为垃圾邮件。只有在对方要求时才应再次发送。地址已移除",
+var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证垃圾邮件是发送发送域名没有发送域名添加域名域名Cloudflare 会为它添加 MX、SPF 和 DKIM 记录。如果没有 DMARC 记录，还会添加一条策略为拒绝的记录，其他以此域名发信的服务也必须通过它。域名已添加开启发送…移除域名已移除发送测试邮件…测试邮件主题正文继续发送这封邮件？发送已接受排队中已退回已禁止发送此账户的套餐不包含 Email Sending。邮件未发送。此网站或账户已关闭发送。邮件未发送。Cloudflare 已暂停此账户的 Email Sending。邮件未发送。此账户的套餐只能发送到已验证的目标地址。邮件未发送。禁止发送的地址查找地址没有禁止发送的地址没有匹配的地址手动添加被举报为垃圾邮件硬退信软退信Cloudflare 策略所有域名适用于到期时间永不备注只有 Cloudflare 支持团队能移除此条目。之后可以再次向它发送邮件。它的服务器曾永久拒收邮件。除非地址现在可用，否则再次发送会损害域名信誉。它的主人曾把你的邮件举报为垃圾邮件。只有在对方要求时才应再次发送。地址已移除身份验证编辑添加 SPF 记录编辑 SPF 记录添加 DMARC 记录编辑 DMARC 记录可以发送的服务器每行一项：允许其服务器发送的域名、IP 地址或地址段，或 mx 这样的条目。来自其他服务器的邮件不通过可疑不作判断允许未说明未通过检查的邮件照常投递视为垃圾邮件拒收子域名相同报告发送到每行写一个邮箱地址。记录记录已保存记录已在别处更改。请刷新后重试。同一名称下只能有一条 DMARC 记录。请在 DNS 记录中删除其余的。CNAME 记录使用另一个名称下的 DMARC 记录。请在那里更改。DNS 查询正在检查未检查一次 DNS 查询失败包含的域名没有 SPF 记录有一条 SPF 记录无效有一个域名无效记录互相包含有一个条目无效记录太大，无法检查DMARC 报告发送给 Cloudflare添加 Cloudflare 的地址将 DMARC 报告发送给 Cloudflare？DMARC 报告已开启DMARC 报告已关闭没有 DMARC 记录。CNAME 记录指向的名称下没有 DMARC 记录。DMARC 记录中没有 Cloudflare 的地址。接收报告的域名尚未允许接收。",
 	[]uint16{
 		12, 6, 12, 6, 12, 21, 6, 6, 6, 6, 18, 12, 6, 12, 12, 16,
 		6, 6, 12, 24, 12, 21, 6, 28, 13, 30, 6, 6, 6, 6, 72, 51,
@@ -445,7 +552,10 @@ var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规�
 		9, 6, 6, 6, 12, 3, 6, 12, 18, 12, 6, 181, 15, 15, 6, 15,
 		21, 12, 6, 6, 6, 21, 6, 9, 9, 9, 15, 62, 54, 67, 78, 21,
 		12, 27, 21, 12, 24, 9, 9, 17, 12, 9, 12, 6, 6, 51, 39, 108,
-		99, 15,
+		99, 15, 12, 6, 17, 17, 19, 19, 24, 100, 30, 9, 6, 12, 6, 9,
+		24, 12, 18, 6, 9, 6, 15, 30, 6, 15, 48, 84, 76, 10, 12, 9,
+		23, 32, 26, 21, 18, 21, 27, 12, 20, 27, 39, 21, 21, 22, 52, 45,
+		42,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -542,6 +652,11 @@ func init() {
 		i18n.MessageSpec{Key: "notReady", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "expires", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "unsuppressTitle", Params: []i18n.Param{{Name: "email", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "says", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}, {Name: "verdict", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "reportsElsewhere", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "lookupsOf", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "limit", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "spfTooMany", Params: []i18n.Param{{Name: "limit", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "reportsText", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -646,6 +761,21 @@ func Supply(lang string, t Translation) {
 	}
 	if t.UnsuppressTitle != nil {
 		s.UnsuppressTitle = t.UnsuppressTitle
+	}
+	if t.Says != nil {
+		s.Says = t.Says
+	}
+	if t.ReportsElsewhere != nil {
+		s.ReportsElsewhere = t.ReportsElsewhere
+	}
+	if t.LookupsOf != nil {
+		s.LookupsOf = t.LookupsOf
+	}
+	if t.SpfTooMany != nil {
+		s.SpfTooMany = t.SpfTooMany
+	}
+	if t.ReportsText != nil {
+		s.ReportsText = t.ReportsText
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2722,3 +2852,547 @@ func Unsuppressed(cx *core.Scope) string { return textFor(cx, textUnsuppressed) 
 
 // Unsuppressed is the package's Unsuppressed in the language of msgs.
 func (msgs Messages) Unsuppressed() string { return msgs.text(textUnsuppressed) }
+
+// Authentication says "Authentication"
+// in the language the app shows under cx.
+func Authentication(cx *core.Scope) string { return textFor(cx, textAuthentication) }
+
+// Authentication is the package's Authentication in the language of msgs.
+func (msgs Messages) Authentication() string { return msgs.text(textAuthentication) }
+
+// Edit says "Edit"
+// in the language the app shows under cx.
+func Edit(cx *core.Scope) string { return textFor(cx, textEdit) }
+
+// Edit is the package's Edit in the language of msgs.
+func (msgs Messages) Edit() string { return msgs.text(textEdit) }
+
+// AddSpf says "Add SPF record"
+// in the language the app shows under cx.
+func AddSpf(cx *core.Scope) string { return textFor(cx, textAddSpf) }
+
+// AddSpf is the package's AddSpf in the language of msgs.
+func (msgs Messages) AddSpf() string { return msgs.text(textAddSpf) }
+
+// EditSpf says "Edit SPF record"
+// in the language the app shows under cx.
+func EditSpf(cx *core.Scope) string { return textFor(cx, textEditSpf) }
+
+// EditSpf is the package's EditSpf in the language of msgs.
+func (msgs Messages) EditSpf() string { return msgs.text(textEditSpf) }
+
+// AddDmarc says "Add DMARC record"
+// in the language the app shows under cx.
+func AddDmarc(cx *core.Scope) string { return textFor(cx, textAddDmarc) }
+
+// AddDmarc is the package's AddDmarc in the language of msgs.
+func (msgs Messages) AddDmarc() string { return msgs.text(textAddDmarc) }
+
+// EditDmarc says "Edit DMARC record"
+// in the language the app shows under cx.
+func EditDmarc(cx *core.Scope) string { return textFor(cx, textEditDmarc) }
+
+// EditDmarc is the package's EditDmarc in the language of msgs.
+func (msgs Messages) EditDmarc() string { return msgs.text(textEditDmarc) }
+
+// Says says "{what}: {verdict}"
+// in the language the app shows under cx.
+func Says(cx *core.Scope, what string, verdict string) string { return For(cx).Says(what, verdict) }
+
+// Says is the package's Says in the language of msgs.
+func (msgs Messages) Says(what string, verdict string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Says(what, verdict))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "says", what, verdict); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Says; f != nil {
+					return f(what, verdict)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "says", what, verdict); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Says; f != nil {
+					return f(what, verdict)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(what) + ": " + msgs.arg(verdict)
+		case "zh-Hans":
+			return what + "：" + verdict
+		}
+	}
+}
+
+// Servers says "Servers that may send"
+// in the language the app shows under cx.
+func Servers(cx *core.Scope) string { return textFor(cx, textServers) }
+
+// Servers is the package's Servers in the language of msgs.
+func (msgs Messages) Servers() string { return msgs.text(textServers) }
+
+// ServersRule says "Write one on each line: a domain whose servers may send, an address or a range, or a term such as mx."
+// in the language the app shows under cx.
+func ServersRule(cx *core.Scope) string { return textFor(cx, textServersRule) }
+
+// ServersRule is the package's ServersRule in the language of msgs.
+func (msgs Messages) ServersRule() string { return msgs.text(textServersRule) }
+
+// OtherServers says "Mail from other servers"
+// in the language the app shows under cx.
+func OtherServers(cx *core.Scope) string { return textFor(cx, textOtherServers) }
+
+// OtherServers is the package's OtherServers in the language of msgs.
+func (msgs Messages) OtherServers() string { return msgs.text(textOtherServers) }
+
+// AllFail says "Fails"
+// in the language the app shows under cx.
+func AllFail(cx *core.Scope) string { return textFor(cx, textAllFail) }
+
+// AllFail is the package's AllFail in the language of msgs.
+func (msgs Messages) AllFail() string { return msgs.text(textAllFail) }
+
+// AllSoft says "Suspicious"
+// in the language the app shows under cx.
+func AllSoft(cx *core.Scope) string { return textFor(cx, textAllSoft) }
+
+// AllSoft is the package's AllSoft in the language of msgs.
+func (msgs Messages) AllSoft() string { return msgs.text(textAllSoft) }
+
+// AllNeutral says "Neutral"
+// in the language the app shows under cx.
+func AllNeutral(cx *core.Scope) string { return textFor(cx, textAllNeutral) }
+
+// AllNeutral is the package's AllNeutral in the language of msgs.
+func (msgs Messages) AllNeutral() string { return msgs.text(textAllNeutral) }
+
+// AllPass says "Allowed"
+// in the language the app shows under cx.
+func AllPass(cx *core.Scope) string { return textFor(cx, textAllPass) }
+
+// AllPass is the package's AllPass in the language of msgs.
+func (msgs Messages) AllPass() string { return msgs.text(textAllPass) }
+
+// AllUnsaid says "Not said"
+// in the language the app shows under cx.
+func AllUnsaid(cx *core.Scope) string { return textFor(cx, textAllUnsaid) }
+
+// AllUnsaid is the package's AllUnsaid in the language of msgs.
+func (msgs Messages) AllUnsaid() string { return msgs.text(textAllUnsaid) }
+
+// FailingMail says "Mail that fails the checks"
+// in the language the app shows under cx.
+func FailingMail(cx *core.Scope) string { return textFor(cx, textFailingMail) }
+
+// FailingMail is the package's FailingMail in the language of msgs.
+func (msgs Messages) FailingMail() string { return msgs.text(textFailingMail) }
+
+// PolicyNone says "Delivered as usual"
+// in the language the app shows under cx.
+func PolicyNone(cx *core.Scope) string { return textFor(cx, textPolicyNone) }
+
+// PolicyNone is the package's PolicyNone in the language of msgs.
+func (msgs Messages) PolicyNone() string { return msgs.text(textPolicyNone) }
+
+// PolicyQuarantine says "Treated as spam"
+// in the language the app shows under cx.
+func PolicyQuarantine(cx *core.Scope) string { return textFor(cx, textPolicyQuarantine) }
+
+// PolicyQuarantine is the package's PolicyQuarantine in the language of msgs.
+func (msgs Messages) PolicyQuarantine() string { return msgs.text(textPolicyQuarantine) }
+
+// PolicyReject says "Rejected"
+// in the language the app shows under cx.
+func PolicyReject(cx *core.Scope) string { return textFor(cx, textPolicyReject) }
+
+// PolicyReject is the package's PolicyReject in the language of msgs.
+func (msgs Messages) PolicyReject() string { return msgs.text(textPolicyReject) }
+
+// OnSubdomains says "On subdomains"
+// in the language the app shows under cx.
+func OnSubdomains(cx *core.Scope) string { return textFor(cx, textOnSubdomains) }
+
+// OnSubdomains is the package's OnSubdomains in the language of msgs.
+func (msgs Messages) OnSubdomains() string { return msgs.text(textOnSubdomains) }
+
+// SamePolicy says "The same"
+// in the language the app shows under cx.
+func SamePolicy(cx *core.Scope) string { return textFor(cx, textSamePolicy) }
+
+// SamePolicy is the package's SamePolicy in the language of msgs.
+func (msgs Messages) SamePolicy() string { return msgs.text(textSamePolicy) }
+
+// ReportsTo says "Send reports to"
+// in the language the app shows under cx.
+func ReportsTo(cx *core.Scope) string { return textFor(cx, textReportsTo) }
+
+// ReportsTo is the package's ReportsTo in the language of msgs.
+func (msgs Messages) ReportsTo() string { return msgs.text(textReportsTo) }
+
+// ReportsRule says "Write one email address on each line."
+// in the language the app shows under cx.
+func ReportsRule(cx *core.Scope) string { return textFor(cx, textReportsRule) }
+
+// ReportsRule is the package's ReportsRule in the language of msgs.
+func (msgs Messages) ReportsRule() string { return msgs.text(textReportsRule) }
+
+// ReportsElsewhere says "Reports only go there if {domain} allows it with a DNS record of its own."
+// in the language the app shows under cx.
+func ReportsElsewhere(cx *core.Scope, domain string) string { return For(cx).ReportsElsewhere(domain) }
+
+// ReportsElsewhere is the package's ReportsElsewhere in the language of msgs.
+func (msgs Messages) ReportsElsewhere(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReportsElsewhere(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "reportsElsewhere", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReportsElsewhere; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "reportsElsewhere", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReportsElsewhere; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Reports only go there if " + msgs.arg(domain) + " allows it with a DNS record of its own."
+		case "zh-Hans":
+			return "只有 " + domain + " 用自己的 DNS 记录允许后，报告才会发送到那里。"
+		}
+	}
+}
+
+// Record says "Record"
+// in the language the app shows under cx.
+func Record(cx *core.Scope) string { return textFor(cx, textRecord) }
+
+// Record is the package's Record in the language of msgs.
+func (msgs Messages) Record() string { return msgs.text(textRecord) }
+
+// RecordSaved says "Record saved"
+// in the language the app shows under cx.
+func RecordSaved(cx *core.Scope) string { return textFor(cx, textRecordSaved) }
+
+// RecordSaved is the package's RecordSaved in the language of msgs.
+func (msgs Messages) RecordSaved() string { return msgs.text(textRecordSaved) }
+
+// RecordChanged says "The record was changed elsewhere. Refresh, then try again."
+// in the language the app shows under cx.
+func RecordChanged(cx *core.Scope) string { return textFor(cx, textRecordChanged) }
+
+// RecordChanged is the package's RecordChanged in the language of msgs.
+func (msgs Messages) RecordChanged() string { return msgs.text(textRecordChanged) }
+
+// OneDmarc says "Only one DMARC record may stand at a name. Delete the others among the DNS records."
+// in the language the app shows under cx.
+func OneDmarc(cx *core.Scope) string { return textFor(cx, textOneDmarc) }
+
+// OneDmarc is the package's OneDmarc in the language of msgs.
+func (msgs Messages) OneDmarc() string { return msgs.text(textOneDmarc) }
+
+// AliasText says "The CNAME record takes the DMARC record from another name. Change it there."
+// in the language the app shows under cx.
+func AliasText(cx *core.Scope) string { return textFor(cx, textAliasText) }
+
+// AliasText is the package's AliasText in the language of msgs.
+func (msgs Messages) AliasText() string { return msgs.text(textAliasText) }
+
+// Lookups says "DNS lookups"
+// in the language the app shows under cx.
+func Lookups(cx *core.Scope) string { return textFor(cx, textLookups) }
+
+// Lookups is the package's Lookups in the language of msgs.
+func (msgs Messages) Lookups() string { return msgs.text(textLookups) }
+
+// LookupsOf says "{n} of {limit}"
+// in the language the app shows under cx.
+func LookupsOf(cx *core.Scope, n string, limit string) string { return For(cx).LookupsOf(n, limit) }
+
+// LookupsOf is the package's LookupsOf in the language of msgs.
+func (msgs Messages) LookupsOf(n string, limit string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LookupsOf(n, limit))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "lookupsOf", n, limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LookupsOf; f != nil {
+					return f(n, limit)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "lookupsOf", n, limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LookupsOf; f != nil {
+					return f(n, limit)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(n) + " of " + msgs.arg(limit)
+		case "zh-Hans":
+			return n + " / " + limit
+		}
+	}
+}
+
+// Checking says "Checking"
+// in the language the app shows under cx.
+func Checking(cx *core.Scope) string { return textFor(cx, textChecking) }
+
+// Checking is the package's Checking in the language of msgs.
+func (msgs Messages) Checking() string { return msgs.text(textChecking) }
+
+// NotChecked says "Not checked"
+// in the language the app shows under cx.
+func NotChecked(cx *core.Scope) string { return textFor(cx, textNotChecked) }
+
+// NotChecked is the package's NotChecked in the language of msgs.
+func (msgs Messages) NotChecked() string { return msgs.text(textNotChecked) }
+
+// SpfLookupFailed says "A DNS lookup failed"
+// in the language the app shows under cx.
+func SpfLookupFailed(cx *core.Scope) string { return textFor(cx, textSpfLookupFailed) }
+
+// SpfLookupFailed is the package's SpfLookupFailed in the language of msgs.
+func (msgs Messages) SpfLookupFailed() string { return msgs.text(textSpfLookupFailed) }
+
+// SpfNotFound says "An included domain has no SPF record"
+// in the language the app shows under cx.
+func SpfNotFound(cx *core.Scope) string { return textFor(cx, textSpfNotFound) }
+
+// SpfNotFound is the package's SpfNotFound in the language of msgs.
+func (msgs Messages) SpfNotFound() string { return msgs.text(textSpfNotFound) }
+
+// SpfInvalid says "An SPF record is not valid"
+// in the language the app shows under cx.
+func SpfInvalid(cx *core.Scope) string { return textFor(cx, textSpfInvalid) }
+
+// SpfInvalid is the package's SpfInvalid in the language of msgs.
+func (msgs Messages) SpfInvalid() string { return msgs.text(textSpfInvalid) }
+
+// SpfInvalidDomain says "A domain is not valid"
+// in the language the app shows under cx.
+func SpfInvalidDomain(cx *core.Scope) string { return textFor(cx, textSpfInvalidDomain) }
+
+// SpfInvalidDomain is the package's SpfInvalidDomain in the language of msgs.
+func (msgs Messages) SpfInvalidDomain() string { return msgs.text(textSpfInvalidDomain) }
+
+// SpfLoop says "The records include each other"
+// in the language the app shows under cx.
+func SpfLoop(cx *core.Scope) string { return textFor(cx, textSpfLoop) }
+
+// SpfLoop is the package's SpfLoop in the language of msgs.
+func (msgs Messages) SpfLoop() string { return msgs.text(textSpfLoop) }
+
+// SpfInvalidEntry says "An entry is not valid"
+// in the language the app shows under cx.
+func SpfInvalidEntry(cx *core.Scope) string { return textFor(cx, textSpfInvalidEntry) }
+
+// SpfInvalidEntry is the package's SpfInvalidEntry in the language of msgs.
+func (msgs Messages) SpfInvalidEntry() string { return msgs.text(textSpfInvalidEntry) }
+
+// SpfTooLarge says "Too large to check"
+// in the language the app shows under cx.
+func SpfTooLarge(cx *core.Scope) string { return textFor(cx, textSpfTooLarge) }
+
+// SpfTooLarge is the package's SpfTooLarge in the language of msgs.
+func (msgs Messages) SpfTooLarge() string { return msgs.text(textSpfTooLarge) }
+
+// SpfTooMany says "More than {limit} lookups, so receivers may treat the record as broken"
+// in the language the app shows under cx.
+func SpfTooMany(cx *core.Scope, limit string) string { return For(cx).SpfTooMany(limit) }
+
+// SpfTooMany is the package's SpfTooMany in the language of msgs.
+func (msgs Messages) SpfTooMany(limit string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SpfTooMany(limit))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "spfTooMany", limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SpfTooMany; f != nil {
+					return f(limit)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "spfTooMany", limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SpfTooMany; f != nil {
+					return f(limit)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "More than " + msgs.arg(limit) + " lookups, so receivers may treat the record as broken"
+		case "zh-Hans":
+			return "查询超过 " + limit + " 次，接收方可能视为记录有误"
+		}
+	}
+}
+
+// DmarcReports says "DMARC reports"
+// in the language the app shows under cx.
+func DmarcReports(cx *core.Scope) string { return textFor(cx, textDmarcReports) }
+
+// DmarcReports is the package's DmarcReports in the language of msgs.
+func (msgs Messages) DmarcReports() string { return msgs.text(textDmarcReports) }
+
+// ToCloudflare says "Send to Cloudflare"
+// in the language the app shows under cx.
+func ToCloudflare(cx *core.Scope) string { return textFor(cx, textToCloudflare) }
+
+// ToCloudflare is the package's ToCloudflare in the language of msgs.
+func (msgs Messages) ToCloudflare() string { return msgs.text(textToCloudflare) }
+
+// AddCloudflare says "Add Cloudflare's address"
+// in the language the app shows under cx.
+func AddCloudflare(cx *core.Scope) string { return textFor(cx, textAddCloudflare) }
+
+// AddCloudflare is the package's AddCloudflare in the language of msgs.
+func (msgs Messages) AddCloudflare() string { return msgs.text(textAddCloudflare) }
+
+// ReportsTitle says "Send DMARC reports to Cloudflare?"
+// in the language the app shows under cx.
+func ReportsTitle(cx *core.Scope) string { return textFor(cx, textReportsTitle) }
+
+// ReportsTitle is the package's ReportsTitle in the language of msgs.
+func (msgs Messages) ReportsTitle() string { return msgs.text(textReportsTitle) }
+
+// ReportsText says "Cloudflare adds an address of its own to the DMARC record of {domain}, or adds a record if there is none. The first report may take a day. Read them in the Cloudflare dashboard."
+// in the language the app shows under cx.
+func ReportsText(cx *core.Scope, domain string) string { return For(cx).ReportsText(domain) }
+
+// ReportsText is the package's ReportsText in the language of msgs.
+func (msgs Messages) ReportsText(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReportsText(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "reportsText", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReportsText; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "reportsText", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReportsText; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare adds an address of its own to the DMARC record of " + msgs.arg(domain) + ", or adds a record if there is none. The first report may take a day. Read them in the Cloudflare dashboard."
+		case "zh-Hans":
+			return "Cloudflare 会把自己的地址加到 " + domain + " 的 DMARC 记录中；没有记录时会添加一条。第一份报告可能需要一天。报告在 Cloudflare 控制台中查看。"
+		}
+	}
+}
+
+// ReportsOn says "DMARC reports are on"
+// in the language the app shows under cx.
+func ReportsOn(cx *core.Scope) string { return textFor(cx, textReportsOn) }
+
+// ReportsOn is the package's ReportsOn in the language of msgs.
+func (msgs Messages) ReportsOn() string { return msgs.text(textReportsOn) }
+
+// ReportsOff says "DMARC reports are off"
+// in the language the app shows under cx.
+func ReportsOff(cx *core.Scope) string { return textFor(cx, textReportsOff) }
+
+// ReportsOff is the package's ReportsOff in the language of msgs.
+func (msgs Messages) ReportsOff() string { return msgs.text(textReportsOff) }
+
+// ReportsNoRecord says "There is no DMARC record."
+// in the language the app shows under cx.
+func ReportsNoRecord(cx *core.Scope) string { return textFor(cx, textReportsNoRecord) }
+
+// ReportsNoRecord is the package's ReportsNoRecord in the language of msgs.
+func (msgs Messages) ReportsNoRecord() string { return msgs.text(textReportsNoRecord) }
+
+// ReportsAlias says "The CNAME record leads to no DMARC record."
+// in the language the app shows under cx.
+func ReportsAlias(cx *core.Scope) string { return textFor(cx, textReportsAlias) }
+
+// ReportsAlias is the package's ReportsAlias in the language of msgs.
+func (msgs Messages) ReportsAlias() string { return msgs.text(textReportsAlias) }
+
+// ReportsNoAddress says "The DMARC record does not name Cloudflare's address."
+// in the language the app shows under cx.
+func ReportsNoAddress(cx *core.Scope) string { return textFor(cx, textReportsNoAddress) }
+
+// ReportsNoAddress is the package's ReportsNoAddress in the language of msgs.
+func (msgs Messages) ReportsNoAddress() string { return msgs.text(textReportsNoAddress) }
+
+// ReportsNotAuthorized says "A domain that is to get the reports has not allowed them."
+// in the language the app shows under cx.
+func ReportsNotAuthorized(cx *core.Scope) string { return textFor(cx, textReportsNotAuthorized) }
+
+// ReportsNotAuthorized is the package's ReportsNotAuthorized in the language of msgs.
+func (msgs Messages) ReportsNotAuthorized() string { return msgs.text(textReportsNotAuthorized) }
