@@ -45,7 +45,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Security insights | Starting a scan and marking an insight as a false positive or an accepted risk. |
 | Web Analytics | Changing how a site gets its snippet, turning a site off and leaving out visitors from the EU. |
 | Workers | Adding and editing bindings of the rarer types, such as rate limits, mTLS certificates and Secrets Store, which can be viewed and deleted. Splitting traffic between more than two versions. Counting and charting stored logs, saved queries, and looking at traces. |
-| Websites | Traffic from more than 30 days ago, and narrowing it to one country, path or host. Ordering, uploading and deleting edge certificates, and an origin certificate from a signing request of your own. Image transformations and Automatic Platform Optimization. |
+| Websites | Traffic from more than 30 days ago, and narrowing it to one country, path or host. Ordering, uploading and deleting edge certificates, and an origin certificate from a signing request of your own. Image transformations and Automatic Platform Optimization. Load balancing: its pools, monitors and load balancers. What a health check saw over time. |
 | Tunnels | Origin settings other than TLS verification, the server name and the Host header. The form shows those a hostname has, and keeps them. Choosing which traffic devices send to Cloudflare, which private routes depend on. Following the logs of several connectors at once. |
 
 **Open in dashboard**, in the menu of each service and of what it opens, leads to the same place there in your browser.
