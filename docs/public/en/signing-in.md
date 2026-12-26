@@ -82,6 +82,10 @@ The form does not ask for Secrets Store or AI Search. To use them, add **Account
 
 The logs of AI gateways are in Workers Logs for accounts that made their first gateway on September 24, 2026 or later. To see them, add **Workers Observability: Read**, which the form does not ask for either.
 
+### See and run Workers Builds
+
+The filled-in form does not ask for this. Add **Account > Workers CI: Edit**, which Cloudflare's guides also call Workers Builds Configuration; **Read** shows builds and their logs without starting any. The token has to be a user's: Cloudflare refuses one that belongs to an account here.
+
 ### Manage API tokens
 
 The filled-in form does not let Flaredeck change API tokens, nor R2's access keys, which are tokens too. Sign in with a token that may:

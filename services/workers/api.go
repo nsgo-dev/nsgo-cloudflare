@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
@@ -83,7 +84,11 @@ type Client struct {
 	// Dial opens the socket of a tail. NewClient's connects with the session's HTTP client; a test puts a fake here.
 	Dial Dialer
 
-	upkeep    socket.Upkeep
+	upkeep socket.Upkeep
+	// tags are the IDs by which the Builds API knows the scripts of an account, by their names, as List last read them.
+	tagging sync.Mutex
+	tags    map[string]map[string]string
+
 	session   *session.Session
 	scripts   *cfworkers.ScriptService
 	domains   *cfworkers.DomainService
@@ -94,7 +99,7 @@ type Client struct {
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
+	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, tags: map[string]map[string]string{}, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
 		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...)}
 }
 
@@ -113,6 +118,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 	var page struct {
 		Result []struct {
 			ID                string    `json:"id"`
+			Tag               string    `json:"tag"`
 			CreatedOn         time.Time `json:"created_on"`
 			ModifiedOn        time.Time `json:"modified_on"`
 			Handlers          []string  `json:"handlers"`
@@ -124,15 +130,19 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Script, len(page.Result))
+	list, tags := make([]Script, len(page.Result)), make(map[string]string, len(page.Result))
 	for i := range page.Result {
 		s := &page.Result[i]
+		tags[s.ID] = s.Tag
 		list[i] = Script{Name: s.ID, Created: s.CreatedOn, Modified: s.ModifiedOn, Handlers: s.Handlers, UsageModel: s.UsageModel,
 			CompatibilityDate: s.CompatibilityDate, DeployedFrom: s.LastDeployedFrom}
 	}
 	slices.SortFunc(list, func(a, b Script) int {
 		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.Name, b.Name))
 	})
+	c.tagging.Lock()
+	c.tags[accountID] = tags
+	c.tagging.Unlock()
 	return list, nil
 }
 
