@@ -98,7 +98,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(w Widget) { p.nav.Push(route{widget: w}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Widget]{
-						{Title: locales.Name(cx), Flex: 2, Text: func(w Widget) string { return w.Name }},
+						{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(w Widget) string { return w.Name }), Text: func(w Widget) string { return w.Name }},
 						{Title: locales.Domains(cx), Flex: 3, Text: func(w Widget) string { return domainsText(cx, w) }},
 						{Title: locales.Mode(cx), Width: 104, Trailing: true, Text: func(w Widget) string { return modeText(cx, w.Mode) }, Cell: func(cx *core.Scope, row func() Widget) core.Node {
 							// It keeps its width beside long domains on a phone.

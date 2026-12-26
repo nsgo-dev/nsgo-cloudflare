@@ -15,6 +15,25 @@ shownFrom:
   description: "Follows why Cloudflare cannot be reached, above what was read before; ago is how long ago that was, such as 5 min. ago."
 loadMore: "Load more"
 search: "Search"
+sort: "Sort"
+sortBy:
+  message: "Sort by {column}"
+  description: "Names the title of a table's column, which sorts the rows by it; column is the title, such as Name."
+sortedUp:
+  message: "Sorted by {column}, ascending"
+  description: "Says how a table is sorted; column is a column's title, such as Name."
+sortedDown:
+  message: "Sorted by {column}, descending"
+  description: "Says how a table is sorted; column is a column's title, such as Name."
+notSorted: "Default order"
+exportCsv: "Export as CSV"
+exported:
+  message: "{n, plural, one {Exporting: # row} other {Exporting: # rows}}"
+  description: "How far an export is."
+stop: "Stop"
+share:
+  message: "Share {name}"
+  description: "Names a button that opens the system's share sheet; name is what it shares, such as URL."
 typeName:
   message: "Type {name} to confirm."
   description: "Asks the user to type a resource's own name before deleting it."

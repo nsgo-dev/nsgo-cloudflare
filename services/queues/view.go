@@ -164,7 +164,7 @@ func (p *page) table(cx *core.Scope, rows func() []Queue, narrow bool) core.Node
 		OnOpen: func(q Queue) { p.nav.Push(route{id: q.ID, name: q.Name}) },
 		Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 		Columns: []kit.Column[Queue]{
-			{Title: locales.Name(cx), Text: func(q Queue) string { return q.Name }},
+			{Title: locales.Name(cx), Compare: kit.ByText(func(q Queue) string { return q.Name }), Text: func(q Queue) string { return q.Name }},
 			{Title: locales.Producers(cx), Text: func(q Queue) string {
 				names := few(cx, producerNames(q), q.ProducerCount)
 				switch {

@@ -11,4 +11,9 @@ var (
 	externalIcon = lucide.ExternalLink
 	linkIcon     = lucide.Link
 	pinIcon      = lucide.Pin
+	upIcon       = lucide.ArrowUp
+	downIcon     = lucide.ArrowDown
+	sortIcon     = lucide.ArrowUpDown
+	exportIcon   = lucide.Download
+	shareIcon    = lucide.Share2
 )

@@ -192,6 +192,7 @@ func look(credentials session.Credentials) core.Node {
 - **语言**：界面显示英文；应用有 `zh-Hans` 语言目录且用户的语言与之匹配时，显示简体中文。要支持其他语言，在[自己的语言目录](https://nsgo.dev/zh/docs/localization/)里用包的导入路径作为键加上文案，例如 `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`。
 - **手机**：像 Flaredeck 那样在根界面里调用 `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})`，控件就会适应手指和小窗口。
 - **刷新**：下拉页面会重新读取；离开应用三分钟以上再回来时也会，除非有对话框打开、选中了内容或有未保存的内容。
+- **文件与分享**：导出 CSV 时会打开系统的保存对话框，手机上的链接可以打开系统的分享面板，都不需要应用做什么。
 - **键盘**：界面自带刷新、查找、新建和返回的[快捷键](flaredeck.md#键盘快捷键)，控制台还有前九项服务的快捷键，以及打开[查找](flaredeck.md#查找)的 ⌘K 或 Ctrl+K。应用菜单里有相同快捷键的菜单项时，按键归菜单项。要在菜单里列出服务，可以用 `console.ServiceShortcut` 取得对应的快捷键。
 
 ## 获取凭据

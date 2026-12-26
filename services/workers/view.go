@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -91,7 +93,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Actions: []core.Node{kit.Refresh(cx, func() bool { return p.scripts.Loading() || p.usage.Loading() }, func() {
 			p.scripts.Refetch()
 			p.usage.Refetch()
-		}), kit.DashboardMenu(cx, kit.DashWorkers.In(p.AccountID)), add("add")},
+		}), kit.DashboardMenu(cx, kit.DashWorkers.In(p.AccountID), p.export(cx)), add("add")},
 		Body: core.Group{
 			kit.Async[[]Script]{Resource: p.scripts, IsEmpty: func(l []Script) bool { return len(l) == 0 },
 				Empty: kit.Blank{Icon: lucide.Zap, Title: locales.None(cx), TestID: "empty"}, Then: p.table},
@@ -99,12 +101,20 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		}}.Screen(cx)
 }
 
-func (p *page) table(cx *core.Scope, get func() []Script) core.Node {
-	shown := func() []Script {
-		return kit.Filter(get(), p.query.Get(), func(m kit.Matcher, s Script) bool {
-			return m.MatchOne(s.Name) || m.MatchSlice(s.Handlers)
-		})
-	}
+// shown are the Workers that match the search.
+func (p *page) shown() []Script {
+	scripts, _ := p.scripts.Get()
+	return kit.Filter(scripts, p.query.Get(), func(m kit.Matcher, s Script) bool { return m.MatchOne(s.Name) || m.MatchSlice(s.Handlers) })
+}
+
+// export saves them.
+func (p *page) export(cx *core.Scope) core.Node {
+	return kit.ExportItem(cx, "workers", p.scripts, []string{"name", "handlers", "usage_model", "compatibility_date", "deployed_from", "created", "modified"}, p.shown, func(s Script) []string {
+		return []string{s.Name, strings.Join(s.Handlers, " "), s.UsageModel, s.CompatibilityDate, s.DeployedFrom, sheet.Time(s.Created), sheet.Time(s.Modified)}
+	})
+}
+
+func (p *page) table(cx *core.Scope, _ func() []Script) core.Node {
 	width := core.NewSignal(cx, core.Points(0))
 	compact := core.NewMemo(cx, func() bool {
 		w := width.Get()
@@ -142,12 +152,12 @@ func (p *page) table(cx *core.Scope, get func() []Script) core.Node {
 			return kit.Bar(search, core.Spacer(), core.View{Style: core.Style{MinWidth: core.Pt(300), FlexShrink: core.NoShrink}, Children: []core.Node{day}})
 		}),
 		kit.Trouble(cx, p.usage.Err, p.usage.Refetch),
-		kit.Table[Script]{TestID: "script", Label: locales.Title(cx), Rows: shown, Key: func(s Script) string { return s.Name }, OnOpen: func(s Script) { p.nav.Push(route{script: s.Name}) },
+		kit.Table[Script]{TestID: "script", Label: locales.Title(cx), Rows: p.shown, Key: func(s Script) string { return s.Name }, OnOpen: func(s Script) { p.nav.Push(route{script: s.Name}) },
 			Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Script]{
-				{Title: locales.Name(cx), Flex: 2, Text: func(s Script) string { return s.Name }},
+				{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(s Script) string { return s.Name }), Text: func(s Script) string { return s.Name }},
 				{Title: locales.Handlers(cx), Flex: 1, Text: func(s Script) string { return strings.Join(s.Handlers, ", ") }},
-				{Title: locales.RequestsDay(cx), Width: 104, End: true, Text: traffic(func(t Traffic) int { return t.Requests }, func(n int) string { return locales.RequestCount(cx, n) })},
+				{Title: locales.RequestsDay(cx), Width: 104, End: true, Compare: kit.ByNumber(func(s Script) int { u, _ := p.usage.Get(); return u.Scripts[s.Name].Requests }), Text: traffic(func(t Traffic) int { return t.Requests }, func(n int) string { return locales.RequestCount(cx, n) })},
 				{Title: locales.Errors(cx), Width: 72, End: true, Text: errorCount, Cell: func(cx *core.Scope, row func() Script) core.Node {
 					return core.Text{ContentFunc: func() string { return errorCount(row()) }, MaxLines: 1, StyleFunc: func() core.Style {
 						style := ui.TypeBody
@@ -161,7 +171,7 @@ func (p *page) table(cx *core.Scope, get func() []Script) core.Node {
 						return style
 					}}
 				}},
-				{Title: locales.Modified(cx), Width: 110, Trailing: true, End: true, Text: func(s Script) string { return kit.Ago(cx, s.Modified) }},
+				{Title: locales.Modified(cx), Width: 110, Trailing: true, End: true, Compare: kit.ByTime(func(s Script) time.Time { return s.Modified }), Text: func(s Script) string { return kit.Ago(cx, s.Modified) }},
 			}},
 	}}
 }

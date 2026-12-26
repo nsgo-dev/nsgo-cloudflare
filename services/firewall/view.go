@@ -132,7 +132,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 				return p.events.view(cx)
 			}
 			return p.custom.view(cx)
-		}))
+		}), p.events.export)
 	loading := func() bool {
 		switch p.tab.Get() {
 		case tabAccess:
@@ -178,7 +178,11 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 		return core.Group{}
 	})
-	return kit.Page{Title: locales.Title(cx), TestID: "firewall", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), kit.DashboardMenu(cx, kit.DashFirewall.In(p.AccountID, p.ZoneName)), add}}.Screen(cx)
+	address, onEvents := kit.DashFirewall.In(p.AccountID, p.ZoneName), func() bool { return p.tab.Get() == tabEvents }
+	menu := core.Show{When: func() bool { return address != "" || onEvents() }, Then: func(cx *core.Scope) core.Node {
+		return kit.DashboardMenu(cx, address, core.Show{When: onEvents, Then: p.events.exportItem})
+	}}
+	return kit.Page{Title: locales.Title(cx), TestID: "firewall", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 
 // tabs choose what the first page shows. They scroll sideways where they do not fit, as on a phone.

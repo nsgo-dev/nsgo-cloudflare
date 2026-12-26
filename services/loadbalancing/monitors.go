@@ -33,7 +33,7 @@ func (m Monitor) name() string { return cmp.Or(m.Description, m.asks()) }
 func (p *page) monitorTable(cx *core.Scope) core.Node {
 	return kit.Async[[]Monitor]{Resource: p.monitors, IsEmpty: func(l []Monitor) bool { return len(l) == 0 }, Empty: kit.Blank{Icon: lucide.HeartPulse, Title: locales.NoMonitors(cx), TestID: "empty"}, Then: func(cx *core.Scope, get func() []Monitor) core.Node {
 		return kit.Table[Monitor]{TestID: "monitor", Label: locales.Monitors(cx), Rows: get, Key: func(m Monitor) string { return m.ID }, OnOpen: p.monitor.ask, Columns: []kit.Column[Monitor]{
-			{Title: locales.Name(cx), Flex: 2, Text: Monitor.name},
+			{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(Monitor.name), Text: Monitor.name},
 			{Title: locales.Asks(cx), Flex: 3, Mono: true, Text: Monitor.asks},
 			{Title: locales.Interval(cx), Width: 110, Trailing: true, Text: func(m Monitor) string { return locales.EverySeconds(cx, m.Interval) }},
 		}}

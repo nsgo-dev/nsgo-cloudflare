@@ -146,7 +146,7 @@ func (p *page) table(cx *core.Scope, rows func() []Instance) core.Node {
 	return kit.Table[Instance]{TestID: "instance", Label: locales.Title(cx), Rows: rows, Key: func(i Instance) string { return i.ID }, OnOpen: p.open,
 		Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 		Columns: []kit.Column[Instance]{
-			{Title: locales.Name(cx), Flex: 2, Text: func(i Instance) string { return i.ID }},
+			{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(i Instance) string { return i.ID }), Text: func(i Instance) string { return i.ID }},
 			{Title: locales.Content(cx), Flex: 3, Text: func(i Instance) string {
 				if i.Source == "" {
 					return typeName(cx, i.Type)

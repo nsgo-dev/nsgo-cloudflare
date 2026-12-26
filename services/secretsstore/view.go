@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -157,10 +158,10 @@ func (p *page) table(cx *core.Scope, get func() []Secret) core.Node {
 	return kit.Table[Secret]{TestID: "secret", Label: locales.Title(cx), Rows: shown, Key: func(s Secret) string { return s.ID }, OnOpen: func(s Secret) { p.nav.Push(route{s}) },
 		Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 		Columns: []kit.Column[Secret]{
-			{Title: locales.Name(cx), Flex: 3, Text: func(s Secret) string { return s.Name }},
+			{Title: locales.Name(cx), Flex: 3, Compare: kit.ByText(func(s Secret) string { return s.Name }), Text: func(s Secret) string { return s.Name }},
 			{Title: locales.Services(cx), Flex: 2, Text: func(s Secret) string { return scopesText(cx, s.Scopes) }},
 			{Title: locales.Comment(cx), Flex: 3, Wide: true, Text: func(s Secret) string { return s.Comment }},
-			{Title: locales.Modified(cx), Width: 104, Trailing: true, Text: func(s Secret) string {
+			{Title: locales.Modified(cx), Width: 104, Trailing: true, Compare: kit.ByTime(func(s Secret) time.Time { return s.Modified }), Text: func(s Secret) string {
 				if s.Status != Active && s.Status != "" {
 					return statusText(cx, s.Status)
 				}

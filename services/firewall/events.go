@@ -1,6 +1,7 @@
 package firewall
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall/locales"
 )
 
@@ -64,6 +66,8 @@ type eventsTab struct {
 
 	open  *core.Signal[bool]
 	shown *core.Signal[Event]
+	// export saves what the period and the filter choose, also those events the list has not come to.
+	export *kit.Export[Event]
 	// refreshes counts how often the user asked for the counts by part again.
 	refreshes *core.Signal[int]
 }
@@ -72,7 +76,7 @@ func newEventsTab(p *page) *eventsTab {
 	cx := p.cx
 	e := &eventsTab{p: p, span: core.NewSignal(cx, day.String()), action: core.NewSignal(cx, ""), narrow: core.NewSignal(cx, EventQuery{}), by: core.NewSignal(cx, EventPart("")), refreshes: core.NewSignal(cx, 0), older: core.NewSignalFunc(cx, batch{}, nil), ended: core.NewSignal(cx, false), crowded: core.NewSignal(cx, false), more: kit.NewTask(cx),
 		loaded: core.NewSignal(cx, 0), tally: core.NewSignalFunc[[]ActionCount](cx, nil, nil), open: core.NewSignal(cx, false), shown: core.NewSignal(cx, Event{})}
-	e.filter = newEventFilter(e)
+	e.filter, e.export = newEventFilter(e), kit.NewExport[Event](cx)
 	seen := p.when(tabEvents)
 	e.first = core.NewResource(cx, func() (window, bool) { _, ok := seen(); return e.window(), ok }, func(ctx context.Context, w window, _ core.ResourceInfo) (batch, error) {
 		q := w.now()
@@ -143,6 +147,31 @@ func (e *eventsTab) refresh() {
 func (e *eventsTab) choose(q EventQuery) {
 	e.action.Set("")
 	e.narrow.Set(q)
+}
+
+// exportItem leaves out the query of an address, where sites have tokens and the like.
+func (e *eventsTab) exportItem(cx *core.Scope) core.Node {
+	none := func() bool {
+		b, _ := e.first.Get()
+		return e.first.State() != core.ResourceReady || len(b.events) == 0
+	}
+	return e.export.Item(cx, none, func() string { return "firewall-events-" + cmp.Or(e.p.ZoneName, e.p.ZoneID) }, []string{"time", "action", "source", "rule", "rule_id", "ip", "country", "asn", "method", "host", "path", "user_agent", "ray_id"},
+		func() func(ctx context.Context, heard func(n int)) ([]Event, error) {
+			b, _ := e.first.Get()
+			return func(ctx context.Context, heard func(n int)) ([]Event, error) {
+				all, crowded, err := e.p.client.AllEvents(ctx, e.p.ZoneID, b.query, heard)
+				if crowded {
+					e.p.cx.Post(func() {
+						if e.older.GetUntracked().query == b.query {
+							e.crowded.Set(true)
+						}
+					})
+				}
+				return all, err
+			}
+		}, func(ev Event) []string {
+			return []string{sheet.Time(ev.Time), ev.Action, ev.Source, ev.Description, ev.RuleID, ev.IP, ev.Country, ev.ASN, ev.Method, ev.Host, ev.Path, ev.UserAgent, ev.Ray}
+		})
 }
 
 // loadMore adds the events before the last one.

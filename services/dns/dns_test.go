@@ -1,7 +1,9 @@
 package dns_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -600,4 +602,58 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// TestSortAndExport sorts the records by a title and saves those the filter leaves, of which one would be a formula in a spreadsheet.
+func TestSortAndExport(t *testing.T) {
+	s := cftest.Demo()
+	c := dns.NewClient(s.Session())
+	if _, err := c.Create(t.Context(), cftest.ZoneID, dns.Record{Type: "TXT", Name: "zz.example.com", Content: `=HYPERLINK("https://example.net")`, TTL: 300, Comment: "@acme"}); err != nil {
+		t.Fatal(err)
+	}
+	app := start(t, s, 900)
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("label:Sort by Name")
+	app.WaitFor("label:Sorted by Name, ascending", 5*time.Second)
+	app.Press("label:Sorted by Name, ascending")
+	app.WaitUntil(5*time.Second, func() bool {
+		return app.Exists("text:zz") && (!app.Exists("text:staging") || app.Find("text:zz").Bounds().Origin.Y < app.Find("text:staging").Bounds().Origin.Y)
+	})
+	app.Type("id:search", "zz.example")
+	app.WaitForGone("text:staging", 5*time.Second)
+	app.Press("id:more")
+	app.WaitFor("id:export-csv", 5*time.Second)
+	app.Press("id:export-csv")
+	app.WaitUntil(5*time.Second, func() bool { return len(app.Saves) == 1 })
+	rows, err := csv.NewReader(bytes.NewReader(app.Saves[0].Data)).ReadAll()
+	if err != nil || app.Saves[0].Name != "dns-example.com.csv" || len(rows) != 2 {
+		t.Fatalf("%s has %d rows, %v", app.Saves[0].Name, len(rows), err)
+	}
+	for i, want := range map[int]string{0: "zz.example.com", 1: "TXT", 3: "", 4: "300", 6: "'@acme"} {
+		if rows[1][i] != want {
+			t.Errorf("%s is %q, not %q", rows[0][i], rows[1][i], want)
+		}
+	}
+	if strings.HasPrefix(rows[1][2], "=") {
+		t.Errorf("a spreadsheet would run %q", rows[1][2])
+	}
+}
+
+// TestLookSorted saves how sorted records look, on a phone with the menu that sorts them.
+func TestLookSorted(t *testing.T) {
+	app := start(t, cftest.Demo(), 900)
+	app.WaitFor("text:staging", 5*time.Second)
+	app.Press("label:Sort by Name")
+	app.Advance(time.Second)
+	app.Screenshot("sorted-900")
+	app = start(t, cftest.Demo(), 360)
+	app.WaitFor("id:sort-menu", 5*time.Second)
+	app.Press("id:sort-menu")
+	app.WaitFor("role:menuitem Name", 5*time.Second)
+	app.Press("role:menuitem Name")
+	app.WaitForGone("id:sort-none", 5*time.Second)
+	app.Press("id:sort-menu")
+	app.WaitFor("id:sort-none", 5*time.Second)
+	app.Advance(time.Second)
+	app.Screenshot("sorted-360")
 }

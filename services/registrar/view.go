@@ -90,8 +90,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(d Domain) { p.nav.Push(route{domain: d}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Domain]{
-						{Title: locales.Domain(cx), Flex: 3, Text: func(d Domain) string { return d.Name }},
-						{Title: locales.Expires(cx), Width: 120, Text: func(d Domain) string { return day(cx, d.Expires) }},
+						{Title: locales.Domain(cx), Flex: 3, Compare: kit.ByText(func(d Domain) string { return d.Name }), Text: func(d Domain) string { return d.Name }},
+						{Title: locales.Expires(cx), Width: 120, Compare: kit.ByTime(func(d Domain) time.Time { return d.Expires }), Text: func(d Domain) string { return day(cx, d.Expires) }},
 						{Title: locales.AutoRenew(cx), Width: 96, Wide: true, Text: func(d Domain) string { return kit.OnOff(cx, d.AutoRenew) }},
 						{Title: locales.Status(cx), Width: 120, Trailing: true, Text: func(d Domain) string { text, _ := status(cx, d); return text }, Cell: badge},
 					}})

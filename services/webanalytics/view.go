@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -91,9 +92,9 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(s Site) { p.nav.Push(route{site: s}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Site]{
-						{Title: locales.Site(cx), Flex: 3, Text: func(s Site) string { return s.Name }},
+						{Title: locales.Site(cx), Flex: 3, Compare: kit.ByText(func(s Site) string { return s.Name }), Text: func(s Site) string { return s.Name }},
 						{Title: locales.Setup(cx), Flex: 2, Text: func(s Site) string { return setupText(cx, s.Setup) }},
-						{Title: locales.Added(cx), Width: 120, Trailing: true, Text: func(s Site) string { return kit.Ago(cx, s.Created) }},
+						{Title: locales.Added(cx), Width: 120, Trailing: true, Compare: kit.ByTime(func(s Site) time.Time { return s.Created }), Text: func(s Site) string { return kit.Ago(cx, s.Created) }},
 					}})
 		}}
 	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.add})

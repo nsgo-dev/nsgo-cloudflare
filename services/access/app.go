@@ -156,7 +156,7 @@ func place(cx *core.Scope, kind, address string) core.Node {
 	if address == "" {
 		return ui.FormRow{Title: kind}
 	}
-	return ui.FormRow{Title: address, Detail: kind, Control: kit.CopyButton(cx, address, func() string { return address })}
+	return ui.FormRow{Title: address, Detail: kind, Control: kit.Shared(cx, address, func() string { return address })}
 }
 
 // long is the row of a value that has no room beside its title on a phone.

@@ -342,7 +342,7 @@ func (p *page) balancerTable(cx *core.Scope) core.Node {
 	}
 	return kit.Async[[]Balancer]{Resource: p.balancers, IsEmpty: func(l []Balancer) bool { return len(l) == 0 }, Empty: empty, Then: func(cx *core.Scope, get func() []Balancer) core.Node {
 		return kit.Table[Balancer]{TestID: "balancer", Label: locales.Balancers(cx), Rows: get, Key: func(b Balancer) string { return b.ID }, OnOpen: func(b Balancer) { p.nav.Push(place{balancer: b.ID}) }, Columns: []kit.Column[Balancer]{
-			{Title: locales.Hostname(cx), Flex: 3, Text: func(b Balancer) string { return b.Name }},
+			{Title: locales.Hostname(cx), Flex: 3, Compare: kit.ByText(func(b Balancer) string { return b.Name }), Text: func(b Balancer) string { return b.Name }},
 			{Title: locales.Pools(cx), Flex: 3, Text: names},
 			{Title: locales.State(cx), Width: 120, Trailing: true, Text: func(b Balancer) string { t, _ := p.balancerState(cx, b); return t }, Cell: func(cx *core.Scope, row func() Balancer) core.Node {
 				return badge("", func() (string, ui.BadgeVariant) { return p.balancerState(cx, row()) })
@@ -368,7 +368,7 @@ func (p *page) poolTable(cx *core.Scope) core.Node {
 				return []kit.Act{kit.Switching(cx, o.Enabled, func(on bool) { p.turnPool(o, on) })}
 			},
 			Columns: []kit.Column[Pool]{
-				{Title: locales.Name(cx), Flex: 2, Text: func(o Pool) string { return o.Name }},
+				{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(o Pool) string { return o.Name }), Text: func(o Pool) string { return o.Name }},
 				{Title: locales.Servers(cx), Flex: 3, Text: servers},
 				{Title: locales.State(cx), Width: 120, Text: func(o Pool) string { t, _ := p.poolState(cx, o); return t }, Cell: func(cx *core.Scope, row func() Pool) core.Node {
 					return badge("", func() (string, ui.BadgeVariant) { return p.poolState(cx, row()) })

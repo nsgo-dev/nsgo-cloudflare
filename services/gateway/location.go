@@ -144,7 +144,7 @@ func (d *locationPage) sections(cx *core.Scope) core.Node {
 					title = locales.Backup(cx)
 				}
 				// Beside its title an address has no room on a phone.
-				ways = append(ways, ui.FormRow{Title: title, Detail: a, DetailStyle: core.Style{FontFamily: ui.Mono}, Control: kit.CopyButton(cx, title, func() string { return a }), TestID: "address"})
+				ways = append(ways, ui.FormRow{Title: title, Detail: a, DetailStyle: core.Style{FontFamily: ui.Mono}, Control: kit.Shared(cx, title, func() string { return a }), TestID: "address"})
 			}
 		}
 		sections := []core.Node{ui.FormSection{Title: locales.Addresses(cx), Children: ways, TestID: "addresses"}}

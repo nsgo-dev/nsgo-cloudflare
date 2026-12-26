@@ -95,7 +95,7 @@ func (p *page) table(cx *core.Scope, rows func() []Index, narrow bool) core.Node
 	return kit.Table[Index]{TestID: "index", Label: locales.Title(cx), Rows: rows, Key: func(i Index) string { return i.Name }, OnOpen: p.open,
 		Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 		Columns: []kit.Column[Index]{
-			{Title: locales.Name(cx), Flex: 2, Text: func(i Index) string { return i.Name }},
+			{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(i Index) string { return i.Name }), Text: func(i Index) string { return i.Name }},
 			{Title: locales.Description(cx), Flex: 3, Wide: true, Text: func(i Index) string { return i.Description }},
 			{Title: locales.Dimensions(cx), Width: 80, End: true, Text: func(i Index) string {
 				if narrow {

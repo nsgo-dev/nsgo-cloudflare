@@ -828,6 +828,37 @@ func (c *Client) Events(ctx context.Context, zoneID string, q EventQuery) ([]Eve
 	return list, err
 }
 
+// AllEvents returns every event q chooses, the newest first, EventLimit at a time. progress, unless nil, hears of how many there are so far. Of a second with more events than Cloudflare gives at once, only the newest are among them, and crowded is then set.
+func (c *Client) AllEvents(ctx context.Context, zoneID string, q EventQuery, progress func(events int)) (all []Event, crowded bool, err error) {
+	seen := map[string]bool{}
+	for {
+		list, err := c.Events(ctx, zoneID, q)
+		if err != nil {
+			return nil, false, err
+		}
+		before := len(all)
+		for _, e := range list {
+			if !seen[e.Key()] {
+				seen[e.Key()] = true
+				all = append(all, e)
+			}
+		}
+		if progress != nil {
+			progress(len(all))
+		}
+		if len(list) < EventLimit {
+			return all, crowded, nil
+		}
+		if q.Until = list[len(list)-1].Time; len(all) == before {
+			crowded = true
+			q.Until = q.Until.Truncate(time.Second).Add(-time.Second)
+		}
+		if q.Until.Before(q.Since) {
+			return all, crowded, nil
+		}
+	}
+}
+
 func (c *Client) events(ctx context.Context, zoneID string, q EventQuery, fields string) ([]Event, error) {
 	var out struct {
 		Viewer struct {

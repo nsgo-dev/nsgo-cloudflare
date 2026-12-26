@@ -103,7 +103,7 @@ func (p *folder) linkDialogs(cx *core.Scope, upload bool) (dialogs core.Node, as
 			}
 			return locales.LinkUntil(cx, m.name, kit.Time(cx, m.until))
 		}},
-		inset(url, locales.Link(cx), testID+"-url", kit.CopyButton(cx, locales.Link(cx), url)),
+		inset(url, locales.Link(cx), testID+"-url", kit.Shared(cx, locales.Link(cx), url)),
 	}}
 	return core.Group{form, link}, func(k string) {
 		key.Set(k)
@@ -137,6 +137,6 @@ func (p *folder) publicRow(cx *core.Scope, o Object, row func(value ...core.Node
 			return row(say(locales.NoLink(cx), core.ColorTextMuted))
 		}
 		return row(core.Text{Content: link, Selectable: core.SelectableOn, TestID: "public-url", Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-			kit.CopyButton(cx, locales.PublicLink(cx), func() string { return link }))
+			kit.Shared(cx, locales.PublicLink(cx), func() string { return link }))
 	})
 }

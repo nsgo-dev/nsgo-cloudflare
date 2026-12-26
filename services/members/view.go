@@ -3,6 +3,7 @@ package members
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -80,14 +81,22 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		p.me.Refetch()
 		p.members.Refetch()
 	}
+	shown := func() []Member {
+		q := p.query.Get()
+		members, _ := p.members.Get()
+		return slices.DeleteFunc(slices.Clone(members), func(m Member) bool { return !kit.Matches(q, m.Name(), m.Email, rolesText(m)) })
+	}
+	export := kit.ExportItem(cx, "members", p.members, []string{"name", "email", "status", "roles", "two_factor", "id"}, shown, func(m Member) []string {
+		factor := ""
+		if m.Status == Accepted {
+			factor = strconv.FormatBool(m.TwoFactor)
+		}
+		return []string{m.Name(), m.Email, string(m.Status), rolesText(m), factor, m.ID}
+	})
 	invite := kit.New(ui.Button{Text: locales.InviteShort(cx), Icon: lucide.UserPlus, TestID: "invite", OnPress: func() { p.nav.Push(route{edit: true}) }})
 	body := kit.Async[[]Member]{Resource: p.members, IsEmpty: func(l []Member) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Users, Title: locales.None(cx), TestID: "empty"},
-		Then: func(cx *core.Scope, get func() []Member) core.Node {
-			shown := func() []Member {
-				q := p.query.Get()
-				return slices.DeleteFunc(slices.Clone(get()), func(m Member) bool { return !kit.Matches(q, m.Name(), m.Email, rolesText(m)) })
-			}
+		Then: func(cx *core.Scope, _ func() []Member) core.Node {
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),
 				kit.Table[Member]{TestID: "member", Label: locales.Title(cx), Rows: shown, Key: func(m Member) string { return m.ID },
 					OnOpen: func(m Member) { p.nav.Push(route{member: m}) },
@@ -99,7 +108,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					},
 					Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Member]{
-						{Title: locales.Name(cx), Flex: 3, Text: Member.Name, Cell: func(cx *core.Scope, row func() Member) core.Node {
+						{Title: locales.Name(cx), Flex: 3, Compare: kit.ByText(Member.Name), Text: Member.Name, Cell: func(cx *core.Scope, row func() Member) core.Node {
 							return core.HStack(core.Style{Gap: 8, MinWidth: core.Pt(0)},
 								core.Text{ContentFunc: func() string { return row().Name() }, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 								p.youBadge(row))
@@ -116,7 +125,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Status(cx), Width: 88, Trailing: true, Text: func(m Member) string { return statusText(cx, m.Status) }, Cell: statusBadge},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "members", Body: body, Actions: []core.Node{kit.Refresh(cx, p.members.Loading, refresh), kit.DashboardMenu(cx, kit.DashMembers.In(p.AccountID)), invite}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "members", Body: body, Actions: []core.Node{kit.Refresh(cx, p.members.Loading, refresh), kit.DashboardMenu(cx, kit.DashMembers.In(p.AccountID), export), invite}}.Screen(cx)
 }
 
 func rolesText(m Member) string {
