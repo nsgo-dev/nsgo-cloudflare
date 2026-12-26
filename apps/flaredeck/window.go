@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/apps/flaredeck/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 )
 
 // window is one of the app's, with a place of its own in the account that all are signed in to. A phone and a Mac have one.
@@ -24,6 +25,8 @@ type window struct {
 	settingsOpen *core.Signal[bool]
 	// seeking is until the finder can open for a link.
 	seeking *core.Signal[bool]
+	// drops are files for the page of R2, which takes them once it shows.
+	drops *core.Signal[*r2.Drop]
 	// spoken counts the languages chosen in the window's settings, each of which builds its console anew.
 	spoken  *core.Signal[int]
 	place   *core.Signal[console.Place]
@@ -41,7 +44,7 @@ const windowShortcut = "mod+shift+n"
 // newWindow is one that lives as long as cx, at place in account.
 func (s *state) newWindow(cx *core.Scope, place console.Place, account string) *window {
 	s.numbered++
-	w := &window{state: s, number: s.numbered, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), seeking: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
+	w := &window{state: s, number: s.numbered, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), seeking: core.NewSignal(cx, false), drops: core.NewSignal[*r2.Drop](cx, nil), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
 	s.windows = append(s.windows, w)
 	return w
 }

@@ -208,6 +208,16 @@ const (
 	textAtLogin
 	textAtLoginQuiet
 	textAtLoginRefused
+	textShareTitle
+	textShareAction
+	textSharedNoFile
+	textAccount
+	textBucket
+	textFolder
+	textChoose
+	textLoadingBuckets
+	textNoBuckets
+	textRetry
 	numTexts
 )
 
@@ -312,6 +322,16 @@ var keyOfText = [numTexts]string{
 	"atLogin",
 	"atLoginQuiet",
 	"atLoginRefused",
+	"shareTitle",
+	"shareAction",
+	"sharedNoFile",
+	"account",
+	"bucket",
+	"folder",
+	"choose",
+	"loadingBuckets",
+	"noBuckets",
+	"retry",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -414,6 +434,16 @@ Purge everything
 Open at login
 Without a window while the icon is on
 The system did not allow it. Look for Flaredeck in its settings for login items or startup apps.
+Upload to R2
+Upload
+Flaredeck takes files, and what was shared has none.
+Account
+Bucket
+Folder, if any
+Choose…
+Loading…
+This account has no buckets
+Retry
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -516,6 +546,16 @@ Flaredeck 上次意外退出。你可以保存报告，反馈问题时一并提�
 登录系统时启动
 图标打开时不显示窗口
 系统没有允许这项更改，请在系统设置的登录项或启动应用中查看 Flaredeck。
+上传到 R2
+上传
+Flaredeck 只接收文件，这次分享的内容里没有文件。
+账户
+存储桶
+文件夹（可不填）
+选择…
+正在加载…
+这个账户没有存储桶
+重试
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2249,3 +2289,73 @@ func AtLoginRefused(cx *core.Scope) string { return textFor(cx, textAtLoginRefus
 
 // AtLoginRefused is the package's AtLoginRefused in the language of msgs.
 func (msgs Messages) AtLoginRefused() string { return msgs.text(textAtLoginRefused) }
+
+// ShareTitle says "Upload to R2"
+// in the language the app shows under cx.
+func ShareTitle(cx *core.Scope) string { return textFor(cx, textShareTitle) }
+
+// ShareTitle is the package's ShareTitle in the language of msgs.
+func (msgs Messages) ShareTitle() string { return msgs.text(textShareTitle) }
+
+// ShareAction says "Upload"
+// in the language the app shows under cx.
+func ShareAction(cx *core.Scope) string { return textFor(cx, textShareAction) }
+
+// ShareAction is the package's ShareAction in the language of msgs.
+func (msgs Messages) ShareAction() string { return msgs.text(textShareAction) }
+
+// SharedNoFile says "Flaredeck takes files, and what was shared has none."
+// in the language the app shows under cx.
+func SharedNoFile(cx *core.Scope) string { return textFor(cx, textSharedNoFile) }
+
+// SharedNoFile is the package's SharedNoFile in the language of msgs.
+func (msgs Messages) SharedNoFile() string { return msgs.text(textSharedNoFile) }
+
+// Account says "Account"
+// in the language the app shows under cx.
+func Account(cx *core.Scope) string { return textFor(cx, textAccount) }
+
+// Account is the package's Account in the language of msgs.
+func (msgs Messages) Account() string { return msgs.text(textAccount) }
+
+// Bucket says "Bucket"
+// in the language the app shows under cx.
+func Bucket(cx *core.Scope) string { return textFor(cx, textBucket) }
+
+// Bucket is the package's Bucket in the language of msgs.
+func (msgs Messages) Bucket() string { return msgs.text(textBucket) }
+
+// Folder says "Folder, if any"
+// in the language the app shows under cx.
+func Folder(cx *core.Scope) string { return textFor(cx, textFolder) }
+
+// Folder is the package's Folder in the language of msgs.
+func (msgs Messages) Folder() string { return msgs.text(textFolder) }
+
+// Choose says "Choose…"
+// in the language the app shows under cx.
+func Choose(cx *core.Scope) string { return textFor(cx, textChoose) }
+
+// Choose is the package's Choose in the language of msgs.
+func (msgs Messages) Choose() string { return msgs.text(textChoose) }
+
+// LoadingBuckets says "Loading…"
+// in the language the app shows under cx.
+func LoadingBuckets(cx *core.Scope) string { return textFor(cx, textLoadingBuckets) }
+
+// LoadingBuckets is the package's LoadingBuckets in the language of msgs.
+func (msgs Messages) LoadingBuckets() string { return msgs.text(textLoadingBuckets) }
+
+// NoBuckets says "This account has no buckets"
+// in the language the app shows under cx.
+func NoBuckets(cx *core.Scope) string { return textFor(cx, textNoBuckets) }
+
+// NoBuckets is the package's NoBuckets in the language of msgs.
+func (msgs Messages) NoBuckets() string { return msgs.text(textNoBuckets) }
+
+// Retry says "Retry"
+// in the language the app shows under cx.
+func Retry(cx *core.Scope) string { return textFor(cx, textRetry) }
+
+// Retry is the package's Retry in the language of msgs.
+func (msgs Messages) Retry() string { return msgs.text(textRetry) }

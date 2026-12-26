@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/apps/flaredeck/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -19,6 +20,8 @@ type link struct {
 	place   console.Place
 	// find says that it leads to the finder instead.
 	find bool
+	// drop, when set, is for the page of R2 there.
+	drop *r2.Drop
 }
 
 // linkScheme is that of the app's own links, which nsgo.yaml registers: flaredeck://ACCOUNT/SERVICE/ITEM/PAGE, of which only the service has to be there after the account.
@@ -141,6 +144,10 @@ func (w *window) lead(l link) {
 			w.settingsOpen.Set(false)
 			w.account.Set(l.account)
 			w.place.Set(l.place)
+			if l.drop != nil {
+				w.drops.Set(l.drop)
+				w.taken(l.drop.Files)
+			}
 		})
 		// Where the page showed already, a phone may have the sidebar over it.
 		if c := core.Untracked(w.app, w.commands.Switcher); c != nil {

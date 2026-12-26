@@ -230,6 +230,9 @@ func (c *Confirm) show(q *question) {
 	c.open.Set(true)
 }
 
+// Asking reports whether a question is open, for who has to go on after a no.
+func (c *Confirm) Asking() bool { return c.open.Get() }
+
 // close takes the question back, and the one that waits.
 func (c *Confirm) close() {
 	c.next = nil

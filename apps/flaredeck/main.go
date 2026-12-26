@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -44,6 +45,8 @@ type state struct {
 	link *core.Signal[*link]
 	// notice is what the app says once, such as that the keychain refused the credentials.
 	notice *core.Signal[string]
+	// shared are the files from other apps that wait for the user to say where to.
+	shared *core.Signal[[]core.File]
 	// incidents are those that Cloudflare works on, and known the IDs of those that the user closed.
 	incidents *core.Signal[[]incident]
 	known     *core.Signal[[]string]
@@ -91,7 +94,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), all: console.Services(), link: core.NewSignal[*link](app, nil), storedPlace: core.NewPersisted(app, "console.place", console.Place{}, core.PersistOptions{}), storedAccount: core.NewPersisted(app, "console.account", "", core.PersistOptions{}),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		category:   core.NewSignal(app, ""),
-		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash"), reach: core.NewSignalFunc[[]session.Account](app, nil, nil), tray: newTray(app), atLogin: newAtLogin(app)}
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash"), reach: core.NewSignalFunc[[]session.Account](app, nil, nil), tray: newTray(app), atLogin: newAtLogin(app), shared: core.NewSignalFunc[[]core.File](app, nil, nil)}
 	s.marks = newMarks(app, s)
 	if s.config.HTTPClient == nil {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
@@ -115,6 +118,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s.followTray()
 	s.followDock()
 	s.followShortcuts()
+	s.followShares()
 	if !s.quiet() {
 		s.openFirst(func(*window) {})
 	}
@@ -166,6 +170,7 @@ func (w *window) root(cx *core.Scope) core.Node {
 	ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})
 	kit.HoldsKey.Provide(cx, w.holds)
 	kit.CommandsKey.Provide(cx, w.commands)
+	r2.DropKey.Provide(cx, w.drops)
 	cx.OnKeyWith(settingsShortcut, core.KeyOptions{YieldsToMenu: true, Title: func() string { return locales.Settings(cx) }}, w.openSettings)
 	return core.View{Style: core.Style{FlexGrow: 1, Background: core.ColorBackground, Color: core.ColorText}, Children: []core.Node{
 		core.Func(w.lockScreen),
@@ -178,6 +183,7 @@ func (w *window) root(cx *core.Scope) core.Node {
 		}, Children: []core.Node{
 			w.confirm,
 			core.Func(w.settings),
+			core.Func(w.sharing),
 			core.Dynamic(w.view),
 		}},
 	}}
