@@ -1,4 +1,4 @@
-// Package registrar shows the domains an account registered with Cloudflare, says whether they renew by themselves, and finds the price of others: Client for a program's own use, View for an app's screen.
+// Package registrar shows the domains an account registered with Cloudflare, says whether they renew by themselves, and finds and registers others: Client for a program's own use, View for an app's screen.
 package registrar
 
 import (
@@ -105,13 +105,14 @@ func (f *Failure) Error() string {
 type Client struct {
 	session   *session.Session
 	registrar *cfregistrar.RegistrarService
-	// waits are the pauses between looks at a change that takes longer than its request.
-	waits []time.Duration
 }
+
+// waits are the pauses between looks at a change that takes longer than its request.
+var waits = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, registrar: cfregistrar.NewRegistrarService(s.Options()...), waits: []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}}
+	return &Client{session: s, registrar: cfregistrar.NewRegistrarService(s.Options()...)}
 }
 
 func domainOf(r *cfregistrar.Registration) Domain {
@@ -144,13 +145,10 @@ func (c *Client) Get(ctx context.Context, accountID, name string) (Domain, error
 // SetAutoRenew has Cloudflare renew the domain by itself, or not, and returns the domain once that is so. Turning it on lets Cloudflare charge the account, at the price of that day. A change that takes longer than about half a minute returns ErrPending, and one Cloudflare could not make a *Failure.
 func (c *Client) SetAutoRenew(ctx context.Context, accountID, name string, on bool) (Domain, error) {
 	w, err := c.registrar.Registrations.Edit(ctx, name, cfregistrar.RegistrationEditParams{AccountID: cloudflare.F(accountID), AutoRenew: cloudflare.F(on)})
-	for _, wait := range c.waits {
-		if err != nil || w.State != cfregistrar.WorkflowStatusStatePending && w.State != cfregistrar.WorkflowStatusStateInProgress && w.State != cfregistrar.WorkflowStatusStateBlocked {
-			break
-		}
-		if err = pause(ctx, wait); err == nil {
-			w, err = c.registrar.UpdateStatus.Get(ctx, name, cfregistrar.UpdateStatusGetParams{AccountID: cloudflare.F(accountID)})
-		}
+	if err == nil {
+		w, err = settled(ctx, w, func() (*cfregistrar.WorkflowStatus, error) {
+			return c.registrar.UpdateStatus.Get(ctx, name, cfregistrar.UpdateStatusGetParams{AccountID: cloudflare.F(accountID)})
+		})
 	}
 	switch {
 	case err != nil:
@@ -161,6 +159,20 @@ func (c *Client) SetAutoRenew(ctx context.Context, accountID, name string, on bo
 		return Domain{}, ErrPending
 	}
 	return c.Get(ctx, accountID, name)
+}
+
+// settled is w once it no longer goes on by itself, or as look last found it after all waits.
+func settled(ctx context.Context, w *cfregistrar.WorkflowStatus, look func() (*cfregistrar.WorkflowStatus, error)) (*cfregistrar.WorkflowStatus, error) {
+	var err error
+	for _, wait := range waits {
+		if err != nil || w == nil || w.State != cfregistrar.WorkflowStatusStatePending && w.State != cfregistrar.WorkflowStatusStateInProgress && w.State != cfregistrar.WorkflowStatusStateBlocked {
+			break
+		}
+		if err = pause(ctx, wait); err == nil {
+			w, err = look()
+		}
+	}
+	return w, err
 }
 
 func pause(ctx context.Context, d time.Duration) error {
