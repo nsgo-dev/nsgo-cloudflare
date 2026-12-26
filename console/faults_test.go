@@ -188,6 +188,7 @@ var places = []struct {
 	{"zones", "list", nil, "", "id:zone-" + cftest.ZoneID},
 	{"zones", "website", nil, "id:zone-" + cftest.ZoneID, "id:pause"},
 	{"zones", "dns", []string{zone}, "id:page-dns", "id:type-filter"},
+	{"zones", "dnssec", []string{zone, "id:page-dns", "label:More"}, "id:open-dnssec", "id:dnssec-switch"},
 	{"zones", "email", []string{zone}, "id:page-email", "id:tab-rules"},
 	{"zones", "email addresses", []string{zone, "id:page-email"}, "id:tab-destinations", "text:maya@acme.example"},
 	{"zones", "email settings", []string{zone, "id:page-email"}, "id:tab-settings", "id:routing"},
@@ -372,5 +373,33 @@ func TestUnreadPages(t *testing.T) {
 				})
 			})
 		}
+	}
+}
+
+// TestUnreadScan is TestUnreadPages for the scan of a website's records, which asks for them again and again as time goes by.
+func TestUnreadScan(t *testing.T) {
+	headless(t)
+	const why = "Internal failure"
+	for name, fault := range map[string]faulty.Fault{"failing": faulty.Refused(http.StatusInternalServerError, 10001, why), "null fields": faulty.NullFields, "null lists": faulty.NullLists(true)} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := faulty.New(cftest.Demo())
+			app := startService(t, s, "zones")
+			walk(app, zone, "id:page-dns", "label:More")
+			app.WaitFor("id:open-scan", wait)
+			rule := s.Fail(faulty.Every, fault)
+			walk(app, "id:open-scan")
+			if name == "failing" {
+				app.WaitFor("id:scan >> text:/"+why+"/", wait)
+				rule.Stop()
+				app.Press("id:scan >> id:retry")
+			}
+			for end := time.Now().Add(2 * wait); !app.Exists("id:found") || app.Exists("id:scan-again >> role:progressbar"); time.Sleep(time.Millisecond) {
+				if time.Now().After(end) {
+					t.Fatalf("the scan does not end: %q", app.Texts())
+				}
+				app.Advance(time.Second)
+			}
+		})
 	}
 }
