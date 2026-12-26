@@ -72,7 +72,7 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 				value(locales.Lock(cx), "lock", either(func() bool { return get().Locked }, locales.Locked(cx), locales.Unlocked(cx))),
 				value(locales.Whois(cx), "whois", either(func() bool { return get().Private }, locales.Redacted(cx), locales.Public(cx))),
 			}},
-			ui.FormSection{Title: locales.Contacts(cx), Children: []core.Node{d.people(cx)}},
+			d.people(cx),
 		)
 	}}
 	refresh := kit.Refresh(cx, func() bool { return d.domain.Loading() || d.contacts.Loading() }, func() {
@@ -98,8 +98,9 @@ func (p *page) toDashboard(cx *core.Scope) core.Node {
 func (d *detail) setAutoRenew(on bool) {
 	now, _ := d.domain.Get()
 	expires := day(d.cx, now.Expires)
-	title, text, action, said := locales.RenewOffTitle(d.cx, d.name), locales.RenewOffText(d.cx, expires), locales.TurnOff(d.cx), locales.RenewIsOff(d.cx)
+	ask, title, text, action, said := d.confirm.Ask, locales.RenewOffTitle(d.cx, d.name), locales.RenewOffText(d.cx, expires), locales.TurnOff(d.cx), locales.RenewIsOff(d.cx)
 	if on {
+		ask = d.confirm.AskPlain
 		title, text, action, said = locales.RenewOnTitle(d.cx, d.name), locales.RenewOnText(d.cx, expires), locales.TurnOn(d.cx), locales.RenewIsOn(d.cx)
 		if now.expiresSoon() {
 			text = locales.RenewOnSoon(d.cx)
@@ -107,7 +108,7 @@ func (d *detail) setAutoRenew(on bool) {
 	}
 	pending := errors.New(locales.Pending(d.cx))
 	var changed Domain
-	d.confirm.Ask(title, text, action, func(ctx context.Context) (err error) {
+	ask(title, text, action, func(ctx context.Context) (err error) {
 		if changed, err = d.client.SetAutoRenew(ctx, d.AccountID, d.name, on); err != nil {
 			// It may be done all the same, when only the answer was lost.
 			d.cx.Post(d.reload)
@@ -131,12 +132,23 @@ func (d *detail) reload() {
 
 // people are the domain's contacts. They load beside the rest, which is there without them.
 func (d *detail) people(cx *core.Scope) core.Node {
-	return kit.Async[[]Contact]{Resource: d.contacts, IsEmpty: func(l []Contact) bool { return len(l) == 0 }, Empty: ui.FormRow{Title: locales.NoContacts(cx)},
-		Then: func(cx *core.Scope, get func() []Contact) core.Node {
-			return core.Each(get, func(c Contact) Role { return c.Roles[0] }, func(cx *core.Scope, contact func() Contact, _ func() int) core.Node {
-				return ui.FormRow{TitleFunc: func() string { return rolesText(cx, contact().Roles) }, DetailFunc: func() string { return contactText(cx, contact()) }}
-			})
-		}}
+	list := func() []Contact {
+		if d.contacts.State() == core.ResourceErrored {
+			return nil
+		}
+		l, _ := d.contacts.Get()
+		return l
+	}
+	return ui.FormSection{Title: locales.Contacts(cx), Children: []core.Node{
+		// The rows stand in the section itself, which draws lines only between what it can see.
+		core.Each(list, func(c Contact) Role { return c.Roles[0] }, func(cx *core.Scope, contact func() Contact, _ func() int) core.Node {
+			return ui.FormRow{TitleFunc: func() string { return rolesText(cx, contact().Roles) }, DetailFunc: func() string { return contactText(cx, contact()) }, TestID: "contact"}
+		}),
+		core.Show{When: func() bool { return len(list()) == 0 }, Then: func(cx *core.Scope) core.Node {
+			return kit.Async[[]Contact]{Resource: d.contacts, IsEmpty: func(l []Contact) bool { return len(l) == 0 }, Empty: ui.FormRow{Title: locales.NoContacts(cx)},
+				Then: func(*core.Scope, func() []Contact) core.Node { return nil }}
+		}},
+	}}
 }
 
 func rolesText(cx *core.Scope, roles []Role) string {
