@@ -87,7 +87,7 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, query, locales.FilterTables(cx))), d.tableList(cx, query))
 		}},
 		core.Show{When: shows(tabConsole), Then: d.console.render},
-		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(d.metrics) }},
+		core.Show{When: shows(tabMetrics), Then: d.metrics.view},
 		core.Show{When: shows(tabSettings), Then: d.settings},
 	)
 	return kit.Page{Title: db.Name, Back: p.pop, TestID: "database", Body: core.Group{body, d.importing.dialog(cx), d.creating.dialog(cx), d.confirm},
