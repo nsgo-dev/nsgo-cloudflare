@@ -55,23 +55,31 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"RowCount":        {"n"},
-	"FirstRows":       {"n"},
-	"Row":             {"key"},
-	"IsNull":          {"column"},
-	"Bytes":           {"size"},
-	"DeleteRowText":   {"key", "table"},
-	"ResultN":         {"n", "statement"},
-	"Changed":         {"n"},
-	"Usage":           {"read", "written", "time_"},
-	"RoundedNote":     {"column"},
-	"RiskTitle":       {"n"},
-	"RiskAllRows":     {"statement"},
-	"RiskDrop":        {"statement"},
-	"RestoreTitle":    {"name"},
-	"RestoreTimeText": {"time_"},
-	"DeleteTitle":     {"name"},
-	"RowPosition":     {"n"},
+	"RowCount":          {"n"},
+	"FirstRows":         {"n"},
+	"Row":               {"key"},
+	"IsNull":            {"column"},
+	"Bytes":             {"size"},
+	"DeleteRowText":     {"key", "table"},
+	"ResultN":           {"n", "statement"},
+	"Changed":           {"n"},
+	"Usage":             {"read", "written", "time_"},
+	"RoundedNote":       {"column"},
+	"RiskTitle":         {"n"},
+	"RiskAllRows":       {"statement"},
+	"RiskDrop":          {"statement"},
+	"ImportUploading":   {"sent", "size"},
+	"ImportLarge":       {"size"},
+	"Imported":          {"n"},
+	"Applied":           {"n"},
+	"NoSqlFiles":        {"name"},
+	"AllApplied":        {"n"},
+	"ApplyTitle":        {"n", "name"},
+	"MigrationsApplied": {"n"},
+	"RestoreTitle":      {"name"},
+	"RestoreTimeText":   {"time_"},
+	"DeleteTitle":       {"name"},
+	"RowPosition":       {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -79,24 +87,32 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts           map[string]string
-	RowCount        func(n int) string
-	FirstRows       func(n int) string
-	Row             func(key string) string
-	IsNull          func(column string) string
-	Bytes           func(size string) string
-	DeleteRowText   func(key string, table string) string
-	ResultN         func(n string, statement string) string
-	Changed         func(n int) string
-	Usage           func(read string, written string, time_ string) string
-	RoundedNote     func(column string) string
-	RiskTitle       func(n int) string
-	RiskAllRows     func(statement string) string
-	RiskDrop        func(statement string) string
-	RestoreTitle    func(name string) string
-	RestoreTimeText func(time_ string) string
-	DeleteTitle     func(name string) string
-	RowPosition     func(n string) string
+	Texts             map[string]string
+	RowCount          func(n int) string
+	FirstRows         func(n int) string
+	Row               func(key string) string
+	IsNull            func(column string) string
+	Bytes             func(size string) string
+	DeleteRowText     func(key string, table string) string
+	ResultN           func(n string, statement string) string
+	Changed           func(n int) string
+	Usage             func(read string, written string, time_ string) string
+	RoundedNote       func(column string) string
+	RiskTitle         func(n int) string
+	RiskAllRows       func(statement string) string
+	RiskDrop          func(statement string) string
+	ImportUploading   func(sent string, size string) string
+	ImportLarge       func(size string) string
+	Imported          func(n int) string
+	Applied           func(n int) string
+	NoSqlFiles        func(name string) string
+	AllApplied        func(n int) string
+	ApplyTitle        func(n int, name string) string
+	MigrationsApplied func(n int) string
+	RestoreTitle      func(name string) string
+	RestoreTimeText   func(time_ string) string
+	DeleteTitle       func(name string) string
+	RowPosition       func(n string) string
 }
 
 var supplyMu sync.Mutex
@@ -169,7 +185,7 @@ const (
 	textId
 	textJurisdiction
 	textExport
-	textExportSql
+	textSqlFile
 	textExportNote
 	textExportStopped
 	textExportDownload
@@ -177,6 +193,31 @@ const (
 	textSchemaOnly
 	textDataOnly
 	textSave
+	textImport
+	textImportSql
+	textImportChoose
+	textImportAction
+	textImportNote
+	textImportReading
+	textImportRunning
+	textImportNoSql
+	textImportUpload
+	textImportStopped
+	textImportForgotten
+	textMigrations
+	textAppliedAt
+	textNoMigrations
+	textApplyMigrations
+	textMigrationsFolder
+	textChoose
+	textApply
+	textApplyNote
+	textStateApplied
+	textStateFailed
+	textStateRunning
+	textStateWaiting
+	textBeforeImport
+	textBeforeMigrations
 	textTimeTravel
 	textBookmark
 	textToTime
@@ -263,7 +304,7 @@ var keyOfText = [numTexts]string{
 	"id",
 	"jurisdiction",
 	"export",
-	"exportSql",
+	"sqlFile",
 	"exportNote",
 	"exportStopped",
 	"exportDownload",
@@ -271,6 +312,31 @@ var keyOfText = [numTexts]string{
 	"schemaOnly",
 	"dataOnly",
 	"save",
+	"import",
+	"importSql",
+	"importChoose",
+	"importAction",
+	"importNote",
+	"importReading",
+	"importRunning",
+	"importNoSql",
+	"importUpload",
+	"importStopped",
+	"importForgotten",
+	"migrations",
+	"appliedAt",
+	"noMigrations",
+	"applyMigrations",
+	"migrationsFolder",
+	"choose",
+	"apply",
+	"applyNote",
+	"stateApplied",
+	"stateFailed",
+	"stateRunning",
+	"stateWaiting",
+	"beforeImport",
+	"beforeMigrations",
 	"timeTravel",
 	"bookmark",
 	"toTime",
@@ -290,25 +356,29 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…Time travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
+var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
 	[]uint16{
 		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
 		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 8, 7, 13, 9,
 		15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 4, 10, 16, 8, 21, 9,
 		11, 68, 16, 14, 3, 13, 17, 6, 14, 11, 11, 6, 7, 2, 12, 6,
-		8, 64, 53, 35, 15, 11, 9, 9, 11, 16, 9, 13, 4, 10, 7, 72,
-		17, 23, 7, 11, 15, 79, 16, 12,
+		8, 64, 53, 35, 15, 11, 9, 9, 6, 15, 9, 6, 105, 16, 22, 72,
+		31, 53, 102, 10, 7, 21, 8, 31, 6, 5, 126, 7, 6, 8, 11, 22,
+		26, 11, 16, 9, 13, 4, 10, 7, 72, 17, 23, 7, 11, 15, 79, 16,
+		12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
+var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
 	[]uint16{
 		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
 		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 9, 9,
 		18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 6, 6, 21, 12, 33, 12,
 		12, 66, 18, 10, 6, 12, 15, 6, 15, 13, 13, 9, 9, 2, 9, 6,
-		10, 57, 50, 30, 15, 9, 9, 9, 12, 12, 18, 18, 6, 9, 6, 66,
-		18, 18, 9, 12, 15, 77, 18, 15,
+		10, 57, 50, 30, 15, 9, 9, 9, 6, 17, 9, 6, 105, 18, 18, 68,
+		21, 50, 96, 6, 12, 24, 9, 30, 6, 6, 132, 9, 6, 12, 9, 18,
+		18, 12, 12, 18, 18, 6, 9, 6, 66, 18, 18, 9, 12, 15, 77, 18,
+		15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -394,6 +464,14 @@ func init() {
 		i18n.MessageSpec{Key: "riskTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "riskAllRows", Params: []i18n.Param{{Name: "statement", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "riskDrop", Params: []i18n.Param{{Name: "statement", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "importUploading", Params: []i18n.Param{{Name: "sent", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "importLarge", Params: []i18n.Param{{Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "imported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "applied", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "noSqlFiles", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "allApplied", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "applyTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "migrationsApplied", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "restoreTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "restoreTimeText", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -469,6 +547,30 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RiskDrop != nil {
 		s.RiskDrop = t.RiskDrop
+	}
+	if t.ImportUploading != nil {
+		s.ImportUploading = t.ImportUploading
+	}
+	if t.ImportLarge != nil {
+		s.ImportLarge = t.ImportLarge
+	}
+	if t.Imported != nil {
+		s.Imported = t.Imported
+	}
+	if t.Applied != nil {
+		s.Applied = t.Applied
+	}
+	if t.NoSqlFiles != nil {
+		s.NoSqlFiles = t.NoSqlFiles
+	}
+	if t.AllApplied != nil {
+		s.AllApplied = t.AllApplied
+	}
+	if t.ApplyTitle != nil {
+		s.ApplyTitle = t.ApplyTitle
+	}
+	if t.MigrationsApplied != nil {
+		s.MigrationsApplied = t.MigrationsApplied
 	}
 	if t.RestoreTitle != nil {
 		s.RestoreTitle = t.RestoreTitle
@@ -1581,12 +1683,12 @@ func Export(cx *core.Scope) string { return textFor(cx, textExport) }
 // Export is the package's Export in the language of msgs.
 func (msgs Messages) Export() string { return msgs.text(textExport) }
 
-// ExportSql says "SQL file"
+// SqlFile says "SQL file"
 // in the language the app shows under cx.
-func ExportSql(cx *core.Scope) string { return textFor(cx, textExportSql) }
+func SqlFile(cx *core.Scope) string { return textFor(cx, textSqlFile) }
 
-// ExportSql is the package's ExportSql in the language of msgs.
-func (msgs Messages) ExportSql() string { return msgs.text(textExportSql) }
+// SqlFile is the package's SqlFile in the language of msgs.
+func (msgs Messages) SqlFile() string { return msgs.text(textSqlFile) }
 
 // ExportNote says "The database answers no other queries until the export is ready."
 // in the language the app shows under cx.
@@ -1636,6 +1738,616 @@ func Save(cx *core.Scope) string { return textFor(cx, textSave) }
 
 // Save is the package's Save in the language of msgs.
 func (msgs Messages) Save() string { return msgs.text(textSave) }
+
+// Import says "Import"
+// in the language the app shows under cx.
+func Import(cx *core.Scope) string { return textFor(cx, textImport) }
+
+// Import is the package's Import in the language of msgs.
+func (msgs Messages) Import() string { return msgs.text(textImport) }
+
+// ImportSql says "Import SQL file"
+// in the language the app shows under cx.
+func ImportSql(cx *core.Scope) string { return textFor(cx, textImportSql) }
+
+// ImportSql is the package's ImportSql in the language of msgs.
+func (msgs Messages) ImportSql() string { return msgs.text(textImportSql) }
+
+// ImportChoose says "Import…"
+// in the language the app shows under cx.
+func ImportChoose(cx *core.Scope) string { return textFor(cx, textImportChoose) }
+
+// ImportChoose is the package's ImportChoose in the language of msgs.
+func (msgs Messages) ImportChoose() string { return msgs.text(textImportChoose) }
+
+// ImportAction says "Import"
+// in the language the app shows under cx.
+func ImportAction(cx *core.Scope) string { return textFor(cx, textImportAction) }
+
+// ImportAction is the package's ImportAction in the language of msgs.
+func (msgs Messages) ImportAction() string { return msgs.text(textImportAction) }
+
+// ImportNote says "The database answers no other queries until the import is done. If a statement fails, nothing is changed."
+// in the language the app shows under cx.
+func ImportNote(cx *core.Scope) string { return textFor(cx, textImportNote) }
+
+// ImportNote is the package's ImportNote in the language of msgs.
+func (msgs Messages) ImportNote() string { return msgs.text(textImportNote) }
+
+// ImportReading says "Reading the file"
+// in the language the app shows under cx.
+func ImportReading(cx *core.Scope) string { return textFor(cx, textImportReading) }
+
+// ImportReading is the package's ImportReading in the language of msgs.
+func (msgs Messages) ImportReading() string { return msgs.text(textImportReading) }
+
+// ImportUploading says "Uploading {sent} of {size}"
+// in the language the app shows under cx.
+func ImportUploading(cx *core.Scope, sent string, size string) string {
+	return For(cx).ImportUploading(sent, size)
+}
+
+// ImportUploading is the package's ImportUploading in the language of msgs.
+func (msgs Messages) ImportUploading(sent string, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ImportUploading(sent, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "importUploading", sent, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ImportUploading; f != nil {
+					return f(sent, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "importUploading", sent, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ImportUploading; f != nil {
+					return f(sent, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Uploading " + msgs.arg(sent) + " of " + msgs.arg(size)
+		case "zh-Hans":
+			return "已上传 " + sent + "，共 " + size
+		}
+	}
+}
+
+// ImportRunning says "Running the statements"
+// in the language the app shows under cx.
+func ImportRunning(cx *core.Scope) string { return textFor(cx, textImportRunning) }
+
+// ImportRunning is the package's ImportRunning in the language of msgs.
+func (msgs Messages) ImportRunning() string { return msgs.text(textImportRunning) }
+
+// ImportNoSql says "This file holds no SQL. A database file has to be exported as SQL first."
+// in the language the app shows under cx.
+func ImportNoSql(cx *core.Scope) string { return textFor(cx, textImportNoSql) }
+
+// ImportNoSql is the package's ImportNoSql in the language of msgs.
+func (msgs Messages) ImportNoSql() string { return msgs.text(textImportNoSql) }
+
+// ImportLarge says "D1 imports files of up to {size}."
+// in the language the app shows under cx.
+func ImportLarge(cx *core.Scope, size string) string { return For(cx).ImportLarge(size) }
+
+// ImportLarge is the package's ImportLarge in the language of msgs.
+func (msgs Messages) ImportLarge(size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ImportLarge(size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "importLarge", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ImportLarge; f != nil {
+					return f(size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "importLarge", size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ImportLarge; f != nil {
+					return f(size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "D1 imports files of up to " + msgs.arg(size) + "."
+		case "zh-Hans":
+			return "D1 最大可导入 " + size + " 的文件。"
+		}
+	}
+}
+
+// ImportUpload says "The file could not be uploaded."
+// in the language the app shows under cx.
+func ImportUpload(cx *core.Scope) string { return textFor(cx, textImportUpload) }
+
+// ImportUpload is the package's ImportUpload in the language of msgs.
+func (msgs Messages) ImportUpload() string { return msgs.text(textImportUpload) }
+
+// ImportStopped says "Cloudflare stopped the import before it was complete."
+// in the language the app shows under cx.
+func ImportStopped(cx *core.Scope) string { return textFor(cx, textImportStopped) }
+
+// ImportStopped is the package's ImportStopped in the language of msgs.
+func (msgs Messages) ImportStopped() string { return msgs.text(textImportStopped) }
+
+// ImportForgotten says "The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran."
+// in the language the app shows under cx.
+func ImportForgotten(cx *core.Scope) string { return textFor(cx, textImportForgotten) }
+
+// ImportForgotten is the package's ImportForgotten in the language of msgs.
+func (msgs Messages) ImportForgotten() string { return msgs.text(textImportForgotten) }
+
+// Imported says "{n, plural, one {# statement run} other {# statements run}}"
+// in the language the app shows under cx.
+func Imported(cx *core.Scope, n int) string { return For(cx).Imported(n) }
+
+// Imported is the package's Imported in the language of msgs.
+func (msgs Messages) Imported(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Imported(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "imported", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Imported; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "imported", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Imported; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" statement run")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" statements run")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已运行 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条语句")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Migrations says "Migrations"
+// in the language the app shows under cx.
+func Migrations(cx *core.Scope) string { return textFor(cx, textMigrations) }
+
+// Migrations is the package's Migrations in the language of msgs.
+func (msgs Messages) Migrations() string { return msgs.text(textMigrations) }
+
+// Applied says "{n, plural, one {# applied} other {# applied}}"
+// in the language the app shows under cx.
+func Applied(cx *core.Scope, n int) string { return For(cx).Applied(n) }
+
+// Applied is the package's Applied in the language of msgs.
+func (msgs Messages) Applied(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Applied(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "applied", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Applied; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "applied", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Applied; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" applied")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" applied")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已应用 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个")
+			}
+			return b.String()
+		}
+	}
+}
+
+// AppliedAt says "Applied"
+// in the language the app shows under cx.
+func AppliedAt(cx *core.Scope) string { return textFor(cx, textAppliedAt) }
+
+// AppliedAt is the package's AppliedAt in the language of msgs.
+func (msgs Messages) AppliedAt() string { return msgs.text(textAppliedAt) }
+
+// NoMigrations says "No migrations applied"
+// in the language the app shows under cx.
+func NoMigrations(cx *core.Scope) string { return textFor(cx, textNoMigrations) }
+
+// NoMigrations is the package's NoMigrations in the language of msgs.
+func (msgs Messages) NoMigrations() string { return msgs.text(textNoMigrations) }
+
+// ApplyMigrations says "Apply…"
+// in the language the app shows under cx.
+func ApplyMigrations(cx *core.Scope) string { return textFor(cx, textApplyMigrations) }
+
+// ApplyMigrations is the package's ApplyMigrations in the language of msgs.
+func (msgs Messages) ApplyMigrations() string { return msgs.text(textApplyMigrations) }
+
+// MigrationsFolder says "Choose the folder of migrations"
+// in the language the app shows under cx.
+func MigrationsFolder(cx *core.Scope) string { return textFor(cx, textMigrationsFolder) }
+
+// MigrationsFolder is the package's MigrationsFolder in the language of msgs.
+func (msgs Messages) MigrationsFolder() string { return msgs.text(textMigrationsFolder) }
+
+// Choose says "Choose"
+// in the language the app shows under cx.
+func Choose(cx *core.Scope) string { return textFor(cx, textChoose) }
+
+// Choose is the package's Choose in the language of msgs.
+func (msgs Messages) Choose() string { return msgs.text(textChoose) }
+
+// NoSqlFiles says "{name} has no .sql files."
+// in the language the app shows under cx.
+func NoSqlFiles(cx *core.Scope, name string) string { return For(cx).NoSqlFiles(name) }
+
+// NoSqlFiles is the package's NoSqlFiles in the language of msgs.
+func (msgs Messages) NoSqlFiles(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NoSqlFiles(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "noSqlFiles", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NoSqlFiles; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "noSqlFiles", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NoSqlFiles; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " has no .sql files."
+		case "zh-Hans":
+			return name + " 中没有 .sql 文件。"
+		}
+	}
+}
+
+// AllApplied says "{n, plural, one {The migration is applied already} other {All # migrations are applied already}}"
+// in the language the app shows under cx.
+func AllApplied(cx *core.Scope, n int) string { return For(cx).AllApplied(n) }
+
+// AllApplied is the package's AllApplied in the language of msgs.
+func (msgs Messages) AllApplied(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AllApplied(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "allApplied", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AllApplied; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "allApplied", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AllApplied; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("The migration is applied already")
+			default:
+				b.WriteString("All ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" migrations are applied already")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 1:
+				b.WriteString("这个迁移已经应用")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 个迁移都已应用")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// ApplyTitle says "{n, plural, one {Apply # migration to {name}} other {Apply # migrations to {name}}}"
+// in the language the app shows under cx.
+func ApplyTitle(cx *core.Scope, n int, name string) string { return For(cx).ApplyTitle(n, name) }
+
+// ApplyTitle is the package's ApplyTitle in the language of msgs.
+func (msgs Messages) ApplyTitle(n int, name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ApplyTitle(n, name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "applyTitle", n, name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ApplyTitle; f != nil {
+					return f(n, name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "applyTitle", n, name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ApplyTitle; f != nil {
+					return f(n, name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Apply ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" migration to ")
+				b.WriteString(msgs.arg(name))
+			default:
+				b.WriteString("Apply ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" migrations to ")
+				b.WriteString(msgs.arg(name))
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("将 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个迁移应用到 ")
+				b.WriteString(name)
+			}
+			return b.String()
+		}
+	}
+}
+
+// Apply says "Apply"
+// in the language the app shows under cx.
+func Apply(cx *core.Scope) string { return textFor(cx, textApply) }
+
+// Apply is the package's Apply in the language of msgs.
+func (msgs Messages) Apply() string { return msgs.text(textApply) }
+
+// ApplyNote says "The database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied."
+// in the language the app shows under cx.
+func ApplyNote(cx *core.Scope) string { return textFor(cx, textApplyNote) }
+
+// ApplyNote is the package's ApplyNote in the language of msgs.
+func (msgs Messages) ApplyNote() string { return msgs.text(textApplyNote) }
+
+// MigrationsApplied says "{n, plural, one {# migration applied} other {# migrations applied}}"
+// in the language the app shows under cx.
+func MigrationsApplied(cx *core.Scope, n int) string { return For(cx).MigrationsApplied(n) }
+
+// MigrationsApplied is the package's MigrationsApplied in the language of msgs.
+func (msgs Messages) MigrationsApplied(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MigrationsApplied(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "migrationsApplied", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MigrationsApplied; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "migrationsApplied", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MigrationsApplied; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" migration applied")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" migrations applied")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已应用 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个迁移")
+			}
+			return b.String()
+		}
+	}
+}
+
+// StateApplied says "Applied"
+// in the language the app shows under cx.
+func StateApplied(cx *core.Scope) string { return textFor(cx, textStateApplied) }
+
+// StateApplied is the package's StateApplied in the language of msgs.
+func (msgs Messages) StateApplied() string { return msgs.text(textStateApplied) }
+
+// StateFailed says "Failed"
+// in the language the app shows under cx.
+func StateFailed(cx *core.Scope) string { return textFor(cx, textStateFailed) }
+
+// StateFailed is the package's StateFailed in the language of msgs.
+func (msgs Messages) StateFailed() string { return msgs.text(textStateFailed) }
+
+// StateRunning says "Applying"
+// in the language the app shows under cx.
+func StateRunning(cx *core.Scope) string { return textFor(cx, textStateRunning) }
+
+// StateRunning is the package's StateRunning in the language of msgs.
+func (msgs Messages) StateRunning() string { return msgs.text(textStateRunning) }
+
+// StateWaiting says "Not applied"
+// in the language the app shows under cx.
+func StateWaiting(cx *core.Scope) string { return textFor(cx, textStateWaiting) }
+
+// StateWaiting is the package's StateWaiting in the language of msgs.
+func (msgs Messages) StateWaiting() string { return msgs.text(textStateWaiting) }
+
+// BeforeImport says "Before the last import"
+// in the language the app shows under cx.
+func BeforeImport(cx *core.Scope) string { return textFor(cx, textBeforeImport) }
+
+// BeforeImport is the package's BeforeImport in the language of msgs.
+func (msgs Messages) BeforeImport() string { return msgs.text(textBeforeImport) }
+
+// BeforeMigrations says "Before the last migrations"
+// in the language the app shows under cx.
+func BeforeMigrations(cx *core.Scope) string { return textFor(cx, textBeforeMigrations) }
+
+// BeforeMigrations is the package's BeforeMigrations in the language of msgs.
+func (msgs Messages) BeforeMigrations() string { return msgs.text(textBeforeMigrations) }
 
 // TimeTravel says "Time travel"
 // in the language the app shows under cx.

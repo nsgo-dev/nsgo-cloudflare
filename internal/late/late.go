@@ -24,12 +24,23 @@ func New(s *cftest.Server) *Server { return &Server{Server: s} }
 // Answer is one that waits. The server has done what the request asked, and the answer is of that time.
 type Answer struct {
 	method, suffix string
+	every          bool
+	once           sync.Once
 	given, free    chan struct{}
 }
 
 // Hold holds back the answer to the next request of method whose path ends in suffix.
 func (s *Server) Hold(method, suffix string) *Answer {
-	a := &Answer{method: method, suffix: suffix, given: make(chan struct{}), free: make(chan struct{})}
+	return s.hold(&Answer{method: method, suffix: suffix})
+}
+
+// HoldEvery is Hold for all such requests until Arrive, for a view that may make one of its own first.
+func (s *Server) HoldEvery(method, suffix string) *Answer {
+	return s.hold(&Answer{method: method, suffix: suffix, every: true})
+}
+
+func (s *Server) hold(a *Answer) *Answer {
+	a.given, a.free = make(chan struct{}), make(chan struct{})
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.held = append(s.held, a)
@@ -45,12 +56,23 @@ func (a *Answer) Arrive() { close(a.free) }
 func (s *Server) take(r *http.Request) *Answer {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// One for all requests ends with Arrive, and what is held back after it counts again.
+	s.held = slices.DeleteFunc(s.held, func(a *Answer) bool {
+		select {
+		case <-a.free:
+			return a.every
+		default:
+			return false
+		}
+	})
 	i := slices.IndexFunc(s.held, func(a *Answer) bool { return a.method == r.Method && strings.HasSuffix(r.URL.Path, a.suffix) })
 	if i < 0 {
 		return nil
 	}
 	a := s.held[i]
-	s.held = slices.Delete(s.held, i, i+1)
+	if !a.every {
+		s.held = slices.Delete(s.held, i, i+1)
+	}
 	return a
 }
 
@@ -61,7 +83,7 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	if a == nil {
 		return resp, err
 	}
-	close(a.given)
+	a.once.Do(func() { close(a.given) })
 	select {
 	case <-a.free:
 		return resp, err
