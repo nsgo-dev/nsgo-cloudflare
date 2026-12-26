@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -20,7 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists a zone's records and edits them. It fills what holds it.
+// View lists a zone's records and edits them, and has a page for its DNSSEC. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -33,11 +34,20 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
+// route is a page of the stack.
+type route uint8
+
+const (
+	routeRecords route = iota
+	routeDNSSEC
+)
+
 // page is the view's state.
 type page struct {
 	View
 	cx      *core.Scope
 	client  *Client
+	nav     *base.Nav[route]
 	records *core.Resource[[]Record]
 	query   *core.Signal[string]
 	kind    *core.Signal[string]
@@ -56,21 +66,33 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
+	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, routeRecords), query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Record{}), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
 		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), details: newDetails(cx), proxied: core.NewSignal(cx, true)}
 	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
 		return client.List(ctx, v.ZoneID)
 	})
+	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
+		if r == routeDNSSEC {
+			return p.dnssec(cx, func() { p.nav.Pop(1) }).Screen(cx)
+		}
+		if v.Back != nil {
+			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
+		}
+		return p.list(cx).Screen(cx)
+	})
+}
+
+// list is the first page.
+func (p *page) list(cx *core.Scope) kit.Page {
 	add := func() core.Node {
 		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { p.edit(Record{Type: "A", TTL: Automatic, Proxied: true}) }, TestID: "add"}
 	}
 	table := kit.Async[[]Record]{Resource: p.records, IsEmpty: func(l []Record) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty"},
 		Then:  func(cx *core.Scope, get func() []Record) core.Node { return p.table(cx, get) }}
-	screen := kit.Page{Title: locales.Title(cx), Back: v.Back, TestID: "dns", Body: core.Group{table, p.form(cx), p.confirm},
+	return kit.Page{Title: locales.Title(cx), TestID: "dns", Body: core.Group{table, p.form(cx), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, p.records.Loading, p.records.Refetch), p.menu(cx), add()}}
-	return kit.Single(cx, screen)
 }
 
 // table is the records that match the filters.
@@ -351,6 +373,7 @@ const maxZoneFile = 32 << 20
 func (p *page) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
 	return kit.More(open, locales.More(cx),
+		ui.MenuItem{Text: "DNSSEC", Icon: lucide.ShieldCheck, TestID: "open-dnssec", OnSelect: func() { p.nav.Push(routeDNSSEC) }},
 		ui.MenuItem{Text: locales.Import(cx), Icon: lucide.Upload, Disabled: p.importing.Busy, TestID: "import", OnSelect: func() {
 			p.cx.PickFiles(core.PickFilesOptions{}, func(files []core.File, err error) {
 				if err != nil {

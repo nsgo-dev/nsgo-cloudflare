@@ -286,6 +286,18 @@ func TestLook(t *testing.T) {
 	app.Screenshot("add")
 	app.Press("id:record-form-cancel")
 	for _, width := range []core.Points{900, 360} {
+		for name, on := range map[string]bool{"dnssec": true, "dnssec-off": false} {
+			app := dnssecPage(t, cftest.Demo(), width, on)
+			app.Screenshot(fmt.Sprintf("%s-%v", name, width))
+			if on {
+				app.Press("id:dnssec-switch")
+				app.WaitFor("id:confirm-action", 5*time.Second)
+				app.Advance(time.Second)
+				app.Screenshot(fmt.Sprintf("dnssec-turn-off-%v", width))
+			}
+		}
+	}
+	for _, width := range []core.Points{900, 360} {
 		for _, r := range samples {
 			if !slices.Contains([]string{"SRV", "CAA", "TLSA", "LOC"}, r.Type) {
 				continue
