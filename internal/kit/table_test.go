@@ -109,3 +109,171 @@ func TestEmptyBesideFull(t *testing.T) {
 		t.Errorf("the role at %+v covers the address at %+v", role, email)
 	}
 }
+
+// server is a row whose name changes while its ID stays.
+type server struct{ id, name string }
+
+// TestRowsStay keeps the row of a key through a reload that moves it, so that a menu open in it stays, and has it show, say and open what is new.
+func TestRowsStay(t *testing.T) {
+	for _, width := range []core.Points{700, 360} {
+		var rows *core.Signal[[]server]
+		var opened server
+		built, gone := 0, 0
+		app := start(t, func(cx *core.Scope) core.Node {
+			rows = core.NewSignalFunc(cx, []server{{"1", "one"}, {"2", "two"}, {"3", "three"}}, nil)
+			return kit.Table[server]{Rows: rows.Get, Key: func(s server) string { return s.id }, TestID: "row", OnOpen: func(s server) { opened = s }, Empty: kit.Blank{Title: "No servers"}, Columns: []kit.Column[server]{
+				{Title: "Name", Text: func(s server) string { return s.name }},
+				{Title: "State", Trailing: true, Text: func(s server) string { return "up " + s.id }, Cell: func(cx *core.Scope, row func() server) core.Node {
+					built++
+					cx.Cleanup(func() { gone++ })
+					return core.Text{ContentFunc: func() string { return "cell " + row().name }}
+				}},
+			}}
+		})
+		app.Resize(width, 600)
+		app.WaitFor("id:row-3", wait)
+		set := func(now ...server) {
+			app.Post(func() { rows.Set(now) })
+			app.Settle()
+		}
+		built, gone = 0, 0
+		set(server{"3", "tres"}, server{"1", "one"}, server{"2", "two"})
+		if built != 0 || gone != 0 {
+			t.Errorf("at %v points a reload built %d cells and dropped %d", width, built, gone)
+		}
+		first, second := app.Find("id:row-3"), app.Find("id:row-1")
+		if first.Bounds().Origin.Y >= second.Bounds().Origin.Y {
+			t.Errorf("at %v points the rows keep their old order", width)
+		}
+		if got := first.Props.Label; !strings.HasPrefix(got, "tres, ") || !strings.HasSuffix(got, "up 3") {
+			t.Errorf("at %v points the row reads %q", width, got)
+		}
+		if !app.Exists("text:tres") || !app.Exists("text:cell tres") || app.Exists("text:three") {
+			t.Errorf("at %v points the row shows its old name", width)
+		}
+		app.Press("id:row-3")
+		if opened != (server{"3", "tres"}) {
+			t.Errorf("at %v points the row opens %+v", width, opened)
+		}
+		set(server{"2", "two"})
+		if app.Exists("id:row-1") || !app.Exists("text:cell two") {
+			t.Errorf("at %v points a shorter reload leaves %q", width, app.Texts())
+		}
+		set()
+		if !app.Exists("text:No servers") {
+			t.Errorf("at %v points a table without rows shows %q", width, app.Texts())
+		}
+	}
+}
+
+// TestCellAlone works out again only what reads the signal that changed: a row's own texts, not the rows and not the other rows.
+func TestCellAlone(t *testing.T) {
+	for _, width := range []core.Points{700, 360} {
+		states := map[string]*core.Signal[string]{}
+		asked, read := 0, map[string]int{}
+		app := start(t, func(cx *core.Scope) core.Node {
+			for _, id := range []string{"a", "b"} {
+				states[id] = core.NewSignal(cx, "off")
+			}
+			return kit.Table[string]{Rows: func() []string { asked++; return []string{"a", "b"} }, Key: func(s string) string { return s }, TestID: "row", OnOpen: func(string) {}, Columns: []kit.Column[string]{
+				{Title: "Name", Text: func(s string) string { return "name " + s }},
+				{Title: "State", Text: func(s string) string { read[s]++; return s + " is " + states[s].Get() }},
+			}}
+		})
+		app.Resize(width, 600)
+		app.WaitFor("text:a is off", wait)
+		asked = 0
+		clear(read)
+		app.Post(func() { states["a"].Set("on") })
+		app.Settle()
+		if !app.Exists("text:a is on") || !strings.HasSuffix(app.Find("id:row-a").Props.Label, "a is on") {
+			t.Errorf("at %v points the row shows %q and reads %q", width, app.Texts(), app.Find("id:row-a").Props.Label)
+		}
+		if asked != 0 || read["b"] != 0 {
+			t.Errorf("at %v points it asked for the rows %d times and read the other row %d times", width, asked, read["b"])
+		}
+		// The text and the label, and stacked also whether there is a text, for it and for its line.
+		if most := map[core.Points]int{700: 2, 360: 4}[width]; read["a"] > most {
+			t.Errorf("at %v points it read the row %d times, not %d", width, read["a"], most)
+		}
+	}
+}
+
+// TestRowActs offers on a row what its controls do now, for the item that the row has now.
+func TestRowActs(t *testing.T) {
+	var on *core.Signal[bool]
+	var rows *core.Signal[[]string]
+	var done []string
+	app := start(t, func(cx *core.Scope) core.Node {
+		on, rows = core.NewSignal(cx, false), core.NewSignalFunc(cx, []string{"a", "b"}, nil)
+		return kit.Table[string]{Rows: rows.Get, Key: func(s string) string { return s }, TestID: "row", OnOpen: func(string) {}, Columns: []kit.Column[string]{{Title: "Name", Text: func(s string) string { return s }}},
+			Acts: func(s string) []kit.Act {
+				return []kit.Act{kit.Switching(cx, on.Get(), func(now bool) { done = append(done, s+strconv.FormatBool(now)); on.Set(now) }), {Label: "Delete", Do: func() { done = append(done, "delete "+s) }}}
+			}}
+	})
+	app.WaitFor("id:row-b", wait)
+	app.AccessibilityAction("id:row-b", "Turn on")
+	app.AccessibilityAction("id:row-b", "Turn off")
+	app.Post(func() { rows.Set([]string{"b", "a"}) })
+	app.Settle()
+	app.AccessibilityAction("id:row-b", "Delete")
+	if got := strings.Join(done, ", "); got != "btrue, bfalse, delete b" {
+		t.Errorf("the row's actions did %s", got)
+	}
+}
+
+// TestTableLoadsMore asks for the next rows once for each number of them, however often the same ones come.
+func TestTableLoadsMore(t *testing.T) {
+	var rows *core.Signal[[]string]
+	asked := 0
+	app := start(t, func(cx *core.Scope) core.Node {
+		rows = core.NewSignalFunc(cx, []string{"a", "b"}, nil)
+		return kit.Table[string]{Rows: rows.Get, Key: func(s string) string { return s }, TestID: "row", OnLoadMore: func() { asked++ }, Columns: []kit.Column[string]{{Title: "Name", Text: func(s string) string { return s }}}}
+	})
+	for _, step := range []struct {
+		rows []string
+		want int
+	}{{[]string{"a", "b"}, 1}, {[]string{"a", "b", "c"}, 2}} {
+		app.Post(func() { rows.Set(step.rows) })
+		app.Settle()
+		if asked != step.want {
+			t.Errorf("with %d rows the table asked for more %d times, not %d", len(step.rows), asked, step.want)
+		}
+	}
+}
+
+// TestTableColumns lines the cells up under their titles, and drops the titles and the wide columns where the rows stack.
+func TestTableColumns(t *testing.T) {
+	app := start(t, func(*core.Scope) core.Node {
+		text := func(s string) func(string) string { return func(string) string { return s } }
+		return kit.Table[string]{Rows: func() []string { return []string{"a"} }, Key: func(s string) string { return s }, TestID: "row", Columns: []kit.Column[string]{
+			{Title: "Name", Flex: 2, Text: text("acme")}, {Title: "Size", Width: 100, End: true, Text: text("1,024 MB")}, {Title: "Note", Text: text("fine")}, {Title: "ID", Width: 60, Mono: true, Wide: true, Text: text("0123")},
+		}}
+	})
+	app.WaitFor("text:acme", wait)
+	left := func(text string) core.Points { return app.Find("text:" + text).Bounds().Origin.X }
+	right := func(text string) core.Points { return left(text) + app.Find("text:"+text).Bounds().Size.Width }
+	near := func(what string, got, want core.Points) {
+		t.Helper()
+		if got < want-1 || got > want+1 {
+			t.Errorf("%s is at %v, not %v", what, got, want)
+		}
+	}
+	near("the name", left("acme"), left("Name"))
+	near("the size's end", right("1,024 MB"), right("Size"))
+	near("the note", left("fine"), left("Note"))
+	near("the ID", left("0123"), 700-kit.Gutter-60)
+	// The name shares what the fixed widths and the gaps leave with the note, two to one.
+	near("the note", left("Note"), kit.Gutter+(700-2*kit.Gutter-160-3*16)*2/3+16+100+16)
+	app.Resize(360, 600)
+	for _, gone := range []string{"text:Name", "text:Note", "text:0123"} {
+		if app.Exists(gone) {
+			t.Errorf("a phone shows %s", gone)
+		}
+	}
+	near("the size below the name", left("1,024 MB"), left("acme"))
+	app.Resize(700, 600)
+	if !app.Exists("text:Name") || !app.Exists("text:0123") {
+		t.Errorf("the columns do not come back: %q", app.Texts())
+	}
+}

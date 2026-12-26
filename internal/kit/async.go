@@ -30,30 +30,50 @@ const (
 
 // Render implements core.Node.
 func (a Async[T]) Render(cx *core.Scope) core.Node {
-	state := core.NewMemo(cx, func() asyncState {
-		// A failed load keeps the last value, which is out of date by an unknown amount: the failure shows instead.
-		if a.Resource.State() == core.ResourceErrored {
-			return asyncFailed
-		}
-		v, ok := a.Resource.Get()
-		switch {
-		case !ok:
-			return asyncLoading
-		case a.IsEmpty != nil && a.IsEmpty(v):
-			return asyncEmpty
-		}
-		return asyncReady
-	})
+	return loader{
+		state: func() asyncState {
+			// A failed load keeps the last value, which is out of date by an unknown amount: the failure shows instead.
+			if a.Resource.State() == core.ResourceErrored {
+				return asyncFailed
+			}
+			v, ok := a.Resource.Get()
+			switch {
+			case !ok:
+				return asyncLoading
+			case a.IsEmpty != nil && a.IsEmpty(v):
+				return asyncEmpty
+			}
+			return asyncReady
+		},
+		then: func(cx *core.Scope) core.Node {
+			return a.Then(cx, func() T { v, _ := a.Resource.Get(); return v })
+		},
+		err: a.Resource.Err, retry: a.Resource.Refetch, empty: a.Empty, style: a.Style,
+	}.render(cx)
+}
+
+// loader is an Async without the type of what it loads, so that a program has it once, as it has table.
+type loader struct {
+	state func() asyncState
+	then  func(cx *core.Scope) core.Node
+	err   func() error
+	retry func()
+	empty core.Node
+	style core.Style
+}
+
+func (l loader) render(cx *core.Scope) core.Node {
+	state := core.NewMemo(cx, l.state)
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		switch state.Get() {
 		case asyncFailed:
-			return core.VStack(core.Style{Padding: core.All(Gutter), FlexGrow: 1}.Merge(a.Style), Failure(cx, a.Resource.Err, a.Resource.Refetch))
+			return core.VStack(core.Style{Padding: core.All(Gutter), FlexGrow: 1}.Merge(l.style), Failure(cx, l.err, l.retry))
 		case asyncEmpty:
-			return a.Empty
+			return l.empty
 		case asyncReady:
-			return a.Then(cx, func() T { v, _ := a.Resource.Get(); return v })
+			return l.then(cx)
 		}
-		return core.VStack(core.Style{Padding: core.All(Gutter), FlexGrow: 1}.Merge(a.Style), ui.Skeleton{Lines: 5, Label: locales.Loading(cx), TestID: "loading"})
+		return core.VStack(core.Style{Padding: core.All(Gutter), FlexGrow: 1}.Merge(l.style), ui.Skeleton{Lines: 5, Label: locales.Loading(cx), TestID: "loading"})
 	})
 }
 

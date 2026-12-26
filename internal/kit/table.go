@@ -102,7 +102,65 @@ func OnOff(cx *core.Scope, on bool) string {
 // Render implements core.Node.
 func (t Table[T]) Render(cx *core.Scope) core.Node {
 	// The list asks for the key of every row, and each cell for its own row: a filter that ran each time would go over all rows as often as there are rows.
-	t.Rows = core.NewMemoFunc(cx, t.Rows, nil).Get
+	// It holds them as any, since a memo is generic too and would be compiled for each type of row.
+	memo := core.NewMemoFunc(cx, func() any { return t.Rows() }, nil)
+	// The memo gives nil, which has no type, when the table is gone before anything read it.
+	rows := func() []T { all, _ := memo.Get().([]T); return all }
+	// The list may ask for a row that a shorter reload just took away, before it drops the cell.
+	at := func(i int) T {
+		if all := rows(); i < len(all) {
+			return all[i]
+		}
+		var zero T
+		return zero
+	}
+	out := table{count: func() int { return len(rows()) }, key: func(i int) string { return t.Key(at(i)) }, empty: t.Empty, onLoadMore: t.OnLoadMore, label: t.Label, testID: t.TestID}
+	if t.OnOpen != nil {
+		out.open = func(i int) { t.OnOpen(at(i)) }
+	}
+	if t.Name != nil {
+		out.name = func(i int) string { return t.Name(at(i)) }
+	}
+	if t.Acts != nil {
+		out.acts = func(i int) []Act { return t.Acts(at(i)) }
+	}
+	for _, c := range t.Columns {
+		to := column{title: c.Title, width: c.Width, flex: c.Flex, mono: c.Mono, end: c.End, trailing: c.Trailing, wide: c.Wide}
+		if c.Text != nil {
+			to.text = func(i int) string { return c.Text(at(i)) }
+		}
+		if c.Cell != nil {
+			to.draw = func(cx *core.Scope, index func() int) core.Node { return c.Cell(cx, func() T { return at(index()) }) }
+		}
+		out.columns = append(out.columns, to)
+	}
+	return out.render(cx)
+}
+
+// table is a Table that knows its rows by their index alone. What is generic is compiled for each type of row, of which there are more than fifty, so only what needs the type is in Render, and all else is here, in a program once.
+type table struct {
+	columns []column
+	count   func() int
+	// key, open, name, acts and a column's text and draw are for the row at an index, and read the rows; they are nil where the Table has none.
+	key           func(i int) string
+	open          func(i int)
+	name          func(i int) string
+	acts          func(i int) []Act
+	empty         core.Node
+	onLoadMore    func()
+	label, testID string
+}
+
+type column struct {
+	title                     string
+	text                      func(i int) string
+	draw                      func(cx *core.Scope, index func() int) core.Node
+	width                     core.Points
+	flex                      float32
+	mono, end, trailing, wide bool
+}
+
+func (t table) render(cx *core.Scope) core.Node {
 	width := core.NewSignal(cx, core.Points(0))
 	compact := core.NewMemo(cx, func() bool {
 		w := width.Get()
@@ -111,7 +169,7 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 		}
 		return w < CompactWidth
 	})
-	f := &focus[T]{cx: cx, table: t, cells: map[*core.Ref]func() T{}}
+	f := &focus{cx: cx, table: t, cells: map[*core.Ref]func() int{}}
 	cx.Effect(f.follow)
 	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
 		core.Show{When: func() bool { return !compact.Get() }, Then: func(*core.Scope) core.Node { return t.header() }},
@@ -119,81 +177,81 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 	}}
 }
 
-func (c Column[T]) box() core.Style {
+func (c column) box() core.Style {
 	s := core.Style{MinWidth: core.Pt(0), JustifyContent: core.JustifyCenter}
-	if c.Width > 0 {
-		s.Width, s.FlexShrink = core.Pt(c.Width), core.NoShrink
+	if c.width > 0 {
+		s.Width, s.FlexShrink = core.Pt(c.width), core.NoShrink
 	} else {
-		s.FlexGrow, s.FlexShrink, s.FlexBasis = max(c.Flex, 1), core.Shrink(1), core.Pt(0)
-		if c.Flex > 0 {
-			s.FlexGrow = c.Flex
+		s.FlexGrow, s.FlexShrink, s.FlexBasis = max(c.flex, 1), core.Shrink(1), core.Pt(0)
+		if c.flex > 0 {
+			s.FlexGrow = c.flex
 		}
 	}
-	if c.End {
+	if c.end {
 		s.AlignItems = core.AlignEnd
 	}
 	return s
 }
 
-func (t Table[T]) header() core.Node {
+func (t table) header() core.Node {
 	var cells []core.Node
-	for _, c := range t.Columns {
+	for _, c := range t.columns {
 		cells = append(cells, core.View{Style: c.box(), Children: []core.Node{
-			core.Text{Content: c.Title, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
+			core.Text{Content: c.title, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
 		}})
 	}
 	return core.HStack(core.Style{Gap: 16, Padding: core.Symmetric(8, Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, cells...)
 }
 
 // spoken is what assistive technology reads for a row, which hears nothing of its cells: what they show, after their columns' titles where those show too.
-func (t Table[T]) spoken(item T, compact bool) string {
+func (t table) spoken(i int, compact bool) string {
 	var parts []string
-	if t.Name != nil {
-		parts = append(parts, t.Name(item))
+	if t.name != nil {
+		parts = append(parts, t.name(i))
 	}
 	named := false
-	for _, c := range t.Columns {
+	for _, c := range t.columns {
 		text := ""
-		if c.Text != nil {
-			text = c.Text(item)
+		if c.text != nil {
+			text = c.text(i)
 		}
 		switch {
-		case !named && (c.Title != "" || c.Text != nil):
+		case !named && (c.title != "" || c.text != nil):
 			// The first column names the row unless Name does; one before it without a title holds a checkbox.
 			named = true
-			if t.Name == nil {
+			if t.name == nil {
 				parts = append(parts, text)
 			}
-		case text == "" || compact && c.Wide:
+		case text == "" || compact && c.wide:
 		case compact:
 			parts = append(parts, text)
 		default:
-			parts = append(parts, strings.TrimSpace(c.Title+" "+text))
+			parts = append(parts, strings.TrimSpace(c.title+" "+text))
 		}
 	}
 	return strings.Join(parts, ", ")
 }
 
 // focus keeps the keyboard's place in a table: when the row that had it goes, as one just deleted, the one that takes its place has it next. Without that the user would start over from the window's first control.
-type focus[T any] struct {
+type focus struct {
 	cx    *core.Scope
-	table Table[T]
-	cells map[*core.Ref]func() T
+	table table
+	cells map[*core.Ref]func() int
 	// last is the row that had the focus, or whose menu or dialog has it now, and index where it stands.
 	last  string
 	index int
 }
 
 // cell registers a row, for as long as cx.
-func (f *focus[T]) cell(cx *core.Scope, item func() T) *core.Ref {
+func (f *focus) cell(cx *core.Scope, index func() int) *core.Ref {
 	ref := new(core.Ref)
-	f.cells[ref] = item
+	f.cells[ref] = index
 	cx.Cleanup(func() { delete(f.cells, ref) })
 	return ref
 }
 
 // left runs as a row loses the focus. A menu or a dialog of the row takes it at once; when nothing does, the user went away, and a row that goes later is no reason to bring the focus back.
-func (f *focus[T]) left() {
+func (f *focus) left() {
 	last := f.last
 	f.cx.AfterFunc(300*time.Millisecond, func() {
 		if f.last == last && core.FocusedRef(f.cx) == nil {
@@ -203,28 +261,30 @@ func (f *focus[T]) left() {
 }
 
 // follow runs as the rows change.
-func (f *focus[T]) follow() {
-	rows := f.table.Rows()
+func (f *focus) follow() {
+	count := f.table.count()
 	if f.last == "" {
 		return
 	}
-	if i := slices.IndexFunc(rows, func(row T) bool { return f.table.Key(row) == f.last }); i >= 0 {
-		f.index = i
-		return
+	for i := range count {
+		if f.table.key(i) == f.last {
+			f.index = i
+			return
+		}
 	}
 	f.last = ""
-	if len(rows) == 0 {
+	if count == 0 {
 		return
 	}
-	next, tries, held := f.table.Key(rows[min(f.index, len(rows)-1)]), 0, 0
+	next, tries, held := f.table.key(min(f.index, count-1)), 0, 0
 	// The dialog that asked lets nothing behind it have the focus until its motion ends, which takes a second and more, and may take back what it let go.
 	var move func()
 	move = func() {
 		if held++; core.FocusedRef(f.cx) == nil {
 			held = 0
 		}
-		for ref, item := range f.cells {
-			if core.FocusedRef(f.cx) == nil && core.Untracked(f.cx, func() bool { return f.table.Key(item()) == next }) {
+		for ref, index := range f.cells {
+			if core.FocusedRef(f.cx) == nil && core.Untracked(f.cx, func() bool { return f.table.key(index()) == next }) {
 				ref.Focus()
 			}
 		}
@@ -235,43 +295,35 @@ func (f *focus[T]) follow() {
 	f.cx.Run(func() { f.cx.AfterFunc(50*time.Millisecond, move) })
 }
 
-func (t Table[T]) list(compact bool, f *focus[T]) core.Node {
+func (t table) list(compact bool, f *focus) core.Node {
 	row := func(cx *core.Scope, r core.ListRow) core.Node {
-		// The list may ask for a row that a shorter reload just took away, before it drops the cell.
-		item := func() T {
-			rows := t.Rows()
-			if i := r.Index(); i < len(rows) {
-				return rows[i]
-			}
-			var zero T
-			return zero
-		}
+		index := r.Index
 		content := t.wideRow
 		if compact {
 			content = t.stackedRow
 		}
-		v := core.View{TestIDFunc: func() string { return t.TestID + "-" + t.Key(item()) },
+		v := core.View{TestIDFunc: func() string { return t.testID + "-" + t.key(index()) },
 			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16, FlexGrow: 1, MinHeight: core.Pt(40), Padding: core.Symmetric(8, Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine},
-			Children: content(cx, item)}
-		if t.OnOpen != nil {
-			v.Ref = f.cell(cx, item)
-			v.OnFocusIn = func() { f.last, f.index = t.Key(item()), r.Index() }
+			Children: content(cx, index)}
+		if t.open != nil {
+			v.Ref = f.cell(cx, index)
+			v.OnFocusIn = func() { f.last, f.index = t.key(index()), index() }
 			v.OnFocusOut = f.left
 			v.Role = core.RoleButton
-			v.LabelFunc = func() string { return t.spoken(item(), compact) }
-			v.OnPress = func(core.PressEvent) { t.OnOpen(item()) }
+			v.LabelFunc = func() string { return t.spoken(index(), compact) }
+			v.OnPress = func(core.PressEvent) { t.open(index()) }
 			v.Style.Active = &core.Style{Background: ui.Alpha(core.ColorText, 0.05)}
 			v.Style.FocusVisible = &core.Style{OutlineWidth: 2, OutlineColor: core.ColorFocus, OutlineOffset: -2}
-			if t.Acts != nil {
+			if t.acts != nil {
 				v.AccessibilityActionsFunc = func() []core.AccessibilityAction {
 					var actions []core.AccessibilityAction
-					for _, a := range t.Acts(item()) {
+					for _, a := range t.acts(index()) {
 						actions = append(actions, core.AccessibilityAction{Name: a.Label, Label: a.Label})
 					}
 					return actions
 				}
 				v.OnAccessibilityAction = func(name string) {
-					for _, a := range core.Untracked(cx, func() []Act { return t.Acts(item()) }) {
+					for _, a := range core.Untracked(cx, func() []Act { return t.acts(index()) }) {
 						if a.Label == name {
 							a.Do()
 							return
@@ -282,72 +334,72 @@ func (t Table[T]) list(compact bool, f *focus[T]) core.Node {
 		}
 		return v
 	}
-	return ui.List{TestID: t.TestID, Label: t.Label, Style: ui.FillRest, ListStyle: core.Style{Padding: core.All(core.Zero)},
+	return ui.List{TestID: t.testID, Label: t.label, Style: ui.FillRest, ListStyle: core.Style{Padding: core.All(core.Zero)},
 		RowStyle:      core.Style{Padding: core.All(core.Zero), CornerRadius: core.Zero},
-		EstimatedSize: 40, Count: func() int { return len(t.Rows()) }, Key: func(i int) any { return t.Key(t.Rows()[i]) },
-		Empty: t.Empty, OnLoadMore: t.OnLoadMore, Row: row}
+		EstimatedSize: 40, Count: t.count, Key: func(i int) any { return t.key(i) },
+		Empty: t.empty, OnLoadMore: t.onLoadMore, Row: row}
 }
 
-func (c Column[T]) cell(cx *core.Scope, item func() T, style core.Style) core.Node {
-	if c.Cell != nil {
-		return c.Cell(cx, item)
+func (c column) cell(cx *core.Scope, index func() int, style core.Style) core.Node {
+	if c.draw != nil {
+		return c.draw(cx, index)
 	}
-	if c.Mono {
+	if c.mono {
 		style = style.Merge(core.Style{FontFamily: ui.Mono, FontSize: 12})
 	}
-	return core.Text{ContentFunc: func() string { return c.Text(item()) }, MaxLines: 1, Style: style}
+	return core.Text{ContentFunc: func() string { return c.text(index()) }, MaxLines: 1, Style: style}
 }
 
-func (t Table[T]) wideRow(cx *core.Scope, item func() T) []core.Node {
+func (t table) wideRow(cx *core.Scope, index func() int) []core.Node {
 	var cells []core.Node
-	for i, c := range t.Columns {
+	for i, c := range t.columns {
 		style := ui.TypeBody
 		if i == 0 {
 			style = ui.TypeLabel
 		} else {
 			style = style.Merge(core.Style{Color: core.ColorTextMuted})
 		}
-		cells = append(cells, core.View{Style: c.box(), Children: []core.Node{c.cell(cx, item, style)}})
+		cells = append(cells, core.View{Style: c.box(), Children: []core.Node{c.cell(cx, index, style)}})
 	}
 	return cells
 }
 
-func (t Table[T]) stackedRow(cx *core.Scope, item func() T) []core.Node {
+func (t table) stackedRow(cx *core.Scope, index func() int) []core.Node {
 	muted := ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 	// What has no room is cut where that says the most: shrunk alike, a record's type would be gone beside its long content, and a number without its end reads as another.
-	kept := func(c Column[T]) core.Style {
+	kept := func(c column) core.Style {
 		shrink := float32(100)
 		switch {
-		case c.End:
+		case c.end:
 			shrink = 1
-		case c.Width == 0:
+		case c.width == 0:
 			shrink = 10000
 		}
 		return muted.Merge(core.Style{FlexShrink: core.Shrink(shrink)})
 	}
-	lines := []core.Node{t.Columns[0].cell(cx, item, ui.TypeLabel)}
+	lines := []core.Node{t.columns[0].cell(cx, index, ui.TypeLabel)}
 	var under, end []core.Node
-	filled := func(row T) bool {
-		return slices.ContainsFunc(t.Columns[1:], func(c Column[T]) bool {
-			return !c.Wide && !c.Trailing && (c.Cell != nil || c.Text(row) != "")
+	filled := func(i int) bool {
+		return slices.ContainsFunc(t.columns[1:], func(c column) bool {
+			return !c.wide && !c.trailing && (c.draw != nil || c.text(i) != "")
 		})
 	}
-	for _, c := range t.Columns[1:] {
+	for _, c := range t.columns[1:] {
 		switch {
-		case c.Wide:
-		case c.Trailing:
+		case c.wide:
+		case c.trailing:
 			// A badge aligns itself to its line's start; the box puts it in the row's middle.
-			end = append(end, core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{c.cell(cx, item, muted)}})
-		case c.Cell != nil:
-			under = append(under, c.Cell(cx, item))
+			end = append(end, core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{c.cell(cx, index, muted)}})
+		case c.draw != nil:
+			under = append(under, c.draw(cx, index))
 		default:
 			// An empty text would still take the line's gap.
-			under = append(under, core.Show{When: func() bool { return c.Text(item()) != "" }, Then: func(cx *core.Scope) core.Node { return c.cell(cx, item, kept(c)) }})
+			under = append(under, core.Show{When: func() bool { return c.text(index()) != "" }, Then: func(cx *core.Scope) core.Node { return c.cell(cx, index, kept(c)) }})
 		}
 	}
 	if len(under) > 0 {
 		// A second line with nothing on it would keep the first off the row's middle.
-		lines = append(lines, core.Show{When: func() bool { return filled(item()) }, Then: func(*core.Scope) core.Node {
+		lines = append(lines, core.Show{When: func() bool { return filled(index()) }, Then: func(*core.Scope) core.Node {
 			return core.HStack(core.Style{Gap: 8, MinWidth: core.Pt(0)}, under...)
 		}})
 	}

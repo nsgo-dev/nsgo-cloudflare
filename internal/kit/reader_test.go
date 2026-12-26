@@ -147,3 +147,29 @@ func TestBlankSaid(t *testing.T) {
 		t.Errorf("a reader hears only %q", app.Announced)
 	}
 }
+
+// TestDeletedRowMoved gives the focus to the row that takes the place where the deleted one stood last, after a reload moved it.
+func TestDeletedRowMoved(t *testing.T) {
+	var scope *core.Scope
+	var rows *core.Signal[[]string]
+	app := start(t, func(cx *core.Scope) core.Node {
+		scope = cx
+		rows = core.NewSignalFunc(cx, []string{"a", "b", "c", "d"}, nil)
+		return kit.Table[string]{Rows: rows.Get, Key: func(s string) string { return s }, TestID: "row", OnOpen: func(string) {},
+			Columns: []kit.Column[string]{{Title: "Name", Text: func(s string) string { return s }}}}
+	})
+	app.WaitFor("id:row-b", wait)
+	app.Focus("id:row-b")
+	app.Post(func() { rows.Set([]string{"x", "y", "a", "b", "c", "d"}) })
+	app.Settle()
+	app.Post(func() {
+		// As a menu of the row does, which had the focus and is gone.
+		core.FocusedRef(scope).Blur()
+		rows.Set([]string{"x", "y", "a", "c", "d"})
+	})
+	app.Settle()
+	app.Advance(wait)
+	if at := focused(app); at == nil || at.Props.TestID != "row-c" {
+		t.Errorf("the focus is not on row-c: %+v", at)
+	}
+}
