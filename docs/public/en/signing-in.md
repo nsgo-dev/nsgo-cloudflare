@@ -63,6 +63,8 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Stored logs of Workers | **Workers Observability: Read** |
 | Bot settings of Firewall | **Bot Management: Edit** |
 | URL normalization of Rules | **Sanitize: Edit** |
+| Custom errors and error pages of Rules | **Custom Error Rules: Edit**, **Custom Pages: Edit** |
+| Snippets of Rules | **Snippets: Edit** |
 | Testing a policy of Access | **Access: Policy Test: Edit** |
 | Client certificates of Hyperdrive | **Account: SSL and Certificates: Read** |
 

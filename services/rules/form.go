@@ -27,6 +27,8 @@ func newRule(phase Phase) Rule {
 		r.Cache.Eligibility = Eligible
 	case Compression:
 		r.Compression = []string{"zstd", "brotli", "gzip"}
+	case CustomErrors:
+		r.Answer.ContentType = "text/html"
 	}
 	return r
 }
@@ -62,7 +64,7 @@ func newRulePage(t *phaseTab, cx *core.Scope, r Rule) *rulePage {
 // newPart is the fields of what the rule does. A rule that does something else than its phase's rules has none, and keeps it.
 func (f *rulePage) newPart() part {
 	none := part{view: func(*core.Scope) core.Node { return core.Group{} }, apply: func(*Rule) {}, valid: func() bool { return true }}
-	if f.old.Action != f.phase.Action() || f.old.ID != "" && f.phase == Redirects && f.old.Redirect.Target == (Value{}) {
+	if f.old.Action != f.phase.Action() || f.old.ID != "" && (f.phase == Redirects && f.old.Redirect.Target == (Value{}) || f.phase == CustomErrors && f.old.Answer.Content == "" && f.old.Answer.Asset == "") {
 		return none
 	}
 	switch f.phase {
@@ -80,6 +82,8 @@ func (f *rulePage) newPart() part {
 		return f.configPart()
 	case Compression:
 		return f.compressionPart()
+	case CustomErrors:
+		return f.answerPart()
 	}
 	return none
 }
@@ -117,7 +121,16 @@ func merge(now *Rule, old, next Rule) bool {
 		set(&now.Cache.Eligibility, old.Cache.Eligibility, next.Cache.Eligibility) && set(&now.Cache.Edge, old.Cache.Edge, next.Cache.Edge) && set(&now.Cache.Browser, old.Cache.Browser, next.Cache.Browser) &&
 		setBy(&now.Cache.Codes, old.Cache.Codes, next.Cache.Codes, slices.Equal[[]CodeTTL]) && mergeKey(&now.Cache.Key, old.Cache.Key, next.Cache.Key) && mergeValues(now.Cache.Options, old.Cache.Options, next.Cache.Options, CacheOptions) &&
 		set(&now.Origin.HostHeader, old.Origin.HostHeader, next.Origin.HostHeader) && set(&now.Origin.SNI, old.Origin.SNI, next.Origin.SNI) && set(&now.Origin.Host, old.Origin.Host, next.Origin.Host) && set(&now.Origin.Port, old.Origin.Port, next.Origin.Port) &&
-		setBy(&now.Compression, old.Compression, next.Compression, slices.Equal[[]string]) && mergeValues(now.Config, old.Config, next.Config, Configurables)
+		setBy(&now.Compression, old.Compression, next.Compression, slices.Equal[[]string]) && mergeAnswer(&now.Answer, old.Answer, next.Answer) && mergeValues(now.Config, old.Config, next.Config, Configurables)
+}
+
+// mergeAnswer is merge for an answer, whose body and type go together.
+func mergeAnswer(now *Answer, old, next Answer) bool {
+	if !set(&now.Status, old.Status, next.Status) {
+		return false
+	}
+	old.Status, next.Status = now.Status, now.Status
+	return set(now, old, next)
 }
 
 // mergeKey is merge for a cache key. Which query parameters count is one choice with the names it takes.
@@ -222,6 +235,8 @@ func (f *rulePage) example() string {
 		return `starts_with(http.request.uri.path, "/assets/")`
 	case Compression:
 		return `http.response.content_type.media_type eq "text/html"`
+	case CustomErrors:
+		return "http.response.code in {500 502 503 504}"
 	}
 	return `http.host eq "` + f.zone() + `" and starts_with(http.request.uri.path, "/old/")`
 }

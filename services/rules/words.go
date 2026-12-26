@@ -33,6 +33,8 @@ func phaseName(cx *core.Scope, p Phase) string {
 		return locales.Configuration(cx)
 	case Compression:
 		return locales.Compression(cx)
+	case CustomErrors:
+		return locales.CustomErrors(cx)
 	}
 	return string(p)
 }
@@ -251,6 +253,16 @@ func summary(cx *core.Scope, r Rule) string {
 		}
 	case actionCompress:
 		add(algorithmsText(cx, r.Compression))
+	case actionAnswer:
+		if r.Answer.Status != 0 {
+			add(strconv.Itoa(r.Answer.Status))
+		}
+		switch {
+		case r.Answer.Asset != "":
+			add(locales.Named(cx, locales.ErrorAsset(cx), r.Answer.Asset))
+		case r.Answer.Content != "":
+			add(answerType(cx, r.Answer.ContentType))
+		}
 	default:
 		add(r.Action)
 	}
@@ -261,6 +273,21 @@ func summary(cx *core.Scope, r Rule) string {
 		}
 	}
 	return strings.Join(parts, dot)
+}
+
+// answerType is what a content type is called.
+func answerType(cx *core.Scope, contentType string) string {
+	switch contentType {
+	case "text/html":
+		return "HTML"
+	case "application/json":
+		return "JSON"
+	case "text/xml":
+		return "XML"
+	case "text/plain":
+		return locales.PlainText(cx)
+	}
+	return contentType
 }
 
 // oneLine is an expression as a table shows it.

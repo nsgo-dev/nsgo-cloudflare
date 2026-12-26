@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's rules of every phase of this package, edits them and its snippets, turns its managed transforms and URL normalization on and off, and lists its page rules. It fills what holds it.
+// View shows a zone's rules of every phase of this package, edits them, its snippets and its error pages, turns its managed transforms and URL normalization on and off, and lists its page rules. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -32,13 +32,14 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
 // The tabs that are no phase.
 const (
-	tabManaged   = "managed"
-	tabPageRules = "pagerules"
-	tabSnippets  = "snippets"
+	tabManaged    = "managed"
+	tabPageRules  = "pagerules"
+	tabSnippets   = "snippets"
+	tabErrorPages = "errorpages"
 )
 
 // tabs are the phases by how often they are used, not by when they run.
-var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), tabSnippets, tabManaged, tabPageRules}
+var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), string(CustomErrors), tabErrorPages, tabSnippets, tabManaged, tabPageRules}
 
 // tabsWidth is about what every tab takes; a narrower page has a menu of them, and where a font is wider the tabs scroll.
 const tabsWidth core.Points = 1000
@@ -63,6 +64,7 @@ type page struct {
 	managed   *managedTab
 	pageRules *pageRulesTab
 	snippets  *snippetsTab
+	errors    *errorPagesTab
 	confirm   *kit.Confirm
 }
 
@@ -71,7 +73,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	for _, phase := range Phases {
 		p.phases[string(phase)] = newPhaseTab(p, phase)
 	}
-	p.managed, p.pageRules, p.snippets = newManagedTab(p), newPageRulesTab(p), newSnippetsTab(p)
+	p.managed, p.pageRules, p.snippets, p.errors = newManagedTab(p), newPageRulesTab(p), newSnippetsTab(p), newErrorPagesTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			if r.phase != "" {
@@ -117,6 +119,8 @@ func (p *page) at(tab string) tabber {
 		return p.pageRules
 	case tabSnippets:
 		return p.snippets
+	case tabErrorPages:
+		return p.errors
 	}
 	return p.phases[tab]
 }
@@ -132,6 +136,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			options[i].Label = locales.PageRules(cx)
 		case tabSnippets:
 			options[i].Label = locales.Snippets(cx)
+		case tabErrorPages:
+			options[i].Label = locales.ErrorPages(cx)
 		}
 	}
 	narrow := core.NewMemo(cx, func() bool {
@@ -162,8 +168,11 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		return core.Group{}
 	})
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
-		if p.tab.Get() == tabPageRules {
+		switch p.tab.Get() {
+		case tabPageRules:
 			return kit.DashboardMenu(cx, kit.DashPageRules.In(p.AccountID, p.ZoneName))
+		case tabErrorPages:
+			return kit.DashboardMenu(cx, kit.DashErrorPages.In(p.AccountID, p.ZoneName))
 		}
 		return kit.DashboardMenu(cx, kit.DashRules.In(p.AccountID, p.ZoneName))
 	})
