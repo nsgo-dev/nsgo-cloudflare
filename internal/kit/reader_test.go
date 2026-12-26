@@ -111,6 +111,30 @@ func TestDeletedRow(t *testing.T) {
 	}
 }
 
+// TestDeletedRowSoon gives the focus to the next row as soon as the question lets it go, each time: it was a matter of chance how many tries that took.
+func TestDeletedRowSoon(t *testing.T) {
+	for range 20 {
+		app := start(t, func(cx *core.Scope) core.Node {
+			rows, confirm := core.NewSignalFunc(cx, []string{"a", "b", "c"}, nil), kit.NewConfirm(cx)
+			return core.Group{kit.Table[string]{Rows: rows.Get, Key: func(s string) string { return s }, TestID: "row",
+				OnOpen: func(s string) {
+					confirm.Ask("Delete "+s+"?", "", "Delete", func(context.Context) error { return nil }, func() { rows.Set([]string{"b", "c"}) })
+				},
+				Columns: []kit.Column[string]{{Title: "Name", Text: func(s string) string { return s }}}}, confirm}
+		})
+		app.WaitFor("id:row-a", wait)
+		app.Focus("id:row-a")
+		app.Key("enter")
+		app.WaitFor("id:confirm-action", wait)
+		app.Press("id:confirm-action")
+		app.WaitForGone("id:confirm", wait)
+		app.Advance(300 * time.Millisecond)
+		if at := focused(app); at == nil || at.Props.TestID != "row-b" {
+			t.Fatalf("the focus is not on row-b: %+v", at)
+		}
+	}
+}
+
 // TestDeletedRowLeft leaves the focus where it is when a row goes that the user was at before.
 func TestDeletedRowLeft(t *testing.T) {
 	app := start(t, func(cx *core.Scope) core.Node {

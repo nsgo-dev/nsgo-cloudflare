@@ -285,10 +285,11 @@ func (f *focus) follow() {
 	move = func() {
 		if held++; core.FocusedRef(f.cx) == nil {
 			held = 0
-		}
-		for ref, index := range f.cells {
-			if core.FocusedRef(f.cx) == nil && core.Untracked(f.cx, func() bool { return f.table.key(index()) == next }) {
-				ref.Focus()
+			// The list keeps the deleted row's cell, hidden, for another row, and until then the cell has the place of the one that comes next. It is refused the focus, so every cell with that place is asked.
+			for ref, index := range f.cells {
+				if core.Untracked(f.cx, func() bool { return f.table.key(index()) == next }) {
+					ref.Focus()
+				}
 			}
 		}
 		if tries++; tries < 100 && held < 10 {
