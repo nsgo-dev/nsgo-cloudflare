@@ -1,6 +1,7 @@
 package d1_test
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"net/http"
@@ -474,6 +475,24 @@ func TestLook(t *testing.T) {
 		app.Press("id:tab-settings")
 		app.WaitUntil(wait, func() bool { return app.Find("id:bookmark").Text != "" })
 		shot("settings")
+		file := writeSQL(t, "customers.sql", "SELEC 1;")
+		app.PickFiles = func(nsgotest.FilePick) []core.File { return []core.File{file} }
+		app.Press("id:import")
+		app.WaitFor("id:import-file", wait)
+		shot("import")
+		app.Press("id:import-form-submit")
+		app.WaitFor("id:import-form-error", wait)
+		shot("import-error")
+		app.Press("id:import-form-cancel")
+		app.Press("id:migrations")
+		app.WaitFor("id:migration-0002_events.sql", wait)
+		shot("migrations")
+		dir := demoMigrations(t)
+		app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory { return []core.Directory{dir} }
+		app.Press("id:apply-migrations")
+		app.WaitFor("id:migrations-form", wait)
+		shot("apply")
+		app.Press("id:migrations-form-cancel")
 	}
 	look("desktop", 960, core.Environment{}, tour)
 	look("phone", 390, core.Environment{}, tour)
@@ -501,16 +520,21 @@ func TestRestoreToTime(t *testing.T) {
 	app.WaitFor("id:restore-undo", wait)
 }
 
-// lost answers as a gateway does when Cloudflare's own answer never comes, after next did the work, for the paths that end in suffix.
+// lost answers as a gateway does when Cloudflare's own answer never comes, after next did the work, for the paths that end in suffix and the bodies that hold only.
 type lost struct {
-	next   http.RoundTripper
-	suffix string
-	sent   int
+	next         http.RoundTripper
+	suffix, only string
+	sent         int
 }
 
 func (l *lost) RoundTrip(r *http.Request) (*http.Response, error) {
+	var body []byte
+	if r.Body != nil {
+		body, _ = io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	resp, err := l.next.RoundTrip(r)
-	if err != nil || r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, l.suffix) {
+	if err != nil || r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, l.suffix) || !bytes.Contains(body, []byte(l.only)) {
 		return resp, err
 	}
 	l.sent++
