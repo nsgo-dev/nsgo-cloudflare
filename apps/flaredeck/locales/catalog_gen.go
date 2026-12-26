@@ -205,6 +205,9 @@ const (
 	textPurgeCache
 	textPurgeText
 	textPurgeEverything
+	textAtLogin
+	textAtLoginQuiet
+	textAtLoginRefused
 	numTexts
 )
 
@@ -306,6 +309,9 @@ var keyOfText = [numTexts]string{
 	"purgeCache",
 	"purgeText",
 	"purgeEverything",
+	"atLogin",
+	"atLoginQuiet",
+	"atLoginRefused",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -405,6 +411,9 @@ Quit Flaredeck
 Purge cache
 Your server answers every request until the cache fills again.
 Purge everything
+Open at login
+Without a window while the icon is on
+The system did not allow it. Look for Flaredeck in its settings for login items or startup apps.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -504,6 +513,9 @@ Flaredeck 上次意外退出。你可以保存报告，反馈问题时一并提�
 清除缓存
 缓存重新填满之前，所有请求都由你的服务器响应。
 清除全部
+登录系统时启动
+图标打开时不显示窗口
+系统没有允许这项更改，请在系统设置的登录项或启动应用中查看 Flaredeck。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2214,3 +2226,26 @@ func (msgs Messages) Purged(name string) string {
 		}
 	}
 }
+
+// AtLogin says "Open at login"
+// in the language the app shows under cx.
+//
+// At login to the computer, not to Cloudflare.
+func AtLogin(cx *core.Scope) string { return textFor(cx, textAtLogin) }
+
+// AtLogin is the package's AtLogin in the language of msgs.
+func (msgs Messages) AtLogin() string { return msgs.text(textAtLogin) }
+
+// AtLoginQuiet says "Without a window while the icon is on"
+// in the language the app shows under cx.
+func AtLoginQuiet(cx *core.Scope) string { return textFor(cx, textAtLoginQuiet) }
+
+// AtLoginQuiet is the package's AtLoginQuiet in the language of msgs.
+func (msgs Messages) AtLoginQuiet() string { return msgs.text(textAtLoginQuiet) }
+
+// AtLoginRefused says "The system did not allow it. Look for Flaredeck in its settings for login items or startup apps."
+// in the language the app shows under cx.
+func AtLoginRefused(cx *core.Scope) string { return textFor(cx, textAtLoginRefused) }
+
+// AtLoginRefused is the package's AtLoginRefused in the language of msgs.
+func (msgs Messages) AtLoginRefused() string { return msgs.text(textAtLoginRefused) }

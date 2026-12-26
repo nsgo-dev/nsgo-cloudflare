@@ -51,6 +51,7 @@ func (w *window) settings(cx *core.Scope) core.Node {
 		if w.settingsOpen.Get() {
 			cx.DeviceCredentialAvailable(w.lock.offered.Set)
 			w.checkNotices()
+			w.atLogin.read(w.app)
 			if !core.Untracked(cx, w.proxy.task.Busy) {
 				w.proxy.way.Set(w.proxy.stored.GetUntracked().Way)
 			}
@@ -147,7 +148,12 @@ func (w *window) general(cx *core.Scope, narrow func() bool, signedIn, lockable 
 		} else if w.tray.missing.Get() {
 			text = locales.TrayMissing(cx)
 		}
-		groups[0].Items = append(groups[0].Items, ui.SettingsItem{ID: "tray", Title: title, Description: text, Control: ui.Switch{Checked: w.tray.on.Get, OnChange: w.tray.on.Set, Label: title, TestID: "tray"}})
+		atLogin := locales.AtLoginQuiet(cx)
+		if w.atLogin.refused.Get() {
+			atLogin = locales.AtLoginRefused(cx)
+		}
+		groups[0].Items = append(groups[0].Items, ui.SettingsItem{ID: "tray", Title: title, Description: text, Control: ui.Switch{Checked: w.tray.on.Get, OnChange: w.tray.on.Set, Label: title, TestID: "tray"}},
+			ui.SettingsItem{ID: "at-login", Title: locales.AtLogin(cx), Description: atLogin, Control: ui.Switch{Checked: w.atLogin.on.Get, OnChange: func(on bool) { w.atLogin.choose(w.app, on) }, Label: locales.AtLogin(cx), TestID: "at-login"}})
 	}
 	if signedIn {
 		groups = append(groups, ui.SettingsGroup{ID: "sign-ins", Title: locales.SignIns(cx), Items: []ui.SettingsItem{{ID: "sign-ins", Content: inCard(narrow, w.signIns)}}})
