@@ -63,7 +63,14 @@ func (v View) build(cx *core.Scope) core.Node {
 }
 
 func (p *page) list(cx *core.Scope) base.NavPage {
-	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+	// Beside the whole words a phone cuts the page's own name.
+	text := func() string {
+		if cx.Env().Window().Width < kit.CompactWidth {
+			return locales.Create(cx)
+		}
+		return locales.Add(cx)
+	}
+	add := kit.New(ui.Button{TextFunc: text, Label: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 		p.nav.Push(route{form: true, config: Config{Kind: Postgres, Origin: Origin{Port: Postgres.Port()}, Caching: Caching{MaxAge: DefaultMaxAge, Stale: DefaultStale}, TLS: TLS{Mode: TLSRequire}}})
 	}})
 	body := kit.Async[[]Config]{Resource: p.configs, IsEmpty: func(l []Config) bool { return len(l) == 0 },
