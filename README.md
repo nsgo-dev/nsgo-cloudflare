@@ -26,7 +26,7 @@
 
 ## What it covers
 
-Domains and their registration, DNS, email, rules and the firewall; Workers, Durable Objects, Workflows, Pages and Queues; R2, D1, KV, Hyperdrive and Vectorize; Workers AI and AI Gateway; Access, tunnels, Turnstile, lists and bulk redirects; the account, your profile, members, API tokens, the audit log, notifications and billing. Each service is a package under `services/` with a `Client` and a `View`, and an app links only those it imports. [Services](docs/public/en/services.md) says what each does.
+Domains and their registration, DNS, email, rules and the firewall; Workers, Durable Objects, Workflows, Pages and Queues; R2, D1, KV, Hyperdrive and Vectorize; Workers AI and AI Gateway; Access, Gateway, tunnels, Turnstile, lists and bulk redirects; the account, your profile, members, API tokens, the audit log, notifications and billing. Each service is a package under `services/` with a `Client` and a `View`, and an app links only those it imports. [Services](docs/public/en/services.md) says what each does.
 
 ## Flaredeck
 

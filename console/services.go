@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/durableobjects"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -84,6 +85,9 @@ func Services() []Service {
 		}},
 		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, View: func(s *session.Session, a session.Account) core.Node {
 			return access.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "gateway", Section: locales.Security, Title: locales.Gateway, Icon: lucide.Funnel, View: func(s *session.Session, a session.Account) core.Node {
+			return gateway.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "tunnels", Section: locales.Security, Title: locales.Tunnels, Icon: lucide.Cable, View: func(s *session.Session, a session.Account) core.Node {
 			return tunnels.View{Session: s, AccountID: a.ID}

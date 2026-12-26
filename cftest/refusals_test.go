@@ -40,20 +40,25 @@ func TestRules(t *testing.T) {
 	budget := func(dollars ...string) object {
 		return object{"name": "b", "alert_type": "billing_budget_alert", "enabled": true, "filters": object{"total_spend_dollars": dollars}, "mechanisms": object{"email": []object{{"id": "ops@example.com"}}}}
 	}
+	gatewayPolicy := object{"name": "p", "action": "block", "enabled": true, "filters": []string{"dns"}, "traffic": `any(dns.domains[*] == "example.org")`}
+	place := object{"name": "l", "networks": []object{{"network": "198.51.100.200/32"}}, "endpoints": object{"doh": object{"enabled": true}, "ipv4": object{"enabled": true}}}
 	const (
-		buckets  = account + "/r2/buckets"
-		bucket   = buckets + "/acme-assets"
-		bots     = "zones/" + cftest.ZoneID + "/bot_management"
-		kv       = account + "/storage/kv/namespaces"
-		widgets  = account + "/challenges/widgets"
-		filters  = account + "/rules/lists"
-		tunnels  = account + "/cfd_tunnel"
-		gateways = account + "/ai-gateway/gateways"
-		configs  = account + "/hyperdrive/configs"
-		people   = account + "/members"
-		notices  = account + "/alerting/v3/policies"
-		limits   = account + "/billing/spend-policies"
-		index    = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
+		buckets      = account + "/r2/buckets"
+		bucket       = buckets + "/acme-assets"
+		bots         = "zones/" + cftest.ZoneID + "/bot_management"
+		kv           = account + "/storage/kv/namespaces"
+		widgets      = account + "/challenges/widgets"
+		filters      = account + "/rules/lists"
+		tunnels      = account + "/cfd_tunnel"
+		gateways     = account + "/ai-gateway/gateways"
+		configs      = account + "/hyperdrive/configs"
+		people       = account + "/members"
+		notices      = account + "/alerting/v3/policies"
+		limits       = account + "/billing/spend-policies"
+		gatewayRules = account + "/gateway/rules"
+		places       = account + "/gateway/locations"
+		entries      = account + "/gateway/lists"
+		index        = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
 	)
 	var shown []struct{ ID string }
 	if err := cftest.Demo().Session().JSON(t.Context(), http.MethodGet, tunnels, nil, nil, &shown); err != nil || len(shown) == 0 {
@@ -111,6 +116,11 @@ func TestRules(t *testing.T) {
 		"second limit that stops":     {http.MethodPost, limits, with(limit, "action", "usage_block"), with(with(limit, "action", "usage_block"), "enabled", false)},
 		"budget of nothing":           {http.MethodPost, notices, budget("0"), budget("0.01")},
 		"budget of two amounts":       {http.MethodPost, notices, budget("1", "2"), budget("1")},
+		"Gateway policy's action":     {http.MethodPost, gatewayRules, with(gatewayPolicy, "action", "isolate"), with(gatewayPolicy, "action", "allow")},
+		"Gateway policy's expression": {http.MethodPost, gatewayRules, with(gatewayPolicy, "traffic", `any(dns.domains[*] == "example.org)`), gatewayPolicy},
+		"Gateway policy's order":      {http.MethodPost, gatewayRules, with(gatewayPolicy, "precedence", 1000), with(gatewayPolicy, "precedence", 1001)},
+		"Gateway location's network":  {http.MethodPost, places, with(place, "networks", []object{}), place},
+		"Gateway list's entry":        {http.MethodPost, entries, object{"name": "l", "type": "IP", "items": []object{{"value": "example.org"}}}, object{"name": "l", "type": "IP", "items": []object{{"value": "192.0.2.0/24"}}}},
 		"Vectorize filtered property": {http.MethodPost, index, object{"propertyName": "$size", "indexType": "string"}, object{"propertyName": "size", "indexType": "string"}},
 		"invitation's address":        {http.MethodPost, people, with(invitation, "email", long(80)+"@example.com"), invitation},
 		"invitation of a member":      {http.MethodPost, people, with(invitation, "email", "lee@example.com"), invitation},

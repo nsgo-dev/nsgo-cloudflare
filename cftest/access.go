@@ -61,10 +61,8 @@ func accessData(s *Server) {
 	add(&providers, object{"name": "Partner SSO", "type": "oidc", "read_only": false, "config": object{"client_id": "cloudflare-access", "client_secret": "demo-secret", "auth_url": "https://id.example.net/oauth2/authorize", "token_url": "https://id.example.net/oauth2/token", "certs_url": "https://id.example.net/oauth2/jwks", "pkce_enabled": true, "email_claim_name": nil, "claims": []any{"groups", "department"}, "scopes": []any{"openid", "email", "profile"}, "prompt": "login"},
 		"scim_config": object{"enabled": true, "user_deprovision": true, "seat_deprovision": false, "identity_update_behavior": "automatic", "scim_base_url": "https://acme.cloudflareaccess.com/scim", "secret": "demo-scim"}})
 
-	var lists []object
 	for _, l := range accessLists {
 		held[l.id] = l.items
-		lists = append(lists, object{"id": l.id, "type": l.kind, "name": l.name, "description": "", "count": len(l.items), "created_at": demoTime.Add(-300 * day), "updated_at": demoTime.Add(-20 * day)})
 	}
 	encrypted := object{"id": "8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10", "name": "Disk encryption", "type": "disk_encryption", "description": "", "schedule": "5m", "expiration": "", "enabled": true, "match": parse(`[{"platform":"mac"}]`), "input": object{"requireAll": true}}
 	postures := []object{encrypted, {"id": uuid(), "name": "macOS 26 or later", "type": "os_version", "description": "", "schedule": "5m", "expiration": "", "enabled": true, "match": parse(`[{"platform":"mac"}]`), "input": object{"version": "26.0.0", "operator": ">="}}}
@@ -530,7 +528,6 @@ func accessData(s *Server) {
 	})
 
 	// What rules can name.
-	s.Handle("GET /accounts/{account}/gateway/lists", func(r *Request) Response { return Page(r, mine(r, lists)) })
 	s.Handle("GET /accounts/{account}/devices/posture", func(r *Request) Response { return Page(r, mine(r, postures)) })
 
 	// Policy tests. matches is what the fake makes of the rules it can judge: a rule about anything else, such as a certificate, is not true of anyone.
@@ -810,7 +807,7 @@ func accessData(s *Server) {
 	})
 }
 
-// accessLists are the Zero Trust lists that Access's rules name, the first in a group.
+// accessLists are the Zero Trust lists that Access's rules name, the first in a group. Gateway's data has them with its own.
 var accessLists = []struct {
 	id, kind, name string
 	items          []string

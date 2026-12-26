@@ -55,6 +55,7 @@ func TestReaderForms(t *testing.T) {
 	for _, way := range [][]string{
 		{"access", "id:tab-policies", "text:Contractors, approved"},
 		{"members", "text:Sam Ortiz", "id:edit"},
+		{"gateway", "text:No file sharing for contractors"},
 		{"tokens", "text:Backup to R2", "id:edit"},
 		{"r2", "text:acme-assets", "id:settings"},
 		{"queues", "text:image-uploads", "id:browse"},
@@ -95,8 +96,8 @@ func read(t *testing.T, app *nsgotest.App, page string) {
 		if !v.Events.Has(nsgotest.EventPress) && v.Kind != nsgotest.KindInput {
 			continue
 		}
-		// NSGo's own, which no app can name: the handles of a split view and of a data grid's columns, and the folds of a code editor. A pressable group holds its rows' buttons, on every platform.
-		if v.Props.Role == core.RoleAdjustable && v.Props.Label == "" || v.Props.Role == core.RoleNone && v.Props.NoFocus || v.Props.Role == core.RoleGroup {
+		// NSGo's own, which no app can name: the handles of a split view and of a data grid's columns, and the folds of a code editor. A pressable group holds its rows' buttons, on every platform, and a dialog takes the presses that would reach what it covers.
+		if v.Props.Role == core.RoleAdjustable && v.Props.Label == "" || v.Props.Role == core.RoleNone && v.Props.NoFocus || v.Props.Role == core.RoleGroup || v.Props.Role == core.RoleDialog {
 			continue
 		}
 		// A Select's value is said beside its name.

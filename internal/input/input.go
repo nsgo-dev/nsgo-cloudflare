@@ -3,6 +3,7 @@ package input
 
 import (
 	"net"
+	"net/netip"
 	"strconv"
 	"strings"
 
@@ -64,4 +65,26 @@ func ASCII(name string) string {
 		}
 	}
 	return strings.Join(parts, ".")
+}
+
+// IsDomain reports whether s is a domain with a dot in it, in Punycode, in small letters and without a wildcard.
+func IsDomain(s string) bool {
+	labels := strings.Split(s, ".")
+	if len(labels) < 2 || len(s) > 253 {
+		return false
+	}
+	if _, err := netip.ParseAddr(s); err == nil {
+		return false
+	}
+	for _, l := range labels {
+		if l == "" || len(l) > 63 || l[0] == '-' || l[len(l)-1] == '-' {
+			return false
+		}
+		for _, r := range l {
+			if r != '-' && r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+				return false
+			}
+		}
+	}
+	return true
 }
