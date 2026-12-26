@@ -266,9 +266,9 @@ func pointTime(cx *core.Scope, p Period, t time.Time, long bool) string {
 	skeleton := "MMMd"
 	switch {
 	case p == Last24Hours && long:
-		t, skeleton = t.Local(), "MMMdj"
+		t, skeleton = t.Local(), "MMMdjmm"
 	case p == Last24Hours:
-		t, skeleton = t.Local(), "j"
+		t, skeleton = t.Local(), "jmm"
 	case long:
 		return kit.Date(cx, t, "MMMEd") + " UTC"
 	}
