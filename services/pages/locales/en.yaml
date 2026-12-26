@@ -206,6 +206,7 @@ limitRule:
 limitKept: "Cloudflare kept the CPU limit."
 
 create: "Create project"
+createShort: "Create"
 projectCreated: "Project created"
 nameRule: "Lowercase letters, digits and hyphens, and no hyphen first."
 createNote: "It takes uploads, and cannot be connected to a repository later."
