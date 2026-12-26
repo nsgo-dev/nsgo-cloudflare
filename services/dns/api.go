@@ -20,11 +20,15 @@ const Automatic = 1
 
 // Record is a DNS record.
 type Record struct {
-	ID       string
-	Type     string
-	Name     string
-	Content  string
-	TTL      int
+	ID   string
+	Type string
+	Name string
+	// Content is what the record holds as text. Create and Update make it from Data for the types that have some.
+	Content string
+	// Data is what a record of several fields holds: a CAA, SRV, SVCB (of HTTPS records too), TLSA (of SMIMEA records too), DS, DNSKEY, SSHFP, URI, NAPTR, CERT or LOC, and nil for the other types.
+	Data any
+	TTL  int
+	// Priority is that of an MX or URI record. An SRV, HTTPS or SVCB record has its own in Data.
 	Priority int
 	Proxied  bool
 	// Proxiable is whether Cloudflare can proxy a record of this type and content.
@@ -33,11 +37,14 @@ type Record struct {
 	Modified  time.Time
 }
 
-// Types are the records Create and Update take. Others, such as SRV, hold structured data: they list and delete, but are edited in Cloudflare's dashboard.
-var Types = []string{"A", "AAAA", "CNAME", "TXT", "MX", "NS", "PTR"}
+// Types are the records Create and Update take, all that Cloudflare's API writes: the common ones first.
+var Types = []string{"A", "AAAA", "CNAME", "TXT", "MX", "NS", "SRV", "CAA", "HTTPS", "SVCB", "PTR", "TLSA", "SSHFP", "DS", "URI", "NAPTR", "LOC", "CERT", "SMIMEA", "OPENPGPKEY", "DNSKEY"}
 
 // Editable reports whether Create and Update take records of type t.
 func Editable(t string) bool { return slices.Contains(Types, t) }
+
+// prioritized reports whether records of type t have a Priority.
+func prioritized(t string) bool { return t == "MX" || t == "URI" }
 
 // CanProxy reports whether Cloudflare can proxy records of type t.
 func CanProxy(t string) bool { return t == "A" || t == "AAAA" || t == "CNAME" }
@@ -53,13 +60,18 @@ func NewClient(s *session.Session) *Client {
 }
 
 func recordOf(r *cfdns.RecordResponse) Record {
-	// The SDK tells no types apart and reads every record as an A record, which has no priority.
-	var mx struct {
-		Priority float64 `json:"priority"`
+	// The SDK tells no types apart and reads every record as an A record, which has neither.
+	var more struct {
+		Priority float64         `json:"priority"`
+		Data     json.RawMessage `json:"data"`
 	}
-	_ = json.Unmarshal([]byte(r.JSON.RawJSON()), &mx)
-	return Record{ID: r.ID, Type: string(r.Type), Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: int(mx.Priority),
+	_ = json.Unmarshal([]byte(r.JSON.RawJSON()), &more)
+	record := Record{ID: r.ID, Type: string(r.Type), Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: int(more.Priority),
 		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Modified: r.ModifiedOn}
+	if read := structures[record.Type]; read != nil {
+		record.Data = read(more.Data)
+	}
+	return record
 }
 
 // perPage keeps a zone of ten thousand records to a few requests: Cloudflare allows millions in one, and 1,200 requests in five minutes.
@@ -83,12 +95,17 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 
 // Create adds r, whose ID is ignored, and returns it as Cloudflare keeps it.
 func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, error) {
-	body := cfdns.RecordNewParamsBody{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordNewParamsBodyType(r.Type)), Content: cloudflare.F(r.Content),
+	body := cfdns.RecordNewParamsBody{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordNewParamsBodyType(r.Type)),
 		TTL: cloudflare.F(cfdns.TTL(cmp.Or(r.TTL, Automatic))), Comment: cloudflare.F(r.Comment)}
+	if structured(r.Type) {
+		body.Data = cloudflare.F(r.Data)
+	} else {
+		body.Content = cloudflare.F(r.Content)
+	}
 	if CanProxy(r.Type) {
 		body.Proxied = cloudflare.F(r.Proxied)
 	}
-	if r.Type == "MX" {
+	if prioritized(r.Type) {
 		body.Priority = cloudflare.F(float64(r.Priority))
 	}
 	made, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: body}, session.Once())
@@ -108,12 +125,17 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	if err := change(&r); err != nil {
 		return Record{}, err
 	}
-	body := cfdns.RecordEditParamsBody{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordEditParamsBodyType(r.Type)), Content: cloudflare.F(r.Content),
+	body := cfdns.RecordEditParamsBody{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordEditParamsBodyType(r.Type)),
 		TTL: cloudflare.F(cfdns.TTL(cmp.Or(r.TTL, Automatic))), Comment: cloudflare.F(r.Comment)}
+	if structured(r.Type) {
+		body.Data = cloudflare.F(r.Data)
+	} else {
+		body.Content = cloudflare.F(r.Content)
+	}
 	if CanProxy(r.Type) {
 		body.Proxied = cloudflare.F(r.Proxied)
 	}
-	if r.Type == "MX" {
+	if prioritized(r.Type) {
 		body.Priority = cloudflare.F(float64(r.Priority))
 	}
 	changed, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: body})

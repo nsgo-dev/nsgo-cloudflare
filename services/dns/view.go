@@ -50,6 +50,7 @@ type page struct {
 	open                                       *core.Signal[bool]
 	editing                                    *core.Signal[Record]
 	typ, name, content, ttl, priority, comment *core.Signal[string]
+	details                                    details
 	proxied                                    *core.Signal[bool]
 }
 
@@ -57,7 +58,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Record{}), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
-		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), proxied: core.NewSignal(cx, true)}
+		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), details: newDetails(cx), proxied: core.NewSignal(cx, true)}
 	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
 		return client.List(ctx, v.ZoneID)
 	})
@@ -158,10 +159,11 @@ func (p *page) edit(r Record) {
 	p.ttl.Set(strconv.Itoa(max(r.TTL, Automatic)))
 	// 0 is a priority like any other, so only a record without one gets a default.
 	priority := 10
-	if r.Type == "MX" {
+	if r.ID != "" && prioritized(r.Type) {
 		priority = r.Priority
 	}
 	p.priority.Set(strconv.Itoa(priority))
+	p.details.show(r)
 	p.comment.Set(r.Comment)
 	p.proxied.Set(r.Proxied)
 	p.open.Set(true)
@@ -173,7 +175,7 @@ var ttls = []int{Automatic, 60, 300, 1800, 3600, 14400, 43200, 86400}
 func (p *page) form(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		r := p.editing.Get()
-		if r.ID != "" && !Editable(r.Type) {
+		if r.ID != "" && (!Editable(r.Type) || structured(r.Type) && r.Data == nil) {
 			return p.readOnly(cx, r)
 		}
 		title := locales.Add(cx)
@@ -197,21 +199,32 @@ func (p *page) form(cx *core.Scope) core.Node {
 		f := kit.Form{Open: p.open, Title: title, TestID: "record-form",
 			Reload: p.records.Refetch,
 			Valid: func() bool {
-				if _, ok := input.Number(p.priority.Get()); p.typ.Get() == "MX" && !ok {
+				if _, ok := input.Number(p.priority.Get()); prioritized(p.typ.Get()) && !ok || strings.TrimSpace(p.name.Get()) == "" {
 					return false
 				}
-				return strings.TrimSpace(p.name.Get()) != "" && strings.TrimSpace(p.content.Get()) != ""
+				if t := p.typ.Get(); structured(t) {
+					_, ok := p.details.data(t, r.Data)
+					return ok
+				}
+				return strings.TrimSpace(p.content.Get()) != ""
 			},
 			Submit: p.submit,
 			Done: func() {
 				kit.Notify(p.cx, locales.Saved(p.cx))
 				p.records.Refetch()
 			},
-			Fields: []core.Node{
+			// A dialog clips what is taller than the window, as the fields of a LOC record are, or any on a phone with its keyboard up. The padding leaves room for the ring around a focused field.
+			Fields: []core.Node{core.Scroll{TestID: "record-fields", Style: core.Style{FlexShrink: core.Shrink(1), Margin: core.All(-2)}, Children: []core.Node{core.VStack(core.Style{Gap: 12, Padding: core.All(2)},
 				kit.Field{Label: locales.Type(cx), Control: ui.Select[string]{Options: types, Value: p.typ.Get, OnChange: p.typ.Set, Label: locales.Type(cx), Style: full, TestID: "record-type"}},
-				kit.TextField(locales.Name(cx), p.name, ui.Input{Placeholder: "@", TestID: "record-name"}),
-				kit.TextField(locales.Content(cx), p.content, ui.Input{TestID: "record-content"}),
-				core.Show{When: func() bool { return p.typ.Get() == "MX" }, Then: func(cx *core.Scope) core.Node {
+				core.Dynamic(func(cx *core.Scope) core.Node {
+					t := p.typ.Get()
+					name := kit.TextField(locales.Name(cx), p.name, ui.Input{Placeholder: cmp.Or(names[t], "@"), TestID: "record-name"})
+					if structured(t) {
+						return core.Group{name, p.details.fields(cx, t, r)}
+					}
+					return core.Group{name, kit.TextField(locales.Content(cx), p.content, ui.Input{TestID: "record-content"})}
+				}),
+				core.Show{When: func() bool { return prioritized(p.typ.Get()) }, Then: func(cx *core.Scope) core.Node {
 					return kit.TextField(locales.Priority(cx), p.priority, ui.Input{KeyboardType: core.KeyboardNumber, TestID: "record-priority"})
 				}},
 				kit.Field{Label: locales.Ttl(cx), Control: ui.Select[string]{Options: ttlOptions, Value: p.ttl.Get, OnChange: p.ttl.Set, Label: locales.Ttl(cx), Style: full, TestID: "record-ttl",
@@ -222,7 +235,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 						ui.Switch{Label: locales.Proxy(cx), Checked: p.proxied.Get, OnChange: p.proxied.Set, TestID: "record-proxied"})
 				}},
 				kit.TextField(locales.Comment(cx), p.comment, ui.Input{TestID: "record-comment"}),
-			}}
+			)}}}}
 		if r.ID != "" {
 			f.Danger = p.deleteButton(cx, r)
 		}
@@ -230,7 +243,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 	})
 }
 
-// readOnly shows a record whose type the dialog cannot edit, which can still be deleted.
+// readOnly shows a record that the dialog has no fields for, which can still be deleted.
 func (p *page) readOnly(cx *core.Scope, r Record) core.Node {
 	return kit.Info{Open: p.open, Title: r.Type + " " + p.short(r), Text: locales.ReadOnly(cx, r.Type), TestID: "record-info", Danger: p.deleteButton(cx, r),
 		Children: []core.Node{ui.FormSection{Children: []core.Node{
@@ -256,13 +269,21 @@ func (p *page) submit() func(ctx context.Context) error {
 	old := p.editing.GetUntracked()
 	r := old
 	r.Type = p.typ.GetUntracked()
-	r.Content, r.Comment = typed(p.content.GetUntracked(), old.Content), typed(p.comment.GetUntracked(), old.Comment)
+	r.Comment = typed(p.comment.GetUntracked(), old.Comment)
+	if structured(r.Type) {
+		p.cx.Untrack(func() { r.Data, _ = p.details.data(r.Type, old.Data) })
+	} else {
+		r.Content, r.Data = typed(p.content.GetUntracked(), old.Content), nil
+		if r.Type == "OPENPGPKEY" && r.Content != old.Content {
+			r.Content = solid(r.Content)
+		}
+	}
 	// Left alone, the name stays as it is: what the dialog shows of "www.example.com.example.com" reads as another one.
 	if name := strings.TrimSpace(p.name.GetUntracked()); r.ID == "" || name != p.short(old) {
 		r.Name = p.full(name)
 	}
 	r.TTL, _ = strconv.Atoi(p.ttl.GetUntracked())
-	if r.Type == "MX" {
+	if prioritized(r.Type) {
 		r.Priority, _ = input.Number(p.priority.GetUntracked())
 	}
 	r.Proxied = CanProxy(r.Type) && p.proxied.GetUntracked()
@@ -296,7 +317,7 @@ func typed(text, was string) string {
 // merge puts into now what the dialog changed from old to next, and reports false when something of it was changed elsewhere too.
 func merge(now *Record, old, next Record) bool {
 	// The type says what the rest means.
-	return now.Type == old.Type && set(&now.Type, old.Type, next.Type) && set(&now.Name, old.Name, next.Name) && set(&now.Content, old.Content, next.Content) && set(&now.TTL, old.TTL, next.TTL) &&
+	return now.Type == old.Type && set(&now.Type, old.Type, next.Type) && set(&now.Name, old.Name, next.Name) && set(&now.Content, old.Content, next.Content) && set(&now.Data, old.Data, next.Data) && set(&now.TTL, old.TTL, next.TTL) &&
 		set(&now.Priority, old.Priority, next.Priority) && set(&now.Proxied, old.Proxied, next.Proxied) && set(&now.Comment, old.Comment, next.Comment)
 }
 

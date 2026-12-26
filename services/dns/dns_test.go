@@ -237,14 +237,18 @@ func TestFilterAndDelete(t *testing.T) {
 	}
 }
 
-// TestStructuredRecord offers no editing of a type whose fields the dialog does not have.
-func TestStructuredRecord(t *testing.T) {
-	app := start(t, cftest.Demo(), 900)
-	app.WaitFor("text:_sip._tcp", 5*time.Second)
-	app.Press("text:_sip._tcp")
-	app.WaitFor("id:record-info", 5*time.Second)
-	if app.Exists("id:record-form-submit") {
-		t.Fatal("an SRV record can be saved")
+// TestUnknownRecord offers no editing of a type the dialog has no fields for, nor of data it cannot read.
+func TestUnknownRecord(t *testing.T) {
+	for _, r := range []map[string]any{{"id": "x", "type": "SPF", "name": "old.example.com", "content": "v=spf1 -all"}, {"id": "x", "type": "SRV", "name": "old.example.com", "content": "?", "data": nil}} {
+		s := cftest.New()
+		s.Handle("GET /zones/{zone}/dns_records", func(q *cftest.Request) cftest.Response { return cftest.Page(q, []any{r}) })
+		app := start(t, s, 900)
+		app.WaitFor("text:old", 5*time.Second)
+		app.Press("text:old")
+		app.WaitFor("id:record-info", 5*time.Second)
+		if app.Exists("id:record-form-submit") {
+			t.Errorf("%v can be saved", r["type"])
+		}
 	}
 }
 
@@ -280,6 +284,20 @@ func TestLook(t *testing.T) {
 	app.WaitFor("id:record-form", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("add")
+	app.Press("id:record-form-cancel")
+	for _, width := range []core.Points{900, 360} {
+		for _, r := range samples {
+			if !slices.Contains([]string{"SRV", "CAA", "TLSA", "LOC"}, r.Type) {
+				continue
+			}
+			app := start(t, only(t, r), width)
+			app.WaitFor("id:record >> role:button", 5*time.Second)
+			app.Press("id:record >> role:button")
+			app.WaitFor("id:record-form", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(fmt.Sprintf("%s-%v", strings.ToLower(r.Type), width))
+		}
+	}
 }
 
 // TestImportCopy takes away the copy of the zone file that a phone hands over.
