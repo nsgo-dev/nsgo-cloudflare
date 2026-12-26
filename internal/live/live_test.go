@@ -139,7 +139,7 @@ func readWorkers(t *testing.T, ctx context.Context, s *session.Session, account 
 	for _, w := range first(report(t, "scripts", many[workers.Script])(c.List(ctx, account))) {
 		report[workers.Settings](t, "settings", nil)(c.Settings(ctx, account, w.Name))
 		report[workers.WorkersDev](t, "workers.dev", nil)(c.WorkersDev(ctx, account, w.Name))
-		report[workers.Metrics](t, "metrics", nil)(c.Metrics(ctx, account, w.Name, 24))
+		report[workers.Metrics](t, "metrics", nil)(c.Metrics(ctx, account, w.Name, workers.Last24Hours))
 		report(t, "secrets", many[workers.Secret])(c.Secrets(ctx, account, w.Name))
 		report(t, "domains", many[workers.Domain])(c.Domains(ctx, account, w.Name))
 		report(t, "routes", many[workers.Route])(c.Routes(ctx, account, w.Name))
