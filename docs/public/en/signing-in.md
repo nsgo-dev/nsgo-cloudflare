@@ -22,14 +22,14 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 
 | For | Keys |
 | --- | --- |
-| Accounts, members, audit log | `account_settings` (read) |
+| Accounts, members, audit log, Web Analytics | `account_settings` (read) |
 | Websites | `zone`, `zone_settings`, `cache` (purge), `ssl_and_certificates` (read), `analytics` (read) |
 | DNS | `dns` |
 | Email Routing | `email_routing_rule`, `email_routing_address` |
 | Rules | `dynamic_redirect`, `zone_transform_rules`, `managed_headers`, `cache_settings`, `config_settings`, `origin`, `response_compression`, `page_rules` |
 | Firewall | `zone_waf`, `firewall_services` |
 | Workers, Durable Objects, Workflows | `workers_scripts`, `workers_routes` |
-| Metrics of an account's services | `account_analytics` (read) |
+| Metrics of an account's services, Web Analytics | `account_analytics` (read) |
 | Pages | `page` |
 | Queues | `queues` |
 | R2 | `workers_r2` |
@@ -46,6 +46,10 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Turnstile | `challenge_widgets` |
 | Lists, bulk redirects | Not filled in. Add **Account Filter Lists: Edit** and **Bulk URL Redirects: Edit** in the form. |
 | API tokens of the account, access keys of R2 | `account_api_tokens` (read) |
+
+### Change Web Analytics sites
+
+The filled-in form lets Flaredeck see the sites and their numbers. To add and delete sites and change their rules, set **Account Settings** to **Edit** in the form.
 
 ### See and register domains
 

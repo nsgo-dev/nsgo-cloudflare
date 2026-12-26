@@ -164,6 +164,9 @@ func (m *Metrics) totals(cx *core.Scope) core.Node {
 		case n == 5 || n == 6:
 			// Four would leave the second row half empty.
 			return core.Style{GridTemplateColumns: columns(3)}
+		case n == 5:
+			// A last one alone under four would look left over.
+			return core.Style{GridTemplateColumns: columns(n)}
 		default:
 			return core.Style{GridTemplateColumns: columns(min(n, 4))}
 		}

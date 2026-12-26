@@ -43,6 +43,7 @@ func TestLargeAccount(t *testing.T) {
 	}{
 		"zones":          {"/zones", "id", "name", "zone", 3000, 50},
 		"registrar":      {account + "registrar/registrations", "domain_name", "domain_name", "domain", 1000, 50},
+		"webanalytics":   {account + "rum/site_info/list", "site_tag", "host", "site", 1000, 100},
 		"workers":        {account + "workers/scripts", "id", "id", "script", 1000, 0},
 		"durableobjects": {account + "workers/durable_objects/namespaces", "id", "name", "namespace", 2000, 1000},
 		"workflows":      {account + "workflows", "id", "name", "workflow", 500, 100},
