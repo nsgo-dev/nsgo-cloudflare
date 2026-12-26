@@ -96,6 +96,14 @@ const (
 	textClose
 	textLeaveTitle
 	textLeaveText
+	textSavedSignIns
+	textSavedSignIn
+	textAddSignIn
+	textRemove
+	textRemoveTitle
+	textRemoveText
+	textLeave
+	textGone
 	numTexts
 )
 
@@ -117,18 +125,28 @@ var keyOfText = [numTexts]string{
 	"close",
 	"leaveTitle",
 	"leaveText",
+	"savedSignIns",
+	"savedSignIn",
+	"addSignIn",
+	"remove",
+	"removeTitle",
+	"removeText",
+	"leave",
+	"gone",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.",
+var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.",
 	[]uint16{
-		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55,
+		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55, 14,
+		13, 19, 6, 20, 77, 5, 70,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。",
+var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。",
 	[]uint16{
-		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66,
+		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66, 18,
+		18, 21, 6, 21, 75, 6, 57,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -427,7 +445,7 @@ func (msgs Messages) NotRead(detail string) string {
 	}
 }
 
-// StillKept says "The keychain did not delete the credentials, so the app signs in with them again when it next opens. {detail}"
+// StillKept says "The keychain did not delete the credentials, so the sign-in stays in the list. {detail}"
 // in the language the app shows under cx.
 //
 // detail is the system's error.
@@ -465,9 +483,9 @@ func (msgs Messages) StillKept(detail string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "The keychain did not delete the credentials, so the app signs in with them again when it next opens. " + msgs.arg(detail)
+			return "The keychain did not delete the credentials, so the sign-in stays in the list. " + msgs.arg(detail)
 		case "zh-Hans":
-			return "钥匙串未能删除凭据，下次打开应用时仍会用它们登录。" + detail
+			return "钥匙串未能删除凭据，这个登录仍留在列表中。" + detail
 		}
 	}
 }
@@ -499,3 +517,59 @@ func LeaveText(cx *core.Scope) string { return textFor(cx, textLeaveText) }
 
 // LeaveText is the package's LeaveText in the language of msgs.
 func (msgs Messages) LeaveText() string { return msgs.text(textLeaveText) }
+
+// SavedSignIns says "Saved sign-ins"
+// in the language the app shows under cx.
+func SavedSignIns(cx *core.Scope) string { return textFor(cx, textSavedSignIns) }
+
+// SavedSignIns is the package's SavedSignIns in the language of msgs.
+func (msgs Messages) SavedSignIns() string { return msgs.text(textSavedSignIns) }
+
+// SavedSignIn says "Saved sign-in"
+// in the language the app shows under cx.
+func SavedSignIn(cx *core.Scope) string { return textFor(cx, textSavedSignIn) }
+
+// SavedSignIn is the package's SavedSignIn in the language of msgs.
+func (msgs Messages) SavedSignIn() string { return msgs.text(textSavedSignIn) }
+
+// AddSignIn says "Add another sign-in"
+// in the language the app shows under cx.
+func AddSignIn(cx *core.Scope) string { return textFor(cx, textAddSignIn) }
+
+// AddSignIn is the package's AddSignIn in the language of msgs.
+func (msgs Messages) AddSignIn() string { return msgs.text(textAddSignIn) }
+
+// Remove says "Remove"
+// in the language the app shows under cx.
+func Remove(cx *core.Scope) string { return textFor(cx, textRemove) }
+
+// Remove is the package's Remove in the language of msgs.
+func (msgs Messages) Remove() string { return msgs.text(textRemove) }
+
+// RemoveTitle says "Remove this sign-in?"
+// in the language the app shows under cx.
+func RemoveTitle(cx *core.Scope) string { return textFor(cx, textRemoveTitle) }
+
+// RemoveTitle is the package's RemoveTitle in the language of msgs.
+func (msgs Messages) RemoveTitle() string { return msgs.text(textRemoveTitle) }
+
+// RemoveText says "Its credentials are deleted from the keychain. They stay valid at Cloudflare."
+// in the language the app shows under cx.
+func RemoveText(cx *core.Scope) string { return textFor(cx, textRemoveText) }
+
+// RemoveText is the package's RemoveText in the language of msgs.
+func (msgs Messages) RemoveText() string { return msgs.text(textRemoveText) }
+
+// Leave says "Leave"
+// in the language the app shows under cx.
+func Leave(cx *core.Scope) string { return textFor(cx, textLeave) }
+
+// Leave is the package's Leave in the language of msgs.
+func (msgs Messages) Leave() string { return msgs.text(textLeave) }
+
+// Gone says "The keychain no longer has these credentials. Sign in with them again."
+// in the language the app shows under cx.
+func Gone(cx *core.Scope) string { return textFor(cx, textGone) }
+
+// Gone is the package's Gone in the language of msgs.
+func (msgs Messages) Gone() string { return msgs.text(textGone) }

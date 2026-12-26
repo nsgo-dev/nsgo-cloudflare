@@ -3,8 +3,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"os"
 
 	"github.com/nsgo-dev/nsgo"
@@ -23,16 +21,18 @@ import (
 
 func main() { nsgo.Run(App, nsgo.WindowSize(1120, 720)) }
 
-// secretAccount names the credentials in the keychain.
-const secretAccount = "credentials"
-
 // state is what the app's window and menu share.
 type state struct {
 	app    *core.Scope
 	config session.Config
-	// secrets is the system's keychain, and written closes once the last change to it asked for is done.
+	// secrets is the system's keychain, and turn closes once what was last asked of it is done.
 	secrets keychain
-	written chan struct{}
+	turn    chan struct{}
+	// logins are the saved sign-ins, opened the sessions of those used since the launch, which need the keychain no more, and asked counts what the window was asked to show.
+	logins       *core.Signal[logins]
+	loginsStored *core.Persisted[logins]
+	opened       map[string]*session.Session
+	asked        int
 	// session is who is signed in, nil at the sign-in page; demo says it is the sample account's.
 	session *core.Signal[*session.Session]
 	demo    *core.Signal[bool]
@@ -65,7 +65,9 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	selected := core.NewPersisted(app, "console.service", "", core.PersistOptions{})
 	account := core.NewPersisted(app, "console.account", "", core.PersistOptions{})
 	appearance := core.NewPersisted(app, "appearance", "", core.PersistOptions{})
+	saved := core.NewPersisted(app, "logins", logins{}, core.PersistOptions{})
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), holds: &kit.Holds{}, confirm: kit.NewConfirm(app),
+		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
 		appearance: core.NewSignal(app, appearance.GetUntracked()), appearanceStored: appearance}
 	// Losing a preference to a full disk costs the user a click at the next launch, so a failed save stays quiet.
@@ -79,7 +81,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	app.Effect(func() { app.SetAppearance(appearances[s.appearance.Get()]) })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	desktop.OnQuitRequest(app, s.quit)
-	s.restore()
+	s.restore(os.Getenv(tokenVariable))
 	nsgo.SetMainView(app, s.root)
 }
 
@@ -89,72 +91,22 @@ var appearances = map[string]core.Appearance{"": core.AppearanceSystem, "light":
 // tokenVariable signs in without the keychain, as Cloudflare's own tools do.
 const tokenVariable = "CLOUDFLARE_API_TOKEN"
 
-// restore signs in with what the keychain keeps. Reading it may wait for the user's permission, so it runs on a goroutine.
-func (s *state) restore() {
-	go func() {
-		c := session.Credentials{}
-		text, ok, unread := s.secrets.Get(secretAccount)
-		if unread == nil && ok {
-			_ = json.Unmarshal([]byte(text), &c)
-		}
-		if !c.Valid() {
-			c = session.Credentials{Token: os.Getenv(tokenVariable)}
-		}
-		s.app.Post(func() {
-			if c.Valid() {
-				s.session.Set(session.New(c, s.config))
-			} else if unread != nil && !errors.Is(unread, core.ErrSecretsUnavailable) {
-				s.notice.Set(locales.NotRead(s.app, session.Message(unread)))
-			}
-			s.loading.Set(false)
-		})
-	}()
-}
-
-// signedIn shows the console as ses and keeps c for the next launch.
-func (s *state) signedIn(ses *session.Session, c session.Credentials) {
-	s.session.Set(ses)
-	s.notice.Set("")
-	s.write(func() error {
-		data, err := json.Marshal(c)
-		if err != nil {
-			return err
-		}
-		return s.secrets.Set(secretAccount, string(data))
-	}, func(err error) {
-		if s.session.GetUntracked() == ses {
-			s.notice.Set(locales.KeptOnlyNow(s.app, session.Message(err)))
-		}
-	})
-}
-
-// write changes the keychain on a goroutine, since it may wait for the user, after the changes asked for before: what the user did last is what it holds. failed runs on the engine's goroutine.
-func (s *state) write(change func() error, failed func(error)) {
-	before, done := s.written, make(chan struct{})
-	s.written = done
-	go func() {
-		defer close(done)
-		if before != nil {
-			<-before
-		}
-		if err := change(); err != nil {
-			s.app.Post(func() { failed(err) })
-		}
-	}()
-}
-
 func (s *state) showDemo() {
-	s.demo.Set(true)
-	s.session.Set(cftest.Demo().Session())
+	s.show(cftest.Demo().Session(), true)
 }
 
 // leave signs out, once the user agrees to lose what is not saved.
 func (s *state) leave() {
+	s.ask(core.Untracked(s.app, func() string { return s.leaveLabel(s.app) }), s.signOut)
+}
+
+// ask runs work, which takes the console away, once the user agrees by action to lose what is not saved.
+func (s *state) ask(action string, work func()) {
 	if !core.Untracked(s.app, s.holds.Any) {
-		s.signOut()
+		work()
 		return
 	}
-	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), core.Untracked(s.app, func() string { return s.leaveLabel(s.app) }), func(context.Context) error { return nil }, s.signOut)
+	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), action, func(context.Context) error { return nil }, work)
 }
 
 // quit asks before the app ends with what is not saved, by its menu or its last window. A system that ends the session does not wait for an answer.
@@ -164,28 +116,6 @@ func (s *state) quit(q *desktop.QuitRequest) {
 	}
 	q.Cancel()
 	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), locales.Quit(s.app), func(context.Context) error { return nil }, s.app.Quit)
-}
-
-func (s *state) signOut() {
-	demo := s.demo.GetUntracked()
-	s.session.Set(nil)
-	s.notice.Set("")
-	s.account.Set("")
-	s.demo.Set(false)
-	if demo {
-		return
-	}
-	s.write(func() error {
-		// A system without a keychain kept nothing.
-		if err := s.secrets.Delete(secretAccount); !errors.Is(err, core.ErrSecretsUnavailable) {
-			return err
-		}
-		return nil
-	}, func(err error) {
-		if s.session.GetUntracked() == nil {
-			s.notice.Set(locales.StillKept(s.app, session.Message(err)))
-		}
-	})
 }
 
 func (s *state) setAppearance(a string) {
@@ -206,7 +136,7 @@ func (s *state) root(cx *core.Scope) core.Node {
 			notice := core.Show{When: func() bool { return s.notice.Get() != "" }, Then: s.noticeBar}
 			ses := s.session.Get()
 			if ses == nil {
-				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Config: s.config})
+				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: s.savedLogins(cx), Config: s.config})
 			}
 			return core.VStack(ui.FillRest, notice,
 				console.View{Session: ses, Selected: s.selected, Account: s.account, TestID: "console", Footer: []core.Node{s.settings(cx)}})
@@ -225,11 +155,15 @@ func (s *state) noticeBar(cx *core.Scope) core.Node {
 // settings is the menu under the sidebar, which phones and Linux desktops without a menu bar have alone.
 func (s *state) settings(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
-	items := []core.Node{}
+	items := []core.Node{s.loginItems(cx)}
 	for _, a := range s.appearanceChoices(cx) {
 		items = append(items, ui.MenuItem{Text: a.label, Checked: func() bool { return s.appearance.Get() == a.value }, OnSelect: func() { s.setAppearance(a.value) }})
 	}
-	items = append(items, ui.MenuSeparator{}, ui.MenuItem{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, OnSelect: s.leave, TestID: "sign-out"})
+	items = append(items, ui.MenuSeparator{},
+		core.Show{When: func() bool { return !s.demo.Get() }, Then: func(cx *core.Scope) core.Node {
+			return ui.MenuItem{Text: locales.AddSignIn(cx), Icon: lucide.Plus, OnSelect: s.another, TestID: "add-sign-in"}
+		}},
+		ui.MenuItem{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, OnSelect: s.leave, TestID: "sign-out"})
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.Settings(cx), TestID: "settings", Placement: core.PlaceTop, Align: core.AlignStart,
 		Trigger: ui.Button{Icon: lucide.Settings, Label: locales.Settings(cx), Variant: ui.ButtonGhost}, Children: items}
 }
@@ -253,9 +187,19 @@ func (s *state) menu() []desktop.MenuItem {
 	for _, a := range s.appearanceChoices(s.app) {
 		looks = append(looks, desktop.MenuItem{Label: a.label, Checkable: true, Checked: s.appearance.Get() == a.value, OnSelect: func() { s.setAppearance(a.value) }})
 	}
+	var file []desktop.MenuItem
+	if s.switchable() {
+		using := s.using()
+		for _, l := range s.logins.Get().All {
+			file = append(file, desktop.MenuItem{Label: s.label(s.app, l.Key), Radio: true, Checked: l.Key == using, OnSelect: func() { s.use(l.Key) }})
+		}
+		file = append(file, desktop.MenuItem{Separator: true})
+	}
+	file = append(file, desktop.MenuItem{Label: locales.AddSignIn(s.app), Disabled: s.session.Get() == nil || s.demo.Get(), OnSelect: s.another},
+		desktop.MenuItem{Label: s.leaveLabel(s.app), Disabled: s.session.Get() == nil, OnSelect: s.leave}, desktop.MenuItem{Separator: true}, desktop.MenuItem{Role: desktop.MenuClose})
 	return []desktop.MenuItem{
 		{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
-		{Label: locales.File(s.app), Items: []desktop.MenuItem{{Label: s.leaveLabel(s.app), Disabled: s.session.Get() == nil, OnSelect: s.leave}, {Separator: true}, {Role: desktop.MenuClose}}},
+		{Label: locales.File(s.app), Items: file},
 		{Label: locales.Edit(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true}, {Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}}},
 		{Label: locales.View(s.app), Items: []desktop.MenuItem{{Label: locales.Appearance(s.app), Items: looks}}},
 		{Label: locales.Window(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen}}},
