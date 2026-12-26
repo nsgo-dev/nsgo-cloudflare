@@ -74,6 +74,8 @@ var Parameters = map[string][]string{
 	"UploadedOf":           {"sent", "total"},
 	"TooManyFiles":         {"most"},
 	"FileTooLarge":         {"name"},
+	"PausedWith":           {"n"},
+	"MoreLines":            {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -101,6 +103,8 @@ type Translation struct {
 	UploadedOf           func(sent string, total string) string
 	TooManyFiles         func(most string) string
 	FileTooLarge         func(name string) string
+	PausedWith           func(n int) string
+	MoreLines            func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -283,6 +287,31 @@ const (
 	textFunctionsLeft
 	textNoFiles
 	textWorkerFolder
+	textLiveLog
+	textSearchLogs
+	textAllStatuses
+	textFailed
+	textPause
+	textResume
+	textClear
+	textLiveNow
+	textPaused
+	textConnecting
+	textReconnecting
+	textDisconnected
+	textWaitingForRequests
+	textUnknownEvent
+	textTime
+	textOutcome
+	textCpuTime
+	textWallTime
+	textConsole
+	textExceptions
+	textOutcomeOk
+	textOutcomeException
+	textOutcomeCpu
+	textOutcomeMemory
+	textOutcomeCanceled
 	numTexts
 )
 
@@ -463,10 +492,35 @@ var keyOfText = [numTexts]string{
 	"functionsLeft",
 	"noFiles",
 	"workerFolder",
+	"liveLog",
+	"searchLogs",
+	"allStatuses",
+	"failed",
+	"pause",
+	"resume",
+	"clear",
+	"liveNow",
+	"paused",
+	"connecting",
+	"reconnecting",
+	"disconnected",
+	"waitingForRequests",
+	"unknownEvent",
+	"time",
+	"outcome",
+	"cpuTime",
+	"wallTime",
+	"console",
+	"exceptions",
+	"outcomeOk",
+	"outcomeException",
+	"outcomeCpu",
+	"outcomeMemory",
+	"outcomeCanceled",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.Create projectCreateProject createdLowercase letters, digits and hyphens, and no hyphen first.It takes uploads, and cannot be connected to a repository later.FolderChoose folderReading the folder…There is no index.html at the top.The functions folder is left out: only Wrangler can build it.The folder has no files to upload.The _worker.js is a folder, which only Wrangler can deploy.",
+var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.Create projectCreateProject createdLowercase letters, digits and hyphens, and no hyphen first.It takes uploads, and cannot be connected to a repository later.FolderChoose folderReading the folder…There is no index.html at the top.The functions folder is left out: only Wrangler can build it.The folder has no files to upload.The _worker.js is a folder, which only Wrangler can deploy.Functions logSearch logsAllFailedPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsUnknown eventTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceled",
 	[]uint16{
 		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
 		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
@@ -478,11 +532,13 @@ var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects ma
 		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47, 9, 8, 11, 4, 4,
 		2, 12, 10, 7, 6, 6, 7, 10, 21, 12, 11, 9, 5, 6, 14, 15,
 		10, 16, 10, 17, 16, 7, 18, 17, 19, 15, 9, 14, 34, 34, 17, 10,
-		39, 30, 14, 6, 15, 59, 64, 6, 13, 21, 34, 61, 34, 59,
+		39, 30, 14, 6, 15, 59, 64, 6, 13, 21, 34, 61, 34, 59, 13, 11,
+		3, 6, 5, 6, 5, 4, 6, 10, 12, 12, 20, 13, 4, 7, 8, 8,
+		7, 10, 2, 9, 9, 12, 8,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。创建项目创建项目已创建只能用小写字母、数字和连字符，且不能以连字符开头。它接受上传，之后不能再连接存储库。文件夹选择文件夹正在读取文件夹…顶层没有 index.html。不包含 functions 文件夹：只有 Wrangler 能构建它。这个文件夹里没有可上传的文件。_worker.js 是文件夹，只有 Wrangler 能部署。",
+var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。创建项目创建项目已创建只能用小写字母、数字和连字符，且不能以连字符开头。它接受上传，之后不能再连接存储库。文件夹选择文件夹正在读取文件夹…顶层没有 index.html。不包含 functions 文件夹：只有 Wrangler 能构建它。这个文件夹里没有可上传的文件。_worker.js 是文件夹，只有 Wrangler 能部署。Functions 实时日志搜索日志全部失败暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求未知事件时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消",
 	[]uint16{
 		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
 		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
@@ -494,7 +550,9 @@ var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹�
 		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41, 9, 6, 12, 6, 6,
 		2, 9, 9, 9, 6, 6, 12, 15, 21, 15, 12, 12, 6, 6, 14, 16,
 		10, 16, 10, 17, 11, 9, 12, 18, 12, 12, 10, 15, 44, 35, 21, 9,
-		47, 34, 12, 6, 15, 75, 51, 9, 15, 24, 26, 63, 45, 54,
+		47, 34, 12, 6, 15, 75, 51, 9, 15, 24, 26, 63, 45, 54, 22, 12,
+		6, 6, 6, 6, 6, 6, 9, 12, 18, 9, 12, 12, 6, 6, 10, 6,
+		9, 6, 6, 6, 10, 12, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -586,6 +644,8 @@ func init() {
 		i18n.MessageSpec{Key: "uploadedOf", Params: []i18n.Param{{Name: "sent", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "tooManyFiles", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "fileTooLarge", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "pausedWith", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "moreLines", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -675,6 +735,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FileTooLarge != nil {
 		s.FileTooLarge = t.FileTooLarge
+	}
+	if t.PausedWith != nil {
+		s.PausedWith = t.PausedWith
+	}
+	if t.MoreLines != nil {
+		s.MoreLines = t.MoreLines
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2759,3 +2825,280 @@ func WorkerFolder(cx *core.Scope) string { return textFor(cx, textWorkerFolder) 
 
 // WorkerFolder is the package's WorkerFolder in the language of msgs.
 func (msgs Messages) WorkerFolder() string { return msgs.text(textWorkerFolder) }
+
+// LiveLog says "Functions log"
+// in the language the app shows under cx.
+func LiveLog(cx *core.Scope) string { return textFor(cx, textLiveLog) }
+
+// LiveLog is the package's LiveLog in the language of msgs.
+func (msgs Messages) LiveLog() string { return msgs.text(textLiveLog) }
+
+// SearchLogs says "Search logs"
+// in the language the app shows under cx.
+func SearchLogs(cx *core.Scope) string { return textFor(cx, textSearchLogs) }
+
+// SearchLogs is the package's SearchLogs in the language of msgs.
+func (msgs Messages) SearchLogs() string { return msgs.text(textSearchLogs) }
+
+// AllStatuses says "All"
+// in the language the app shows under cx.
+func AllStatuses(cx *core.Scope) string { return textFor(cx, textAllStatuses) }
+
+// AllStatuses is the package's AllStatuses in the language of msgs.
+func (msgs Messages) AllStatuses() string { return msgs.text(textAllStatuses) }
+
+// Failed says "Failed"
+// in the language the app shows under cx.
+func Failed(cx *core.Scope) string { return textFor(cx, textFailed) }
+
+// Failed is the package's Failed in the language of msgs.
+func (msgs Messages) Failed() string { return msgs.text(textFailed) }
+
+// Pause says "Pause"
+// in the language the app shows under cx.
+func Pause(cx *core.Scope) string { return textFor(cx, textPause) }
+
+// Pause is the package's Pause in the language of msgs.
+func (msgs Messages) Pause() string { return msgs.text(textPause) }
+
+// Resume says "Resume"
+// in the language the app shows under cx.
+func Resume(cx *core.Scope) string { return textFor(cx, textResume) }
+
+// Resume is the package's Resume in the language of msgs.
+func (msgs Messages) Resume() string { return msgs.text(textResume) }
+
+// Clear says "Clear"
+// in the language the app shows under cx.
+func Clear(cx *core.Scope) string { return textFor(cx, textClear) }
+
+// Clear is the package's Clear in the language of msgs.
+func (msgs Messages) Clear() string { return msgs.text(textClear) }
+
+// LiveNow says "Live"
+// in the language the app shows under cx.
+func LiveNow(cx *core.Scope) string { return textFor(cx, textLiveNow) }
+
+// LiveNow is the package's LiveNow in the language of msgs.
+func (msgs Messages) LiveNow() string { return msgs.text(textLiveNow) }
+
+// Paused says "Paused"
+// in the language the app shows under cx.
+func Paused(cx *core.Scope) string { return textFor(cx, textPaused) }
+
+// Paused is the package's Paused in the language of msgs.
+func (msgs Messages) Paused() string { return msgs.text(textPaused) }
+
+// PausedWith says "Paused, {n, number} new"
+// in the language the app shows under cx.
+func PausedWith(cx *core.Scope, n int) string { return For(cx).PausedWith(n) }
+
+// PausedWith is the package's PausedWith in the language of msgs.
+func (msgs Messages) PausedWith(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PausedWith(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "pausedWith", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PausedWith; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "pausedWith", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PausedWith; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Paused, " + msgs.arg(i18n.FormatNumber("en", float64(n))) + " new"
+		case "zh-Hans":
+			return "已暂停，" + i18n.FormatNumber("zh-Hans", float64(n)) + " 条新日志"
+		}
+	}
+}
+
+// Connecting says "Connecting"
+// in the language the app shows under cx.
+func Connecting(cx *core.Scope) string { return textFor(cx, textConnecting) }
+
+// Connecting is the package's Connecting in the language of msgs.
+func (msgs Messages) Connecting() string { return msgs.text(textConnecting) }
+
+// Reconnecting says "Reconnecting"
+// in the language the app shows under cx.
+func Reconnecting(cx *core.Scope) string { return textFor(cx, textReconnecting) }
+
+// Reconnecting is the package's Reconnecting in the language of msgs.
+func (msgs Messages) Reconnecting() string { return msgs.text(textReconnecting) }
+
+// Disconnected says "Disconnected"
+// in the language the app shows under cx.
+func Disconnected(cx *core.Scope) string { return textFor(cx, textDisconnected) }
+
+// Disconnected is the package's Disconnected in the language of msgs.
+func (msgs Messages) Disconnected() string { return msgs.text(textDisconnected) }
+
+// WaitingForRequests says "Waiting for requests"
+// in the language the app shows under cx.
+func WaitingForRequests(cx *core.Scope) string { return textFor(cx, textWaitingForRequests) }
+
+// WaitingForRequests is the package's WaitingForRequests in the language of msgs.
+func (msgs Messages) WaitingForRequests() string { return msgs.text(textWaitingForRequests) }
+
+// MoreLines says "{n, plural, one {# more line} other {# more lines}}"
+// in the language the app shows under cx.
+func MoreLines(cx *core.Scope, n int) string { return For(cx).MoreLines(n) }
+
+// MoreLines is the package's MoreLines in the language of msgs.
+func (msgs Messages) MoreLines(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreLines(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreLines", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreLines; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreLines", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreLines; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more line")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more lines")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("还有 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 行")
+			}
+			return b.String()
+		}
+	}
+}
+
+// UnknownEvent says "Unknown event"
+// in the language the app shows under cx.
+func UnknownEvent(cx *core.Scope) string { return textFor(cx, textUnknownEvent) }
+
+// UnknownEvent is the package's UnknownEvent in the language of msgs.
+func (msgs Messages) UnknownEvent() string { return msgs.text(textUnknownEvent) }
+
+// Time says "Time"
+// in the language the app shows under cx.
+func Time(cx *core.Scope) string { return textFor(cx, textTime) }
+
+// Time is the package's Time in the language of msgs.
+func (msgs Messages) Time() string { return msgs.text(textTime) }
+
+// Outcome says "Outcome"
+// in the language the app shows under cx.
+func Outcome(cx *core.Scope) string { return textFor(cx, textOutcome) }
+
+// Outcome is the package's Outcome in the language of msgs.
+func (msgs Messages) Outcome() string { return msgs.text(textOutcome) }
+
+// CpuTime says "CPU time"
+// in the language the app shows under cx.
+func CpuTime(cx *core.Scope) string { return textFor(cx, textCpuTime) }
+
+// CpuTime is the package's CpuTime in the language of msgs.
+func (msgs Messages) CpuTime() string { return msgs.text(textCpuTime) }
+
+// WallTime says "Duration"
+// in the language the app shows under cx.
+func WallTime(cx *core.Scope) string { return textFor(cx, textWallTime) }
+
+// WallTime is the package's WallTime in the language of msgs.
+func (msgs Messages) WallTime() string { return msgs.text(textWallTime) }
+
+// Console says "Console"
+// in the language the app shows under cx.
+func Console(cx *core.Scope) string { return textFor(cx, textConsole) }
+
+// Console is the package's Console in the language of msgs.
+func (msgs Messages) Console() string { return msgs.text(textConsole) }
+
+// Exceptions says "Exceptions"
+// in the language the app shows under cx.
+func Exceptions(cx *core.Scope) string { return textFor(cx, textExceptions) }
+
+// Exceptions is the package's Exceptions in the language of msgs.
+func (msgs Messages) Exceptions() string { return msgs.text(textExceptions) }
+
+// OutcomeOk says "OK"
+// in the language the app shows under cx.
+func OutcomeOk(cx *core.Scope) string { return textFor(cx, textOutcomeOk) }
+
+// OutcomeOk is the package's OutcomeOk in the language of msgs.
+func (msgs Messages) OutcomeOk() string { return msgs.text(textOutcomeOk) }
+
+// OutcomeException says "Exception"
+// in the language the app shows under cx.
+func OutcomeException(cx *core.Scope) string { return textFor(cx, textOutcomeException) }
+
+// OutcomeException is the package's OutcomeException in the language of msgs.
+func (msgs Messages) OutcomeException() string { return msgs.text(textOutcomeException) }
+
+// OutcomeCpu says "CPU limit"
+// in the language the app shows under cx.
+func OutcomeCpu(cx *core.Scope) string { return textFor(cx, textOutcomeCpu) }
+
+// OutcomeCpu is the package's OutcomeCpu in the language of msgs.
+func (msgs Messages) OutcomeCpu() string { return msgs.text(textOutcomeCpu) }
+
+// OutcomeMemory says "Memory limit"
+// in the language the app shows under cx.
+func OutcomeMemory(cx *core.Scope) string { return textFor(cx, textOutcomeMemory) }
+
+// OutcomeMemory is the package's OutcomeMemory in the language of msgs.
+func (msgs Messages) OutcomeMemory() string { return msgs.text(textOutcomeMemory) }
+
+// OutcomeCanceled says "Canceled"
+// in the language the app shows under cx.
+func OutcomeCanceled(cx *core.Scope) string { return textFor(cx, textOutcomeCanceled) }
+
+// OutcomeCanceled is the package's OutcomeCanceled in the language of msgs.
+func (msgs Messages) OutcomeCanceled() string { return msgs.text(textOutcomeCanceled) }

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
 )
 
 // LogRetention is how long Cloudflare keeps stored logs, and the longest stretch a query may cover.
@@ -297,15 +299,16 @@ func parseStored(raw json.RawMessage) StoredLog {
 	}
 	l.Text = cmp.Or(m.Message, m.Error)
 	if l.Text == "" && len(source.Message) > 0 {
-		l.Text = printed(source.Message)
+		l.Text = tail.Printed(source.Message)
 	}
 	if l.Text == "" && len(in.Source) > 0 && string(in.Source) != "null" {
-		l.Text = printed(in.Source)
+		l.Text = tail.Printed(in.Source)
 	}
 
 	ms := func(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
-	l.Event = Event{Time: l.Time, Outcome: w.Outcome, CPU: ms(w.CPUTimeMs), Wall: ms(w.WallTimeMs)}
-	l.Event.trigger(w.Event, w.Entrypoint)
+	run := tail.Event{Time: l.Time, Outcome: w.Outcome, CPU: ms(w.CPUTimeMs), Wall: ms(w.WallTimeMs)}
+	run.Tell(w.Event, w.Entrypoint)
+	l.Event = eventOf(run)
 	// The type says what the event's own fields may not.
 	if t, ok := storedTriggers[w.EventType]; ok && t != l.Event.Trigger {
 		l.Event.Trigger, l.Event.Subject = t, ""
@@ -322,7 +325,7 @@ func parseStored(raw json.RawMessage) StoredLog {
 		}
 		one := Exception{Time: at, Name: x.Name, Stack: x.Stack}
 		if len(x.Message) > 0 {
-			one.Message = printed(x.Message)
+			one.Message = tail.Printed(x.Message)
 		}
 		l.Event.Exceptions = []Exception{one}
 		l.Text = one.text()

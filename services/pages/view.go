@@ -30,6 +30,8 @@ type route struct {
 	Project string
 	// Deployment and Short are the deployment's IDs.
 	Deployment, Short string
+	// Live is the live log of the deployment's Functions.
+	Live bool
 }
 
 // service is what the pages share.
@@ -55,6 +57,8 @@ func (v View) build(cx *core.Scope) core.Node {
 	})
 	return s.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
+		case r.Live:
+			return s.liveLog(cx, r)
 		case r.Deployment != "":
 			return s.deployment(cx, r)
 		case r.Project != "":

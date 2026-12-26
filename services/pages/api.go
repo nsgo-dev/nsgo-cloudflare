@@ -17,6 +17,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -153,6 +154,8 @@ type Deployment struct {
 	Trigger string
 	Created time.Time
 	Stages  []Stage
+	// NoFunctions is set when Cloudflare says that the deployment has files alone, so that Tail would stay silent.
+	NoFunctions bool
 }
 
 // Stage is a step of a deployment.
@@ -208,19 +211,25 @@ var (
 
 // Client reads and changes the Pages projects of accounts.
 type Client struct {
+	// Dial opens the socket of a tail. NewClient's connects with the session's HTTP client; a test puts a fake here.
+	Dial Dialer
+
+	upkeep   socket.Upkeep
 	session  *session.Session
 	projects *cfpages.ProjectService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, projects: cfpages.NewProjectService(s.Options()...)}
+	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, projects: cfpages.NewProjectService(s.Options()...)}
 }
 
 func deploymentOf(d *cfpages.Deployment) Deployment {
 	out := Deployment{ID: d.ID, ShortID: d.ShortID, Environment: Environment(d.Environment), SkipReason: string(d.SkipReason), URL: d.URL, Aliases: d.Aliases,
 		Branch: d.DeploymentTrigger.Metadata.Branch, Commit: d.DeploymentTrigger.Metadata.CommitHash, Message: d.DeploymentTrigger.Metadata.CommitMessage,
-		Trigger: string(d.DeploymentTrigger.Type), Created: d.CreatedOn, State: stateOf(d)}
+		Trigger: string(d.DeploymentTrigger.Type), Created: d.CreatedOn, State: stateOf(d),
+		// A null or an absent answer says nothing.
+		NoFunctions: d.JSON.UsesFunctions.Raw() == "false"}
 	for _, s := range d.Stages {
 		out.Stages = append(out.Stages, Stage{Name: string(s.Name), Status: string(s.Status), Started: s.StartedOn, Ended: s.EndedOn})
 	}

@@ -19,7 +19,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Compute | `workers` | Scripts, versions, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, metrics, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | | `workflows` | Workflows and what their versions do, instances step by step or several at once, retention, events, metrics |
-| | `pages` | Projects, deployments and their logs, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
+| | `pages` | Projects, deployments with their build logs and the live logs of their Functions, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
 | | `queues` | Queues, consumers, messages, event subscriptions, metrics |
 | Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS, lifecycle and lock rules, event notifications to a queue, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, the statements that take the most and recommended indexes, import and export of SQL files, migrations, time travel, read replication, restoring a deleted database for 7 days |
