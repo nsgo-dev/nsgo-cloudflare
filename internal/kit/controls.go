@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -81,6 +82,22 @@ func CancelLabel(cx *core.Scope) string { return locales.Cancel(cx) }
 func More(open *core.Signal[bool], label string, items ...core.Node) core.Node {
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: label, TestID: "more",
 		Trigger: ui.Button{Icon: moreIcon, Label: label, Variant: ui.ButtonGhost}, Placement: core.PlaceBottom, Align: core.AlignEnd, Children: items}
+}
+
+// Choice is an action of a MoreWhile menu, there while When holds.
+type Choice struct {
+	When func() bool
+	Item ui.MenuItem
+}
+
+// MoreWhile is More for something whose actions change with its state. The menu shows while any of them applies, and stays in place when one comes or goes while it is open: built anew, it would lose a press on it and the item the keys are on.
+func MoreWhile(label string, choices ...Choice) core.Node {
+	items := make([]core.Node, len(choices))
+	for i, c := range choices {
+		items[i] = core.Show{When: c.When, Then: func(*core.Scope) core.Node { return c.Item }}
+	}
+	return core.Show{When: func() bool { return slices.ContainsFunc(choices, func(c Choice) bool { return c.When() }) },
+		Then: func(cx *core.Scope) core.Node { return More(core.NewSignal(cx, false), label, items...) }}
 }
 
 // Row is a row that opens something, called by all it shows, with more for what its Control says: ui.FormRow is called by its title alone.
