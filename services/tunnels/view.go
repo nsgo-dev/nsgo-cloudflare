@@ -119,7 +119,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					}})
 		}}
 	return kit.Page{Title: locales.Title(cx), TestID: "tunnels", Body: body, Actions: []core.Node{kit.Refresh(cx, p.tunnels.Loading, p.reload),
-		ui.IconButton{Icon: lucide.Network, Label: locales.VirtualNetworks(cx), OnPress: func() { p.nav.Push(route{networks: true}) }, TestID: "virtual-networks"}, add(cx)}}.Screen(cx)
+		ui.IconButton{Icon: lucide.Network, Label: locales.VirtualNetworks(cx), OnPress: func() { p.nav.Push(route{networks: true}) }, TestID: "virtual-networks"}, kit.DashboardMenu(cx, kit.DashTunnels.In(p.AccountID)), add(cx)}}.Screen(cx)
 }
 
 func (p *page) createForm(cx *core.Scope) core.Node {

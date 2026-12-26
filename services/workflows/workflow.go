@@ -132,7 +132,7 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 	return kit.Page{Title: name, Back: p.back, TestID: "workflow-page",
 		Actions: []core.Node{
 			kit.Refresh(cx, loading, refetch),
-			kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-workflow", OnSelect: w.remove}),
+			kit.More(core.NewSignal(cx, false), locales.More(cx), kit.InDashboard(cx, kit.DashWorkflow.In(p.AccountID, name)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-workflow", OnSelect: w.remove}),
 			ui.Button{Text: locales.StartAction(cx), Label: locales.Start(cx), Icon: lucide.Play, Disabled: orphan, TestID: "start", OnPress: func() {
 				w.id.Set("")
 				w.starting.Set(true)

@@ -422,6 +422,9 @@ func (p *page) ruleInfo(cx *core.Scope, old editing) core.Node {
 		info.Children = append(info.Children, core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(8, 10)}, Children: []core.Node{
 			core.Text{Content: strings.Join(parts, "\n"), Selectable: core.SelectableOn, Style: ui.TypeCode, TestID: "rule-json"}}})
 	}
+	if old.Source != SourceWrangler {
+		info.Children = append(info.Children, kit.DashboardButton(cx, kit.DashEmail.In(p.AccountID, p.ZoneName)))
+	}
 	if !old.catchAll {
 		info.Danger = p.deleteRule(cx, old.Rule)
 	}

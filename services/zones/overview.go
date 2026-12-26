@@ -194,7 +194,11 @@ func (o *overview) details(cx *core.Scope, get func() Zone, waiting func() bool)
 }
 
 func (o *overview) menu(cx *core.Scope) core.Node {
-	return kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete",
+	zone := func() Zone { z, _ := o.zone.Get(); return z }
+	return kit.More(core.NewSignal(cx, false), locales.More(cx), core.Show{When: func() bool { return zone().Name != "" }, Then: func(cx *core.Scope) core.Node {
+		z := core.Untracked(cx, zone)
+		return kit.InDashboard(cx, kit.DashZone.In(z.AccountID, z.Name))
+	}}, ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete",
 		Disabled: func() bool { _, ok := o.zone.Get(); return !ok }, OnSelect: func() {
 			z, _ := o.zone.Get()
 			text := locales.DeleteText(o.cx)

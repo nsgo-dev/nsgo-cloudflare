@@ -31,7 +31,7 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 func (v View) build(cx *core.Scope) core.Node {
 	view := cx
 	client := NewClient(v.Session, v.AccountID)
-	list := &catalogue{cx: cx, query: core.NewSignal(cx, ""), task: core.NewSignal(cx, "")}
+	list := &catalogue{cx: cx, account: v.AccountID, query: core.NewSignal(cx, ""), task: core.NewSignal(cx, "")}
 	list.models = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Model, error) { return client.Models(ctx) })
 	// The stack holds models; the catalogue is the one without a name.
 	nav := base.NewNav(cx, Model{})
@@ -65,13 +65,14 @@ func (v View) build(cx *core.Scope) core.Node {
 // catalogue is the list of models and its filters.
 type catalogue struct {
 	cx          *core.Scope
+	account     string
 	models      *core.Resource[[]Model]
 	query, task *core.Signal[string]
 	open        func(Model)
 }
 
 func (c *catalogue) page(cx *core.Scope) base.NavPage {
-	return kit.Page{Title: locales.Title(cx), TestID: "workersai", Actions: []core.Node{kit.Refresh(cx, c.models.Loading, c.models.Refetch)},
+	return kit.Page{Title: locales.Title(cx), TestID: "workersai", Actions: []core.Node{kit.Refresh(cx, c.models.Loading, c.models.Refetch), kit.DashboardMenu(cx, kit.DashWorkersAI.In(c.account))},
 		Body: kit.Async[[]Model]{Resource: c.models, IsEmpty: func(l []Model) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.BrainCircuit, Title: locales.None(cx), TestID: "empty"}, Then: c.table},
 	}.Screen(cx)

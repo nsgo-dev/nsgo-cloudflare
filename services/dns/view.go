@@ -29,6 +29,8 @@ type View struct {
 	ZoneName string
 	// Scan opens the page that looks for the records the domain has at its present DNS provider, over the zone's, as right after the zone was added.
 	Scan bool
+	// AccountID is for the way to Cloudflare's dashboard, which asks for the account without it.
+	AccountID string
 	// Back, when set, puts a back button before the title, as in a page of a zone.
 	Back func()
 }
@@ -286,7 +288,7 @@ func (p *page) readOnly(cx *core.Scope, r Record) core.Node {
 		Children: []core.Node{ui.FormSection{Children: []core.Node{
 			kit.Value(cx, locales.Name(cx), func() string { return r.Name }),
 			kit.Value(cx, locales.Content(cx), func() string { return r.Content }),
-		}}}}
+		}}, kit.DashboardButton(cx, p.dashboard())}}
 }
 
 func (p *page) deleteButton(cx *core.Scope, r Record) core.Node {
@@ -435,5 +437,9 @@ func (p *page) menu(cx *core.Scope) core.Node {
 				p.cx.SaveFile(core.SaveOptions{Name: cmp.Or(p.ZoneName, p.ZoneID) + ".txt", Data: []byte(text)}, func(_ bool, _ string, err error) { kit.Fail(p.cx, err) })
 			})
 		}},
+		kit.InDashboard(cx, p.dashboard()),
 	)
 }
+
+// dashboard is the address of the zone's records in Cloudflare's dashboard.
+func (p *page) dashboard() string { return kit.DashDNS.In(p.AccountID, p.ZoneName) }

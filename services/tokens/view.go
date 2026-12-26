@@ -135,6 +135,14 @@ func (p *page) refetch(owner Owner) {
 	}
 }
 
+// dashboard is the address of owner's tokens in Cloudflare's dashboard.
+func dashboard(owner Owner) string {
+	if owner == User {
+		return kit.DashMyTokens.In("")
+	}
+	return kit.DashTokens.In(owner.AccountID)
+}
+
 func (p *page) lists(cx *core.Scope) base.NavPage {
 	tabs := ui.Tabs[bool]{Variant: ui.TabsUnderline, Value: p.account.Get, Label: locales.Title(cx), TestID: "tabs", OnChange: func(account bool) {
 		if account {
@@ -161,7 +169,11 @@ func (p *page) lists(cx *core.Scope) base.NavPage {
 	add := ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, Disabled: blocked, TestID: "add", OnPress: func() {
 		p.nav.Push(route{owner: core.Untracked(cx, func() Owner { _, o := p.shown(); return o }), edit: true})
 	}}
-	return kit.Page{Title: locales.Title(cx), TestID: "tokens", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		_, owner := p.shown()
+		return kit.DashboardMenu(cx, dashboard(owner))
+	})
+	return kit.Page{Title: locales.Title(cx), TestID: "tokens", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 
 func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owner) core.Node {

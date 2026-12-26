@@ -87,7 +87,7 @@ func SaveLabel(cx *core.Scope) string { return locales.Save(cx) }
 func CancelLabel(cx *core.Scope) string { return locales.Cancel(cx) }
 
 // More is a page's menu of the actions too rare for a button, open while open holds.
-func More(open *core.Signal[bool], label string, items ...core.Node) core.Node {
+func More(open *core.Signal[bool], label string, items ...core.Node) ui.Menu {
 	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: label, TestID: "more",
 		Trigger: ui.Button{Icon: moreIcon, Label: label, Variant: ui.ButtonGhost}, Placement: core.PlaceBottom, Align: core.AlignEnd, Children: items}
 }
@@ -95,7 +95,7 @@ func More(open *core.Signal[bool], label string, items ...core.Node) core.Node {
 // Choice is an action of a MoreWhile menu, there while When holds.
 type Choice struct {
 	When func() bool
-	Item ui.MenuItem
+	Item core.Node
 }
 
 // MoreWhile is More for something whose actions change with its state. The menu shows while any of them applies, and stays in place when one comes or goes while it is open: built anew, it would lose a press on it and the item the keys are on.

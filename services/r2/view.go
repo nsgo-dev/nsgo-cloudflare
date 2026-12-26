@@ -114,7 +114,7 @@ func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.Cylinder, Title: locales.NoBuckets(cx), TestID: "empty"},
 		Then:  v.bucketsTable}
 	return kit.Page{Title: locales.Title(cx), TestID: "r2", Body: core.Group{list, v.createForm(cx, open)},
-		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }}), add()}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }}, kit.InDashboard(cx, kit.DashR2.In(v.AccountID))), add()}}.Screen(cx)
 }
 
 func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {

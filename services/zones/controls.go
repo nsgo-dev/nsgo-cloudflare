@@ -226,8 +226,8 @@ func warning(icon func() *core.SVG, testID string, text func() string) core.Node
 	}}
 }
 
-// page is a sub-page whose settings fill it: a header with Refresh over the sections, which build after the first load.
-func (s *settings) page(cx *core.Scope, title, testID string, back func(), refresh func(), sections func(cx *core.Scope) []core.Node) core.Node {
+// page is a sub-page whose settings fill it: a header with Refresh and the way to dash, its address in Cloudflare's dashboard, over the sections, which build after the first load.
+func (s *settings) page(cx *core.Scope, title, testID, dash string, back func(), refresh func(), sections func(cx *core.Scope) []core.Node) core.Node {
 	s.noticed = true
 	return kit.Single(cx, kit.Page{Title: title, Back: back, TestID: testID,
 		Actions: []core.Node{kit.Refresh(cx, s.busy, func() {
@@ -235,7 +235,7 @@ func (s *settings) page(cx *core.Scope, title, testID string, back func(), refre
 			if refresh != nil {
 				refresh()
 			}
-		})},
+		}), kit.DashboardMenu(cx, dash)},
 		Body: kit.Async[map[string]Setting]{Resource: s.resource, Then: func(cx *core.Scope, _ func() map[string]Setting) core.Node {
 			return kit.Scroll(append([]core.Node{s.notice()}, sections(cx)...)...)
 		}}})

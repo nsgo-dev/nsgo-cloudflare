@@ -117,7 +117,7 @@ func (s *service) list(cx *core.Scope) base.NavPage {
 						}},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "projects", Body: core.Group{table, creating}, Actions: []core.Node{kit.Refresh(cx, s.projects.Loading, s.projects.Refetch), create}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "projects", Body: core.Group{table, creating}, Actions: []core.Node{kit.Refresh(cx, s.projects.Loading, s.projects.Refetch), kit.DashboardMenu(cx, kit.DashWorkers.In(s.AccountID)), create}}.Screen(cx)
 }
 
 // host is where people reach the project: its own domain before Cloudflare's.

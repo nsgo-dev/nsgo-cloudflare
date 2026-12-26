@@ -81,7 +81,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 				sized(cx, func(cx *core.Scope, narrow bool) core.Node { return p.table(cx, shown, narrow) }))
 		}}
 	return kit.Page{Title: locales.Title(cx), TestID: "vectorize", Body: core.Group{body, p.createForm(cx, creating)},
-		Actions: []core.Node{kit.Refresh(cx, p.indexes.Loading, p.indexes.Refetch),
+		Actions: []core.Node{kit.Refresh(cx, p.indexes.Loading, p.indexes.Refetch), kit.DashboardMenu(cx, kit.DashVectorize.In(p.AccountID)),
 			ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, TestID: "create", OnPress: func() { creating.Set(true) }}}}.Screen(cx)
 }
 

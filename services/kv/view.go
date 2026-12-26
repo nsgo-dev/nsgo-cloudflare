@@ -99,7 +99,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 			)
 		}}
 	return kit.Page{Title: locales.Title(cx), TestID: "kv", Body: table,
-		Actions: []core.Node{kit.Refresh(cx, p.namespaces.Loading, p.namespaces.Refetch), create(ui.ButtonPrimary, "create")}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, p.namespaces.Loading, p.namespaces.Refetch), kit.DashboardMenu(cx, kit.DashKV.In(p.AccountID)), create(ui.ButtonPrimary, "create")}}.Screen(cx)
 }
 
 // name opens the dialog that creates a namespace, or renames n when it has an ID and then tells renamed.
@@ -226,6 +226,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 			}},
 			ui.MenuItem{Text: locales.ImportFile(cx), Icon: lucide.Upload, TestID: "import", OnSelect: k.importing.pick},
 			ui.MenuItem{Text: locales.ExportFile(cx), Icon: lucide.Download, TestID: "export", OnSelect: func() { k.exporting.show(nil) }},
+			kit.InDashboard(cx, kit.DashKVNamespace.In(p.AccountID, ns.ID)),
 			ui.MenuItem{Text: locales.DeleteNamespace(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-namespace", OnSelect: func() {
 				name := k.title.GetUntracked()
 				p.confirm.AskTyped(name, locales.DeleteNamespaceTitle(p.cx), locales.DeleteNamespaceText(p.cx, name), locales.DeleteNamespace(p.cx),

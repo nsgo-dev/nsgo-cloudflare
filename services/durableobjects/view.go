@@ -100,7 +100,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					}},
 			)
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "durableobjects", Body: body, Actions: []core.Node{kit.Refresh(cx, p.namespaces.Loading, p.namespaces.Refetch)}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "durableobjects", Body: body, Actions: []core.Node{kit.Refresh(cx, p.namespaces.Loading, p.namespaces.Refetch), kit.DashboardMenu(cx, kit.DashDurableObjects.In(p.AccountID))}}.Screen(cx)
 }
 
 // title is what a namespace is called.
@@ -178,6 +178,7 @@ func (p *page) namespace(cx *core.Scope, ns Namespace) base.NavPage {
 			}
 			n.metrics.refetch()
 		}),
+		kit.DashboardMenu(cx, kit.DashNamespace.In(p.AccountID, ns.ID)),
 		ui.Button{Text: locales.OpenObject(cx), Variant: ui.ButtonSecondary, TestID: "open-object", OnPress: func() {
 			n.name.Set("")
 			n.open.Set(true)

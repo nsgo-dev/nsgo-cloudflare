@@ -88,7 +88,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		}}
 	return kit.Page{Title: locales.Title(cx), TestID: "queues",
 		Body: body,
-		Actions: []core.Node{kit.Refresh(cx, p.queues.Loading, p.queues.Refetch),
+		Actions: []core.Node{kit.Refresh(cx, p.queues.Loading, p.queues.Refetch), kit.DashboardMenu(cx, kit.DashQueues.In(p.AccountID)),
 			ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, TestID: "create", OnPress: func() { p.settings.edit(Queue{}, nil) }}}}.Screen(cx)
 }
 

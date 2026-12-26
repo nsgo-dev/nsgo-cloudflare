@@ -16,6 +16,8 @@ import (
 type Security struct {
 	Session *session.Session
 	ZoneID  string
+	// ZoneName and AccountID are for the way to Cloudflare's dashboard: without a name there is none, and without an account the dashboard asks for it.
+	ZoneName, AccountID string
 	// Back, when set, puts a back button before the title.
 	Back func()
 }
@@ -27,7 +29,7 @@ var challengeTTLs = []time.Duration{5 * time.Minute, 15 * time.Minute, 30 * time
 func (v Security) Render(cx *core.Scope) core.Node {
 	return kit.Root(cx, func(cx *core.Scope) core.Node {
 		s := newSettings(cx, NewClient(v.Session), v.ZoneID, BrowserCheck, ChallengeTTL, EmailObfuscation, HotlinkProtection)
-		return s.page(cx, locales.Security(cx), "security", v.Back, nil, func(cx *core.Scope) []core.Node {
+		return s.page(cx, locales.Security(cx), "security", kit.DashSecurity.In(v.AccountID, v.ZoneName), v.Back, nil, func(cx *core.Scope) []core.Node {
 			passages := make([]ui.Option[string], len(challengeTTLs))
 			for i, d := range challengeTTLs {
 				passages[i] = ui.Option[string]{Value: strconv.Itoa(int(d.Seconds())), Label: kit.Length(cx, d)}

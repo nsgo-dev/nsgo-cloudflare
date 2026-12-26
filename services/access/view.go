@@ -264,7 +264,11 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 		return core.Group{}
 	})
-	return kit.Page{Title: locales.Title(cx), TestID: "access", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		place := map[string]kit.Place{tabApps: kit.DashApps, tabPolicies: kit.DashPolicies, tabGroups: kit.DashGroups, tabTokens: kit.DashServiceTokens, tabLogins: kit.DashLogins}[p.tab.Get()]
+		return kit.DashboardMenu(cx, place.In(p.AccountID))
+	})
+	return kit.Page{Title: locales.Title(cx), TestID: "access", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 
 // tabs choose what the first page lists. They scroll sideways where they do not fit, as on a phone.

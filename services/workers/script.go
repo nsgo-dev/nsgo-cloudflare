@@ -106,7 +106,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		Actions: []core.Node{
 			// The live log has nothing to load again.
 			core.Show{When: func() bool { return s.tab.Get() != tabLogs || s.archive.shown.Get() }, Then: func(cx *core.Scope) core.Node { return kit.Refresh(cx, loading, refetch) }},
-			kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: s.delete}),
+			kit.More(core.NewSignal(cx, false), locales.More(cx), kit.InDashboard(cx, kit.DashWorker.In(p.AccountID, r.script)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: s.delete}),
 		},
 		Body: core.Group{s.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
 			switch s.tab.Get() {

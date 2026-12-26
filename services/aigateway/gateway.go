@@ -197,7 +197,7 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 				return kit.Refresh(cx, p.first.Loading, func() { p.first.Refetch(); p.gateways.Refetch() })
 			}},
 			ui.IconButton{Icon: lucide.Pencil, Label: locales.Edit(cx), OnPress: func() { p.form.edit(p.gateway.GetUntracked()) }, TestID: "edit"},
-			kit.More(menu, locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
+			kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashGateway.In(p.client.accountID, id)), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
 		},
 		Body: core.Group{core.VStack(ui.FillRest,
 			kit.Bar(ui.Tabs[bool]{Label: id, Value: p.urls.Get, OnChange: p.urls.Set, Options: []ui.Option[bool]{{Value: false, Label: locales.Logs(cx)}, {Value: true, Label: locales.Endpoints(cx)}}, TestID: "tabs"}),

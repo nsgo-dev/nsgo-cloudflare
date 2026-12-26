@@ -100,7 +100,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Sitekey(cx), Width: 190, Mono: true, Wide: true, Text: func(w Widget) string { return w.Sitekey }},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "widgets", Body: body, Actions: []core.Node{kit.Refresh(cx, p.widgets.Loading, p.widgets.Refetch), add}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "widgets", Body: body, Actions: []core.Node{kit.Refresh(cx, p.widgets.Loading, p.widgets.Refetch), kit.DashboardMenu(cx, kit.DashTurnstile.In(p.AccountID)), add}}.Screen(cx)
 }
 
 func domainsText(cx *core.Scope, w Widget) string {
@@ -305,6 +305,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 			d.drop.Set(false)
 			d.rotating.Set(true)
 		}},
+		kit.InDashboard(cx, kit.DashWidget.In(d.AccountID, d.sitekey)),
 		ui.MenuItem{Text: locales.DeleteWidget(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() {
 			name := core.Untracked(cx, d.now).Name
 			d.confirm.AskTyped(name, locales.DeleteTitle(d.cx, name), locales.DeleteText(d.cx), kit.DeleteLabel(d.cx),

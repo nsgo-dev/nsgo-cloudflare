@@ -77,7 +77,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Actions: []core.Node{kit.Refresh(cx, func() bool { return p.scripts.Loading() || p.usage.Loading() }, func() {
 			p.scripts.Refetch()
 			p.usage.Refetch()
-		}), add("add")},
+		}), kit.DashboardMenu(cx, kit.DashWorkers.In(p.AccountID)), add("add")},
 		Body: core.Group{
 			kit.Async[[]Script]{Resource: p.scripts, IsEmpty: func(l []Script) bool { return len(l) == 0 },
 				Empty: kit.Blank{Icon: lucide.Zap, Title: locales.None(cx), TestID: "empty"}, Then: p.table},

@@ -92,7 +92,7 @@ func (p *page) back() { p.nav.Pop(1) }
 // first is the page of the account's workflows.
 func (p *page) first(cx *core.Scope) base.NavPage {
 	return kit.Page{Title: locales.Title(cx), TestID: "workflows",
-		Actions: []core.Node{kit.Refresh(cx, p.list.Loading, p.list.Refetch)},
+		Actions: []core.Node{kit.Refresh(cx, p.list.Loading, p.list.Refetch), kit.DashboardMenu(cx, kit.DashWorkflows.In(p.AccountID))},
 		Body: kit.Async[[]Workflow]{Resource: p.list, IsEmpty: func(l []Workflow) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.Workflow, Title: locales.None(cx), TestID: "no-workflows"},
 			Then: func(cx *core.Scope, get func() []Workflow) core.Node {

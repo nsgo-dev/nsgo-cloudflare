@@ -89,7 +89,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						}},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "configs", Body: body, Actions: []core.Node{kit.Refresh(cx, p.configs.Loading, p.configs.Refetch), add}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "configs", Body: body, Actions: []core.Node{kit.Refresh(cx, p.configs.Loading, p.configs.Refetch), kit.DashboardMenu(cx, kit.DashHyperdrive.In(p.AccountID)), add}}.Screen(cx)
 }
 
 func modeText(cx *core.Scope, m TLSMode) string {
@@ -159,6 +159,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 				d.set(now)
 			})
 		}},
+		kit.InDashboard(cx, kit.DashConfig.In(d.AccountID, d.id)),
 		ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() {
 			d.confirm.AskTyped(name(), locales.DeleteTitle(d.cx, name()), locales.DeleteText(d.cx), kit.DeleteLabel(d.cx),
 				func(ctx context.Context) error { return d.client.Delete(ctx, d.AccountID, d.id) }, func() {

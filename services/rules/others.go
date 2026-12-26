@@ -186,7 +186,8 @@ func (t *pageRulesTab) view(cx *core.Scope) core.Node {
 		return kit.Info{Open: t.open, Title: locales.PageRule(cx), TestID: "page-rule-info",
 			Children: []core.Node{core.VStack(core.Style{Gap: 16},
 				kit.Field{Label: locales.UrlPattern(cx), Control: code(r.Target, "page-rule-target")},
-				kit.Field{Label: locales.Does(cx), Control: code(strings.Join(actionLines(r), "\n"), "page-rule-actions")})},
+				kit.Field{Label: locales.Does(cx), Control: code(strings.Join(actionLines(r), "\n"), "page-rule-actions")}),
+				kit.DashboardButton(cx, kit.DashPageRules.In(t.AccountID, t.ZoneName))},
 			Danger: ui.Button{Text: kit.DeleteLabel(cx), Variant: ui.ButtonDanger, TestID: "page-rule-delete", OnPress: func() {
 				t.open.Set(false)
 				t.confirm.Ask(locales.DeletePageRule(t.cx), r.Target, kit.DeleteLabel(t.cx), func(ctx context.Context) error { return t.client.DeletePageRule(ctx, t.ZoneID, r.ID) }, func() {

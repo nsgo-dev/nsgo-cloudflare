@@ -1,0 +1,118 @@
+package console_test
+
+import (
+	"regexp"
+	"testing"
+	"time"
+
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/console"
+)
+
+const (
+	dash = `^https://dash\.cloudflare\.com/` + cftest.AccountID + `/`
+	one  = `^https://one\.dash\.cloudflare\.com/` + cftest.AccountID + `/`
+)
+
+// opens chooses "Open in dashboard" in a page's menu and checks where that leads.
+func opens(t *testing.T, app *nsgotest.App, menu, want string) {
+	t.Helper()
+	app.WaitUntil(5*time.Second, func() bool { return app.Exists(menu) })
+	app.Press(menu)
+	app.WaitFor("id:dashboard", 5*time.Second)
+	before := len(app.OpenedURLs)
+	app.Press("id:dashboard")
+	if len(app.OpenedURLs) != before+1 {
+		t.Fatalf("%s opened %v", menu, app.OpenedURLs[before:])
+	}
+	if got := app.OpenedURLs[before]; !regexp.MustCompile(want + "$").MatchString(got) {
+		t.Errorf("%s opened %s, want %s", menu, got, want)
+	}
+}
+
+// TestDashboard leads from each service's first page to the same place in Cloudflare's dashboard, wide and on a phone.
+func TestDashboard(t *testing.T) {
+	want := map[string]string{
+		"zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "pages": dash + "workers-and-pages",
+		"queues": dash + "workers/queues", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize",
+		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log",
+	}
+	for _, width := range []core.Points{1000, 360} {
+		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+		for _, s := range console.Services() {
+			if want[s.ID] == "" {
+				continue
+			}
+			app.WaitFor("id:service-"+s.ID, 5*time.Second)
+			app.Press("id:service-" + s.ID)
+			app.Advance(time.Second)
+			menu := "id:menu"
+			if s.ID == "r2" {
+				// Its menu has more than the link.
+				menu = "id:more"
+			}
+			opens(t, app, menu, want[s.ID])
+			if width < 720 {
+				app.Press("id:leave")
+				app.Advance(time.Second)
+			}
+		}
+	}
+}
+
+// TestDashboardDetail does the same from the page of one thing.
+func TestDashboardDetail(t *testing.T) {
+	const id = `[0-9a-f-]{32,36}`
+	for _, c := range []struct{ service, row, menu, want string }{
+		{"zones", "id:zone-" + cftest.ZoneID, "id:zone-page >> id:more", dash + `example\.com`},
+		{"workers", "id:script-acme-api", "id:more", dash + "workers/services/view/acme-api/production"},
+		{"durableobjects", "id:namespace-" + cftest.DurableObjectsID, "id:namespace-page >> id:menu", dash + "workers/durable-objects/view/" + cftest.DurableObjectsID},
+		{"workflows", "id:workflow-onboarding", "id:workflow-page >> id:more", dash + "workers/workflows/onboarding"},
+		{"pages", "id:project-acme-docs", "id:project >> id:menu", dash + "pages/view/acme-docs"},
+		{"queues", "text:newsletter", "id:queue-page >> id:more", dash + "workers/queues/" + id},
+		{"r2", "id:bucket-acme-assets", "id:more", dash + "r2/default/buckets/acme-assets"},
+		{"d1", "id:database-" + cftest.D1DatabaseID, "id:database >> id:menu", dash + "workers/d1/databases/" + cftest.D1DatabaseID},
+		{"kv", "text:sessions", "id:keys >> id:more", dash + "workers/kv/namespaces/" + id},
+		{"hyperdrive", "text:acme-billing", "id:config-page >> id:more", dash + "workers/hyperdrive/" + id},
+		{"vectorize", "id:index-acme-docs-search", "id:index-page >> id:more", dash + "ai/vectorize"},
+		{"aigateway", "id:gateway-production", "id:gateway-page >> id:more", dash + "ai/ai-gateway/gateways/production"},
+		{"access", "text:Grafana", "id:app-page >> id:more", one + "access/apps"},
+		{"tunnels", "text:office-gateway", "id:tunnel-page >> id:more", dash + "tunnels/" + id},
+		{"turnstile", "text:Checkout", "id:widget-page >> id:more", dash + "turnstile/widget/0x4[0-9A-Za-z_-]+"},
+		{"tokens", "text:DNS automation", "id:token-page >> id:more", `^https://dash\.cloudflare\.com/profile/api-tokens`},
+	} {
+		t.Run(c.service, func(t *testing.T) {
+			app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+			app.WaitFor("id:service-"+c.service, 5*time.Second)
+			app.Press("id:service-" + c.service)
+			app.WaitFor(c.row, 5*time.Second)
+			app.Press(c.row)
+			opens(t, app, c.menu, c.want)
+		})
+	}
+}
+
+// TestDashboardZonePages names the account and the website, which a page of a website knows from the website itself.
+func TestDashboardZonePages(t *testing.T) {
+	app := start(t, 360, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+	app.WaitFor("id:service-zones", 5*time.Second)
+	app.Press("id:service-zones")
+	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+	app.Press("id:zone-" + cftest.ZoneID)
+	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "rules": "rules/overview", "firewall": "security/security-rules"} {
+		app.WaitFor("id:page-"+page, 5*time.Second)
+		app.ScrollIntoView("id:page-" + page)
+		app.Press("id:page-" + page)
+		app.WaitForGone("id:page-dns", 5*time.Second)
+		app.Advance(time.Second)
+		menu := "id:" + page + " >> id:menu"
+		if page == "dns" {
+			menu = "id:dns >> label:More"
+		}
+		opens(t, app, menu, dash+`example\.com/`+want)
+		app.Back()
+	}
+}

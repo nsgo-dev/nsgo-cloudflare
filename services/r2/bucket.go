@@ -1,6 +1,7 @@
 package r2
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -109,7 +110,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			p.domains.Refetch()
 			cors.Refetch()
 			lifecycle.Refetch()
-		})}}.Screen(cx)
+		}), kit.DashboardMenu(cx, kit.DashBucketSettings.In(v.AccountID, cmp.Or(b.Jurisdiction, "default"), b.Name))}}.Screen(cx)
 }
 
 // rows is a part of a section that loads: a line of placeholder, a line with what went wrong, or what then builds.

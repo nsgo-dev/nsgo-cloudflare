@@ -92,7 +92,7 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.tables.Loading() || d.info.Loading() || d.metrics.loading() }, d.reload),
 			core.Show{When: shows(tabTables), Then: func(cx *core.Scope) core.Node {
 				return ui.Button{Text: locales.CreateTable(cx), Icon: lucide.Plus, OnPress: d.creating.start, TestID: "create-table"}
-			}}}}.Screen(cx)
+			}}, kit.DashboardMenu(cx, kit.DashDatabase.In(p.AccountID, db.ID))}}.Screen(cx)
 }
 
 // on is a resource's source that has something to load once tab shows, and from then on.

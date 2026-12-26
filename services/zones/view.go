@@ -51,19 +51,19 @@ type Page struct {
 func Pages() []Page {
 	return []Page{
 		{ID: "dns", Title: func(*core.Scope) string { return "DNS" }, Icon: lucide.Network, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return dns.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+			return dns.View{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
 		{ID: "caching", Title: func(cx *core.Scope) string { return locales.Caching(cx) }, Icon: lucide.DatabaseZap, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return Caching{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+			return Caching{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
 		{ID: "ssl", Title: func(cx *core.Scope) string { return locales.Ssl(cx) }, Icon: lucide.LockKeyhole, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return SSL{Session: s, ZoneID: z.ID, Back: back}
+			return SSL{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
 		{ID: "security", Title: func(cx *core.Scope) string { return locales.Security(cx) }, Icon: lucide.ShieldCheck, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return Security{Session: s, ZoneID: z.ID, Back: back}
+			return Security{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
 		{ID: "speed", Title: func(cx *core.Scope) string { return locales.Speed(cx) }, Icon: lucide.Zap, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return Speed{Session: s, ZoneID: z.ID, Back: back}
+			return Speed{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
 	}
 }
@@ -159,7 +159,7 @@ func (l *list) root(cx *core.Scope) base.NavPage {
 	table := kit.Async[[]Zone]{Resource: l.zones, IsEmpty: func(z []Zone) bool { return len(z) == 0 },
 		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty"}, Then: l.table}
 	return kit.Page{Title: locales.Title(cx), TestID: "zones", Body: core.Group{table, l.form(cx)},
-		Actions: []core.Node{kit.Refresh(cx, l.zones.Loading, l.zones.Refetch), add}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, l.zones.Loading, l.zones.Refetch), kit.DashboardMenu(cx, kit.DashZones.In(l.accountID)), add}}.Screen(cx)
 }
 
 func (l *list) table(cx *core.Scope, get func() []Zone) core.Node {

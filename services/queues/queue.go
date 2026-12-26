@@ -64,6 +64,7 @@ func (p *page) queue(cx *core.Scope, id, name string) base.NavPage {
 			kit.Refresh(cx, func() bool { return q.queue.Loading() || q.subscriptions.Loading() || q.history.loading() }, func() { q.queue.Refetch(); q.metrics.Refetch(); q.subscriptions.Refetch(); q.history.refetch() }),
 			kit.More(menu, locales.More(cx),
 				ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, TestID: "edit", Disabled: unknown, OnSelect: q.edit},
+				kit.InDashboard(cx, kit.DashQueue.In(p.AccountID, id)),
 				ui.MenuItem{Text: locales.Purge(cx), Icon: lucide.Eraser, Variant: ui.MenuItemDanger, TestID: "purge", OnSelect: q.purge},
 				ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-queue", OnSelect: q.remove}),
 			ui.Button{Text: locales.SendAction(cx), Icon: lucide.Send, Disabled: unknown, TestID: "send", OnPress: func() { p.send.to(q) }},

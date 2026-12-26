@@ -249,6 +249,10 @@ func TestUnknownRecord(t *testing.T) {
 		if app.Exists("id:record-form-submit") {
 			t.Errorf("%v can be saved", r["type"])
 		}
+		app.Press("id:open-dashboard")
+		if want := "https://dash.cloudflare.com/?to=/:account/example.com/dns/records"; len(app.OpenedURLs) != 1 || app.OpenedURLs[0] != want {
+			t.Fatalf("opened %v, want %s", app.OpenedURLs, want)
+		}
 	}
 }
 

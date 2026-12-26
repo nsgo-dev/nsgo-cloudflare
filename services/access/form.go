@@ -347,7 +347,9 @@ func (f *appForm) policiesField(cx *core.Scope) core.Node {
 		})
 		return core.Dynamic(func(cx *core.Scope) core.Node {
 			if own.Get() {
-				return core.Text{Content: locales.OwnPolicies(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "own-policies"}
+				return core.VStack(core.Style{Gap: 8},
+					core.Text{Content: locales.OwnPolicies(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "own-policies"},
+					kit.DashboardButton(cx, kit.DashApps.In(f.page.AccountID)))
 			}
 			options := func() []ui.Option[string] {
 				var list []ui.Option[string]

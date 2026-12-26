@@ -95,6 +95,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 			d.task.Run(d.set(Active), func() { d.changed(locales.Enabled(d.page.cx)) })
 		}}},
 		kit.Choice{When: func() bool { return d.state.Get() != Expired }, Item: ui.MenuItem{Text: locales.Roll(cx), Icon: lucide.RotateCw, TestID: "roll", OnSelect: d.roll}},
+		kit.Choice{When: func() bool { return true }, Item: kit.InDashboard(cx, dashboard(d.owner))},
 		kit.Choice{When: func() bool { return true }, Item: ui.MenuItem{Text: locales.DeleteToken(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove}},
 	)
 }

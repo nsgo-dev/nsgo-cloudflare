@@ -524,6 +524,10 @@ func TestUnknownRule(t *testing.T) {
 	if app.Exists("id:rule-form-submit") {
 		t.Fatal("an unknown rule can be saved")
 	}
+	app.Press("id:open-dashboard")
+	if len(app.OpenedURLs) != 1 || !strings.HasSuffix(app.OpenedURLs[0], "/example.com/email/routing") {
+		t.Fatalf("opened %v", app.OpenedURLs)
+	}
 	app.Press("id:rule-info-close")
 	app.WaitForGone("id:rule-info", wait)
 	if app.Enabled("id:rule-r3 >> id:rule-enabled") {
