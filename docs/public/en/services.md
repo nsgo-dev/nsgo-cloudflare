@@ -38,7 +38,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Manage account | `account` | The account's name, abuse contact and two-factor rule; your profile, the accounts you are in, invitations to you |
 | | `members` | People in the account, their roles, invitations |
 | | `tokens` | API tokens of the user and the account |
-| | `audit` | Who changed what in the account, and what it was before |
+| | `audit` | Who changed what in the account, and what it was before; filters by actor, action, website, result, product and resource; export as CSV or JSON |
 | | `notifications` | What Cloudflare tells people about and whom, webhooks, PagerDuty services, what was sent |
 | | `billing` | Usage and its cost by product and day, spend limits and budget alerts, subscriptions, billing history |
 

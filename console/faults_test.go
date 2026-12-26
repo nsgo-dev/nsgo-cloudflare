@@ -316,6 +316,7 @@ var places = []struct {
 	{"billing", "limits", nil, "id:tab-limits", "id:add-limit"},
 	{"billing", "subscriptions", nil, "id:tab-subscriptions", "text:Workers Paid"},
 	{"billing", "history", nil, "id:tab-history", "id:entry"},
+	{"audit", "filters", nil, "id:filters", "id:result-filter"},
 }
 
 // TestUnreadPages opens each page while Cloudflare fails, which it says, in its own words and with a way to try again that brings the page; and with nulls for what Cloudflare may leave out, which no page may break on or wait for.
