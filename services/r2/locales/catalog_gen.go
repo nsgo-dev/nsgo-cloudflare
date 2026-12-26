@@ -55,52 +55,54 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"CreatedBucket":     {"name"},
-	"OnlyIn":            {"place"},
-	"Select":            {"name"},
-	"Selected":          {"n"},
-	"LoadedSoFar":       {"n"},
-	"PreviewCut":        {"size"},
-	"DeleteOne":         {"name"},
-	"DeleteMany":        {"n"},
-	"Deleted":           {"n"},
-	"DeleteFolderTitle": {"name"},
-	"DeleteFolderText":  {"prefix"},
-	"DeletingFolder":    {"name"},
-	"DeletedSoFar":      {"n"},
-	"ReplaceOne":        {"name"},
-	"ReplaceMany":       {"n"},
-	"AndMore":           {"n"},
-	"Transfers":         {"n"},
-	"SentOf":            {"sent", "total"},
-	"Uploaded":          {"n"},
-	"Downloaded":        {"name"},
-	"TooLarge":          {"limit"},
-	"CatalogText":       {"bucket"},
-	"LinkUntil":         {"name", "time_"},
-	"UploadLinkUntil":   {"name", "time_"},
-	"BandwidthNote":     {"size"},
-	"EndpointOf":        {"jurisdiction"},
-	"ExpiresIn":         {"when"},
-	"RevokeTitle":       {"name"},
-	"Revoked":           {"name"},
-	"SettingsOf":        {"name"},
-	"MakePublicTitle":   {"name"},
-	"RemoveDomain":      {"name"},
-	"RemoveDomainTitle": {"name"},
-	"CorsHeaders":       {"names"},
-	"CorsExposes":       {"names"},
-	"CorsCached":        {"span"},
-	"DeleteWhen":        {"when"},
-	"MoveWhen":          {"class", "when"},
-	"AbortWhen":         {"when"},
-	"After":             {"span"},
-	"OnDay":             {"day"},
-	"BadJson":           {"line", "error_"},
-	"EmptyTitle":        {"name"},
-	"Emptying":          {"name"},
-	"DeleteBucketTitle": {"name"},
-	"BucketDeleted":     {"name"},
+	"CreatedBucket":           {"name"},
+	"OnlyIn":                  {"place"},
+	"Select":                  {"name"},
+	"Selected":                {"n"},
+	"LoadedSoFar":             {"n"},
+	"PreviewCut":              {"size"},
+	"DeleteOne":               {"name"},
+	"DeleteMany":              {"n"},
+	"Deleted":                 {"n"},
+	"DeleteFolderTitle":       {"name"},
+	"DeleteFolderText":        {"prefix"},
+	"DeletingFolder":          {"name"},
+	"DeletedSoFar":            {"n"},
+	"ReplaceOne":              {"name"},
+	"ReplaceMany":             {"n"},
+	"AndMore":                 {"n"},
+	"Transfers":               {"n"},
+	"SentOf":                  {"sent", "total"},
+	"Uploaded":                {"n"},
+	"Downloaded":              {"name"},
+	"TooLarge":                {"limit"},
+	"CatalogText":             {"bucket"},
+	"LinkUntil":               {"name", "time_"},
+	"UploadLinkUntil":         {"name", "time_"},
+	"BandwidthNote":           {"size"},
+	"EndpointOf":              {"jurisdiction"},
+	"ExpiresIn":               {"when"},
+	"RevokeTitle":             {"name"},
+	"Revoked":                 {"name"},
+	"SettingsOf":              {"name"},
+	"MakePublicTitle":         {"name"},
+	"RemoveDomain":            {"name"},
+	"RemoveDomainTitle":       {"name"},
+	"CorsHeaders":             {"names"},
+	"CorsExposes":             {"names"},
+	"CorsCached":              {"span"},
+	"DeleteWhen":              {"when"},
+	"MoveWhen":                {"class", "when"},
+	"AbortWhen":               {"when"},
+	"After":                   {"span"},
+	"OnDay":                   {"day"},
+	"RemoveNotification":      {"queue", "keys"},
+	"RemoveNotificationTitle": {"queue"},
+	"BadJson":                 {"line", "error_"},
+	"EmptyTitle":              {"name"},
+	"Emptying":                {"name"},
+	"DeleteBucketTitle":       {"name"},
+	"BucketDeleted":           {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -108,53 +110,55 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts             map[string]string
-	CreatedBucket     func(name string) string
-	OnlyIn            func(place string) string
-	Select            func(name string) string
-	Selected          func(n int) string
-	LoadedSoFar       func(n int) string
-	PreviewCut        func(size string) string
-	DeleteOne         func(name string) string
-	DeleteMany        func(n int) string
-	Deleted           func(n int) string
-	DeleteFolderTitle func(name string) string
-	DeleteFolderText  func(prefix string) string
-	DeletingFolder    func(name string) string
-	DeletedSoFar      func(n int) string
-	ReplaceOne        func(name string) string
-	ReplaceMany       func(n int) string
-	AndMore           func(n int) string
-	Transfers         func(n int) string
-	SentOf            func(sent string, total string) string
-	Uploaded          func(n int) string
-	Downloaded        func(name string) string
-	TooLarge          func(limit string) string
-	CatalogText       func(bucket string) string
-	LinkUntil         func(name string, time_ string) string
-	UploadLinkUntil   func(name string, time_ string) string
-	BandwidthNote     func(size string) string
-	EndpointOf        func(jurisdiction string) string
-	ExpiresIn         func(when string) string
-	RevokeTitle       func(name string) string
-	Revoked           func(name string) string
-	SettingsOf        func(name string) string
-	MakePublicTitle   func(name string) string
-	RemoveDomain      func(name string) string
-	RemoveDomainTitle func(name string) string
-	CorsHeaders       func(names string) string
-	CorsExposes       func(names string) string
-	CorsCached        func(span string) string
-	DeleteWhen        func(when string) string
-	MoveWhen          func(class string, when string) string
-	AbortWhen         func(when string) string
-	After             func(span string) string
-	OnDay             func(day string) string
-	BadJson           func(line int, error_ string) string
-	EmptyTitle        func(name string) string
-	Emptying          func(name string) string
-	DeleteBucketTitle func(name string) string
-	BucketDeleted     func(name string) string
+	Texts                   map[string]string
+	CreatedBucket           func(name string) string
+	OnlyIn                  func(place string) string
+	Select                  func(name string) string
+	Selected                func(n int) string
+	LoadedSoFar             func(n int) string
+	PreviewCut              func(size string) string
+	DeleteOne               func(name string) string
+	DeleteMany              func(n int) string
+	Deleted                 func(n int) string
+	DeleteFolderTitle       func(name string) string
+	DeleteFolderText        func(prefix string) string
+	DeletingFolder          func(name string) string
+	DeletedSoFar            func(n int) string
+	ReplaceOne              func(name string) string
+	ReplaceMany             func(n int) string
+	AndMore                 func(n int) string
+	Transfers               func(n int) string
+	SentOf                  func(sent string, total string) string
+	Uploaded                func(n int) string
+	Downloaded              func(name string) string
+	TooLarge                func(limit string) string
+	CatalogText             func(bucket string) string
+	LinkUntil               func(name string, time_ string) string
+	UploadLinkUntil         func(name string, time_ string) string
+	BandwidthNote           func(size string) string
+	EndpointOf              func(jurisdiction string) string
+	ExpiresIn               func(when string) string
+	RevokeTitle             func(name string) string
+	Revoked                 func(name string) string
+	SettingsOf              func(name string) string
+	MakePublicTitle         func(name string) string
+	RemoveDomain            func(name string) string
+	RemoveDomainTitle       func(name string) string
+	CorsHeaders             func(names string) string
+	CorsExposes             func(names string) string
+	CorsCached              func(span string) string
+	DeleteWhen              func(when string) string
+	MoveWhen                func(class string, when string) string
+	AbortWhen               func(when string) string
+	After                   func(span string) string
+	OnDay                   func(day string) string
+	RemoveNotification      func(queue string, keys string) string
+	RemoveNotificationTitle func(queue string) string
+	BadJson                 func(line int, error_ string) string
+	EmptyTitle              func(name string) string
+	Emptying                func(name string) string
+	DeleteBucketTitle       func(name string) string
+	BucketDeleted           func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -297,6 +301,19 @@ const (
 	textNoCors
 	textLifecycle
 	textNoLifecycle
+	textNotifications
+	textNoNotifications
+	textAddNotification
+	textEvents
+	textObjectStored
+	textObjectDeleted
+	textEveryObject
+	textQueue
+	textQueueID
+	textChooseQueue
+	textNoQueues
+	textKeyStarts
+	textKeyEnds
 	textEditJson
 	textAddRule
 	textNotRules
@@ -451,6 +468,19 @@ var keyOfText = [numTexts]string{
 	"noCors",
 	"lifecycle",
 	"noLifecycle",
+	"notifications",
+	"noNotifications",
+	"addNotification",
+	"events",
+	"objectStored",
+	"objectDeleted",
+	"everyObject",
+	"queue",
+	"queueID",
+	"chooseQueue",
+	"noQueues",
+	"keyStarts",
+	"keyEnds",
 	"editJson",
 	"addRule",
 	"notRules",
@@ -603,6 +633,19 @@ CORS rules
 No rules
 Lifecycle rules
 No rules
+Event notifications
+No notifications
+Add notification
+Events
+Object created or overwritten
+Object deleted or expired
+every object
+Queue
+Queue ID
+Choose a queue
+No queues
+Key starts with
+Key ends with
 Edit as JSON
 Add rule
 The rules are a JSON array.
@@ -755,6 +798,19 @@ CORS 规则
 没有规则
 生命周期规则
 没有规则
+事件通知
+没有通知
+添加通知
+事件
+对象被创建或覆盖
+对象被删除或过期
+所有对象
+队列
+队列 ID
+选择队列
+没有队列
+键开头为
+键结尾为
 以 JSON 编辑
 添加规则
 规则应为 JSON 数组。
@@ -882,6 +938,8 @@ func init() {
 		i18n.MessageSpec{Key: "abortWhen", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "after", Params: []i18n.Param{{Name: "span", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "onDay", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeNotification", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}, {Name: "keys", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeNotificationTitle", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badJson", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}, {Name: "error", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "emptyTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "emptying", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -1042,6 +1100,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.OnDay != nil {
 		s.OnDay = t.OnDay
+	}
+	if t.RemoveNotification != nil {
+		s.RemoveNotification = t.RemoveNotification
+	}
+	if t.RemoveNotificationTitle != nil {
+		s.RemoveNotificationTitle = t.RemoveNotificationTitle
 	}
 	if t.BadJson != nil {
 		s.BadJson = t.BadJson
@@ -3827,6 +3891,187 @@ func (msgs Messages) OnDay(day string) string {
 		}
 	}
 }
+
+// Notifications says "Event notifications"
+// in the language the app shows under cx.
+func Notifications(cx *core.Scope) string { return textFor(cx, textNotifications) }
+
+// Notifications is the package's Notifications in the language of msgs.
+func (msgs Messages) Notifications() string { return msgs.text(textNotifications) }
+
+// NoNotifications says "No notifications"
+// in the language the app shows under cx.
+func NoNotifications(cx *core.Scope) string { return textFor(cx, textNoNotifications) }
+
+// NoNotifications is the package's NoNotifications in the language of msgs.
+func (msgs Messages) NoNotifications() string { return msgs.text(textNoNotifications) }
+
+// AddNotification says "Add notification"
+// in the language the app shows under cx.
+func AddNotification(cx *core.Scope) string { return textFor(cx, textAddNotification) }
+
+// AddNotification is the package's AddNotification in the language of msgs.
+func (msgs Messages) AddNotification() string { return msgs.text(textAddNotification) }
+
+// RemoveNotification says "Remove the notification to {queue}, {keys}"
+// in the language the app shows under cx.
+func RemoveNotification(cx *core.Scope, queue string, keys string) string {
+	return For(cx).RemoveNotification(queue, keys)
+}
+
+// RemoveNotification is the package's RemoveNotification in the language of msgs.
+func (msgs Messages) RemoveNotification(queue string, keys string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveNotification(queue, keys))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeNotification", queue, keys); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveNotification; f != nil {
+					return f(queue, keys)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeNotification", queue, keys); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveNotification; f != nil {
+					return f(queue, keys)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove the notification to " + msgs.arg(queue) + ", " + msgs.arg(keys)
+		case "zh-Hans":
+			return "移除发往 " + queue + " 的通知，" + keys
+		}
+	}
+}
+
+// RemoveNotificationTitle says "Stop telling {queue}?"
+// in the language the app shows under cx.
+func RemoveNotificationTitle(cx *core.Scope, queue string) string {
+	return For(cx).RemoveNotificationTitle(queue)
+}
+
+// RemoveNotificationTitle is the package's RemoveNotificationTitle in the language of msgs.
+func (msgs Messages) RemoveNotificationTitle(queue string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveNotificationTitle(queue))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeNotificationTitle", queue); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveNotificationTitle; f != nil {
+					return f(queue)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeNotificationTitle", queue); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveNotificationTitle; f != nil {
+					return f(queue)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Stop telling " + msgs.arg(queue) + "?"
+		case "zh-Hans":
+			return "不再通知 " + queue + "？"
+		}
+	}
+}
+
+// Events says "Events"
+// in the language the app shows under cx.
+func Events(cx *core.Scope) string { return textFor(cx, textEvents) }
+
+// Events is the package's Events in the language of msgs.
+func (msgs Messages) Events() string { return msgs.text(textEvents) }
+
+// ObjectStored says "Object created or overwritten"
+// in the language the app shows under cx.
+func ObjectStored(cx *core.Scope) string { return textFor(cx, textObjectStored) }
+
+// ObjectStored is the package's ObjectStored in the language of msgs.
+func (msgs Messages) ObjectStored() string { return msgs.text(textObjectStored) }
+
+// ObjectDeleted says "Object deleted or expired"
+// in the language the app shows under cx.
+func ObjectDeleted(cx *core.Scope) string { return textFor(cx, textObjectDeleted) }
+
+// ObjectDeleted is the package's ObjectDeleted in the language of msgs.
+func (msgs Messages) ObjectDeleted() string { return msgs.text(textObjectDeleted) }
+
+// EveryObject says "every object"
+// in the language the app shows under cx.
+func EveryObject(cx *core.Scope) string { return textFor(cx, textEveryObject) }
+
+// EveryObject is the package's EveryObject in the language of msgs.
+func (msgs Messages) EveryObject() string { return msgs.text(textEveryObject) }
+
+// Queue says "Queue"
+// in the language the app shows under cx.
+func Queue(cx *core.Scope) string { return textFor(cx, textQueue) }
+
+// Queue is the package's Queue in the language of msgs.
+func (msgs Messages) Queue() string { return msgs.text(textQueue) }
+
+// QueueID says "Queue ID"
+// in the language the app shows under cx.
+func QueueID(cx *core.Scope) string { return textFor(cx, textQueueID) }
+
+// QueueID is the package's QueueID in the language of msgs.
+func (msgs Messages) QueueID() string { return msgs.text(textQueueID) }
+
+// ChooseQueue says "Choose a queue"
+// in the language the app shows under cx.
+func ChooseQueue(cx *core.Scope) string { return textFor(cx, textChooseQueue) }
+
+// ChooseQueue is the package's ChooseQueue in the language of msgs.
+func (msgs Messages) ChooseQueue() string { return msgs.text(textChooseQueue) }
+
+// NoQueues says "No queues"
+// in the language the app shows under cx.
+func NoQueues(cx *core.Scope) string { return textFor(cx, textNoQueues) }
+
+// NoQueues is the package's NoQueues in the language of msgs.
+func (msgs Messages) NoQueues() string { return msgs.text(textNoQueues) }
+
+// KeyStarts says "Key starts with"
+// in the language the app shows under cx.
+func KeyStarts(cx *core.Scope) string { return textFor(cx, textKeyStarts) }
+
+// KeyStarts is the package's KeyStarts in the language of msgs.
+func (msgs Messages) KeyStarts() string { return msgs.text(textKeyStarts) }
+
+// KeyEnds says "Key ends with"
+// in the language the app shows under cx.
+func KeyEnds(cx *core.Scope) string { return textFor(cx, textKeyEnds) }
+
+// KeyEnds is the package's KeyEnds in the language of msgs.
+func (msgs Messages) KeyEnds() string { return msgs.text(textKeyEnds) }
 
 // EditJson says "Edit as JSON"
 // in the language the app shows under cx.
