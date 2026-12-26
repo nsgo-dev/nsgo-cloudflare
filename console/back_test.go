@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -48,6 +49,9 @@ import (
 
 // alone are the views of an account's services as an app shows one by itself, by the services' IDs.
 var alone = map[string]func(s *session.Session, item string, back func()) core.Node{
+	"home": func(s *session.Session, _ string, back func()) core.Node {
+		return home.View{Session: s, AccountID: cftest.AccountID, Back: back}
+	},
 	"zones": func(s *session.Session, item string, back func()) core.Node {
 		return zones.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},

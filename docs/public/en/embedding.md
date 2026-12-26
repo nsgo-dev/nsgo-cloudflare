@@ -55,7 +55,8 @@ Some take more:
 | `AccountID` | `dns`, `rules`, `firewall`; `Caching`, `SSL`, `Speed` and `HealthChecks` of `zones` | Has **Open in dashboard** go to the account without asking which |
 | `Free` | `dns`, `HealthChecks` of `zones` | Leaves out what a zone on the free plan does not have, such as tags of DNS records |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
-| `Item` | Every one that lists what has a page: all but `account`, `audit`, `billing` and those of a website | Opens the item with this ID or name over the list, with its jurisdiction or namespace before it where the package says so, as in `eu/backups` for `r2`. One that is gone says so and leaves the list |
+| `Item` | Every one that lists what has a page: all but `home`, `account`, `audit`, `billing` and those of a website | Opens the item with this ID or name over the list, with its jurisdiction or namespace before it where the package says so, as in `eu/backups` for `r2`. One that is gone says so and leaves the list |
+| `Open` | `home` | Opens what a row is about, given the ID of its service and that service's `Item`. The console sets it itself |
 | `Page` | `zones` | Opens the page with this ID over the overview of the website `Item` |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
 

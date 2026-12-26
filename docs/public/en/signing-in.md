@@ -24,6 +24,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 
 | For | Keys |
 | --- | --- |
+| Home | `account_analytics` (read), `zone` (read), `analytics` (read), `argotunnel` (read), `page` (read) |
 | Websites | `zone`, `zone_settings`, `cache` (purge), `ssl_and_certificates`, `analytics` (read) |
 | DNS | `dns` |
 | Email | `email_routing_rule`, `email_routing_address`, `workers_scripts` (read) |

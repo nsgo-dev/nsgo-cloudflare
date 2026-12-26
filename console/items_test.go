@@ -62,7 +62,7 @@ func TestItems(t *testing.T) {
 	for _, s := range console.Services() {
 		c, ok := items[s.ID]
 		if !ok {
-			if s.ID != "account" && s.ID != "audit" && s.ID != "billing" {
+			if s.ID != "home" && s.ID != "account" && s.ID != "audit" && s.ID != "billing" {
 				t.Errorf("nothing opens an item of %s", s.ID)
 			}
 			continue
@@ -143,7 +143,7 @@ func TestPlace(t *testing.T) {
 		lead(console.Place{Service: "workers", Item: "acme-api"})
 		app.WaitFor("id:worker", wait)
 		lead(console.Place{Service: "nowhere", Item: "acme-api"})
-		app.WaitFor("id:zones", wait)
+		app.WaitFor("id:home", wait)
 		if app.Exists("text:Not found") {
 			t.Error("the item of an unknown service was looked for")
 		}

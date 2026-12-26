@@ -55,7 +55,8 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 | `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL`、`Speed` 和 `HealthChecks` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
 | `Free` | `dns`；`zones` 的 `HealthChecks` | 隐藏免费计划的网站没有的内容，例如 DNS 记录的标签 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
-| `Item` | 列表里的项目有自己页面的全部服务，即除 `account`、`audit`、`billing` 和单个网站的视图以外 | 在列表之上直接打开这个 ID 或名称的项目。有管辖区或命名空间时写在前面，例如 `r2` 的 `eu/backups`，具体见各个包的说明。项目已不存在时会提示，并留在列表 |
+| `Item` | 列表里的项目有自己页面的全部服务，即除 `home`、`account`、`audit`、`billing` 和单个网站的视图以外 | 在列表之上直接打开这个 ID 或名称的项目。有管辖区或命名空间时写在前面，例如 `r2` 的 `eu/backups`，具体见各个包的说明。项目已不存在时会提示，并留在列表 |
+| `Open` | `home` | 打开一行所指的内容，参数是服务的 ID 和该服务的 `Item`。控制台会自己设置它 |
 | `Page` | `zones` | 在网站 `Item` 的概览之上直接打开这个 ID 的页面 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 

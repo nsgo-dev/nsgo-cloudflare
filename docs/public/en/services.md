@@ -13,6 +13,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 
 | Section | Package | Covers |
 | --- | --- | --- |
+| | `home` | The account at a glance: requests and errors of Workers and websites in the last 24 hours, websites that are not active, tunnels that lost connections and projects whose latest deployment failed, each leading to its place |
 | Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS, edge certificates and origin certificates made on your device, security settings, speed and network settings, health checks of its servers |
 | | `registrar` | Domains registered with Cloudflare: expiry, auto-renew, transfer lock, contacts; finding others and registering them |
 | | `webanalytics` | Web Analytics: sites and their snippets, rules, visits, page views, top pages, countries, referrers, browsers, Core Web Vitals |

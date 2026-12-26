@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -46,6 +47,9 @@ import (
 // Services are all this module has, in the sidebar's order. The slice is the caller's to change. own are the pages an app has for each website, which its overview opens beside the console's.
 func Services(own ...zones.Page) []Service {
 	return []Service{
+		{ID: "home", Section: func(*core.Scope) string { return "" }, Title: locales.Home, Icon: lucide.House, Permissions: []Permission{read("account_analytics"), read("zone"), read("analytics"), read("argotunnel"), read("page")}, View: func(s *session.Session, a session.Account) core.Node {
+			return home.View{Session: s, AccountID: a.ID}
+		}},
 		{ID: "zones", Section: locales.Domains, Title: locales.Zones, Icon: lucide.Globe, Permissions: slices.Concat(websitePermissions, dnsPermissions, emailPermissions, rulesPermissions, firewallPermissions), items: zoneItems, pages: append(zonePages(), own...), View: func(s *session.Session, a session.Account) core.Node {
 			return zones.View{Session: s, AccountID: a.ID, Pages: append(zonePages(), own...)}
 		}},

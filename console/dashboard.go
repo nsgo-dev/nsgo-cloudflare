@@ -14,7 +14,7 @@ var dashboards = []struct {
 	// page is the website's.
 	page string
 }{
-	{kit.DashZones, "zones", ""}, {kit.DashZone, "zones", ""}, {"{}/dns", "zones", "dns"}, {"{}/email", "zones", "email"}, {"{}/caching", "zones", "caching"}, {kit.DashSSL, "zones", "ssl"}, {kit.DashSecurity, "zones", "security"}, {"{}/security", "zones", "firewall"},
+	{kit.DashHome, "home", ""}, {kit.DashZones, "zones", ""}, {kit.DashZone, "zones", ""}, {"{}/dns", "zones", "dns"}, {"{}/email", "zones", "email"}, {"{}/caching", "zones", "caching"}, {kit.DashSSL, "zones", "ssl"}, {kit.DashSecurity, "zones", "security"}, {"{}/security", "zones", "firewall"},
 	{"{}/speed", "zones", "speed"}, {kit.DashHealth, "zones", "health"}, {"{}/rules", "zones", "rules"}, {kit.DashErrorPages, "zones", "rules"},
 	{kit.DashWorkers, "workers", ""}, {"workers/services/view/{}", "workers", ""}, {kit.DashDurableObjects, "durableobjects", ""}, {kit.DashNamespace, "durableobjects", ""}, {kit.DashWorkflows, "workflows", ""}, {kit.DashWorkflow, "workflows", ""},
 	{kit.DashPages, "pages", ""}, {kit.DashQueues, "queues", ""}, {kit.DashQueue, "queues", ""}, {"r2", "r2", ""}, {kit.DashBucket, "r2", ""}, {kit.DashD1, "d1", ""}, {kit.DashDatabase, "d1", ""}, {"workers/kv", "kv", ""}, {kit.DashKVNamespace, "kv", ""},

@@ -20,6 +20,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -69,7 +70,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling,
+	"home": readHome, "zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling,
 }
 
 func TestRead(t *testing.T) {
@@ -221,6 +222,16 @@ func readTunnels(t *testing.T, ctx context.Context, s *session.Session, account 
 			report[tunnels.Config](t, "config", nil)(c.Config(ctx, account, u.ID))
 		}
 	}
+}
+
+func readHome(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := home.NewClient(s)
+	numbers := func(l home.Load) int { return len(l.Failing) }
+	report(t, "Workers with errors", numbers)(c.Workers(ctx, account))
+	websites := report(t, "websites", many[home.Website])(c.Websites(ctx, account))
+	report(t, "websites with errors", numbers)(c.Traffic(ctx, websites[:min(len(websites), 10)]))
+	report(t, "tunnels at a glance", many[home.Tunnel])(c.Tunnels(ctx, account))
+	report(t, "projects at a glance", many[home.Project])(c.Projects(ctx, account))
 }
 
 func readTurnstile(t *testing.T, ctx context.Context, s *session.Session, account string) {

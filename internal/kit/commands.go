@@ -128,6 +128,17 @@ func (c *Commands) Switcher() *Switcher {
 	return c.console
 }
 
+// Lead is how a view of a console opens what another service has.
+type Lead struct {
+	// To shows an item of a service, the service's first page without one.
+	To func(service, item string)
+	// Has reports whether the console shows the service.
+	Has func(service string) bool
+}
+
+// LeadKey is provided by a console.
+var LeadKey = core.NewKey[*Lead]("nsgo-cloudflare lead", nil)
+
 // ProvideSwitcher gives the app's commands those of a console, for as long as cx lives.
 func ProvideSwitcher(cx *core.Scope, s *Switcher) {
 	c := CommandsKey.Use(cx)

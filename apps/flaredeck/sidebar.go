@@ -149,15 +149,20 @@ func (s *state) moveService(id string, by int) {
 // sidebarSettings are the services by their sections, each with a switch and with what moves it.
 func (s *state) sidebarSettings(cx *core.Scope, inset core.Edges) core.Node {
 	sections := func() []section { return s.sidebar.Get().sections(cx, s.all) }
+	// top is how many sections have no heading, as Home has none: under another's heading they would seem to be part of it, so they stay first.
+	top := func() int { return len(slices.DeleteFunc(sections(), func(x section) bool { return x.title != "" })) }
 	row := core.Style{Gap: 4, MinHeight: core.Pt(40), AlignItems: core.AlignCenter}
 	return core.VStack(core.Style{Gap: 12, Padding: inset},
 		core.Each(sections, func(x section) string { return x.title }, func(cx *core.Scope, at func() section, index func() int) core.Node {
 			title := core.Untracked(cx, at).title
 			services := func() []console.Service { return at().services }
-			return core.VStack(core.Style{},
-				core.HStack(row.Merge(core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}),
+			var heading core.Node
+			if title != "" {
+				heading = core.HStack(row.Merge(core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}),
 					core.Text{Content: title, Role: core.RoleHeader, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium, FlexGrow: 1, FlexShrink: core.Shrink(1)})},
-					movers(cx, title, index, func() int { return len(sections()) }, func(by int) { s.moveSection(title, by) })),
+					movers(cx, title, func() int { return index() - top() }, func() int { return len(sections()) - top() }, func(by int) { s.moveSection(title, by) }))
+			}
+			return core.VStack(core.Style{}, heading,
 				core.Each(services, func(v console.Service) string { return v.ID }, func(cx *core.Scope, at func() console.Service, index func() int) core.Node {
 					v := core.Untracked(cx, at)
 					title := v.Title(cx)
