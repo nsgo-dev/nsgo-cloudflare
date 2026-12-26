@@ -51,6 +51,11 @@ amount: "Amount"
 due:
   message: "{amount} due"
 kind: "Type"
+charge:
+  message: "Charge"
+  description: "What an entry of the billing history is, beside a refund."
+refund: "Refund"
+subscription: "Subscription"
 invoice: "Invoice"
 limits: "Limits"
 byProduct: "Workers and Durable Objects"

@@ -139,6 +139,9 @@ const (
 	textDate
 	textAmount
 	textKind
+	textCharge
+	textRefund
+	textSubscription
 	textInvoice
 	textLimits
 	textByProduct
@@ -208,6 +211,9 @@ var keyOfText = [numTexts]string{
 	"date",
 	"amount",
 	"kind",
+	"charge",
+	"refund",
+	"subscription",
 	"invoice",
 	"limits",
 	"byProduct",
@@ -237,21 +243,23 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("BillingUsageSubscriptionsHistoryCloudflare reports the usage of pay-as-you-go accounts onlyNothing used in this periodBilling periodCurrent periodUsage so farUsage costProductsPlans and add-ons are billed on top.Total usageBillable usageDaysNo subscriptionsSearch subscriptionsNothing matchesNameWebsiteStatusPriceBy contractFreeActiveTrialCancelledAwaiting paymentPaidFailedExpiredNo billing historySearch historyDescriptionDateAmountTypeInvoiceLimitsWorkers and Durable ObjectsWhole accountAddAdd limit or alertEdit limit or alertAdd budget alertEdit budget alertOffNearly reachedReachedCloudflare does not offer these limits for this account yetCost so far unavailableProductAmount (USD)An amount above zero, such as 50 or 12.50When it is reachedStop the productOnly send an emailEmail at 80% and at 100%Email addressesEnabledSavedDeletedThis was changed elsewhere. Refresh, then try again.",
+var textsEn = i18n.NewTexts("BillingUsageSubscriptionsHistoryCloudflare reports the usage of pay-as-you-go accounts onlyNothing used in this periodBilling periodCurrent periodUsage so farUsage costProductsPlans and add-ons are billed on top.Total usageBillable usageDaysNo subscriptionsSearch subscriptionsNothing matchesNameWebsiteStatusPriceBy contractFreeActiveTrialCancelledAwaiting paymentPaidFailedExpiredNo billing historySearch historyDescriptionDateAmountTypeChargeRefundSubscriptionInvoiceLimitsWorkers and Durable ObjectsWhole accountAddAdd limit or alertEdit limit or alertAdd budget alertEdit budget alertOffNearly reachedReachedCloudflare does not offer these limits for this account yetCost so far unavailableProductAmount (USD)An amount above zero, such as 50 or 12.50When it is reachedStop the productOnly send an emailEmail at 80% and at 100%Email addressesEnabledSavedDeletedThis was changed elsewhere. Refresh, then try again.",
 	[]uint16{
 		7, 5, 13, 7, 59, 27, 14, 14, 12, 10, 8, 36, 11, 14, 4, 16,
 		20, 15, 4, 7, 6, 5, 11, 4, 6, 5, 9, 16, 4, 6, 7, 18,
-		14, 11, 4, 6, 4, 7, 6, 27, 13, 3, 18, 19, 16, 17, 3, 14,
-		7, 59, 23, 7, 12, 41, 18, 16, 18, 24, 15, 7, 5, 7, 52,
+		14, 11, 4, 6, 4, 6, 6, 12, 7, 6, 27, 13, 3, 18, 19, 16,
+		17, 3, 14, 7, 59, 23, 7, 12, 41, 18, 16, 18, 24, 15, 7, 5,
+		7, 52,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账单用量订阅历史Cloudflare 只提供按量付费账户的用量这个周期没有用量账单周期当前周期目前的用量费用用量费用产品套餐和附加服务另外计费。总用量计费用量每日没有订阅搜索订阅没有匹配的内容名称网站状态价格按合同免费有效试用已取消等待付款已付款失败已过期没有账单历史搜索历史说明日期金额类型发票限额Workers 和 Durable Objects整个账户添加添加限额或提醒编辑限额或提醒添加预算提醒编辑预算提醒关即将达到已达到Cloudflare 尚未对此账户提供这些限额目前的费用暂时无法获取产品金额（美元）大于零的金额，例如 50 或 12.50达到时停用该产品只发邮件达到 80% 和 100% 时通知的邮箱邮箱地址启用已保存已删除此内容已在别处更改。请刷新后重试。",
+var textsZhHans = i18n.NewTexts("账单用量订阅历史Cloudflare 只提供按量付费账户的用量这个周期没有用量账单周期当前周期目前的用量费用用量费用产品套餐和附加服务另外计费。总用量计费用量每日没有订阅搜索订阅没有匹配的内容名称网站状态价格按合同免费有效试用已取消等待付款已付款失败已过期没有账单历史搜索历史说明日期金额类型扣款退款订阅发票限额Workers 和 Durable Objects整个账户添加添加限额或提醒编辑限额或提醒添加预算提醒编辑预算提醒关即将达到已达到Cloudflare 尚未对此账户提供这些限额目前的费用暂时无法获取产品金额（美元）大于零的金额，例如 50 或 12.50达到时停用该产品只发邮件达到 80% 和 100% 时通知的邮箱邮箱地址启用已保存已删除此内容已在别处更改。请刷新后重试。",
 	[]uint16{
 		6, 6, 6, 6, 47, 24, 12, 12, 21, 12, 6, 36, 9, 12, 6, 12,
 		12, 21, 6, 6, 6, 6, 9, 6, 6, 6, 9, 12, 9, 6, 9, 18,
-		12, 6, 6, 6, 6, 6, 6, 27, 12, 6, 21, 21, 18, 18, 3, 12,
-		9, 47, 33, 6, 18, 40, 9, 15, 12, 38, 12, 6, 9, 9, 51,
+		12, 6, 6, 6, 6, 6, 6, 6, 6, 6, 27, 12, 6, 21, 21, 18,
+		18, 3, 12, 9, 47, 33, 6, 18, 40, 9, 15, 12, 38, 12, 6, 9,
+		9, 51,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1037,6 +1045,29 @@ func Kind(cx *core.Scope) string { return textFor(cx, textKind) }
 
 // Kind is the package's Kind in the language of msgs.
 func (msgs Messages) Kind() string { return msgs.text(textKind) }
+
+// Charge says "Charge"
+// in the language the app shows under cx.
+//
+// What an entry of the billing history is, beside a refund.
+func Charge(cx *core.Scope) string { return textFor(cx, textCharge) }
+
+// Charge is the package's Charge in the language of msgs.
+func (msgs Messages) Charge() string { return msgs.text(textCharge) }
+
+// Refund says "Refund"
+// in the language the app shows under cx.
+func Refund(cx *core.Scope) string { return textFor(cx, textRefund) }
+
+// Refund is the package's Refund in the language of msgs.
+func (msgs Messages) Refund() string { return msgs.text(textRefund) }
+
+// Subscription says "Subscription"
+// in the language the app shows under cx.
+func Subscription(cx *core.Scope) string { return textFor(cx, textSubscription) }
+
+// Subscription is the package's Subscription in the language of msgs.
+func (msgs Messages) Subscription() string { return msgs.text(textSubscription) }
 
 // Invoice says "Invoice"
 // in the language the app shows under cx.

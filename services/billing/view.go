@@ -224,7 +224,7 @@ func (p *page) historyView(cx *core.Scope) core.Node {
 			shown := func() []Entry {
 				q := p.query.Get()
 				return slices.DeleteFunc(slices.Clone(get()), func(e Entry) bool {
-					return !kit.Matches(q, entryTitle(e), e.Type, e.Invoice, outcome(cx, e))
+					return !kit.Matches(q, entryTitle(e), e.Type, kindText(cx, e.Type), e.Invoice, outcome(cx, e))
 				})
 			}
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.FilterHistory(cx))),
@@ -279,6 +279,19 @@ func outcome(cx *core.Scope, e Entry) string {
 	return e.Status
 }
 
+// kindText is an entry's type or action. The API lists no values for them, so one not seen yet shows as it came.
+func kindText(cx *core.Scope, word string) string {
+	switch strings.ToLower(word) {
+	case "charge":
+		return locales.Charge(cx)
+	case "refund":
+		return locales.Refund(cx)
+	case "subscription":
+		return locales.Subscription(cx)
+	}
+	return word
+}
+
 func (p *page) entryInfo(cx *core.Scope) core.Node {
 	e := p.entry.Get()
 	var rows []core.Node
@@ -290,7 +303,7 @@ func (p *page) entryInfo(cx *core.Scope) core.Node {
 	add(locales.Amount(cx), money(cx, e.Amount), "entry-amount")
 	add(locales.Status(cx), outcome(cx, e), "entry-status")
 	add(locales.Date(cx), kit.Time(cx, e.Time), "entry-date")
-	add(locales.Kind(cx), strings.Trim(e.Type+", "+e.Action, ", "), "entry-kind")
+	add(locales.Kind(cx), strings.Trim(kindText(cx, e.Type)+" · "+kindText(cx, e.Action), " ·"), "entry-kind")
 	if e.Invoice != "" {
 		rows = append(rows, kit.Value(cx, locales.Invoice(cx), func() string { return e.Invoice }))
 	}

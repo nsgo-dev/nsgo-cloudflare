@@ -180,7 +180,7 @@ func TestHistoryPage(t *testing.T) {
 	app.Type("id:search", "load")
 	app.WaitForGone("text:-$6.33", wait)
 	app.Press("text:Load Balancing")
-	app.WaitFor("id:entry-info >> text:charge, subscription", wait)
+	app.WaitFor("id:entry-info >> text:Charge · Subscription", wait)
 	app.Press("label:Copy Invoice")
 	if got := app.Clipboard; !strings.HasPrefix(got, "IN-") {
 		t.Errorf("the clipboard has %q", got)

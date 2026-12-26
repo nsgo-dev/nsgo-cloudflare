@@ -414,6 +414,8 @@ func TestLimitsPhone(t *testing.T) {
 		}
 		if len(bars) < 3 {
 			t.Errorf("%s: %d bars", locale, len(bars))
+		} else if width := bars[0].Frame.Size.Width; width < 250 {
+			t.Errorf("%s: a bar has only %v of the row", locale, width)
 		}
 		app.Press("id:add-limit")
 		app.WaitFor("id:limit-form", wait)
