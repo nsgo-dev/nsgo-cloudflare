@@ -65,6 +65,7 @@ var Parameters = map[string][]string{
 	"DeleteVariableTitle":  {"name"},
 	"DeleteProjectTitle":   {"name"},
 	"DeleteProjectText":    {"host"},
+	"Except":               {"all", "rules"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -84,6 +85,7 @@ type Translation struct {
 	DeleteVariableTitle  func(name string) string
 	DeleteProjectTitle   func(name string) string
 	DeleteProjectText    func(host string) string
+	Except               func(all string, rules string) string
 }
 
 var supplyMu sync.Mutex
@@ -194,14 +196,27 @@ const (
 	textOutput
 	textRoot
 	textCache
-	textCacheOn
-	textCacheOff
+	textSettingOn
+	textSettingOff
 	textNone
 	textBuildSaved
 	textClearCache
 	textCacheCleared
 	textDeleteProject
 	textProjectDeleted
+	textEditGit
+	textProductionPushes
+	textPreviewPushes
+	textAllBranches
+	textSomeBranches
+	textWatchedPaths
+	textAllPaths
+	textPrComments
+	textBranchIncludes
+	textBranchExcludes
+	textPathIncludes
+	textPathExcludes
+	textStarRule
 	numTexts
 )
 
@@ -310,18 +325,31 @@ var keyOfText = [numTexts]string{
 	"output",
 	"root",
 	"cache",
-	"cacheOn",
-	"cacheOff",
+	"settingOn",
+	"settingOff",
 	"none",
 	"buildSaved",
 	"clearCache",
 	"cacheCleared",
 	"deleteProject",
 	"projectDeleted",
+	"editGit",
+	"productionPushes",
+	"previewPushes",
+	"allBranches",
+	"someBranches",
+	"watchedPaths",
+	"allPaths",
+	"prComments",
+	"branchIncludes",
+	"branchExcludes",
+	"pathIncludes",
+	"pathExcludes",
+	"starRule",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deleted",
+var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.",
 	[]uint16{
 		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
 		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
@@ -329,11 +357,12 @@ var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects ma
 		25, 3, 5, 9, 12, 14, 6, 17, 21, 9, 22, 23, 18, 10, 11, 17,
 		16, 12, 14, 6, 7, 10, 11, 7, 5, 7, 12, 8, 9, 11, 6, 19,
 		12, 10, 4, 5, 9, 7, 9, 12, 29, 35, 39, 70, 34, 7, 4, 17,
-		5, 14, 7, 16, 14, 11, 2, 3, 4, 24, 17, 19, 14, 15,
+		5, 14, 7, 16, 14, 11, 2, 3, 4, 24, 17, 19, 14, 15, 21, 22,
+		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除",
+var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。",
 	[]uint16{
 		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
 		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
@@ -341,7 +370,8 @@ var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹�
 		27, 6, 6, 12, 18, 18, 9, 18, 21, 6, 21, 18, 15, 12, 6, 21,
 		21, 15, 15, 6, 9, 12, 9, 9, 6, 6, 12, 10, 7, 12, 6, 18,
 		12, 12, 6, 3, 6, 6, 9, 12, 30, 30, 36, 60, 34, 6, 6, 12,
-		6, 12, 6, 12, 9, 12, 6, 6, 3, 30, 18, 21, 12, 15,
+		6, 12, 6, 12, 9, 12, 6, 6, 3, 30, 18, 21, 12, 15, 12, 12,
+		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -425,6 +455,7 @@ func init() {
 		i18n.MessageSpec{Key: "deleteVariableTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteProjectTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteProjectText", Params: []i18n.Param{{Name: "host", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "except", Params: []i18n.Param{{Name: "all", Kind: i18n.ParamString}, {Name: "rules", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -490,6 +521,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteProjectText != nil {
 		s.DeleteProjectText = t.DeleteProjectText
+	}
+	if t.Except != nil {
+		s.Except = t.Except
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1618,19 +1652,19 @@ func Cache(cx *core.Scope) string { return textFor(cx, textCache) }
 // Cache is the package's Cache in the language of msgs.
 func (msgs Messages) Cache() string { return msgs.text(textCache) }
 
-// CacheOn says "On"
+// SettingOn says "On"
 // in the language the app shows under cx.
-func CacheOn(cx *core.Scope) string { return textFor(cx, textCacheOn) }
+func SettingOn(cx *core.Scope) string { return textFor(cx, textSettingOn) }
 
-// CacheOn is the package's CacheOn in the language of msgs.
-func (msgs Messages) CacheOn() string { return msgs.text(textCacheOn) }
+// SettingOn is the package's SettingOn in the language of msgs.
+func (msgs Messages) SettingOn() string { return msgs.text(textSettingOn) }
 
-// CacheOff says "Off"
+// SettingOff says "Off"
 // in the language the app shows under cx.
-func CacheOff(cx *core.Scope) string { return textFor(cx, textCacheOff) }
+func SettingOff(cx *core.Scope) string { return textFor(cx, textSettingOff) }
 
-// CacheOff is the package's CacheOff in the language of msgs.
-func (msgs Messages) CacheOff() string { return msgs.text(textCacheOff) }
+// SettingOff is the package's SettingOff in the language of msgs.
+func (msgs Messages) SettingOff() string { return msgs.text(textSettingOff) }
 
 // None says "None"
 // in the language the app shows under cx.
@@ -1759,3 +1793,139 @@ func ProjectDeleted(cx *core.Scope) string { return textFor(cx, textProjectDelet
 
 // ProjectDeleted is the package's ProjectDeleted in the language of msgs.
 func (msgs Messages) ProjectDeleted() string { return msgs.text(textProjectDeleted) }
+
+// EditGit says "Automatic deployments"
+// in the language the app shows under cx.
+func EditGit(cx *core.Scope) string { return textFor(cx, textEditGit) }
+
+// EditGit is the package's EditGit in the language of msgs.
+func (msgs Messages) EditGit() string { return msgs.text(textEditGit) }
+
+// ProductionPushes says "Production deployments"
+// in the language the app shows under cx.
+func ProductionPushes(cx *core.Scope) string { return textFor(cx, textProductionPushes) }
+
+// ProductionPushes is the package's ProductionPushes in the language of msgs.
+func (msgs Messages) ProductionPushes() string { return msgs.text(textProductionPushes) }
+
+// PreviewPushes says "Preview deployments"
+// in the language the app shows under cx.
+func PreviewPushes(cx *core.Scope) string { return textFor(cx, textPreviewPushes) }
+
+// PreviewPushes is the package's PreviewPushes in the language of msgs.
+func (msgs Messages) PreviewPushes() string { return msgs.text(textPreviewPushes) }
+
+// AllBranches says "All branches"
+// in the language the app shows under cx.
+func AllBranches(cx *core.Scope) string { return textFor(cx, textAllBranches) }
+
+// AllBranches is the package's AllBranches in the language of msgs.
+func (msgs Messages) AllBranches() string { return msgs.text(textAllBranches) }
+
+// SomeBranches says "Some branches"
+// in the language the app shows under cx.
+func SomeBranches(cx *core.Scope) string { return textFor(cx, textSomeBranches) }
+
+// SomeBranches is the package's SomeBranches in the language of msgs.
+func (msgs Messages) SomeBranches() string { return msgs.text(textSomeBranches) }
+
+// WatchedPaths says "Watched paths"
+// in the language the app shows under cx.
+func WatchedPaths(cx *core.Scope) string { return textFor(cx, textWatchedPaths) }
+
+// WatchedPaths is the package's WatchedPaths in the language of msgs.
+func (msgs Messages) WatchedPaths() string { return msgs.text(textWatchedPaths) }
+
+// AllPaths says "All paths"
+// in the language the app shows under cx.
+func AllPaths(cx *core.Scope) string { return textFor(cx, textAllPaths) }
+
+// AllPaths is the package's AllPaths in the language of msgs.
+func (msgs Messages) AllPaths() string { return msgs.text(textAllPaths) }
+
+// Except says "{all} except {rules}"
+// in the language the app shows under cx.
+//
+// all is a word such as All branches, or a list of rules; rules is a list of rules such as dependabot/*.
+func Except(cx *core.Scope, all string, rules string) string { return For(cx).Except(all, rules) }
+
+// Except is the package's Except in the language of msgs.
+func (msgs Messages) Except(all string, rules string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Except(all, rules))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "except", all, rules); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Except; f != nil {
+					return f(all, rules)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "except", all, rules); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Except; f != nil {
+					return f(all, rules)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(all) + " except " + msgs.arg(rules)
+		case "zh-Hans":
+			return all + "，" + rules + " 除外"
+		}
+	}
+}
+
+// PrComments says "Comment on pull requests"
+// in the language the app shows under cx.
+func PrComments(cx *core.Scope) string { return textFor(cx, textPrComments) }
+
+// PrComments is the package's PrComments in the language of msgs.
+func (msgs Messages) PrComments() string { return msgs.text(textPrComments) }
+
+// BranchIncludes says "Branches to deploy, one per line"
+// in the language the app shows under cx.
+func BranchIncludes(cx *core.Scope) string { return textFor(cx, textBranchIncludes) }
+
+// BranchIncludes is the package's BranchIncludes in the language of msgs.
+func (msgs Messages) BranchIncludes() string { return msgs.text(textBranchIncludes) }
+
+// BranchExcludes says "Branches to skip, one per line"
+// in the language the app shows under cx.
+func BranchExcludes(cx *core.Scope) string { return textFor(cx, textBranchExcludes) }
+
+// BranchExcludes is the package's BranchExcludes in the language of msgs.
+func (msgs Messages) BranchExcludes() string { return msgs.text(textBranchExcludes) }
+
+// PathIncludes says "Paths that start a deployment, one per line"
+// in the language the app shows under cx.
+func PathIncludes(cx *core.Scope) string { return textFor(cx, textPathIncludes) }
+
+// PathIncludes is the package's PathIncludes in the language of msgs.
+func (msgs Messages) PathIncludes() string { return msgs.text(textPathIncludes) }
+
+// PathExcludes says "Paths to ignore, one per line"
+// in the language the app shows under cx.
+func PathExcludes(cx *core.Scope) string { return textFor(cx, textPathExcludes) }
+
+// PathExcludes is the package's PathExcludes in the language of msgs.
+func (msgs Messages) PathExcludes() string { return msgs.text(textPathExcludes) }
+
+// StarRule says "* works only at the start or the end of a line."
+// in the language the app shows under cx.
+func StarRule(cx *core.Scope) string { return textFor(cx, textStarRule) }
+
+// StarRule is the package's StarRule in the language of msgs.
+func (msgs Messages) StarRule() string { return msgs.text(textStarRule) }

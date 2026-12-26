@@ -352,26 +352,20 @@ func (p *projectPage) settingsTab(cx *core.Scope, get func() Project) core.Node 
 		}})
 	}
 	git := func() bool { return get().Source != nil }
+	pushes := newGitForm(p, cx, get)
 	return core.Group{kit.Scroll(
 		ui.FormSection{Title: locales.Project(cx), Children: []core.Node{
 			detail(locales.Host(cx), detailText(func() string { return get().Subdomain }), kit.CopyButton(cx, locales.Host(cx), func() string { return get().Subdomain })),
 			detail(locales.From(cx), detailText(func() string { return sourceText(cx, get()) })),
-			core.Show{When: git, Then: func(cx *core.Scope) core.Node {
-				return detail(locales.ProductionBranch(cx), detailText(func() string { return get().ProductionBranch }))
-			}},
 			detail(locales.Created(cx), detailText(func() string { return kit.Time(cx, get().Created) })),
 		}},
+		pushes.section(cx),
 		core.Show{When: git, Then: func(cx *core.Scope) core.Node {
 			return ui.FormSection{Title: locales.Build(cx), Children: []core.Node{
 				setting(locales.Command(cx), "command", func(b BuildSettings) string { return b.Command }),
 				setting(locales.Output(cx), "output", func(b BuildSettings) string { return b.Output }),
 				setting(locales.Root(cx), "root", func(b BuildSettings) string { return b.Root }),
-				setting(locales.Cache(cx), "cache", func(b BuildSettings) string {
-					if b.Cache {
-						return locales.CacheOn(cx)
-					}
-					return locales.CacheOff(cx)
-				}),
+				setting(locales.Cache(cx), "cache", func(b BuildSettings) string { return onOff(cx, b.Cache) }),
 			}}
 		}},
 		ui.FormSection{Children: []core.Node{
@@ -391,5 +385,5 @@ func (p *projectPage) settingsTab(cx *core.Scope, get func() Project) core.Node 
 					})
 			}},
 		}},
-	), form}
+	), form, pushes.dialogs(cx)}
 }
