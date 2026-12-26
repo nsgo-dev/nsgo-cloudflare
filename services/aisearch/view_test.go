@@ -189,6 +189,9 @@ func TestSyncView(t *testing.T) {
 	app := open(t, s.Session(), 900, website, "overview")
 	app.WaitFor("id:count-outdated", wait)
 	app.WaitUntil(wait, func() bool { return len(app.Query("id:job")) == 5 })
+	if !app.Exists("id:state >> text:Ready") || !app.Exists("id:job >> text:Scheduled · Completed") || !app.Exists("id:job >> text:2 min 20 sec") {
+		t.Fatal("the state and the syncs are not in words")
+	}
 	app.Press("id:sync")
 	app.WaitFor("id:last-sync >> text:Under way", wait)
 	app.WaitForGone("id:last-sync >> text:Under way", long)

@@ -148,13 +148,15 @@ func typeName(cx *core.Scope, t string) string {
 	return t
 }
 
-// stateText is how an instance is. The API lists no values for its status, so that one shows as it came.
+// stateText is how an instance is. The API lists no values for its status, so one not seen yet shows as it came.
 func stateText(cx *core.Scope, i Instance) string {
 	switch {
 	case i.Off:
 		return locales.Off(cx)
 	case i.Paused:
 		return locales.Paused(cx)
+	case i.Status == "ready":
+		return locales.Ready(cx)
 	}
 	return i.Status
 }

@@ -323,7 +323,8 @@ func (g *playground) final(cx *core.Scope, r *run) core.Node {
 						g.chunk.Set(c)
 						g.reading.Set(true)
 					},
-					Below: core.Text{Content: strings.TrimSpace(c.Text), MaxLines: 3, Style: caption}, Control: kit.Aside(func() string { return score(cx, c.Score) })}
+					// A blank line between two paragraphs would be one of the three.
+					Below: core.Text{Content: strings.Join(strings.Fields(c.Text), " "), MaxLines: 3, Style: caption}, Control: kit.Aside(func() string { return score(cx, c.Score) })}
 			}
 			return ui.FormSection{Title: title(cx), Children: rows, TestID: "chunks"}
 		})
