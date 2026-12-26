@@ -78,7 +78,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 
 填好的表单不包含 Email Sending，因为 Cloudflare 的文档没有写出它的键名。要使用网站电子邮件页面的**发送**标签页，请在账户权限中加上 **Email Sending: Edit**。
 
-表单不会申请 Secrets Store 和 AI Search 的权限。要使用它们，请在表单里加上 **Account > Secrets Store: Edit**，或 **Account > AI Search: Edit** 和 **Account > AI Search: Run**。
+表单不会申请 Secrets Store 和 AI Search 的权限。要使用它们，请在表单里加上 **Account > Secrets Store: Edit**，或 **Account > AI Search: Edit** 和 **Account > AI Search: Run**。为 AI 网关添加提供商密钥时，密钥会存入 Secrets Store，因此也需要该权限。
 
 账户的第一个 AI 网关如果创建于 2026 年 9 月 24 日或之后，日志就在 Workers Logs 中。要查看它们，请加上 **Workers Observability: Read**，表单同样不会申请这项权限。
 
