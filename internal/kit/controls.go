@@ -33,6 +33,14 @@ func Bar(children ...core.Node) core.Node {
 	return core.HStack(core.Style{Gap: 8, Padding: core.Edges{Top: 10, Right: Gutter, Bottom: 8, Left: Gutter}}, children...)
 }
 
+// TabBar is a Bar of a page's tabs, with what filters the page while when holds. A window too narrow for both puts the filter under the tabs.
+func TabBar(tabs core.Node, when func() bool, filter func(cx *core.Scope) core.Node) core.Node {
+	return core.HStack(core.Style{Gap: 8, RowGap: 8, Wrap: core.Wrap, Padding: core.Edges{Top: 10, Right: Gutter, Bottom: 8, Left: Gutter}}, tabs,
+		core.Show{When: when, Then: func(cx *core.Scope) core.Node {
+			return core.HStack(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(160)}, filter(cx))
+		}})
+}
+
 // Matcher holds a normalized search query for repeated matching across many rows.
 type Matcher struct {
 	query string
