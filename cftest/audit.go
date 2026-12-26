@@ -107,8 +107,19 @@ func auditData(s *Server) {
 		}
 		return Page(r, slices.DeleteFunc(within(r, entries, timeOf), func(e map[string]any) bool {
 			actor := e["actor"].(map[string]any)
-			return !one(action(e)["type"], "action_type") || !one(action(e)["result"], "action_result") || !one(actor["email"], "actor_email") || !one(actor["ip_address"], "actor_ip_address") || !one(tokenName(actor), "actor_token_name")
+			return !one(action(e)["type"], "action_type") || !one(action(e)["result"], "action_result") || !one(actor["email"], "actor_email") || !one(actor["ip_address"], "actor_ip_address") || !one(tokenName(actor), "actor_token_name") ||
+				!one(e["resource"].(map[string]any)["product"], "resource_product") || !one(e["resource"].(map[string]any)["id"], "resource_id") || !one(zoneOf(e)["id"], "zone_id") || !one(zoneOf(e)["name"], "zone_name")
 		}))
+	})
+	s.Handle("GET /accounts/{account}/logs/audit/product_categories", func(*Request) Response {
+		group := func(value, label string, products ...string) map[string]any {
+			list := []map[string]string{}
+			for i := 0; i < len(products); i += 2 {
+				list = append(list, map[string]string{"value": products[i], "label": products[i+1]})
+			}
+			return map[string]any{"value": value, "label": label, "products": list}
+		}
+		return Result([]map[string]any{group("account", "Account", "api_tokens", "API tokens", "logs", "Logs", "members", "Members"), group("developer", "Developer platform", "r2", "R2", "workers", "Workers"), group("domains", "Domains", "dns", "DNS", "ssl", "SSL/TLS")})
 	})
 	s.Handle("GET /accounts/{account}/logs/audit/{entry}/history", func(r *Request) Response {
 		i := slices.IndexFunc(entries, func(e map[string]any) bool { return e["id"] == r.PathValue("entry") })
@@ -138,9 +149,15 @@ func auditData(s *Server) {
 			return !q.Has(object+"."+name) || e[object].(map[string]any)[name] == q.Get(object+"."+name)
 		}
 		return Page(r, slices.DeleteFunc(within(r, older, func(e map[string]any) string { return e["when"].(string) }), func(e map[string]any) bool {
-			return !one(e, "action", "type") || !one(e, "actor", "email") || !one(e, "actor", "ip")
+			return !one(e, "action", "type") || !one(e, "actor", "email") || !one(e, "actor", "ip") || q.Has("zone.name") && e["metadata"].(map[string]any)["zone_name"] != q.Get("zone.name")
 		}))
 	})
+}
+
+// zoneOf is the zone of an entry of the audit log, empty for one of the account.
+func zoneOf(e map[string]any) map[string]any {
+	zone, _ := e["zone"].(map[string]any)
+	return zone
 }
 
 // tokenName is the name of the token an actor of the audit log used.

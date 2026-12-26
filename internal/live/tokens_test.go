@@ -37,6 +37,18 @@ func readAudit(t *testing.T, ctx context.Context, s *session.Session, account st
 	if page.Legacy {
 		t.Log("the older audit log answers")
 	}
+	if !page.Legacy {
+		report(t, "products", many[audit.Product])(c.Products(ctx, account))
+		f := f
+		f.Result = audit.Failed
+		failed := report(t, "failed entries", func(p audit.Page) int { return len(p.Entries) })(c.List(ctx, account, f, audit.Cursor{}))
+		for _, e := range failed.Entries {
+			if !e.Failed {
+				t.Error("an entry that did not fail is among the failed ones")
+				break
+			}
+		}
+	}
 	for _, e := range first(page.Entries) {
 		before, err := c.Before(ctx, account, e)
 		if errors.Is(err, audit.ErrNoBefore) {
