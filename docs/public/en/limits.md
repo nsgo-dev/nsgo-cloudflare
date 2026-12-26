@@ -34,6 +34,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Pages | Connecting a project to a repository, which happens on Cloudflare's site; building a `functions` folder, which an upload leaves out; more than 20,000 files in an upload; making a binding to a browser or an mTLS certificate, which are shown and deleted; bindings and runtime settings of an environment that a Wrangler file sets, which are shown. A project with a repository is deployed from it, and a folder goes to one without. |
 | Registrar | Renewing by hand, restoring and transferring domains, changing contacts, the transfer lock and what WHOIS shows, and registering premium domains or those whose registry asks for more about the registrant, such as .us, .uk and .ca. A domain is registered to the account's default contact, which is set there with the payment method. |
 | Rules | Adding and editing page rules, which can be viewed and deleted. |
+| Websites | Traffic from more than 30 days ago, and narrowing it to one country, path or host. |
 | Tunnels | Origin settings other than TLS verification, the server name and the Host header. The form shows those a hostname has, and keeps them. Choosing which traffic devices send to Cloudflare, which private routes depend on. Following the logs of several connectors at once. |
 
 Models of Workers AI that only answer over a WebSocket do not run in the playground.
