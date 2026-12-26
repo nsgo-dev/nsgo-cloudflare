@@ -34,6 +34,7 @@ var unlisted = map[string]string{
 	"vpc":        "Connectivity Directory",
 	"flagship":   "Flagship",
 	"browser":    "Browser Rendering",
+	"urlscanner": "URL Scanner",
 	"k2":         "K2 Config",
 	"pipelines":  "Workers Pipelines, Workers R2 Storage",
 }

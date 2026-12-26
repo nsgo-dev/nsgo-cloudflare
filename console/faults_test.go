@@ -432,6 +432,8 @@ var places = []struct {
 	{"securitycenter", "list", nil, "", "text:old.example.com"},
 	{"securitycenter", "archived", nil, "id:tab-archived", "text:/security.txt/i"},
 	{"securitycenter", "insight", nil, "text:Acme Labs >> nth=0", "id:context"},
+	{"urlscanner", "list", nil, "", "id:scan >> label:/^https:..shop.example.com/"},
+	{"urlscanner", "report", nil, "id:scan >> label:/^https:..shop.example.com/", "id:submitted"},
 	{"tokens", "list", nil, "", "text:DNS automation"},
 	{"tokens", "token", nil, "text:DNS automation", "id:edit"},
 	{"tokens", "edit", []string{"text:DNS automation"}, "id:edit", "id:form-save"},

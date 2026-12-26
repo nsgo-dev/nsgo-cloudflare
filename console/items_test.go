@@ -47,6 +47,7 @@ var items = map[string]struct{ row, page string }{
 	"turnstile":       {"text:Checkout", "id:widget-page"},
 	"lists":           {"text:office_ips", "id:items"},
 	"securitycenter":  {"text:old.example.com", "id:insight-page"},
+	"urlscanner":      {"id:scan >> label:/^https:..shop.example.com/", "id:report-page"},
 	"members":         {"text:Lee Park", "id:member-page"},
 	"tokens":          {"text:DNS automation", "id:token-page"},
 	"logpush":         {"text:worker-traces", "id:job-page"},

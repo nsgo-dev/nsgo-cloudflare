@@ -63,6 +63,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | K2 | Writing and reading records, and creating and deleting subscriptions, which a stream takes at its own address. No link to the dashboard either: Cloudflare documents no page for K2 there. |
 | Flagship | Conditions in groups, with "and" and "or" nested: they are shown and kept, and edited in the dashboard. A read-only session does not try flags. |
 | Workers VPC | VPC networks, which are bound in Wrangler. A service's connections and errors, which the dashboard charts. Uploading certificates: those of the account are chosen from a list. |
+| URL Scanner | Searching the public scans of others, scanning many addresses at once, from another country or with headers of your own, the HAR file, the page's HTML, cookies and console messages. Scans cannot be deleted. The list has the latest 100; the Free plan reaches back 50 scans and has no unlisted ones. |
 
 **Open in dashboard**, in the menu of each service and of what it opens, leads to the same place there in your browser.
 

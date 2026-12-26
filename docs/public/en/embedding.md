@@ -193,7 +193,7 @@ func look(credentials session.Credentials) core.Node {
 - **Phones:** call `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})` in your root view, as Flaredeck does, for controls that fit fingers and small windows.
 - **Refreshing:** a finger that pulls a page down reads it again, and so does coming back to your app after three minutes or more, unless a dialog, a selection or something not saved is in the way.
 - **Files and sharing:** a CSV export opens the system's save dialog, and on phones a link opens its share sheet. Neither needs anything from your app.
-- **Notifications:** `console.View.OnEnded` hears as a deployment, a build, the encoding of a video, an upload, an import, an export or a crawl ends, and as a tunnel goes down, for your app to show a notification. It is called whether or not your window is in front. `Selected` and `Account` lead to the place.
+- **Notifications:** `console.View.OnEnded` hears as a deployment, a build, the encoding of a video, an upload, an import, an export, a crawl or a scan ends, and as a tunnel goes down, for your app to show a notification. It is called whether or not your window is in front. `Selected` and `Account` lead to the place.
 - **Keyboard:** the views bind [shortcuts](flaredeck.md#keyboard-shortcuts) for refresh, find, new and back, and the console those of its first nine services and ⌘K or Ctrl+K for its [finder](flaredeck.md#find-anything). An item of your application menu with the same shortcut gets the key instead. `console.ServiceShortcut` is the key of a service, for a menu that lists them.
 
 ## Ask for the credentials

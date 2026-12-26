@@ -85,7 +85,7 @@ Click a column's title to sort a list by it, and again for the other way round. 
 
 ## Notifications
 
-**Settings > General > Notifications** tells you what ended while you are in another app: a deployment, a build or the encoding of a video whose page you left open, a file upload, an import or an export, a crawl of a site, and a tunnel in sight that went down. It is off until you turn it on, and the system then asks for your permission. A press on a notification opens the service it is about, unless a dialog is open in the window. Flaredeck has to be running: nothing is sent by a server. While you are away, the tunnels and the crawls you left open are asked for once a minute. A phone suspends apps in the background, so what ends then shows when you come back.
+**Settings > General > Notifications** tells you what ended while you are in another app: a deployment, a build, the encoding of a video or the scan of a web address whose page you left open, a file upload, an import or an export, a crawl of a site, and a tunnel in sight that went down. It is off until you turn it on, and the system then asks for your permission. A press on a notification opens the service it is about, unless a dialog is open in the window. Flaredeck has to be running: nothing is sent by a server. While you are away, the tunnels and the crawls you left open are asked for once a minute. A phone suspends apps in the background, so what ends then shows when you come back.
 
 ## When something goes wrong
 

@@ -107,6 +107,7 @@ const (
 	textTurnstile
 	textLists
 	textSecurityInsights
+	textUrlScanner
 	textFirewall
 	textLoadBalancing
 	textCustomHostnames
@@ -206,6 +207,7 @@ var keyOfText = [numTexts]string{
 	"turnstile",
 	"lists",
 	"securityInsights",
+	"urlScanner",
 	"firewall",
 	"loadBalancing",
 	"customHostnames",
@@ -303,6 +305,7 @@ Workers VPC
 Turnstile
 Lists
 Security insights
+URL Scanner
 Firewall
 Load balancing
 Custom hostnames
@@ -400,6 +403,7 @@ Workers VPC
 Turnstile
 列表
 安全洞察
+URL 扫描
 防火墙
 负载均衡
 自定义主机名
@@ -801,6 +805,13 @@ func SecurityInsights(cx *core.Scope) string { return textFor(cx, textSecurityIn
 
 // SecurityInsights is the package's SecurityInsights in the language of msgs.
 func (msgs Messages) SecurityInsights() string { return msgs.text(textSecurityInsights) }
+
+// UrlScanner says "URL Scanner"
+// in the language the app shows under cx.
+func UrlScanner(cx *core.Scope) string { return textFor(cx, textUrlScanner) }
+
+// UrlScanner is the package's UrlScanner in the language of msgs.
+func (msgs Messages) UrlScanner() string { return msgs.text(textUrlScanner) }
 
 // Firewall says "Firewall"
 // in the language the app shows under cx.

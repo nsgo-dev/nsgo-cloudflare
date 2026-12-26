@@ -49,6 +49,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/urlscanner"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vpc"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
@@ -164,6 +165,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"securitycenter": func(s *session.Session, item string, back func()) core.Node {
 		return securitycenter.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"urlscanner": func(s *session.Session, item string, back func()) core.Node {
+		return urlscanner.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"account": func(s *session.Session, item string, back func()) core.Node {
 		return account.View{Session: s, AccountID: cftest.AccountID, Back: back}
