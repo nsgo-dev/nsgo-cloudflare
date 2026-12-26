@@ -29,10 +29,16 @@ const (
 // startService starts the view of the service with that ID alone on s, whose requests are sent once.
 func startService(t *testing.T, s *faulty.Server, id string) *nsgotest.App {
 	t.Helper()
+	return startView(t, s.Session(option.WithMaxRetries(0)), id)
+}
+
+// startView starts the view of the service with that ID alone.
+func startView(t *testing.T, s *session.Session, id string) *nsgotest.App {
+	t.Helper()
 	for _, service := range console.Services() {
 		if service.ID == id {
 			return nsgotest.Start(t, func(*core.Scope) core.Node {
-				return service.View(s.Session(option.WithMaxRetries(0)), session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
+				return service.View(s, session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
 			}, nsgotest.Size(1100, 900), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 		}
 	}
@@ -40,9 +46,13 @@ func startService(t *testing.T, s *faulty.Server, id string) *nsgotest.App {
 	return nil
 }
 
-// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first.
+// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first, and what starts with gone is waited for to go.
 func walk(app *nsgotest.App, steps ...string) {
 	for _, step := range steps {
+		if selector, gone := strings.CutPrefix(step, "gone "); gone {
+			app.WaitForGone(selector, wait)
+			continue
+		}
 		step, below := strings.CutPrefix(step, "below ")
 		selector, text, typing := strings.Cut(step, " <- ")
 		app.WaitFor(selector, wait)
