@@ -178,6 +178,69 @@ func dnsData(s *Server) {
 		}
 		return Result(map[string]any{"recs_added": added, "total_records_parsed": added})
 	})
+
+	// scan is what a zone's scan finds at the domain's other DNS provider, two more each time that someone looks.
+	type scan struct {
+		found []map[string]any
+		looks int
+	}
+	scans := map[string]*scan{}
+	same := func(m map[string]any) func(map[string]any) bool {
+		return func(old map[string]any) bool {
+			return old["type"] == m["type"] && old["content"] == m["content"] && strings.EqualFold(fmt.Sprint(old["name"]), fmt.Sprint(m["name"]))
+		}
+	}
+	s.Handle("POST /zones/{zone}/dns_records/scan/trigger", func(r *Request) Response {
+		zone := r.PathValue("zone")
+		name := s.zoneName(zone)
+		mx := record("MX", name, "mail."+name, false)
+		mx["priority"] = 10
+		scans[zone] = &scan{found: slices.DeleteFunc([]map[string]any{
+			record("A", name, "198.51.100.7", true),
+			record("CNAME", "www."+name, name, true),
+			record("A", "mail."+name, "198.51.100.25", false),
+			mx,
+			record("TXT", name, "v=spf1 mx -all", false),
+			record("TXT", "_dmarc."+name, "v=DMARC1; p=quarantine", false),
+		}, func(m map[string]any) bool { return slices.ContainsFunc(zones[zone], same(m)) })}
+		return envelope(http.StatusOK, nil)
+	})
+	s.Handle("GET /zones/{zone}/dns_records/scan/review", func(r *Request) Response {
+		now := scans[r.PathValue("zone")]
+		if now == nil {
+			return Result([]any{})
+		}
+		now.looks++
+		return Result(now.found[:min(2*now.looks, len(now.found))])
+	})
+	s.Handle("POST /zones/{zone}/dns_records/scan/review", func(r *Request) Response {
+		zone := r.PathValue("zone")
+		var in struct {
+			Accepts []map[string]any
+			Rejects []struct{ ID string }
+		}
+		r.Decode(&in)
+		before, accepted, rejected := slices.Clone(zones[zone]), []map[string]any{}, []string{}
+		for _, m := range in.Accepts {
+			full := record(fmt.Sprint(m["type"]), "", "", false)
+			maps.Copy(full, m)
+			if no := check(zone, full); no != nil {
+				zones[zone] = before
+				return *no
+			}
+			zones[zone] = append(zones[zone], full)
+			accepted = append(accepted, full)
+		}
+		for _, one := range in.Rejects {
+			rejected = append(rejected, one.ID)
+		}
+		if now := scans[zone]; now != nil {
+			now.found = slices.DeleteFunc(now.found, func(m map[string]any) bool {
+				return slices.Contains(rejected, fmt.Sprint(m["id"])) || slices.ContainsFunc(accepted, same(m))
+			})
+		}
+		return Result(map[string]any{"accepts": accepted, "rejects": rejected})
+	})
 }
 
 // dnssecData answers the DNSSEC of every zone: the first one's registrar has the DS record, and the others never had it on.
