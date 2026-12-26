@@ -72,6 +72,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Custom errors and error pages of Rules | **Custom Error Rules: Edit**, **Custom Pages: Edit** |
 | Snippets of Rules | **Snippets: Edit** |
 | Tracing a request in Rules | **Allow Request Tracer: Read** of the account |
+| Cloud Connector of Rules | **Cloud Connector: Edit** |
 | Testing a policy of Access | **Access: Policy Test: Edit** |
 | Client certificates of Hyperdrive | **Account: SSL and Certificates: Read** |
 

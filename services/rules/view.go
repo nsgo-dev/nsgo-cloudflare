@@ -35,14 +35,15 @@ const (
 	tabManaged    = "managed"
 	tabPageRules  = "pagerules"
 	tabSnippets   = "snippets"
+	tabConnector  = "connector"
 	tabErrorPages = "errorpages"
 )
 
 // tabs are the phases by how often they are used, not by when they run.
-var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), string(CustomErrors), tabErrorPages, tabSnippets, tabManaged, tabPageRules}
+var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), string(CustomErrors), tabErrorPages, tabSnippets, tabConnector, tabManaged, tabPageRules}
 
 // tabsWidth is about what every tab takes; a narrower page has a menu of them, and where a font is wider the tabs scroll.
-const tabsWidth core.Points = 1000
+const tabsWidth core.Points = 1100
 
 // route is a page of the stack: the tabs, the form of a rule of phase, whose rule has no ID when it is new, or that of snippet, which has no name then, or the trace of a request.
 type route struct {
@@ -65,6 +66,7 @@ type page struct {
 	managed   *managedTab
 	pageRules *pageRulesTab
 	snippets  *snippetsTab
+	connector *connectorTab
 	errors    *errorPagesTab
 	confirm   *kit.Confirm
 }
@@ -74,7 +76,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	for _, phase := range Phases {
 		p.phases[string(phase)] = newPhaseTab(p, phase)
 	}
-	p.managed, p.pageRules, p.snippets, p.errors = newManagedTab(p), newPageRulesTab(p), newSnippetsTab(p), newErrorPagesTab(p)
+	p.managed, p.pageRules, p.snippets, p.connector, p.errors = newManagedTab(p), newPageRulesTab(p), newSnippetsTab(p), newConnectorTab(p), newErrorPagesTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			if r.phase != "" {
@@ -123,6 +125,8 @@ func (p *page) at(tab string) tabber {
 		return p.pageRules
 	case tabSnippets:
 		return p.snippets
+	case tabConnector:
+		return p.connector
 	case tabErrorPages:
 		return p.errors
 	}
@@ -140,6 +144,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			options[i].Label = locales.PageRules(cx)
 		case tabSnippets:
 			options[i].Label = locales.Snippets(cx)
+		case tabConnector:
+			options[i].Label = locales.CloudConnector(cx)
 		case tabErrorPages:
 			options[i].Label = locales.ErrorPages(cx)
 		}
@@ -166,6 +172,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		switch {
 		case tab == tabSnippets:
 			return kit.New(ui.Button{Text: locales.AddSnippet(cx), Icon: lucide.Plus, OnPress: func() { p.nav.Push(route{snippet: &Snippet{}}) }, TestID: "add"})
+		case tab == tabConnector:
+			return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: p.connector.add, TestID: "add"})
 		case p.phases[tab] != nil:
 			return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: func() { p.phases[tab].open(newRule(Phase(tab))) }, TestID: "add"})
 		}
@@ -176,6 +184,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		switch p.tab.Get() {
 		case tabPageRules:
 			place = kit.DashPageRules
+		case tabConnector:
+			place = kit.DashConnector
 		case tabErrorPages:
 			place = kit.DashErrorPages
 		}

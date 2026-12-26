@@ -31,6 +31,7 @@ const (
 	DashSpeedTests     Place = "{}/speed/test"
 	DashRules          Place = "{}/rules/overview"
 	DashPageRules      Place = "{}/rules/page-rules"
+	DashConnector      Place = "{}/rules/cloud-connector"
 	DashErrorPages     Place = "{}/error-pages"
 	DashFirewall       Place = "{}/security/security-rules"
 	DashWebAssets      Place = "{}/security/web-assets"
