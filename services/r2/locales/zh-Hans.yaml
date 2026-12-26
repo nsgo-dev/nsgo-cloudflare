@@ -206,6 +206,11 @@ off: "已关闭"
 remove: "移除"
 removeDomain:
   message: "移除 {name}"
+moreFor:
+  message: "{name} 的更多操作"
+minTls: "最低 TLS 版本"
+tlsFrom:
+  message: "TLS {version} 或更高"
 removeDomainTitle:
   message: "移除 {name}？"
 removeDomainText: "存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。"

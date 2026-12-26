@@ -752,9 +752,43 @@ func TestSettings(t *testing.T) {
 	app.Type("id:domain-name", "https://files.example.com/")
 	app.Press("id:domain-form-submit")
 	app.WaitFor("id:domain-files.example.com", 5*time.Second)
-	app.Press("id:domain-files.example.com >> id:domain-remove")
+	if !app.Exists("id:domain-files.example.com >> text:TLS 1.0 or later") {
+		t.Error("the new domain does not say its version of TLS")
+	}
+	app.Press("id:domain-files.example.com >> id:domain-menu")
+	app.WaitFor("id:domain-remove", 5*time.Second)
+	app.Press("id:domain-remove")
+	app.WaitFor("id:confirm-action", 5*time.Second)
 	app.Press("id:confirm-action")
 	app.WaitForGone("id:domain-files.example.com", 5*time.Second)
+}
+
+// TestDomainTLS turns old versions of TLS away from a domain, which stays as it was otherwise.
+func TestDomainTLS(t *testing.T) {
+	for _, width := range []core.Points{900, 360} {
+		s := cftest.Demo()
+		app := openAssets(t, s, width)
+		app.Press("id:settings")
+		app.WaitFor("id:domain-cdn.example.com >> text:TLS 1.2 or later", 5*time.Second)
+		app.ScrollIntoView("id:domain-cdn.example.com")
+		app.Press("label:More for cdn.example.com")
+		app.WaitFor("id:domain-tls", 5*time.Second)
+		app.Press("id:domain-tls")
+		app.WaitFor("id:tls-form", 5*time.Second)
+		if app.Enabled("id:tls-form-submit") {
+			t.Error("what the domain has already can be saved")
+		}
+		app.Press("id:tls-version")
+		app.WaitFor("id:tls-1.3", 5*time.Second)
+		app.Press("id:tls-1.3")
+		app.Press("id:tls-form-submit")
+		app.WaitForGone("id:tls-form", 5*time.Second)
+		app.WaitFor("id:domain-cdn.example.com >> text:TLS 1.3 or later", 5*time.Second)
+		list, err := r2.NewClient(s.Session()).Domains(t.Context(), cftest.AccountID, r2.Ref{Name: "acme-assets"})
+		if err != nil || len(list) != 1 || !list[0].Enabled || list[0].MinTLS != "1.3" {
+			t.Errorf("Domains = %+v, %v", list, err)
+		}
+	}
 }
 
 func TestEditRules(t *testing.T) {
@@ -937,6 +971,14 @@ func TestLook(t *testing.T) {
 		app.WaitFor("text:Expire temporary files", 5*time.Second)
 		app.WaitFor("id:usage-size", 5*time.Second)
 		shot(app, "settings")
+		app.ScrollIntoView("id:domain-cdn.example.com")
+		app.Press("id:domain-cdn.example.com >> id:domain-menu")
+		app.WaitFor("id:domain-tls", 5*time.Second)
+		app.Press("id:domain-tls")
+		app.WaitFor("id:tls-form", 5*time.Second)
+		shot(app, "domain-tls")
+		app.Press("id:tls-form-cancel")
+		app.WaitForGone("id:tls-form", 5*time.Second)
 		app.ScrollIntoView("id:delete-bucket")
 		shot(app, "settings-end")
 		app.ScrollIntoView("id:add-lock")

@@ -50,9 +50,10 @@ type Domain struct {
 	Enabled bool
 	// Ownership and SSL are how far Cloudflare is with it: "pending", "active", "error", "deactivated", "blocked" or "unknown", and for SSL "initializing" too.
 	Ownership, SSL string
-	MinTLS         string
-	ZoneID         string
-	ZoneName       string
+	// MinTLS is the oldest version of TLS the domain is read with, one of TLSVersions, or "" when Cloudflare does not say.
+	MinTLS   string
+	ZoneID   string
+	ZoneName string
 }
 
 // Domains returns the bucket's custom domains.
@@ -104,6 +105,15 @@ func (c *Client) zoneOf(ctx context.Context, accountID, domain string) (string, 
 // SetDomainEnabled lets the bucket answer at a domain of its, or not, keeping the domain.
 func (c *Client) SetDomainEnabled(ctx context.Context, accountID string, bucket Ref, domain string, enabled bool) error {
 	_, err := c.buckets.Domains.Custom.Update(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomUpdateParams{AccountID: cloudflare.F(accountID), Enabled: cloudflare.F(enabled)}, in(bucket.Jurisdiction)...)
+	return err
+}
+
+// TLSVersions are the versions a domain can ask for at least, oldest first.
+var TLSVersions = []string{"1.0", "1.1", "1.2", "1.3"}
+
+// SetDomainTLS turns away who reads the domain with a version of TLS before least, keeping its other settings.
+func (c *Client) SetDomainTLS(ctx context.Context, accountID string, bucket Ref, domain, least string) error {
+	_, err := c.buckets.Domains.Custom.Update(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomUpdateParams{AccountID: cloudflare.F(accountID), MinTLS: cloudflare.F(cfr2.BucketDomainCustomUpdateParamsMinTLS(least))}, in(bucket.Jurisdiction)...)
 	return err
 }
 
