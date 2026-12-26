@@ -55,6 +55,9 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
+	"RequestCount":      {"n"},
+	"ErrorCount":        {"n"},
+	"AgainstFree":       {"n", "limit"},
 	"DeleteTitle":       {"name"},
 	"ForceText":         {"reason"},
 	"HourNumbers":       {"requests", "errors"},
@@ -86,6 +89,9 @@ var Parameters = map[string][]string{
 // catalog.
 type Translation struct {
 	Texts             map[string]string
+	RequestCount      func(n int) string
+	ErrorCount        func(n int) string
+	AgainstFree       func(n string, limit string) string
 	DeleteTitle       func(name string) string
 	ForceText         func(reason string) string
 	HourNumbers       func(requests int, errors int) string
@@ -123,6 +129,8 @@ const (
 	textNoMatch
 	textName
 	textHandlers
+	textRequestsDay
+	textRequestsToday
 	textUsageModel
 	textModified
 	textStandard
@@ -322,6 +330,8 @@ var keyOfText = [numTexts]string{
 	"noMatch",
 	"name",
 	"handlers",
+	"requestsDay",
+	"requestsToday",
 	"usageModel",
 	"modified",
 	"standard",
@@ -512,39 +522,39 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersRequests, 24 hRequests today (UTC)Usage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
 	[]uint16{
-		7, 14, 10, 15, 4, 8, 11, 8, 8, 7, 7, 4, 7, 10, 6, 6,
-		18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7, 4, 13,
-		8, 6, 9, 6, 11, 20, 17, 12, 7, 18, 19, 9, 5, 13, 12, 15,
-		6, 12, 14, 15, 23, 10, 8, 12, 11, 9, 5, 7, 14, 8, 10, 15,
-		10, 16, 17, 6, 13, 5, 16, 8, 13, 6, 10, 11, 16, 9, 19, 9,
-		18, 20, 8, 9, 21, 9, 10, 8, 10, 11, 11, 13, 4, 10, 8, 7,
-		7, 6, 7, 6, 8, 6, 2, 14, 11, 13, 9, 6, 83, 91, 13, 9,
-		6, 11, 6, 9, 11, 5, 9, 8, 4, 5, 7, 11, 6, 6, 11, 22,
-		20, 7, 10, 6, 6, 3, 5, 6, 5, 4, 6, 10, 12, 12, 20, 4,
-		7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11, 13, 12, 32,
-		9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13, 16, 17, 15,
-		55, 25, 16, 14, 10, 10, 4, 5, 13, 15, 25, 42, 14, 12, 24, 23,
-		3,
+		7, 14, 10, 15, 4, 8, 14, 20, 11, 8, 8, 7, 7, 4, 7, 10,
+		6, 6, 18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7,
+		4, 13, 8, 6, 9, 6, 11, 20, 17, 12, 7, 18, 19, 9, 5, 13,
+		12, 15, 6, 12, 14, 15, 23, 10, 8, 12, 11, 9, 5, 7, 14, 8,
+		10, 15, 10, 16, 17, 6, 13, 5, 16, 8, 13, 6, 10, 11, 16, 9,
+		19, 9, 18, 20, 8, 9, 21, 9, 10, 8, 10, 11, 11, 13, 4, 10,
+		8, 7, 7, 6, 7, 6, 8, 6, 2, 14, 11, 13, 9, 6, 83, 91,
+		13, 9, 6, 11, 6, 9, 11, 5, 9, 8, 4, 5, 7, 11, 6, 6,
+		11, 22, 20, 7, 10, 6, 6, 3, 5, 6, 5, 4, 6, 10, 12, 12,
+		20, 4, 7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11, 13,
+		12, 32, 9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13, 16,
+		17, 15, 55, 25, 16, 14, 10, 10, 4, 5, 13, 15, 25, 42, 14, 12,
+		24, 23, 3,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序24 小时请求今天的请求（UTC）计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
 	[]uint16{
-		7, 13, 13, 21, 6, 12, 12, 12, 6, 6, 6, 6, 12, 13, 6, 6,
-		17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6, 6, 16,
-		6, 6, 6, 6, 13, 20, 12, 9, 9, 12, 12, 6, 6, 12, 12, 12,
-		6, 12, 12, 18, 28, 9, 6, 15, 12, 12, 6, 6, 14, 9, 10, 16,
-		10, 16, 15, 6, 12, 6, 11, 6, 11, 6, 12, 11, 15, 9, 22, 9,
-		18, 12, 8, 6, 12, 9, 11, 8, 12, 10, 10, 13, 6, 6, 6, 6,
-		6, 6, 12, 6, 12, 9, 2, 12, 12, 12, 6, 6, 84, 90, 12, 12,
-		9, 12, 12, 15, 12, 6, 12, 6, 6, 6, 12, 18, 6, 6, 12, 24,
-		22, 6, 9, 6, 6, 6, 6, 6, 6, 6, 9, 12, 18, 9, 12, 6,
-		6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11, 12, 12, 28,
-		9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15, 21, 21, 14,
-		50, 30, 18, 12, 12, 12, 6, 3, 6, 15, 24, 52, 15, 15, 27, 26,
-		3,
+		7, 13, 13, 21, 6, 12, 15, 24, 12, 12, 6, 6, 6, 6, 12, 13,
+		6, 6, 17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6,
+		6, 16, 6, 6, 6, 6, 13, 20, 12, 9, 9, 12, 12, 6, 6, 12,
+		12, 12, 6, 12, 12, 18, 28, 9, 6, 15, 12, 12, 6, 6, 14, 9,
+		10, 16, 10, 16, 15, 6, 12, 6, 11, 6, 11, 6, 12, 11, 15, 9,
+		22, 9, 18, 12, 8, 6, 12, 9, 11, 8, 12, 10, 10, 13, 6, 6,
+		6, 6, 6, 6, 12, 6, 12, 9, 2, 12, 12, 12, 6, 6, 84, 90,
+		12, 12, 9, 12, 12, 15, 12, 6, 12, 6, 6, 6, 12, 18, 6, 6,
+		12, 24, 22, 6, 9, 6, 6, 6, 6, 6, 6, 6, 9, 12, 18, 9,
+		12, 6, 6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11, 12,
+		12, 28, 9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15, 21,
+		21, 14, 50, 30, 18, 12, 12, 12, 6, 3, 6, 15, 24, 52, 15, 15,
+		27, 26, 3,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -617,6 +627,9 @@ func textFor(cx *core.Scope, i int) string {
 // Register the catalog's message schema for runtime partial merges.
 func init() {
 	Catalog.Define(keyOfText[:],
+		i18n.MessageSpec{Key: "requestCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "errorCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "againstFree", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "limit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forceText", Params: []i18n.Param{{Name: "reason", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "hourNumbers", Params: []i18n.Param{{Name: "requests", Kind: i18n.ParamInt}, {Name: "errors", Kind: i18n.ParamInt}}},
@@ -673,6 +686,15 @@ func Supply(lang string, t Translation) {
 		maps.Copy(next, *old)
 	}
 	s := next[lang]
+	if t.RequestCount != nil {
+		s.RequestCount = t.RequestCount
+	}
+	if t.ErrorCount != nil {
+		s.ErrorCount = t.ErrorCount
+	}
+	if t.AgainstFree != nil {
+		s.AgainstFree = t.AgainstFree
+	}
 	if t.DeleteTitle != nil {
 		s.DeleteTitle = t.DeleteTitle
 	}
@@ -797,6 +819,181 @@ func Handlers(cx *core.Scope) string { return textFor(cx, textHandlers) }
 
 // Handlers is the package's Handlers in the language of msgs.
 func (msgs Messages) Handlers() string { return msgs.text(textHandlers) }
+
+// RequestsDay says "Requests, 24 h"
+// in the language the app shows under cx.
+func RequestsDay(cx *core.Scope) string { return textFor(cx, textRequestsDay) }
+
+// RequestsDay is the package's RequestsDay in the language of msgs.
+func (msgs Messages) RequestsDay() string { return msgs.text(textRequestsDay) }
+
+// RequestCount says "{n, plural, one {# request} other {# requests}}"
+// in the language the app shows under cx.
+func RequestCount(cx *core.Scope, n int) string { return For(cx).RequestCount(n) }
+
+// RequestCount is the package's RequestCount in the language of msgs.
+func (msgs Messages) RequestCount(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RequestCount(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "requestCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RequestCount; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "requestCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RequestCount; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" request")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" requests")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个请求")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ErrorCount says "{n, plural, one {# error} other {# errors}}"
+// in the language the app shows under cx.
+func ErrorCount(cx *core.Scope, n int) string { return For(cx).ErrorCount(n) }
+
+// ErrorCount is the package's ErrorCount in the language of msgs.
+func (msgs Messages) ErrorCount(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ErrorCount(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "errorCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ErrorCount; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "errorCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ErrorCount; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" error")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" errors")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个错误")
+			}
+			return b.String()
+		}
+	}
+}
+
+// RequestsToday says "Requests today (UTC)"
+// in the language the app shows under cx.
+func RequestsToday(cx *core.Scope) string { return textFor(cx, textRequestsToday) }
+
+// RequestsToday is the package's RequestsToday in the language of msgs.
+func (msgs Messages) RequestsToday() string { return msgs.text(textRequestsToday) }
+
+// AgainstFree says "{n} · Free plan: {limit}"
+// in the language the app shows under cx.
+//
+// n is the account's requests today, limit how many a day the Free plan takes.
+func AgainstFree(cx *core.Scope, n string, limit string) string { return For(cx).AgainstFree(n, limit) }
+
+// AgainstFree is the package's AgainstFree in the language of msgs.
+func (msgs Messages) AgainstFree(n string, limit string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AgainstFree(n, limit))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "againstFree", n, limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AgainstFree; f != nil {
+					return f(n, limit)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "againstFree", n, limit); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AgainstFree; f != nil {
+					return f(n, limit)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(n) + " · Free plan: " + msgs.arg(limit)
+		case "zh-Hans":
+			return n + " · 免费版上限 " + limit
+		}
+	}
+}
 
 // UsageModel says "Usage model"
 // in the language the app shows under cx.
