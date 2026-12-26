@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -17,10 +18,18 @@ import (
 // day is the shortest period the events cover.
 const day = 24 * time.Hour
 
-// window is what the events tab asks for.
+// window is what the events tab asks for: the last span, and what query chooses of it.
 type window struct {
-	span   time.Duration
-	action string
+	span  time.Duration
+	query EventQuery
+}
+
+// now is w's query as of this moment.
+func (w window) now() EventQuery {
+	q := w.query
+	q.Until = time.Now()
+	q.Since = q.Until.Add(-w.span)
+	return q
 }
 
 // batch is the first events of a window, with the query that found them, which older ones go on from.
@@ -34,6 +43,11 @@ type eventsTab struct {
 	p      *page
 	span   *core.Signal[string]
 	action *core.Signal[string]
+	// narrow leaves only the events with what it has, its times and action aside.
+	narrow *core.Signal[EventQuery]
+	// by is what the events are counted by, empty while they are listed.
+	by     *core.Signal[EventPart]
+	filter *eventFilter
 	first  *core.Resource[batch]
 	counts *core.Resource[[]ActionCount]
 	// older are the events that followed first's; ended is whether there are no more.
@@ -50,23 +64,28 @@ type eventsTab struct {
 
 	open  *core.Signal[bool]
 	shown *core.Signal[Event]
+	// refreshes counts how often the user asked for the counts by part again.
+	refreshes *core.Signal[int]
 }
 
 func newEventsTab(p *page) *eventsTab {
 	cx := p.cx
-	e := &eventsTab{p: p, span: core.NewSignal(cx, day.String()), action: core.NewSignal(cx, ""), older: core.NewSignalFunc(cx, batch{}, nil), ended: core.NewSignal(cx, false), crowded: core.NewSignal(cx, false), more: kit.NewTask(cx),
+	e := &eventsTab{p: p, span: core.NewSignal(cx, day.String()), action: core.NewSignal(cx, ""), narrow: core.NewSignal(cx, EventQuery{}), by: core.NewSignal(cx, EventPart("")), refreshes: core.NewSignal(cx, 0), older: core.NewSignalFunc(cx, batch{}, nil), ended: core.NewSignal(cx, false), crowded: core.NewSignal(cx, false), more: kit.NewTask(cx),
 		loaded: core.NewSignal(cx, 0), tally: core.NewSignalFunc[[]ActionCount](cx, nil, nil), open: core.NewSignal(cx, false), shown: core.NewSignal(cx, Event{})}
+	e.filter = newEventFilter(e)
 	seen := p.when(tabEvents)
-	span := func() time.Duration { d, _ := time.ParseDuration(e.span.Get()); return d }
-	e.first = core.NewResource(cx, func() (window, bool) { _, ok := seen(); return window{span(), e.action.Get()}, ok }, func(ctx context.Context, w window, _ core.ResourceInfo) (batch, error) {
-		now := time.Now()
-		q := EventQuery{Since: now.Add(-w.span), Until: now, Action: w.action}
+	e.first = core.NewResource(cx, func() (window, bool) { _, ok := seen(); return e.window(), ok }, func(ctx context.Context, w window, _ core.ResourceInfo) (batch, error) {
+		q := w.now()
 		list, err := p.client.Events(ctx, p.ZoneID, q)
 		return batch{query: q, events: list}, err
 	})
-	e.counts = core.NewResource(cx, func() (window, bool) { _, ok := seen(); return window{span: span()}, ok }, func(ctx context.Context, w window, _ core.ResourceInfo) ([]ActionCount, error) {
-		now := time.Now()
-		return p.client.EventCounts(ctx, p.ZoneID, EventQuery{Since: now.Add(-w.span), Until: now})
+	e.counts = core.NewResource(cx, func() (window, bool) {
+		_, ok := seen()
+		w := e.window()
+		w.query.Action = ""
+		return w, ok
+	}, func(ctx context.Context, w window, _ core.ResourceInfo) ([]ActionCount, error) {
+		return p.client.EventCounts(ctx, p.ZoneID, w.now())
 	})
 	cx.Effect(func() {
 		b, _ := e.first.Get()
@@ -88,7 +107,7 @@ func newEventsTab(p *page) *eventsTab {
 			return
 		}
 		if b, ok := e.first.Get(); ok && e.counts.Err() != nil && b.query.Action == "" {
-			all := append(slices.Clone(b.events), e.older.Get().events...)
+			all := e.all()
 			e.tally.Set(Tally(all))
 			e.loaded.Set(len(all))
 		}
@@ -96,9 +115,34 @@ func newEventsTab(p *page) *eventsTab {
 	return e
 }
 
+// window is what the tab's controls choose.
+func (e *eventsTab) window() window {
+	span, _ := time.ParseDuration(e.span.Get())
+	q := e.narrow.Get()
+	q.Action = e.action.Get()
+	return window{span, q}
+}
+
+// all are the events loaded so far.
+func (e *eventsTab) all() []Event {
+	b, _ := e.first.Get()
+	older := e.older.Get()
+	if older.query != b.query {
+		return b.events
+	}
+	return append(slices.Clone(b.events), older.events...)
+}
+
 func (e *eventsTab) refresh() {
 	e.first.Refetch()
 	e.counts.Refetch()
+	e.refreshes.Update(func(n int) int { return n + 1 })
+}
+
+// choose leaves only the events q has the parts of, of every action: the counts by action are of those then.
+func (e *eventsTab) choose(q EventQuery) {
+	e.action.Set("")
+	e.narrow.Set(q)
 }
 
 // loadMore adds the events before the last one.
@@ -137,7 +181,7 @@ func (e *eventsTab) loadMore() {
 		next, err = e.p.client.Events(ctx, e.p.ZoneID, q)
 		return err
 	}, func() {
-		// Another period or action was chosen meanwhile.
+		// Another period, action or filter was chosen meanwhile.
 		if e.older.GetUntracked().query != b.query {
 			return
 		}
@@ -187,24 +231,17 @@ func (e *eventsTab) view(cx *core.Scope) core.Node {
 			e.action.Set("")
 			e.span.Set(s)
 		}, Label: locales.Span(cx), Style: core.Style{Width: core.Pt(150)}, TestID: "span"},
+		ui.Button{Text: locales.Filter(cx), Icon: lucide.ListFilter, Variant: ui.ButtonSecondary, OnPress: e.filter.show, TestID: "filter"},
+		e.filter.chips(cx),
 		e.chips(cx),
 		core.Show{When: e.crowded.Get, Then: func(cx *core.Scope) core.Node {
 			return core.Text{Content: locales.Crowded(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "crowded"}
 		}})
-	rows := func(get func() batch) func() []Event {
-		return func() []Event {
-			b, older := get(), e.older.Get()
-			if older.query != b.query {
-				return b.events
-			}
-			return append(slices.Clone(b.events), older.events...)
-		}
-	}
 	name := func(ev Event) string { return strings.TrimSpace(ev.Method + " " + ev.Path) }
 	table := kit.Async[batch]{Resource: e.first, IsEmpty: func(b batch) bool { return len(b.events) == 0 },
 		Empty: kit.Blank{Icon: lucide.ShieldCheck, Title: locales.NoEvents(cx), TestID: "no-events"},
-		Then: func(cx *core.Scope, get func() batch) core.Node {
-			return kit.Table[Event]{TestID: "event", Label: locales.Events(cx), Rows: rows(get), Key: Event.Key, Name: name, OnLoadMore: e.loadMore,
+		Then: func(cx *core.Scope, _ func() batch) core.Node {
+			return kit.Table[Event]{TestID: "event", Label: locales.Events(cx), Rows: e.all, Key: Event.Key, Name: name, OnLoadMore: e.loadMore,
 				OnOpen: func(ev Event) {
 					e.shown.Set(ev)
 					e.open.Set(true)
@@ -231,7 +268,13 @@ func (e *eventsTab) view(cx *core.Scope) core.Node {
 		}
 		return e.more.Err()
 	}
-	return core.VStack(ui.FillRest, bar, table, kit.Trouble(cx, failed, e.loadMore), e.info(cx))
+	list := core.Dynamic(func(cx *core.Scope) core.Node {
+		if by := e.by.Get(); by != "" {
+			return kit.Scroll(e.top(cx, by))
+		}
+		return core.VStack(ui.FillRest, table, kit.Trouble(cx, failed, e.loadMore))
+	})
+	return core.VStack(ui.FillRest, bar, e.parts(cx), list, e.info(cx), e.filter.form(cx), e.p.access.form(cx))
 }
 
 // chips are the counts by action, each of which leaves only its events.
@@ -298,6 +341,30 @@ func (e *eventsTab) info(cx *core.Scope) core.Node {
 		if ev.UserAgent != "" {
 			children = append(children, kit.Field{Label: locales.UserAgent(cx), Control: code(ev.UserAgent, "event-agent")})
 		}
-		return kit.Info{Open: e.open, Title: locales.Event(cx), Children: children, TestID: "event-info"}
+		return kit.Info{Open: e.open, Title: locales.Event(cx), Children: append(children, e.actions(cx, ev)), TestID: "event-info"}
 	})
+}
+
+// actions go on from an event: to the ones like it, and to a rule about its address.
+func (e *eventsTab) actions(cx *core.Scope, ev Event) core.Node {
+	open := core.NewSignal(cx, false)
+	var alike []core.Node
+	for _, by := range EventParts {
+		if value := ev.Part(by); value != "" {
+			alike = append(alike, ui.MenuItem{Text: e.partText(cx, by, value), TestID: "only-" + string(by), OnSelect: func() {
+				e.open.Set(false)
+				e.by.Set("")
+				e.choose(e.narrow.GetUntracked().With(by, value))
+			}})
+		}
+	}
+	row := []core.Node{ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.ShowOnly(cx), TestID: "show-only", MaxHeight: 320,
+		Trigger: ui.Button{Text: locales.ShowOnly(cx), Icon: lucide.ListFilter, Variant: ui.ButtonSecondary}, Placement: core.PlaceTop, Align: core.AlignStart, Children: alike}}
+	if ev.IP != "" {
+		row = append(row, ui.Button{Text: locales.AddAccess(cx), Icon: lucide.ShieldBan, Variant: ui.ButtonSecondary, TestID: "event-access", OnPress: func() {
+			e.open.Set(false)
+			e.p.access.edit(AccessRule{Value: ev.IP, Mode: Block})
+		}})
+	}
+	return core.HStack(core.Style{Gap: 8, RowGap: 8, Wrap: core.Wrap}, row...)
 }

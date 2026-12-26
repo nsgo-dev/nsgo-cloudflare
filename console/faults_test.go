@@ -213,6 +213,7 @@ var places = []struct {
 	{"zones", "rate limits", []string{zone, "id:page-firewall"}, "text:Rate limits", "text:Sign-in attempts"},
 	{"zones", "IP access", []string{zone, "id:page-firewall"}, "text:IP access", "text:203.0.113.0/24"},
 	{"zones", "events", []string{zone, "id:page-firewall"}, "text:Events", "id:event"},
+	{"zones", "top events", []string{zone, "id:page-firewall", "text:Events"}, "id:by-ip", "id:top-198.51.100.23"},
 	{"registrar", "list", nil, "", "text:example.net"},
 	{"registrar", "domain", nil, "text:example.net", "id:expires"},
 	{"registrar", "search", []string{"id:find", "id:find-query <- acme"}, "id:find-submit", "id:offer"},

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -421,7 +422,7 @@ func firewallEvents(s *Server, custom, limits []map[string]any) {
 		{"block", "firewallcustom", custom[1]["id"].(string), custom[1]["description"].(string), "GET", "/admin/setup.php", "", "python-requests/2.32.3"},
 		{"managed_challenge", "firewallcustom", custom[2]["id"].(string), custom[2]["description"].(string), "POST", "/login", "", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"},
 		{"block", "ratelimit", limits[0]["id"].(string), limits[0]["description"].(string), "GET", "/api/v2/catalog/search", "?q=lamp&page=184", "Go-http-client/2.0"},
-		{"block", "firewallmanaged", "6179ae15870a4bb7b2d480d4843b323c", "SQLi - Comment, benchmark", "GET", "/shop/items", "?id=1%27%20OR%201%3D1--", "sqlmap/1.8"},
+		{"block", "firewallmanaged", "3e4c1f0b7d5a49c28f16b0a9d2e7c455", "SQLi - Comment, benchmark", "GET", "/shop/items", "?id=1%27%20OR%201%3D1--", "sqlmap/1.8"},
 		{"block", "ip", "", "", "POST", "/login", "", "curl/8.10.1"},
 		{"challenge", "country", "", "", "GET", "/", "", "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0"},
 	}
@@ -437,32 +438,38 @@ func firewallEvents(s *Server, custom, limits []map[string]any) {
 	s.HandleGraphQL("firewallEventsAdaptive", func(r *Request) Response {
 		var in struct {
 			Query     string
-			Variables struct {
-				Zone, Action string
-				Since, Until time.Time
-			}
+			Variables map[string]string
 		}
 		r.Decode(&in)
+		since, _ := time.Parse(time.RFC3339, in.Variables["since"])
+		until, _ := time.Parse(time.RFC3339, in.Variables["until"])
+		// by is what the groups are of, called action in one query and value in the others.
+		by, name := "action", "action"
+		if m := regexp.MustCompile(`dimensions \{ value: (\w+) \}`).FindStringSubmatch(in.Query); m != nil {
+			by, name = m[1], "value"
+		}
 		found := []map[string]any{}
 		counts := map[string]int{}
-		if in.Variables.Zone == ZoneID {
+		if in.Variables["zone"] == ZoneID {
 			for _, e := range events {
 				at := e["datetime"].(time.Time)
-				if at.Before(in.Variables.Since) || at.After(in.Variables.Until) || strings.Contains(in.Query, "action: $action") && e["action"] != in.Variables.Action {
+				if at.Before(since) || at.After(until) || slices.ContainsFunc([]string{"action", "clientIP", "clientCountryName", "clientRequestPath", "clientRequestHTTPHost", "ruleId"}, func(part string) bool {
+					return strings.Contains(in.Query, part+": $"+part) && e[part] != in.Variables[part]
+				}) {
 					continue
 				}
 				found = append(found, e)
-				counts[e["action"].(string)]++
+				counts[e[by].(string)]++
 			}
 		}
 		zone := map[string]any{"firewallEventsAdaptive": found[:min(len(found), 100)]}
 		if strings.Contains(in.Query, "firewallEventsAdaptiveGroups") {
 			groups := []map[string]any{}
-			for action, n := range counts {
-				groups = append(groups, map[string]any{"count": n, "dimensions": map[string]any{"action": action}})
+			for value, n := range counts {
+				groups = append(groups, map[string]any{"count": n, "dimensions": map[string]any{name: value}})
 			}
 			slices.SortFunc(groups, func(a, b map[string]any) int {
-				return cmp.Or(b["count"].(int)-a["count"].(int), strings.Compare(a["dimensions"].(map[string]any)["action"].(string), b["dimensions"].(map[string]any)["action"].(string)))
+				return cmp.Or(b["count"].(int)-a["count"].(int), strings.Compare(a["dimensions"].(map[string]any)[name].(string), b["dimensions"].(map[string]any)[name].(string)))
 			})
 			zone = map[string]any{"firewallEventsAdaptiveGroups": groups}
 		}

@@ -55,6 +55,6 @@ order: 2
 | `dns` | 所有类型的 DNS 记录及其标签，批量更改或删除，扫描域名在别处的记录，随时间变化以及按名称、类型和应答统计的 DNS 查询，DNSSEC，DNS 设置，区域文件导入导出 |
 | `email` | Email Routing：规则、目标地址、兜底规则、DNS 记录，以及活动：各种结果的邮件数量趋势和逐封记录。Email Sending：发送域名及其 DNS 记录、禁止发送的地址、测试邮件。身份验证：SPF 和 DMARC 记录及各自的编辑表单、SPF 记录检查，以及 Cloudflare 是否接收 DMARC 报告 |
 | `rules` | 重定向、URL 重写、标头、缓存、配置、源站与压缩规则（均可从模板开始），代码片段，托管转换，URL 规范化，页面规则 |
-| `firewall` | WAF 自定义规则（可从模板开始）、IP 访问规则、速率限制规则、自动程序设置、安全事件 |
+| `firewall` | WAF 自定义规则（可从模板开始）、IP 访问规则、速率限制规则、自动程序设置、安全事件（可筛选，并统计最多的 IP 地址、国家/地区、路径、主机和规则） |
 
 `zones` 包还把网站自己的页面做成了单独的界面：`ZoneView`、`Caching`、`SSL`、`Security`、`Speed` 和 `HealthChecks`。

@@ -63,6 +63,7 @@ var Parameters = map[string][]string{
 	"LimitText":     {"n", "period"},
 	"ScoreText":     {"n", "period"},
 	"CountedLoaded": {"n"},
+	"RemoveFilter":  {"name"},
 	"MoreFor":       {"name"},
 }
 
@@ -80,6 +81,7 @@ type Translation struct {
 	LimitText     func(n int, period string) string
 	ScoreText     func(n int, period string) string
 	CountedLoaded func(n int) string
+	RemoveFilter  func(name string) string
 	MoreFor       func(name string) string
 }
 
@@ -217,6 +219,23 @@ const (
 	textLastWeek
 	textLastMonth
 	textCrowded
+	textFilter
+	textFilterEvents
+	textAnyRule
+	textShowOnly
+	textPath
+	textHost
+	textEventsBy
+	textNewest
+	textTopIps
+	textTopCountries
+	textTopPaths
+	textTopHosts
+	textTopRules
+	textBadAddress
+	textBadCountry
+	textBadPath
+	textBadHost
 	textRequest
 	textTime
 	textFeature
@@ -365,6 +384,23 @@ var keyOfText = [numTexts]string{
 	"lastWeek",
 	"lastMonth",
 	"crowded",
+	"filter",
+	"filterEvents",
+	"anyRule",
+	"showOnly",
+	"path",
+	"host",
+	"eventsBy",
+	"newest",
+	"topIps",
+	"topCountries",
+	"topPaths",
+	"topHosts",
+	"topRules",
+	"badAddress",
+	"badCountry",
+	"badPath",
+	"badHost",
 	"request",
 	"time",
 	"feature",
@@ -511,6 +547,23 @@ Last 24 hours
 Last 7 days
 Last 30 days
 Some seconds had more events than can be shown.
+Filter
+Filter events
+Any
+Show only
+Path
+Host
+Events by
+Newest
+IP addresses
+Countries
+Paths
+Hosts
+Rules
+This is not an IP address.
+Two letters, such as NL.
+Starts with / and has no query.
+A host name alone, such as www.example.com.
 Request
 Time
 Source
@@ -657,6 +710,23 @@ AI 自动程序（旧版）
 过去 7 天
 过去 30 天
 部分时刻的事件过多，无法全部显示。
+筛选
+筛选事件
+不限
+只看
+路径
+主机
+事件统计方式
+最新
+IP 地址
+国家/地区
+路径
+主机
+规则
+这不是 IP 地址。
+填写两个字母，例如 NL。
+以 / 开头，不含查询参数。
+只填写主机名，例如 www.example.com。
 请求
 时间
 来源
@@ -751,6 +821,7 @@ func init() {
 		i18n.MessageSpec{Key: "limitText", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "period", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "scoreText", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "period", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "countedLoaded", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removeFilter", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
@@ -808,6 +879,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.CountedLoaded != nil {
 		s.CountedLoaded = t.CountedLoaded
+	}
+	if t.RemoveFilter != nil {
+		s.RemoveFilter = t.RemoveFilter
 	}
 	if t.MoreFor != nil {
 		s.MoreFor = t.MoreFor
@@ -2159,6 +2233,172 @@ func Crowded(cx *core.Scope) string { return textFor(cx, textCrowded) }
 
 // Crowded is the package's Crowded in the language of msgs.
 func (msgs Messages) Crowded() string { return msgs.text(textCrowded) }
+
+// Filter says "Filter"
+// in the language the app shows under cx.
+func Filter(cx *core.Scope) string { return textFor(cx, textFilter) }
+
+// Filter is the package's Filter in the language of msgs.
+func (msgs Messages) Filter() string { return msgs.text(textFilter) }
+
+// FilterEvents says "Filter events"
+// in the language the app shows under cx.
+func FilterEvents(cx *core.Scope) string { return textFor(cx, textFilterEvents) }
+
+// FilterEvents is the package's FilterEvents in the language of msgs.
+func (msgs Messages) FilterEvents() string { return msgs.text(textFilterEvents) }
+
+// AnyRule says "Any"
+// in the language the app shows under cx.
+func AnyRule(cx *core.Scope) string { return textFor(cx, textAnyRule) }
+
+// AnyRule is the package's AnyRule in the language of msgs.
+func (msgs Messages) AnyRule() string { return msgs.text(textAnyRule) }
+
+// RemoveFilter says "Remove filter {name}"
+// in the language the app shows under cx.
+//
+// Takes away one of the filters of the events; name is what it is and its value, as in IP address 203.0.113.7.
+func RemoveFilter(cx *core.Scope, name string) string { return For(cx).RemoveFilter(name) }
+
+// RemoveFilter is the package's RemoveFilter in the language of msgs.
+func (msgs Messages) RemoveFilter(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveFilter(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeFilter", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveFilter; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeFilter", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveFilter; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove filter " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除筛选条件：" + name
+		}
+	}
+}
+
+// ShowOnly says "Show only"
+// in the language the app shows under cx.
+//
+// Button of an event that opens a menu of what it has, such as its IP address, to leave only the events with the same.
+func ShowOnly(cx *core.Scope) string { return textFor(cx, textShowOnly) }
+
+// ShowOnly is the package's ShowOnly in the language of msgs.
+func (msgs Messages) ShowOnly() string { return msgs.text(textShowOnly) }
+
+// Path says "Path"
+// in the language the app shows under cx.
+func Path(cx *core.Scope) string { return textFor(cx, textPath) }
+
+// Path is the package's Path in the language of msgs.
+func (msgs Messages) Path() string { return msgs.text(textPath) }
+
+// Host says "Host"
+// in the language the app shows under cx.
+func Host(cx *core.Scope) string { return textFor(cx, textHost) }
+
+// Host is the package's Host in the language of msgs.
+func (msgs Messages) Host() string { return msgs.text(textHost) }
+
+// EventsBy says "Events by"
+// in the language the app shows under cx.
+func EventsBy(cx *core.Scope) string { return textFor(cx, textEventsBy) }
+
+// EventsBy is the package's EventsBy in the language of msgs.
+func (msgs Messages) EventsBy() string { return msgs.text(textEventsBy) }
+
+// Newest says "Newest"
+// in the language the app shows under cx.
+func Newest(cx *core.Scope) string { return textFor(cx, textNewest) }
+
+// Newest is the package's Newest in the language of msgs.
+func (msgs Messages) Newest() string { return msgs.text(textNewest) }
+
+// TopIps says "IP addresses"
+// in the language the app shows under cx.
+func TopIps(cx *core.Scope) string { return textFor(cx, textTopIps) }
+
+// TopIps is the package's TopIps in the language of msgs.
+func (msgs Messages) TopIps() string { return msgs.text(textTopIps) }
+
+// TopCountries says "Countries"
+// in the language the app shows under cx.
+func TopCountries(cx *core.Scope) string { return textFor(cx, textTopCountries) }
+
+// TopCountries is the package's TopCountries in the language of msgs.
+func (msgs Messages) TopCountries() string { return msgs.text(textTopCountries) }
+
+// TopPaths says "Paths"
+// in the language the app shows under cx.
+func TopPaths(cx *core.Scope) string { return textFor(cx, textTopPaths) }
+
+// TopPaths is the package's TopPaths in the language of msgs.
+func (msgs Messages) TopPaths() string { return msgs.text(textTopPaths) }
+
+// TopHosts says "Hosts"
+// in the language the app shows under cx.
+func TopHosts(cx *core.Scope) string { return textFor(cx, textTopHosts) }
+
+// TopHosts is the package's TopHosts in the language of msgs.
+func (msgs Messages) TopHosts() string { return msgs.text(textTopHosts) }
+
+// TopRules says "Rules"
+// in the language the app shows under cx.
+func TopRules(cx *core.Scope) string { return textFor(cx, textTopRules) }
+
+// TopRules is the package's TopRules in the language of msgs.
+func (msgs Messages) TopRules() string { return msgs.text(textTopRules) }
+
+// BadAddress says "This is not an IP address."
+// in the language the app shows under cx.
+func BadAddress(cx *core.Scope) string { return textFor(cx, textBadAddress) }
+
+// BadAddress is the package's BadAddress in the language of msgs.
+func (msgs Messages) BadAddress() string { return msgs.text(textBadAddress) }
+
+// BadCountry says "Two letters, such as NL."
+// in the language the app shows under cx.
+func BadCountry(cx *core.Scope) string { return textFor(cx, textBadCountry) }
+
+// BadCountry is the package's BadCountry in the language of msgs.
+func (msgs Messages) BadCountry() string { return msgs.text(textBadCountry) }
+
+// BadPath says "Starts with / and has no query."
+// in the language the app shows under cx.
+func BadPath(cx *core.Scope) string { return textFor(cx, textBadPath) }
+
+// BadPath is the package's BadPath in the language of msgs.
+func (msgs Messages) BadPath() string { return msgs.text(textBadPath) }
+
+// BadHost says "A host name alone, such as www.example.com."
+// in the language the app shows under cx.
+func BadHost(cx *core.Scope) string { return textFor(cx, textBadHost) }
+
+// BadHost is the package's BadHost in the language of msgs.
+func (msgs Messages) BadHost() string { return msgs.text(textBadHost) }
 
 // Request says "Request"
 // in the language the app shows under cx.
