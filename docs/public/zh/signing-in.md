@@ -51,9 +51,11 @@ order: 5
 - 管理自己的令牌：用 Cloudflare 的 **Create additional tokens** 模板创建。
 - 管理账户的令牌：加上 **Account API Tokens: Edit** 权限。
 
-### 管理成员
+### 管理账户、成员和个人资料
 
-预先填好的权限只让 Flaredeck 列出成员，不能改动。要邀请成员、更改角色或移除成员，请给令牌加上 **Account Settings: Edit** 权限，并且令牌所属的用户必须是超级管理员，邮箱已经验证。
+预先填好的权限只让 Flaredeck 列出成员，不能改动。要邀请成员、更改角色或移除成员，请给令牌加上 **Account Settings: Edit** 权限，并且令牌所属的用户必须是超级管理员，邮箱已经验证。更改账户的名称、滥用举报联系人和双因素要求也需要这项权限。
+
+个人资料和所属账户归你的用户所有，要用用户令牌（不能用账户令牌）或 Global API Key。更改个人资料需要 **User Details: Edit** 权限，回复邀请和退出账户需要 **Memberships: Edit** 权限。
 
 ## 用 Global API Key 登录
 

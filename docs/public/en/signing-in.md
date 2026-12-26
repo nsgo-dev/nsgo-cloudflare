@@ -51,9 +51,11 @@ The filled-in form does not let Flaredeck change API tokens. Sign in with a toke
 - For your own tokens, make it from Cloudflare's **Create additional tokens** template.
 - For an account's tokens, give it **Account API Tokens: Edit**.
 
-### Manage members
+### Manage the account, members and your profile
 
-The filled-in form lets Flaredeck list members, not change them. To invite people, change their roles or remove them, give the token **Account Settings: Edit**. Its user must be a Super Administrator with a verified email address.
+The filled-in form lets Flaredeck list members, not change them. To invite people, change their roles or remove them, give the token **Account Settings: Edit**. Its user must be a Super Administrator with a verified email address. The account's name, abuse contact and two-factor rule need the same permission.
+
+Your profile and the accounts you are in belong to your user, so they need a user token, not an account's, or the global API key. Give the token **User Details: Edit** for the profile, and **Memberships: Edit** to answer invitations and leave accounts.
 
 ## Sign in with the global API key
 
