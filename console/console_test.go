@@ -243,6 +243,17 @@ func TestLook(t *testing.T) {
 			}
 		})
 	}
+	for _, c := range []struct {
+		name   string
+		width  core.Points
+		locale string
+	}{{"sign-in", 1180, "en-US"}, {"sign-in-phone", 360, "en-US"}, {"sign-in-chinese", 1180, "zh-Hans-CN"}} {
+		t.Run(c.name, func(t *testing.T) {
+			app := nsgotest.Start(t, func(*core.Scope) core.Node { return console.SignIn{Name: "Acme"} }, nsgotest.Size(c.width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: c.locale}))
+			app.WaitFor("id:create-read-token", 5*time.Second)
+			app.Screenshot(c.name)
+		})
+	}
 	look("light", 1180, "en-US", false, "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
 	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
 	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")

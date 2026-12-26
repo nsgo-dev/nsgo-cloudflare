@@ -2,9 +2,7 @@ package console
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"net/url"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
@@ -18,6 +16,8 @@ import (
 type SignIn struct {
 	// Name is the app's, which the token gets on Cloudflare's page.
 	Name string
+	// Services are those the token is for, whose Permissions Cloudflare's page is asked for: Services() when nil.
+	Services []Service
 	// Config sends the trial request, and stays the session's. The zero value reaches Cloudflare.
 	Config session.Config
 	// Done gets the session and its credentials once Cloudflare has accepted them and they reach an account; required.
@@ -29,30 +29,6 @@ type SignIn struct {
 	// TokenOnly leaves out the global key, which can do everything its user can. The token's field, then the only one, has the focus from the start where there is a keyboard.
 	TokenOnly bool
 	TestID    string
-}
-
-type permission struct {
-	Key  string `json:"key"`
-	Type string `json:"type"`
-}
-
-// permissions are what the console's services use. Cloudflare's page leaves out a key it does not know without a word, and its documentation (https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/) lists none for the last two lines: those were found by trying, query_cache being Hyperdrive's.
-var permissions = []permission{
-	{"account_settings", "read"}, {"account_analytics", "read"}, {"workers_scripts", "edit"}, {"workers_routes", "edit"}, {"workers_kv_storage", "edit"}, {"workers_r2", "edit"}, {"d1", "edit"}, {"queues", "edit"}, {"page", "edit"},
-	{"zone", "edit"}, {"zone_settings", "edit"}, {"analytics", "read"}, {"dns", "edit"}, {"cache", "purge"}, {"ssl_and_certificates", "read"}, {"firewall_services", "edit"}, {"page_rules", "edit"},
-	{"access", "edit"}, {"access_acct", "edit"}, {"access_audit_log", "read"}, {"account_api_tokens", "read"},
-	{"ai", "edit"}, {"aig", "edit"}, {"argotunnel", "edit"}, {"challenge_widgets", "edit"}, {"vectorize", "edit"}, {"query_cache", "edit"}, {"access_service_token", "edit"}, {"email_routing_address", "edit"},
-	{"zone_waf", "edit"}, {"dynamic_redirect", "edit"}, {"zone_transform_rules", "edit"}, {"managed_headers", "edit"}, {"cache_settings", "edit"}, {"config_settings", "edit"}, {"origin", "edit"}, {"response_compression", "edit"}, {"email_routing_rule", "edit"},
-}
-
-// tokenURL opens Cloudflare's token form with the app's name and the permissions filled in, for the user to trim.
-func tokenURL(name string) string {
-	data, err := json.Marshal(permissions)
-	if err != nil {
-		panic(err)
-	}
-	q := url.Values{"permissionGroupKeys": {string(data)}, "accountId": {"*"}, "zoneId": {"all"}, "name": {name}}
-	return "https://dash.cloudflare.com/profile/api-tokens?" + q.Encode()
 }
 
 // errNoAccount is a sign-in with credentials Cloudflare takes that lead nowhere.
@@ -116,6 +92,13 @@ func (s SignIn) Render(cx *core.Scope) core.Node {
 	field := func(label string, value *core.Signal[string], masked bool, id string) core.Node {
 		return core.VStack(core.Style{Gap: 6}, core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}, input(label, value, masked, id))
 	}
+	services := s.Services
+	if services == nil {
+		services = Services()
+	}
+	link := func(text, id string, readOnly bool) core.Node {
+		return ui.Link{Text: text, Href: TokenURL(s.Name, services, readOnly), Style: core.Style{Color: ui.ColorInfo, FontSize: 13}, TestID: id}
+	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		cx.Env().Language()
 		var method, demo core.Node
@@ -140,7 +123,8 @@ func (s SignIn) Render(cx *core.Scope) core.Node {
 						if s.TokenOnly {
 							control = field
 						}
-						return core.VStack(core.Style{Gap: 10}, control(locales.ApiToken(cx), token, true, "token"), ui.Link{Text: locales.CreateToken(cx), Href: tokenURL(s.Name), Style: core.Style{Color: ui.ColorInfo, FontSize: 13}})
+						return core.VStack(core.Style{Gap: 10}, control(locales.ApiToken(cx), token, true, "token"),
+							core.HStack(core.Style{Gap: 16, RowGap: 8, Wrap: core.Wrap}, link(locales.CreateToken(cx), "create-token", false), link(locales.CreateReadToken(cx), "create-read-token", true)))
 					}},
 				core.Show{When: func() bool { return problem.Get() != nil }, Then: func(cx *core.Scope) core.Node {
 					return core.Text{ContentFunc: func() string { return explain(cx, problem.Get()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "problem"}
