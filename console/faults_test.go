@@ -29,10 +29,16 @@ const (
 // startService starts the view of the service with that ID alone on s, whose requests are sent once.
 func startService(t *testing.T, s *faulty.Server, id string) *nsgotest.App {
 	t.Helper()
+	return startView(t, s.Session(option.WithMaxRetries(0)), id)
+}
+
+// startView starts the view of the service with that ID alone.
+func startView(t *testing.T, s *session.Session, id string) *nsgotest.App {
+	t.Helper()
 	for _, service := range console.Services() {
 		if service.ID == id {
 			return nsgotest.Start(t, func(*core.Scope) core.Node {
-				return service.View(s.Session(option.WithMaxRetries(0)), session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
+				return service.View(s, session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
 			}, nsgotest.Size(1100, 900), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 		}
 	}
