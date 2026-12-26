@@ -89,23 +89,14 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 }
 
 func (d *detail) menu(cx *core.Scope) core.Node {
-	open := core.NewSignal(cx, false)
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		var items []core.Node
-		switch d.state.Get() {
-		case Active:
-			items = append(items, ui.MenuItem{Text: locales.Disable(cx), Icon: lucide.CirclePause, TestID: "disable", OnSelect: d.disable})
-		case Disabled:
-			items = append(items, ui.MenuItem{Text: locales.Enable(cx), Icon: lucide.CirclePlay, TestID: "enable", OnSelect: func() {
-				d.task.Run(d.set(Active), func() { d.changed(locales.Enabled(d.page.cx)) })
-			}})
-		}
-		if d.state.Get() != Expired {
-			items = append(items, ui.MenuItem{Text: locales.Roll(cx), Icon: lucide.RotateCw, TestID: "roll", OnSelect: d.roll})
-		}
-		items = append(items, ui.MenuItem{Text: locales.DeleteToken(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove})
-		return kit.More(open, locales.More(cx), items...)
-	})
+	return kit.MoreWhile(locales.More(cx),
+		kit.Choice{When: func() bool { return d.state.Get() == Active }, Item: ui.MenuItem{Text: locales.Disable(cx), Icon: lucide.CirclePause, TestID: "disable", OnSelect: d.disable}},
+		kit.Choice{When: func() bool { return d.state.Get() == Disabled }, Item: ui.MenuItem{Text: locales.Enable(cx), Icon: lucide.CirclePlay, TestID: "enable", OnSelect: func() {
+			d.task.Run(d.set(Active), func() { d.changed(locales.Enabled(d.page.cx)) })
+		}}},
+		kit.Choice{When: func() bool { return d.state.Get() != Expired }, Item: ui.MenuItem{Text: locales.Roll(cx), Icon: lucide.RotateCw, TestID: "roll", OnSelect: d.roll}},
+		kit.Choice{When: func() bool { return true }, Item: ui.MenuItem{Text: locales.DeleteToken(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove}},
+	)
 }
 
 func (d *detail) name() string { return core.Untracked(d.cx, d.now).Name }
