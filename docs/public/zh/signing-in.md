@@ -63,6 +63,8 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | Workers 保存的日志 | **Workers Observability: Read** |
 | 防火墙的自动程序设置 | **Bot Management: Edit** |
 | 规则里的 URL 规范化 | **Sanitize: Edit** |
+| 规则里的自定义错误和错误页面 | **Custom Error Rules: Edit**、**Custom Pages: Edit** |
+| 规则里的代码片段 | **Snippets: Edit** |
 | 测试 Access 策略 | **Access: Policy Test: Edit** |
 | Hyperdrive 的客户端证书 | **Account: SSL and Certificates: Read** |
 

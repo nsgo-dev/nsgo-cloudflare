@@ -33,7 +33,7 @@ var operators = []string{"and", "contains", "eq", "ge", "gt", "in", "le", "lt", 
 
 // fieldsOf are the fields the expressions of a phase can read.
 func fieldsOf(phase Phase) []string {
-	if phase == ResponseHeaders || phase == Compression {
+	if phase == ResponseHeaders || phase == Compression || phase == CustomErrors {
 		return slices.Concat(requestFields, responseFields)
 	}
 	return requestFields

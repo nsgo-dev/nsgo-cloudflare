@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
+	uieditor "github.com/nsgo-dev/nsgo/ui/editor"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
@@ -568,6 +569,60 @@ func (f *rulePage) originPart() part {
 		valid: func() bool {
 			o := get()
 			return (strings.TrimSpace(number.Get()) == "" || o.Port >= 1 && o.Port <= 65535) && (o != Origin{} || len(f.old.Settings()) > 0)
+		},
+	}
+}
+
+// answerPart is the body, or the name of a page kept with Cloudflare, that takes the place of an error.
+func (f *rulePage) answerPart() part {
+	const asset = "asset"
+	was := f.old.Answer
+	first, status := was.ContentType, ""
+	if was.Asset != "" {
+		first = asset
+	}
+	if was.Status != 0 {
+		status = strconv.Itoa(was.Status)
+	}
+	kind, content, name, code := core.NewSignal(f.cx, first), core.NewSignal(f.cx, was.Content), core.NewSignal(f.cx, was.Asset), core.NewSignal(f.cx, status)
+	get := func() Answer {
+		a := Answer{ContentType: kind.Get(), Content: content.Get()}
+		if kind.Get() == asset {
+			// A new one says its type too, and one that names none stays without.
+			a = Answer{ContentType: was.ContentType, Asset: typed(name.Get(), was.Asset)}
+			if was.Asset == "" {
+				a.ContentType = cmp.Or(was.ContentType, "text/html")
+			}
+		}
+		a.Status, _ = input.Number(code.Get())
+		return a
+	}
+	return part{
+		view: func(cx *core.Scope) core.Node {
+			var kinds []ui.Option[string]
+			for _, t := range []string{"text/html", "application/json", "text/plain", "text/xml"} {
+				kinds = append(kinds, ui.Option[string]{Value: t, Label: answerType(cx, t)})
+			}
+			kinds = append(kinds, ui.Option[string]{Value: asset, Label: locales.ErrorAsset(cx)})
+			if !slices.ContainsFunc(kinds, func(o ui.Option[string]) bool { return o.Value == first }) {
+				kinds = append(kinds, ui.Option[string]{Value: first, Label: first})
+			}
+			return core.VStack(core.Style{Gap: 20},
+				kit.Field{Label: locales.Response(cx), Control: ui.Select[string]{Options: kinds, Value: kind.Get, OnChange: kind.Set, Label: locales.Response(cx), Style: core.Style{Width: core.Pt(220)}, TestID: "form-answer"}},
+				core.Dynamic(func(cx *core.Scope) core.Node {
+					if kind.Get() == asset {
+						return kit.TextField(locales.AssetName(cx), name, ui.Input{NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "form-asset"})
+					}
+					language := map[string]string{"text/html": "html", "application/json": "json", "text/xml": "xml"}[kind.Get()]
+					return kit.Field{Label: locales.Body(cx), Control: core.View{Style: core.Style{BorderWidth: 1, BorderColor: ui.ColorFieldBorder, Background: ui.ColorField, CornerRadius: ui.RadiusControl, Overflow: core.Hidden, FocusWithin: &core.Style{BorderColor: core.ColorAccent}},
+						Children: []core.Node{uieditor.Editor{Value: content.Get, OnChange: content.Set, Language: language, Label: locales.Body(cx), SoftWrap: true, MinRows: 8, MaxRows: 24, ScrollBeyondLastLine: -1, TestID: "form-content"}}}}
+				}),
+				kit.TextField(locales.StatusCode(cx), code, ui.Input{Placeholder: locales.Unchanged(cx), KeyboardType: core.KeyboardNumber, Style: core.Style{Width: core.Pt(140)}, TestID: "form-status"}))
+		},
+		apply: func(r *Rule) { r.Answer = get() },
+		valid: func() bool {
+			a := get()
+			return (strings.TrimSpace(code.Get()) == "" || a.Status >= 400 && a.Status <= 999) && (a.Asset != "" || strings.TrimSpace(a.Content) != "")
 		},
 	}
 }

@@ -294,6 +294,37 @@ const (
 	textPageRule
 	textUrlPattern
 	textDeletePageRule
+	textCustomErrors
+	textErrorPages
+	textResponse
+	textErrorAsset
+	textAssetName
+	textBody
+	textPlainText
+	textServerErrorPage
+	textMissingPage
+	textApiErrors
+	textWentWrong
+	textNotFound
+	textNoErrorPages
+	textPage
+	textOwnPage
+	textCloudflarePage
+	textRequiredToken
+	textOpenPage
+	textCopyAgain
+	textPageSaved
+	textPageChanged
+	textPageWafBlock
+	textPageIpBlock
+	textPageRateBlock
+	textPage500
+	textPage1000
+	textPageManaged
+	textPageIpChallenge
+	textPageWafChallenge
+	textPageInteractive
+	textPageNonInteractive
 	numTexts
 )
 
@@ -490,6 +521,37 @@ var keyOfText = [numTexts]string{
 	"pageRule",
 	"urlPattern",
 	"deletePageRule",
+	"customErrors",
+	"errorPages",
+	"response",
+	"errorAsset",
+	"assetName",
+	"body",
+	"plainText",
+	"serverErrorPage",
+	"missingPage",
+	"apiErrors",
+	"wentWrong",
+	"notFound",
+	"noErrorPages",
+	"page",
+	"ownPage",
+	"cloudflarePage",
+	"requiredToken",
+	"openPage",
+	"copyAgain",
+	"pageSaved",
+	"pageChanged",
+	"pageWafBlock",
+	"pageIpBlock",
+	"pageRateBlock",
+	"page500",
+	"page1000",
+	"pageManaged",
+	"pageIpChallenge",
+	"pageWafChallenge",
+	"pageInteractive",
+	"pageNonInteractive",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -684,6 +746,37 @@ No page rules
 Page rule
 URL
 Delete this page rule?
+Custom errors
+Error pages
+Response
+Custom error asset
+Asset name
+Body
+Text
+Page for server errors
+Page for 404 errors
+JSON for errors of an API
+Something went wrong
+Page not found
+No error pages
+Page
+Custom page
+Cloudflare's page
+Required in the HTML
+Open page
+Fetch again
+Error page saved
+This page was changed elsewhere. Close this, refresh and try again.
+WAF block
+IP or country block
+Rate limiting block
+500 class errors
+1000 class errors
+Managed challenge
+IP or country challenge
+WAF challenge
+Interactive challenge
+Non-interactive challenge
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -878,6 +971,37 @@ URL 规范化
 页面规则
 URL
 删除此页面规则？
+自定义错误
+错误页面
+响应
+自定义错误资产
+资产名称
+正文
+文本
+服务器错误页面
+404 错误页面
+API 错误返回 JSON
+出错了
+页面不存在
+没有错误页面
+页面
+自定义页面
+Cloudflare 的页面
+HTML 中必须包含
+打开页面
+重新抓取
+错误页面已保存
+此页面已在别处更改。请关闭此窗口，刷新后重试。
+WAF 阻止
+IP 或国家/地区阻止
+速率限制阻止
+500 类错误
+1000 类错误
+托管质询
+IP 或国家/地区质询
+WAF 质询
+交互式质询
+非交互式质询
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3167,3 +3291,220 @@ func (msgs Messages) MoreFor(name string) string {
 		}
 	}
 }
+
+// CustomErrors says "Custom errors"
+// in the language the app shows under cx.
+func CustomErrors(cx *core.Scope) string { return textFor(cx, textCustomErrors) }
+
+// CustomErrors is the package's CustomErrors in the language of msgs.
+func (msgs Messages) CustomErrors() string { return msgs.text(textCustomErrors) }
+
+// ErrorPages says "Error pages"
+// in the language the app shows under cx.
+func ErrorPages(cx *core.Scope) string { return textFor(cx, textErrorPages) }
+
+// ErrorPages is the package's ErrorPages in the language of msgs.
+func (msgs Messages) ErrorPages() string { return msgs.text(textErrorPages) }
+
+// Response says "Response"
+// in the language the app shows under cx.
+func Response(cx *core.Scope) string { return textFor(cx, textResponse) }
+
+// Response is the package's Response in the language of msgs.
+func (msgs Messages) Response() string { return msgs.text(textResponse) }
+
+// ErrorAsset says "Custom error asset"
+// in the language the app shows under cx.
+func ErrorAsset(cx *core.Scope) string { return textFor(cx, textErrorAsset) }
+
+// ErrorAsset is the package's ErrorAsset in the language of msgs.
+func (msgs Messages) ErrorAsset() string { return msgs.text(textErrorAsset) }
+
+// AssetName says "Asset name"
+// in the language the app shows under cx.
+func AssetName(cx *core.Scope) string { return textFor(cx, textAssetName) }
+
+// AssetName is the package's AssetName in the language of msgs.
+func (msgs Messages) AssetName() string { return msgs.text(textAssetName) }
+
+// Body says "Body"
+// in the language the app shows under cx.
+func Body(cx *core.Scope) string { return textFor(cx, textBody) }
+
+// Body is the package's Body in the language of msgs.
+func (msgs Messages) Body() string { return msgs.text(textBody) }
+
+// PlainText says "Text"
+// in the language the app shows under cx.
+func PlainText(cx *core.Scope) string { return textFor(cx, textPlainText) }
+
+// PlainText is the package's PlainText in the language of msgs.
+func (msgs Messages) PlainText() string { return msgs.text(textPlainText) }
+
+// ServerErrorPage says "Page for server errors"
+// in the language the app shows under cx.
+func ServerErrorPage(cx *core.Scope) string { return textFor(cx, textServerErrorPage) }
+
+// ServerErrorPage is the package's ServerErrorPage in the language of msgs.
+func (msgs Messages) ServerErrorPage() string { return msgs.text(textServerErrorPage) }
+
+// MissingPage says "Page for 404 errors"
+// in the language the app shows under cx.
+func MissingPage(cx *core.Scope) string { return textFor(cx, textMissingPage) }
+
+// MissingPage is the package's MissingPage in the language of msgs.
+func (msgs Messages) MissingPage() string { return msgs.text(textMissingPage) }
+
+// ApiErrors says "JSON for errors of an API"
+// in the language the app shows under cx.
+func ApiErrors(cx *core.Scope) string { return textFor(cx, textApiErrors) }
+
+// ApiErrors is the package's ApiErrors in the language of msgs.
+func (msgs Messages) ApiErrors() string { return msgs.text(textApiErrors) }
+
+// WentWrong says "Something went wrong"
+// in the language the app shows under cx.
+func WentWrong(cx *core.Scope) string { return textFor(cx, textWentWrong) }
+
+// WentWrong is the package's WentWrong in the language of msgs.
+func (msgs Messages) WentWrong() string { return msgs.text(textWentWrong) }
+
+// NotFound says "Page not found"
+// in the language the app shows under cx.
+func NotFound(cx *core.Scope) string { return textFor(cx, textNotFound) }
+
+// NotFound is the package's NotFound in the language of msgs.
+func (msgs Messages) NotFound() string { return msgs.text(textNotFound) }
+
+// NoErrorPages says "No error pages"
+// in the language the app shows under cx.
+func NoErrorPages(cx *core.Scope) string { return textFor(cx, textNoErrorPages) }
+
+// NoErrorPages is the package's NoErrorPages in the language of msgs.
+func (msgs Messages) NoErrorPages() string { return msgs.text(textNoErrorPages) }
+
+// Page says "Page"
+// in the language the app shows under cx.
+func Page(cx *core.Scope) string { return textFor(cx, textPage) }
+
+// Page is the package's Page in the language of msgs.
+func (msgs Messages) Page() string { return msgs.text(textPage) }
+
+// OwnPage says "Custom page"
+// in the language the app shows under cx.
+func OwnPage(cx *core.Scope) string { return textFor(cx, textOwnPage) }
+
+// OwnPage is the package's OwnPage in the language of msgs.
+func (msgs Messages) OwnPage() string { return msgs.text(textOwnPage) }
+
+// CloudflarePage says "Cloudflare's page"
+// in the language the app shows under cx.
+func CloudflarePage(cx *core.Scope) string { return textFor(cx, textCloudflarePage) }
+
+// CloudflarePage is the package's CloudflarePage in the language of msgs.
+func (msgs Messages) CloudflarePage() string { return msgs.text(textCloudflarePage) }
+
+// RequiredToken says "Required in the HTML"
+// in the language the app shows under cx.
+func RequiredToken(cx *core.Scope) string { return textFor(cx, textRequiredToken) }
+
+// RequiredToken is the package's RequiredToken in the language of msgs.
+func (msgs Messages) RequiredToken() string { return msgs.text(textRequiredToken) }
+
+// OpenPage says "Open page"
+// in the language the app shows under cx.
+func OpenPage(cx *core.Scope) string { return textFor(cx, textOpenPage) }
+
+// OpenPage is the package's OpenPage in the language of msgs.
+func (msgs Messages) OpenPage() string { return msgs.text(textOpenPage) }
+
+// CopyAgain says "Fetch again"
+// in the language the app shows under cx.
+func CopyAgain(cx *core.Scope) string { return textFor(cx, textCopyAgain) }
+
+// CopyAgain is the package's CopyAgain in the language of msgs.
+func (msgs Messages) CopyAgain() string { return msgs.text(textCopyAgain) }
+
+// PageSaved says "Error page saved"
+// in the language the app shows under cx.
+func PageSaved(cx *core.Scope) string { return textFor(cx, textPageSaved) }
+
+// PageSaved is the package's PageSaved in the language of msgs.
+func (msgs Messages) PageSaved() string { return msgs.text(textPageSaved) }
+
+// PageChanged says "This page was changed elsewhere. Close this, refresh and try again."
+// in the language the app shows under cx.
+func PageChanged(cx *core.Scope) string { return textFor(cx, textPageChanged) }
+
+// PageChanged is the package's PageChanged in the language of msgs.
+func (msgs Messages) PageChanged() string { return msgs.text(textPageChanged) }
+
+// PageWafBlock says "WAF block"
+// in the language the app shows under cx.
+func PageWafBlock(cx *core.Scope) string { return textFor(cx, textPageWafBlock) }
+
+// PageWafBlock is the package's PageWafBlock in the language of msgs.
+func (msgs Messages) PageWafBlock() string { return msgs.text(textPageWafBlock) }
+
+// PageIpBlock says "IP or country block"
+// in the language the app shows under cx.
+func PageIpBlock(cx *core.Scope) string { return textFor(cx, textPageIpBlock) }
+
+// PageIpBlock is the package's PageIpBlock in the language of msgs.
+func (msgs Messages) PageIpBlock() string { return msgs.text(textPageIpBlock) }
+
+// PageRateBlock says "Rate limiting block"
+// in the language the app shows under cx.
+func PageRateBlock(cx *core.Scope) string { return textFor(cx, textPageRateBlock) }
+
+// PageRateBlock is the package's PageRateBlock in the language of msgs.
+func (msgs Messages) PageRateBlock() string { return msgs.text(textPageRateBlock) }
+
+// Page500 says "500 class errors"
+// in the language the app shows under cx.
+func Page500(cx *core.Scope) string { return textFor(cx, textPage500) }
+
+// Page500 is the package's Page500 in the language of msgs.
+func (msgs Messages) Page500() string { return msgs.text(textPage500) }
+
+// Page1000 says "1000 class errors"
+// in the language the app shows under cx.
+func Page1000(cx *core.Scope) string { return textFor(cx, textPage1000) }
+
+// Page1000 is the package's Page1000 in the language of msgs.
+func (msgs Messages) Page1000() string { return msgs.text(textPage1000) }
+
+// PageManaged says "Managed challenge"
+// in the language the app shows under cx.
+func PageManaged(cx *core.Scope) string { return textFor(cx, textPageManaged) }
+
+// PageManaged is the package's PageManaged in the language of msgs.
+func (msgs Messages) PageManaged() string { return msgs.text(textPageManaged) }
+
+// PageIpChallenge says "IP or country challenge"
+// in the language the app shows under cx.
+func PageIpChallenge(cx *core.Scope) string { return textFor(cx, textPageIpChallenge) }
+
+// PageIpChallenge is the package's PageIpChallenge in the language of msgs.
+func (msgs Messages) PageIpChallenge() string { return msgs.text(textPageIpChallenge) }
+
+// PageWafChallenge says "WAF challenge"
+// in the language the app shows under cx.
+func PageWafChallenge(cx *core.Scope) string { return textFor(cx, textPageWafChallenge) }
+
+// PageWafChallenge is the package's PageWafChallenge in the language of msgs.
+func (msgs Messages) PageWafChallenge() string { return msgs.text(textPageWafChallenge) }
+
+// PageInteractive says "Interactive challenge"
+// in the language the app shows under cx.
+func PageInteractive(cx *core.Scope) string { return textFor(cx, textPageInteractive) }
+
+// PageInteractive is the package's PageInteractive in the language of msgs.
+func (msgs Messages) PageInteractive() string { return msgs.text(textPageInteractive) }
+
+// PageNonInteractive says "Non-interactive challenge"
+// in the language the app shows under cx.
+func PageNonInteractive(cx *core.Scope) string { return textFor(cx, textPageNonInteractive) }
+
+// PageNonInteractive is the package's PageNonInteractive in the language of msgs.
+func (msgs Messages) PageNonInteractive() string { return msgs.text(textPageNonInteractive) }

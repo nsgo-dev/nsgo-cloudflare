@@ -78,6 +78,17 @@ func templatesOf(cx *core.Scope, phase Phase, zone string) []template {
 	case Configuration:
 		add("attack", locales.AttackLogin(cx), `http.request.uri.path eq "/login"`, func(r *Rule) { r.Config = map[string]string{"security_level": "under_attack"} })
 		add("rocket", locales.PlainAdmin(cx), `starts_with(http.request.uri.path, "/admin")`, func(r *Rule) { r.Config = map[string]string{"rocket_loader": Off, "email_obfuscation": Off} })
+	case CustomErrors:
+		html := func(title string) func(r *Rule) {
+			return func(r *Rule) {
+				r.Answer.Content = "<!doctype html>\n<html>\n<head>\n\t<meta charset=\"utf-8\">\n\t<meta name=\"viewport\" content=\"width=device-width\">\n\t<title>" + title + "</title>\n</head>\n<body>\n\t<h1>" + title + "</h1>\n\t<p>::RAY_ID::</p>\n</body>\n</html>\n"
+			}
+		}
+		add("server", locales.ServerErrorPage(cx), "http.response.code in {500 502 503 504}", html(locales.WentWrong(cx)))
+		add("missing", locales.MissingPage(cx), "http.response.code eq 404", html(locales.NotFound(cx)))
+		add("api", locales.ApiErrors(cx), host+` and starts_with(http.request.uri.path, "/api/") and http.response.code ge 500`, func(r *Rule) {
+			r.Answer = Answer{ContentType: "application/json", Content: "{\"error\": \"server_error\", \"ray\": \"::RAY_ID::\"}\n"}
+		})
 	}
 	return list
 }

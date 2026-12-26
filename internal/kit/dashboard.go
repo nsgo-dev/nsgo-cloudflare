@@ -26,6 +26,7 @@ const (
 	DashSpeed          Place = "{}/speed/optimization"
 	DashRules          Place = "{}/rules/overview"
 	DashPageRules      Place = "{}/rules/page-rules"
+	DashErrorPages     Place = "{}/error-pages"
 	DashFirewall       Place = "{}/security/security-rules"
 	DashWorkers        Place = "workers-and-pages"
 	DashWorker         Place = "workers/services/view/{}/production"
