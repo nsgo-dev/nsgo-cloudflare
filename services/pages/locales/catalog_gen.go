@@ -272,6 +272,7 @@ const (
 	textDateRule
 	textLimitKept
 	textCreate
+	textCreateShort
 	textProjectCreated
 	textNameRule
 	textCreateNote
@@ -451,6 +452,7 @@ var keyOfText = [numTexts]string{
 	"dateRule",
 	"limitKept",
 	"create",
+	"createShort",
 	"projectCreated",
 	"nameRule",
 	"createNote",
@@ -464,7 +466,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.Create projectProject createdLowercase letters, digits and hyphens, and no hyphen first.It takes uploads, and cannot be connected to a repository later.FolderChoose folderReading the folder…There is no index.html at the top.The functions folder is left out: only Wrangler can build it.The folder has no files to upload.The _worker.js is a folder, which only Wrangler can deploy.",
+var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects matchNameDomainSourceDeployedStatusDirect uploadNever deployedOpen siteRetryMoreDeploymentDeploymentsDomainsVariablesSettingsDeployDeployment startedBranchEnvironmentAll environmentsProductionPreviewCommitCreatedNo deploymentsQueuedBuildingDeployedLiveFailedCanceledSkippedQueueInitializeCloneBuildDeployReasonIts commit message asks to skip itPreview deployments are offProduction deployments are offNo watched path changedIts branch is not deployedThe project moved to WorkersA newer build replaced itURLAliasBuild logNo build logCopy build logCopiedRoll back to thisRoll back production?Roll backProduction rolled backDelete this deployment?Deployment deletedAdd domainDomain nameNo custom domainsNo domains matchDomain addedDomain removedActivePendingSetting upDeactivatedBlockedErrorProblemCNAME targetTXT nameTXT valueCheck againRemoveRemove this domain?Add variableAdd secretNameValueNew valueEncryptEncryptedNo variablesSaved for the next deploymentDeleted from the next deployment onDeployments from now on run without it.Its value cannot be recovered. Deployments from now on run without it.Set in the project's Wrangler fileProjectHostProduction branchBuildBuild settingsCommandOutput directoryRoot directoryBuild cacheOnOffNoneSaved for the next buildClear build cacheBuild cache clearedDelete projectProject deletedAutomatic deploymentsProduction deploymentsPreview deploymentsAll branchesSome branchesWatched pathsAll pathsComment on pull requestsBranches to deploy, one per lineBranches to skip, one per linePaths that start a deployment, one per linePaths to ignore, one per line* works only at the start or the end of a line.FunctionsBindingsAdd bindingEditTypeIDJurisdictionEntrypointDatasetChooseSearchLoadingNo matchesThis account has noneKV namespaceD1 databaseR2 bucketQueueWorkerDurable ObjectVectorize indexHyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS certificateRuntimeCompatibility dateAlways the latestCompatibility flagsSmart PlacementCPU limitThe plan's ownCPU limit in ms, with Workers PaidAt the daily limit of Workers FreeStatic files onlyError pageA date up to today, such as 2026-01-31.Cloudflare kept the CPU limit.Create projectCreateProject createdLowercase letters, digits and hyphens, and no hyphen first.It takes uploads, and cannot be connected to a repository later.FolderChoose folderReading the folder…There is no index.html at the top.The functions folder is left out: only Wrangler can build it.The folder has no files to upload.The _worker.js is a folder, which only Wrangler can deploy.",
 	[]uint16{
 		5, 15, 17, 17, 4, 6, 6, 8, 6, 13, 14, 9, 5, 4, 10, 11,
 		7, 9, 8, 6, 18, 6, 11, 16, 10, 7, 6, 7, 14, 6, 8, 8,
@@ -476,11 +478,11 @@ var textsEn = i18n.NewTexts("PagesSearch projectsNo Pages projectsNo projects ma
 		19, 12, 13, 13, 9, 24, 32, 30, 43, 29, 47, 9, 8, 11, 4, 4,
 		2, 12, 10, 7, 6, 6, 7, 10, 21, 12, 11, 9, 5, 6, 14, 15,
 		10, 16, 10, 17, 16, 7, 18, 17, 19, 15, 9, 14, 34, 34, 17, 10,
-		39, 30, 14, 15, 59, 64, 6, 13, 21, 34, 61, 34, 59,
+		39, 30, 14, 6, 15, 59, 64, 6, 13, 21, 34, 61, 34, 59,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。创建项目项目已创建只能用小写字母、数字和连字符，且不能以连字符开头。它接受上传，之后不能再连接存储库。文件夹选择文件夹正在读取文件夹…顶层没有 index.html。不包含 functions 文件夹：只有 Wrangler 能构建它。这个文件夹里没有可上传的文件。_worker.js 是文件夹，只有 Wrangler 能部署。",
+var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹配的项目名称域名来源部署时间状态直接上传从未部署打开网站重试更多部署部署域名变量设置部署已开始部署分支环境所有环境生产预览提交创建时间没有部署排队中构建中已部署线上失败已取消已跳过排队初始化克隆构建部署原因提交信息要求跳过预览部署已关闭生产部署已关闭监视的路径没有变化该分支不部署项目已迁移到 Workers已被更新的构建取代网址别名构建日志没有构建日志复制构建日志已复制回滚到此部署回滚生产环境？回滚生产环境已回滚删除此部署？部署已删除添加域名域名没有自定义域名没有匹配的域名域名已添加域名已移除有效待验证正在设置已停用已封锁错误问题CNAME 目标TXT 名称TXT 值重新验证移除移除此域名？添加变量添加机密名称值新值加密已加密没有变量已保存，下次部署生效已删除，下次部署生效之后的部署将不再包含它。它的值无法恢复，之后的部署将不再包含它。由项目的 Wrangler 文件设置项目主机生产分支构建构建设置命令输出目录根目录构建缓存开启关闭无已保存，下次构建生效清除构建缓存构建缓存已清除删除项目项目已删除自动部署生产部署预览部署所有分支部分分支监视的路径所有路径在拉取请求中评论要部署的分支，每行一个要跳过的分支，每行一个触发部署的路径，每行一个忽略的路径，每行一个* 只能放在一行的开头或结尾。Functions绑定添加绑定编辑类型ID管辖区入口点数据集选择搜索正在加载没有匹配项这个账户还没有KV 命名空间D1 数据库R2 存储桶队列WorkerDurable ObjectVectorize 索引HyperdriveAnalytics EngineWorkers AIBrowser RenderingmTLS 证书运行时兼容日期始终使用最新兼容标志智能放置CPU 上限套餐的上限CPU 上限（毫秒，需要 Workers Paid）达到 Workers Free 每日上限时仅提供静态文件错误页不晚于今天的日期，例如 2026-01-31。Cloudflare 保留了 CPU 上限。创建项目创建项目已创建只能用小写字母、数字和连字符，且不能以连字符开头。它接受上传，之后不能再连接存储库。文件夹选择文件夹正在读取文件夹…顶层没有 index.html。不包含 functions 文件夹：只有 Wrangler 能构建它。这个文件夹里没有可上传的文件。_worker.js 是文件夹，只有 Wrangler 能部署。",
 	[]uint16{
 		5, 12, 19, 21, 6, 6, 6, 12, 6, 12, 12, 12, 6, 6, 6, 6,
 		6, 6, 6, 6, 15, 6, 6, 12, 6, 6, 6, 12, 12, 9, 9, 9,
@@ -492,7 +494,7 @@ var textsZhHans = i18n.NewTexts("Pages搜索项目没有 Pages 项目没有匹�
 		12, 12, 12, 15, 12, 24, 33, 33, 36, 30, 41, 9, 6, 12, 6, 6,
 		2, 9, 9, 9, 6, 6, 12, 15, 21, 15, 12, 12, 6, 6, 14, 16,
 		10, 16, 10, 17, 11, 9, 12, 18, 12, 12, 10, 15, 44, 35, 21, 9,
-		47, 34, 12, 15, 75, 51, 9, 15, 24, 26, 63, 45, 54,
+		47, 34, 12, 6, 15, 75, 51, 9, 15, 24, 26, 63, 45, 54,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2401,6 +2403,13 @@ func Create(cx *core.Scope) string { return textFor(cx, textCreate) }
 
 // Create is the package's Create in the language of msgs.
 func (msgs Messages) Create() string { return msgs.text(textCreate) }
+
+// CreateShort says "Create"
+// in the language the app shows under cx.
+func CreateShort(cx *core.Scope) string { return textFor(cx, textCreateShort) }
+
+// CreateShort is the package's CreateShort in the language of msgs.
+func (msgs Messages) CreateShort() string { return msgs.text(textCreateShort) }
 
 // ProjectCreated says "Project created"
 // in the language the app shows under cx.

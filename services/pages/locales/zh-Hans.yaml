@@ -188,6 +188,7 @@ limitRule: "1 到 {most}，留空则使用套餐的上限。"
 limitKept: "Cloudflare 保留了 CPU 上限。"
 
 create: "创建项目"
+createShort: "创建"
 projectCreated: "项目已创建"
 nameRule: "只能用小写字母、数字和连字符，且不能以连字符开头。"
 createNote: "它接受上传，之后不能再连接存储库。"

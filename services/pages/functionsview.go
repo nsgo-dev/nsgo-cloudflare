@@ -548,7 +548,7 @@ func (f *functionsForm) runtimeDialog(cx *core.Scope) core.Node {
 	limit.Rule = locales.LimitRule(cx, kit.Count(cx, float64(MaxCPULimit.Milliseconds())))
 	fails := []ui.Option[bool]{{Value: true, Label: failText(cx, true), TestID: "fail-open"}, {Value: false, Label: failText(cx, false), TestID: "fail-closed"}}
 	return kit.Form{Open: f.running, Title: locales.Runtime(cx), TestID: "runtime-form", Reload: f.project.Refetch,
-		Fields: []core.Node{scrolled(cx,
+		Fields: []core.Node{
 			// The dashboard has the newest date for previews alone.
 			core.Show{When: func() bool { return f.variable.env.Get() == Preview || f.was.Get().LatestDate }, Then: func(cx *core.Scope) core.Node {
 				return switched(locales.LatestDate(cx), f.latest, "runtime-latest")
@@ -562,7 +562,7 @@ func (f *functionsForm) runtimeDialog(cx *core.Scope) core.Node {
 			switched(locales.SmartPlacement(cx), f.smart, "runtime-smart"),
 			limit,
 			kit.Field{Label: locales.DailyLimit(cx), Control: ui.Select[bool]{Label: locales.DailyLimit(cx), Options: fails, Value: f.failOpen.Get, OnChange: f.failOpen.Set, TestID: "runtime-fail", Style: core.Style{Width: core.Pct(100)}}},
-		)},
+		},
 		Unsaved: func() bool { to, _, _ := f.change(); return to != RuntimeChange{} },
 		Valid: func() bool {
 			to, date, limit := f.change()
