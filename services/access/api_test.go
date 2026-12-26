@@ -289,7 +289,7 @@ func TestTokens(t *testing.T) {
 func TestLostAnswer(t *testing.T) {
 	s := cftest.Demo()
 	asked := 0
-	for _, path := range []string{"service_tokens", "service_tokens/{id}/rotate", "apps", "policies", "groups"} {
+	for _, path := range []string{"service_tokens", "service_tokens/{id}/rotate", "apps", "policies", "groups", "identity_providers"} {
 		s.Handle("POST /accounts/{account}/access/"+path, func(*cftest.Request) cftest.Response {
 			asked++
 			return cftest.Refuse(http.StatusBadGateway, 502, "Bad gateway")
@@ -301,8 +301,9 @@ func TestLostAnswer(t *testing.T) {
 	_, err3 := c.CreateApp(ctx, "a", access.App{Name: "x"})
 	_, err4 := c.CreatePolicy(ctx, "a", access.Policy{Name: "x"})
 	_, err5 := c.CreateGroup(ctx, "a", access.Group{Name: "x"})
-	if err == nil || err2 == nil || err3 == nil || err4 == nil || err5 == nil || asked != 5 {
-		t.Fatalf("%d requests; %v, %v, %v, %v, %v", asked, err, err2, err3, err4, err5)
+	_, err6 := c.CreateLoginMethod(ctx, "a", access.LoginMethod{Name: "x", Type: access.OneTimePIN}, "")
+	if err == nil || err2 == nil || err3 == nil || err4 == nil || err5 == nil || err6 == nil || asked != 6 {
+		t.Fatalf("%d requests; %v, %v, %v, %v, %v, %v", asked, err, err2, err3, err4, err5, err6)
 	}
 }
 

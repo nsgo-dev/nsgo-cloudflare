@@ -21,7 +21,7 @@ type policyForm struct {
 }
 
 func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
-	p.want(tabGroups, tabTokens, methods)
+	p.want(tabGroups, tabTokens, tabMethods)
 	f := &policyForm{form: form{page: p, cx: cx, title: locales.AddPolicy(cx), testID: "policy-form", reload: p.policies.Refetch}, old: o, name: core.NewSignal(cx, o.Name), action: core.NewSignal(cx, o.Action), session: core.NewSignal(cx, o.Session), rules: newRulesEditor(p, cx, o.Rules, "")}
 	next := func() Policy {
 		n := o
@@ -100,7 +100,7 @@ type groupForm struct {
 }
 
 func newGroupForm(p *page, cx *core.Scope, g Group) *groupForm {
-	p.want(tabGroups, tabTokens, methods)
+	p.want(tabGroups, tabTokens, tabMethods)
 	f := &groupForm{form: form{page: p, cx: cx, title: locales.AddGroup(cx), testID: "group-form", reload: p.groups.Refetch}, old: g, name: core.NewSignal(cx, g.Name), rules: newRulesEditor(p, cx, g.Rules, g.ID)}
 	next := func() Group {
 		n := g
