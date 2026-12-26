@@ -56,6 +56,7 @@ const (
 	DashTokens         Place = "api-tokens"
 	DashMyTokens       Place = "/profile/api-tokens"
 	DashAudit          Place = "audit-log"
+	DashZeroTrust      Place = "one:"
 	DashApps           Place = "one:access/apps"
 	DashPolicies       Place = "one:access/policies"
 	DashGroups         Place = "one:access/rule-groups"

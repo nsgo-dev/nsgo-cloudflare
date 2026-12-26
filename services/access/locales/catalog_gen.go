@@ -60,7 +60,6 @@ var Parameters = map[string][]string{
 	"ExcludeShort":     {"rules"},
 	"AddRuleTo":        {"part"},
 	"RuleKind":         {"n"},
-	"Choose":           {"kind"},
 	"BadEmail":         {"value"},
 	"BadDomain":        {"value"},
 	"BadIp":            {"value"},
@@ -98,7 +97,6 @@ type Translation struct {
 	ExcludeShort     func(rules string) string
 	AddRuleTo        func(part string) string
 	RuleKind         func(n string) string
-	Choose           func(kind string) string
 	BadEmail         func(value string) string
 	BadDomain        func(value string) string
 	BadIp            func(value string) string
@@ -172,6 +170,7 @@ const (
 	textInfrastructure
 	textMcp
 	textMcpPortal
+	textAppLauncher
 	textProxyEndpoint
 	textEndUser
 	textPublicHost
@@ -222,6 +221,7 @@ const (
 	textRequireAll
 	textExcludeAny
 	textAddRule
+	textPick
 	textEdit
 	textMore
 	textEditApp
@@ -392,6 +392,7 @@ var keyOfText = [numTexts]string{
 	"infrastructure",
 	"mcp",
 	"mcpPortal",
+	"appLauncher",
 	"proxyEndpoint",
 	"endUser",
 	"publicHost",
@@ -442,6 +443,7 @@ var keyOfText = [numTexts]string{
 	"requireAll",
 	"excludeAny",
 	"addRule",
+	"pick",
 	"edit",
 	"more",
 	"editApp",
@@ -610,6 +612,7 @@ Dashboard SSO
 Infrastructure
 MCP server
 MCP portal
+App Launcher
 Proxy endpoint
 End user
 Public hostname
@@ -660,6 +663,7 @@ Include any of
 Require all of
 Exclude any of
 Add rule
+Add…
 Edit
 More
 Edit application
@@ -828,6 +832,7 @@ Access
 基础设施
 MCP 服务器
 MCP 门户
+应用启动器
 代理端点
 最终用户
 公共主机名
@@ -878,6 +883,7 @@ IP 列表
 必须全部满足
 排除任一
 添加规则
+添加…
 编辑
 更多
 编辑应用程序
@@ -1078,7 +1084,6 @@ func init() {
 		i18n.MessageSpec{Key: "excludeShort", Params: []i18n.Param{{Name: "rules", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "addRuleTo", Params: []i18n.Param{{Name: "part", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleKind", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "choose", Params: []i18n.Param{{Name: "kind", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badEmail", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badDomain", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badIp", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
@@ -1150,9 +1155,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RuleKind != nil {
 		s.RuleKind = t.RuleKind
-	}
-	if t.Choose != nil {
-		s.Choose = t.Choose
 	}
 	if t.BadEmail != nil {
 		s.BadEmail = t.BadEmail
@@ -1526,6 +1528,13 @@ func McpPortal(cx *core.Scope) string { return textFor(cx, textMcpPortal) }
 
 // McpPortal is the package's McpPortal in the language of msgs.
 func (msgs Messages) McpPortal() string { return msgs.text(textMcpPortal) }
+
+// AppLauncher says "App Launcher"
+// in the language the app shows under cx.
+func AppLauncher(cx *core.Scope) string { return textFor(cx, textAppLauncher) }
+
+// AppLauncher is the package's AppLauncher in the language of msgs.
+func (msgs Messages) AppLauncher() string { return msgs.text(textAppLauncher) }
 
 // ProxyEndpoint says "Proxy endpoint"
 // in the language the app shows under cx.
@@ -2094,48 +2103,12 @@ func (msgs Messages) RuleKind(n string) string {
 	}
 }
 
-// Choose says "Add {kind}"
+// Pick says "Add…"
 // in the language the app shows under cx.
-func Choose(cx *core.Scope, kind string) string { return For(cx).Choose(kind) }
+func Pick(cx *core.Scope) string { return textFor(cx, textPick) }
 
-// Choose is the package's Choose in the language of msgs.
-func (msgs Messages) Choose(kind string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Choose(kind))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "choose", kind); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].Choose; f != nil {
-					return f(kind)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "choose", kind); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].Choose; f != nil {
-					return f(kind)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Add " + msgs.arg(kind)
-		case "zh-Hans":
-			return "添加" + kind
-		}
-	}
-}
+// Pick is the package's Pick in the language of msgs.
+func (msgs Messages) Pick() string { return msgs.text(textPick) }
 
 // BadEmail says "{value} is not an email address."
 // in the language the app shows under cx.
