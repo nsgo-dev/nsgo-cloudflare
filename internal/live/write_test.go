@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -32,6 +33,9 @@ import (
 
 // prefix starts the name of everything the write check makes, which is also all it may change.
 const prefix = "flaredeck-test-"
+
+// errWrite is a request that fence kept from being sent.
+var errWrite = errors.New("live: refused to send a request that may change something of the user's")
 
 // fence sends reads, and writes of one account and one zone that make something named with prefix or change what this run made.
 type fence struct {

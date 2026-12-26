@@ -18,7 +18,7 @@ type SignIn struct {
 	Name string
 	// Services are those the token is for, whose Permissions Cloudflare's page is asked for: Services() when nil.
 	Services []Service
-	// Config sends the trial request, and stays the session's. The zero value reaches Cloudflare.
+	// Config sends the trial request, and stays the session's. The zero value reaches Cloudflare. With its ReadOnly only a token that reads is asked for.
 	Config session.Config
 	// Done gets the session and its credentials once Cloudflare has accepted them and they reach an account; required.
 	Done func(*session.Session, session.Credentials)
@@ -124,7 +124,9 @@ func (s SignIn) Render(cx *core.Scope) core.Node {
 							control = field
 						}
 						return core.VStack(core.Style{Gap: 10}, control(locales.ApiToken(cx), token, true, "token"),
-							core.HStack(core.Style{Gap: 16, RowGap: 8, Wrap: core.Wrap}, link(locales.CreateToken(cx), "create-token", false), link(locales.CreateReadToken(cx), "create-read-token", true)))
+							core.HStack(core.Style{Gap: 16, RowGap: 8, Wrap: core.Wrap},
+								core.Show{When: func() bool { return !s.Config.ReadOnly }, Then: func(*core.Scope) core.Node { return link(locales.CreateToken(cx), "create-token", false) }},
+								link(locales.CreateReadToken(cx), "create-read-token", true)))
 					}},
 				core.Show{When: func() bool { return problem.Get() != nil }, Then: func(cx *core.Scope) core.Node {
 					return core.Text{ContentFunc: func() string { return explain(cx, problem.Get()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "problem"}
