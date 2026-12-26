@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -40,6 +41,8 @@ type workersDemo struct {
 	secretAt int
 	// observability is what is recorded of its runs, nil when it was never set.
 	observability map[string]any
+	// stored returns its stored log lines, the newest first; nil when it has none.
+	stored func() []map[string]any
 	// load is the requests of its busiest hour.
 	load float64
 }
@@ -196,6 +199,14 @@ func workersData(s *Server) {
 		script("order-queue", 40*24*time.Hour, 120, []string{"queue"}, []map[string]any{}),
 		script("webhooks", 95*24*time.Hour, 45, []string{"fetch", "email"}, []map[string]any{}),
 	}
+	// They are many, and few tests ask for them.
+	api.stored = sync.OnceValue(func() []map[string]any {
+		return workersStored(s, "acme-api", "api.example.com", api.versions[1]["id"].(string), workersRuns)
+	})
+	auth := scripts[1]
+	auth.stored = sync.OnceValue(func() []map[string]any {
+		return workersStored(s, "auth", "auth."+subdomain+".workers.dev", auth.versions[0]["id"].(string), []func(string) map[string]any{workersRequest("GET", "/verify", 200, "JP", 1, nil), workersRequest("GET", "/verify", 401, "US", 1, []map[string]any{{"level": "warn", "message": []any{"session expired"}}})})
+	})
 	domains := []map[string]any{{"id": s.ID(), "hostname": "api.example.com", "service": "acme-api", "zone_id": ZoneID, "zone_name": "example.com", "environment": "production", "enabled": true, "previews_enabled": false}}
 
 	assets := &workersAssets{stored: map[string]bool{}, waiting: map[string]map[string]bool{}, done: map[string]bool{}}
@@ -280,6 +291,7 @@ func workersData(s *Server) {
 		return Result(map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "observability": d.observability, "tags": []string{}})
 	})
 	workersSettings(on)
+	workersTelemetry(s, func() []*workersDemo { return scripts })
 	on("GET /content/v2", func(_ *Request, d *workersDemo) Response {
 		if len(d.modules) == 0 {
 			return Raw("application/javascript", nil)
