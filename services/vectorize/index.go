@@ -99,12 +99,24 @@ func (p *page) indexPage(cx *core.Scope, index Index) base.NavPage {
 		core.Show{When: shows(tabVectors), Then: x.vectors},
 		core.Show{When: shows(tabQuery), Then: x.query.render},
 	)
+	add := func(variant ui.ButtonVariant) func(cx *core.Scope) core.Node {
+		return func(cx *core.Scope) core.Node {
+			return kit.New(ui.Button{Icon: lucide.Upload, Variant: variant, Label: locales.AddVectors(cx), TestID: "add-vectors", OnPress: x.importing.pick, TextFunc: func() string {
+				// The index's name needs the room in a narrow window.
+				if cx.Env().Window().Width < kit.CompactWidth {
+					return locales.Add(cx)
+				}
+				return locales.AddVectors(cx)
+			}})
+		}
+	}
 	return kit.Page{Title: index.Name, Back: p.back, TestID: "index-page", Body: core.Group{body, x.propertyForm(cx, adding), x.importing.dialog(cx)}, Actions: []core.Node{
 		kit.Refresh(cx, func() bool { return x.info.Loading() || x.properties.Loading() || x.ids.Loading() }, x.reload),
 		kit.More(menu, locales.More(cx),
 			kit.InDashboard(cx, kit.DashVectorize.In(p.AccountID)),
 			ui.MenuItem{Text: locales.DeleteIndex(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-index", OnSelect: x.remove}),
-		kit.New(ui.Button{Text: locales.AddVectors(cx), Icon: lucide.Upload, TestID: "add-vectors", OnPress: x.importing.pick}),
+		// A query's own button is that tab's main one.
+		core.Show{When: shows(tabQuery), Then: add(ui.ButtonSecondary), Else: add(ui.ButtonPrimary)},
 	}}.Screen(cx)
 }
 
