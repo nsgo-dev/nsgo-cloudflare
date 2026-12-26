@@ -106,6 +106,13 @@ func Notify(cx *core.Scope, title string) {
 	}
 }
 
+// Offer is Notify with action, a button that runs do, such as one that takes back what is done. It stays a little longer, to be read and pressed. do may run after the page that offers it is gone.
+func Offer(cx *core.Scope, title, action string, do func()) {
+	if t := toasterKey.Use(cx); t != nil {
+		t.Show(ui.ToastContent{Type: ui.ToastSuccess, Title: title, Action: action, OnAction: do, Duration: 10 * time.Second})
+	}
+}
+
 // Fail shows why something the user asked for did not happen. A request the app gave up on says nothing.
 func Fail(cx *core.Scope, err error) {
 	if err == nil || session.KindOf(err) == session.KindCanceled {
