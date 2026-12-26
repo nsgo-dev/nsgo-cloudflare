@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/pipelines"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/securitycenter"
@@ -71,7 +72,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"home": readHome, "zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling, "analyticsengine": readAnalyticsEngine,
+	"home": readHome, "zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "securitycenter": readSecurityCenter, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling, "analyticsengine": readAnalyticsEngine, "pipelines": readPipelines,
 }
 
 func TestRead(t *testing.T) {
@@ -242,6 +243,19 @@ func readAnalyticsEngine(t *testing.T, ctx context.Context, s *session.Session, 
 	c := analyticsengine.NewClient(s)
 	for _, name := range first(report(t, "datasets", many[string])(c.Datasets(ctx, account))) {
 		report(t, "data points", func(r analyticsengine.Result) int { return len(r.Rows) })(c.Query(ctx, account, `SELECT * FROM "`+strings.ReplaceAll(name, `"`, `""`)+`" LIMIT 10`))
+	}
+}
+
+func readPipelines(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := pipelines.NewClient(s)
+	for _, p := range first(report(t, "pipelines", many[pipelines.Pipeline])(c.Pipelines(ctx, account))) {
+		report[pipelines.Pipeline](t, "pipeline", nil)(c.Pipeline(ctx, account, p.ID))
+	}
+	for _, p := range first(report(t, "streams", many[pipelines.Stream])(c.Streams(ctx, account))) {
+		report[pipelines.Stream](t, "stream", nil)(c.Stream(ctx, account, p.ID))
+	}
+	for _, p := range first(report(t, "sinks", many[pipelines.Sink])(c.Sinks(ctx, account))) {
+		report[pipelines.Sink](t, "sink", nil)(c.Sink(ctx, account, p.ID))
 	}
 }
 

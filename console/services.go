@@ -34,6 +34,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/pipelines"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
@@ -111,6 +112,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "analyticsengine", Section: locales.Storage, Title: locales.AnalyticsEngine, Icon: lucide.ChartNoAxesCombined, Permissions: []Permission{read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return analyticsengine.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "pipelines", Section: locales.Storage, Title: locales.Pipelines, Icon: lucide.Combine, Permissions: []Permission{read("workers_r2")}, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"Workers Pipelines", "Workers R2 Storage"}, pipelines.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "secretsstore", Section: locales.Storage, Title: locales.SecretsStore, Icon: lucide.Vault, View: func(s *session.Session, a session.Account) core.Node {
 			return secretsstore.View{Session: s, AccountID: a.ID}

@@ -36,6 +36,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/pipelines"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
@@ -112,6 +113,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"analyticsengine": func(s *session.Session, item string, back func()) core.Node {
 		return analyticsengine.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"pipelines": func(s *session.Session, item string, back func()) core.Node {
+		return pipelines.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"secretsstore": func(s *session.Session, item string, back func()) core.Node {
 		return secretsstore.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
