@@ -58,6 +58,7 @@ func (t *limitsTab) view(cx *core.Scope) core.Node {
 		return ui.FormRow{Title: title, OnPress: open, Variant: ui.FormRowAccent, TestID: testID}
 	}
 	missing := core.NewMemo(cx, func() bool { return session.KindOf(t.limits.Err()) == session.KindNotFound })
+	narrow := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < kit.CompactWidth })
 	// A token may have the permission for one of them alone, so each fails by itself.
 	return kit.Scroll(
 		core.Dynamic(func(cx *core.Scope) core.Node {
@@ -68,7 +69,7 @@ func (t *limitsTab) view(cx *core.Scope) core.Node {
 				return core.Dynamic(func(cx *core.Scope) core.Node {
 					var rows []core.Node
 					for _, l := range get() {
-						rows = append(rows, t.limitRow(cx, l))
+						rows = append(rows, t.limitRow(cx, l, narrow.Get()))
 					}
 					return ui.FormSection{Title: locales.ByProduct(cx), TestID: "limits", Children: append(rows, add(locales.AddLimit(cx), "add-limit", func() { t.editLimit(Limit{Product: Workers, Stop: true, Enabled: true}) }))}
 				})
@@ -95,7 +96,8 @@ func productText(cx *core.Scope, id string) string {
 	return id
 }
 
-func (t *limitsTab) limitRow(cx *core.Scope, l Limit) core.Node {
+// limitRow says how far l is spent. How it stands ends the row, or in a narrow window the line of what is spent, so that the text and the bar have the row's whole width.
+func (t *limitsTab) limitRow(cx *core.Scope, l Limit, narrow bool) core.Node {
 	does := locales.EmailsAt
 	if l.Stop {
 		does = locales.StopsAt
@@ -120,18 +122,27 @@ func (t *limitsTab) limitRow(cx *core.Scope, l Limit) core.Node {
 			state = locales.Near(cx)
 		}
 	}
+	stands := core.Text{Content: state, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: color, FlexShrink: core.NoShrink})}
 	if spent != "" {
-		lines := []core.Node{core.Text{Content: spent, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})}}
+		line := core.Node(core.Text{Content: spent, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})})
+		if narrow && state != "" {
+			line = core.HStack(core.Style{Gap: 8}, line, stands)
+		}
+		lines := []core.Node{line}
 		if l.Spent != nil {
 			percent := float32(float64(l.Spent.Nanos) / float64(l.Amount.Nanos) * 100)
 			lines = append(lines, ui.Progress{Value: func() float32 { return percent }, Label: spent})
 		}
 		below = core.VStack(core.Style{Gap: 6, Padding: core.Edges{Top: 2}}, lines...)
 	}
-	return kit.Row(ui.FormRow{Title: l.Name, Detail: productText(cx, l.Product) + " · " + does(cx, money(cx, l.Amount)), Below: below, TestID: "limit-" + l.ID, OnPress: func() { t.editLimit(l) },
+	row := ui.FormRow{Title: l.Name, Detail: productText(cx, l.Product) + " · " + does(cx, money(cx, l.Amount)), Below: below, TestID: "limit-" + l.ID, OnPress: func() { t.editLimit(l) }}
+	if !narrow {
 		// The room is the same in every row: the bars beside it are to be compared.
-		Control: core.View{Style: core.Style{MinWidth: core.Pt(104), AlignItems: core.AlignEnd, FlexShrink: core.NoShrink}, Children: []core.Node{core.Text{Content: state, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: color})}}}},
-		func() string { return state }, func() string { return spent })
+		row.Control = core.View{Style: core.Style{MinWidth: core.Pt(104), AlignItems: core.AlignEnd, FlexShrink: core.NoShrink}, Children: []core.Node{stands}}
+	} else if spent == "" && state != "" {
+		row.Control = stands
+	}
+	return kit.Row(row, func() string { return state }, func() string { return spent })
 }
 
 func (t *limitsTab) budgetRow(cx *core.Scope, b Budget) core.Node {
