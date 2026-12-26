@@ -49,6 +49,9 @@ func (s *state) settings(cx *core.Scope) core.Node {
 	cx.Effect(func() {
 		if s.settingsOpen.Get() {
 			cx.DeviceCredentialAvailable(s.lock.offered.Set)
+			if !core.Untracked(cx, s.proxy.task.Busy) {
+				s.proxy.way.Set(s.proxy.stored.GetUntracked().Way)
+			}
 		}
 	})
 	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < ui.CompactWidth })
@@ -84,7 +87,8 @@ func (s *state) settingsPages(cx *core.Scope, view ui.Settings) core.Node {
 	lockable := core.NewMemo(cx, func() bool { return s.lock.offered.Get() || s.lock.after.Get() > 0 })
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		view.Categories = []ui.SettingsCategory{s.general(cx, view.Narrow, signedIn.Get(), lockable.Get()),
-			{ID: "sidebar", Title: locales.Sidebar(cx), Icon: lucide.PanelLeft, Groups: []ui.SettingsGroup{{ID: "services", Items: []ui.SettingsItem{{ID: "services", Content: inCard(view.Narrow, s.sidebarSettings)}}}}}}
+			{ID: "sidebar", Title: locales.Sidebar(cx), Icon: lucide.PanelLeft, Groups: []ui.SettingsGroup{{ID: "services", Items: []ui.SettingsItem{{ID: "services", Content: inCard(view.Narrow, s.sidebarSettings)}}}}},
+			{ID: "network", Title: locales.Network(cx), Icon: lucide.Network, Groups: []ui.SettingsGroup{{ID: "proxy", Items: []ui.SettingsItem{{ID: "proxy", Content: inCard(view.Narrow, s.network)}}}}}}
 		return view
 	})
 }
