@@ -4,6 +4,7 @@ package input
 import (
 	"net"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -110,6 +111,13 @@ func ASCII(name string) string {
 		}
 	}
 	return strings.Join(parts, ".")
+}
+
+// Address is u as text with its host in Punycode, where u's own String would write what is not ASCII in percent signs.
+func Address(u *url.URL) string {
+	whole := *u
+	whole.Host = strings.Replace(u.Host, u.Hostname(), ASCII(u.Hostname()), 1)
+	return whole.String()
 }
 
 // IsDomain reports whether s is a domain with a dot in it, in Punycode, in small letters and without a wildcard.

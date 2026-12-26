@@ -26,6 +26,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/images"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/k2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -127,6 +128,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "aisearch", Section: locales.Ai, Title: locales.AiSearch, Icon: lucide.TextSearch, View: func(s *session.Session, a session.Account) core.Node {
 			return aisearch.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "images", Section: locales.Media, Title: locales.Images, Icon: lucide.Images, Permissions: []Permission{edit("images")}, View: func(s *session.Session, a session.Account) core.Node {
+			return images.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, Permissions: []Permission{edit("access"), edit("access_acct"), edit("access_service_token"), read("access_audit_log"), read("teams")}, View: func(s *session.Session, a session.Account) core.Node {
 			return access.View{Session: s, AccountID: a.ID}

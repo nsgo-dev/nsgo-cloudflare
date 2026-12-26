@@ -85,6 +85,7 @@ const (
 	textCompute
 	textStorage
 	textAi
+	textMedia
 	textSecurity
 	textZones
 	textRegistrar
@@ -116,6 +117,7 @@ const (
 	textAnalyticsEngine
 	textPipelines
 	textSecretsStore
+	textImages
 	textAccess
 	textAccountProfile
 	textMembers
@@ -180,6 +182,7 @@ var keyOfText = [numTexts]string{
 	"compute",
 	"storage",
 	"ai",
+	"media",
 	"security",
 	"zones",
 	"registrar",
@@ -211,6 +214,7 @@ var keyOfText = [numTexts]string{
 	"analyticsEngine",
 	"pipelines",
 	"secretsStore",
+	"images",
 	"access",
 	"accountProfile",
 	"members",
@@ -273,6 +277,7 @@ Domains
 Compute
 Storage
 AI
+Media
 Network and security
 Websites
 Registrar
@@ -304,6 +309,7 @@ Vectorize
 Analytics Engine
 Pipelines
 Secrets Store
+Images
 Access
 Account and profile
 Members
@@ -366,6 +372,7 @@ var textsZhHans = i18n.NewTextLines(`
 计算
 存储
 AI
+媒体
 网络与安全
 网站
 域名注册
@@ -397,6 +404,7 @@ Vectorize
 Analytics Engine
 Pipelines
 Secrets Store
+Images
 Access
 账户与个人资料
 成员
@@ -632,6 +640,13 @@ func Ai(cx *core.Scope) string { return textFor(cx, textAi) }
 // Ai is the package's Ai in the language of msgs.
 func (msgs Messages) Ai() string { return msgs.text(textAi) }
 
+// Media says "Media"
+// in the language the app shows under cx.
+func Media(cx *core.Scope) string { return textFor(cx, textMedia) }
+
+// Media is the package's Media in the language of msgs.
+func (msgs Messages) Media() string { return msgs.text(textMedia) }
+
 // Security says "Network and security"
 // in the language the app shows under cx.
 func Security(cx *core.Scope) string { return textFor(cx, textSecurity) }
@@ -848,6 +863,13 @@ func SecretsStore(cx *core.Scope) string { return textFor(cx, textSecretsStore) 
 
 // SecretsStore is the package's SecretsStore in the language of msgs.
 func (msgs Messages) SecretsStore() string { return msgs.text(textSecretsStore) }
+
+// Images says "Images"
+// in the language the app shows under cx.
+func Images(cx *core.Scope) string { return textFor(cx, textImages) }
+
+// Images is the package's Images in the language of msgs.
+func (msgs Messages) Images() string { return msgs.text(textImages) }
 
 // Access says "Access"
 // in the language the app shows under cx.

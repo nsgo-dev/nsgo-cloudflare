@@ -1,6 +1,7 @@
 package input
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,17 @@ func TestHost(t *testing.T) {
 	}
 	if got := ASCII("WWW._x.bücher.*.例子"); got != "WWW._x.xn--bcher-kva.*.xn--fsqu00a" {
 		t.Errorf("ASCII = %q", got)
+	}
+}
+
+func TestAddress(t *testing.T) {
+	for typed, want := range map[string]string{
+		"https://example.com/a?b=1#c": "https://example.com/a?b=1#c", "https://bücher.example:8443/größe?b=ü": "https://xn--bcher-kva.example:8443/gr%C3%B6%C3%9Fe?b=ü", "http://例子。example/": "http://xn--fsqu00a.example/",
+		"http://[2001:db8::1]:80/": "http://[2001:db8::1]:80/", "https://ana:pw@例子.example": "https://ana:pw@xn--fsqu00a.example",
+	} {
+		if u, err := url.Parse(typed); err != nil || Address(u) != want {
+			t.Errorf("Address(%q) = %q, %v, not %q", typed, Address(u), err, want)
+		}
 	}
 }
 

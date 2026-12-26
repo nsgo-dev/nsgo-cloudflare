@@ -37,6 +37,7 @@ var items = map[string]struct{ row, page string }{
 	"workersai":       {"id:model >> role:button >> nth=0", "id:playground"},
 	"aigateway":       {"id:gateway-production", "id:gateway-page"},
 	"aisearch":        {"id:instance >> text:acme-docs", "id:instance-page"},
+	"images":          {"label:/^logo.png/", "id:image-page"},
 	"access":          {"text:Grafana", "id:app-page"},
 	"gateway":         {"text:/^Blocked domains$/", "id:policy-form"},
 	"devices":         {"text:ACME-LT-014", "id:device-page"},
@@ -133,6 +134,20 @@ func TestItemsFar(t *testing.T) {
 			app, _ = at(t, 360, &place)
 			app.WaitFor(c.page, wait)
 		})
+	}
+}
+
+// TestItemOfAnotherID follows an image whose ID its new access changes.
+func TestItemOfAnotherID(t *testing.T) {
+	var place console.Place
+	app, _ := at(t, 1000, &place)
+	walk(app, "id:service-images", "label:/^desk-lamp.jpg/", "id:image-page >> id:edit", "id:image-private")
+	first := place
+	walk(app, "id:image-form-submit")
+	app.WaitForGone("id:image-form", wait)
+	app.WaitUntil(wait, func() bool { return place.Item != "" && place.Item != first.Item })
+	if first.Item == "" || place.Service != "images" {
+		t.Errorf("the console went from %+v to %+v", first, place)
 	}
 }
 

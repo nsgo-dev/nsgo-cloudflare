@@ -123,6 +123,13 @@ func TestTunnelEnds(t *testing.T) {
 	}
 }
 
+// TestUploadEnds hears of a picture that is stored, by its name alone: the rest of its address may be a signature.
+func TestUploadEnds(t *testing.T) {
+	app, told, _ := follow(t, faulty.New(cftest.Demo()), "images", true)
+	walk(app, "id:add", "id:from-address", "id:upload-address <- https://example.com/photos/cat.jpg?signature=1f0c", "id:upload-form-submit")
+	ends(t, app, told, "images", "Upload of cat.jpg finished", false)
+}
+
 // TestFilesEnd hears of an upload to a bucket, one that fails and one that does not, and of an export.
 func TestFilesEnd(t *testing.T) {
 	s := faulty.New(cftest.Demo())

@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/flagship"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/images"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/k2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -251,6 +252,12 @@ func TestOnce(t *testing.T) {
 			return err
 		},
 		"secret's value": func() error { _, err := secretsstore.NewClient(s).Rotate(ctx, "a", "s", "k", "v"); return err },
+		"image": func() error {
+			_, err := images.NewClient(s).Upload(ctx, "a", images.Upload{Address: "https://example.com/cat.jpg"})
+			return err
+		},
+		"image's change": func() error { _, err := images.NewClient(s).Edit(ctx, "a", "i", images.Change{}); return err },
+		"variant":        func() error { return images.NewClient(s).CreateVariant(ctx, "a", images.Variant{ID: "small"}) },
 	} {
 		asked.Store(0)
 		if err := create(); err == nil {
@@ -312,6 +319,8 @@ func TestGone(t *testing.T) {
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
 		"store":         func() error { return secretsstore.NewClient(s).DeleteStore(ctx, "a", "s") },
 		"secret":        func() error { return secretsstore.NewClient(s).Delete(ctx, "a", "s", "k") },
+		"image":         func() error { return images.NewClient(s).Delete(ctx, "a", "i") },
+		"variant":       func() error { return images.NewClient(s).DeleteVariant(ctx, "a", "v") },
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
 		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
 		"membership":    func() error { return account.NewClient(s).Leave(ctx, "m") },
