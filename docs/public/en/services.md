@@ -18,7 +18,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | Compute | `workers` | Scripts, versions and rollback, secrets, cron triggers, domains and routes, metrics, live logs, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | | `workflows` | Workflows, their instances step by step, events |
-| | `pages` | Projects, deployments and their logs, domains, variables, build settings |
+| | `pages` | Projects, deployments and their logs, domains, variables, build and Git settings |
 | | `queues` | Queues, consumers, messages |
 | Storage | `r2` | Buckets, an object browser, public access, CORS and lifecycle |
 | | `d1` | Databases, a table browser, an SQL console, export, time travel |

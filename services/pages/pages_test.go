@@ -671,6 +671,14 @@ func TestLook(t *testing.T) {
 	app.Advance(time.Second)
 	app.Screenshot("build")
 	app.Press("id:build-form-cancel")
+	app.Press("id:watched-paths")
+	app.Advance(time.Second)
+	app.Screenshot("git")
+	app.Press("id:git-form-cancel")
+	app.Press("id:production-branch")
+	app.Advance(time.Second)
+	app.Screenshot("branch")
+	app.Press("id:branch-form-cancel")
 	app.Press("id:delete-project")
 	app.Advance(time.Second)
 	app.Screenshot("delete")
@@ -686,6 +694,13 @@ func TestLookPhone(t *testing.T) {
 	app.Press("text:Show delivery dates at checkout")
 	app.WaitFor("id:stage-build-failure", 5*time.Second)
 	app.Screenshot("phone-deployment")
+	app.Press("label:Back")
+	app.Press("text:Settings")
+	app.WaitFor("id:watched-paths", 5*time.Second)
+	app.Screenshot("phone-settings")
+	app.Press("id:watched-paths")
+	app.Advance(time.Second)
+	app.Screenshot("phone-git")
 }
 
 func TestLookDark(t *testing.T) {
