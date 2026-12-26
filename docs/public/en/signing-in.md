@@ -95,6 +95,10 @@ CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
 - Without a keychain, as on a Linux desktop that runs none, Flaredeck says so, and you stay signed in until you quit.
 - **Settings > Sign out** deletes them from the keychain. The token itself stays valid until you delete it at Cloudflare.
 
+## See what you are signed in with
+
+The info button beside the account's name, over the sidebar, shows the account's ID, with a button to copy it, and the credential in use: a user's token, an account's token or the global API key, whether a token is active, and when it expires. A token's name shows when the token has **API Tokens: Read**, or **Account API Tokens: Read** for an account's, and its user's email when it has **User Details: Read**.
+
 ## When it does not work
 
 | Message | What to do |
