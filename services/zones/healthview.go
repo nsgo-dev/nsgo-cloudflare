@@ -84,7 +84,7 @@ func (p *health) table(cx *core.Scope, get func() []HealthCheck) core.Node {
 	return kit.Table[HealthCheck]{TestID: "check", Label: locales.HealthChecks(cx), Rows: get, Key: func(h HealthCheck) string { return h.ID }, OnOpen: p.edit, Columns: []kit.Column[HealthCheck]{
 		{Title: locales.CheckName(cx), Flex: 2, Text: func(h HealthCheck) string { return h.Name }},
 		{Title: locales.CheckAddress(cx), Flex: 3, Mono: true, Text: func(h HealthCheck) string { return h.target() }},
-		{Title: locales.CheckInterval(cx), Width: 110, Wide: true, Text: func(h HealthCheck) string { return locales.EverySeconds(cx, h.Interval) }},
+		{Title: locales.CheckInterval(cx), Width: 140, Wide: true, Text: func(h HealthCheck) string { return locales.EverySeconds(cx, h.Interval) }},
 		{Title: locales.Status(cx), Width: 110, Trailing: true, Text: func(h HealthCheck) string { return healthText(cx, h) }, Cell: func(cx *core.Scope, row func() HealthCheck) core.Node {
 			return ui.Badge{TextFunc: func() string { return healthText(cx, row()) }, VariantFunc: func() ui.BadgeVariant { return healthBadge(row()) }}
 		}},
