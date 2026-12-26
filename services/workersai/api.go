@@ -33,7 +33,7 @@ type Model struct {
 	ContextWindow, Dimensions int
 	// Prices are what it costs after the free daily allocation; none where the catalogue does not say.
 	Prices []Price
-	// FunctionCalling, Reasoning and Vision are what a text model can do. Batch models take queued requests, LoRA ones fine-tunes of the account's, and Realtime ones only answer over a WebSocket.
+	// FunctionCalling, Reasoning and Vision are what a text model can do. Batch models take queued requests, LoRA ones fine-tunes of the account's, and Realtime ones answer over a WebSocket, some of them over nothing else.
 	FunctionCalling, Reasoning, Vision, Batch, LoRA, Realtime bool
 	// PaidOnly models need the Workers Paid plan.
 	PaidOnly bool
