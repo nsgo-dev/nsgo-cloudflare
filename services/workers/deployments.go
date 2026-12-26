@@ -12,18 +12,19 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers/locales"
 )
 
-// history is the script's deployments and versions, and going back to an older version.
+// history is the script's deployments and versions, going back to an older version and uploading another.
 func (s *scriptPage) history(cx *core.Scope) core.Node {
 	h := &history{scriptPage: s, form: newDeployForm(s, cx), versions: core.NewSignal(cx, false), open: core.NewSignal(cx, false), version: core.NewSignal(cx, ""),
-		deploymentOpen: core.NewSignal(cx, false), deployment: core.NewSignalFunc(cx, Deployment{}, nil)}
+		uploading: core.NewSignal(cx, false), module: core.NewSignal(cx, ""), note: core.NewSignal(cx, ""), deploymentOpen: core.NewSignal(cx, false), deployment: core.NewSignalFunc(cx, Deployment{}, nil)}
 	h.details = core.NewResource(cx, func() (string, bool) { return h.version.Get(), h.version.Get() != "" }, func(ctx context.Context, id string, _ core.ResourceInfo) (VersionDetails, error) {
 		return s.client.Version(ctx, s.AccountID, s.name, id)
 	})
 	return core.Group{
 		kit.Bar(ui.Tabs[bool]{Label: locales.Deployments(cx), Value: h.versions.Get, OnChange: h.versions.Set, TestID: "history", Options: []ui.Option[bool]{
-			{Label: locales.Deployments(cx), TestID: "show-deployments"}, {Value: true, Label: locales.Versions(cx), TestID: "show-versions"}}}),
+			{Label: locales.Deployments(cx), TestID: "show-deployments"}, {Value: true, Label: locales.Versions(cx), TestID: "show-versions"}}},
+			core.Spacer(), kit.New(ui.Button{Text: locales.Upload(cx), Label: locales.UploadVersion(cx), Icon: lucide.Upload, Variant: ui.ButtonSecondary, OnPress: h.pick, TestID: "upload-version"})),
 		core.Show{When: h.versions.Get, Then: h.versionTable, Else: h.deploymentTable},
-		h.deploymentDialog(cx), h.versionDialog(cx), h.form.dialog(cx),
+		h.deploymentDialog(cx), h.versionDialog(cx), h.form.dialog(cx), h.uploadDialog(cx),
 	}
 }
 
@@ -39,6 +40,11 @@ type history struct {
 	details        *core.Resource[VersionDetails]
 	deploymentOpen *core.Signal[bool]
 	deployment     *core.Signal[Deployment]
+
+	// Another uploads source, the file named module, with a note as the version's message.
+	uploading    *core.Signal[bool]
+	module, note *core.Signal[string]
+	source       []byte
 }
 
 // current is the deployment that takes the traffic now.
@@ -238,7 +244,7 @@ func (h *history) versionDialog(cx *core.Scope) core.Node {
 						return core.VStack(core.Style{Padding: core.All(kit.Gutter), MinHeight: core.Pt(200)}, ui.Skeleton{Lines: 5, Label: locales.Loading(cx), TestID: "loading"})
 					}
 					sections := core.Group{ui.FormSection{Children: append(about([2]string{locales.Message(cx), describe(cx, v.Version)}, [2]string{locales.Created(cx), kit.Time(cx, v.Created)}, [2]string{locales.Author(cx), v.Author},
-						[2]string{locales.Origin(cx), v.Source}, [2]string{locales.CompatibilityDate(cx), v.CompatibilityDate}, [2]string{locales.Handlers(cx), strings.Join(v.Handlers, ", ")}), identity(cx, v.ID))}}
+						[2]string{locales.Origin(cx), v.Source}, [2]string{locales.CompatibilityDate(cx), v.CompatibilityDate}, [2]string{locales.Handlers(cx), strings.Join(v.Handlers, ", ")}), h.address(cx, v.Version), identity(cx, v.ID))}}
 					if len(v.Bindings) > 0 {
 						sections = append(sections, ui.FormSection{Title: locales.Bindings(cx), Children: []core.Node{bindingRows(cx, v.Bindings, nil)}})
 					}
@@ -246,4 +252,58 @@ func (h *history) versionDialog(cx *core.Scope) core.Node {
 				})
 			}}}}
 	})
+}
+
+// address is the row of v's own URL, while it has one.
+func (h *history) address(cx *core.Scope, v Version) core.Node {
+	host := func() string {
+		if dev, ok := h.dev.Get(); ok && dev.Previews && v.Preview {
+			return dev.VersionHost(h.name, v.ID)
+		}
+		return ""
+	}
+	return core.Show{When: func() bool { return host() != "" }, Then: func(cx *core.Scope) core.Node {
+		return ui.FormRow{Title: locales.Url(cx), DetailFunc: host, TestID: "version-url",
+			Control: core.HStack(core.Style{Gap: 2}, kit.CopyButton(cx, locales.Url(cx), func() string { return "https://" + host() }), visit(cx, host))}
+	}}
+}
+
+// pick asks for the module of another version, then for its message.
+func (h *history) pick() {
+	h.pickModule(func(name string, source []byte) {
+		h.source = source
+		h.module.Set(name)
+		h.note.Set("")
+		h.uploading.Set(true)
+	})
+}
+
+// uploadDialog uploads the picked file, and shows the version it made.
+func (h *history) uploadDialog(cx *core.Scope) core.Node {
+	var made Version
+	return kit.Form{Open: h.uploading, Title: locales.UploadVersion(cx), Action: locales.Upload(cx), TestID: "upload", Reload: h.changed,
+		Fields: []core.Node{
+			core.Text{Content: locales.UploadText(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted})},
+			moduleField(cx, h.module.Get),
+			kit.TextField(locales.Message(cx), h.note, ui.Input{AutoFocus: true, TestID: "upload-message"}),
+		},
+		Submit: func() func(ctx context.Context) error {
+			u, note := Upload{Name: h.name, File: h.module.GetUntracked(), Source: h.source, KeepAssets: true}, strings.TrimSpace(h.note.GetUntracked())
+			return func(ctx context.Context) (err error) {
+				made, err = h.client.UploadVersion(ctx, h.AccountID, u, note)
+				return err
+			}
+		},
+		Done: func() {
+			feed := h.scriptPage.versions
+			if c := core.Untracked(cx, func() chunk[Version] { c, _ := feed.first.Get(); return c }); made.ID != "" {
+				// The list knows the version's number before it loads again.
+				c.items = append([]Version{made}, c.items...)
+				feed.first.Mutate(c)
+				h.show(made.ID)
+			}
+			kit.Notify(h.page.cx, locales.VersionUploaded(h.cx))
+			h.versions.Set(true)
+			h.changed()
+		}}
 }

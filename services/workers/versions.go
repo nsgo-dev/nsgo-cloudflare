@@ -3,6 +3,7 @@ package workers
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
 	"time"
@@ -25,6 +26,8 @@ type Version struct {
 	Source, TriggeredBy string
 	// Message and Tag are the author's own.
 	Message, Tag string
+	// Preview says that it can have an address of its own, which WorkersDev.VersionHost gives.
+	Preview bool
 }
 
 // VersionDetails is a version with what it runs with.
@@ -59,6 +62,7 @@ type apiVersion struct {
 		AuthorEmail string    `json:"author_email"`
 		CreatedOn   time.Time `json:"created_on"`
 		Source      string    `json:"source"`
+		HasPreview  bool      `json:"hasPreview"`
 	} `json:"metadata"`
 	Annotations struct {
 		Message string `json:"workers/message"`
@@ -68,7 +72,7 @@ type apiVersion struct {
 }
 
 func (v apiVersion) version() Version {
-	return Version{ID: v.ID, Number: v.Number, Created: v.Metadata.CreatedOn, Author: v.Metadata.AuthorEmail, Source: v.Metadata.Source, TriggeredBy: v.Annotations.Trigger, Message: v.Annotations.Message, Tag: v.Annotations.Tag}
+	return Version{ID: v.ID, Number: v.Number, Created: v.Metadata.CreatedOn, Author: v.Metadata.AuthorEmail, Source: v.Metadata.Source, TriggeredBy: v.Annotations.Trigger, Message: v.Annotations.Message, Tag: v.Annotations.Tag, Preview: v.Metadata.HasPreview}
 }
 
 // Versions returns the page number page, from 1, of the script's versions, the newest first, and whether there are older ones on the next.
@@ -102,6 +106,23 @@ func (c *Client) Version(ctx context.Context, accountID, script, id string) (Ver
 		return VersionDetails{}, err
 	}
 	return VersionDetails{Version: got.version(), Settings: got.Resources.Runtime.settings(got.Resources.Bindings), Handlers: got.Resources.Script.Handlers}, nil
+}
+
+// exports is what the script's newest version says of the classes and handlers it exports, such as which of them the cache stays out of. The script's settings leave it out, and a version uploaded without it starts over.
+func (c *Client) exports(ctx context.Context, accountID, script string) (json.RawMessage, error) {
+	list, _, err := c.Versions(ctx, accountID, script, 1)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	var got struct {
+		Resources struct {
+			Runtime struct {
+				Exports json.RawMessage `json:"exports"`
+			} `json:"script_runtime"`
+		} `json:"resources"`
+	}
+	err = c.session.JSON(ctx, http.MethodGet, scriptPath(accountID, script, "versions", list[0].ID), nil, nil, &got)
+	return got.Resources.Runtime.Exports, err
 }
 
 // Deployments returns the page number page, from 1, of the script's deployments, the one that takes the traffic now first, and whether there are older ones on the next.

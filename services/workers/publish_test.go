@@ -44,7 +44,7 @@ func (w *uploads) RoundTrip(r *http.Request) (*http.Response, error) {
 			content, _ := io.ReadAll(part)
 			parts[part.FormName()] = sentPart{part.Header.Get("Content-Type"), string(content)}
 		}
-		if r.Method == http.MethodPut {
+		if r.Method == http.MethodPut || strings.HasSuffix(r.URL.Path, "/versions") {
 			w.scripts = append(w.scripts, parts)
 		} else {
 			w.assets = append(w.assets, parts)
@@ -66,6 +66,11 @@ func (w *uploads) metadata(t *testing.T) (m struct {
 	Bindings []map[string]string              `json:"bindings"`
 	Place    map[string]any                   `json:"placement"`
 	Assets   *struct{ Config map[string]any } `json:"assets"`
+	Keep     bool                             `json:"keep_assets"`
+	Notes    map[string]string                `json:"annotations"`
+	Limits   map[string]any                   `json:"limits"`
+	Logpush  *bool                            `json:"logpush"`
+	Exports  map[string]any                   `json:"exports"`
 }) {
 	t.Helper()
 	if len(w.scripts) == 0 {
