@@ -105,7 +105,7 @@ func (x *indexPage) table(cx *core.Scope, rows func() []string, narrow bool) cor
 	if narrow {
 		columns = []kit.Column[string]{id, check}
 	}
-	return kit.Table[string]{TestID: "vector", Label: locales.Vectors(cx), Rows: rows, Key: func(id string) string { return id }, Name: func(id string) string { return id },
+	return kit.Table[string]{TestID: "vector", Label: locales.Vectors(cx), Paged: true, Rows: rows, Key: func(id string) string { return id }, Name: func(id string) string { return id },
 		Acts: func(id string) []kit.Act {
 			return []kit.Act{kit.Picking(cx, x.selected.Get()[id], func(on bool) { x.choose(on, id) })}
 		},

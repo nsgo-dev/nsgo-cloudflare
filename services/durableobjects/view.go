@@ -224,7 +224,7 @@ func (n *namespacePage) objects(cx *core.Scope) core.Node {
 			mono := core.Style{FontFamily: ui.Mono, FontSize: 12, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
 			return core.VStack(ui.FillRest,
 				kit.Bar(ui.Checkbox{Label: locales.WithData(cx), Text: locales.WithData(cx), Checked: n.withData.Get, OnChange: n.withData.Set, TestID: "with-data"}),
-				kit.Table[Object]{TestID: "object", Label: locales.Objects(cx), Rows: shown.Get, Key: func(o Object) string { return o.ID }, Name: func(o Object) string { return o.ID },
+				kit.Table[Object]{TestID: "object", Label: locales.Objects(cx), Paged: true, Rows: shown.Get, Key: func(o Object) string { return o.ID }, Name: func(o Object) string { return o.ID },
 					Acts:   func(o Object) []kit.Act { return []kit.Act{kit.Copying(cx, locales.Id(cx), o.ID)} },
 					OnOpen: func(o Object) { n.nav.Push(route{ns: &n.ns, object: &Target{ID: o.ID}, stored: &o.Stored}) },
 					Empty:  kit.Blank{Icon: lucide.Box, Title: locales.NoneWithData(cx), TestID: "none-with-data"},

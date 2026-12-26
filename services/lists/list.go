@@ -73,6 +73,7 @@ func searched(kind Kind, typed string) string {
 }
 
 func (l *listPage) screen(cx *core.Scope) base.NavPage {
+	kit.Steady(cx, func() bool { return len(l.selected.Get()) > 0 })
 	width := core.NewSignal(cx, core.Points(0))
 	narrow := core.NewMemo(cx, func() bool { return width.Get() < kit.CompactWidth })
 	hint := map[Kind]string{IPs: locales.StartOfAddress(cx), Hostnames: locales.SearchHostnames(cx), ASNs: locales.WholeNumber(cx), Redirects: locales.SearchUrls(cx)}[l.list.Kind]
@@ -188,7 +189,7 @@ func (l *listPage) table(cx *core.Scope, get func() Page, narrow bool) core.Node
 		}
 		columns = append([]kit.Column[Item]{check}, append(columns, kit.Column[Item]{Title: locales.Modified(cx), Width: 110, Text: func(i Item) string { return kit.Ago(cx, i.Modified) }})...)
 	}
-	return kit.Table[Item]{TestID: "item", Label: l.list.Name, Rows: func() []Item { return get().Items }, Key: func(i Item) string { return i.ID }, Name: func(i Item) string { return i.Value },
+	return kit.Table[Item]{TestID: "item", Label: l.list.Name, Paged: true, Rows: func() []Item { return get().Items }, Key: func(i Item) string { return i.ID }, Name: func(i Item) string { return i.Value },
 		Acts: func(i Item) []kit.Act {
 			_, on := l.selected.Get()[i.ID]
 			return []kit.Act{kit.Picking(cx, on, func(on bool) { l.choose(on, i) })}

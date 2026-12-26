@@ -161,6 +161,7 @@ func outcomeVariant(status string) ui.BadgeVariant {
 }
 
 func (a *activity) view(cx *core.Scope) core.Node {
+	kit.Steady(cx, func() bool { b, _ := a.first.Get(); return len(b.list) > MessageLimit })
 	// others are the counts that no number above the chart has.
 	others := func() string {
 		v, _ := a.volume.Get()

@@ -104,11 +104,14 @@ func (b below) Render(cx *core.Scope) core.Node {
 	}, Children: []core.Node{b.body}}
 }
 
-// Scroll is a page's body of sections in one column, scrolling against the page's edges with the padding on its content.
+// Scroll is a page's body of sections in one column, scrolling against the page's edges with the padding on its content. A finger that pulls it down loads the page's data again.
 func Scroll(children ...core.Node) core.Node {
-	return core.Scroll{Style: ui.FillRest, Children: []core.Node{
-		core.VStack(core.Style{Padding: core.All(Gutter), Gap: 20, MaxWidth: core.Pt(880), Width: core.Pct(100)}, children...),
-	}}
+	return core.Func(func(cx *core.Scope) core.Node {
+		refresh, refreshing := pull(cx)
+		return core.Scroll{Style: ui.FillRest, OnRefresh: refresh, Refreshing: refreshing, Children: []core.Node{
+			core.VStack(core.Style{Padding: core.All(Gutter), Gap: 20, MaxWidth: core.Pt(880), Width: core.Pct(100)}, children...),
+		}}
+	})
 }
 
 // Refresh is the action that loads a page's data again.

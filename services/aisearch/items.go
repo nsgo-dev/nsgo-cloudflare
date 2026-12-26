@@ -111,7 +111,7 @@ func (x *instancePage) itemTable(cx *core.Scope, rows func() []Item) core.Node {
 		}
 		return kit.Blank{Icon: lucide.SearchX, Title: locales.NoItemMatch(cx), TestID: "no-item-match"}
 	})
-	return kit.Table[Item]{TestID: "item", Label: locales.Items(cx), Rows: rows, Key: func(i Item) string { return i.ID }, Empty: empty,
+	return kit.Table[Item]{TestID: "item", Label: locales.Items(cx), Paged: true, Rows: rows, Key: func(i Item) string { return i.ID }, Empty: empty,
 		OnOpen: func(i Item) {
 			x.item.Set(i)
 			x.asked.Set(true)

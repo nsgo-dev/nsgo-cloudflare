@@ -131,6 +131,7 @@ func (v View) build(cx *core.Scope) core.Node {
 
 // list is the first page.
 func (p *page) list(cx *core.Scope) kit.Page {
+	kit.Steady(cx, func() bool { return len(p.chosen()) > 0 })
 	add := func() core.Node {
 		return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { p.edit(Record{Type: "A", TTL: Automatic, Proxied: true}) }, TestID: "add"})
 	}

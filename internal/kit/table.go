@@ -33,7 +33,7 @@ type Column[T any] struct {
 	Wide bool
 }
 
-// Table is rows of a resource under their columns' titles, built as they scroll into view. It fills what holds it, and stacks each row's columns where it is narrow.
+// Table is rows of a resource under their columns' titles, built as they scroll into view. It fills what holds it, and stacks each row's columns where it is narrow. A finger that pulls it down loads the page's data again.
 type Table[T any] struct {
 	Columns []Column[T]
 	Rows    func() []T
@@ -48,7 +48,9 @@ type Table[T any] struct {
 	Empty core.Node
 	// OnLoadMore runs as the end of the rows comes near, once per number of rows: rows that failed to come, or were dropped, are not asked for again until the number changes, not even by a refresh that brings the same ones. Offer to try again, as Trouble does.
 	OnLoadMore func()
-	Label      string
+	// Paged says that a button under the table adds rows, as OnLoadMore does by itself. Loading the page's data again starts such a table over, so it does not happen by itself while the user is further down.
+	Paged bool
+	Label string
 	// TestID names the table; its rows are TestID, "-" and their keys.
 	TestID string
 }
@@ -116,7 +118,7 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 		var zero T
 		return zero
 	}
-	out := table{count: func() int { return len(rows()) }, key: func(i int) string { return t.Key(at(i)) }, empty: t.Empty, onLoadMore: t.OnLoadMore, label: t.Label, testID: t.TestID}
+	out := table{count: func() int { return len(rows()) }, key: func(i int) string { return t.Key(at(i)) }, empty: t.Empty, onLoadMore: t.OnLoadMore, paged: t.Paged || t.OnLoadMore != nil, label: t.Label, testID: t.TestID}
 	if t.OnOpen != nil {
 		out.open = func(i int) { t.OnOpen(at(i)) }
 	}
@@ -150,6 +152,7 @@ type table struct {
 	acts          func(i int) []Act
 	empty         core.Node
 	onLoadMore    func()
+	paged         bool
 	label, testID string
 }
 
@@ -176,7 +179,7 @@ func (t table) render(cx *core.Scope) core.Node {
 	cx.Effect(f.follow)
 	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
 		core.Show{When: func() bool { return !compact.Get() }, Then: func(*core.Scope) core.Node { return t.header() }},
-		core.Dynamic(func(cx *core.Scope) core.Node { return t.list(compact.Get(), f) }),
+		core.Dynamic(func(cx *core.Scope) core.Node { return t.list(cx, compact.Get(), f) }),
 	}}
 }
 
@@ -319,7 +322,7 @@ func (f *focus) follow() {
 	f.cx.Run(func() { f.cx.AfterFunc(50*time.Millisecond, move) })
 }
 
-func (t table) list(compact bool, f *focus) core.Node {
+func (t table) list(cx *core.Scope, compact bool, f *focus) core.Node {
 	row := func(cx *core.Scope, r core.ListRow) core.Node {
 		index := r.Index
 		content := t.wideRow
@@ -327,7 +330,7 @@ func (t table) list(compact bool, f *focus) core.Node {
 			content = t.stackedRow
 		}
 		v := core.View{TestIDFunc: func() string { return t.testID + "-" + t.key(index()) },
-			Style:    core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16, FlexGrow: 1, MinHeight: core.Pt(40), Padding: core.Symmetric(8, Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine},
+			Style:    core.Style{Color: core.ColorText, Direction: core.Row, AlignItems: core.AlignCenter, Gap: 16, MinHeight: core.Pt(40), Padding: core.Symmetric(8, Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine},
 			Children: content(cx, index)}
 		if t.open != nil {
 			v.Ref = f.cell(cx, index)
@@ -358,10 +361,15 @@ func (t table) list(compact bool, f *focus) core.Node {
 		}
 		return v
 	}
-	return ui.List{TestID: t.testID, Label: t.label, Style: ui.FillRest, ListStyle: core.Style{Padding: core.All(core.Zero)},
-		RowStyle:      core.Style{Padding: core.All(core.Zero), CornerRadius: core.Zero},
-		EstimatedSize: 40, Count: t.count, Key: func(i int) any { return t.key(i) },
-		Empty: t.empty, OnLoadMore: t.onLoadMore, Row: row}
+	refresh, refreshing := pull(cx)
+	rows := core.List{Style: ui.FillRest, EstimatedSize: 40, Count: t.count, Key: func(i int) any { return t.key(i) },
+		Empty: t.empty, OnLoadMore: t.onLoadMore, OnRefresh: refresh, Refreshing: refreshing, Row: row}
+	if t.paged {
+		down := core.NewSignal(cx, false)
+		Steady(cx, down.Get)
+		rows.OnScrollEnd = func(e core.ScrollEvent) { down.Set(e.Offset.Y > 0) }
+	}
+	return core.View{TestID: t.testID, Label: t.label, Style: ui.FillRest, Children: []core.Node{rows}}
 }
 
 func (c column) cell(cx *core.Scope, index func() int, style core.Style) core.Node {

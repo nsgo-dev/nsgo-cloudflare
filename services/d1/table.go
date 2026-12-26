@@ -66,6 +66,7 @@ func (d *databasePage) tablePage(cx *core.Scope, table Table) base.NavPage {
 		rows, err := d.client.Rows(ctx, d.AccountID, d.db.ID, t, options(t, a.by, a.where, 0))
 		return tableRows{table: t, rows: rows, more: len(rows) == pageSize}, err
 	})
+	kit.Steady(cx, func() bool { held, _ := p.rows.Get(); return len(held.rows) > pageSize })
 	definition := core.NewSignal(cx, false)
 	body := kit.Async[tableRows]{Resource: p.rows, Then: func(cx *core.Scope, get func() tableRows) core.Node {
 		// Other columns, as after an ALTER TABLE in the console, need another grid; other rows do not.
