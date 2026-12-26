@@ -38,7 +38,7 @@ func desktopApp(t *testing.T, os core.OS, width core.Points) *nsgotest.App {
 func TestMenu(t *testing.T) {
 	app := desktopApp(t, core.OSMacOS, 1120)
 	app.WaitFor("id:connect", 5*time.Second)
-	for _, path := range [][]string{{"File", "New…"}, {"Edit", "Find…"}, {"View", "Refresh"}, {"Go", "Back"}, {"Go", "Queues"}, {"Flaredeck", "Settings…"}} {
+	for _, path := range [][]string{{"File", "New…"}, {"Edit", "Find…"}, {"View", "Refresh"}, {"Go", "Back"}, {"Go", "Queues"}} {
 		if !item(t, app, path...).Disabled {
 			t.Errorf("%q does something at the sign-in page", path)
 		}
@@ -76,6 +76,9 @@ func TestMenu(t *testing.T) {
 	app.WaitFor("id:add", 5*time.Second)
 	app.ChooseMenu("Flaredeck", "Settings…")
 	app.WaitFor("id:sign-out", 5*time.Second)
+	if !item(t, app, "View", "Refresh").Disabled || !item(t, app, "Go", "Queues").Disabled {
+		t.Error("the menu works on the page under the settings")
+	}
 }
 
 // TestMenuKeys has each shortcut of the menu do one thing once, on Apple's keys and on others'.
@@ -102,11 +105,17 @@ func TestMenuKeys(t *testing.T) {
 	}
 }
 
-// TestSettingsNarrow opens the settings by their key from a service of a narrow window, where the sidebar that has them is a page away.
+// TestSettingsNarrow opens the settings by their key from the sign-in page and from a service of a narrow window, where the sidebar that has them is a page away.
 func TestSettingsNarrow(t *testing.T) {
 	app := desktopApp(t, core.OSLinux, 360)
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Key("mod+,")
+	app.WaitFor("id:settings-page", 5*time.Second)
+	if app.Exists("id:sign-out") {
+		t.Error("there is a way out without being in")
+	}
+	app.Press("role:button Back")
+	app.WaitForGone("id:settings-page", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:service-queues", 5*time.Second)
 	if !item(t, app, "View", "Refresh").Disabled {

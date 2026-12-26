@@ -55,9 +55,14 @@ They are in the menus too, and work on a tablet or phone with a keyboard.
 
 The menu greys out what the page in front does not have. **Go** lists all services.
 
-## Appearance and language
+## Settings
 
-- **Settings**, under the sidebar, switches between **System**, **Light** and **Dark**. On a desktop, **View > Appearance** does too.
-- Flaredeck follows the system's language: Simplified Chinese or English.
+**Settings** is under the sidebar and on the sign-in page, and on macOS in the Flaredeck menu.
+
+- **Appearance**: **System**, **Light** or **Dark**. On a desktop, **View > Appearance** switches it too.
+- **Language**: the system's, English or Simplified Chinese.
+- **Open with**: the service that Flaredeck starts with, or the one you left. On a phone, it starts with the list of services unless you choose one here.
+- **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
+- **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
 
 Next: [sign in](signing-in.md) to your own account.

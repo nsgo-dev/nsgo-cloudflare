@@ -62,6 +62,8 @@ var Parameters = map[string][]string{
 	"KeptOnlyNow": {"detail"},
 	"NotRead":     {"detail"},
 	"StillKept":   {"detail"},
+	"MoveUp":      {"name"},
+	"MoveDown":    {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -73,6 +75,8 @@ type Translation struct {
 	KeptOnlyNow func(detail string) string
 	NotRead     func(detail string) string
 	StillKept   func(detail string) string
+	MoveUp      func(name string) string
+	MoveDown    func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -110,6 +114,12 @@ const (
 	textBack
 	textGo
 	textSettingsMenu
+	textGeneral
+	textLanguage
+	textOpenWith
+	textLastUsed
+	textSidebar
+	textSignIns
 	numTexts
 )
 
@@ -145,6 +155,12 @@ var keyOfText = [numTexts]string{
 	"back",
 	"go",
 	"settingsMenu",
+	"general",
+	"language",
+	"openWith",
+	"lastUsed",
+	"sidebar",
+	"signIns",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -178,6 +194,12 @@ Refresh
 Back
 Go
 Settings…
+General
+Language
+Open with
+Where you left
+Sidebar
+Sign-ins
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -211,6 +233,12 @@ var textsZhHans = i18n.NewTextLines(`
 返回
 前往
 设置…
+通用
+语言
+启动时打开
+上次离开的页面
+侧边栏
+登录
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -286,6 +314,8 @@ func init() {
 		i18n.MessageSpec{Key: "keptOnlyNow", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notRead", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "stillKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moveUp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moveDown", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -327,6 +357,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.StillKept != nil {
 		s.StillKept = t.StillKept
+	}
+	if t.MoveUp != nil {
+		s.MoveUp = t.MoveUp
+	}
+	if t.MoveDown != nil {
+		s.MoveDown = t.MoveDown
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -679,3 +715,135 @@ func SettingsMenu(cx *core.Scope) string { return textFor(cx, textSettingsMenu) 
 
 // SettingsMenu is the package's SettingsMenu in the language of msgs.
 func (msgs Messages) SettingsMenu() string { return msgs.text(textSettingsMenu) }
+
+// General says "General"
+// in the language the app shows under cx.
+func General(cx *core.Scope) string { return textFor(cx, textGeneral) }
+
+// General is the package's General in the language of msgs.
+func (msgs Messages) General() string { return msgs.text(textGeneral) }
+
+// Language says "Language"
+// in the language the app shows under cx.
+func Language(cx *core.Scope) string { return textFor(cx, textLanguage) }
+
+// Language is the package's Language in the language of msgs.
+func (msgs Messages) Language() string { return msgs.text(textLanguage) }
+
+// OpenWith says "Open with"
+// in the language the app shows under cx.
+func OpenWith(cx *core.Scope) string { return textFor(cx, textOpenWith) }
+
+// OpenWith is the package's OpenWith in the language of msgs.
+func (msgs Messages) OpenWith() string { return msgs.text(textOpenWith) }
+
+// LastUsed says "Where you left"
+// in the language the app shows under cx.
+func LastUsed(cx *core.Scope) string { return textFor(cx, textLastUsed) }
+
+// LastUsed is the package's LastUsed in the language of msgs.
+func (msgs Messages) LastUsed() string { return msgs.text(textLastUsed) }
+
+// Sidebar says "Sidebar"
+// in the language the app shows under cx.
+func Sidebar(cx *core.Scope) string { return textFor(cx, textSidebar) }
+
+// Sidebar is the package's Sidebar in the language of msgs.
+func (msgs Messages) Sidebar() string { return msgs.text(textSidebar) }
+
+// SignIns says "Sign-ins"
+// in the language the app shows under cx.
+func SignIns(cx *core.Scope) string { return textFor(cx, textSignIns) }
+
+// SignIns is the package's SignIns in the language of msgs.
+func (msgs Messages) SignIns() string { return msgs.text(textSignIns) }
+
+// MoveUp says "Move {name} up"
+// in the language the app shows under cx.
+//
+// name is a service or a heading in the sidebar.
+func MoveUp(cx *core.Scope, name string) string { return For(cx).MoveUp(name) }
+
+// MoveUp is the package's MoveUp in the language of msgs.
+func (msgs Messages) MoveUp(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoveUp(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moveUp", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoveUp; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moveUp", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoveUp; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(name) + " up"
+		case "zh-Hans":
+			return "上移 " + name
+		}
+	}
+}
+
+// MoveDown says "Move {name} down"
+// in the language the app shows under cx.
+//
+// name is a service or a heading in the sidebar.
+func MoveDown(cx *core.Scope, name string) string { return For(cx).MoveDown(name) }
+
+// MoveDown is the package's MoveDown in the language of msgs.
+func (msgs Messages) MoveDown(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoveDown(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moveDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoveDown; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moveDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoveDown; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(name) + " down"
+		case "zh-Hans":
+			return "下移 " + name
+		}
+	}
+}
