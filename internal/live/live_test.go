@@ -106,6 +106,11 @@ func readZones(t *testing.T, ctx context.Context, s *session.Session, account st
 		}
 		report(t, "records", many[dns.Record])(dns.NewClient(s).List(ctx, z.ID))
 		report[firewall.Ruleset](t, "custom rules", nil)(f.CustomRules(ctx, z.ID))
+		managed := report(t, "managed rules", func(m firewall.Managed) int { return len(m.Sets) })(f.Managed(ctx, z.ID))
+		for _, set := range first(managed.Sets) {
+			report(t, "rules of a managed ruleset", many[firewall.ManagedRule])(f.RulesOf(ctx, z.ID, set.ID))
+		}
+		report[bool](t, "leaked credentials", nil)(f.LeakedCredentials(ctx, z.ID))
 		report[firewall.Ruleset](t, "rate limits", nil)(f.RateLimits(ctx, z.ID))
 		report(t, "access rules", many[firewall.AccessRule])(f.AccessRules(ctx, z.ID))
 		q := firewall.EventQuery{Since: now.Add(-23 * time.Hour), Until: now}

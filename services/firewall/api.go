@@ -1,4 +1,4 @@
-// Package firewall shows and changes what a zone lets through: its WAF custom rules, IP access rules, rate limiting rules, bot settings and recent security events. Client is for a program's own use, View for an app's screen.
+// Package firewall shows and changes what a zone lets through: its WAF custom and managed rules, IP access rules, rate limiting rules, bot settings and recent security events. Client is for a program's own use, View for an app's screen.
 package firewall
 
 import (
@@ -16,6 +16,8 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cffirewall "github.com/cloudflare/cloudflare-go/v7/firewall"
+	"github.com/cloudflare/cloudflare-go/v7/leaked_credential_checks"
+	"github.com/cloudflare/cloudflare-go/v7/rulesets"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -184,13 +186,16 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 	return r
 }
 
+// readOnly are the parts of a rule that Cloudflare writes.
+var readOnly = []string{"id", "version", "last_updated", "categories"}
+
 // body is r as Cloudflare takes it, from before, the rule as it was. What Rule does not show stays, but for the parameters of an action that changed, which mean nothing to another.
 func (r Rule) body(before Rule) map[string]json.RawMessage {
 	fields := maps.Clone(before.fields)
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
 	}
-	for _, name := range []string{"id", "version", "last_updated", "categories"} {
+	for _, name := range readOnly {
 		delete(fields, name)
 	}
 	fields["description"], fields["expression"], fields["action"], fields["enabled"] = encode(r.Description), encode(r.Expression), encode(r.Action), encode(r.Enabled)
@@ -248,11 +253,13 @@ func (l RateLimit) body(fields map[string]json.RawMessage) json.RawMessage {
 type Client struct {
 	session *session.Session
 	access  *cffirewall.AccessRuleService
+	sets    *rulesets.RulesetService
+	leaked  *leaked_credential_checks.LeakedCredentialCheckService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, access: cffirewall.NewAccessRuleService(s.Options()...)}
+	return &Client{session: s, access: cffirewall.NewAccessRuleService(s.Options()...), sets: rulesets.NewRulesetService(s.Options()...), leaked: leaked_credential_checks.NewLeakedCredentialCheckService(s.Options()...)}
 }
 
 const customPhase = "http_request_firewall_custom"
@@ -309,13 +316,20 @@ func (c *Client) AddRateLimit(ctx context.Context, zoneID string, r Rule) (Rules
 }
 
 func (c *Client) add(ctx context.Context, zoneID, phase string, r Rule) (Ruleset, error) {
+	return c.addTo(ctx, zoneID, phase, r.body(Rule{}), false)
+}
+
+// addTo puts the rule body after the zone's rules of phase, or before them when first.
+func (c *Client) addTo(ctx context.Context, zoneID, phase string, body map[string]json.RawMessage, first bool) (Ruleset, error) {
 	set, err := c.entry(ctx, zoneID, phase)
 	if err != nil {
 		return Ruleset{}, err
 	}
-	body := r.body(Rule{})
 	if set.ID == "" {
 		return c.rulesets(ctx, http.MethodPost, zoneID, "", map[string]any{"name": "default", "kind": "zone", "phase": phase, "rules": []any{body}})
+	}
+	if first {
+		body["position"] = encode(map[string]string{"before": ""})
 	}
 	return c.rulesets(ctx, http.MethodPost, zoneID, "/"+url.PathEscape(set.ID)+"/rules", body)
 }
