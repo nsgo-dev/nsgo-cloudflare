@@ -3,7 +3,6 @@ package tunnels
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -34,6 +33,7 @@ type detail struct {
 	tab        *core.Signal[string]
 	task       *kit.Task
 	host       *hostForm
+	removal    *hostRemoval
 
 	renaming, rotating, deleting, showing *core.Signal[bool]
 	newName, typed                        *core.Signal[string]
@@ -64,7 +64,7 @@ func newDetail(p *page, cx *core.Scope, t Tunnel) *detail {
 	d.config = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, t.Remote }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Config, error) {
 		return p.client.Config(ctx, p.AccountID, t.ID)
 	})
-	d.host = newHostForm(d)
+	d.host, d.removal = newHostForm(d), newHostRemoval(d)
 	return d
 }
 
@@ -101,7 +101,7 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 			}
 			return d.hostnames(cx)
 		}),
-		d.renameForm(cx), d.rotateForm(cx), d.deleteDialog(cx), d.linkInfo(cx), d.host)
+		d.renameForm(cx), d.rotateForm(cx), d.deleteDialog(cx), d.linkInfo(cx), d.host, d.removal)
 	return kit.Page{TitleFunc: d.name, Body: body, Back: func() { d.nav.Pop(1) }, TestID: "tunnel-page", Actions: actions}.Screen(cx)
 }
 
@@ -394,7 +394,7 @@ func (d *detail) hostItems(cx *core.Scope, row func() rule, config func() Config
 		ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: func() bool { return index() <= 0 || d.task.Busy() }, OnSelect: func() { d.move(host(), -1) }, TestID: "hostname-up"},
 		ui.MenuItem{Text: locales.MoveDown(cx), Icon: lucide.ArrowDown, Disabled: func() bool { return index() >= len(config().Hosts)-1 || d.task.Busy() }, OnSelect: func() { d.move(host(), 1) }, TestID: "hostname-down"},
 		ui.MenuSeparator{},
-		ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { d.remove(host()) }, TestID: "hostname-delete"},
+		ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: func() { d.removal.ask(host()) }, TestID: "hostname-delete"},
 	}
 }
 
@@ -425,23 +425,4 @@ func (d *detail) move(h Host, by int) {
 		c.Hosts[i], c.Hosts[i+by] = c.Hosts[i+by], c.Hosts[i]
 		return nil
 	}, &saved), func() { kit.Settle(d.cx, d.config, saved) })
-}
-
-func (d *detail) remove(h Host) {
-	var saved Config
-	name := h.Hostname
-	if name == "" {
-		name = locales.AnyHostname(d.cx)
-	}
-	d.confirm.Ask(locales.RemoveTitle(d.cx, name+h.Path), locales.RemoveText(d.cx, h.Service), kit.DeleteLabel(d.cx), d.configure(func(c *Config) error {
-		i := c.Index(h)
-		if i < 0 {
-			return errGone
-		}
-		c.Hosts = slices.Delete(c.Hosts, i, i+1)
-		return nil
-	}, &saved), func() {
-		kit.Settle(d.cx, d.config, saved)
-		kit.Notify(d.cx, locales.Removed(d.cx))
-	})
 }
