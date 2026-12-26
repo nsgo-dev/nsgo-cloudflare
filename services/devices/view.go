@@ -173,7 +173,7 @@ func (p *page) devicesView(cx *core.Scope) core.Node {
 					Columns: []kit.Column[Device]{
 						{Title: locales.Name(cx), Flex: 3, Text: func(d Device) string { return deviceName(cx, d) }},
 						{Title: locales.Owner(cx), Flex: 3, Text: func(d Device) string { return ownerText(cx, d.Email, d.User) }},
-						{Title: locales.System(cx), Flex: 2, Wide: true, Text: func(d Device) string { return systemText(d.System, d.Version) }},
+						{Title: locales.System(cx), Flex: 3, Wide: true, Text: func(d Device) string { return systemText(d.System, d.Version) }},
 						{Title: locales.LastSeen(cx), Width: 120, Text: func(d Device) string { return seenText(cx, d.Seen) }},
 						{Title: locales.Access(cx), Width: 96, Trailing: true, Text: func(d Device) string { return accessText(cx, d.Active > 0) }, Cell: func(cx *core.Scope, row func() Device) core.Node {
 							return accessBadge(cx, func() bool { return row().Active > 0 })
