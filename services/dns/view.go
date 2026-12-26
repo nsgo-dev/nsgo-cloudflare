@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists a zone's records and edits them, and has pages for its DNSSEC and for the records it has at another provider. It fills what holds it.
+// View lists a zone's records and edits them, and has pages for the queries it got, its DNSSEC, its DNS settings and the records it has at another provider. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -47,6 +47,8 @@ const (
 	routeRecords route = iota
 	routeDNSSEC
 	routeScan
+	routeQueries
+	routeSettings
 )
 
 // page is the view's state.
@@ -108,6 +110,10 @@ func (v View) build(cx *core.Scope) core.Node {
 			return p.dnssec(cx, back).Screen(cx)
 		case routeScan:
 			return p.scan(cx, back).Screen(cx)
+		case routeQueries:
+			return p.queries(cx, back).Screen(cx)
+		case routeSettings:
+			return p.settings(cx, back).Screen(cx)
 		}
 		if v.Back != nil {
 			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -463,6 +469,8 @@ func (p *page) menu(cx *core.Scope) core.Node {
 	return kit.More(open, locales.More(cx),
 		ui.MenuItem{Text: locales.Scan(cx), Icon: lucide.ScanSearch, TestID: "open-scan", OnSelect: func() { p.nav.Push(routeScan) }},
 		ui.MenuItem{Text: "DNSSEC", Icon: lucide.ShieldCheck, TestID: "open-dnssec", OnSelect: func() { p.nav.Push(routeDNSSEC) }},
+		ui.MenuItem{Text: locales.Queries(cx), Icon: lucide.ChartColumn, TestID: "open-queries", OnSelect: func() { p.nav.Push(routeQueries) }},
+		ui.MenuItem{Text: locales.Settings(cx), Icon: lucide.Settings, TestID: "open-settings", OnSelect: func() { p.nav.Push(routeSettings) }},
 		ui.MenuItem{Text: locales.Import(cx), Icon: lucide.Upload, Disabled: p.importing.Busy, TestID: "import", OnSelect: func() {
 			p.cx.PickFiles(core.PickFilesOptions{}, func(files []core.File, err error) {
 				if err != nil {

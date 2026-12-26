@@ -28,7 +28,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Billing | Payment methods, the billing address, invoices as files, and changing subscriptions. Usage and its cost are there for pay-as-you-go accounts only, as in the dashboard. Spend limits exist for Workers and Durable Objects only, and Cloudflare does not offer them to every account yet. |
 | Account and profile | Your email address, password and two-factor authentication. Who may use the API. |
 | D1 | Turning the recommendation of indexes on or off for the account. |
-| DNS | Names, comments and tags of several records at once: together they change their proxying, TTL and content. DNSSEC with several signers, NSEC3 or another provider's signatures. |
+| DNS | Names, comments and tags of several records at once: together they change their proxying, TTL and content. Changing the kind and TTL of the name servers, the SOA record and the DNS mode, which are shown. Single DNS queries, and queries by data center, source or protocol. DNSSEC with several signers, NSEC3 or another provider's signatures. |
 | Email Sending | Numbers, activity and previews of sent mail, adding suppressed addresses, and a domain's settings for previews and suppressed recipients. |
 | Email Routing | Editing rules with matches or actions the form has no fields for, and activity older than 30 days. Rules from a Worker's Wrangler configuration change there. |
 | Email authentication | What the DMARC reports say, by sending service, and DKIM and BIMI records, which are edited as DNS records. |

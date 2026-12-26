@@ -192,6 +192,8 @@ var places = []struct {
 	{"zones", "website", nil, "id:zone-" + cftest.ZoneID, "id:pause"},
 	{"zones", "dns", []string{zone}, "id:page-dns", "id:type-filter"},
 	{"zones", "dnssec", []string{zone, "id:page-dns", "label:More"}, "id:open-dnssec", "id:dnssec-switch"},
+	{"zones", "dns queries", []string{zone, "id:page-dns", "label:More"}, "id:open-queries", "id:rank-1"},
+	{"zones", "dns settings", []string{zone, "id:page-dns", "label:More"}, "id:open-settings", "id:multi-provider"},
 	{"zones", "email", []string{zone}, "id:page-email", "id:tab-rules"},
 	{"zones", "email addresses", []string{zone, "id:page-email"}, "id:tab-destinations", "text:maya@acme.example"},
 	{"zones", "email settings", []string{zone, "id:page-email"}, "id:tab-settings", "id:routing"},

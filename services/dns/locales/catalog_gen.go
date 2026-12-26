@@ -69,6 +69,12 @@ var Parameters = map[string][]string{
 	"DeleteManyTitle": {"n"},
 	"AndMore":         {"n"},
 	"DeletedMany":     {"n"},
+	"ShowAll":         {"what"},
+	"Answered":        {"code"},
+	"AnswerMissing":   {"code"},
+	"AnswerFailed":    {"code"},
+	"AnswerRefused":   {"code"},
+	"ServersSet":      {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -91,6 +97,12 @@ type Translation struct {
 	DeleteManyTitle func(n int) string
 	AndMore         func(n int) string
 	DeletedMany     func(n int) string
+	ShowAll         func(what string) string
+	Answered        func(code string) string
+	AnswerMissing   func(code string) string
+	AnswerFailed    func(code string) string
+	AnswerRefused   func(code string) string
+	ServersSet      func(n string) string
 }
 
 var supplyMu sync.Mutex
@@ -208,6 +220,37 @@ const (
 	textFile
 	textImportProxy
 	textImportProxyDetail
+	textQueries
+	textQueriesMissing
+	textQueriesFailed
+	textNoQueries
+	textCountBy
+	textAnswer
+	textSettings
+	textFlattenAll
+	textFlattenAllDetail
+	textPaidPlan
+	textMultiProvider
+	textMultiProviderDetail
+	textMultiProviderTitle
+	textMultiProviderText
+	textServers
+	textServersStandard
+	textServersAdvanced
+	textServersAccount
+	textServersTenant
+	textServersZone
+	textZoneMode
+	textModeStandard
+	textModeCdnOnly
+	textModeDnsOnly
+	textSoaRecord
+	textSoaPrimary
+	textSoaAdmin
+	textSoaRefresh
+	textSoaRetry
+	textSoaExpire
+	textSoaMissing
 	numTexts
 )
 
@@ -323,10 +366,41 @@ var keyOfText = [numTexts]string{
 	"file",
 	"importProxy",
 	"importProxyDetail",
+	"queries",
+	"queriesMissing",
+	"queriesFailed",
+	"noQueries",
+	"countBy",
+	"answer",
+	"settings",
+	"flattenAll",
+	"flattenAllDetail",
+	"paidPlan",
+	"multiProvider",
+	"multiProviderDetail",
+	"multiProviderTitle",
+	"multiProviderText",
+	"servers",
+	"serversStandard",
+	"serversAdvanced",
+	"serversAccount",
+	"serversTenant",
+	"serversZone",
+	"zoneMode",
+	"modeStandard",
+	"modeCdnOnly",
+	"modeDnsOnly",
+	"soaRecord",
+	"soaPrimary",
+	"soaAdmin",
+	"soaRefresh",
+	"soaRetry",
+	"soaExpire",
+	"soaMissing",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horiz. precision (m)Vert. precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.Tagsteam:webUp to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters.Flatten CNAMEAddresses in answersIPv4 and IPv6IPv4 onlyIPv6 onlyClear selectionEdit…Edit recordsUnchangedChangesRecords savedSome of these records were changed elsewhere. Look at the changes again, then save.They stop resolving as soon as resolvers forget them:Import zone fileImportFileProxy imported recordsA, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record.",
+var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horiz. precision (m)Vert. precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.Tagsteam:webUp to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters.Flatten CNAMEAddresses in answersIPv4 and IPv6IPv4 onlyIPv6 onlyClear selectionEdit…Edit recordsUnchangedChangesRecords savedSome of these records were changed elsewhere. Look at the changes again, then save.They stop resolving as soon as resolvers forget them:Import zone fileImportFileProxy imported recordsA, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record.DNS queriesNo such nameErrorsNo queriesCount byAnswerDNS settingsFlatten all CNAME recordsAnswers have addresses in place of the CNAME. A service that checks a CNAME record to verify the domain no longer finds it.Needs a paid planOther DNS providersKeeps their NS records beside Cloudflare's name servers. With DNSSEC on, set up multi-signer DNSSEC first.Leave out other DNS providers?Answers no longer name their name servers, and the domain has to use only Cloudflare's.Name serversCloudflare, standardCloudflare, advancedThe account's ownThe tenant's ownThis domain's ownModeStandardProxy onlyDNS onlySOA recordPrimary name serverAdministratorRefreshRetryExpireNegative caching",
 	[]uint16{
 		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
 		6, 9, 19, 4, 19, 19, 43, 12, 14, 59, 3, 5, 5, 6, 4, 6,
@@ -334,11 +408,13 @@ var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DN
 		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 20,
 		19, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11, 16,
 		10, 19, 120, 22, 3, 10, 7, 63, 4, 8, 117, 13, 20, 13, 9, 9,
-		15, 7, 12, 9, 7, 13, 83, 53, 16, 6, 4, 22, 83,
+		15, 7, 12, 9, 7, 13, 83, 53, 16, 6, 4, 22, 83, 11, 12, 6,
+		10, 8, 6, 12, 25, 123, 17, 19, 106, 30, 87, 12, 20, 20, 17, 16,
+		17, 4, 8, 10, 8, 10, 19, 13, 7, 5, 6, 16,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥扫描现有记录重新扫描正在查找记录扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。没有找到其他记录添加全选舍弃它们会从此列表中移除，不会添加到你的 DNS 记录。标签team:web最多 20 个标签，格式为“名称”或“名称:值”。名称最多 32 个字符，可用字母、数字、- 和 _；值最多 100 个字符。展平 CNAME应答中的地址IPv4 和 IPv6仅 IPv4仅 IPv6清除选择编辑…编辑记录不更改更改记录已保存其中有记录已在别处更改。请重新核对更改内容，再保存。解析器缓存过期后，它们将不再解析：导入区域文件导入文件代理导入的记录适用于 A、AAAA 和 CNAME 记录。文件中带有 cf-proxied 标签的记录以该标签为准。",
+var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥扫描现有记录重新扫描正在查找记录扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。没有找到其他记录添加全选舍弃它们会从此列表中移除，不会添加到你的 DNS 记录。标签team:web最多 20 个标签，格式为“名称”或“名称:值”。名称最多 32 个字符，可用字母、数字、- 和 _；值最多 100 个字符。展平 CNAME应答中的地址IPv4 和 IPv6仅 IPv4仅 IPv6清除选择编辑…编辑记录不更改更改记录已保存其中有记录已在别处更改。请重新核对更改内容，再保存。解析器缓存过期后，它们将不再解析：导入区域文件导入文件代理导入的记录适用于 A、AAAA 和 CNAME 记录。文件中带有 cf-proxied 标签的记录以该标签为准。DNS 查询名称不存在错误没有查询统计方式应答DNS 设置展平所有 CNAME 记录应答中用地址代替 CNAME。通过检查 CNAME 记录来验证域名的服务将找不到它。需要付费计划其他 DNS 提供商在 Cloudflare 的名称服务器之外保留它们的 NS 记录。如果已开启 DNSSEC，请先设置多签名者 DNSSEC。不再包含其他 DNS 提供商？应答中将不再有它们的名称服务器，域名只能使用 Cloudflare 的名称服务器。名称服务器Cloudflare 标准Cloudflare 高级账户自定义租户自定义此域名自定义模式标准仅代理仅 DNSSOA 记录主名称服务器管理员刷新重试过期否定缓存",
 	[]uint16{
 		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
 		6, 12, 21, 6, 21, 21, 42, 15, 15, 51, 6, 6, 3, 6, 6, 6,
@@ -346,7 +422,9 @@ var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录�
 		15, 6, 12, 6, 12, 12, 12, 18, 6, 12, 12, 12, 18, 15, 15, 21,
 		21, 6, 6, 16, 200, 9, 9, 9, 12, 6, 141, 118, 9, 12, 12, 18,
 		12, 18, 125, 24, 6, 6, 6, 68, 6, 8, 153, 12, 18, 13, 8, 8,
-		12, 9, 12, 9, 6, 15, 78, 51, 18, 6, 6, 21, 101,
+		12, 9, 12, 9, 6, 15, 78, 51, 18, 6, 6, 21, 101, 10, 15, 6,
+		12, 12, 6, 10, 25, 100, 18, 20, 126, 35, 99, 15, 17, 17, 15, 15,
+		18, 6, 6, 9, 7, 10, 18, 9, 6, 6, 6, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -433,6 +511,12 @@ func init() {
 		i18n.MessageSpec{Key: "deleteManyTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "andMore", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "deletedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "showAll", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answered", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answerMissing", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answerFailed", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answerRefused", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "serversSet", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -507,6 +591,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeletedMany != nil {
 		s.DeletedMany = t.DeletedMany
+	}
+	if t.ShowAll != nil {
+		s.ShowAll = t.ShowAll
+	}
+	if t.Answered != nil {
+		s.Answered = t.Answered
+	}
+	if t.AnswerMissing != nil {
+		s.AnswerMissing = t.AnswerMissing
+	}
+	if t.AnswerFailed != nil {
+		s.AnswerFailed = t.AnswerFailed
+	}
+	if t.AnswerRefused != nil {
+		s.AnswerRefused = t.AnswerRefused
+	}
+	if t.ServersSet != nil {
+		s.ServersSet = t.ServersSet
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2032,3 +2134,478 @@ func ImportProxyDetail(cx *core.Scope) string { return textFor(cx, textImportPro
 
 // ImportProxyDetail is the package's ImportProxyDetail in the language of msgs.
 func (msgs Messages) ImportProxyDetail() string { return msgs.text(textImportProxyDetail) }
+
+// Queries says "DNS queries"
+// in the language the app shows under cx.
+func Queries(cx *core.Scope) string { return textFor(cx, textQueries) }
+
+// Queries is the package's Queries in the language of msgs.
+func (msgs Messages) Queries() string { return msgs.text(textQueries) }
+
+// QueriesMissing says "No such name"
+// in the language the app shows under cx.
+func QueriesMissing(cx *core.Scope) string { return textFor(cx, textQueriesMissing) }
+
+// QueriesMissing is the package's QueriesMissing in the language of msgs.
+func (msgs Messages) QueriesMissing() string { return msgs.text(textQueriesMissing) }
+
+// QueriesFailed says "Errors"
+// in the language the app shows under cx.
+func QueriesFailed(cx *core.Scope) string { return textFor(cx, textQueriesFailed) }
+
+// QueriesFailed is the package's QueriesFailed in the language of msgs.
+func (msgs Messages) QueriesFailed() string { return msgs.text(textQueriesFailed) }
+
+// NoQueries says "No queries"
+// in the language the app shows under cx.
+func NoQueries(cx *core.Scope) string { return textFor(cx, textNoQueries) }
+
+// NoQueries is the package's NoQueries in the language of msgs.
+func (msgs Messages) NoQueries() string { return msgs.text(textNoQueries) }
+
+// CountBy says "Count by"
+// in the language the app shows under cx.
+func CountBy(cx *core.Scope) string { return textFor(cx, textCountBy) }
+
+// CountBy is the package's CountBy in the language of msgs.
+func (msgs Messages) CountBy() string { return msgs.text(textCountBy) }
+
+// Answer says "Answer"
+// in the language the app shows under cx.
+func Answer(cx *core.Scope) string { return textFor(cx, textAnswer) }
+
+// Answer is the package's Answer in the language of msgs.
+func (msgs Messages) Answer() string { return msgs.text(textAnswer) }
+
+// ShowAll says "Stop showing only {what}"
+// in the language the app shows under cx.
+func ShowAll(cx *core.Scope, what string) string { return For(cx).ShowAll(what) }
+
+// ShowAll is the package's ShowAll in the language of msgs.
+func (msgs Messages) ShowAll(what string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ShowAll(what))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "showAll", what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ShowAll; f != nil {
+					return f(what)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "showAll", what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ShowAll; f != nil {
+					return f(what)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Stop showing only " + msgs.arg(what)
+		case "zh-Hans":
+			return "不再只显示 " + what
+		}
+	}
+}
+
+// Answered says "Answered ({code})"
+// in the language the app shows under cx.
+func Answered(cx *core.Scope, code string) string { return For(cx).Answered(code) }
+
+// Answered is the package's Answered in the language of msgs.
+func (msgs Messages) Answered(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Answered(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answered", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Answered; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answered", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Answered; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Answered (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "已应答（" + code + "）"
+		}
+	}
+}
+
+// AnswerMissing says "No such name ({code})"
+// in the language the app shows under cx.
+func AnswerMissing(cx *core.Scope, code string) string { return For(cx).AnswerMissing(code) }
+
+// AnswerMissing is the package's AnswerMissing in the language of msgs.
+func (msgs Messages) AnswerMissing(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AnswerMissing(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answerMissing", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AnswerMissing; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answerMissing", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AnswerMissing; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "No such name (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "名称不存在（" + code + "）"
+		}
+	}
+}
+
+// AnswerFailed says "Server failure ({code})"
+// in the language the app shows under cx.
+func AnswerFailed(cx *core.Scope, code string) string { return For(cx).AnswerFailed(code) }
+
+// AnswerFailed is the package's AnswerFailed in the language of msgs.
+func (msgs Messages) AnswerFailed(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AnswerFailed(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answerFailed", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AnswerFailed; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answerFailed", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AnswerFailed; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Server failure (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "服务器故障（" + code + "）"
+		}
+	}
+}
+
+// AnswerRefused says "Refused ({code})"
+// in the language the app shows under cx.
+func AnswerRefused(cx *core.Scope, code string) string { return For(cx).AnswerRefused(code) }
+
+// AnswerRefused is the package's AnswerRefused in the language of msgs.
+func (msgs Messages) AnswerRefused(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AnswerRefused(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answerRefused", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AnswerRefused; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answerRefused", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AnswerRefused; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Refused (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "已拒绝（" + code + "）"
+		}
+	}
+}
+
+// Settings says "DNS settings"
+// in the language the app shows under cx.
+func Settings(cx *core.Scope) string { return textFor(cx, textSettings) }
+
+// Settings is the package's Settings in the language of msgs.
+func (msgs Messages) Settings() string { return msgs.text(textSettings) }
+
+// FlattenAll says "Flatten all CNAME records"
+// in the language the app shows under cx.
+func FlattenAll(cx *core.Scope) string { return textFor(cx, textFlattenAll) }
+
+// FlattenAll is the package's FlattenAll in the language of msgs.
+func (msgs Messages) FlattenAll() string { return msgs.text(textFlattenAll) }
+
+// FlattenAllDetail says "Answers have addresses in place of the CNAME. A service that checks a CNAME record to verify the domain no longer finds it."
+// in the language the app shows under cx.
+func FlattenAllDetail(cx *core.Scope) string { return textFor(cx, textFlattenAllDetail) }
+
+// FlattenAllDetail is the package's FlattenAllDetail in the language of msgs.
+func (msgs Messages) FlattenAllDetail() string { return msgs.text(textFlattenAllDetail) }
+
+// PaidPlan says "Needs a paid plan"
+// in the language the app shows under cx.
+func PaidPlan(cx *core.Scope) string { return textFor(cx, textPaidPlan) }
+
+// PaidPlan is the package's PaidPlan in the language of msgs.
+func (msgs Messages) PaidPlan() string { return msgs.text(textPaidPlan) }
+
+// MultiProvider says "Other DNS providers"
+// in the language the app shows under cx.
+func MultiProvider(cx *core.Scope) string { return textFor(cx, textMultiProvider) }
+
+// MultiProvider is the package's MultiProvider in the language of msgs.
+func (msgs Messages) MultiProvider() string { return msgs.text(textMultiProvider) }
+
+// MultiProviderDetail says "Keeps their NS records beside Cloudflare's name servers. With DNSSEC on, set up multi-signer DNSSEC first."
+// in the language the app shows under cx.
+func MultiProviderDetail(cx *core.Scope) string { return textFor(cx, textMultiProviderDetail) }
+
+// MultiProviderDetail is the package's MultiProviderDetail in the language of msgs.
+func (msgs Messages) MultiProviderDetail() string { return msgs.text(textMultiProviderDetail) }
+
+// MultiProviderTitle says "Leave out other DNS providers?"
+// in the language the app shows under cx.
+func MultiProviderTitle(cx *core.Scope) string { return textFor(cx, textMultiProviderTitle) }
+
+// MultiProviderTitle is the package's MultiProviderTitle in the language of msgs.
+func (msgs Messages) MultiProviderTitle() string { return msgs.text(textMultiProviderTitle) }
+
+// MultiProviderText says "Answers no longer name their name servers, and the domain has to use only Cloudflare's."
+// in the language the app shows under cx.
+func MultiProviderText(cx *core.Scope) string { return textFor(cx, textMultiProviderText) }
+
+// MultiProviderText is the package's MultiProviderText in the language of msgs.
+func (msgs Messages) MultiProviderText() string { return msgs.text(textMultiProviderText) }
+
+// Servers says "Name servers"
+// in the language the app shows under cx.
+func Servers(cx *core.Scope) string { return textFor(cx, textServers) }
+
+// Servers is the package's Servers in the language of msgs.
+func (msgs Messages) Servers() string { return msgs.text(textServers) }
+
+// ServersStandard says "Cloudflare, standard"
+// in the language the app shows under cx.
+func ServersStandard(cx *core.Scope) string { return textFor(cx, textServersStandard) }
+
+// ServersStandard is the package's ServersStandard in the language of msgs.
+func (msgs Messages) ServersStandard() string { return msgs.text(textServersStandard) }
+
+// ServersAdvanced says "Cloudflare, advanced"
+// in the language the app shows under cx.
+func ServersAdvanced(cx *core.Scope) string { return textFor(cx, textServersAdvanced) }
+
+// ServersAdvanced is the package's ServersAdvanced in the language of msgs.
+func (msgs Messages) ServersAdvanced() string { return msgs.text(textServersAdvanced) }
+
+// ServersAccount says "The account's own"
+// in the language the app shows under cx.
+func ServersAccount(cx *core.Scope) string { return textFor(cx, textServersAccount) }
+
+// ServersAccount is the package's ServersAccount in the language of msgs.
+func (msgs Messages) ServersAccount() string { return msgs.text(textServersAccount) }
+
+// ServersTenant says "The tenant's own"
+// in the language the app shows under cx.
+func ServersTenant(cx *core.Scope) string { return textFor(cx, textServersTenant) }
+
+// ServersTenant is the package's ServersTenant in the language of msgs.
+func (msgs Messages) ServersTenant() string { return msgs.text(textServersTenant) }
+
+// ServersZone says "This domain's own"
+// in the language the app shows under cx.
+func ServersZone(cx *core.Scope) string { return textFor(cx, textServersZone) }
+
+// ServersZone is the package's ServersZone in the language of msgs.
+func (msgs Messages) ServersZone() string { return msgs.text(textServersZone) }
+
+// ServersSet says "Set {n}"
+// in the language the app shows under cx.
+func ServersSet(cx *core.Scope, n string) string { return For(cx).ServersSet(n) }
+
+// ServersSet is the package's ServersSet in the language of msgs.
+func (msgs Messages) ServersSet(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ServersSet(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "serversSet", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ServersSet; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "serversSet", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ServersSet; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Set " + msgs.arg(n)
+		case "zh-Hans":
+			return "第 " + n + " 组"
+		}
+	}
+}
+
+// ZoneMode says "Mode"
+// in the language the app shows under cx.
+func ZoneMode(cx *core.Scope) string { return textFor(cx, textZoneMode) }
+
+// ZoneMode is the package's ZoneMode in the language of msgs.
+func (msgs Messages) ZoneMode() string { return msgs.text(textZoneMode) }
+
+// ModeStandard says "Standard"
+// in the language the app shows under cx.
+func ModeStandard(cx *core.Scope) string { return textFor(cx, textModeStandard) }
+
+// ModeStandard is the package's ModeStandard in the language of msgs.
+func (msgs Messages) ModeStandard() string { return msgs.text(textModeStandard) }
+
+// ModeCdnOnly says "Proxy only"
+// in the language the app shows under cx.
+func ModeCdnOnly(cx *core.Scope) string { return textFor(cx, textModeCdnOnly) }
+
+// ModeCdnOnly is the package's ModeCdnOnly in the language of msgs.
+func (msgs Messages) ModeCdnOnly() string { return msgs.text(textModeCdnOnly) }
+
+// ModeDnsOnly says "DNS only"
+// in the language the app shows under cx.
+func ModeDnsOnly(cx *core.Scope) string { return textFor(cx, textModeDnsOnly) }
+
+// ModeDnsOnly is the package's ModeDnsOnly in the language of msgs.
+func (msgs Messages) ModeDnsOnly() string { return msgs.text(textModeDnsOnly) }
+
+// SoaRecord says "SOA record"
+// in the language the app shows under cx.
+func SoaRecord(cx *core.Scope) string { return textFor(cx, textSoaRecord) }
+
+// SoaRecord is the package's SoaRecord in the language of msgs.
+func (msgs Messages) SoaRecord() string { return msgs.text(textSoaRecord) }
+
+// SoaPrimary says "Primary name server"
+// in the language the app shows under cx.
+func SoaPrimary(cx *core.Scope) string { return textFor(cx, textSoaPrimary) }
+
+// SoaPrimary is the package's SoaPrimary in the language of msgs.
+func (msgs Messages) SoaPrimary() string { return msgs.text(textSoaPrimary) }
+
+// SoaAdmin says "Administrator"
+// in the language the app shows under cx.
+func SoaAdmin(cx *core.Scope) string { return textFor(cx, textSoaAdmin) }
+
+// SoaAdmin is the package's SoaAdmin in the language of msgs.
+func (msgs Messages) SoaAdmin() string { return msgs.text(textSoaAdmin) }
+
+// SoaRefresh says "Refresh"
+// in the language the app shows under cx.
+func SoaRefresh(cx *core.Scope) string { return textFor(cx, textSoaRefresh) }
+
+// SoaRefresh is the package's SoaRefresh in the language of msgs.
+func (msgs Messages) SoaRefresh() string { return msgs.text(textSoaRefresh) }
+
+// SoaRetry says "Retry"
+// in the language the app shows under cx.
+func SoaRetry(cx *core.Scope) string { return textFor(cx, textSoaRetry) }
+
+// SoaRetry is the package's SoaRetry in the language of msgs.
+func (msgs Messages) SoaRetry() string { return msgs.text(textSoaRetry) }
+
+// SoaExpire says "Expire"
+// in the language the app shows under cx.
+func SoaExpire(cx *core.Scope) string { return textFor(cx, textSoaExpire) }
+
+// SoaExpire is the package's SoaExpire in the language of msgs.
+func (msgs Messages) SoaExpire() string { return msgs.text(textSoaExpire) }
+
+// SoaMissing says "Negative caching"
+// in the language the app shows under cx.
+func SoaMissing(cx *core.Scope) string { return textFor(cx, textSoaMissing) }
+
+// SoaMissing is the package's SoaMissing in the language of msgs.
+func (msgs Messages) SoaMissing() string { return msgs.text(textSoaMissing) }
