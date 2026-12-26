@@ -93,10 +93,6 @@ func tokensData(s *Server) {
 	theirs[0]["creator_email_at_creation"] = "dana@example.com"
 	theirs[1]["creator_email_at_creation"] = "lee@example.com"
 
-	s.Handle("GET /user", func(*Request) Response {
-		return Result(map[string]any{"id": UserID, "email": "dana@example.com", "first_name": "Dana", "last_name": "Reyes"})
-	})
-
 	// check refuses what Cloudflare would, and gives the policies the names and IDs its answers have.
 	check := func(owner string, t map[string]any) *Response {
 		no := func(message string) *Response { r := Refuse(http.StatusBadRequest, 1001, message); return &r }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
@@ -132,6 +133,7 @@ func TestGone(t *testing.T) {
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
 		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
+		"membership":    func() error { return account.NewClient(s).Leave(ctx, "m") },
 		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
 	} {
 		if err := remove(); err != nil {
