@@ -228,6 +228,9 @@ const (
 	textTime
 	textRule
 	textChecks
+	textCheckPass
+	textCheckFail
+	textCheckNone
 	textSpam
 	textYes
 	textSending
@@ -427,6 +430,9 @@ var keyOfText = [numTexts]string{
 	"time",
 	"rule",
 	"checks",
+	"checkPass",
+	"checkFail",
+	"checkNone",
 	"spam",
 	"yes",
 	"sending",
@@ -624,6 +630,9 @@ No subject
 Time
 Rule
 Checks
+Passed
+Failed
+None
 Spam
 Yes
 Sending
@@ -821,6 +830,9 @@ DNS 记录
 时间
 规则
 验证
+通过
+未通过
+无
 垃圾邮件
 是
 发送
@@ -2411,6 +2423,31 @@ func Checks(cx *core.Scope) string { return textFor(cx, textChecks) }
 
 // Checks is the package's Checks in the language of msgs.
 func (msgs Messages) Checks() string { return msgs.text(textChecks) }
+
+// CheckPass says "Passed"
+// in the language the app shows under cx.
+//
+// The result of a message's SPF, DKIM or DMARC check, as are the next two.
+func CheckPass(cx *core.Scope) string { return textFor(cx, textCheckPass) }
+
+// CheckPass is the package's CheckPass in the language of msgs.
+func (msgs Messages) CheckPass() string { return msgs.text(textCheckPass) }
+
+// CheckFail says "Failed"
+// in the language the app shows under cx.
+func CheckFail(cx *core.Scope) string { return textFor(cx, textCheckFail) }
+
+// CheckFail is the package's CheckFail in the language of msgs.
+func (msgs Messages) CheckFail() string { return msgs.text(textCheckFail) }
+
+// CheckNone says "None"
+// in the language the app shows under cx.
+//
+// The sender's domain has no such record or signature to check.
+func CheckNone(cx *core.Scope) string { return textFor(cx, textCheckNone) }
+
+// CheckNone is the package's CheckNone in the language of msgs.
+func (msgs Messages) CheckNone() string { return msgs.text(textCheckNone) }
 
 // Spam says "Spam"
 // in the language the app shows under cx.

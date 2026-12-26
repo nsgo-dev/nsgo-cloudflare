@@ -255,7 +255,7 @@ func (a *authentication) setReports(on bool, now *DMARCReports) func(ctx context
 func (a *authentication) reportsOn() {
 	cx := a.p.cx
 	var now DMARCReports
-	a.p.confirm.Ask(locales.ReportsTitle(cx), locales.ReportsText(cx, core.Untracked(cx, a.p.domain)), locales.TurnOn(cx), a.setReports(true, &now), func() { a.reportsSet(now, locales.ReportsOn(cx)) })
+	a.p.confirm.AskPlain(locales.ReportsTitle(cx), locales.ReportsText(cx, core.Untracked(cx, a.p.domain)), locales.TurnOn(cx), a.setReports(true, &now), func() { a.reportsSet(now, locales.ReportsOn(cx)) })
 }
 
 func (a *authentication) reportsOff() {
@@ -291,11 +291,10 @@ func (a *authentication) saved() {
 	}
 }
 
-// preview is the text of the record that a form makes, while it makes one. It scrolls when it is long, or it would push the form's buttons out of the window.
+// preview is the text of the record that a form makes, while it makes one.
 func preview(cx *core.Scope, id string, content func() (string, bool)) core.Node {
 	return core.Show{When: func() bool { _, ok := content(); return ok }, Then: func(cx *core.Scope) core.Node {
-		return core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(64)}, Children: []core.Node{
-			kit.Field{Label: locales.Record(cx), Control: core.Text{ContentFunc: func() string { c, _ := content(); return c }, TestID: id, Style: ui.TypeBody.Merge(mono)}}}}
+		return kit.Field{Label: locales.Record(cx), Control: core.Text{ContentFunc: func() string { c, _ := content(); return c }, TestID: id, Style: ui.TypeBody.Merge(mono)}}
 	}}
 }
 

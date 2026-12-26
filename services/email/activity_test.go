@@ -230,7 +230,7 @@ func TestMessage(t *testing.T) {
 	}
 	app.Press("id:message >> nth=0")
 	app.WaitFor("id:message-info", wait)
-	for _, text := range []string{"Ticket 5520 was updated", "Forward", "support@example.com", "DMARC", "/over its quota/"} {
+	for _, text := range []string{"Ticket 5520 was updated", "Forward", "support@example.com", "DMARC", "Passed", "/over its quota/"} {
 		if !app.Exists("id:message-info >> text:" + text) {
 			t.Errorf("the message says nothing of %q", text)
 		}
