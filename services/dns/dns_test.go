@@ -102,11 +102,11 @@ func TestWholeName(t *testing.T) {
 	}
 }
 
-// TestImportWhole sends a large file to its end, which holds a record like any other part.
+// TestImportWhole sends a file of nearly the most Cloudflare takes to its end, which holds a record like any other part.
 func TestImportWhole(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "zone.txt")
 	line := ";" + strings.Repeat("-", 1022) + "\n"
-	if err := os.WriteFile(file, []byte(strings.Repeat(line, 17<<10)+"last.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(strings.Repeat(line, 255)+"last.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := cftest.Demo()
@@ -127,7 +127,7 @@ func TestImportLong(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(file, 32<<20+1); err != nil {
+	if err := os.Truncate(file, 256<<10+1); err != nil {
 		t.Fatal(err)
 	}
 	s := cftest.Demo()
@@ -136,7 +136,7 @@ func TestImportLong(t *testing.T) {
 	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:import")
-	app.WaitFor("text:over 32 MB", 10*time.Second)
+	app.WaitFor("text:over 256 KB", 10*time.Second)
 	for _, r := range s.Requests() {
 		if strings.HasPrefix(r, "POST ") {
 			t.Errorf("sent %s", r)
