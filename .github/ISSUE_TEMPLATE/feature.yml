@@ -1,0 +1,21 @@
+name: Feature request / 功能建议
+description: A service, an action or an API that is missing. / 缺少的服务、操作或 API。
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you want to do / 想做什么
+      description: The situation that needs it, and where Cloudflare's dashboard or API has it. / 需要它的场景，以及它在 Cloudflare 控制台或 API 里的位置。
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where / 哪一部分
+      options:
+        - Flaredeck
+        - A view or client in my own app / 自己应用里的视图或客户端
+        - Both / 两者
+    validations:
+      required: true
