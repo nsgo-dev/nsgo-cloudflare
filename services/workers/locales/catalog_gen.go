@@ -83,6 +83,8 @@ var Parameters = map[string][]string{
 	"ReplaceNamed":      {"name"},
 	"SecretExists":      {"name"},
 	"DeleteSecretTitle": {"name"},
+	"EditNamed":         {"name"},
+	"NewestNote":        {"version"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -119,6 +121,8 @@ type Translation struct {
 	ReplaceNamed      func(name string) string
 	SecretExists      func(name string) string
 	DeleteSecretTitle func(name string) string
+	EditNamed         func(name string) string
+	NewestNote        func(version string) string
 }
 
 var supplyMu sync.Mutex
@@ -325,6 +329,23 @@ const (
 	textBinary
 	textNoCode
 	textUrl
+	textAddBinding
+	textEdit
+	textClass
+	textWorker
+	textEntrypoint
+	textJurisdiction
+	textDataset
+	textNotJson
+	textChoose
+	textFind
+	textNoneHere
+	textBindingSaved
+	textBindingDeleted
+	textDeleteBindingText
+	textWranglerNote
+	textNewestFirst
+	textDropped
 	numTexts
 )
 
@@ -529,10 +550,27 @@ var keyOfText = [numTexts]string{
 	"binary",
 	"noCode",
 	"url",
+	"addBinding",
+	"edit",
+	"class",
+	"worker",
+	"entrypoint",
+	"jurisdiction",
+	"dataset",
+	"notJson",
+	"choose",
+	"find",
+	"noneHere",
+	"bindingSaved",
+	"bindingDeleted",
+	"deleteBindingText",
+	"wranglerNote",
+	"newestFirst",
+	"dropped",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersRequests, 24 hRequests today (UTC)Usage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Past runsExceeded limitsInternal errorTriggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersRequests, 24 hRequests today (UTC)Usage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Past runsExceeded limitsInternal errorTriggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURLAdd bindingEditClassWorkerEntrypointJurisdictionDatasetThis is not valid JSON.ChooseSearchThis account has noneBinding saved and deployedBinding deletedThe Worker is deployed without it at once. What it leads to stays, with its data.The next deployment by Wrangler puts back what its configuration file says.The newest version is not deployed, and Cloudflare changes only that one. Deploy it first.The Worker was deployed, but Cloudflare did not keep these bindings:",
 	[]uint16{
 		7, 14, 10, 15, 4, 8, 14, 20, 11, 8, 8, 7, 7, 4, 7, 10,
 		6, 6, 18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7,
@@ -546,11 +584,12 @@ var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameH
 		20, 4, 7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11, 13,
 		12, 32, 9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13, 16,
 		17, 15, 55, 25, 9, 15, 14, 16, 14, 10, 10, 4, 5, 13, 15, 25,
-		42, 14, 12, 24, 23, 3,
+		42, 14, 12, 24, 23, 3, 11, 4, 5, 6, 10, 12, 7, 23, 6, 6,
+		21, 26, 15, 81, 75, 90, 68,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序24 小时请求今天的请求（UTC）计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？运行记录超出限制内部错误触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序24 小时请求今天的请求（UTC）计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？运行记录超出限制内部错误触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL添加绑定编辑类Worker入口点管辖区数据集这不是有效的 JSON。选择搜索这个账户还没有绑定已保存并部署绑定已删除Worker 会立即以不含它的配置重新部署。它指向的资源及其数据会保留。下次用 Wrangler 部署时，会恢复成它的配置文件中的内容。最新版本尚未部署，而 Cloudflare 只能修改最新版本。请先部署它。Worker 已部署，但 Cloudflare 没有保留这些绑定：",
 	[]uint16{
 		7, 13, 13, 21, 6, 12, 15, 24, 12, 12, 6, 6, 6, 6, 12, 13,
 		6, 6, 17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6,
@@ -564,7 +603,8 @@ var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配�
 		12, 6, 6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11, 12,
 		12, 28, 9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15, 21,
 		21, 14, 50, 30, 12, 12, 12, 18, 12, 12, 12, 6, 3, 6, 15, 24,
-		52, 15, 15, 27, 26, 3,
+		52, 15, 15, 27, 26, 3, 12, 6, 3, 6, 9, 9, 9, 26, 6, 6,
+		21, 24, 15, 94, 76, 87, 61,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -665,6 +705,8 @@ func init() {
 		i18n.MessageSpec{Key: "replaceNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "secretExists", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteSecretTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "editNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "newestNote", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -781,6 +823,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteSecretTitle != nil {
 		s.DeleteSecretTitle = t.DeleteSecretTitle
+	}
+	if t.EditNamed != nil {
+		s.EditNamed = t.EditNamed
+	}
+	if t.NewestNote != nil {
+		s.NewestNote = t.NewestNote
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3493,3 +3541,208 @@ func Url(cx *core.Scope) string { return textFor(cx, textUrl) }
 
 // Url is the package's Url in the language of msgs.
 func (msgs Messages) Url() string { return msgs.text(textUrl) }
+
+// AddBinding says "Add binding"
+// in the language the app shows under cx.
+func AddBinding(cx *core.Scope) string { return textFor(cx, textAddBinding) }
+
+// AddBinding is the package's AddBinding in the language of msgs.
+func (msgs Messages) AddBinding() string { return msgs.text(textAddBinding) }
+
+// Edit says "Edit"
+// in the language the app shows under cx.
+func Edit(cx *core.Scope) string { return textFor(cx, textEdit) }
+
+// Edit is the package's Edit in the language of msgs.
+func (msgs Messages) Edit() string { return msgs.text(textEdit) }
+
+// EditNamed says "Edit {name}"
+// in the language the app shows under cx.
+func EditNamed(cx *core.Scope, name string) string { return For(cx).EditNamed(name) }
+
+// EditNamed is the package's EditNamed in the language of msgs.
+func (msgs Messages) EditNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EditNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "editNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EditNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "editNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EditNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Edit " + msgs.arg(name)
+		case "zh-Hans":
+			return "编辑 " + name
+		}
+	}
+}
+
+// Class says "Class"
+// in the language the app shows under cx.
+func Class(cx *core.Scope) string { return textFor(cx, textClass) }
+
+// Class is the package's Class in the language of msgs.
+func (msgs Messages) Class() string { return msgs.text(textClass) }
+
+// Worker says "Worker"
+// in the language the app shows under cx.
+func Worker(cx *core.Scope) string { return textFor(cx, textWorker) }
+
+// Worker is the package's Worker in the language of msgs.
+func (msgs Messages) Worker() string { return msgs.text(textWorker) }
+
+// Entrypoint says "Entrypoint"
+// in the language the app shows under cx.
+func Entrypoint(cx *core.Scope) string { return textFor(cx, textEntrypoint) }
+
+// Entrypoint is the package's Entrypoint in the language of msgs.
+func (msgs Messages) Entrypoint() string { return msgs.text(textEntrypoint) }
+
+// Jurisdiction says "Jurisdiction"
+// in the language the app shows under cx.
+func Jurisdiction(cx *core.Scope) string { return textFor(cx, textJurisdiction) }
+
+// Jurisdiction is the package's Jurisdiction in the language of msgs.
+func (msgs Messages) Jurisdiction() string { return msgs.text(textJurisdiction) }
+
+// Dataset says "Dataset"
+// in the language the app shows under cx.
+func Dataset(cx *core.Scope) string { return textFor(cx, textDataset) }
+
+// Dataset is the package's Dataset in the language of msgs.
+func (msgs Messages) Dataset() string { return msgs.text(textDataset) }
+
+// NotJson says "This is not valid JSON."
+// in the language the app shows under cx.
+func NotJson(cx *core.Scope) string { return textFor(cx, textNotJson) }
+
+// NotJson is the package's NotJson in the language of msgs.
+func (msgs Messages) NotJson() string { return msgs.text(textNotJson) }
+
+// Choose says "Choose"
+// in the language the app shows under cx.
+func Choose(cx *core.Scope) string { return textFor(cx, textChoose) }
+
+// Choose is the package's Choose in the language of msgs.
+func (msgs Messages) Choose() string { return msgs.text(textChoose) }
+
+// Find says "Search"
+// in the language the app shows under cx.
+func Find(cx *core.Scope) string { return textFor(cx, textFind) }
+
+// Find is the package's Find in the language of msgs.
+func (msgs Messages) Find() string { return msgs.text(textFind) }
+
+// NoneHere says "This account has none"
+// in the language the app shows under cx.
+func NoneHere(cx *core.Scope) string { return textFor(cx, textNoneHere) }
+
+// NoneHere is the package's NoneHere in the language of msgs.
+func (msgs Messages) NoneHere() string { return msgs.text(textNoneHere) }
+
+// BindingSaved says "Binding saved and deployed"
+// in the language the app shows under cx.
+func BindingSaved(cx *core.Scope) string { return textFor(cx, textBindingSaved) }
+
+// BindingSaved is the package's BindingSaved in the language of msgs.
+func (msgs Messages) BindingSaved() string { return msgs.text(textBindingSaved) }
+
+// BindingDeleted says "Binding deleted"
+// in the language the app shows under cx.
+func BindingDeleted(cx *core.Scope) string { return textFor(cx, textBindingDeleted) }
+
+// BindingDeleted is the package's BindingDeleted in the language of msgs.
+func (msgs Messages) BindingDeleted() string { return msgs.text(textBindingDeleted) }
+
+// DeleteBindingText says "The Worker is deployed without it at once. What it leads to stays, with its data."
+// in the language the app shows under cx.
+func DeleteBindingText(cx *core.Scope) string { return textFor(cx, textDeleteBindingText) }
+
+// DeleteBindingText is the package's DeleteBindingText in the language of msgs.
+func (msgs Messages) DeleteBindingText() string { return msgs.text(textDeleteBindingText) }
+
+// WranglerNote says "The next deployment by Wrangler puts back what its configuration file says."
+// in the language the app shows under cx.
+func WranglerNote(cx *core.Scope) string { return textFor(cx, textWranglerNote) }
+
+// WranglerNote is the package's WranglerNote in the language of msgs.
+func (msgs Messages) WranglerNote() string { return msgs.text(textWranglerNote) }
+
+// NewestNote says "This changes {version}, the newest version, which may then take all traffic."
+// in the language the app shows under cx.
+func NewestNote(cx *core.Scope, version string) string { return For(cx).NewestNote(version) }
+
+// NewestNote is the package's NewestNote in the language of msgs.
+func (msgs Messages) NewestNote(version string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NewestNote(version))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "newestNote", version); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NewestNote; f != nil {
+					return f(version)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "newestNote", version); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NewestNote; f != nil {
+					return f(version)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "This changes " + msgs.arg(version) + ", the newest version, which may then take all traffic."
+		case "zh-Hans":
+			return "这会修改最新版本 " + version + "，之后它可能接收全部流量。"
+		}
+	}
+}
+
+// NewestFirst says "The newest version is not deployed, and Cloudflare changes only that one. Deploy it first."
+// in the language the app shows under cx.
+func NewestFirst(cx *core.Scope) string { return textFor(cx, textNewestFirst) }
+
+// NewestFirst is the package's NewestFirst in the language of msgs.
+func (msgs Messages) NewestFirst() string { return msgs.text(textNewestFirst) }
+
+// Dropped says "The Worker was deployed, but Cloudflare did not keep these bindings:"
+// in the language the app shows under cx.
+func Dropped(cx *core.Scope) string { return textFor(cx, textDropped) }
+
+// Dropped is the package's Dropped in the language of msgs.
+func (msgs Messages) Dropped() string { return msgs.text(textDropped) }

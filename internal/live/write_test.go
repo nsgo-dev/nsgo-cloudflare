@@ -434,6 +434,9 @@ func writeWorkers(b *bench, ctx context.Context) {
 	b.do("deployments", err)
 	b.is("deploy", len(deployments) > 0 && deployments[0].Message == "back")
 
+	// Cloudflare changes no secret while an older version than the newest is deployed.
+	b.do("deploy the newest", c.Deploy(ctx, b.account, b.name, []workers.Share{{VersionID: versions[0].ID, Percentage: 100}}, "", true))
+
 	// A new version of code and files, whose secret and settings stay.
 	b.do("add secret", c.AddSecret(ctx, b.account, b.name, "KEY", "made-up"))
 	site := workers.Upload{Name: b.name, File: "worker.js", Source: []byte("import { ok } from './lib/ok.js'; export default { fetch: () => new Response(ok) }"),

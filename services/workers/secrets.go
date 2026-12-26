@@ -85,15 +85,7 @@ func (s *scriptPage) secretDialog(cx *core.Scope, f *secretForm) core.Node {
 		if old := f.old.Get(); old != "" {
 			title, name = locales.ReplaceNamed(cx, old), nil
 		}
-		value := core.Dynamic(func(cx *core.Scope) core.Node {
-			in := ui.Input{Masked: true, TestID: "secret-value"}
-			if f.lines.Get() {
-				in = ui.Input{Multiline: true, TestID: "secret-value", Style: core.Style{MinHeight: core.Pt(96), FontFamily: ui.Mono, FontSize: 12}}
-			}
-			return kit.TextField(locales.Value(cx), f.value, in)
-		})
-		fields := []core.Node{value, core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween}, core.Text{Content: locales.Lines(cx), Style: ui.TypeBody},
-			ui.Switch{Label: locales.Lines(cx), Checked: f.lines.Get, OnChange: f.lines.Set, TestID: "secret-lines"})}
+		fields := secretValue(cx, f.value, f.lines)
 		if name != nil {
 			fields = append([]core.Node{name}, fields...)
 		}
@@ -119,4 +111,19 @@ func (s *scriptPage) secretDialog(cx *core.Scope, f *secretForm) core.Node {
 				s.changed()
 			}}
 	})
+}
+
+// secretValue is the fields of a secret's value, hidden unless it has several lines.
+func secretValue(cx *core.Scope, value *core.Signal[string], lines *core.Signal[bool]) []core.Node {
+	return []core.Node{
+		core.Dynamic(func(cx *core.Scope) core.Node {
+			in := ui.Input{Masked: true, TestID: "secret-value"}
+			if lines.Get() {
+				in = ui.Input{Multiline: true, TestID: "secret-value", Style: core.Style{MinHeight: core.Pt(96), FontFamily: ui.Mono, FontSize: 12}}
+			}
+			return kit.TextField(locales.Value(cx), value, in)
+		}),
+		core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween}, core.Text{Content: locales.Lines(cx), Style: ui.TypeBody},
+			ui.Switch{Label: locales.Lines(cx), Checked: lines.Get, OnChange: lines.Set, TestID: "secret-lines"}),
+	}
 }

@@ -39,8 +39,8 @@ func TestScripts(t *testing.T) {
 	if err != nil || settings.CompatibilityDate != "2026-11-02" || settings.Placement != "smart" || len(settings.Bindings) != 12 {
 		t.Fatalf("Settings = %+v, %v", settings, err)
 	}
-	for _, want := range []workers.Binding{{"UPLOADS", "r2_bucket", "customer-uploads"}, {"LIMITS", "json", `{"burst":20,"perMinute":120}`}, {"AI", "ai", ""}, {"SESSION_KEY", "secret_text", ""},
-		{"PROFILES", "kv_namespace", "0f2ac74b498b48028cb68387c421e279"}, {"ROOMS", "durable_object_namespace", "8c1f0a77f1b14d6f9a5ad2b1c7e60d11"}} {
+	for _, want := range []workers.Binding{{Name: "UPLOADS", Type: "r2_bucket", Target: "customer-uploads"}, {Name: "LIMITS", Type: "json", Target: `{"burst":20,"perMinute":120}`}, {Name: "AI", Type: "ai"}, {Name: "SESSION_KEY", Type: "secret_text"},
+		{Name: "PROFILES", Type: "kv_namespace", Target: "0f2ac74b498b48028cb68387c421e279"}, {Name: "ROOMS", Type: "durable_object_namespace", Target: "8c1f0a77f1b14d6f9a5ad2b1c7e60d11", Class: "ChatRoom"}} {
 		if !slices.Contains(settings.Bindings, want) {
 			t.Errorf("no binding %+v in %+v", want, settings.Bindings)
 		}

@@ -54,8 +54,17 @@ type Binding struct {
 	Name string
 	// Type is the API's word, such as "kv_namespace", "d1", "plain_text" or "secret_text".
 	Type string
-	// Target is what it is bound to: a namespace's or database's ID, a bucket's or queue's name, a variable's text. It is empty for a secret, and for a binding that has nothing to name, such as "ai".
+	// Target is what it is bound to: a namespace's or database's ID, a bucket's or queue's name, a variable's text, or a JSON variable's JSON. It is empty for a secret, and for a binding that has nothing to name, such as "ai".
 	Target string
+	// Class is the class behind a Durable Object or a workflow, and Script the Worker that has it, empty for the script itself.
+	Class, Script string
+	// Entrypoint is what a service answers with, empty for its default export, and Environment a legacy environment of it.
+	Entrypoint, Environment string
+	// Jurisdiction is that of an R2 bucket which has one, such as "eu".
+	Jurisdiction string
+
+	// more is whether Cloudflare told more of it than this package knows, which setting it again would lose.
+	more bool
 }
 
 // Secret is a script's secret. Cloudflare never gives its value back.
@@ -359,7 +368,7 @@ func (r runtime) settings(b bindings) Settings {
 type bindings []Binding
 
 // targetKeys are the fields that name what a binding leads to, the most telling first: a binding has one or two of them.
-var targetKeys = []string{"text", "json", "namespace_id", "database_id", "bucket_name", "queue_name", "service", "class_name", "workflow_name", "index_name", "instance_name", "dataset", "pipeline", "secret_name", "certificate_id",
+var targetKeys = []string{"text", "json", "namespace_id", "database_id", "bucket_name", "queue_name", "service", "workflow_name", "class_name", "index_name", "instance_name", "dataset", "pipeline", "secret_name", "certificate_id",
 	"dispatch_namespace", "namespace", "destination_address", "tunnel_id", "network_id", "service_id", "app_id", "stream", "id"}
 
 func (b *bindings) UnmarshalJSON(data []byte) error {
@@ -367,28 +376,37 @@ func (b *bindings) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &all); err != nil {
 		return err
 	}
+	compact := func(raw json.RawMessage) string {
+		var out bytes.Buffer
+		if json.Compact(&out, raw) != nil {
+			return ""
+		}
+		return out.String()
+	}
 	text := func(raw json.RawMessage) string {
 		var s string
 		if json.Unmarshal(raw, &s) == nil {
 			return s
 		}
-		if string(raw) == "null" {
-			return ""
-		}
-		var compact bytes.Buffer
-		if json.Compact(&compact, raw) != nil {
-			return ""
-		}
-		return compact.String()
+		return compact(raw)
+	}
+	if all == nil {
+		// No list at all says less than an empty one.
+		return nil
 	}
 	*b = make(bindings, len(all))
 	for i, fields := range all {
-		one := Binding{Name: text(fields["name"]), Type: text(fields["type"])}
+		one := Binding{Name: text(fields["name"]), Type: text(fields["type"]), Class: text(fields["class_name"]), Script: text(fields["script_name"]), Entrypoint: text(fields["entrypoint"]), Environment: text(fields["environment"]), Jurisdiction: text(fields["jurisdiction"])}
+		if one.Type == "json" {
+			// A text keeps its quotes, or it would come back as something else.
+			one.Target = compact(fields["json"])
+		}
 		for _, key := range targetKeys {
 			if raw, ok := fields[key]; ok && one.Target == "" {
 				one.Target = text(raw)
 			}
 		}
+		one.more = one.unknown(fields)
 		(*b)[i] = one
 	}
 	slices.SortStableFunc(*b, func(a, b Binding) int { return strings.Compare(a.Name, b.Name) })
