@@ -51,7 +51,7 @@ func (d *devicePage) screen(cx *core.Scope) base.NavPage {
 	open := core.NewSignal(cx, false)
 	actions := []core.Node{
 		kit.Refresh(cx, func() bool { return d.device.Loading() || d.registrations.Loading() }, d.reload),
-		kit.More(open, locales.MoreFor(cx, core.Untracked(cx, func() string { return deviceName(cx, d.now()) })),
+		kit.More(open, locales.MoreFor(cx, core.Untracked(cx, func() string { return deviceName(cx, d.now()) })), kit.InDashboard(cx, kit.DashDevices.In(d.AccountID)),
 			ui.MenuItem{Text: locales.DeleteDevice(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove}),
 		core.Show{When: func() bool { return d.now().Active > 0 }, Then: func(cx *core.Scope) core.Node {
 			return ui.Button{Text: locales.Revoke(cx), Variant: ui.ButtonDanger, TestID: "revoke", OnPress: d.revoke}

@@ -46,7 +46,7 @@ func (p *page) detail(cx *core.Scope, s Secret) base.NavPage {
 	rotate := ui.Button{Text: locales.Rotate(cx), Icon: lucide.KeyRound, TestID: "rotate", OnPress: act(rotates)}
 	return kit.Page{TitleFunc: func() string { return now().Name }, Back: func() { p.nav.Pop(1) }, TestID: "secret-page", Body: body, Actions: []core.Node{
 		kit.Refresh(cx, secret.Loading, secret.Refetch),
-		kit.More(menu, locales.More(cx),
+		kit.More(menu, locales.More(cx), kit.InDashboard(cx, kit.DashSecretsStore.In(p.AccountID)),
 			ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, TestID: "edit", OnSelect: act(edits)},
 			ui.MenuItem{Text: locales.Duplicate(cx), Icon: lucide.CopyPlus, TestID: "duplicate", OnSelect: act(duplicates)},
 			ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() { p.delete(core.Untracked(cx, now)) }}),

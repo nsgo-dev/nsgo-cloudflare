@@ -260,10 +260,12 @@ func (d *profilePage) screen(cx *core.Scope) base.NavPage {
 	actions := []core.Node{kit.Refresh(cx, func() bool { return d.profile.Loading() || d.split.Loading() || d.locals.Loading() }, d.reload)}
 	if !first.Default {
 		open := core.NewSignal(cx, false)
-		actions = append(actions, kit.More(open, locales.MoreFor(cx, profileName(cx, first)),
+		actions = append(actions, kit.More(open, locales.MoreFor(cx, profileName(cx, first)), kit.InDashboard(cx, kit.DashProfiles.In(d.AccountID)),
 			ui.MenuItem{Text: locales.DeleteProfile(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() {
 				d.removeProfile(d.confirm, core.Untracked(d.cx, d.now), func() { d.drop(d.key) })
 			}}))
+	} else {
+		actions = append(actions, kit.DashboardMenu(cx, kit.DashProfiles.In(d.AccountID)))
 	}
 	actions = append(actions, ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, TestID: "edit", OnPress: func() {
 		d.form.edit(core.Untracked(d.cx, d.now), func(now Profile) { kit.Settle(d.cx, d.profile, now) })

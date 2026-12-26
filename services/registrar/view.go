@@ -63,7 +63,7 @@ func (p *page) back() { p.nav.Pop(1) }
 
 // dashboard opens the account's registrations in Cloudflare's dashboard, which does what the API does not.
 func (p *page) dashboard() {
-	p.cx.OpenURL("https://dash.cloudflare.com/"+p.AccountID+"/domains/registrations", nil)
+	p.cx.OpenURL(kit.DashRegistrations.In(p.AccountID), nil)
 }
 
 func (p *page) list(cx *core.Scope) base.NavPage {
@@ -88,7 +88,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Status(cx), Width: 120, Trailing: true, Text: func(d Domain) string { text, _ := status(cx, d); return text }, Cell: badge},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "domains", Body: body, Actions: []core.Node{kit.Refresh(cx, p.domains.Loading, p.domains.Refetch), find()}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "domains", Body: body, Actions: []core.Node{kit.Refresh(cx, p.domains.Loading, p.domains.Refetch), kit.DashboardMenu(cx, kit.DashRegistrations.In(p.AccountID)), find()}}.Screen(cx)
 }
 
 // day is t's date in the user's zone, empty for a time never set.

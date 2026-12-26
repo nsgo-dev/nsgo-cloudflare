@@ -140,7 +140,11 @@ func (p *page) screen(cx *core.Scope) core.Node {
 		}
 		return core.Group{}
 	})
-	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), edit}, TestID: "account"})
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		place := map[tab]kit.Place{accountTab: kit.DashConfigurations, profileTab: kit.DashProfile, membershipsTab: kit.DashAccounts}[p.tab.Get()]
+		return kit.DashboardMenu(cx, place.In(p.AccountID))
+	})
+	return kit.Single(cx, kit.Page{Title: locales.Title(cx), Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, edit}, TestID: "account"})
 }
 
 // lockedNote says what the session needs for something of the user's.
