@@ -71,6 +71,8 @@ type Config struct {
 	HTTPClient *http.Client
 	// Options are added to every SDK request after the session's own.
 	Options []option.RequestOption
+	// Pace, when set, has requests wait where they would pass Cloudflare's limit. The sessions of one user share one, since the limit is the user's.
+	Pace *Pace
 }
 
 // Session is one signed-in user. It never changes once made, so any goroutine may use it; signing in as someone else makes another Session.
@@ -82,13 +84,14 @@ type Session struct {
 	baseURL   string
 	http      *http.Client
 	guarded   *http.Client
+	pace      *Pace
 	options   []option.RequestOption
 }
 
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient}
+	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, pace: config.Pace}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}
@@ -96,7 +99,7 @@ func New(c Credentials, config Config) *Session {
 		s.http = ownClient()
 	}
 	s.guarded = guarded(s.http)
-	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.guarded), option.WithMiddleware(impatient, checked)}
+	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.guarded), option.WithMiddleware(impatient, checked, s.exchange)}
 	if c.Token != "" {
 		s.options = append(s.options, option.WithAPIToken(c.Token))
 	} else if c.Key != "" {
@@ -111,7 +114,17 @@ func (s *Session) Options() []option.RequestOption { return slices.Clone(s.optio
 
 // WithToken returns a session that signs its requests with token instead, as the short-lived ones Cloudflare gives out for uploads.
 func (s *Session) WithToken(token string) *Session {
-	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http})
+	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http, Pace: s.pace})
+}
+
+// exchange sends req by next, once it is its turn. Every request passes here, each attempt of the SDK's too.
+func (s *Session) exchange(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	if s.pace != nil {
+		if err := s.pace.wait(req.Context()); err != nil {
+			return nil, err
+		}
+	}
+	return next(req)
 }
 
 // HTTPClient is the client the session sends requests with, for what goes past the SDK, such as a WebSocket's handshake.

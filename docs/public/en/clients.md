@@ -102,7 +102,21 @@ An error from the function saves nothing.
 | `KindCanceled` | Your context was canceled |
 | `KindOther` | Anything else, which the message says best |
 
-`session.AsAPIError(err)` gives the status and Cloudflare's error codes. Deleting what is already gone is not a failure.
+`session.AsAPIError(err)` gives the status, Cloudflare's error codes, how long it asks to wait (`RetryAfter`), and the Ray ID, which its support asks for. Deleting what is already gone is not a failure.
+
+A read that meets 502, 503, 504 or a broken connection is sent again, twice at most.
+
+## Stay under the rate limit
+
+Cloudflare takes [1,200 requests in five minutes](https://developers.cloudflare.com/fundamentals/api/reference/limits/) from a user, and refuses all of them for the next five once there are more. The dashboard and all of the user's tokens count together. A program that goes through many websites can wait its turn instead:
+
+```go
+s := session.New(credentials, session.Config{Pace: &session.Pace{}})
+```
+
+- A `Pace` starts at most 1,000 requests in any five minutes, which leaves some for the dashboard, or as many as its `Requests` says. One past that waits, or ends with its context.
+- Give the sessions of one user the same `Pace`. It does not know of requests that other programs send.
+- GraphQL queries, purges of the cache, rulesets and lists have [limits of their own](https://developers.cloudflare.com/fundamentals/api/reference/limits/), which a `Pace` does not count.
 
 ## Publish a Worker
 
@@ -163,4 +177,4 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## Change how requests are sent
 
-`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, and `Options` for every request of the SDK. A session never changes once made, so goroutines can share it.
+`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, and `Pace` for [the rate limit](#stay-under-the-rate-limit). A session never changes once made, so goroutines can share it.
