@@ -437,6 +437,7 @@ func TestLook(t *testing.T) {
 		app.Type("id:column-default-2", "draft")
 		shot("create-table")
 		app.Press("id:create-form-cancel")
+		shot("discard")
 		app.Press("id:confirm-action")
 		app.WaitForGone("id:confirm", wait)
 		app.Press("id:table-users")
