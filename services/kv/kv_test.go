@@ -615,6 +615,7 @@ func TestCreateLosesAnswer(t *testing.T) {
 	app.WaitFor("text:sessions", 5*time.Second)
 	app.Press("id:create")
 	app.Type("id:namespace-name", "fresh")
+	app.WaitFor("id:namespace-form-submit >> text:Create namespace", 5*time.Second)
 	app.Press("id:namespace-form-submit")
 	app.WaitFor("id:namespace-form-error", 5*time.Second)
 	if got := app.Find("id:namespace-form-error").Text; l.sent != 1 || strings.Contains(got, "already") {
