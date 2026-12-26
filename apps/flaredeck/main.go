@@ -114,6 +114,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s.followHealth()
 	s.followTray()
 	s.followDock()
+	s.followShortcuts()
 	if !s.quiet() {
 		s.openFirst(func(*window) {})
 	}

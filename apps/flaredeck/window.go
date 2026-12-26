@@ -22,6 +22,8 @@ type window struct {
 	// commands are what the menu has of the console's own actions.
 	commands     *kit.Commands
 	settingsOpen *core.Signal[bool]
+	// seeking is until the finder can open for a link.
+	seeking *core.Signal[bool]
 	// spoken counts the languages chosen in the window's settings, each of which builds its console anew.
 	spoken  *core.Signal[int]
 	place   *core.Signal[console.Place]
@@ -39,7 +41,7 @@ const windowShortcut = "mod+shift+n"
 // newWindow is one that lives as long as cx, at place in account.
 func (s *state) newWindow(cx *core.Scope, place console.Place, account string) *window {
 	s.numbered++
-	w := &window{state: s, number: s.numbered, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
+	w := &window{state: s, number: s.numbered, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), seeking: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
 	s.windows = append(s.windows, w)
 	return w
 }
@@ -118,6 +120,12 @@ func (w *window) follow(cx *core.Scope) {
 		}
 	})
 	cx.Effect(func() { desktop.SetApplicationMenu(cx, w.menu()) })
+	cx.Effect(func() {
+		if c := w.commands.Switcher(); c != nil && w.seeking.Get() {
+			w.seeking.Set(false)
+			cx.Untrack(c.Find)
+		}
+	})
 	cx.Cleanup(func() {
 		w.windows = slices.DeleteFunc(w.windows, func(o *window) bool { return o == w })
 		if len(w.windows) == 0 {
