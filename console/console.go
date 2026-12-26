@@ -3,6 +3,7 @@ package console
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -42,6 +43,14 @@ type View struct {
 
 // Hold says that a service's view, whose scope is cx, loses something by going away while lost holds, such as text not saved. The console then asks before it shows another service or account.
 func Hold(cx *core.Scope, lost func() bool) { kit.Hold(cx, lost) }
+
+// ServiceShortcut is the key that shows the service i of View.Services, counted from zero, empty after the ninth: for the menu of an app that shows them there too, which then gets the key.
+func ServiceShortcut(i int) string {
+	if i < 0 || i > 8 {
+		return ""
+	}
+	return "mod+" + strconv.Itoa(i+1)
+}
 
 // compactWidth is the window's width below which the sidebar and the service show one at a time.
 const compactWidth core.Points = 720
@@ -123,6 +132,21 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	// In a narrow window the sidebar is the first page, and a service the one after it.
 	detail := core.NewSignal(cx, false)
 	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
+	pick := func(id string) {
+		if id == selected.GetUntracked() {
+			detail.Set(true)
+			return
+		}
+		leave(func() {
+			v.Selected.Set(id)
+			detail.Set(true)
+		})
+	}
+	kit.ProvideSwitcher(cx, &kit.Switcher{Pick: pick, ShowSidebar: func() { detail.Set(false) },
+		Covers: func() bool { return compact.Get() && !detail.Get() && !base.SplitViewNative(cx) }})
+	for i, s := range v.Services[:min(len(v.Services), 9)] {
+		cx.OnKeyWith(ServiceShortcut(i), core.KeyOptions{YieldsToMenu: true, Title: func() string { return s.Title(cx) }}, func() { pick(s.ID) })
+	}
 	return ui.SplitView{TestID: v.TestID, CompactWidth: compactWidth, SidebarWidth: base.SplitColumnWidth{Min: 180, Ideal: 220, Max: 320},
 		Visibility: func() base.ColumnVisibility {
 			if compact.Get() && detail.Get() {
@@ -131,16 +155,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			return base.AllColumns
 		},
 		OnVisibilityChange: func(c base.ColumnVisibility) { detail.Set(c == base.DetailOnly) },
-		Sidebar: v.sidebar(accounts, account.Get, selected.Get, func(id string) {
-			if id == selected.GetUntracked() {
-				detail.Set(true)
-				return
-			}
-			leave(func() {
-				v.Selected.Set(id)
-				detail.Set(true)
-			})
-		}, func(id string) {
+		Sidebar: v.sidebar(accounts, account.Get, selected.Get, pick, func(id string) {
 			if id != account.GetUntracked().ID {
 				leave(func() { v.Account.Set(id) })
 			}

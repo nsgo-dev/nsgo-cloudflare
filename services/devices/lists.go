@@ -60,7 +60,7 @@ func (d *splitPage) screen(cx *core.Scope) base.NavPage {
 		core.Show{When: loaded, Then: func(cx *core.Scope) core.Node {
 			return core.HStack(core.Style{Gap: 8},
 				kit.More(menu, locales.MoreFor(cx, locales.SplitTunnels(cx)), ui.MenuItem{TextFunc: func() string { return d.turnText(cx) }, Icon: lucide.ArrowLeftRight, TestID: "turn", OnSelect: func() { d.add(true) }}),
-				ui.Button{Text: locales.Add(cx), Label: locales.AddDestinations(cx), Icon: lucide.Plus, TestID: "add-routes", OnPress: func() { d.add(false) }})
+				kit.New(ui.Button{Text: locales.Add(cx), Label: locales.AddDestinations(cx), Icon: lucide.Plus, TestID: "add-routes", OnPress: func() { d.add(false) }}))
 		}},
 	}
 	body := kit.Async[Split]{Resource: d.split, Then: func(cx *core.Scope, get func() Split) core.Node {
@@ -176,7 +176,7 @@ func (d *localsPage) screen(cx *core.Scope) base.NavPage {
 	actions := []core.Node{
 		kit.Refresh(cx, d.locals.Loading, d.locals.Refetch),
 		core.Show{When: func() bool { _, ok := d.locals.Get(); return ok }, Then: func(cx *core.Scope) core.Node {
-			return ui.Button{Text: locales.AddDomain(cx), Icon: lucide.Plus, TestID: "add-local", OnPress: func() { d.edit(Local{}) }}
+			return kit.New(ui.Button{Text: locales.AddDomain(cx), Icon: lucide.Plus, TestID: "add-local", OnPress: func() { d.edit(Local{}) }})
 		}},
 	}
 	servers := func(l Local) string {

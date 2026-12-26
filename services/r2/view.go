@@ -108,7 +108,7 @@ func (v *view) open(b Bucket, prefix string) {
 func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
 	open, more := core.NewSignal(cx, false), core.NewSignal(cx, false)
 	add := func() core.Node {
-		return ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: func() { open.Set(true) }, TestID: "add"}
+		return kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: func() { open.Set(true) }, TestID: "add"})
 	}
 	list := kit.Async[[]Bucket]{Resource: v.buckets, IsEmpty: func(l []Bucket) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Cylinder, Title: locales.NoBuckets(cx), TestID: "empty"},

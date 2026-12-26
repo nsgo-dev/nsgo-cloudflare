@@ -107,7 +107,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		}}
 	return kit.Page{Title: locales.Title(cx), TestID: "d1", Body: core.Group{body, p.createForm(cx, creating, open)},
 		Actions: []core.Node{kit.Refresh(cx, p.databases.Loading, p.databases.Refetch), kit.DashboardMenu(cx, kit.DashD1.In(p.AccountID)),
-			ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: create, TestID: "create"}}}.Screen(cx)
+			kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: create, TestID: "create"})}}.Screen(cx)
 }
 
 // createForm asks for a new database's name and place, and opens it once made.

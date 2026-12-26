@@ -129,6 +129,7 @@ func (p *folder) dialog(cx *core.Scope, share func(key string)) core.Node {
 			p.open.Set(false)
 			share(o.Key)
 		}})
+		kit.Covers(cx, p.open.Get)
 		return ui.Dialog{Open: p.open.Get, OnOpenChange: func(open bool, _ base.Reason) { p.open.Set(open) }, Title: displayName(o.Key), TestID: "object-info", StyleFunc: kit.DialogWidth(cx, 600), Children: children,
 			Footer: []core.Node{
 				ui.Button{Text: kit.DeleteLabel(cx), Variant: ui.ButtonDanger, TestID: "object-delete", OnPress: func() {

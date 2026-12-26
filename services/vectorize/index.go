@@ -104,7 +104,7 @@ func (p *page) indexPage(cx *core.Scope, index Index) base.NavPage {
 		kit.More(menu, locales.More(cx),
 			kit.InDashboard(cx, kit.DashVectorize.In(p.AccountID)),
 			ui.MenuItem{Text: locales.DeleteIndex(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-index", OnSelect: x.remove}),
-		ui.Button{Text: locales.AddVectors(cx), Icon: lucide.Upload, TestID: "add-vectors", OnPress: x.importing.pick},
+		kit.New(ui.Button{Text: locales.AddVectors(cx), Icon: lucide.Upload, TestID: "add-vectors", OnPress: x.importing.pick}),
 	}}.Screen(cx)
 }
 

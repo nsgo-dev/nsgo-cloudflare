@@ -40,7 +40,7 @@ func (s *scriptPage) secretList(cx *core.Scope) core.Node {
 		}
 	})
 	add := func() core.Node {
-		return ui.Button{Text: locales.AddSecret(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, OnPress: func() { edit("") }, TestID: "add-secret"}
+		return kit.New(ui.Button{Text: locales.AddSecret(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, OnPress: func() { edit("") }, TestID: "add-secret"})
 	}
 	env := newEnvForm(s, cx)
 	query := core.NewSignal(cx, "")

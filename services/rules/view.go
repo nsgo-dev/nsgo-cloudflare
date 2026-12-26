@@ -143,7 +143,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		core.Dynamic(func(cx *core.Scope) core.Node { return p.at(p.tab.Get()).view(cx) }),
 	}}
 	add := core.Show{When: func() bool { return p.phases[p.tab.Get()] != nil }, Then: func(cx *core.Scope) core.Node {
-		return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: func() { p.phases[p.tab.GetUntracked()].open(newRule(Phase(p.tab.GetUntracked()))) }, TestID: "add"}
+		return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: func() { p.phases[p.tab.GetUntracked()].open(newRule(Phase(p.tab.GetUntracked()))) }, TestID: "add"})
 	}}
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
 		if p.tab.Get() == tabPageRules {

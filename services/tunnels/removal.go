@@ -117,6 +117,7 @@ func (r *hostRemoval) Render(cx *core.Scope) core.Node {
 		h := r.host.Get()
 		return locales.RemoveTitle(cx, cmp.Or(h.Hostname, locales.AnyHostname(cx))+h.Path)
 	}
+	kit.Covers(cx, r.open.Get)
 	return ui.Dialog{Open: r.open.Get, OnOpenChange: func(open bool, _ base.Reason) { r.open.Set(open) }, Role: core.RoleAlertDialog, NoCloseOnBackdropPress: true, TestID: "remove-dialog",
 		TitleFunc: title, DescriptionFunc: func() string { return locales.RemoveText(cx, r.host.Get().Service) },
 		Children: []core.Node{

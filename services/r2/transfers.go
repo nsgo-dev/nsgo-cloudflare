@@ -433,6 +433,7 @@ func (t *transfers) Render(cx *core.Scope) core.Node {
 
 // question asks whether to replace what has the names of uploads.
 func (t *transfers) question(cx *core.Scope) core.Node {
+	kit.Covers(cx, t.asking.Get)
 	return ui.Dialog{Open: t.asking.Get, OnOpenChange: func(open bool, _ base.Reason) {
 		if !open && t.asking.GetUntracked() {
 			t.answer(false)

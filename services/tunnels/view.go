@@ -92,10 +92,10 @@ func (p *page) wantNetworks() {
 
 func (p *page) list(cx *core.Scope) base.NavPage {
 	add := func(cx *core.Scope) core.Node {
-		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+		return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 			p.name.Set("")
 			p.creating.Set(true)
-		}}
+		}})
 	}
 	shown := func(get func() []Tunnel) func() []Tunnel {
 		return func() []Tunnel {

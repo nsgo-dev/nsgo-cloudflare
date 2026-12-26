@@ -44,6 +44,11 @@ type state struct {
 	holds   *kit.Holds
 	confirm *kit.Confirm
 
+	// commands are what the menu has of the console's own actions, and settingsOpen whether the menu under the sidebar is.
+	commands     *kit.Commands
+	settingsOpen *core.Signal[bool]
+	services     []console.Service
+
 	selected, account *core.Signal[string]
 	appearance        *core.Signal[string]
 	appearanceStored  *core.Persisted[string]
@@ -67,6 +72,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	appearance := core.NewPersisted(app, "appearance", "", core.PersistOptions{})
 	saved := core.NewPersisted(app, "logins", logins{}, core.PersistOptions{})
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), holds: &kit.Holds{}, confirm: kit.NewConfirm(app),
+		commands: kit.NewCommands(app), settingsOpen: core.NewSignal(app, false), services: console.Services(),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
 		appearance: core.NewSignal(app, appearance.GetUntracked()), appearanceStored: appearance}
@@ -127,6 +133,8 @@ func (s *state) setAppearance(a string) {
 func (s *state) root(cx *core.Scope) core.Node {
 	ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})
 	kit.HoldsKey.Provide(cx, s.holds)
+	kit.CommandsKey.Provide(cx, s.commands)
+	cx.OnKeyWith(settingsShortcut, core.KeyOptions{YieldsToMenu: true, Title: func() string { return locales.Settings(cx) }}, s.openSettings)
 	return core.View{Style: core.Style{FlexGrow: 1, Background: core.ColorBackground, Color: core.ColorText}, Children: []core.Node{
 		s.confirm,
 		core.Dynamic(func(cx *core.Scope) core.Node {
@@ -139,7 +147,7 @@ func (s *state) root(cx *core.Scope) core.Node {
 				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: s.savedLogins(cx), Config: s.config})
 			}
 			return core.VStack(ui.FillRest, notice,
-				console.View{Session: ses, Selected: s.selected, Account: s.account, TestID: "console", Footer: []core.Node{s.settings(cx)}})
+				console.View{Session: ses, Services: s.services, Selected: s.selected, Account: s.account, TestID: "console", Footer: []core.Node{s.settings(cx)}})
 		}),
 	}}
 }
@@ -152,9 +160,29 @@ func (s *state) noticeBar(cx *core.Scope) core.Node {
 		}}
 }
 
+// visit shows the service id.
+func (s *state) visit(id string) {
+	if c := core.Untracked(s.app, s.commands.Switcher); c != nil {
+		c.Pick(id)
+	}
+}
+
+const settingsShortcut = "mod+,"
+
+// openSettings opens the menu under the sidebar, wherever the console is.
+func (s *state) openSettings() {
+	if s.session.GetUntracked() == nil {
+		return
+	}
+	if c := core.Untracked(s.app, s.commands.Switcher); c != nil {
+		c.ShowSidebar()
+	}
+	s.settingsOpen.Set(true)
+}
+
 // settings is the menu under the sidebar, which phones and Linux desktops without a menu bar have alone.
 func (s *state) settings(cx *core.Scope) core.Node {
-	open := core.NewSignal(cx, false)
+	cx.Cleanup(func() { s.settingsOpen.Set(false) })
 	items := []core.Node{s.loginItems(cx)}
 	for _, a := range s.appearanceChoices(cx) {
 		items = append(items, ui.MenuItem{Text: a.label, Checked: func() bool { return s.appearance.Get() == a.value }, OnSelect: func() { s.setAppearance(a.value) }})
@@ -164,7 +192,7 @@ func (s *state) settings(cx *core.Scope) core.Node {
 			return ui.MenuItem{Text: locales.AddSignIn(cx), Icon: lucide.Plus, OnSelect: s.another, TestID: "add-sign-in"}
 		}},
 		ui.MenuItem{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, OnSelect: s.leave, TestID: "sign-out"})
-	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.Settings(cx), TestID: "settings", Placement: core.PlaceTop, Align: core.AlignStart,
+	return ui.Menu{Open: s.settingsOpen.Get, OnOpenChange: func(o bool, _ base.Reason) { s.settingsOpen.Set(o) }, Label: locales.Settings(cx), TestID: "settings", Placement: core.PlaceTop, Align: core.AlignStart,
 		Trigger: ui.Button{Icon: lucide.Settings, Label: locales.Settings(cx), Variant: ui.ButtonGhost}, Children: items}
 }
 
@@ -181,7 +209,7 @@ func (s *state) leaveLabel(cx *core.Scope) string {
 	return locales.SignOut(cx)
 }
 
-// menu is the application menu, following the language, the appearance and who is signed in.
+// menu is the application menu, following the language, the appearance, who is signed in and what the page in front offers.
 func (s *state) menu() []desktop.MenuItem {
 	var looks []desktop.MenuItem
 	for _, a := range s.appearanceChoices(s.app) {
@@ -197,11 +225,28 @@ func (s *state) menu() []desktop.MenuItem {
 	}
 	file = append(file, desktop.MenuItem{Label: locales.AddSignIn(s.app), Disabled: s.session.Get() == nil || s.demo.Get(), OnSelect: s.another},
 		desktop.MenuItem{Label: s.leaveLabel(s.app), Disabled: s.session.Get() == nil, OnSelect: s.leave}, desktop.MenuItem{Separator: true}, desktop.MenuItem{Role: desktop.MenuClose})
+	apple := s.app.Env().AppleKeys()
+	command := func(label string, c kit.Command) desktop.MenuItem {
+		return desktop.MenuItem{Label: label, Shortcut: c.Shortcut(apple), Disabled: !s.commands.Can(c), OnSelect: func() { s.commands.Run(c) }}
+	}
+	visitable := s.commands.Switcher() != nil
+	visit := []desktop.MenuItem{command(locales.Back(s.app), kit.CommandBack), {Separator: true}}
+	section := ""
+	for i, v := range s.services {
+		if t := v.Section(s.app); i > 0 && t != section {
+			visit = append(visit, desktop.MenuItem{Separator: true})
+		}
+		section = v.Section(s.app)
+		shown := s.selected.Get() == v.ID || i == 0 && s.selected.Get() == ""
+		visit = append(visit, desktop.MenuItem{Label: v.Title(s.app), Shortcut: console.ServiceShortcut(i), Radio: true, Checked: visitable && shown, Disabled: !visitable, OnSelect: func() { s.visit(v.ID) }})
+	}
+	file = append([]desktop.MenuItem{command(locales.New(s.app), kit.CommandNew), {Separator: true}}, file...)
 	return []desktop.MenuItem{
-		{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
+		{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Label: locales.SettingsMenu(s.app), Shortcut: settingsShortcut, Disabled: s.session.Get() == nil || s.commands.Covered(), OnSelect: s.openSettings}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
 		{Label: locales.File(s.app), Items: file},
-		{Label: locales.Edit(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true}, {Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}}},
-		{Label: locales.View(s.app), Items: []desktop.MenuItem{{Label: locales.Appearance(s.app), Items: looks}}},
+		{Label: locales.Edit(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true}, {Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true}, command(locales.Find(s.app), kit.CommandFind)}},
+		{Label: locales.View(s.app), Items: []desktop.MenuItem{command(locales.Refresh(s.app), kit.CommandRefresh), {Separator: true}, {Label: locales.Appearance(s.app), Items: looks}}},
+		{Label: locales.Go(s.app), Items: visit},
 		{Label: locales.Window(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen}}},
 	}
 }

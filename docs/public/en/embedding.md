@@ -118,6 +118,7 @@ func myConsole(s *session.Session) core.Node {
 - **Theme:** the views take colours, radii and type from your app's theme.
 - **Language:** they show English, or Simplified Chinese when your app has a `zh-Hans` catalog and the user's language calls for it. For another language, add the messages to [your own catalog](https://nsgo.dev/docs/localization/) under the package's import path, such as `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`.
 - **Phones:** call `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})` in your root view, as Flaredeck does, for controls that fit fingers and small windows.
+- **Keyboard:** the views bind [shortcuts](flaredeck.md#keyboard-shortcuts) for refresh, find, new and back, and the console those of its first nine services. An item of your application menu with the same shortcut gets the key instead. `console.ServiceShortcut` is the key of a service, for a menu that lists them.
 
 ## Ask for the credentials
 

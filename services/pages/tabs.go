@@ -52,10 +52,10 @@ func domainBadge(cx *core.Scope, status func() string) core.Node {
 func (p *projectPage) domainsTab(cx *core.Scope, get func() Project) core.Node {
 	name, adding := core.NewSignal(cx, ""), core.NewSignal(cx, false)
 	add := func() core.Node {
-		return ui.Button{Text: locales.AddDomain(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, TestID: "add-domain", OnPress: func() {
+		return kit.New(ui.Button{Text: locales.AddDomain(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, TestID: "add-domain", OnPress: func() {
 			name.Set("")
 			adding.Set(true)
-		}}
+		}})
 	}
 	query := core.NewSignal(cx, "")
 	host := func() string { return input.Host(name.Get()) }
@@ -205,12 +205,12 @@ func (p *projectPage) variablesTab(cx *core.Scope, get func() Project) core.Node
 	f := p.variable
 	config := func() Config { return get().Configs[f.env.Get()] }
 	add := func() core.Node {
-		return ui.Button{TextFunc: func() string {
+		return kit.New(ui.Button{TextFunc: func() string {
 			if config().FromFile {
 				return locales.AddSecret(cx)
 			}
 			return locales.AddVariable(cx)
-		}, Icon: lucide.Plus, Variant: ui.ButtonSecondary, TestID: "add-variable", OnPress: func() { f.edit(Variable{Secret: core.Untracked(cx, config).FromFile}) }}
+		}, Icon: lucide.Plus, Variant: ui.ButtonSecondary, TestID: "add-variable", OnPress: func() { f.edit(Variable{Secret: core.Untracked(cx, config).FromFile}) }})
 	}
 	shown := func(v Variable) string {
 		if v.Secret {

@@ -151,7 +151,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 	}
 	add := core.Show{When: profiles, Then: func(cx *core.Scope) core.Node {
-		return ui.Button{Text: locales.AddProfile(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.addProfile}
+		return kit.New(ui.Button{Text: locales.AddProfile(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.addProfile})
 	}}
 	return kit.Page{Title: locales.Title(cx), TestID: "devices-page", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
 }

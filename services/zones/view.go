@@ -155,7 +155,7 @@ type list struct {
 }
 
 func (l *list) root(cx *core.Scope) base.NavPage {
-	add := ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { l.name.Set(""); l.open.Set(true) }, TestID: "add"}
+	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { l.name.Set(""); l.open.Set(true) }, TestID: "add"})
 	table := kit.Async[[]Zone]{Resource: l.zones, IsEmpty: func(z []Zone) bool { return len(z) == 0 },
 		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty"}, Then: l.table}
 	return kit.Page{Title: locales.Title(cx), TestID: "zones", Body: core.Group{table, l.form(cx)},

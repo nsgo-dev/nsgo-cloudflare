@@ -71,7 +71,7 @@ func (v View) build(cx *core.Scope) core.Node {
 // list is the page of all scripts.
 func (p *page) list(cx *core.Scope) base.NavPage {
 	add := func(id string) core.Node {
-		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: p.pick, TestID: id}
+		return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: p.pick, TestID: id})
 	}
 	return kit.Page{Title: locales.Title(cx), TestID: "workers",
 		Actions: []core.Node{kit.Refresh(cx, func() bool { return p.scripts.Loading() || p.usage.Loading() }, func() {

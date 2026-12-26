@@ -166,9 +166,9 @@ func (p *page) lists(cx *core.Scope) base.NavPage {
 		l, ok := r.Get()
 		return !ok || l.locked
 	}
-	add := ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, Disabled: blocked, TestID: "add", OnPress: func() {
+	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, Disabled: blocked, TestID: "add", OnPress: func() {
 		p.nav.Push(route{owner: core.Untracked(cx, func() Owner { _, o := p.shown(); return o }), edit: true})
-	}}
+	}})
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
 		_, owner := p.shown()
 		return kit.DashboardMenu(cx, dashboard(owner))
@@ -334,6 +334,7 @@ func (p *page) issuedDialog(cx *core.Scope) core.Node {
 			p.value.Set(issued{})
 		}
 	})
+	kit.Covers(cx, p.open.Get)
 	return ui.Dialog{Open: p.open.Get, OnOpenChange: func(open bool, _ base.Reason) { p.open.Set(open) }, NoCloseOnBackdropPress: true, NoCloseOnEscape: true, TestID: "value-dialog",
 		TitleFunc: func() string { return p.value.Get().title }, Description: locales.OnlyOnce(cx),
 		Children: []core.Node{core.VStack(core.Style{Gap: 12},

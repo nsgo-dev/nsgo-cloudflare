@@ -17,7 +17,8 @@ func Search(cx *core.Scope, query *core.Signal[string], placeholder string) core
 	if placeholder == "" {
 		placeholder = locales.Search(cx)
 	}
-	return ui.Input{Value: query.Get, OnChange: query.Set, Placeholder: placeholder, Label: placeholder, Role: core.RoleSearchField, ReturnKeyType: core.ReturnKeySearch,
+	field := new(core.Ref)
+	in := ui.Input{Ref: field, Value: query.Get, OnChange: query.Set, Placeholder: placeholder, Label: placeholder, Role: core.RoleSearchField, ReturnKeyType: core.ReturnKeySearch,
 		NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "search", StyleFunc: func() core.Style {
 			s := core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}
 			if cx.Env().Window().Width >= CompactWidth {
@@ -25,6 +26,10 @@ func Search(cx *core.Scope, query *core.Signal[string], placeholder string) core
 			}
 			return s
 		}}
+	return offered{Node: in, command: CommandFind, title: func() string { return placeholder }, run: func() {
+		field.Focus()
+		field.SelectAll()
+	}}
 }
 
 // Bar is the row of a page's filters, between its title and its table.

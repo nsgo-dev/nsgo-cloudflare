@@ -98,7 +98,7 @@ func (v View) build(cx *core.Scope) core.Node {
 // list is the first page.
 func (p *page) list(cx *core.Scope) kit.Page {
 	add := func() core.Node {
-		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { p.edit(Record{Type: "A", TTL: Automatic, Proxied: true}) }, TestID: "add"}
+		return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { p.edit(Record{Type: "A", TTL: Automatic, Proxied: true}) }, TestID: "add"})
 	}
 	table := kit.Async[[]Record]{Resource: p.records, IsEmpty: func(l []Record) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty", Action: ui.Button{Text: locales.Scan(cx), Variant: ui.ButtonSecondary, TestID: "scan-empty", OnPress: func() { p.nav.Push(routeScan) }}},

@@ -104,6 +104,12 @@ const (
 	textRemoveText
 	textLeave
 	textGone
+	textNew
+	textFind
+	textRefresh
+	textBack
+	textGo
+	textSettingsMenu
 	numTexts
 )
 
@@ -133,20 +139,26 @@ var keyOfText = [numTexts]string{
 	"removeText",
 	"leave",
 	"gone",
+	"new",
+	"find",
+	"refresh",
+	"back",
+	"go",
+	"settingsMenu",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.",
+var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.New…Find…RefreshBackGoSettings…",
 	[]uint16{
 		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55, 14,
-		13, 19, 6, 20, 77, 5, 70,
+		13, 19, 6, 20, 77, 5, 70, 6, 7, 7, 4, 2, 11,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。",
+var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。新建…查找…刷新返回前往设置…",
 	[]uint16{
 		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66, 18,
-		18, 21, 6, 21, 75, 6, 57,
+		18, 21, 6, 21, 75, 6, 57, 9, 9, 6, 6, 6, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -573,3 +585,45 @@ func Gone(cx *core.Scope) string { return textFor(cx, textGone) }
 
 // Gone is the package's Gone in the language of msgs.
 func (msgs Messages) Gone() string { return msgs.text(textGone) }
+
+// New says "New…"
+// in the language the app shows under cx.
+func New(cx *core.Scope) string { return textFor(cx, textNew) }
+
+// New is the package's New in the language of msgs.
+func (msgs Messages) New() string { return msgs.text(textNew) }
+
+// Find says "Find…"
+// in the language the app shows under cx.
+func Find(cx *core.Scope) string { return textFor(cx, textFind) }
+
+// Find is the package's Find in the language of msgs.
+func (msgs Messages) Find() string { return msgs.text(textFind) }
+
+// Refresh says "Refresh"
+// in the language the app shows under cx.
+func Refresh(cx *core.Scope) string { return textFor(cx, textRefresh) }
+
+// Refresh is the package's Refresh in the language of msgs.
+func (msgs Messages) Refresh() string { return msgs.text(textRefresh) }
+
+// Back says "Back"
+// in the language the app shows under cx.
+func Back(cx *core.Scope) string { return textFor(cx, textBack) }
+
+// Back is the package's Back in the language of msgs.
+func (msgs Messages) Back() string { return msgs.text(textBack) }
+
+// Go says "Go"
+// in the language the app shows under cx.
+func Go(cx *core.Scope) string { return textFor(cx, textGo) }
+
+// Go is the package's Go in the language of msgs.
+func (msgs Messages) Go() string { return msgs.text(textGo) }
+
+// SettingsMenu says "Settings…"
+// in the language the app shows under cx.
+func SettingsMenu(cx *core.Scope) string { return textFor(cx, textSettingsMenu) }
+
+// SettingsMenu is the package's SettingsMenu in the language of msgs.
+func (msgs Messages) SettingsMenu() string { return msgs.text(textSettingsMenu) }

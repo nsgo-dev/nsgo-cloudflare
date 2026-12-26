@@ -207,6 +207,13 @@ func TestLook(t *testing.T) {
 				app.Advance(time.Second)
 				app.Screenshot(name + "-" + id)
 				if id == "workers" {
+					if width >= 720 {
+						app.Hover("id:refresh")
+						app.Advance(time.Second)
+						app.Screenshot(name + "-shortcut")
+						app.HoverOut()
+						app.Advance(time.Second)
+					}
 					app.Press("id:menu")
 					app.Advance(time.Second)
 					app.Screenshot(name + "-menu")

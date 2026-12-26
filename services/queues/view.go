@@ -89,7 +89,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 	return kit.Page{Title: locales.Title(cx), TestID: "queues",
 		Body: body,
 		Actions: []core.Node{kit.Refresh(cx, p.queues.Loading, p.queues.Refetch), kit.DashboardMenu(cx, kit.DashQueues.In(p.AccountID)),
-			ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, TestID: "create", OnPress: func() { p.settings.edit(Queue{}, nil) }}}}.Screen(cx)
+			kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, TestID: "create", OnPress: func() { p.settings.edit(Queue{}, nil) }})}}.Screen(cx)
 }
 
 // sized fills the rest of a page with what build makes for its width, again when it passes the one where a table's rows stack.

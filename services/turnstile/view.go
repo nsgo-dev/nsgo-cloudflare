@@ -72,11 +72,11 @@ func (v View) build(cx *core.Scope) core.Node {
 }
 
 func (p *page) list(cx *core.Scope) base.NavPage {
-	add := ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 		p.edit(Widget{Mode: Managed, Clearance: NoClearance}, func(w Widget) {
 			p.nav.Push(route{widget: w, reveal: true})
 		})
-	}}
+	}})
 	body := kit.Async[[]Widget]{Resource: p.widgets, IsEmpty: func(l []Widget) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.ShieldCheck, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Widget) core.Node {

@@ -88,7 +88,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Added(cx), Width: 120, Trailing: true, Text: func(s Site) string { return kit.Ago(cx, s.Created) }},
 					}})
 		}}
-	add := ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.add}
+	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.add})
 	return kit.Page{Title: locales.Title(cx), TestID: "sites", Body: body, Actions: []core.Node{kit.Refresh(cx, p.sites.Loading, p.sites.Refetch), add}}.Screen(cx)
 }
 

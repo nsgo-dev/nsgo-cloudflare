@@ -63,9 +63,9 @@ func (v View) build(cx *core.Scope) core.Node {
 }
 
 func (p *page) list(cx *core.Scope) base.NavPage {
-	add := ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 		p.nav.Push(route{form: true, config: Config{Kind: Postgres, Origin: Origin{Port: Postgres.Port()}, Caching: Caching{MaxAge: DefaultMaxAge, Stale: DefaultStale}, TLS: TLS{Mode: TLSRequire}}})
-	}}
+	}})
 	body := kit.Async[[]Config]{Resource: p.configs, IsEmpty: func(l []Config) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.DatabaseZap, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Config) core.Node {

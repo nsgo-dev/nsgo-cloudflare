@@ -78,7 +78,7 @@ func (p *page) back() { p.nav.Pop(1) }
 // list is the first page, of the account's namespaces.
 func (p *page) list(cx *core.Scope) base.NavPage {
 	create := func(variant ui.ButtonVariant, id string) core.Node {
-		return ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, Variant: variant, TestID: id, OnPress: func() { p.name(Namespace{}, nil) }}
+		return kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, Variant: variant, TestID: id, OnPress: func() { p.name(Namespace{}, nil) }})
 	}
 	table := kit.Async[[]Namespace]{Resource: p.namespaces, IsEmpty: func(l []Namespace) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Layers, Title: locales.None(cx), TestID: "no-namespaces"},
@@ -237,7 +237,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 						p.namespaces.Refetch()
 					})
 			}}),
-		ui.Button{Text: locales.AddKey(cx), Icon: lucide.Plus, TestID: "add-key", OnPress: func() { p.nav.Push(route{ns: &ns, keys: k}) }},
+		kit.New(ui.Button{Text: locales.AddKey(cx), Icon: lucide.Plus, TestID: "add-key", OnPress: func() { p.nav.Push(route{ns: &ns, keys: k}) }}),
 	}}.Screen(cx)
 }
 
