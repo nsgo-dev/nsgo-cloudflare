@@ -46,6 +46,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `members` | People in the account, their roles, invitations |
 | | `tokens` | API tokens of the user and the account, made from scratch or from Cloudflare's templates |
 | | `audit` | Who changed what in the account, and what it was before; filters by actor, action, website, result, product and resource; export as CSV or JSON |
+| | `logpush` | Logpush jobs of the account and of each website: what they send and where, their last success and last failure, turning them on and off, new ones to R2 or an HTTPS address |
 | | `notifications` | What Cloudflare tells people about and whom, webhooks, PagerDuty services, what was sent |
 | | `billing` | Usage and its cost by product and day, spend limits and budget alerts, subscriptions, billing history |
 
@@ -65,5 +66,6 @@ In the console, these open from a website's page:
 | `customhostnames` | Custom hostnames of Cloudflare for SaaS with their state, certificate and the records their owners add, the fallback origin |
 | `zaraz` | Third-party tools that Zaraz loads, with a switch each; triggers and variables; publishing, the published versions with going back to one, export |
 | `waitingrooms` | Waiting rooms: where visitors queue, how many get in, turning one on and off and having everybody wait |
+| `logpush` | The website's Logpush jobs, called **Log delivery** there |
 
 Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL`, `Security`, `Speed`, `SpeedTests`, `HealthChecks` and `Crawlers`.

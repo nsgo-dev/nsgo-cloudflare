@@ -26,6 +26,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/logpush"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -131,6 +132,10 @@ func TestOnce(t *testing.T) {
 		},
 		"virtual network": func() error {
 			_, err := tunnels.NewClient(s).AddVirtualNetwork(ctx, "a", tunnels.VirtualNetwork{Name: "branch"})
+			return err
+		},
+		"Logpush job": func() error {
+			_, err := logpush.NewClient(s).Create(ctx, logpush.Owner{AccountID: "a"}, "", logpush.WorkersTraces, []string{"Event"}, logpush.Endpoint{URL: "https://logs.example.com"})
 			return err
 		},
 		"widget": func() error {
@@ -277,6 +282,7 @@ func TestGone(t *testing.T) {
 		"waiting room":  func() error { return waitingrooms.NewClient(s).Delete(ctx, "z", "r") },
 		"tunnel":        func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
 		"VPC service":   func() error { return vpc.NewClient(s).Delete(ctx, "a", "s") },
+		"Logpush job":   func() error { return logpush.NewClient(s).Delete(ctx, logpush.Owner{AccountID: "a"}, 1) },
 		"widget":        func() error { return turnstile.NewClient(s).Delete(ctx, "a", "w") },
 		"list":          func() error { return lists.NewClient(s).Delete(ctx, "a", "l") },
 		"items":         func() error { return lists.NewClient(s).Remove(ctx, "a", "l", []string{"i"}) },

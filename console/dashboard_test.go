@@ -38,7 +38,7 @@ func TestDashboard(t *testing.T) {
 	want := map[string]string{
 		"home": dash + "home", "zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "containers": dash + "workers/containers", "pages": dash + "workers-and-pages",
 		"queues": dash + "workers/queues", "flagship": dash + "flagship", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize",
-		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "vpc": dash + "workers/vpc", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log",
+		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "vpc": dash + "workers/vpc", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log", "logpush": dash + "logs",
 		"registrar": dash + "domains/registrations", "webanalytics": dash + "web-analytics", "secretsstore": dash + "secrets-store", "aisearch": dash + "ai/ai-search", "gateway": one + "gateway/policies", "devices": one + "team-resources/devices", "lists": dash + "configurations", "securitycenter": dash + "security-center",
 		"account": dash + "configurations", "members": dash + "members", "notifications": dash + "notifications", "billing": dash + "billing",
 	}
@@ -92,6 +92,8 @@ func TestParseDashboardURL(t *testing.T) {
 		"/workers/containers/app/1":                           {Service: "containers"},
 		"/workers/vpc/services":                               {Service: "vpc"},
 		"/flagship":                                           {Service: "flagship"},
+		"/logs/logpush":                                       {Service: "logpush"},
+		"/example.com/analytics/logs":                         {Service: "zones", Item: "example.com", Page: "logpush"},
 		"/workers/d1/databases/" + cftest.D1DatabaseID:        {Service: "d1", Item: cftest.D1DatabaseID},
 	} {
 		if got, place, ok := console.ParseDashboardURL(dash + cftest.AccountID + path); !ok || got != cftest.AccountID || place != want {
@@ -147,6 +149,7 @@ func TestDashboardDetail(t *testing.T) {
 		{"lists", "text:office_ips", "id:items >> id:more", dash + "configurations"},
 		{"securitycenter", "text:old.example.com", "id:insight-page >> id:menu", dash + "security-center"},
 		{"members", "text:Lee Park", "id:member-page >> id:more", dash + "members"},
+		{"logpush", "text:worker-traces", "id:job-page >> id:more", dash + "logs"},
 		{"notifications", "id:add", "id:types >> id:menu", dash + "notifications"},
 		{"billing", "id:product-Workers AI Neurons", "id:product-page >> id:menu", dash + "billing"},
 	} {
@@ -200,7 +203,7 @@ func TestDashboardZonePages(t *testing.T) {
 	app.Press("id:service-zones")
 	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "speedtests": "speed/test", "health": "traffic/health-checks", "crawlers": "ai", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames", "zaraz": "tag-management/zaraz", "waitingrooms": "traffic/waiting-rooms"} {
+	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "speedtests": "speed/test", "health": "traffic/health-checks", "crawlers": "ai", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames", "zaraz": "tag-management/zaraz", "waitingrooms": "traffic/waiting-rooms", "logpush": "analytics/logs"} {
 		app.WaitFor("id:page-"+page, 5*time.Second)
 		app.ScrollIntoView("id:page-" + page)
 		app.Press("id:page-" + page)

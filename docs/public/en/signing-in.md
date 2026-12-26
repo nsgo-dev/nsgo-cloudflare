@@ -18,7 +18,7 @@ Flaredeck keeps the token only after Cloudflare accepted it and it reaches at le
 
 The form asks for these, and for `account_settings` (read) to list the accounts. A service whose permission is missing shows Cloudflare's refusal with the names of the permissions it uses and a button to edit the token. From then on it has a lock in the sidebar, until it loads. The others work.
 
-To look without changing anything, choose **Create a read-only token**: its form asks for `read` in place of `edit` and leaves out purging the cache. Live logs need more: add **Workers Tail: Read** for those of Workers, and **Cloudflare Tunnel: Edit** for those of tunnels. To read the data of Durable Objects, set **Workers Scripts** to **Edit**.
+To look without changing anything, choose **Create a read-only token**: its form asks for `read` in place of `edit` and leaves out purging the cache. Live logs need more: add **Workers Tail: Read** for those of Workers, and **Cloudflare Tunnel: Edit** for those of tunnels. To see Logpush jobs, set **Logs** to **Edit**, for the account and for the websites. To read the data of Durable Objects, set **Workers Scripts** to **Edit**.
 
 The keys are the ones the link gives to [Cloudflare's token form](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/). They ask for `edit` unless the table says otherwise.
 
@@ -51,6 +51,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Members | `account_settings`, `zone` (read) |
 | API tokens | `account_api_tokens` (read), `zone` (read) |
 | Audit log | `account_settings` (read) |
+| Logpush | `account_logs`, `logs` |
 | Notifications | `account_settings`, `zone` (read), `page` (read), `argotunnel` (read), `access_service_token` (read) |
 | Billing | `billing` (read) |
 | Lists, bulk redirects | Not filled in. Add **Account Filter Lists: Edit** and **Bulk URL Redirects: Edit** in the form. |
@@ -78,6 +79,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Containers | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |
 | Flagship | **Flagship: Edit**, and **Flagship: Evaluate** to try a flag |
+| Logpush jobs with Zero Trust logs | **Zero Trust: PII: Read** |
 | Workers VPC, and choosing its services in Hyperdrive | **Connectivity Directory: Admin** |
 
 ### See security insights
