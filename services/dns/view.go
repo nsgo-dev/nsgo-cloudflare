@@ -29,6 +29,8 @@ type View struct {
 	ZoneName string
 	// Scan opens the page that looks for the records the domain has at its present DNS provider, over the zone's, as right after the zone was added.
 	Scan bool
+	// Free leaves out what a zone on the free plan does not have: tags, and flattening single records.
+	Free bool
 	// AccountID is for the way to Cloudflare's dashboard, which asks for the account without it.
 	AccountID string
 	// Back, when set, puts a back button before the title, as in a page of a zone.
@@ -60,14 +62,32 @@ type page struct {
 	// importing has a task of its own: one that is busy with something else would drop the picked file without a word.
 	importing *kit.Task
 	confirm   *kit.Confirm
+	// picked are the IDs of the records to change or delete together, and bulk the form that changes them.
+	picked *core.Signal[map[string]bool]
+	bulk   *bulkForm
+	// The dialog that imports a file has what is in it.
+	importOpen, importProxied *core.Signal[bool]
+	file                      *core.Signal[zoneFile]
 
 	// The dialog edits a copy of editing, whose ID is empty for a new record.
 	open                                       *core.Signal[bool]
 	editing                                    *core.Signal[Record]
 	typ, name, content, ttl, priority, comment *core.Signal[string]
 	details                                    details
-	proxied                                    *core.Signal[bool]
+	proxied, flatten                           *core.Signal[bool]
+	// family is which addresses a proxied record answers with, one of the families.
+	family *core.Signal[string]
+	tags   *kit.Tags
 }
+
+// zoneFile is a picked file.
+type zoneFile struct{ name, text string }
+
+const (
+	bothFamilies = ""
+	onlyIPv4     = "4"
+	onlyIPv6     = "6"
+)
 
 func (v View) build(cx *core.Scope) core.Node {
 	client, first := NewClient(v.Session), []route{routeRecords}
@@ -75,8 +95,9 @@ func (v View) build(cx *core.Scope) core.Node {
 		first = append(first, routeScan)
 	}
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, first...), query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
-		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Record{}), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
-		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), details: newDetails(cx), proxied: core.NewSignal(cx, true)}
+		open: core.NewSignal(cx, false), editing: core.NewSignalFunc(cx, Record{}, nil), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
+		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), details: newDetails(cx), proxied: core.NewSignal(cx, true), flatten: core.NewSignal(cx, false), family: core.NewSignal(cx, bothFamilies), tags: kit.NewTags(cx, nil, cleanTags),
+		picked: core.NewSignalFunc(cx, map[string]bool{}, nil), bulk: newBulkForm(cx), importOpen: core.NewSignal(cx, false), importProxied: core.NewSignal(cx, false), file: core.NewSignal(cx, zoneFile{})}
 	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
 		return client.List(ctx, v.ZoneID)
 	})
@@ -103,7 +124,7 @@ func (p *page) list(cx *core.Scope) kit.Page {
 	table := kit.Async[[]Record]{Resource: p.records, IsEmpty: func(l []Record) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty", Action: ui.Button{Text: locales.Scan(cx), Variant: ui.ButtonSecondary, TestID: "scan-empty", OnPress: func() { p.nav.Push(routeScan) }}},
 		Then:  func(cx *core.Scope, get func() []Record) core.Node { return p.table(cx, get) }}
-	return kit.Page{Title: locales.Title(cx), TestID: "dns", Body: core.Group{table, p.form(cx), p.confirm},
+	return kit.Page{Title: locales.Title(cx), TestID: "dns", Body: core.Group{table, p.form(cx), p.bulkEdit(cx), p.importForm(cx), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, p.records.Loading, p.records.Refetch), p.menu(cx), add()}}
 }
 
@@ -114,7 +135,7 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 		// Cloudflare gives the names in Punycode.
 		ascii := input.ASCII(q)
 		return slices.DeleteFunc(slices.Clone(get()), func(r Record) bool {
-			return kind != "" && r.Type != kind || !kit.Matches(q, r.Name, r.Content, r.Comment) && !kit.Matches(ascii, r.Name, r.Content)
+			return kind != "" && r.Type != kind || !kit.Matches(q, append([]string{r.Name, r.Content, r.Comment}, r.Tags...)...) && !kit.Matches(ascii, r.Name, r.Content)
 		})
 	}
 	types := func() []ui.Option[string] {
@@ -131,13 +152,19 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 		}
 		return options
 	}
+	filters := func(cx *core.Scope) core.Node {
+		return kit.Bar(kit.Search(cx, p.query, locales.Filter(cx)),
+			ui.Select[string]{OptionsFunc: types, Value: p.kind.Get, OnChange: p.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pt(120)}, TestID: "type-filter"})
+	}
 	return core.VStack(ui.FillRest,
-		kit.Bar(kit.Search(cx, p.query, locales.Filter(cx)),
-			ui.Select[string]{OptionsFunc: types, Value: p.kind.Get, OnChange: p.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pt(120)}, TestID: "type-filter"}),
-		kit.Table[Record]{TestID: "record", Label: locales.Title(cx), Rows: shown, Key: func(r Record) string { return r.ID }, OnOpen: p.edit,
-			Name:    func(r Record) string { return r.Name },
+		core.Show{When: func() bool { return len(p.chosen()) > 0 }, Then: func(cx *core.Scope) core.Node { return p.selection(cx, shown) }, Else: filters},
+		checked{table: kit.Table[Record]{TestID: "record", Label: locales.Title(cx), Rows: shown, Key: func(r Record) string { return r.ID }, OnOpen: p.edit,
+			Name: func(r Record) string { return r.Name },
+			Acts: func(r Record) []kit.Act {
+				return []kit.Act{kit.Picking(cx, p.picked.Get()[r.ID], func(on bool) { p.pick(on, r) })}
+			},
 			Empty:   kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
-			Columns: p.columns(cx)},
+			Columns: p.columns(cx)}, on: func(r Record) bool { return p.picked.Get()[r.ID] }, change: func(on bool, r Record) { p.pick(on, r) }},
 	)
 }
 
@@ -205,6 +232,16 @@ func (p *page) edit(r Record) {
 	p.details.show(r)
 	p.comment.Set(r.Comment)
 	p.proxied.Set(r.Proxied)
+	p.flatten.Set(r.Flatten)
+	switch {
+	case r.IPv4Only:
+		p.family.Set(onlyIPv4)
+	case r.IPv6Only:
+		p.family.Set(onlyIPv6)
+	default:
+		p.family.Set(bothFamilies)
+	}
+	p.tags.Set(r.Tags)
 	p.open.Set(true)
 }
 
@@ -238,6 +275,9 @@ func (p *page) form(cx *core.Scope) core.Node {
 		f := kit.Form{Open: p.open, Title: title, TestID: "record-form",
 			Reload: p.records.Refetch,
 			Valid: func() bool {
+				if tags := p.tags.Get(); len(tags) > maxTags || slices.ContainsFunc(tags, badTag) {
+					return false
+				}
 				if _, ok := input.Number(p.priority.Get()); prioritized(p.typ.Get()) && !ok || strings.TrimSpace(p.name.Get()) == "" {
 					return false
 				}
@@ -272,7 +312,16 @@ func (p *page) form(cx *core.Scope) core.Node {
 					return core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween}, core.Text{Content: locales.Proxy(cx), Style: ui.TypeBody},
 						ui.Switch{Label: locales.Proxy(cx), Checked: p.proxied.Get, OnChange: p.proxied.Set, TestID: "record-proxied"})
 				}},
+				core.Show{When: func() bool { return p.canFlatten(r) }, Then: func(cx *core.Scope) core.Node {
+					return core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween, Gap: 12}, core.Text{Content: locales.Flatten(cx), Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1)})},
+						ui.Switch{Label: locales.Flatten(cx), Checked: p.flatten.Get, OnChange: p.flatten.Set, TestID: "record-flatten"})
+				}},
+				core.Show{When: func() bool { return CanProxy(p.typ.Get()) && p.proxied.Get() }, Then: func(cx *core.Scope) core.Node {
+					families := []ui.Option[string]{{Value: bothFamilies, Label: locales.BothFamilies(cx)}, {Value: onlyIPv4, Label: locales.OnlyIpv4(cx)}, {Value: onlyIPv6, Label: locales.OnlyIpv6(cx)}}
+					return kit.Field{Label: locales.Answers(cx), Control: ui.Select[string]{Options: families, Value: p.family.Get, OnChange: p.family.Set, Label: locales.Answers(cx), Style: full, TestID: "record-family"}}
+				}},
 				kit.TextField(locales.Comment(cx), p.comment, ui.Input{TestID: "record-comment"}),
+				p.tagField(cx, r),
 			}}
 		if r.ID != "" {
 			f.Danger = p.deleteButton(cx, r)
@@ -328,6 +377,16 @@ func (p *page) submit() func(ctx context.Context) error {
 	if r.Proxied {
 		r.TTL = Automatic
 	}
+	// What the dialog does not offer now stays as it is, but for a setting of another type of record.
+	if core.Untracked(p.cx, func() bool { return p.canFlatten(old) }) {
+		r.Flatten = p.flatten.GetUntracked()
+	} else if r.Type != "CNAME" {
+		r.Flatten = false
+	}
+	if r.Proxied {
+		r.IPv4Only, r.IPv6Only = p.family.GetUntracked() == onlyIPv4, p.family.GetUntracked() == onlyIPv6
+	}
+	r.Tags = core.Untracked(p.cx, p.tags.Get)
 	changed := locales.Changed(p.cx)
 	return func(ctx context.Context) error {
 		if r.ID == "" {
@@ -356,7 +415,20 @@ func typed(text, was string) string {
 func merge(now *Record, old, next Record) bool {
 	// The type says what the rest means.
 	return now.Type == old.Type && set(&now.Type, old.Type, next.Type) && set(&now.Name, old.Name, next.Name) && set(&now.Content, old.Content, next.Content) && set(&now.Data, old.Data, next.Data) && set(&now.TTL, old.TTL, next.TTL) &&
-		set(&now.Priority, old.Priority, next.Priority) && set(&now.Proxied, old.Proxied, next.Proxied) && set(&now.Comment, old.Comment, next.Comment)
+		set(&now.Priority, old.Priority, next.Priority) && set(&now.Proxied, old.Proxied, next.Proxied) && set(&now.Comment, old.Comment, next.Comment) &&
+		set(&now.Flatten, old.Flatten, next.Flatten) && set(&now.IPv4Only, old.IPv4Only, next.IPv4Only) && set(&now.IPv6Only, old.IPv6Only, next.IPv6Only) && setTags(&now.Tags, old.Tags, next.Tags)
+}
+
+// setTags is set for tags, which are compared whole: two people who tag the same record see each other's.
+func setTags(now *[]string, old, next []string) bool {
+	if sameTags(next, old) || sameTags(next, *now) {
+		return true
+	}
+	if !sameTags(*now, old) {
+		return false
+	}
+	*now = next
+	return true
 }
 
 func set[T comparable](now *T, old, next T) bool {
@@ -399,8 +471,8 @@ func (p *page) menu(cx *core.Scope) core.Node {
 				if len(files) == 0 {
 					return
 				}
-				added, long := 0, errors.New(locales.ImportLong(p.cx))
-				p.importing.Run(func(ctx context.Context) error {
+				text, long := "", errors.New(locales.ImportLong(p.cx))
+				p.importing.Run(func(context.Context) error {
 					if files[0].Temporary {
 						defer os.Remove(files[0].Path)
 					}
@@ -409,21 +481,19 @@ func (p *page) menu(cx *core.Scope) core.Node {
 						return err
 					}
 					defer f.Close()
-					text, err := io.ReadAll(io.LimitReader(f, maxZoneFile+1))
+					read, err := io.ReadAll(io.LimitReader(f, maxZoneFile+1))
 					if err != nil {
 						return err
 					}
-					if len(text) > maxZoneFile {
+					if len(read) > maxZoneFile {
 						return long
 					}
-					if added, err = p.client.Import(ctx, p.ZoneID, string(text), false); err != nil {
-						// The records may be there although the answer is not.
-						p.cx.Post(p.records.Refetch)
-					}
-					return err
+					text = string(read)
+					return nil
 				}, func() {
-					kit.Notify(p.cx, locales.Imported(p.cx, added))
-					p.records.Refetch()
+					p.file.Set(zoneFile{files[0].Name, text})
+					p.importProxied.Set(false)
+					p.importOpen.Set(true)
 				})
 			})
 		}},
@@ -438,6 +508,33 @@ func (p *page) menu(cx *core.Scope) core.Node {
 		}},
 		kit.InDashboard(cx, p.dashboard()),
 	)
+}
+
+// importForm sends the picked file, once it is said whether the records in it are proxied.
+func (p *page) importForm(cx *core.Scope) core.Node {
+	added := 0
+	cx.Effect(func() {
+		if !p.importOpen.Get() {
+			// The dialog still names it as it goes.
+			p.file.Set(zoneFile{name: p.file.GetUntracked().name})
+		}
+	})
+	return kit.Form{Open: p.importOpen, Title: locales.ImportTitle(cx), Action: locales.ImportShort(cx), TestID: "import-form", Reload: p.records.Refetch,
+		Submit: func() func(ctx context.Context) error {
+			text, proxied := p.file.GetUntracked().text, p.importProxied.GetUntracked()
+			return func(ctx context.Context) (err error) {
+				added, err = p.client.Import(ctx, p.ZoneID, text, proxied)
+				return err
+			}
+		},
+		Done: func() {
+			kit.Notify(p.cx, locales.Imported(p.cx, added))
+			p.records.Refetch()
+		},
+		Fields: []core.Node{ui.FormSection{Children: []core.Node{
+			ui.FormRow{Title: locales.File(cx), Value: func() string { return p.file.Get().name }},
+			ui.FormRow{Title: locales.ImportProxy(cx), Detail: locales.ImportProxyDetail(cx), Control: ui.Switch{Label: locales.ImportProxy(cx), Checked: p.importProxied.Get, OnChange: p.importProxied.Set, TestID: "import-proxied"}},
+		}}}}
 }
 
 // dashboard is the address of the zone's records in Cloudflare's dashboard.

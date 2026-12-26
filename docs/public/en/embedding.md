@@ -53,6 +53,7 @@ Some take more:
 | --- | --- | --- |
 | `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL`, `Security` and `Speed` of `zones` | Puts a back button before the title |
 | `AccountID` | `dns`, `rules`, `firewall`; `Caching`, `SSL` and `Speed` of `zones` | Has **Open in dashboard** go to the account without asking which |
+| `Free` | `dns` | Leaves out what a zone on the free plan does not have: tags, and flattening single CNAME records |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
 | `Project` | `pages` | Opens the project of this name over the list |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |

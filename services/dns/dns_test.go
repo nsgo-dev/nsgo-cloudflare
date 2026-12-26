@@ -13,13 +13,17 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 // start shows the records of the demo's zone in a window of width points, 900 for a desktop's.
 func start(t *testing.T, s *cftest.Server, width core.Points) *nsgotest.App {
@@ -111,6 +115,8 @@ func TestImportWhole(t *testing.T) {
 	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:import")
+	app.WaitFor("id:import-form", 10*time.Second)
+	app.Press("id:import-form-submit")
 	app.WaitFor("text:/records? added/", 10*time.Second)
 	record(t, dns.NewClient(s.Session()), "A", "last.example.com")
 }
@@ -302,6 +308,35 @@ func TestLook(t *testing.T) {
 		}
 	}
 	for _, width := range []core.Points{900, 360} {
+		app := start(t, cftest.Demo(), width)
+		app.WaitFor("text:staging", 5*time.Second)
+		app.Press("id:record >> text:docs >> nth=0")
+		app.Press("id:record-proxied")
+		app.ScrollIntoView("id:record-tags")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("settings-%v", width))
+		app.Press("id:record-form-cancel")
+		for _, row := range []string{docsRow, wwwRow, stagingRow} {
+			check(app, row)
+		}
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("selected-%v", width))
+		app.Press("id:edit-selected")
+		choose(app, "id:bulk-proxy", "role:option DNS only")
+		choose(app, "id:bulk-ttl", "role:option 300 seconds")
+		app.ScrollIntoView("id:bulk-preview")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("edit-many-%v", width))
+		app.Press("id:bulk-form-cancel")
+		app.Press("id:delete-selected")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("delete-many-%v", width))
+		app = start(t, cftest.Demo(), width)
+		pick(t, app, "new.example.com")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("import-%v", width))
+	}
+	for _, width := range []core.Points{900, 360} {
 		app := scanPage(t, cftest.Demo(), width)
 		pass(t, app, shows(app, "text:6 selected"))
 		app.Screenshot(fmt.Sprintf("scan-%v", width))
@@ -334,6 +369,8 @@ func TestImportCopy(t *testing.T) {
 	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:import")
+	app.WaitFor("id:import-form", 10*time.Second)
+	app.Press("id:import-form-submit")
 	app.WaitFor("text:/records? added/", 10*time.Second)
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Errorf("the copy stays: %v", err)

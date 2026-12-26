@@ -51,7 +51,7 @@ type Page struct {
 func Pages() []Page {
 	return []Page{
 		{ID: "dns", Title: func(*core.Scope) string { return "DNS" }, Icon: lucide.Network, View: func(s *session.Session, z Zone, back func()) core.Node {
-			return dns.View{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+			return dns.View{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Free: z.Plan == freePlan, Back: back}
 		}},
 		{ID: "caching", Title: func(cx *core.Scope) string { return locales.Caching(cx) }, Icon: lucide.DatabaseZap, View: func(s *session.Session, z Zone, back func()) core.Node {
 			return Caching{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
@@ -67,6 +67,9 @@ func Pages() []Page {
 		}},
 	}
 }
+
+// freePlan is what Zone.Plan holds on the free plan.
+const freePlan = "Free Website"
 
 // route is a page of the stack: the list without a zone, a zone's overview without a page.
 type route struct {
@@ -90,7 +93,7 @@ type site struct {
 // screen is the page of r, a zone's.
 func (s *site) screen(cx *core.Scope, r route, back func()) base.NavPage {
 	if r.page == scanPage {
-		return kit.Embed(dns.View{Session: s.session, ZoneID: r.zone.ID, ZoneName: r.zone.Name, Scan: true, Back: back})
+		return kit.Embed(dns.View{Session: s.session, ZoneID: r.zone.ID, ZoneName: r.zone.Name, Scan: true, Free: r.zone.Plan == freePlan, Back: back})
 	}
 	for _, p := range s.pages {
 		if p.ID == r.page {
