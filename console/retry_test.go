@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
@@ -175,6 +176,8 @@ func TestGone(t *testing.T) {
 		"service token": func() error { return access.NewClient(s).DeleteToken(ctx, "a", "t") },
 		"DNS policy":    func() error { return gateway.NewClient(s).DeletePolicy(ctx, "a", "p") },
 		"DNS location":  func() error { return gateway.NewClient(s).DeleteLocation(ctx, "a", "l") },
+		"device":        func() error { return devices.NewClient(s).DeleteDevice(ctx, "a", "d") },
+		"profile":       func() error { return devices.NewClient(s).DeleteProfile(ctx, "a", "p") },
 		"workflow":      func() error { return workflows.NewClient(s).Delete(ctx, "a", "w") },
 		"configuration": func() error { return hyperdrive.NewClient(s).Delete(ctx, "a", "c") },
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
