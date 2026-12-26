@@ -540,7 +540,7 @@ func TestLook(t *testing.T) {
 		app.WaitFor("id:chart", wait)
 		shot("metrics")
 		app.WaitFor("id:statements", wait)
-		app.ScrollIntoView("id:order")
+		app.ScrollIntoView("id:statements >> role:button >> nth=2")
 		shot("statements")
 		app.Press("id:statements >> role:button >> nth=0")
 		app.WaitFor("id:sql >> text:EXPLAIN QUERY PLAN", wait)
