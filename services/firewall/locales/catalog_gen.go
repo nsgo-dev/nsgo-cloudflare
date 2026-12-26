@@ -173,6 +173,33 @@ const (
 	textCounting
 	textTimeout
 	textThrottle
+	textBots
+	textFightMode
+	textFightModeText
+	textFightModeLeft
+	textSuperFightMode
+	textDefinitely
+	textDefinitelyText
+	textLikely
+	textVerified
+	textStaticFiles
+	textStaticFilesText
+	textWordPress
+	textDetections
+	textAi
+	textAiSearch
+	textAiAgents
+	textAiTraining
+	textBlockOnAds
+	textDisallow
+	textNeedsSync
+	textSyncBlocks
+	textSync
+	textSyncText
+	textLabyrinth
+	textLabyrinthText
+	textAiBots
+	textManagedRobots
 	textNoEvents
 	textAllEvents
 	textSpan
@@ -284,6 +311,33 @@ var keyOfText = [numTexts]string{
 	"counting",
 	"timeout",
 	"throttle",
+	"bots",
+	"fightMode",
+	"fightModeText",
+	"fightModeLeft",
+	"superFightMode",
+	"definitely",
+	"definitelyText",
+	"likely",
+	"verified",
+	"staticFiles",
+	"staticFilesText",
+	"wordPress",
+	"detections",
+	"ai",
+	"aiSearch",
+	"aiAgents",
+	"aiTraining",
+	"blockOnAds",
+	"disallow",
+	"needsSync",
+	"syncBlocks",
+	"sync",
+	"syncText",
+	"labyrinth",
+	"labyrinthText",
+	"aiBots",
+	"managedRobots",
 	"noEvents",
 	"allEvents",
 	"span",
@@ -308,27 +362,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("FirewallCustom rulesIP accessRate limitsEventsEditNameExpressionfieldfunctionoperatorActionEnabledNo custom rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedRequests it matches go on to the next rule. This cannot be undone.This rule was changed elsewhere. Refresh, then try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsBlockManaged challengeNon-interactive challengeInteractive challengeLogSkipAllowBypassSkipAll remaining custom rulesAll rate limiting rulesAll managed rulesAll Super Bot Fight Mode rulesZone LockdownUser Agent BlockingBrowser Integrity CheckHotlink ProtectionSecurity LevelRate limiting rules (previous version)Managed rules (previous version)Log matching requestsNo IP access rulesNo matching rulesSearch rulesAdd IP access ruleEdit IP access ruleApplies toIP address, range, country or ASNThese rules take ranges of /16 or /24, and of /32, /48 or /64 for IPv6.This is not an IP address, a range, a country's two letters or an ASN.IP addressIP rangeCountryASNNotesCreatedApplies to every zone of the account, and is changed there.Visitors it applies to are treated like all others.No rate limiting rulesLimitRequestsA whole number, 1 or moreScorePeriodScore from headerCounts requests with the sameIP address, with NAT supportOtherCharacteristics, one per lineCount only requests that reach the originCount by another expressionCounted requestsActs forOnly while over the limitNo eventsAllPeriodLast 24 hoursLast 7 daysLast 30 daysSome seconds had more events than can be shown.RequestTimeSourceNetworkUser agentRay IDEventCustom rulesManaged rulesRate limitsIP access rulesUser Agent BlockingDDoS protectionBot protection",
+var textsEn = i18n.NewTexts("FirewallCustom rulesIP accessRate limitsEventsEditNameExpressionfieldfunctionoperatorActionEnabledNo custom rulesAdd ruleEdit ruleRuleNo nameMove to topMove upMove downMove to bottomRule savedRule deletedRequests it matches go on to the next rule. This cannot be undone.This rule was changed elsewhere. Refresh, then try again.This rule was deleted elsewhere. Go back and refresh.Discard changes?DiscardOther settingsBlockManaged challengeNon-interactive challengeInteractive challengeLogSkipAllowBypassSkipAll remaining custom rulesAll rate limiting rulesAll managed rulesAll Super Bot Fight Mode rulesZone LockdownUser Agent BlockingBrowser Integrity CheckHotlink ProtectionSecurity LevelRate limiting rules (previous version)Managed rules (previous version)Log matching requestsNo IP access rulesNo matching rulesSearch rulesAdd IP access ruleEdit IP access ruleApplies toIP address, range, country or ASNThese rules take ranges of /16 or /24, and of /32, /48 or /64 for IPv6.This is not an IP address, a range, a country's two letters or an ASN.IP addressIP rangeCountryASNNotesCreatedApplies to every zone of the account, and is changed there.Visitors it applies to are treated like all others.No rate limiting rulesLimitRequestsA whole number, 1 or moreScorePeriodScore from headerCounts requests with the sameIP address, with NAT supportOtherCharacteristics, one per lineCount only requests that reach the originCount by another expressionCounted requestsActs forOnly while over the limitBotsBot Fight ModeChallenges whatever looks automated, on the whole website. Skip rules have no effect on it.Still on from an earlier plan. Super Bot Fight Mode takes its place.Super Bot Fight ModeDefinitely automatedAnything but Allow can break Cloudflare Tunnel.Likely automatedVerified botsProtect static filesCan also stop good bots, such as mail clients that load pictures.Optimize for WordPressJavaScript detectionsAI crawlers and agentsSearchAgentsTrainingBlock on pages with adsDisallow in robots.txtTakes effect once Bot Preference Sync is on.Also blocks crawlers that only train.Bot Preference SyncPuts these choices in a managed robots.txt, before your own.AI LabyrinthLeads crawlers that ignore the rules into a maze of links.AI bots (previous version)Managed robots.txt (previous version)No eventsAllPeriodLast 24 hoursLast 7 daysLast 30 daysSome seconds had more events than can be shown.RequestTimeSourceNetworkUser agentRay IDEventCustom rulesManaged rulesRate limitsIP access rulesUser Agent BlockingDDoS protectionBot protection",
 	[]uint16{
 		8, 12, 9, 11, 6, 4, 4, 10, 5, 8, 8, 6, 7, 15, 8, 9,
 		4, 7, 11, 7, 9, 14, 10, 12, 66, 57, 53, 16, 7, 14, 5, 17,
 		25, 21, 3, 4, 5, 6, 4, 26, 23, 17, 30, 13, 19, 23, 18, 14,
 		38, 32, 21, 18, 17, 12, 18, 19, 10, 33, 71, 70, 10, 8, 7, 3,
 		5, 7, 59, 51, 22, 5, 8, 25, 5, 6, 17, 29, 28, 5, 29, 41,
-		27, 16, 8, 25, 9, 3, 6, 13, 11, 12, 47, 7, 4, 6, 7, 10,
-		6, 5, 12, 13, 11, 15, 19, 15, 14,
+		27, 16, 8, 25, 4, 14, 91, 68, 20, 20, 47, 16, 13, 20, 65, 22,
+		21, 22, 6, 6, 8, 23, 22, 44, 37, 19, 60, 12, 58, 26, 37, 9,
+		3, 6, 13, 11, 12, 47, 7, 4, 6, 7, 10, 6, 5, 12, 13, 11,
+		15, 19, 15, 14,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("防火墙自定义规则IP 访问速率限制事件编辑名称表达式字段函数运算符操作启用没有自定义规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除它匹配的请求将继续由下一条规则处理。此操作无法撤销。此规则已在别处更改。请刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置阻止托管质询非交互式质询交互式质询记录跳过允许绕过跳过其余所有自定义规则所有速率限制规则所有托管规则所有超级自动程序攻击模式规则区域锁定用户代理阻止浏览器完整性检查热链接保护安全级别速率限制规则（旧版）托管规则（旧版）记录匹配的请求没有 IP 访问规则没有匹配的规则搜索规则添加 IP 访问规则编辑 IP 访问规则适用对象IP 地址、范围、国家或 ASN这类规则只接受 /16 或 /24 的范围，IPv6 为 /32、/48 或 /64。这不是 IP 地址、范围、两个字母的国家代码或 ASN。IP 地址IP 范围国家ASN备注创建时间适用于账户的所有域名，需要在账户中更改。它所适用的访客将与其他访客一样处理。没有速率限制规则限制请求数不小于 1 的整数总分统计周期分数来自标头按以下特征分别计数IP 地址（区分 NAT 后的访客）其他特征（每行一个）只统计到达源站的请求用另一个表达式统计计入的请求持续时间仅在超出限制时没有事件全部时间范围过去 24 小时过去 7 天过去 30 天部分时刻的事件过多，无法全部显示。请求时间来源网络用户代理Ray ID事件自定义规则托管规则速率限制IP 访问规则用户代理阻止DDoS 防护自动程序防护",
+var textsZhHans = i18n.NewTexts("防火墙自定义规则IP 访问速率限制事件编辑名称表达式字段函数运算符操作启用没有自定义规则添加规则编辑规则规则未命名移到最前上移下移移到最后规则已保存规则已删除它匹配的请求将继续由下一条规则处理。此操作无法撤销。此规则已在别处更改。请刷新后重试。此规则已在别处删除。请返回并刷新。放弃更改？放弃其他设置阻止托管质询非交互式质询交互式质询记录跳过允许绕过跳过其余所有自定义规则所有速率限制规则所有托管规则所有超级自动程序攻击模式规则区域锁定用户代理阻止浏览器完整性检查热链接保护安全级别速率限制规则（旧版）托管规则（旧版）记录匹配的请求没有 IP 访问规则没有匹配的规则搜索规则添加 IP 访问规则编辑 IP 访问规则适用对象IP 地址、范围、国家或 ASN这类规则只接受 /16 或 /24 的范围，IPv6 为 /32、/48 或 /64。这不是 IP 地址、范围、两个字母的国家代码或 ASN。IP 地址IP 范围国家ASN备注创建时间适用于账户的所有域名，需要在账户中更改。它所适用的访客将与其他访客一样处理。没有速率限制规则限制请求数不小于 1 的整数总分统计周期分数来自标头按以下特征分别计数IP 地址（区分 NAT 后的访客）其他特征（每行一个）只统计到达源站的请求用另一个表达式统计计入的请求持续时间仅在超出限制时自动程序自动程序攻击模式质询整个网站上疑似自动程序的请求，跳过规则对它无效。从之前的套餐保留下来，已由超级自动程序攻击模式取代。超级自动程序攻击模式确定是自动程序选择“允许”以外的操作可能会使 Cloudflare Tunnel 断开。可能是自动程序已验证的自动程序保护静态文件也可能拦住正常的自动程序，例如加载图片的邮件客户端。针对 WordPress 优化JavaScript 检测AI 爬虫和智能体搜索智能体训练在有广告的页面上阻止在 robots.txt 中禁止启用“自动程序偏好同步”后生效。同时阻止只用于训练的爬虫。自动程序偏好同步把这些选择写入托管的 robots.txt，排在原有内容之前。AI 迷宫把不守规则的爬虫引入由链接组成的迷宫。AI 自动程序（旧版）托管的 robots.txt（旧版）没有事件全部时间范围过去 24 小时过去 7 天过去 30 天部分时刻的事件过多，无法全部显示。请求时间来源网络用户代理Ray ID事件自定义规则托管规则速率限制IP 访问规则用户代理阻止DDoS 防护自动程序防护",
 	[]uint16{
 		9, 15, 9, 12, 6, 6, 6, 9, 6, 6, 9, 6, 6, 21, 12, 12,
 		6, 9, 12, 6, 6, 12, 15, 15, 78, 51, 51, 15, 6, 12, 6, 12,
 		18, 15, 6, 6, 6, 6, 6, 27, 24, 18, 42, 12, 18, 24, 15, 12,
 		30, 24, 21, 22, 21, 12, 22, 22, 12, 34, 75, 68, 9, 9, 6, 3,
 		6, 12, 60, 54, 24, 6, 9, 21, 6, 12, 18, 27, 38, 6, 24, 30,
-		27, 15, 12, 21, 12, 6, 12, 16, 12, 13, 51, 6, 6, 6, 6, 12,
-		6, 6, 15, 12, 12, 15, 18, 11, 18,
+		27, 15, 12, 21, 12, 24, 78, 78, 30, 21, 73, 21, 24, 18, 78, 23,
+		17, 21, 6, 9, 6, 30, 24, 48, 39, 24, 71, 9, 57, 27, 32, 12,
+		6, 12, 16, 12, 13, 51, 6, 6, 6, 6, 12, 6, 6, 15, 12, 12,
+		15, 18, 11, 18,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1442,6 +1500,199 @@ func Throttle(cx *core.Scope) string { return textFor(cx, textThrottle) }
 
 // Throttle is the package's Throttle in the language of msgs.
 func (msgs Messages) Throttle() string { return msgs.text(textThrottle) }
+
+// Bots says "Bots"
+// in the language the app shows under cx.
+func Bots(cx *core.Scope) string { return textFor(cx, textBots) }
+
+// Bots is the package's Bots in the language of msgs.
+func (msgs Messages) Bots() string { return msgs.text(textBots) }
+
+// FightMode says "Bot Fight Mode"
+// in the language the app shows under cx.
+func FightMode(cx *core.Scope) string { return textFor(cx, textFightMode) }
+
+// FightMode is the package's FightMode in the language of msgs.
+func (msgs Messages) FightMode() string { return msgs.text(textFightMode) }
+
+// FightModeText says "Challenges whatever looks automated, on the whole website. Skip rules have no effect on it."
+// in the language the app shows under cx.
+func FightModeText(cx *core.Scope) string { return textFor(cx, textFightModeText) }
+
+// FightModeText is the package's FightModeText in the language of msgs.
+func (msgs Messages) FightModeText() string { return msgs.text(textFightModeText) }
+
+// FightModeLeft says "Still on from an earlier plan. Super Bot Fight Mode takes its place."
+// in the language the app shows under cx.
+func FightModeLeft(cx *core.Scope) string { return textFor(cx, textFightModeLeft) }
+
+// FightModeLeft is the package's FightModeLeft in the language of msgs.
+func (msgs Messages) FightModeLeft() string { return msgs.text(textFightModeLeft) }
+
+// SuperFightMode says "Super Bot Fight Mode"
+// in the language the app shows under cx.
+func SuperFightMode(cx *core.Scope) string { return textFor(cx, textSuperFightMode) }
+
+// SuperFightMode is the package's SuperFightMode in the language of msgs.
+func (msgs Messages) SuperFightMode() string { return msgs.text(textSuperFightMode) }
+
+// Definitely says "Definitely automated"
+// in the language the app shows under cx.
+//
+// Names a kind of requests, in a row that says what happens to them: Allow, Managed challenge or Block. So do Likely automated and Verified bots.
+func Definitely(cx *core.Scope) string { return textFor(cx, textDefinitely) }
+
+// Definitely is the package's Definitely in the language of msgs.
+func (msgs Messages) Definitely() string { return msgs.text(textDefinitely) }
+
+// DefinitelyText says "Anything but Allow can break Cloudflare Tunnel."
+// in the language the app shows under cx.
+func DefinitelyText(cx *core.Scope) string { return textFor(cx, textDefinitelyText) }
+
+// DefinitelyText is the package's DefinitelyText in the language of msgs.
+func (msgs Messages) DefinitelyText() string { return msgs.text(textDefinitelyText) }
+
+// Likely says "Likely automated"
+// in the language the app shows under cx.
+func Likely(cx *core.Scope) string { return textFor(cx, textLikely) }
+
+// Likely is the package's Likely in the language of msgs.
+func (msgs Messages) Likely() string { return msgs.text(textLikely) }
+
+// Verified says "Verified bots"
+// in the language the app shows under cx.
+func Verified(cx *core.Scope) string { return textFor(cx, textVerified) }
+
+// Verified is the package's Verified in the language of msgs.
+func (msgs Messages) Verified() string { return msgs.text(textVerified) }
+
+// StaticFiles says "Protect static files"
+// in the language the app shows under cx.
+func StaticFiles(cx *core.Scope) string { return textFor(cx, textStaticFiles) }
+
+// StaticFiles is the package's StaticFiles in the language of msgs.
+func (msgs Messages) StaticFiles() string { return msgs.text(textStaticFiles) }
+
+// StaticFilesText says "Can also stop good bots, such as mail clients that load pictures."
+// in the language the app shows under cx.
+func StaticFilesText(cx *core.Scope) string { return textFor(cx, textStaticFilesText) }
+
+// StaticFilesText is the package's StaticFilesText in the language of msgs.
+func (msgs Messages) StaticFilesText() string { return msgs.text(textStaticFilesText) }
+
+// WordPress says "Optimize for WordPress"
+// in the language the app shows under cx.
+func WordPress(cx *core.Scope) string { return textFor(cx, textWordPress) }
+
+// WordPress is the package's WordPress in the language of msgs.
+func (msgs Messages) WordPress() string { return msgs.text(textWordPress) }
+
+// Detections says "JavaScript detections"
+// in the language the app shows under cx.
+func Detections(cx *core.Scope) string { return textFor(cx, textDetections) }
+
+// Detections is the package's Detections in the language of msgs.
+func (msgs Messages) Detections() string { return msgs.text(textDetections) }
+
+// Ai says "AI crawlers and agents"
+// in the language the app shows under cx.
+func Ai(cx *core.Scope) string { return textFor(cx, textAi) }
+
+// Ai is the package's Ai in the language of msgs.
+func (msgs Messages) Ai() string { return msgs.text(textAi) }
+
+// AiSearch says "Search"
+// in the language the app shows under cx.
+//
+// The purpose an AI company's crawler has, in a row that says what happens to it. So are Agents and Training.
+func AiSearch(cx *core.Scope) string { return textFor(cx, textAiSearch) }
+
+// AiSearch is the package's AiSearch in the language of msgs.
+func (msgs Messages) AiSearch() string { return msgs.text(textAiSearch) }
+
+// AiAgents says "Agents"
+// in the language the app shows under cx.
+func AiAgents(cx *core.Scope) string { return textFor(cx, textAiAgents) }
+
+// AiAgents is the package's AiAgents in the language of msgs.
+func (msgs Messages) AiAgents() string { return msgs.text(textAiAgents) }
+
+// AiTraining says "Training"
+// in the language the app shows under cx.
+func AiTraining(cx *core.Scope) string { return textFor(cx, textAiTraining) }
+
+// AiTraining is the package's AiTraining in the language of msgs.
+func (msgs Messages) AiTraining() string { return msgs.text(textAiTraining) }
+
+// BlockOnAds says "Block on pages with ads"
+// in the language the app shows under cx.
+func BlockOnAds(cx *core.Scope) string { return textFor(cx, textBlockOnAds) }
+
+// BlockOnAds is the package's BlockOnAds in the language of msgs.
+func (msgs Messages) BlockOnAds() string { return msgs.text(textBlockOnAds) }
+
+// Disallow says "Disallow in robots.txt"
+// in the language the app shows under cx.
+func Disallow(cx *core.Scope) string { return textFor(cx, textDisallow) }
+
+// Disallow is the package's Disallow in the language of msgs.
+func (msgs Messages) Disallow() string { return msgs.text(textDisallow) }
+
+// NeedsSync says "Takes effect once Bot Preference Sync is on."
+// in the language the app shows under cx.
+func NeedsSync(cx *core.Scope) string { return textFor(cx, textNeedsSync) }
+
+// NeedsSync is the package's NeedsSync in the language of msgs.
+func (msgs Messages) NeedsSync() string { return msgs.text(textNeedsSync) }
+
+// SyncBlocks says "Also blocks crawlers that only train."
+// in the language the app shows under cx.
+func SyncBlocks(cx *core.Scope) string { return textFor(cx, textSyncBlocks) }
+
+// SyncBlocks is the package's SyncBlocks in the language of msgs.
+func (msgs Messages) SyncBlocks() string { return msgs.text(textSyncBlocks) }
+
+// Sync says "Bot Preference Sync"
+// in the language the app shows under cx.
+func Sync(cx *core.Scope) string { return textFor(cx, textSync) }
+
+// Sync is the package's Sync in the language of msgs.
+func (msgs Messages) Sync() string { return msgs.text(textSync) }
+
+// SyncText says "Puts these choices in a managed robots.txt, before your own."
+// in the language the app shows under cx.
+func SyncText(cx *core.Scope) string { return textFor(cx, textSyncText) }
+
+// SyncText is the package's SyncText in the language of msgs.
+func (msgs Messages) SyncText() string { return msgs.text(textSyncText) }
+
+// Labyrinth says "AI Labyrinth"
+// in the language the app shows under cx.
+func Labyrinth(cx *core.Scope) string { return textFor(cx, textLabyrinth) }
+
+// Labyrinth is the package's Labyrinth in the language of msgs.
+func (msgs Messages) Labyrinth() string { return msgs.text(textLabyrinth) }
+
+// LabyrinthText says "Leads crawlers that ignore the rules into a maze of links."
+// in the language the app shows under cx.
+func LabyrinthText(cx *core.Scope) string { return textFor(cx, textLabyrinthText) }
+
+// LabyrinthText is the package's LabyrinthText in the language of msgs.
+func (msgs Messages) LabyrinthText() string { return msgs.text(textLabyrinthText) }
+
+// AiBots says "AI bots (previous version)"
+// in the language the app shows under cx.
+func AiBots(cx *core.Scope) string { return textFor(cx, textAiBots) }
+
+// AiBots is the package's AiBots in the language of msgs.
+func (msgs Messages) AiBots() string { return msgs.text(textAiBots) }
+
+// ManagedRobots says "Managed robots.txt (previous version)"
+// in the language the app shows under cx.
+func ManagedRobots(cx *core.Scope) string { return textFor(cx, textManagedRobots) }
+
+// ManagedRobots is the package's ManagedRobots in the language of msgs.
+func (msgs Messages) ManagedRobots() string { return msgs.text(textManagedRobots) }
 
 // NoEvents says "No events"
 // in the language the app shows under cx.
