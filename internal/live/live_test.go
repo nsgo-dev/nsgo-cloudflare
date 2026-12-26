@@ -110,12 +110,22 @@ func readZones(t *testing.T, ctx context.Context, s *session.Session, account st
 		report(t, "access rules", many[firewall.AccessRule])(f.AccessRules(ctx, z.ID))
 		q := firewall.EventQuery{Since: now.Add(-23 * time.Hour), Until: now}
 		report(t, "events", many[firewall.Event])(f.Events(ctx, z.ID, q))
-		counts, err := f.EventCounts(ctx, z.ID, q)
-		if err != nil && strings.Contains(err.Error(), "does not have access to the path") {
-			// The Free plan has no counts, and the view tallies the events instead.
-			err = nil
+		// The Free plan has no counts, and the view tallies the events instead.
+		counted := func(err error) error {
+			if err != nil && strings.Contains(err.Error(), "does not have access to the path") {
+				return nil
+			}
+			return err
 		}
-		report(t, "event counts", many[firewall.ActionCount])(counts, err)
+		counts, err := f.EventCounts(ctx, z.ID, q)
+		report(t, "event counts", many[firewall.ActionCount])(counts, counted(err))
+		for _, by := range firewall.EventParts {
+			top, err := f.TopEvents(ctx, z.ID, q, by)
+			report(t, "events by "+string(by), many[firewall.EventShare])(top, counted(err))
+			if len(top) > 0 {
+				report(t, "events with one "+string(by), many[firewall.Event])(f.Events(ctx, z.ID, q.With(by, top[0].Value)))
+			}
+		}
 	}
 }
 
