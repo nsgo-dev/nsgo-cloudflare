@@ -272,6 +272,7 @@ var places = []struct {
 	{"gateway", "location", []string{"id:tab-locations"}, "text:Berlin office", "id:addresses"},
 	{"gateway", "lists", nil, "id:tab-lists", "text:Office networks"},
 	{"gateway", "list", []string{"id:tab-lists"}, "text:Office networks", "text:203.0.113.0/24"},
+	{"gateway", "activity", nil, "id:tab-activity", "id:rank-1"},
 	{"devices", "devices", nil, "", "text:ACME-LT-014"},
 	{"devices", "device", nil, "text:ACME-LT-014", "id:registration"},
 	{"devices", "profiles", nil, "id:tab-profiles", "text:Contractors"},

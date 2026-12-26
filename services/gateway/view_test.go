@@ -582,6 +582,11 @@ func TestPhone(t *testing.T) {
 	open(app, "lists", "Vendors", "list-page")
 	app.WaitFor("text:status.example.org", wait)
 	within("list", "entry-remove", "add-entries", "more")
+	app.Key("Escape")
+	app.WaitForGone("id:list-page", wait)
+	app.Press("id:tab-activity")
+	app.WaitFor("id:rank-1", wait)
+	within("activity", "metric-queries", "metric-blocked", "period-month", "by-policy", "outcome", "rank-1", "rank-50")
 }
 
 // TestLabels finds what stands beside its words by the name a screen reader says.

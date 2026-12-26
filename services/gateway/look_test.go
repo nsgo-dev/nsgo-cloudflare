@@ -68,6 +68,20 @@ func look(t *testing.T, app *nsgotest.App, prefix string) {
 	app.Press("id:add-entries")
 	app.WaitFor("id:entries-form", wait)
 	shot("entries-form")
+	app.Press("id:entries-form-cancel")
+	app.WaitForGone("id:entries-form", wait)
+	leave("list-page")
+	app.Press("id:tab-activity")
+	app.WaitFor("id:rank-1", wait)
+	app.WaitFor("id:chart", wait)
+	shot("activity")
+	app.Press("id:by-policy")
+	app.WaitFor("id:ranking >> text:Wiki inside", wait)
+	app.ScrollIntoView("id:rank-5")
+	shot("activity-policies")
+	app.Press("id:by-decision")
+	app.WaitForGone("id:ranking >> text:Wiki inside", wait)
+	shot("activity-decisions")
 }
 
 func TestLook(t *testing.T) {

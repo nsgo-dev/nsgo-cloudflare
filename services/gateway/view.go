@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows an account's Gateway policies, DNS locations and lists. It edits the DNS policies, the locations and the lists, and switches the policies for network and HTTP traffic on and off. It fills what holds it.
+// View shows an account's Gateway policies, DNS locations and lists, and counts its DNS queries. It edits the DNS policies, the locations and the lists, and switches the policies for network and HTTP traffic on and off. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -31,6 +31,7 @@ const (
 	tabHTTP      = "http"
 	tabLocations = "locations"
 	tabLists     = "lists"
+	tabActivity  = "activity"
 )
 
 // What loads once something needs it. The policies of every tab are one request.
@@ -39,6 +40,7 @@ const (
 	needLists      = "lists"
 	needCategories = "categories"
 	needApps       = "apps"
+	needActivity   = "activity"
 )
 
 // route is a page of the stack: the tabs when it names nothing. A form's item has no ID when it is new.
@@ -72,6 +74,8 @@ type page struct {
 	task    *kit.Task
 	confirm *kit.Confirm
 	listing *listDialogs
+	// activity is the tab that counts the queries.
+	activity *activity
 }
 
 func (v View) build(cx *core.Scope) core.Node {
@@ -84,6 +88,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.categories = load(p, needCategories, p.client.Categories)
 	p.apps = load(p, needApps, p.client.Apps)
 	p.listing = newListDialogs(p)
+	p.activity = newActivity(p)
 	cx.Effect(func() {
 		// There are thousands of applications, which most accounts name in no policy.
 		list, _ := p.policies.Get()
@@ -138,6 +143,9 @@ func (p *page) drop(key int) { p.nav.Remove(func(r route) bool { return r.key ==
 func (p *page) show(tab string) {
 	p.query.Set("")
 	p.tab.Set(tab)
+	if tab == tabActivity {
+		p.want(needActivity)
+	}
 }
 
 func (p *page) screen(cx *core.Scope) base.NavPage {
@@ -151,6 +159,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.locationsView(cx)
 		case tabLists:
 			return p.listsView(cx)
+		case tabActivity:
+			return p.activity.view(cx)
 		}
 		return p.dnsView(cx)
 	}))
@@ -160,6 +170,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.locations.Loading()
 		case tabLists:
 			return p.lists.Loading()
+		case tabActivity:
+			return p.activity.loading()
 		}
 		return p.policies.Loading()
 	}
@@ -169,6 +181,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			p.locations.Refetch()
 		case tabLists:
 			p.lists.Refetch()
+		case tabActivity:
+			p.activity.refetch()
 		default:
 			p.policies.Refetch()
 			// Policies made elsewhere may name others.
@@ -203,7 +217,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabDNS, "DNS"), option(tabNetwork, locales.Network(cx)), option(tabHTTP, "HTTP"), option(tabLocations, locales.Locations(cx)), option(tabLists, locales.Lists(cx))}}
+		option(tabDNS, "DNS"), option(tabNetwork, locales.Network(cx)), option(tabHTTP, "HTTP"), option(tabLocations, locales.Locations(cx)), option(tabLists, locales.Lists(cx)), option(tabActivity, locales.Activity(cx))}}
 	cx.Effect(func() {
 		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})

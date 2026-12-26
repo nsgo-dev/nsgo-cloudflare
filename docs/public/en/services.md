@@ -28,7 +28,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | AI | `workersai` | The model catalogue and a playground |
 | | `aigateway` | Gateways and their logs |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
-| | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists |
+| | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists, DNS queries over time and by domain, decision and policy |
 | | `devices` | Devices with the client, whose they are, revoking one, client profiles with split tunnels and local domains |
 | | `tunnels` | Cloudflare Tunnel: status, hostnames with their DNS records and origin settings, private routes and virtual networks, connectors and their live logs, tokens |
 | | `turnstile` | Widgets and their secrets |
