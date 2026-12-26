@@ -24,6 +24,24 @@ func turnstileData(s *Server) {
 	add("Sign in", "managed", "no_clearance", "world", "example.com")["offlabel"] = true
 	add("Newsletter", "invisible", "no_clearance", "world", "example.com", "blog.example.net", "news.example.net", "events.example.net")
 	add("Checkout", "non-interactive", "managed", "world", "shop.example.com")
+	// The first is busy, and nobody met the last yet.
+	solved := map[string][]int{}
+	for i, w := range widgets[:len(widgets)-1] {
+		solved[w["sitekey"].(string)] = [][]int{{18420, 1310, 15240, 15980, 214}, {2960, 0, 2610, 2570, 9}}[i]
+	}
+	s.HandleGraphQL("turnstileAdaptiveGroups", func(r *Request) Response {
+		var in struct {
+			Variables struct{ Account, Sitekey string }
+		}
+		r.Decode(&in)
+		events := []map[string]any{}
+		for i, n := range solved[in.Variables.Sitekey] {
+			if n > 0 {
+				events = append(events, map[string]any{"count": n, "dimensions": map[string]any{"eventType": []string{"challenge_issued", "challenge_interactive_solved", "challenge_non_interactive_solved", "challenge_non_interactive_siteverify_solved", "challenge_siteverify_failed_invalid_token"}[i]}})
+			}
+		}
+		return workersGraph(map[string]any{"events": events})
+	})
 	public := func(w map[string]any) map[string]any {
 		shown := map[string]any{}
 		for k, v := range w {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 	"github.com/nsgo-dev/nsgo/ui/editor"
@@ -285,6 +286,7 @@ type detail struct {
 	cx       *core.Scope
 	sitekey  string
 	widget   *core.Resource[Widget]
+	solves   *core.Resource[Solves]
 	reveal   *core.Signal[bool]
 	language *core.Signal[string]
 	rotating *core.Signal[bool]
@@ -295,6 +297,9 @@ func newDetail(p *page, cx *core.Scope, r route) *detail {
 	d := &detail{page: p, cx: cx, sitekey: r.widget.Sitekey, reveal: core.NewSignal(cx, r.reveal), language: core.NewSignal(cx, Languages[0]), rotating: core.NewSignal(cx, false), drop: core.NewSignal(cx, false)}
 	d.widget = core.NewResourceWithValue(cx, r.widget, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Widget, error) {
 		return p.client.Get(ctx, p.AccountID, d.sitekey)
+	})
+	d.solves = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Solves, error) {
+		return p.client.Solves(ctx, p.AccountID, d.sitekey)
 	})
 	return d
 }
@@ -313,7 +318,10 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 	}}
 	body := core.Group{kit.Async[Widget]{Resource: d.widget, Then: func(cx *core.Scope, _ func() Widget) core.Node { return d.sections(cx) }}, d.rotateForm(cx)}
 	return kit.Page{TitleFunc: func() string { return d.now().Name }, Body: body, Back: func() { d.nav.Pop(1) }, TestID: "widget-page",
-		Actions: []core.Node{kit.Refresh(cx, d.widget.Loading, d.widget.Refetch), d.menu(cx), edit}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.widget.Loading() || d.solves.Loading() }, func() {
+			d.widget.Refetch()
+			d.solves.Refetch()
+		}), d.menu(cx), edit}}.Screen(cx)
 }
 
 func (d *detail) menu(cx *core.Scope) core.Node {
@@ -348,6 +356,7 @@ func (d *detail) sections(cx *core.Scope) core.Node {
 			kit.Value(cx, locales.Sitekey(cx), func() string { return d.now().Sitekey }),
 			d.secret(cx),
 		}},
+		ui.FormSection{Title: locales.SolvesTitle(cx, SolvesDays), TestID: "solves", Children: []core.Node{kit.Async[Solves]{Resource: d.solves, Style: core.Style{MinHeight: core.Pt(56)}, Then: solvesRows}.Render(cx)}},
 		ui.FormSection{Title: locales.Settings(cx), Children: []core.Node{
 			ui.FormRow{Title: locales.Domains(cx), DetailFunc: func() string { return domainsText(cx, d.now()) }},
 			row(locales.Mode(cx), func() string { return modeText(cx, d.now().Mode) }),
@@ -362,6 +371,26 @@ func (d *detail) sections(cx *core.Scope) core.Node {
 		snippet(cx, locales.Server(cx), "server-code", ui.Tabs[string]{Options: languages, Value: d.language.Get, OnChange: d.language.Set, Label: locales.Language(cx), Size: ui.SizeSmall, TestID: "language"},
 			d.language.Get, func() string { return d.now().CheckSnippet(d.language.Get()) }),
 	)
+}
+
+// solvesRows are the numbers of a widget's challenges.
+func solvesRows(cx *core.Scope, get func() Solves) core.Node {
+	count := func(id, title string, n func(Solves) int) core.Node {
+		return ui.FormRow{Title: title, Value: func() string { return kit.Count(cx, float64(n(get()))) }, TestID: id}
+	}
+	return core.Group{
+		count("issued", locales.Issued(cx), func(s Solves) int { return s.Issued }),
+		ui.FormRow{Title: locales.SolveRate(cx), TestID: "solve-rate", Value: func() string {
+			if get().Issued == 0 {
+				return "—"
+			}
+			return i18n.FormatPercent(cx.Env().Language(), get().Rate())
+		}},
+		count("non-interactive", locales.SolvedAlone(cx), func(s Solves) int { return s.NonInteractive }),
+		count("interactive", locales.SolvedClick(cx), func(s Solves) int { return s.Interactive }),
+		count("accepted", locales.TokensAccepted(cx), func(s Solves) int { return s.Accepted }),
+		count("refused", locales.TokensRefused(cx), func(s Solves) int { return s.Refused }),
+	}
 }
 
 // secretExpiry is how long a copied secret stays on the clipboard.

@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -57,6 +58,7 @@ var Parameters = map[string][]string{
 	"RemoveDomain": {"domain"},
 	"BadDomain":    {"domain"},
 	"DeleteTitle":  {"name"},
+	"SolvesTitle":  {"days"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -68,6 +70,7 @@ type Translation struct {
 	RemoveDomain func(domain string) string
 	BadDomain    func(domain string) string
 	DeleteTitle  func(name string) string
+	SolvesTitle  func(days int) string
 }
 
 var supplyMu sync.Mutex
@@ -123,6 +126,12 @@ const (
 	textDeleteWidget
 	textDeleteText
 	textDeleted
+	textIssued
+	textSolveRate
+	textSolvedAlone
+	textSolvedClick
+	textTokensAccepted
+	textTokensRefused
 	numTexts
 )
 
@@ -176,6 +185,12 @@ var keyOfText = [numTexts]string{
 	"deleteWidget",
 	"deleteText",
 	"deleted",
+	"issued",
+	"solveRate",
+	"solvedAlone",
+	"solvedClick",
+	"tokensAccepted",
+	"tokensRefused",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -227,6 +242,12 @@ This widget was changed elsewhere. Refresh, then try again.
 Delete widget
 Pages with this widget no longer verify their visitors, and its secret key stops working. This cannot be undone.
 Widget deleted
+Challenges
+Solved
+Solved without a click
+Solved with a click
+Tokens verified
+Tokens refused
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -278,6 +299,12 @@ Turnstile
 删除小组件
 使用此小组件的页面将无法再验证访客，其私密密钥也会失效。此操作无法撤销。
 小组件已删除
+质询
+通过率
+无需点击即通过
+点击后通过
+验证成功的令牌
+被拒绝的令牌
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -353,6 +380,7 @@ func init() {
 		i18n.MessageSpec{Key: "removeDomain", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badDomain", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "solvesTitle", Params: []i18n.Param{{Name: "days", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -394,6 +422,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteTitle != nil {
 		s.DeleteTitle = t.DeleteTitle
+	}
+	if t.SolvesTitle != nil {
+		s.SolvesTitle = t.SolvesTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -868,3 +899,105 @@ func Deleted(cx *core.Scope) string { return textFor(cx, textDeleted) }
 
 // Deleted is the package's Deleted in the language of msgs.
 func (msgs Messages) Deleted() string { return msgs.text(textDeleted) }
+
+// SolvesTitle says "Last {days, plural, one {# day} other {# days}}"
+// in the language the app shows under cx.
+func SolvesTitle(cx *core.Scope, days int) string { return For(cx).SolvesTitle(days) }
+
+// SolvesTitle is the package's SolvesTitle in the language of msgs.
+func (msgs Messages) SolvesTitle(days int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SolvesTitle(days))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "solvesTitle", days); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SolvesTitle; f != nil {
+					return f(days)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "solvesTitle", days); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SolvesTitle; f != nil {
+					return f(days)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			b.WriteString("Last ")
+			switch i18n.Cardinal("en", float64(days)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(days))))
+				b.WriteString(" day")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(days))))
+				b.WriteString(" days")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(days)) {
+			default:
+				b.WriteString("最近 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(days)))
+				b.WriteString(" 天")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Issued says "Challenges"
+// in the language the app shows under cx.
+func Issued(cx *core.Scope) string { return textFor(cx, textIssued) }
+
+// Issued is the package's Issued in the language of msgs.
+func (msgs Messages) Issued() string { return msgs.text(textIssued) }
+
+// SolveRate says "Solved"
+// in the language the app shows under cx.
+func SolveRate(cx *core.Scope) string { return textFor(cx, textSolveRate) }
+
+// SolveRate is the package's SolveRate in the language of msgs.
+func (msgs Messages) SolveRate() string { return msgs.text(textSolveRate) }
+
+// SolvedAlone says "Solved without a click"
+// in the language the app shows under cx.
+func SolvedAlone(cx *core.Scope) string { return textFor(cx, textSolvedAlone) }
+
+// SolvedAlone is the package's SolvedAlone in the language of msgs.
+func (msgs Messages) SolvedAlone() string { return msgs.text(textSolvedAlone) }
+
+// SolvedClick says "Solved with a click"
+// in the language the app shows under cx.
+func SolvedClick(cx *core.Scope) string { return textFor(cx, textSolvedClick) }
+
+// SolvedClick is the package's SolvedClick in the language of msgs.
+func (msgs Messages) SolvedClick() string { return msgs.text(textSolvedClick) }
+
+// TokensAccepted says "Tokens verified"
+// in the language the app shows under cx.
+func TokensAccepted(cx *core.Scope) string { return textFor(cx, textTokensAccepted) }
+
+// TokensAccepted is the package's TokensAccepted in the language of msgs.
+func (msgs Messages) TokensAccepted() string { return msgs.text(textTokensAccepted) }
+
+// TokensRefused says "Tokens refused"
+// in the language the app shows under cx.
+func TokensRefused(cx *core.Scope) string { return textFor(cx, textTokensRefused) }
+
+// TokensRefused is the package's TokensRefused in the language of msgs.
+func (msgs Messages) TokensRefused() string { return msgs.text(textTokensRefused) }

@@ -46,7 +46,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Gateway | `teams`, `account_analytics` (read) |
 | Devices | `teams` |
 | Tunnels | `argotunnel`, `dns`, `zone` (read) |
-| Turnstile | `challenge_widgets` |
+| Turnstile | `challenge_widgets`, `account_analytics` (read) |
 | Account and profile | `account_settings` |
 | Members | `account_settings`, `zone` (read) |
 | API tokens | `account_api_tokens` (read), `zone` (read) |

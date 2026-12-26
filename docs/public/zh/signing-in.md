@@ -46,7 +46,7 @@ order: 5
 | Gateway | `teams`、`account_analytics`（read） |
 | 设备 | `teams` |
 | 隧道 | `argotunnel`、`dns`、`zone`（read） |
-| Turnstile | `challenge_widgets` |
+| Turnstile | `challenge_widgets`、`account_analytics`（read） |
 | 账户与个人资料 | `account_settings` |
 | 成员 | `account_settings`、`zone`（read） |
 | API 令牌 | `account_api_tokens`（read）、`zone`（read） |
