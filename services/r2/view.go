@@ -33,6 +33,7 @@ const (
 	pageSettings  = "settings"
 	pageCORS      = "cors"
 	pageLifecycle = "lifecycle"
+	pageLocks     = "locks"
 	pageKeys      = "keys"
 )
 
@@ -79,7 +80,7 @@ func (v View) build(cx *core.Scope) core.Node {
 			return p.objectsPage(cx, r)
 		case pageSettings:
 			return p.settingsPage(cx, r.Bucket)
-		case pageCORS, pageLifecycle:
+		case pageCORS, pageLifecycle, pageLocks:
 			return p.rulesPage(cx, r)
 		case pageKeys:
 			return p.keysPage(cx, r.Bucket.Ref)

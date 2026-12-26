@@ -96,6 +96,8 @@ var Parameters = map[string][]string{
 	"AbortWhen":               {"when"},
 	"After":                   {"span"},
 	"OnDay":                   {"day"},
+	"KeptFor":                 {"span"},
+	"KeptUntil":               {"day"},
 	"RemoveNotification":      {"queue", "keys"},
 	"RemoveNotificationTitle": {"queue"},
 	"BadJson":                 {"line", "error_"},
@@ -152,6 +154,8 @@ type Translation struct {
 	AbortWhen               func(when string) string
 	After                   func(span string) string
 	OnDay                   func(day string) string
+	KeptFor                 func(span string) string
+	KeptUntil               func(day string) string
 	RemoveNotification      func(queue string, keys string) string
 	RemoveNotificationTitle func(queue string) string
 	BadJson                 func(line int, error_ string) string
@@ -209,6 +213,15 @@ const (
 	textSelectAll
 	textDeselect
 	textLoadMore
+	textNewFolder
+	textNewFolderTitle
+	textFolderExists
+	textUploadAs
+	textUploadAsTitle
+	textChooseFiles
+	textTypeOfFile
+	textTypeRule
+	textClassOfBucket
 	textGoTo
 	textGoToTitle
 	textPath
@@ -301,6 +314,19 @@ const (
 	textNoCors
 	textLifecycle
 	textNoLifecycle
+	textLocks
+	textLocksNote
+	textNoLocks
+	textAddLock
+	textLockExists
+	textRemoveLockText
+	textKeep
+	textForDays
+	textUntilDate
+	textForever
+	textDays
+	textDate
+	textKeptForever
 	textNotifications
 	textNoNotifications
 	textAddNotification
@@ -376,6 +402,15 @@ var keyOfText = [numTexts]string{
 	"selectAll",
 	"deselect",
 	"loadMore",
+	"newFolder",
+	"newFolderTitle",
+	"folderExists",
+	"uploadAs",
+	"uploadAsTitle",
+	"chooseFiles",
+	"typeOfFile",
+	"typeRule",
+	"classOfBucket",
 	"goTo",
 	"goToTitle",
 	"path",
@@ -468,6 +503,19 @@ var keyOfText = [numTexts]string{
 	"noCors",
 	"lifecycle",
 	"noLifecycle",
+	"locks",
+	"locksNote",
+	"noLocks",
+	"addLock",
+	"lockExists",
+	"removeLockText",
+	"keep",
+	"forDays",
+	"untilDate",
+	"forever",
+	"days",
+	"date",
+	"keptForever",
 	"notifications",
 	"noNotifications",
 	"addNotification",
@@ -541,6 +589,15 @@ More
 Select all
 Deselect
 Load more
+New folder…
+New folder
+There is a folder with this name.
+Upload with options…
+Upload with options
+Choose files
+By each file
+A type such as text/css
+The bucket's
 Go to folder…
 Go to folder
 Path
@@ -633,6 +690,19 @@ CORS rules
 No rules
 Lifecycle rules
 No rules
+Bucket lock rules
+Locked objects cannot be deleted or overwritten, by lifecycle rules either.
+No rules
+Add lock rule
+Another rule has this name.
+What no other rule keeps can be deleted and overwritten again.
+Keep objects
+For some days
+Until a date
+Indefinitely
+Days
+Date
+kept indefinitely
 Event notifications
 No notifications
 Add notification
@@ -706,6 +776,15 @@ R2
 全选
 取消选择
 加载更多
+新建文件夹…
+新建文件夹
+已有同名的文件夹。
+按选项上传…
+按选项上传
+选择文件
+按文件自动判断
+应为类似 text/css 的类型
+与存储桶相同
 前往文件夹…
 前往文件夹
 路径
@@ -798,6 +877,19 @@ CORS 规则
 没有规则
 生命周期规则
 没有规则
+存储桶锁定规则
+被锁定的对象无法删除或覆盖，生命周期规则也不例外。
+没有规则
+添加锁定规则
+已有同名的规则。
+没有其他规则保留的对象将可以再次被删除和覆盖。
+保留对象
+若干天
+直到某日
+无限期
+天数
+日期
+无限期保留
 事件通知
 没有通知
 添加通知
@@ -938,6 +1030,8 @@ func init() {
 		i18n.MessageSpec{Key: "abortWhen", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "after", Params: []i18n.Param{{Name: "span", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "onDay", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "keptFor", Params: []i18n.Param{{Name: "span", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "keptUntil", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotification", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}, {Name: "keys", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotificationTitle", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badJson", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}, {Name: "error", Kind: i18n.ParamString}}},
@@ -1100,6 +1194,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.OnDay != nil {
 		s.OnDay = t.OnDay
+	}
+	if t.KeptFor != nil {
+		s.KeptFor = t.KeptFor
+	}
+	if t.KeptUntil != nil {
+		s.KeptUntil = t.KeptUntil
 	}
 	if t.RemoveNotification != nil {
 		s.RemoveNotification = t.RemoveNotification
@@ -1644,6 +1744,69 @@ func (msgs Messages) LoadedSoFar(n int) string {
 		}
 	}
 }
+
+// NewFolder says "New folder…"
+// in the language the app shows under cx.
+func NewFolder(cx *core.Scope) string { return textFor(cx, textNewFolder) }
+
+// NewFolder is the package's NewFolder in the language of msgs.
+func (msgs Messages) NewFolder() string { return msgs.text(textNewFolder) }
+
+// NewFolderTitle says "New folder"
+// in the language the app shows under cx.
+func NewFolderTitle(cx *core.Scope) string { return textFor(cx, textNewFolderTitle) }
+
+// NewFolderTitle is the package's NewFolderTitle in the language of msgs.
+func (msgs Messages) NewFolderTitle() string { return msgs.text(textNewFolderTitle) }
+
+// FolderExists says "There is a folder with this name."
+// in the language the app shows under cx.
+func FolderExists(cx *core.Scope) string { return textFor(cx, textFolderExists) }
+
+// FolderExists is the package's FolderExists in the language of msgs.
+func (msgs Messages) FolderExists() string { return msgs.text(textFolderExists) }
+
+// UploadAs says "Upload with options…"
+// in the language the app shows under cx.
+func UploadAs(cx *core.Scope) string { return textFor(cx, textUploadAs) }
+
+// UploadAs is the package's UploadAs in the language of msgs.
+func (msgs Messages) UploadAs() string { return msgs.text(textUploadAs) }
+
+// UploadAsTitle says "Upload with options"
+// in the language the app shows under cx.
+func UploadAsTitle(cx *core.Scope) string { return textFor(cx, textUploadAsTitle) }
+
+// UploadAsTitle is the package's UploadAsTitle in the language of msgs.
+func (msgs Messages) UploadAsTitle() string { return msgs.text(textUploadAsTitle) }
+
+// ChooseFiles says "Choose files"
+// in the language the app shows under cx.
+func ChooseFiles(cx *core.Scope) string { return textFor(cx, textChooseFiles) }
+
+// ChooseFiles is the package's ChooseFiles in the language of msgs.
+func (msgs Messages) ChooseFiles() string { return msgs.text(textChooseFiles) }
+
+// TypeOfFile says "By each file"
+// in the language the app shows under cx.
+func TypeOfFile(cx *core.Scope) string { return textFor(cx, textTypeOfFile) }
+
+// TypeOfFile is the package's TypeOfFile in the language of msgs.
+func (msgs Messages) TypeOfFile() string { return msgs.text(textTypeOfFile) }
+
+// TypeRule says "A type such as text/css"
+// in the language the app shows under cx.
+func TypeRule(cx *core.Scope) string { return textFor(cx, textTypeRule) }
+
+// TypeRule is the package's TypeRule in the language of msgs.
+func (msgs Messages) TypeRule() string { return msgs.text(textTypeRule) }
+
+// ClassOfBucket says "The bucket's"
+// in the language the app shows under cx.
+func ClassOfBucket(cx *core.Scope) string { return textFor(cx, textClassOfBucket) }
+
+// ClassOfBucket is the package's ClassOfBucket in the language of msgs.
+func (msgs Messages) ClassOfBucket() string { return msgs.text(textClassOfBucket) }
 
 // GoTo says "Go to folder…"
 // in the language the app shows under cx.
@@ -3891,6 +4054,183 @@ func (msgs Messages) OnDay(day string) string {
 		}
 	}
 }
+
+// Locks says "Bucket lock rules"
+// in the language the app shows under cx.
+func Locks(cx *core.Scope) string { return textFor(cx, textLocks) }
+
+// Locks is the package's Locks in the language of msgs.
+func (msgs Messages) Locks() string { return msgs.text(textLocks) }
+
+// LocksNote says "Locked objects cannot be deleted or overwritten, by lifecycle rules either."
+// in the language the app shows under cx.
+func LocksNote(cx *core.Scope) string { return textFor(cx, textLocksNote) }
+
+// LocksNote is the package's LocksNote in the language of msgs.
+func (msgs Messages) LocksNote() string { return msgs.text(textLocksNote) }
+
+// NoLocks says "No rules"
+// in the language the app shows under cx.
+func NoLocks(cx *core.Scope) string { return textFor(cx, textNoLocks) }
+
+// NoLocks is the package's NoLocks in the language of msgs.
+func (msgs Messages) NoLocks() string { return msgs.text(textNoLocks) }
+
+// AddLock says "Add lock rule"
+// in the language the app shows under cx.
+func AddLock(cx *core.Scope) string { return textFor(cx, textAddLock) }
+
+// AddLock is the package's AddLock in the language of msgs.
+func (msgs Messages) AddLock() string { return msgs.text(textAddLock) }
+
+// LockExists says "Another rule has this name."
+// in the language the app shows under cx.
+func LockExists(cx *core.Scope) string { return textFor(cx, textLockExists) }
+
+// LockExists is the package's LockExists in the language of msgs.
+func (msgs Messages) LockExists() string { return msgs.text(textLockExists) }
+
+// RemoveLockText says "What no other rule keeps can be deleted and overwritten again."
+// in the language the app shows under cx.
+func RemoveLockText(cx *core.Scope) string { return textFor(cx, textRemoveLockText) }
+
+// RemoveLockText is the package's RemoveLockText in the language of msgs.
+func (msgs Messages) RemoveLockText() string { return msgs.text(textRemoveLockText) }
+
+// Keep says "Keep objects"
+// in the language the app shows under cx.
+func Keep(cx *core.Scope) string { return textFor(cx, textKeep) }
+
+// Keep is the package's Keep in the language of msgs.
+func (msgs Messages) Keep() string { return msgs.text(textKeep) }
+
+// ForDays says "For some days"
+// in the language the app shows under cx.
+func ForDays(cx *core.Scope) string { return textFor(cx, textForDays) }
+
+// ForDays is the package's ForDays in the language of msgs.
+func (msgs Messages) ForDays() string { return msgs.text(textForDays) }
+
+// UntilDate says "Until a date"
+// in the language the app shows under cx.
+func UntilDate(cx *core.Scope) string { return textFor(cx, textUntilDate) }
+
+// UntilDate is the package's UntilDate in the language of msgs.
+func (msgs Messages) UntilDate() string { return msgs.text(textUntilDate) }
+
+// Forever says "Indefinitely"
+// in the language the app shows under cx.
+func Forever(cx *core.Scope) string { return textFor(cx, textForever) }
+
+// Forever is the package's Forever in the language of msgs.
+func (msgs Messages) Forever() string { return msgs.text(textForever) }
+
+// Days says "Days"
+// in the language the app shows under cx.
+func Days(cx *core.Scope) string { return textFor(cx, textDays) }
+
+// Days is the package's Days in the language of msgs.
+func (msgs Messages) Days() string { return msgs.text(textDays) }
+
+// Date says "Date"
+// in the language the app shows under cx.
+func Date(cx *core.Scope) string { return textFor(cx, textDate) }
+
+// Date is the package's Date in the language of msgs.
+func (msgs Messages) Date() string { return msgs.text(textDate) }
+
+// KeptFor says "kept for {span}"
+// in the language the app shows under cx.
+func KeptFor(cx *core.Scope, span string) string { return For(cx).KeptFor(span) }
+
+// KeptFor is the package's KeptFor in the language of msgs.
+func (msgs Messages) KeptFor(span string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeptFor(span))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keptFor", span); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeptFor; f != nil {
+					return f(span)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keptFor", span); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeptFor; f != nil {
+					return f(span)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "kept for " + msgs.arg(span)
+		case "zh-Hans":
+			return "保留 " + span
+		}
+	}
+}
+
+// KeptUntil says "kept until {day}"
+// in the language the app shows under cx.
+func KeptUntil(cx *core.Scope, day string) string { return For(cx).KeptUntil(day) }
+
+// KeptUntil is the package's KeptUntil in the language of msgs.
+func (msgs Messages) KeptUntil(day string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeptUntil(day))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keptUntil", day); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeptUntil; f != nil {
+					return f(day)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keptUntil", day); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeptUntil; f != nil {
+					return f(day)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "kept until " + msgs.arg(day)
+		case "zh-Hans":
+			return "保留至 " + day
+		}
+	}
+}
+
+// KeptForever says "kept indefinitely"
+// in the language the app shows under cx.
+func KeptForever(cx *core.Scope) string { return textFor(cx, textKeptForever) }
+
+// KeptForever is the package's KeptForever in the language of msgs.
+func (msgs Messages) KeptForever() string { return msgs.text(textKeptForever) }
 
 // Notifications says "Event notifications"
 // in the language the app shows under cx.
