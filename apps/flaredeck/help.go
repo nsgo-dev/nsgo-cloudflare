@@ -49,5 +49,5 @@ func (s *state) help(cx *core.Scope) ui.SettingsCategory {
 		leads("guides", locales.Guides(cx), "nsgo.dev", locales.GuidesAddress(cx)),
 		leads("report", locales.Report(cx), "github.com", issues),
 		{ID: "version", Title: locales.Version(cx), Description: about(cx), Control: kit.CopyButton(cx, locales.Version(cx), func() string { return about(cx) })},
-	}}}}
+	}}, s.diagnostics(cx)}}
 }

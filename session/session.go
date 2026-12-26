@@ -2,8 +2,10 @@
 package session
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -91,6 +93,8 @@ type Request struct {
 	Path string
 	// Status is the answer's, 0 when none came.
 	Status int
+	// Code is Cloudflare's for why it refused, 0 when it did not or gave none.
+	Code int64
 	// Duration is how long the answer took to begin.
 	Duration time.Duration
 	// RayID names the request in Cloudflare's own logs.
@@ -171,11 +175,40 @@ func (s *Session) exchange(req *http.Request, next option.MiddlewareNext) (*http
 	resp, err := next(req)
 	r := Request{Method: req.Method, Path: s.path(req), Duration: time.Since(start)}
 	if err == nil {
-		r.Status, r.RayID = resp.StatusCode, resp.Header.Get("Cf-Ray")
+		r.Status, r.RayID, r.Code = resp.StatusCode, resp.Header.Get("Cf-Ray"), refusalCode(resp)
 	}
 	s.onRequest(r)
 	return resp, err
 }
+
+// refusalCode is the first problem's code in a refusal, whose body is still there to read.
+func refusalCode(resp *http.Response) int64 {
+	if resp.StatusCode < http.StatusBadRequest || resp.Body == nil {
+		return 0
+	}
+	// A refusal is short, and a page of a proxy's is none.
+	start, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	rest := io.Reader(resp.Body)
+	if err != nil {
+		rest = broken{err}
+	}
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(start), rest), resp.Body}
+	var answer struct {
+		Errors []Problem `json:"errors"`
+	}
+	if json.Unmarshal(start, &answer) != nil || len(answer.Errors) == 0 {
+		return 0
+	}
+	return answer.Errors[0].Code
+}
+
+// broken is a body that ends in an error.
+type broken struct{ err error }
+
+func (b broken) Read([]byte) (int, error) { return 0, b.err }
 
 // path is where req goes, relative to the API's base.
 func (s *Session) path(req *http.Request) string {

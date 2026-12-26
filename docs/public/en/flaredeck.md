@@ -87,6 +87,12 @@ Click a column's title to sort a list by it, and again for the other way round. 
 
 **Settings > General > Notifications** tells you what ended while you are in another app: a deployment or a build whose page you left open, a file upload, an import or an export, and a tunnel in sight that went down. It is off until you turn it on, and the system then asks for your permission. A press on a notification opens the service it is about, unless a dialog is open in the window. Flaredeck has to be running: nothing is sent by a server. While you are away, the tunnels you left open are asked for once a minute. A phone suspends apps in the background, so what ends then shows when you come back.
 
+## When something goes wrong
+
+**Settings > Help > Diagnostic log** keeps a line for each request to Cloudflare from then on: when, its method, its path with a placeholder for every ID and name, the status, how long it took and Cloudflare's error code. It has no address, query, header, content or credential, stays in memory, and is gone when you turn it off or quit. **Save** writes it to a file you choose.
+
+After a crash, Flaredeck offers to save the report of it, which the settings keep until you do. Look through it before you pass it on: the message of an error may have a name in it. Nothing is ever sent by itself.
+
 ## More than one window
 
 On Windows and Linux, **File > New window** opens another window with the same sign-in, at the page of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.
