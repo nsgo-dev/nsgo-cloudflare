@@ -71,6 +71,12 @@ var Parameters = map[string][]string{
 	"ResultN":           {"n", "statement"},
 	"Changed":           {"n"},
 	"Usage":             {"read", "written", "time_"},
+	"RunCount":          {"n"},
+	"OnAverage":         {"time_"},
+	"ReadWritten":       {"read", "written"},
+	"Returned":          {"share"},
+	"Highest":           {"n"},
+	"Helps":             {"n", "rows", "runs"},
 	"RoundedNote":       {"column"},
 	"RiskTitle":         {"n"},
 	"RiskAllRows":       {"statement"},
@@ -111,6 +117,12 @@ type Translation struct {
 	ResultN           func(n string, statement string) string
 	Changed           func(n int) string
 	Usage             func(read string, written string, time_ string) string
+	RunCount          func(n int) string
+	OnAverage         func(time_ string) string
+	ReadWritten       func(read string, written string) string
+	Returned          func(share string) string
+	Highest           func(n string) string
+	Helps             func(n int, rows string, runs string) string
 	RoundedNote       func(column string) string
 	RiskTitle         func(n int) string
 	RiskAllRows       func(statement string) string
@@ -238,6 +250,16 @@ const (
 	textReadQueries
 	textWriteQueries
 	textLatency
+	textTopStatements
+	textSortBy
+	textTotalTime
+	textRuns
+	textNoStatements
+	textShowMore
+	textRecommendedIndexes
+	textRecommendedNote
+	textHighPriority
+	textToConsole
 	textCopyCsv
 	textSaveCsv
 	textCopied
@@ -403,6 +425,16 @@ var keyOfText = [numTexts]string{
 	"readQueries",
 	"writeQueries",
 	"latency",
+	"topStatements",
+	"sortBy",
+	"totalTime",
+	"runs",
+	"noStatements",
+	"showMore",
+	"recommendedIndexes",
+	"recommendedNote",
+	"highPriority",
+	"toConsole",
 	"copyCsv",
 	"saveCsv",
 	"copied",
@@ -462,7 +494,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyCreate tableCreateTable createdPrimary keyDefaultConstraintsAdd columnRemoveRename tableRenameTable renamedDelete tableThe table and its rows are deleted for good.Table deletedDelete viewThe rows it shows stay in their tables.View deletedColumn addedColumn renamedDelete columnColumn deletedLoad moreNo rowsNo rows matchFilterColumnComparisonValueisis notcontainsstarts withis less thanis at mostis more thanis at leastis NULLis not NULLMoreDefinitionQuery in consolecomputedToo long to edit hereAdd rowAddRow addedThe table did not keep the row. One of its triggers may have turned it away.Row savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90Copy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
+var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyCreate tableCreateTable createdPrimary keyDefaultConstraintsAdd columnRemoveRename tableRenameTable renamedDelete tableThe table and its rows are deleted for good.Table deletedDelete viewThe rows it shows stay in their tables.View deletedColumn addedColumn renamedDelete columnColumn deletedLoad moreNo rowsNo rows matchFilterColumnComparisonValueisis notcontainsstarts withis less thanis at mostis more thanis at leastis NULLis not NULLMoreDefinitionQuery in consolecomputedToo long to edit hereAdd rowAddRow addedThe table did not keep the row. One of its triggers may have turned it away.Row savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90StatementsSort byTotal timeRunsNo statements in this periodShow moreRecommended indexesSuggested by AI from recent statements. An index takes storage, and every write to its table writes to it too.High priorityOpen in consoleCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
 	[]uint16{
 		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
 		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 7, 8, 7, 13,
@@ -470,14 +502,15 @@ var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo database
 		6, 12, 6, 13, 12, 44, 13, 11, 39, 12, 12, 14, 13, 14, 9, 7,
 		13, 6, 6, 10, 5, 2, 6, 8, 11, 12, 10, 12, 11, 7, 11, 4,
 		10, 16, 8, 21, 7, 3, 9, 76, 9, 11, 68, 16, 14, 3, 13, 17,
-		6, 14, 9, 12, 12, 13, 12, 11, 11, 6, 7, 2, 12, 6, 8, 64,
-		53, 35, 15, 11, 9, 9, 6, 15, 9, 6, 105, 16, 22, 72, 31, 53,
-		102, 10, 7, 21, 8, 31, 6, 5, 126, 7, 6, 8, 11, 22, 26, 11,
-		16, 9, 13, 4, 10, 7, 72, 17, 23, 7, 11, 15, 79, 16, 12,
+		6, 14, 9, 12, 12, 13, 12, 10, 7, 10, 4, 28, 9, 19, 110, 13,
+		15, 11, 11, 6, 7, 2, 12, 6, 8, 64, 53, 35, 15, 11, 9, 9,
+		6, 15, 9, 6, 105, 16, 22, 72, 31, 53, 102, 10, 7, 21, 8, 31,
+		6, 5, 126, 7, 6, 8, 11, 22, 26, 11, 16, 9, 13, 4, 10, 7,
+		72, 17, 23, 7, 11, 15, 79, 16, 12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读创建表创建表已创建主键默认值约束添加列移除重命名表重命名表已重命名删除表表和其中的行将被永久删除。表已删除删除视图它显示的行仍保留在原来的表中。视图已删除列已添加列已重命名删除列列已删除加载更多没有数据没有匹配的行筛选列比较值等于不等于包含开头是小于小于等于大于大于等于为 NULL不为 NULL更多定义在控制台中查询自动计算内容过长，无法在此编辑添加行添加行已添加表没有保留这一行，可能被它的触发器拒绝了。行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
+var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读创建表创建表已创建主键默认值约束添加列移除重命名表重命名表已重命名删除表表和其中的行将被永久删除。表已删除删除视图它显示的行仍保留在原来的表中。视图已删除列已添加列已重命名删除列列已删除加载更多没有数据没有匹配的行筛选列比较值等于不等于包含开头是小于小于等于大于大于等于为 NULL不为 NULL更多定义在控制台中查询自动计算内容过长，无法在此编辑添加行添加行已添加表没有保留这一行，可能被它的触发器拒绝了。行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90语句排序方式总耗时运行次数这段时间没有语句显示更多推荐的索引由 AI 根据最近的语句推荐。索引会占用存储空间，每次写入表时也要写入索引。高优先级在控制台中打开复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
 	[]uint16{
 		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
 		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 6, 9,
@@ -485,10 +518,11 @@ var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没�
 		6, 12, 9, 15, 9, 39, 12, 12, 45, 15, 12, 15, 9, 12, 12, 12,
 		18, 6, 3, 6, 3, 6, 9, 6, 9, 6, 12, 6, 12, 8, 11, 6,
 		6, 21, 12, 33, 9, 6, 12, 63, 12, 12, 66, 18, 10, 6, 12, 15,
-		6, 15, 12, 12, 9, 9, 12, 13, 13, 9, 9, 2, 9, 6, 10, 57,
-		50, 30, 15, 9, 9, 9, 6, 17, 9, 6, 105, 18, 18, 68, 21, 50,
-		96, 6, 12, 24, 9, 30, 6, 6, 132, 9, 6, 12, 9, 18, 18, 12,
-		12, 18, 18, 6, 9, 6, 66, 18, 18, 9, 12, 15, 77, 18, 15,
+		6, 15, 12, 12, 9, 9, 12, 6, 12, 9, 12, 24, 12, 15, 106, 12,
+		21, 13, 13, 9, 9, 2, 9, 6, 10, 57, 50, 30, 15, 9, 9, 9,
+		6, 17, 9, 6, 105, 18, 18, 68, 21, 50, 96, 6, 12, 24, 9, 30,
+		6, 6, 132, 9, 6, 12, 9, 18, 18, 12, 12, 18, 18, 6, 9, 6,
+		66, 18, 18, 9, 12, 15, 77, 18, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -577,6 +611,12 @@ func init() {
 		i18n.MessageSpec{Key: "resultN", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "statement", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "changed", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "usage", Params: []i18n.Param{{Name: "read", Kind: i18n.ParamString}, {Name: "written", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "runCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "onAverage", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "readWritten", Params: []i18n.Param{{Name: "read", Kind: i18n.ParamString}, {Name: "written", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "returned", Params: []i18n.Param{{Name: "share", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "highest", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "helps", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "rows", Kind: i18n.ParamString}, {Name: "runs", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "roundedNote", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "riskTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "riskAllRows", Params: []i18n.Param{{Name: "statement", Kind: i18n.ParamString}}},
@@ -673,6 +713,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Usage != nil {
 		s.Usage = t.Usage
+	}
+	if t.RunCount != nil {
+		s.RunCount = t.RunCount
+	}
+	if t.OnAverage != nil {
+		s.OnAverage = t.OnAverage
+	}
+	if t.ReadWritten != nil {
+		s.ReadWritten = t.ReadWritten
+	}
+	if t.Returned != nil {
+		s.Returned = t.Returned
+	}
+	if t.Highest != nil {
+		s.Highest = t.Highest
+	}
+	if t.Helps != nil {
+		s.Helps = t.Helps
 	}
 	if t.RoundedNote != nil {
 		s.RoundedNote = t.RoundedNote
@@ -2205,6 +2263,388 @@ func Latency(cx *core.Scope) string { return textFor(cx, textLatency) }
 
 // Latency is the package's Latency in the language of msgs.
 func (msgs Messages) Latency() string { return msgs.text(textLatency) }
+
+// TopStatements says "Statements"
+// in the language the app shows under cx.
+func TopStatements(cx *core.Scope) string { return textFor(cx, textTopStatements) }
+
+// TopStatements is the package's TopStatements in the language of msgs.
+func (msgs Messages) TopStatements() string { return msgs.text(textTopStatements) }
+
+// SortBy says "Sort by"
+// in the language the app shows under cx.
+func SortBy(cx *core.Scope) string { return textFor(cx, textSortBy) }
+
+// SortBy is the package's SortBy in the language of msgs.
+func (msgs Messages) SortBy() string { return msgs.text(textSortBy) }
+
+// TotalTime says "Total time"
+// in the language the app shows under cx.
+func TotalTime(cx *core.Scope) string { return textFor(cx, textTotalTime) }
+
+// TotalTime is the package's TotalTime in the language of msgs.
+func (msgs Messages) TotalTime() string { return msgs.text(textTotalTime) }
+
+// Runs says "Runs"
+// in the language the app shows under cx.
+func Runs(cx *core.Scope) string { return textFor(cx, textRuns) }
+
+// Runs is the package's Runs in the language of msgs.
+func (msgs Messages) Runs() string { return msgs.text(textRuns) }
+
+// RunCount says "{n, plural, one {# run} other {# runs}}"
+// in the language the app shows under cx.
+func RunCount(cx *core.Scope, n int) string { return For(cx).RunCount(n) }
+
+// RunCount is the package's RunCount in the language of msgs.
+func (msgs Messages) RunCount(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RunCount(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "runCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RunCount; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "runCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RunCount; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" run")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" runs")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("运行 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 次")
+			}
+			return b.String()
+		}
+	}
+}
+
+// OnAverage says "{time} on average"
+// in the language the app shows under cx.
+func OnAverage(cx *core.Scope, time_ string) string { return For(cx).OnAverage(time_) }
+
+// OnAverage is the package's OnAverage in the language of msgs.
+func (msgs Messages) OnAverage(time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OnAverage(time_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "onAverage", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].OnAverage; f != nil {
+					return f(time_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "onAverage", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].OnAverage; f != nil {
+					return f(time_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(time_) + " on average"
+		case "zh-Hans":
+			return "平均 " + time_
+		}
+	}
+}
+
+// ReadWritten says "{read} rows read, {written} written"
+// in the language the app shows under cx.
+func ReadWritten(cx *core.Scope, read string, written string) string {
+	return For(cx).ReadWritten(read, written)
+}
+
+// ReadWritten is the package's ReadWritten in the language of msgs.
+func (msgs Messages) ReadWritten(read string, written string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReadWritten(read, written))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "readWritten", read, written); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReadWritten; f != nil {
+					return f(read, written)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "readWritten", read, written); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReadWritten; f != nil {
+					return f(read, written)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(read) + " rows read, " + msgs.arg(written) + " written"
+		case "zh-Hans":
+			return "读取 " + read + " 行，写入 " + written + " 行"
+		}
+	}
+}
+
+// Returned says "{share} returned"
+// in the language the app shows under cx.
+//
+// How many of the rows a statement read it also returned, as a percentage. It follows readWritten.
+func Returned(cx *core.Scope, share string) string { return For(cx).Returned(share) }
+
+// Returned is the package's Returned in the language of msgs.
+func (msgs Messages) Returned(share string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Returned(share))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "returned", share); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Returned; f != nil {
+					return f(share)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "returned", share); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Returned; f != nil {
+					return f(share)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(share) + " returned"
+		case "zh-Hans":
+			return "返回所读的 " + share
+		}
+	}
+}
+
+// NoStatements says "No statements in this period"
+// in the language the app shows under cx.
+func NoStatements(cx *core.Scope) string { return textFor(cx, textNoStatements) }
+
+// NoStatements is the package's NoStatements in the language of msgs.
+func (msgs Messages) NoStatements() string { return msgs.text(textNoStatements) }
+
+// Highest says "The {n} highest."
+// in the language the app shows under cx.
+func Highest(cx *core.Scope, n string) string { return For(cx).Highest(n) }
+
+// Highest is the package's Highest in the language of msgs.
+func (msgs Messages) Highest(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Highest(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "highest", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Highest; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "highest", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Highest; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The " + msgs.arg(n) + " highest."
+		case "zh-Hans":
+			return "最高的 " + n + " 条。"
+		}
+	}
+}
+
+// ShowMore says "Show more"
+// in the language the app shows under cx.
+func ShowMore(cx *core.Scope) string { return textFor(cx, textShowMore) }
+
+// ShowMore is the package's ShowMore in the language of msgs.
+func (msgs Messages) ShowMore() string { return msgs.text(textShowMore) }
+
+// RecommendedIndexes says "Recommended indexes"
+// in the language the app shows under cx.
+func RecommendedIndexes(cx *core.Scope) string { return textFor(cx, textRecommendedIndexes) }
+
+// RecommendedIndexes is the package's RecommendedIndexes in the language of msgs.
+func (msgs Messages) RecommendedIndexes() string { return msgs.text(textRecommendedIndexes) }
+
+// RecommendedNote says "Suggested by AI from recent statements. An index takes storage, and every write to its table writes to it too."
+// in the language the app shows under cx.
+func RecommendedNote(cx *core.Scope) string { return textFor(cx, textRecommendedNote) }
+
+// RecommendedNote is the package's RecommendedNote in the language of msgs.
+func (msgs Messages) RecommendedNote() string { return msgs.text(textRecommendedNote) }
+
+// HighPriority says "High priority"
+// in the language the app shows under cx.
+func HighPriority(cx *core.Scope) string { return textFor(cx, textHighPriority) }
+
+// HighPriority is the package's HighPriority in the language of msgs.
+func (msgs Messages) HighPriority() string { return msgs.text(textHighPriority) }
+
+// Helps says "{n, plural, one {It is for # statement, which read {rows} rows in {runs}.} other {It is for # statements, which read {rows} rows in {runs}.}}"
+// in the language the app shows under cx.
+//
+// runs is a number of runs, such as 320 runs.
+func Helps(cx *core.Scope, n int, rows string, runs string) string {
+	return For(cx).Helps(n, rows, runs)
+}
+
+// Helps is the package's Helps in the language of msgs.
+func (msgs Messages) Helps(n int, rows string, runs string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Helps(n, rows, runs))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "helps", n, rows, runs); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Helps; f != nil {
+					return f(n, rows, runs)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "helps", n, rows, runs); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Helps; f != nil {
+					return f(n, rows, runs)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("It is for ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" statement, which read ")
+				b.WriteString(msgs.arg(rows))
+				b.WriteString(" rows in ")
+				b.WriteString(msgs.arg(runs))
+				b.WriteString(".")
+			default:
+				b.WriteString("It is for ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" statements, which read ")
+				b.WriteString(msgs.arg(rows))
+				b.WriteString(" rows in ")
+				b.WriteString(msgs.arg(runs))
+				b.WriteString(".")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("针对 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条语句，它们")
+				b.WriteString(runs)
+				b.WriteString("，共读取 ")
+				b.WriteString(rows)
+				b.WriteString(" 行。")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ToConsole says "Open in console"
+// in the language the app shows under cx.
+func ToConsole(cx *core.Scope) string { return textFor(cx, textToConsole) }
+
+// ToConsole is the package's ToConsole in the language of msgs.
+func (msgs Messages) ToConsole() string { return msgs.text(textToConsole) }
 
 // CopyCsv says "Copy as CSV"
 // in the language the app shows under cx.

@@ -207,3 +207,44 @@ func topLevel(tokens []token, from int, words ...string) int {
 	}
 	return -1
 }
+
+// Explain is the statement sql asking SQLite for its plan instead of running: whether it goes through a whole table or finds the rows by an index. Its parameters become NULL, which is what SQLite takes one without a value for, while D1 refuses to run it. Of several statements each asks for its own, since one without EXPLAIN would run.
+func Explain(sql string) string {
+	list := Split(sql)
+	if len(list) < 2 {
+		return explain(sql)
+	}
+	plans := make([]string, len(list))
+	for i, s := range list {
+		plans[i] = explain(s.Text)
+	}
+	return strings.Join(plans, ";\n")
+}
+
+func explain(sql string) string {
+	var b strings.Builder
+	var tokens []token
+	from := 0
+	for at := 0; at < len(sql); {
+		t, ok := next(sql, at)
+		at = t.end
+		if !ok {
+			continue
+		}
+		tokens = append(tokens, t)
+		if t.word != "?" {
+			continue
+		}
+		b.WriteString(sql[from:t.start] + "NULL")
+		// A parameter may have a number.
+		for at < len(sql) && sql[at] >= '0' && sql[at] <= '9' {
+			at++
+		}
+		from = at
+	}
+	b.WriteString(sql[from:])
+	if _, explained := unexplained(tokens); explained {
+		return b.String()
+	}
+	return "EXPLAIN QUERY PLAN " + b.String()
+}

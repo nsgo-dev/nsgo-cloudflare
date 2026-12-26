@@ -189,6 +189,9 @@ func d1Data(s *Server) {
 		before, writes := d1Clone(d.tables), d.writes
 		answers := []any{}
 		for _, sql := range statements {
+			if d1Unbound(sql, len(in.Params)) {
+				return Refuse(http.StatusBadRequest, 7500, "Wrong number of parameter bindings for SQL query.")
+			}
 			a, refused := d.run(sql, in.Params)
 			if refused != "" {
 				// The statements of a request are one transaction.
@@ -322,6 +325,25 @@ func d1Data(s *Server) {
 		// It has grown to what it is now.
 		return map[string]any{"max": map[string]any{"databaseSizeBytes": math.Round(float64(show(d)["file_size"].(int)) * (1 - 0.005*ago))}}
 	}))
+	s.HandleGraphQL("d1QueriesAdaptiveGroups", func(r *Request) Response {
+		var in struct {
+			Variables struct{ Account, Database string }
+		}
+		r.Decode(&in)
+		for _, d := range databases {
+			if d.info["uuid"] == in.Variables.Database && in.Variables.Account == AccountID {
+				return d1Insights(r, loads[d.info["name"].(string)])
+			}
+		}
+		return d1Insights(r, 0)
+	})
+	s.Handle("GET /accounts/{account}/d1/insights/recommendations", func(r *Request) Response {
+		list := d1Recommended()
+		if q := r.URL.Query().Get("database_id"); r.PathValue("account") != AccountID || q != "" && !slices.Contains(strings.Split(q, ","), D1DatabaseID) {
+			list = []map[string]any{}
+		}
+		return envelope(http.StatusOK, map[string]any{"result": map[string]any{"recommendations": map[string]any{"items": list}}, "result_info": map[string]any{"next_cursor": nil}})
+	})
 }
 
 // d1Shop are the tables of a small shop.
@@ -544,6 +566,10 @@ func (d *d1Database) run(sql string, params []any) (any, d1Error) {
 	switch upper {
 	case "PRAGMA":
 		return d.pragma(rest)
+	case "EXPLAIN":
+		if plan, ok := strings.CutPrefix(strings.ToUpper(rest), "QUERY PLAN "); ok {
+			return d.explain(rest[len(rest)-len(plan):])
+		}
 	case "SELECT":
 		if strings.HasPrefix(rest, "name, type, sql FROM sqlite_master") {
 			var rows [][]any

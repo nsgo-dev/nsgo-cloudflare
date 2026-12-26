@@ -12,8 +12,9 @@ import (
 // metrics is the numbers of a database.
 type metrics struct {
 	*kit.Metrics
-	traffic *core.Resource[Traffic]
-	storage *core.Resource[Storage]
+	traffic  *core.Resource[Traffic]
+	storage  *core.Resource[Storage]
+	insights *insights
 }
 
 // plot is s for the chart.
@@ -36,6 +37,7 @@ func newMetrics(cx *core.Scope, d *databasePage) *metrics {
 	m.storage = core.NewResource(cx, period, func(ctx context.Context, at Period, _ core.ResourceInfo) (Storage, error) {
 		return d.client.Storage(ctx, d.AccountID, d.db.ID, at)
 	})
+	m.insights = newInsights(cx, d, period)
 	count := func(id string, title func(cx *core.Scope) string, series func(t Traffic) Series) kit.Metric {
 		return kit.Metric{ID: id, Title: title, Text: func(cx *core.Scope, v float64) string { return kit.Count(cx, v) }, Whole: true, Color: core.ColorAccent,
 			Total: kit.TotalOf(m.traffic, func(t Traffic) (float64, bool) { return series(t).Total, true }),
@@ -56,9 +58,22 @@ func newMetrics(cx *core.Scope, d *databasePage) *metrics {
 	return m
 }
 
-func (m *metrics) loading() bool { return m.traffic.Loading() || m.storage.Loading() }
+func (m *metrics) loading() bool {
+	return m.traffic.Loading() || m.storage.Loading() || m.insights.loading()
+}
 
 func (m *metrics) refetch() {
 	m.traffic.Refetch()
 	m.storage.Refetch()
+	m.insights.refetch()
+}
+
+// view is the tab of the numbers, with the statements behind them.
+func (m *metrics) view(cx *core.Scope) core.Node {
+	// Without the numbers the statements would fail for the same reason, and say it again.
+	some := core.NewMemo(cx, func() bool {
+		t, ok := m.traffic.Get()
+		return ok && m.traffic.State() != core.ResourceErrored && t.ReadQueries.Total+t.WriteQueries.Total > 0
+	})
+	return kit.Scroll(m.insights.recommended(cx), m.Metrics, core.Show{When: some.Get, Then: m.insights.statements})
 }
