@@ -712,7 +712,7 @@ func TestPhone(t *testing.T) {
 		if app.Exists("text:Front desk") {
 			t.Fatal("the rules have a third column on a phone")
 		}
-		for _, id := range []string{"add", "refresh", "tab-settings"} {
+		for _, id := range []string{"add", "refresh", "tab-destinations"} {
 			if b := app.Find("id:" + id).Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > width {
 				t.Errorf("%s is at %v in a window of %v", id, b, width)
 			}
@@ -743,6 +743,17 @@ func TestLook(t *testing.T) {
 		app.Press("id:tab-destinations")
 		app.WaitFor("text:finance@acme.example", wait)
 		shot(app, prefix+"destinations")
+		app.Press("id:tab-activity")
+		app.WaitFor("id:messages", wait)
+		app.WaitFor("id:chart", wait)
+		shot(app, prefix+"activity")
+		app.ScrollIntoView("id:message >> nth=5")
+		shot(app, prefix+"messages")
+		app.Press("id:message >> nth=5")
+		app.WaitFor("id:message-info", wait)
+		shot(app, prefix+"message")
+		app.Press("id:message-info-close")
+		app.WaitForGone("id:message-info", wait)
 		app.Press("id:tab-settings")
 		app.WaitFor("id:records", wait)
 		shot(app, prefix+"settings")

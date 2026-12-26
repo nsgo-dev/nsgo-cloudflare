@@ -66,6 +66,7 @@ var Parameters = map[string][]string{
 	"Now":                {"content"},
 	"Merge":              {"include"},
 	"Priority":           {"n"},
+	"ToAddress":          {"address"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -86,6 +87,7 @@ type Translation struct {
 	Now                func(content string) string
 	Merge              func(include string) string
 	Priority           func(n string) string
+	ToAddress          func(address string) string
 }
 
 var supplyMu sync.Mutex
@@ -170,6 +172,32 @@ const (
 	textUnchecked
 	textOthers
 	textOthersText
+	textActivity
+	textPassed
+	textForwarded
+	textHandled
+	textDelivered
+	textDropped
+	textRejected
+	textFailed
+	textDeliveryFailed
+	textError
+	textUnknown
+	textRecent
+	textNoMessages
+	textLoadMore
+	textOutcome
+	textAllOutcomes
+	textReason
+	textFrom
+	textTo
+	textNoSender
+	textNoSubject
+	textTime
+	textRule
+	textChecks
+	textSpam
+	textYes
 	numTexts
 )
 
@@ -252,26 +280,56 @@ var keyOfText = [numTexts]string{
 	"unchecked",
 	"others",
 	"othersText",
+	"activity",
+	"passed",
+	"forwarded",
+	"handled",
+	"delivered",
+	"dropped",
+	"rejected",
+	"failed",
+	"deliveryFailed",
+	"error",
+	"unknown",
+	"recent",
+	"noMessages",
+	"loadMore",
+	"outcome",
+	"allOutcomes",
+	"reason",
+	"from",
+	"to",
+	"noSender",
+	"noSubject",
+	"time",
+	"rule",
+	"checks",
+	"spam",
+	"yes",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Email RoutingRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.",
+var textsEn = i18n.NewTexts("Email RoutingRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksSpamYes",
 	[]uint16{
 		13, 5, 12, 8, 12, 14, 7, 6, 4, 7, 19, 13, 4, 8, 9, 14,
 		7, 6, 11, 19, 17, 20, 6, 23, 15, 30, 7, 5, 2, 3, 72, 48,
 		10, 12, 17, 38, 57, 24, 11, 13, 8, 7, 5, 68, 71, 15, 13, 6,
 		13, 10, 20, 30, 7, 19, 8, 20, 23, 4, 11, 6, 8, 4, 6, 14,
-		16, 23, 11, 5, 7, 7, 19, 13, 61, 68, 18, 93,
+		16, 23, 11, 5, 7, 7, 19, 13, 61, 68, 18, 93, 8, 20, 9, 7,
+		9, 7, 8, 6, 15, 5, 7, 15, 11, 9, 7, 12, 6, 4, 2, 9,
+		10, 4, 4, 6, 4, 3,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("电子邮件路由规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。",
+var textsZhHans = i18n.NewTexts("电子邮件路由规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证垃圾邮件是",
 	[]uint16{
 		18, 6, 12, 6, 12, 21, 6, 6, 6, 6, 18, 12, 6, 12, 12, 16,
 		6, 6, 12, 24, 12, 21, 6, 28, 13, 30, 6, 6, 6, 6, 72, 51,
 		15, 15, 21, 42, 51, 18, 12, 12, 9, 9, 12, 62, 69, 15, 18, 6,
 		12, 9, 27, 22, 6, 27, 6, 27, 27, 6, 12, 9, 9, 6, 6, 15,
-		15, 20, 10, 9, 6, 9, 21, 15, 65, 62, 21, 96,
+		15, 20, 10, 9, 6, 9, 21, 15, 65, 62, 21, 96, 6, 18, 9, 9,
+		9, 9, 9, 6, 12, 6, 6, 15, 12, 12, 6, 12, 6, 9, 9, 12,
+		9, 6, 6, 6, 12, 3,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -356,6 +414,7 @@ func init() {
 		i18n.MessageSpec{Key: "now", Params: []i18n.Param{{Name: "content", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "merge", Params: []i18n.Param{{Name: "include", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "priority", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "toAddress", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -424,6 +483,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Priority != nil {
 		s.Priority = t.Priority
+	}
+	if t.ToAddress != nil {
+		s.ToAddress = t.ToAddress
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1490,3 +1552,228 @@ func (msgs Messages) Priority(n string) string {
 		}
 	}
 }
+
+// Activity says "Activity"
+// in the language the app shows under cx.
+func Activity(cx *core.Scope) string { return textFor(cx, textActivity) }
+
+// Activity is the package's Activity in the language of msgs.
+func (msgs Messages) Activity() string { return msgs.text(textActivity) }
+
+// Passed says "Forwarded or handled"
+// in the language the app shows under cx.
+func Passed(cx *core.Scope) string { return textFor(cx, textPassed) }
+
+// Passed is the package's Passed in the language of msgs.
+func (msgs Messages) Passed() string { return msgs.text(textPassed) }
+
+// Forwarded says "Forwarded"
+// in the language the app shows under cx.
+func Forwarded(cx *core.Scope) string { return textFor(cx, textForwarded) }
+
+// Forwarded is the package's Forwarded in the language of msgs.
+func (msgs Messages) Forwarded() string { return msgs.text(textForwarded) }
+
+// Handled says "Handled"
+// in the language the app shows under cx.
+func Handled(cx *core.Scope) string { return textFor(cx, textHandled) }
+
+// Handled is the package's Handled in the language of msgs.
+func (msgs Messages) Handled() string { return msgs.text(textHandled) }
+
+// Delivered says "Delivered"
+// in the language the app shows under cx.
+func Delivered(cx *core.Scope) string { return textFor(cx, textDelivered) }
+
+// Delivered is the package's Delivered in the language of msgs.
+func (msgs Messages) Delivered() string { return msgs.text(textDelivered) }
+
+// Dropped says "Dropped"
+// in the language the app shows under cx.
+func Dropped(cx *core.Scope) string { return textFor(cx, textDropped) }
+
+// Dropped is the package's Dropped in the language of msgs.
+func (msgs Messages) Dropped() string { return msgs.text(textDropped) }
+
+// Rejected says "Rejected"
+// in the language the app shows under cx.
+func Rejected(cx *core.Scope) string { return textFor(cx, textRejected) }
+
+// Rejected is the package's Rejected in the language of msgs.
+func (msgs Messages) Rejected() string { return msgs.text(textRejected) }
+
+// Failed says "Failed"
+// in the language the app shows under cx.
+func Failed(cx *core.Scope) string { return textFor(cx, textFailed) }
+
+// Failed is the package's Failed in the language of msgs.
+func (msgs Messages) Failed() string { return msgs.text(textFailed) }
+
+// DeliveryFailed says "Delivery failed"
+// in the language the app shows under cx.
+func DeliveryFailed(cx *core.Scope) string { return textFor(cx, textDeliveryFailed) }
+
+// DeliveryFailed is the package's DeliveryFailed in the language of msgs.
+func (msgs Messages) DeliveryFailed() string { return msgs.text(textDeliveryFailed) }
+
+// Error says "Error"
+// in the language the app shows under cx.
+func Error(cx *core.Scope) string { return textFor(cx, textError) }
+
+// Error is the package's Error in the language of msgs.
+func (msgs Messages) Error() string { return msgs.text(textError) }
+
+// Unknown says "Unknown"
+// in the language the app shows under cx.
+func Unknown(cx *core.Scope) string { return textFor(cx, textUnknown) }
+
+// Unknown is the package's Unknown in the language of msgs.
+func (msgs Messages) Unknown() string { return msgs.text(textUnknown) }
+
+// Recent says "Recent messages"
+// in the language the app shows under cx.
+func Recent(cx *core.Scope) string { return textFor(cx, textRecent) }
+
+// Recent is the package's Recent in the language of msgs.
+func (msgs Messages) Recent() string { return msgs.text(textRecent) }
+
+// NoMessages says "No messages"
+// in the language the app shows under cx.
+func NoMessages(cx *core.Scope) string { return textFor(cx, textNoMessages) }
+
+// NoMessages is the package's NoMessages in the language of msgs.
+func (msgs Messages) NoMessages() string { return msgs.text(textNoMessages) }
+
+// LoadMore says "Load more"
+// in the language the app shows under cx.
+func LoadMore(cx *core.Scope) string { return textFor(cx, textLoadMore) }
+
+// LoadMore is the package's LoadMore in the language of msgs.
+func (msgs Messages) LoadMore() string { return msgs.text(textLoadMore) }
+
+// Outcome says "Outcome"
+// in the language the app shows under cx.
+func Outcome(cx *core.Scope) string { return textFor(cx, textOutcome) }
+
+// Outcome is the package's Outcome in the language of msgs.
+func (msgs Messages) Outcome() string { return msgs.text(textOutcome) }
+
+// AllOutcomes says "All outcomes"
+// in the language the app shows under cx.
+func AllOutcomes(cx *core.Scope) string { return textFor(cx, textAllOutcomes) }
+
+// AllOutcomes is the package's AllOutcomes in the language of msgs.
+func (msgs Messages) AllOutcomes() string { return msgs.text(textAllOutcomes) }
+
+// Reason says "Reason"
+// in the language the app shows under cx.
+func Reason(cx *core.Scope) string { return textFor(cx, textReason) }
+
+// Reason is the package's Reason in the language of msgs.
+func (msgs Messages) Reason() string { return msgs.text(textReason) }
+
+// From says "From"
+// in the language the app shows under cx.
+func From(cx *core.Scope) string { return textFor(cx, textFrom) }
+
+// From is the package's From in the language of msgs.
+func (msgs Messages) From() string { return msgs.text(textFrom) }
+
+// To says "To"
+// in the language the app shows under cx.
+func To(cx *core.Scope) string { return textFor(cx, textTo) }
+
+// To is the package's To in the language of msgs.
+func (msgs Messages) To() string { return msgs.text(textTo) }
+
+// ToAddress says "to {address}"
+// in the language the app shows under cx.
+func ToAddress(cx *core.Scope, address string) string { return For(cx).ToAddress(address) }
+
+// ToAddress is the package's ToAddress in the language of msgs.
+func (msgs Messages) ToAddress(address string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ToAddress(address))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "toAddress", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ToAddress; f != nil {
+					return f(address)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "toAddress", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ToAddress; f != nil {
+					return f(address)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "to " + msgs.arg(address)
+		case "zh-Hans":
+			return "发往 " + address
+		}
+	}
+}
+
+// NoSender says "No sender"
+// in the language the app shows under cx.
+func NoSender(cx *core.Scope) string { return textFor(cx, textNoSender) }
+
+// NoSender is the package's NoSender in the language of msgs.
+func (msgs Messages) NoSender() string { return msgs.text(textNoSender) }
+
+// NoSubject says "No subject"
+// in the language the app shows under cx.
+func NoSubject(cx *core.Scope) string { return textFor(cx, textNoSubject) }
+
+// NoSubject is the package's NoSubject in the language of msgs.
+func (msgs Messages) NoSubject() string { return msgs.text(textNoSubject) }
+
+// Time says "Time"
+// in the language the app shows under cx.
+func Time(cx *core.Scope) string { return textFor(cx, textTime) }
+
+// Time is the package's Time in the language of msgs.
+func (msgs Messages) Time() string { return msgs.text(textTime) }
+
+// Rule says "Rule"
+// in the language the app shows under cx.
+func Rule(cx *core.Scope) string { return textFor(cx, textRule) }
+
+// Rule is the package's Rule in the language of msgs.
+func (msgs Messages) Rule() string { return msgs.text(textRule) }
+
+// Checks says "Checks"
+// in the language the app shows under cx.
+func Checks(cx *core.Scope) string { return textFor(cx, textChecks) }
+
+// Checks is the package's Checks in the language of msgs.
+func (msgs Messages) Checks() string { return msgs.text(textChecks) }
+
+// Spam says "Spam"
+// in the language the app shows under cx.
+func Spam(cx *core.Scope) string { return textFor(cx, textSpam) }
+
+// Spam is the package's Spam in the language of msgs.
+func (msgs Messages) Spam() string { return msgs.text(textSpam) }
+
+// Yes says "Yes"
+// in the language the app shows under cx.
+func Yes(cx *core.Scope) string { return textFor(cx, textYes) }
+
+// Yes is the package's Yes in the language of msgs.
+func (msgs Messages) Yes() string { return msgs.text(textYes) }
