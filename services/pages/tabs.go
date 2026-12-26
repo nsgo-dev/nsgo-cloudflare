@@ -231,8 +231,7 @@ func (p *projectPage) variablesTab(cx *core.Scope, get func() Project) core.Node
 			}},
 		}}
 	return core.VStack(ui.FillRest,
-		kit.Bar(ui.Tabs[Environment]{Label: locales.Environment(cx), Value: f.env.Get, OnChange: f.env.Set, TestID: "variable-environment",
-			Options: []ui.Option[Environment]{{Value: Production, Label: locales.Production(cx)}, {Value: Preview, Label: locales.Preview(cx)}}}, core.Spacer(), add()),
+		kit.Bar(p.environments(cx, "variable-environment"), core.Spacer(), add()),
 		table, p.variableDialog(cx, config))
 }
 

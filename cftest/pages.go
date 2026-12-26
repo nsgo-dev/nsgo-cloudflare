@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -21,6 +22,14 @@ var (
 	pagesName   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	pagesDomain = regexp.MustCompile(`^([a-zA-Z0-9][-a-zA-Z0-9]*\.)+[-a-zA-Z0-9]{2,20}$`)
 )
+
+// pagesNamed are the settings of an environment that hold things by name, which a PATCH merges by name and not whole.
+var pagesNamed = []string{"env_vars", "kv_namespaces", "durable_object_namespaces", "d1_databases", "r2_buckets", "services", "queue_producers", "analytics_engine_datasets", "ai_bindings", "mtls_certificates", "vectorize_bindings", "browsers", "hyperdrive_bindings"}
+
+// pagesConfig is what an environment of a new project has.
+func pagesConfig() map[string]any {
+	return map[string]any{"env_vars": map[string]any{}, "compatibility_date": "2026-06-01", "compatibility_flags": []string{}, "always_use_latest_compatibility_date": false, "build_image_major_version": 3, "fail_open": true, "usage_model": "standard"}
+}
 
 // pagesData answers the account's Pages projects. A deployment that is triggered moves on by a stage each time it is read, so its page shows a build running to its end.
 func pagesData(s *Server) {
@@ -75,7 +84,7 @@ func pagesData(s *Server) {
 		p := object{"id": s.ID(), "name": name, "subdomain": host, "domains": append([]string{host}, domains...), "created_on": demoTime.AddDate(-1, 0, 0), "production_branch": "main",
 			"framework": "", "framework_version": "", "preview_script_name": "pages-worker--1-preview", "production_script_name": "pages-worker--1-production", "uses_functions": false, "source": nil,
 			"build_config":       object{"build_command": command, "destination_dir": output, "root_dir": "", "build_caching": command != "", "web_analytics_tag": nil, "web_analytics_token": nil},
-			"deployment_configs": object{"production": object{"env_vars": object{}, "compatibility_date": "2026-06-01"}, "preview": object{"env_vars": object{}, "compatibility_date": "2026-06-01"}}}
+			"deployment_configs": object{"production": pagesConfig(), "preview": pagesConfig()}}
 		if owner != "" {
 			p["source"] = object{"type": "github", "config": object{"owner": owner, "repo_name": name, "owner_id": "48213907", "repo_id": "731904526", "production_branch": "main", "deployments_enabled": true, "production_deployments_enabled": true, "preview_deployment_setting": "all",
 				"preview_branch_includes": []string{"*"}, "preview_branch_excludes": []string{}, "path_includes": []string{"*"}, "path_excludes": []string{}, "pr_comments_enabled": true}}
@@ -91,12 +100,34 @@ func pagesData(s *Server) {
 	docs["build_config"].(object)["web_analytics_token"] = "demo-analytics-token"
 	docs["deployment_configs"].(object)["production"].(object)["env_vars"] = object{"NODE_VERSION": plain("24"), "PUBLIC_API_URL": plain("https://api.example.com/v2"), "SEARCH_API_KEY": secret}
 	docs["deployment_configs"].(object)["preview"].(object)["env_vars"] = object{"NODE_VERSION": plain("24"), "PUBLIC_API_URL": plain("https://staging.example.com/v2")}
+	for env, bindings := range map[string]object{
+		"production": {
+			"kv_namespaces": object{"PROFILES": object{"namespace_id": "0f2ac74b498b48028cb68387c421e279"}},
+			"d1_databases":  object{"DB": object{"id": D1DatabaseID}},
+			"r2_buckets":    object{"MEDIA": object{"name": "acme-assets", "jurisdiction": nil}},
+			"services":      object{"SEARCH": object{"service": "docs-search", "environment": "production", "entrypoint": nil}},
+			"ai_bindings":   object{"AI": object{}},
+			// The dashboard makes no such binding, only the API.
+			"mtls_certificates":   object{"ORIGIN": object{"certificate_id": "7b0c1f5e-93a4-4f0b-a1a5-0d5f3a4a6c11"}},
+			"compatibility_flags": []string{"nodejs_compat"},
+			"placement":           object{"mode": "smart"},
+			"limits":              object{"cpu_ms": 50},
+		},
+		"preview": {
+			"kv_namespaces":                        object{"PROFILES": object{"namespace_id": "0f2ac74b498b48028cb68387c421e279"}},
+			"compatibility_flags":                  []string{"nodejs_compat"},
+			"always_use_latest_compatibility_date": true,
+		},
+	} {
+		maps.Copy(docs["deployment_configs"].(object)[env].(object), bindings)
+	}
 	git := docs["source"].(object)["config"].(object)
 	git["preview_deployment_setting"], git["preview_branch_excludes"] = "custom", []string{"dependabot/*"}
 	git["path_includes"], git["path_excludes"] = []string{"docs/*", "package.json"}, []string{"*.test.ts"}
 	shop := project("acme-storefront", "acme-labs", "pnpm build", "build/client", "shop.example.com")
 	shop["deployment_configs"].(object)["production"].(object)["env_vars"] = object{"PUBLIC_CURRENCY": plain("EUR"), "PAYMENTS_KEY": secret}
 	shop["deployment_configs"].(object)["production"].(object)["wrangler_config_hash"] = "5f0c1d7be2a94c36"
+	shop["deployment_configs"].(object)["production"].(object)["queue_producers"] = object{"ORDERS": object{"name": "orders"}}
 	status := project("status-page", "", "", "")
 	fresh := project("launch-party", "acme-labs", "", "public")
 
@@ -218,12 +249,10 @@ func pagesData(s *Server) {
 	on("GET ", func(_ *Request, p object) Response { return Result(describe(p)) })
 	on("PATCH ", func(r *Request, p object) Response {
 		var in struct {
-			Build   object `json:"build_config"`
-			Source  object `json:"source"`
-			Branch  string `json:"production_branch"`
-			Configs map[string]struct {
-				Variables map[string]object `json:"env_vars"`
-			} `json:"deployment_configs"`
+			Build   object            `json:"build_config"`
+			Source  object            `json:"source"`
+			Branch  string            `json:"production_branch"`
+			Configs map[string]object `json:"deployment_configs"`
 		}
 		r.Decode(&in)
 		if in.Build != nil {
@@ -236,15 +265,28 @@ func pagesData(s *Server) {
 			p["production_branch"] = in.Branch
 		}
 		for env, c := range in.Configs {
-			vars := p["deployment_configs"].(object)[env].(object)["env_vars"].(object)
-			for name, v := range c.Variables {
-				switch {
-				case v == nil:
-					delete(vars, name)
-				case v["type"] == "secret_text":
-					vars[name] = secret
-				default:
-					vars[name] = v
+			config := p["deployment_configs"].(object)[env].(object)
+			for key, v := range c {
+				if !slices.Contains(pagesNamed, key) {
+					config[key] = v
+					continue
+				}
+				named, ok := config[key].(object)
+				if !ok {
+					named = object{}
+					config[key] = named
+				}
+				changes, _ := v.(object)
+				for name, v := range changes {
+					fields, _ := v.(object)
+					switch {
+					case v == nil:
+						delete(named, name)
+					case fields["type"] == "secret_text":
+						named[name] = secret
+					default:
+						named[name] = v
+					}
 				}
 			}
 		}
