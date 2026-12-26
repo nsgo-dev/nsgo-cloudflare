@@ -111,6 +111,7 @@ func myConsole(s *session.Session) core.Node {
 
 - `console.Page` draws the title bar, whose back button leads to the sidebar in a narrow window. If you draw your own, `console.Back` gives that way back.
 - `console.Hold(cx, lost)` has the console ask before it leaves a page while `lost` returns true, as with text not saved.
+- `Permissions` are those of a token that your page needs, such as `{Key: "stream", Type: "edit"}`, for [the sign-in page](#ask-for-the-credentials) to ask for.
 - `Section` and `Title` are functions so that they can follow the language. Services of one section stand together when they follow each other in the slice.
 
 ## Match your app
@@ -122,7 +123,7 @@ func myConsole(s *session.Session) core.Node {
 
 ## Ask for the credentials
 
-`console.SignIn` is Flaredeck's sign-in page. It opens Cloudflare's token form with the permissions of the console's services filled in, tries the credentials, and hands them over once they reach an account:
+`console.SignIn` is Flaredeck's sign-in page. It opens Cloudflare's token form with the permissions of your services filled in, for changing things or for reading alone, tries the credentials, and hands them over once they reach an account:
 
 ```go
 console.SignIn{
@@ -134,10 +135,13 @@ console.SignIn{
 | Field | Purpose |
 | --- | --- |
 | `Name` | The name the token gets on Cloudflare's page |
+| `Services` | Those whose permissions the form is asked for, `console.Services()` when nil. Give it what you give `console.View`, so that a token can do no more than your app needs |
 | `Done` | Takes the session and its credentials, required |
 | `Config` | The session's, for an HTTP client or address of your own |
 | `Demo` | Adds a button for looking around with sample data, such as `cftest.Demo().Session()` |
 | `TokenOnly` | Leaves out the global API key |
+
+`console.TokenURL(name, services, readOnly)` is the form's address, for a sign-in page of your own. [Permissions](signing-in.md#permissions) lists what each service asks for. Cloudflare's form drops a key it does not know without a word: take those of your own services from [its list](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/#permission-reference).
 
 ## Keep the credentials
 

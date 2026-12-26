@@ -16,40 +16,55 @@ Flaredeck keeps the token only after Cloudflare accepted it and it reaches at le
 
 ## Permissions
 
-The form asks for these. Services whose permission is missing show Cloudflare's refusal, and the others work. To look without changing anything, set **Edit** to **Read**.
+The form asks for these, and for `account_settings` (read) to list the accounts. Services whose permission is missing show Cloudflare's refusal, and the others work.
+
+To look without changing anything, choose **Create a read-only token**: its form asks for `read` in place of `edit` and leaves out purging the cache. Live logs need more: add **Workers Tail: Read** for those of Workers, and **Cloudflare Tunnel: Edit** for those of tunnels. To read the data of Durable Objects, set **Workers Scripts** to **Edit**.
 
 The keys are the ones the link gives to [Cloudflare's token form](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/). They ask for `edit` unless the table says otherwise.
 
 | For | Keys |
 | --- | --- |
-| Accounts, members, audit log, Web Analytics | `account_settings` (read) |
-| Websites | `zone`, `zone_settings`, `cache` (purge), `ssl_and_certificates` (read), `analytics` (read) |
+| Websites | `zone`, `zone_settings`, `cache` (purge), `ssl_and_certificates`, `analytics` (read) |
 | DNS | `dns` |
-| Email Routing | `email_routing_rule`, `email_routing_address` |
+| Email | `email_routing_rule`, `email_routing_address`, `workers_scripts` (read) |
 | Rules | `dynamic_redirect`, `zone_transform_rules`, `managed_headers`, `cache_settings`, `config_settings`, `origin`, `response_compression`, `page_rules` |
 | Firewall | `zone_waf`, `firewall_services` |
-| Workers, Durable Objects, Workflows | `workers_scripts`, `workers_routes` |
-| Metrics of an account's services, Web Analytics | `account_analytics` (read) |
+| Web Analytics | `account_settings`, `account_analytics` (read), `zone` (read) |
+| Workers | `workers_scripts`, `workers_routes`, `account_analytics` (read), `zone` (read) |
+| Durable Objects, Workflows | `workers_scripts`, `account_analytics` (read) |
 | Pages | `page` |
-| Queues | `queues` |
-| R2 | `workers_r2` |
-| D1 | `d1` |
-| KV | `workers_kv_storage` |
+| Queues | `queues`, `account_analytics` (read) |
+| R2 object storage | `workers_r2`, `account_analytics` (read), `account_api_tokens` (read), `zone` (read) |
+| D1 databases | `d1`, `account_analytics` (read) |
+| Workers KV | `workers_kv_storage`, `account_analytics` (read) |
 | Hyperdrive | `query_cache` |
 | Vectorize | `vectorize` |
 | Workers AI | `ai` |
 | AI Gateway | `aig` |
-| Access | `access`, `access_acct`, `access_service_token`, `access_audit_log` (read) |
-| Gateway | `teams` |
+| Access | `access`, `access_acct`, `access_service_token`, `access_audit_log` (read), `teams` (read) |
+| Gateway | `teams`, `account_analytics` (read) |
 | Devices | `teams` |
-| Tunnels | `argotunnel` |
+| Tunnels | `argotunnel`, `dns`, `zone` (read) |
 | Turnstile | `challenge_widgets` |
+| Account and profile | `account_settings` |
+| Members | `account_settings`, `zone` (read) |
+| API tokens | `account_api_tokens` (read), `zone` (read) |
+| Audit log | `account_settings` (read) |
+| Notifications | `account_settings`, `zone` (read), `page` (read), `argotunnel` (read), `access_service_token` (read) |
+| Billing | `billing` (read) |
 | Lists, bulk redirects | Not filled in. Add **Account Filter Lists: Edit** and **Bulk URL Redirects: Edit** in the form. |
-| API tokens of the account, access keys of R2 | `account_api_tokens` (read) |
 
-### Change Web Analytics sites
+### Add what the form leaves out
 
-The filled-in form lets Flaredeck see the sites and their numbers. To add and delete sites and change their rules, set **Account Settings** to **Edit** in the form.
+Cloudflare documents no key for these permissions, so the form leaves them out. Add those you use:
+
+| For | Permission |
+| --- | --- |
+| Stored logs of Workers | **Workers Observability: Read** |
+| Bot settings of Firewall | **Bot Management: Edit** |
+| URL normalization of Rules | **Sanitize: Edit** |
+| Testing a policy of Access | **Access: Policy Test: Edit** |
+| Client certificates of Hyperdrive | **Account: SSL and Certificates: Read** |
 
 ### See security insights
 
@@ -72,9 +87,13 @@ The filled-in form does not let Flaredeck change API tokens, nor R2's access key
 
 ### Manage the account, members and your profile
 
-The filled-in form lets Flaredeck list members, not change them. To invite people, change their roles or remove them, give the token **Account Settings: Edit**. Its user must be a Super Administrator with a verified email address. The account's name, abuse contact and two-factor rule need the same permission.
+The filled-in form asks for **Account Settings: Edit**. It covers the account's name, abuse contact and two-factor rule, inviting people, changing their roles and removing them, notifications, and the sites of Web Analytics. Set it to **Read** to keep Flaredeck from changing those. For members, the token's user must be a Super Administrator with a verified email address.
 
 Your profile and the accounts you are in belong to your user, so they need a user token, not an account's, or the global API key. Give the token **User Details: Edit** for the profile, and **Memberships: Edit** to answer invitations and leave accounts.
+
+### Set spend limits
+
+The filled-in form asks for **Billing: Read**, which shows usage, its cost and the limits. To set and delete limits, change it to **Edit**.
 
 ## Sign in with the global API key
 
