@@ -367,8 +367,8 @@ func d1Data(s *Server) {
 	}
 	latency := func(ms float64) map[string]any { return map[string]any{"queryBatchTimeMsP90": ms} }
 	s.HandleGraphQL("d1AnalyticsAdaptiveGroups", numbers(func(_ *d1Database, i int, load, _ float64) map[string]any {
-		reads, writes := math.Round(5200*load), math.Round(310*load)
-		return map[string]any{"sum": map[string]any{"readQueries": reads, "writeQueries": writes, "rowsRead": reads*14 + float64(i%3)*900, "rowsWritten": writes * 3}, "quantiles": latency(1.8 + float64(i*5%7)/3)}
+		reads, writes := math.Round(5200*load), math.Round(1000*load)
+		return map[string]any{"sum": map[string]any{"readQueries": reads, "writeQueries": writes, "rowsRead": reads*400 + float64(i%3)*24000, "rowsWritten": writes * 4}, "quantiles": latency(1.8 + float64(i*5%7)/3)}
 	}, map[string]any{"quantiles": latency(2.71)}))
 	s.HandleGraphQL("d1StorageAdaptiveGroups", numbers(func(d *d1Database, i int, _, ago float64) map[string]any {
 		if i%5 == 2 && ago > 0 {

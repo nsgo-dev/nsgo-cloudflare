@@ -32,6 +32,14 @@ func TestMetrics(t *testing.T) {
 		if traffic.RowsRead.Total <= traffic.ReadQueries.Total || traffic.Latency.Total != 2.71 {
 			t.Errorf("period %d: %+v", period, traffic)
 		}
+		list, err := c.Insights(t.Context(), account, prod, period, d1.ByRowsRead)
+		var read, written float64
+		for _, i := range list {
+			read, written = read+float64(i.RowsRead), written+float64(i.RowsWritten)
+		}
+		if err != nil || read > traffic.RowsRead.Total || written > traffic.RowsWritten.Total {
+			t.Errorf("period %d: the statements read %.0f and wrote %.0f rows, all of %.0f and %.0f, %v", period, read, written, traffic.RowsRead.Total, traffic.RowsWritten.Total, err)
+		}
 		storage, err := c.Storage(t.Context(), account, prod, period)
 		if err != nil || !storage.Measured || len(storage.Bytes.Values) != points || slices.Contains(storage.Bytes.Values, 0) || storage.Bytes.Total != storage.Bytes.Values[points-1] || storage.Bytes.Total != float64(db.Size) {
 			t.Errorf("period %d: Storage = %+v, %v", period, storage, err)

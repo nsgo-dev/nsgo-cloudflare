@@ -48,7 +48,8 @@ func d1Insights(r *Request, busy float64) Response {
 	if ask != nil && busy > 0 {
 		hours := in.Variables.To.Sub(in.Variables.From).Hours()
 		for _, s := range d1Statements {
-			runs := math.Ceil(s.runs * hours * busy)
+			// The statements stay below the totals of the metrics, which count all there are.
+			runs := math.Ceil(s.runs * hours * busy / 4)
 			groups = append(groups, map[string]any{"count": runs, "dimensions": map[string]any{"query": s.sql},
 				"sum": map[string]any{"queryDurationMs": s.ms * runs, "rowsRead": s.read * runs, "rowsWritten": s.written * runs, "rowsReturned": s.returned * runs}})
 		}
@@ -72,7 +73,7 @@ func d1Recommended() []map[string]any {
 		var impacted []map[string]any
 		for _, i := range statements {
 			s := d1Statements[i]
-			runs := math.Ceil(s.runs * 24)
+			runs := math.Ceil(s.runs * 24 / 4)
 			impacted = append(impacted, map[string]any{"query": s.sql, "metrics": map[string]any{"execution_count": runs, "total_rows_read": runs * s.read, "total_rows_written": runs * s.written, "p95_query_duration_ms": s.ms * 1.6}})
 		}
 		return map[string]any{"id": id, "database_id": D1DatabaseID, "database_name": "acme-prod", "generated_at": demoTime.Add(-7 * time.Hour), "query_window": map[string]any{"from": demoTime.Add(-32 * time.Hour), "to": demoTime.Add(-8 * time.Hour)},
