@@ -24,7 +24,7 @@ type managedTab struct {
 }
 
 func newManagedTab(p *page) *managedTab {
-	return &managedTab{page: p, managed: core.NewResource(p.cx, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Managed, error) {
+	return &managedTab{page: p, managed: kit.NewResource(p.cx, p.Session, p.ZoneID, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Managed, error) {
 		return p.client.Managed(ctx, p.ZoneID)
 	}), leaked: core.NewResource(p.cx, p.when(tabManaged), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (bool, error) {
 		return p.client.LeakedCredentials(ctx, p.ZoneID)

@@ -126,3 +126,27 @@ func testReadOnlyClients(t *testing.T) {
 		t.Errorf("%d requests left, %d were heard of, in %v", n, heard, time.Since(start))
 	}
 }
+
+// TestWrites counts what may change something as it leaves and as it is over, for the sessions of short-lived tokens too, and nothing that only reads.
+func TestWrites(t *testing.T) {
+	var s *session.Session
+	var during int64
+	s = session.New(session.Credentials{Token: cftest.Token}, session.Config{HTTPClient: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+		during = s.Writes()
+		return answer(r, 200, `{"success":true,"result":{},"data":{}}`), nil
+	})}})
+	ctx, start := t.Context(), s.Writes()
+	var out map[string]any
+	_ = s.JSON(ctx, http.MethodGet, "zones/z", nil, nil, &out)
+	_ = s.GraphQL(ctx, "{ viewer { budget } }", nil, &out)
+	if now := s.Writes(); now != start {
+		t.Fatalf("reading made %d of %d", now, start)
+	}
+	for _, by := range []*session.Session{s, s.WithToken("short-lived")} {
+		before := s.Writes()
+		_ = by.JSON(ctx, http.MethodPatch, "zones/z", nil, map[string]any{}, nil)
+		if now := s.Writes(); during == before || now == during {
+			t.Errorf("a write counts %d before, %d while it goes and %d after", before, during, now)
+		}
+	}
+}

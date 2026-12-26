@@ -82,8 +82,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		}
 		return listing{tokens: list}, err
 	}
-	p.mine = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (listing, error) { return load(ctx, User) })
-	p.theirs = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.seen.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (listing, error) {
+	p.mine = kit.NewResource(cx, v.Session, "user", nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (listing, error) { return load(ctx, User) })
+	p.theirs = kit.NewResource(cx, v.Session, v.AccountID, func() (struct{}, bool) { return struct{}{}, p.seen.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (listing, error) {
 		return load(ctx, Owner{v.AccountID})
 	})
 	p.own = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (string, error) {

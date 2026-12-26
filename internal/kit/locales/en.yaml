@@ -10,6 +10,9 @@ copy:
   description: "Names a button that copies a value; name is the value's title, such as Account ID."
 copied: "Copied"
 loading: "Loading"
+shownFrom:
+  message: "What you see is from {ago}."
+  description: "Follows why Cloudflare cannot be reached, above what was read before; ago is how long ago that was, such as 5 min. ago."
 loadMore: "Load more"
 search: "Search"
 typeName:

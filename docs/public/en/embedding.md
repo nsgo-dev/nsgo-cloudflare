@@ -218,4 +218,4 @@ console.SignIn{
 
 ## Keep the credentials
 
-The views write nothing to disk, and where the token lives is up to your app. `Scope.Secrets()` of NSGo reaches the system's keychain. A `session.Session` never changes: to sign in as someone else, make another and show a new view with it.
+The views write nothing to disk. What they loaded stays in memory for as long as `console.View` or the single view shows. Where the token lives is up to your app. `Scope.Secrets()` of NSGo reaches the system's keychain. A `session.Session` never changes: to sign in as someone else, make another and show a new view with it.

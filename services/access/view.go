@@ -134,7 +134,7 @@ func (v View) build(cx *core.Scope) core.Node {
 
 // load is the resource of something of the account's, such as a list, read once it is wanted.
 func load[T any](p *page, name string, read func(ctx context.Context, accountID string) (T, error)) *core.Resource[T] {
-	return core.NewResource(p.cx, p.when(name), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) { return read(ctx, p.AccountID) })
+	return kit.NewResource(p.cx, p.Session, p.AccountID+"/"+name, p.when(name), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) { return read(ctx, p.AccountID) })
 }
 
 func (p *page) when(name string) func() (struct{}, bool) {

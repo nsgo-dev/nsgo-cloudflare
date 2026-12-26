@@ -26,7 +26,7 @@ type snippetsTab struct {
 }
 
 func newSnippetsTab(p *page) *snippetsTab {
-	return &snippetsTab{page: p, task: kit.NewTask(p.cx), snippets: core.NewResource(p.cx, p.when(tabSnippets), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Snippet, error) {
+	return &snippetsTab{page: p, task: kit.NewTask(p.cx), snippets: kit.NewResource(p.cx, p.Session, p.ZoneID, p.when(tabSnippets), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Snippet, error) {
 		return p.client.Snippets(ctx, p.ZoneID)
 	})}
 }

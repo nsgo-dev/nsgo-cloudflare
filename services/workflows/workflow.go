@@ -81,7 +81,7 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 	w.account = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Retention, error) {
 		return p.client.Retention(ctx, p.AccountID)
 	})
-	w.instances = core.NewResource(cx, func() (Filter, bool) { return w.filter(), true }, func(ctx context.Context, f Filter, _ core.ResourceInfo) (chunk, error) {
+	w.instances = kit.NewResource(cx, p.Session, p.AccountID+"/"+w.name, func() (Filter, bool) { return w.filter(), true }, func(ctx context.Context, f Filter, _ core.ResourceInfo) (chunk, error) {
 		return w.fetch(ctx, f, 1)
 	})
 	core.Watch(cx, w.filter, func(Filter) { w.unpick() })

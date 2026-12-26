@@ -117,6 +117,7 @@ func (v View) Render(cx *core.Scope) core.Node {
 		v.Account = core.NewSignal(cx, "")
 	}
 	v.detail = core.NewSignal(cx, v.Opened)
+	kit.ProvideMemory(cx)
 	return kit.Root(cx, v.build)
 }
 

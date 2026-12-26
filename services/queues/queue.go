@@ -43,13 +43,13 @@ type queuePage struct {
 func (p *page) queue(cx *core.Scope, id, name string) base.NavPage {
 	q := &queuePage{page: p, cx: cx, id: id, name: core.NewSignal(cx, name), pausing: kit.NewTask(cx), held: core.NewSignalFunc[[]heldMessage](cx, nil, nil), pulling: kit.NewTask(cx), settling: kit.NewTask(cx)}
 	cx.Cleanup(q.giveBack)
-	q.queue = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Queue, error) {
+	q.queue = kit.NewResource(cx, p.Session, p.AccountID+"/"+id, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Queue, error) {
 		return p.client.Get(ctx, p.AccountID, id)
 	})
-	q.metrics = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Metrics, error) {
+	q.metrics = kit.NewResource(cx, p.Session, p.AccountID+"/"+id, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Metrics, error) {
 		return p.client.Metrics(ctx, p.AccountID, id)
 	})
-	q.subscriptions = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Subscription, error) {
+	q.subscriptions = kit.NewResource(cx, p.Session, p.AccountID+"/"+id, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Subscription, error) {
 		return p.client.Subscriptions(ctx, p.AccountID, id)
 	})
 	q.history = newHistory(cx, p, id)

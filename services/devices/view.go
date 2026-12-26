@@ -79,7 +79,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), tab: core.NewSignal(cx, tabDevices), search: core.NewSignal(cx, ""), asked: core.NewSignal(cx, ""), access: core.NewSignal(cx, Any), more: kit.NewTask(cx), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
-	p.devices = core.NewResource(cx, func() (Query, bool) { return Query{Search: p.asked.Get(), Access: p.access.Get()}, true }, func(ctx context.Context, q Query, _ core.ResourceInfo) (Page, error) {
+	p.devices = kit.NewResource(cx, v.Session, v.AccountID, func() (Query, bool) { return Query{Search: p.asked.Get(), Access: p.access.Get()}, true }, func(ctx context.Context, q Query, _ core.ResourceInfo) (Page, error) {
 		return p.client.Devices(ctx, v.AccountID, q, "")
 	})
 	cx.Effect(func() {
@@ -93,7 +93,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		}
 	})
 	wanted := core.NewSignal(cx, false)
-	p.profiles = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Profile, error) {
+	p.profiles = kit.NewResource(cx, v.Session, v.AccountID, func() (struct{}, bool) { return struct{}{}, wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Profile, error) {
 		return p.client.Profiles(ctx, v.AccountID)
 	})
 	p.form = newProfileForm(p)

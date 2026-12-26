@@ -92,6 +92,9 @@ func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
 	if CommandsKey.Use(cx) == nil {
 		CommandsKey.Provide(cx, NewCommands(cx))
 	}
+	if memoryKey.Use(cx) == nil {
+		ProvideMemory(cx)
+	}
 	content := core.Dynamic(func(cx *core.Scope) core.Node {
 		words.language.Get()
 		// Only the language rebuilds the view: what build itself reads is taken once, as in any component.

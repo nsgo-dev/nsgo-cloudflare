@@ -57,7 +57,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx), open: core.NewSignal(cx, false), outside: core.NewSignal(cx, false), manual: core.NewSignal(cx, false),
 		zone: core.NewSignal(cx, ""), host: core.NewSignal(cx, ""), wanted: core.NewSignal(cx, false)}
-	p.sites = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Site, error) {
+	p.sites = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Site, error) {
 		return client.List(ctx, v.AccountID)
 	})
 	p.zones = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Zone, error) {

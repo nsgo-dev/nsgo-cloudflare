@@ -151,7 +151,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	if l.pages == nil {
 		l.pages = Pages()
 	}
-	l.zones = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Zone, error) {
+	l.zones = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Zone, error) {
 		return l.client.List(ctx, v.AccountID)
 	})
 	l.changed = l.zones.Refetch

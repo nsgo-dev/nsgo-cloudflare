@@ -63,10 +63,10 @@ func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, List{}), tab: core.NewSignal(cx, tabLists), query: core.NewSignal(cx, ""), redirect: core.NewSignal(cx, false), switches: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, List{}), name: core.NewSignal(cx, ""), kind: core.NewSignal(cx, IPs), description: core.NewSignal(cx, "")}
-	p.lists = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]List, error) {
+	p.lists = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]List, error) {
 		return client.Lists(ctx, v.AccountID)
 	})
-	p.rules = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.redirect.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
+	p.rules = kit.NewResource(cx, v.Session, v.AccountID, func() (struct{}, bool) { return struct{}{}, p.redirect.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Ruleset, error) {
 		return client.Rules(ctx, v.AccountID)
 	})
 	p.rule = newRuleForm(p)

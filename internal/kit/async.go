@@ -1,15 +1,15 @@
 package kit
 
 import (
-	"slices"
-
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
+	"slices"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit/locales"
 )
 
-// Async shows a Resource: a placeholder while it first loads, why it failed with a Retry button, Empty when there is nothing in it, and Then otherwise. A refresh keeps what shows until its answer comes.
+// Async shows a Resource: a placeholder while it first loads, why it failed with a Retry button, Empty when there is nothing in it, and Then otherwise. A refresh keeps what shows until its answer comes. Where Cloudflare cannot be reached for another answer, one of NewResource's stays under a line that says of when it is.
 type Async[T any] struct {
 	Resource *core.Resource[T]
 	// IsEmpty and Empty replace Then for a value with nothing to show.
@@ -32,10 +32,11 @@ const (
 
 // Render implements core.Node.
 func (a Async[T]) Render(cx *core.Scope) core.Node {
+	since := memoryKey.Use(cx).since(a.Resource)
 	return loader{
 		state: func() asyncState {
-			// A failed load keeps the last value, which is out of date by an unknown amount: the failure shows instead.
-			if a.Resource.State() == core.ResourceErrored {
+			// A failed load keeps the last value. Without its age, or once it is known to be wrong, the failure shows instead: a list that looks like today's would be believed.
+			if a.Resource.State() == core.ResourceErrored && (since == nil || since(a.Resource.Err()).IsZero()) {
 				return asyncFailed
 			}
 			v, ok := a.Resource.Get()
@@ -50,7 +51,7 @@ func (a Async[T]) Render(cx *core.Scope) core.Node {
 		then: func(cx *core.Scope) core.Node {
 			return a.Then(cx, func() T { v, _ := a.Resource.Get(); return v })
 		},
-		err: a.Resource.Err, retry: a.Resource.Refetch, empty: a.Empty, style: a.Style,
+		err: a.Resource.Err, retry: a.Resource.Refetch, since: since, empty: a.Empty, style: a.Style,
 	}.render(cx)
 }
 
@@ -60,6 +61,8 @@ type loader struct {
 	then  func(cx *core.Scope) core.Node
 	err   func() error
 	retry func()
+	// since is of when what shows is, where err is why there is nothing newer and says nothing against it. It is nil where nobody knows.
+	since func(err error) time.Time
 	empty core.Node
 	style core.Style
 }
@@ -71,12 +74,23 @@ func (l loader) render(cx *core.Scope) core.Node {
 		case asyncFailed:
 			return core.VStack(core.Style{Padding: core.All(Gutter), FlexGrow: 1}.Merge(l.style), Failure(cx, l.err, l.retry))
 		case asyncEmpty:
-			return l.empty
+			return l.aged(cx, l.empty)
 		case asyncReady:
-			return l.then(cx)
+			return l.aged(cx, l.then(cx))
 		}
 		return core.VStack(core.Style{Padding: core.All(Gutter), FlexGrow: 1}.Merge(l.style), ui.Skeleton{Lines: 5, Label: locales.Loading(cx), TestID: "loading"})
 	})
+}
+
+// aged is content, under a line with its age while nothing newer can be read.
+func (l loader) aged(cx *core.Scope, content core.Node) core.Node {
+	if l.since == nil {
+		return content
+	}
+	at := core.NewMemo(cx, func() time.Time { return l.since(l.err()) })
+	return core.Group{trouble(cx, "outdated", func() bool { return !at.Get().IsZero() }, func(cx *core.Scope) string {
+		return Sentences(Explain(cx, l.err()), locales.ShownFrom(cx, Ago(cx, at.Get())))
+	}, l.retry), content}
 }
 
 // Settle shows v, which a change answered with, in r. What r loads meanwhile may have been answered before the change and would take it back, so it is asked for anew.
@@ -117,14 +131,18 @@ func Failure(cx *core.Scope, err func() error, retry func()) core.Node {
 
 // Trouble is a line that says what failed beside the content that is still there, with a button to try again.
 func Trouble(cx *core.Scope, err func() error, retry func()) core.Node {
-	return core.Show{When: func() bool { return err() != nil }, Then: func(cx *core.Scope) core.Node {
-		return core.View{Role: core.RoleAlert, TestID: "trouble", Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.NoShrink, Padding: core.Symmetric(6, Gutter), Background: core.ColorDanger.Faded(0.08)},
+	return trouble(cx, "trouble", func() bool { return err() != nil }, func(cx *core.Scope) string { return Explain(cx, err()) }, retry)
+}
+
+func trouble(cx *core.Scope, id string, when func() bool, text func(cx *core.Scope) string, retry func()) core.Node {
+	return core.Show{When: when, Then: func(cx *core.Scope) core.Node {
+		return core.View{Role: core.RoleAlert, TestID: id, Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8, FlexShrink: core.NoShrink, Padding: core.Symmetric(6, Gutter), Background: core.ColorDanger.Faded(0.08)},
 			Children: []core.Node{
 				core.Text{ContentFunc: func() string {
-					if e := err(); e != nil {
-						return Explain(cx, e)
+					if !when() {
+						return ""
 					}
-					return ""
+					return text(cx)
 				}, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), Color: core.ColorDanger})},
 				ui.Button{Text: locales.Retry(cx), Variant: ui.ButtonSecondary, OnPress: retry, TestID: "try-again"},
 			}}

@@ -85,7 +85,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), tab: core.NewSignal(cx, tabDNS), wanted: core.NewSignal(cx, needLocations+" "+needLists+" "+needCategories), query: core.NewSignal(cx, ""), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
-	p.policies = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Policy, error) {
+	p.policies = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Policy, error) {
 		return p.client.Policies(ctx, v.AccountID)
 	})
 	p.locations = load(p, needLocations, p.client.Locations)
@@ -130,7 +130,7 @@ func (v View) build(cx *core.Scope) core.Node {
 func load[T any](p *page, name string, read func(ctx context.Context, accountID string) (T, error)) *core.Resource[T] {
 	// Through a memo, or another thing wanted would load this one again.
 	wanted := core.NewMemo(p.cx, func() bool { return strings.Contains(p.wanted.Get(), name) })
-	return core.NewResource(p.cx, func() (struct{}, bool) { return struct{}{}, wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) { return read(ctx, p.AccountID) })
+	return kit.NewResource(p.cx, p.Session, p.AccountID+"/"+name, func() (struct{}, bool) { return struct{}{}, wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) { return read(ctx, p.AccountID) })
 }
 
 // want loads what is named, unless it is there already.

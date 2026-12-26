@@ -91,10 +91,10 @@ const plansPage = "zone/plans"
 
 // plans compares what the zone could have, and leads to where it can change.
 func (s *site) plans(cx *core.Scope, z Zone, back func()) base.NavPage {
-	list := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Plan, error) {
+	list := kit.NewResource(cx, s.session, z.ID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Plan, error) {
 		return s.client.Plans(ctx, z.ID)
 	})
-	paid := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Subscription, error) {
+	paid := kit.NewResource(cx, s.session, z.ID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Subscription, error) {
 		return s.client.Subscription(ctx, z.ID)
 	})
 	dash := kit.DashZone.In(z.AccountID, z.Name)

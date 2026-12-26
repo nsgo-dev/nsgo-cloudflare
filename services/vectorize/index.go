@@ -60,11 +60,11 @@ func (p *page) indexPage(cx *core.Scope, index Index) base.NavPage {
 		}
 		return err
 	}
-	x.info = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Info, error) {
+	x.info = kit.NewResource(cx, p.Session, p.AccountID+"/"+index.Name, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Info, error) {
 		i, err := p.client.Info(ctx, p.AccountID, index.Name)
 		return i, known(err)
 	})
-	x.properties = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]MetadataIndex, error) {
+	x.properties = kit.NewResource(cx, p.Session, p.AccountID+"/"+index.Name, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]MetadataIndex, error) {
 		list, err := p.client.MetadataIndexes(ctx, p.AccountID, index.Name)
 		return list, known(err)
 	})

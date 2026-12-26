@@ -55,6 +55,7 @@ func For(cx *core.Scope) Messages {
 // binding that declares them to another language.
 var Parameters = map[string][]string{
 	"Copy":               {"name"},
+	"ShownFrom":          {"ago"},
 	"TypeName":           {"name"},
 	"Refused":            {"detail"},
 	"Forbidden":          {"detail"},
@@ -72,6 +73,7 @@ var Parameters = map[string][]string{
 type Translation struct {
 	Texts              map[string]string
 	Copy               func(name string) string
+	ShownFrom          func(ago string) string
 	TypeName           func(name string) string
 	Refused            func(detail string) string
 	Forbidden          func(detail string) string
@@ -323,6 +325,7 @@ func textFor(cx *core.Scope, i int) string {
 func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "copy", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "shownFrom", Params: []i18n.Param{{Name: "ago", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "refused", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forbidden", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
@@ -366,6 +369,9 @@ func Supply(lang string, t Translation) {
 	s := next[lang]
 	if t.Copy != nil {
 		s.Copy = t.Copy
+	}
+	if t.ShownFrom != nil {
+		s.ShownFrom = t.ShownFrom
 	}
 	if t.TypeName != nil {
 		s.TypeName = t.TypeName
@@ -512,6 +518,51 @@ func Loading(cx *core.Scope) string { return textFor(cx, textLoading) }
 
 // Loading is the package's Loading in the language of msgs.
 func (msgs Messages) Loading() string { return msgs.text(textLoading) }
+
+// ShownFrom says "What you see is from {ago}."
+// in the language the app shows under cx.
+//
+// Follows why Cloudflare cannot be reached, above what was read before; ago is how long ago that was, such as 5 min. ago.
+func ShownFrom(cx *core.Scope, ago string) string { return For(cx).ShownFrom(ago) }
+
+// ShownFrom is the package's ShownFrom in the language of msgs.
+func (msgs Messages) ShownFrom(ago string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ShownFrom(ago))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "shownFrom", ago); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ShownFrom; f != nil {
+					return f(ago)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "shownFrom", ago); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ShownFrom; f != nil {
+					return f(ago)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "What you see is from " + msgs.arg(ago) + "."
+		case "zh-Hans":
+			return "当前显示的是" + ago + "的内容。"
+		}
+	}
+}
 
 // LoadMore says "Load more"
 // in the language the app shows under cx.

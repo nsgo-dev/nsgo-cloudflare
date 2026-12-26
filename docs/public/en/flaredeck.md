@@ -79,6 +79,8 @@ The next launch opens where you left, at the item too.
 
 On a touch screen, pull a page down to refresh it. When you come back to Flaredeck after three minutes or more, the page in front is read again by itself, and stays where you left it. It waits while a dialog is open, rows are selected or something is not saved.
 
+A list or an item you have opened before shows at once while it is read again, unless you changed something in between. When Cloudflare cannot be reached, it stays, with a line that says how old it is. This is kept in memory until you sign out, and holds no secret values.
+
 ## More than one window
 
 On Windows and Linux, **File > New window** opens another window with the same sign-in, at the page of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.

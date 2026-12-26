@@ -39,7 +39,7 @@ const typingRest = 350 * time.Millisecond
 
 func newListPage(p *page, cx *core.Scope, list List) *listPage {
 	l := &listPage{page: p, cx: cx, list: list, typed: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), more: kit.NewTask(cx), selected: core.NewSignalFunc(cx, map[string]string{}, nil)}
-	l.first = core.NewResource(cx, func() (string, bool) { return l.search.Get(), true }, func(ctx context.Context, search string, _ core.ResourceInfo) (Page, error) {
+	l.first = kit.NewResource(cx, p.Session, p.AccountID+"/"+list.ID, func() (string, bool) { return l.search.Get(), true }, func(ctx context.Context, search string, _ core.ResourceInfo) (Page, error) {
 		return p.client.Items(ctx, p.AccountID, list.ID, Query{Search: search})
 	})
 	core.Watch(cx, l.typed.Get, func(typed string) {

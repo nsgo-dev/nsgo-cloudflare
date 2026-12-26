@@ -61,7 +61,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx), open: core.NewSignal(cx, false),
 		editing: core.NewSignalFunc(cx, Widget{}, nil), name: core.NewSignal(cx, ""), domains: kit.NewTags(cx, nil, cleanDomains), mode: core.NewSignal(cx, ""), clearance: core.NewSignal(cx, "")}
-	p.widgets = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Widget, error) {
+	p.widgets = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Widget, error) {
 		return client.List(ctx, v.AccountID)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.widgets, func(w Widget) route { return route{widget: w} }), func(r route) kit.Item { return kit.Item{ID: r.widget.Sitekey, Name: r.widget.Name} })

@@ -72,7 +72,7 @@ type view struct {
 func (v View) build(cx *core.Scope) core.Node {
 	p := &view{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), objects: core.NewSignal(cx, 0), rules: core.NewSignal(cx, 0),
 		made: core.NewSignalFunc(cx, issued{}, nil), revealing: core.NewSignal(cx, false)}
-	p.buckets = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Bucket, error) {
+	p.buckets = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Bucket, error) {
 		return p.client.Buckets(ctx, v.AccountID)
 	})
 	p.files = newTransfers(cx, p.client, func() { bump(p.objects) })

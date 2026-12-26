@@ -63,7 +63,7 @@ type page struct {
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), tab: core.NewSignal(cx, tabUsage), wanted: core.NewSignal(cx, tabUsage), query: core.NewSignal(cx, ""),
 		chosen: core.NewSignal(cx, 0), entry: core.NewSignal(cx, Entry{}), open: core.NewSignal(cx, false)}
-	p.periods = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Period, error) {
+	p.periods = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Period, error) {
 		return p.client.Periods(ctx, v.AccountID)
 	})
 	p.usage = core.NewResource(cx, p.period, func(ctx context.Context, at Period, _ core.ResourceInfo) (report, error) {
@@ -71,10 +71,10 @@ func (v View) build(cx *core.Scope) core.Node {
 		return report{Usage: u, period: at}, err
 	})
 	p.limits = newLimitsTab(p)
-	p.subscriptions = core.NewResource(cx, p.when(tabSubscriptions), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Subscription, error) {
+	p.subscriptions = kit.NewResource(cx, v.Session, v.AccountID, p.when(tabSubscriptions), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Subscription, error) {
 		return p.client.Subscriptions(ctx, v.AccountID)
 	})
-	p.history = core.NewResource(cx, p.when(tabHistory), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Entry, error) {
+	p.history = kit.NewResource(cx, v.Session, v.AccountID, p.when(tabHistory), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Entry, error) {
 		return p.client.History(ctx, v.AccountID)
 	})
 	return core.View{Style: ui.FillRest, Children: []core.Node{

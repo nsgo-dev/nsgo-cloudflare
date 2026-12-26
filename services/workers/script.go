@@ -82,7 +82,10 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.crons = load(s, p.client.Crons, tabTriggers)
 	s.runs = load(s, p.client.CronRuns, tabTriggers)
 	s.secrets = load(s, p.client.Secrets, tabSecrets)
-	s.modules = load(s, p.client.Source, tabCode)
+	// Code to edit is only shown as it is now.
+	s.modules = core.NewResource(cx, s.opened([]tab{tabCode}), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Module, error) {
+		return p.client.Source(ctx, p.AccountID, s.name)
+	})
 	s.editing = newCodeEdit(s)
 	s.log = kit.NewLive[Event](cx)
 	s.archive = newArchive(s)
@@ -170,7 +173,7 @@ func (s *scriptPage) tabs(cx *core.Scope) core.Node {
 
 // load is a resource of the script that first loads when one of on is opened.
 func load[T any](s *scriptPage, fetch func(ctx context.Context, account, script string) (T, error), on ...tab) *core.Resource[T] {
-	return core.NewResource(s.cx, s.opened(on), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) {
+	return kit.NewResource(s.cx, s.Session, s.AccountID+"/"+s.name, s.opened(on), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) {
 		return fetch(ctx, s.AccountID, s.name)
 	})
 }

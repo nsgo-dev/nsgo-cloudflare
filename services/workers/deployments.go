@@ -115,7 +115,7 @@ func (h *history) deploymentTable(cx *core.Scope) core.Node {
 					{Title: locales.Message(cx), Flex: 3, Text: func(d Deployment) string { return h.deploymentMessage(cx, d) }},
 					{Title: locales.Author(cx), Flex: 2, Wide: true, Text: func(d Deployment) string { return d.Author }},
 					{Title: locales.Created(cx), Width: 110, Trailing: true, End: true, Text: func(d Deployment) string { return kit.Ago(cx, d.Created) }},
-				}}, foot(cx, h.deployments, h.scriptPage.versions)}
+				}}, foot(cx, rest[Deployment]{h.deployments}, h.scriptPage.versions)}
 		}}
 }
 
@@ -145,7 +145,7 @@ func (h *history) versionTable(cx *core.Scope) core.Node {
 					{Title: locales.Message(cx), Flex: 3, Text: func(v Version) string { return describe(cx, v) }},
 					{Title: locales.Author(cx), Flex: 2, Wide: true, Text: func(v Version) string { return v.Author }},
 					{Title: locales.Created(cx), Width: 110, Trailing: true, End: true, Text: func(v Version) string { return kit.Ago(cx, v.Created) }},
-				}}, foot(cx, feed)}
+				}}, foot(cx, rest[Version]{feed})}
 		}}
 }
 

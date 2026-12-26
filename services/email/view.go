@@ -67,16 +67,16 @@ type page struct {
 func (v View) build(cx *core.Scope) core.Node {
 	p := &page{View: v, cx: cx, client: NewClient(v.Session), tab: core.NewSignal(cx, tabRules), wanted: core.NewSignal(cx, ""), query: core.NewSignal(cx, ""),
 		saving: kit.NewTask(cx), routing: kit.NewTask(cx), confirm: kit.NewConfirm(cx), rule: newRuleForm(cx), address: newAddressForm(cx)}
-	p.settings = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Settings, error) {
+	p.settings = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Settings, error) {
 		return p.client.Settings(ctx, v.ZoneID)
 	})
-	p.rules = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Rules, error) {
+	p.rules = kit.NewResource(cx, v.Session, v.ZoneID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Rules, error) {
 		return p.client.Rules(ctx, v.ZoneID)
 	})
-	p.dns = core.NewResource(cx, p.when(wantDNS), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (DNS, error) {
+	p.dns = kit.NewResource(cx, v.Session, v.ZoneID, p.when(wantDNS), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (DNS, error) {
 		return p.client.DNS(ctx, v.ZoneID, v.ZoneName)
 	})
-	p.addresses = core.NewResource(cx, p.when(wantAddresses), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Address, error) {
+	p.addresses = kit.NewResource(cx, v.Session, v.AccountID, p.when(wantAddresses), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Address, error) {
 		return p.client.Addresses(ctx, v.AccountID)
 	})
 	p.scripts = core.NewResource(cx, p.when(wantScripts), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
