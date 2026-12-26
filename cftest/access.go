@@ -16,7 +16,7 @@ import (
 
 func init() { services = append(services, accessData) }
 
-// accessData answers the account's Access applications, policies, groups, login methods, service tokens and login log.
+// accessData answers the account's Access applications, policies, groups, login methods, service tokens, users and login log.
 func accessData(s *Server) {
 	type object = map[string]any
 	// Its own count, so that the other services' IDs stay as they are.
@@ -519,14 +519,71 @@ func accessData(s *Server) {
 	s.Handle("GET /accounts/{account}/devices/posture", func(r *Request) Response { return Page(r, mine(r, postures)) })
 
 	// Policy tests. matches is what the fake makes of the rules it can judge: a rule about anything else, such as a certificate, is not true of anyone.
-	users := []object{
-		{"id": uuid(), "email": "maya@example.com", "name": "Maya Okafor", "country": "US", "method": id(google)},
-		{"id": uuid(), "email": "leo@example.com", "name": "Leo Lindqvist", "country": "SE", "method": id(google)},
-		{"id": uuid(), "email": "sam@example.com", "name": "Sam Moreau", "country": "FR", "method": id(github)},
-		{"id": uuid(), "email": "intern@example.com", "name": "", "country": "US", "method": id(google)},
-		{"id": uuid(), "email": "ana@example.net", "name": "Ana Vidal", "country": "DE", "method": id(pin)},
-		{"id": uuid(), "email": "ben@example.org", "name": "", "country": "PT", "method": id(pin)},
+	// sessions are those of each user that last. country and method are what the policy tests know of the user, which no answer says.
+	sessions := map[string][]object{}
+	var users []object
+	user := func(email, name, country string, method object, last time.Duration, devices int, visited ...int) {
+		u := object{"id": uuid(), "uid": uuid(), "seat_uid": uuid(), "email": email, "name": name, "country": country, "method": id(method), "access_seat": len(visited) > 0, "gateway_seat": devices > 0, "active_device_count": devices, "last_successful_login": now.Add(-last), "created_at": demoTime.Add(-200 * day), "updated_at": now.Add(-last)}
+		for i, v := range visited {
+			start, app := now.Add(-last-time.Duration(i)*5*time.Hour), apps[v]
+			sessions[id(u)] = append(sessions[id(u)], object{"name": secret()[:32], "expiration": start.Add(24 * time.Hour).Unix(), "metadata": object{"apps": object{fmt.Sprint(app["aud"]): object{"name": app["name"], "hostname": app["domain"], "type": app["type"], "uid": app["id"]}}, "expires": start.Add(24 * time.Hour).Unix(), "iat": start.Unix(), "nonce": secret()[:16], "ttl": 86400}})
+		}
+		users = append(users, u)
 	}
+	user("maya@example.com", "Maya Okafor", "US", google, 2*time.Minute, 2, 0, 1)
+	user("leo@example.com", "Leo Lindqvist", "SE", google, 6*time.Hour, 1, 0)
+	user("sam@example.com", "Sam Moreau", "FR", github, 3*time.Hour, 0, 1)
+	user("intern@example.com", "", "US", google, 130*day, 0)
+	user("ana@example.net", "Ana Vidal", "DE", pin, 4*time.Hour, 0, 0)
+	user("ben@example.org", "", "PT", pin, 19*day, 0)
+	shownUser := func(u object) object {
+		out := object{}
+		for k, v := range u {
+			if k != "country" && k != "method" {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	s.Handle("GET "+base+"users", func(r *Request) Response { return Page(r, shown(mine(r, users), shownUser)) })
+	s.Handle("GET "+base+"users/{id}/active_sessions", func(r *Request) Response {
+		u := find(mine(r, users), r.PathValue("id"))
+		if u == nil {
+			return missing("user")
+		}
+		return Result(append([]object{}, sessions[id(u)]...))
+	})
+	s.Handle("POST "+base+"organizations/revoke_user", func(r *Request) Response {
+		email := body(r)["email"]
+		if email == nil || email == "" {
+			return invalid("email is required")
+		}
+		for _, u := range mine(r, users) {
+			if u["email"] == email {
+				delete(sessions, id(u))
+				return Result(true)
+			}
+		}
+		return Result(false)
+	})
+	s.Handle("PATCH "+base+"seats", func(r *Request) Response {
+		var in []object
+		r.Decode(&in)
+		out := []object{}
+		for _, seat := range in {
+			i := slices.IndexFunc(mine(r, users), func(u object) bool { return u["seat_uid"] == seat["seat_uid"] })
+			if i < 0 {
+				return missing("seat")
+			}
+			u := users[i]
+			u["access_seat"], u["gateway_seat"], u["updated_at"] = seat["access_seat"], seat["gateway_seat"], time.Now().UTC()
+			if u["access_seat"] == false && u["gateway_seat"] == false {
+				u["active_device_count"] = 0
+			}
+			out = append(out, object{"seat_uid": u["seat_uid"], "access_seat": u["access_seat"], "gateway_seat": u["gateway_seat"], "created_at": u["created_at"], "updated_at": u["updated_at"]})
+		}
+		return Result(out)
+	})
 	var matches func(rules, user object) bool
 	is := func(rule any, user object) bool {
 		for kind, v := range rule.(object) {
