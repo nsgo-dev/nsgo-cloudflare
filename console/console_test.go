@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -297,6 +298,57 @@ func TestLook(t *testing.T) {
 		app.Advance(time.Second)
 		app.Screenshot("phone-own")
 	})
+
+	for name, width := range map[string]core.Points{"website-own": 1000, "website-own-phone": 360} {
+		t.Run(name, func(t *testing.T) {
+			app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services(deploys())})
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
+			app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+			app.Press("id:zone-" + cftest.ZoneID)
+			app.WaitFor("id:page-deploys", 5*time.Second)
+			app.ScrollIntoView("id:page-deploys")
+			app.Advance(time.Second)
+			app.Screenshot(name)
+			app.Press("id:page-deploys")
+			app.WaitFor("id:deploys", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "-page")
+		})
+	}
+}
+
+// deploys is a page that an app adds to each website.
+func deploys() zones.Page {
+	return zones.Page{ID: "deploys", Title: words("Deploys"), Icon: lucide.Rocket, View: func(_ *session.Session, z zones.Zone, back func()) core.Node {
+		return console.Page{Title: "Deploys", Back: back, Body: core.Text{Content: "Deploys of " + z.Name, Style: core.Style{Margin: core.All(16)}}, TestID: "deploys"}
+	}}
+}
+
+// TestOwnZonePage opens a page of the app's own from a website, after the console's, and leads back out of it by its button and the system's back.
+func TestOwnZonePage(t *testing.T) {
+	for _, width := range []core.Points{1000, 360} {
+		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services(deploys())})
+		if width < 720 {
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
+		}
+		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+		app.Press("id:zone-" + cftest.ZoneID)
+		app.WaitFor("role:button Deploys", 5*time.Second)
+		for _, page := range append(zones.Pages(), zones.Page{ID: "email"}, zones.Page{ID: "rules"}, zones.Page{ID: "firewall"}) {
+			if !app.Exists("id:page-" + page.ID) {
+				t.Errorf("the console's own page %s is gone", page.ID)
+			}
+		}
+		for _, leave := range []func(){app.Back, func() { app.Press("id:deploys >> role:button Back") }} {
+			app.Press("id:page-deploys")
+			app.WaitFor("text:Deploys of example.com", 5*time.Second)
+			leave()
+			app.WaitForGone("id:deploys", 5*time.Second)
+			app.WaitFor("id:page-deploys", 5*time.Second)
+		}
+	}
 }
 
 // TestHeld asks before a service that would lose something is replaced, by another or for another account.

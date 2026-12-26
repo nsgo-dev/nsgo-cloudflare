@@ -43,11 +43,11 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// Services are all this module has, in the sidebar's order. The slice is the caller's to change.
-func Services() []Service {
+// Services are all this module has, in the sidebar's order. The slice is the caller's to change. own are the pages an app has for each website, which its overview opens beside the console's.
+func Services(own ...zones.Page) []Service {
 	return []Service{
 		{ID: "zones", Section: locales.Domains, Title: locales.Zones, Icon: lucide.Globe, Permissions: slices.Concat(websitePermissions, dnsPermissions, emailPermissions, rulesPermissions, firewallPermissions), View: func(s *session.Session, a session.Account) core.Node {
-			return zones.View{Session: s, AccountID: a.ID, Pages: zonePages()}
+			return zones.View{Session: s, AccountID: a.ID, Pages: append(zonePages(), own...)}
 		}},
 		{ID: "registrar", Section: locales.Domains, Title: locales.Registrar, Icon: lucide.BadgeCheck, View: func(s *session.Session, a session.Account) core.Node {
 			return registrar.View{Session: s, AccountID: a.ID}
