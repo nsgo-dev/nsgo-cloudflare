@@ -20,7 +20,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `workflows` | Workflows, their instances step by step, events |
 | | `pages` | Projects, deployments and their logs, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
 | | `queues` | Queues, consumers, messages |
-| Storage | `r2` | Buckets, an object browser, public and temporary links, public access, CORS and lifecycle |
+| Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS and lifecycle |
 | | `d1` | Databases, a table browser, an SQL console, export, time travel |
 | | `kv` | Namespaces, keys and values |
 | | `hyperdrive` | Database configurations: connection, TLS, caching |
