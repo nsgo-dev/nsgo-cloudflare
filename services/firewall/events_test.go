@@ -338,7 +338,7 @@ func TestExportCrowded(t *testing.T) {
 	if app.Exists("id:crowded") {
 		t.Fatal("the list came to the crowded second before the export")
 	}
-	app.Press("id:menu")
+	app.Press("id:more")
 	app.WaitFor("id:export-csv", wait)
 	app.Press("id:export-csv")
 	app.WaitUntil(wait, func() bool { return len(app.Saves) == 1 })
@@ -367,7 +367,7 @@ func TestExportHolds(t *testing.T) {
 	if held() {
 		t.Error("the page holds something before the export")
 	}
-	app.Press("id:menu")
+	app.Press("id:more")
 	app.WaitFor("id:export-csv", wait)
 	app.Press("id:export-csv")
 	app.WaitFor("id:exporting", wait)
@@ -389,7 +389,7 @@ func TestExportEvents(t *testing.T) {
 	history(s, scans(250, false), func(int) *cftest.Response { reached <- struct{}{}; return <-answer })
 	app := openEvents(t, s, 1000)
 	export := func() {
-		app.Press("id:menu")
+		app.Press("id:more")
 		app.WaitFor("id:export-csv", wait)
 		app.Press("id:export-csv")
 		app.WaitFor("id:exporting", wait)
@@ -423,7 +423,7 @@ func TestExportEvents(t *testing.T) {
 		t.Error("the file has the query of an address, or a formula")
 	}
 	app.Press("id:tab-rules")
-	app.Press("id:menu")
+	app.Press("id:more")
 	app.WaitFor("id:dashboard", wait)
 	if app.Exists("id:export-csv") {
 		t.Error("the rules' page exports events")
@@ -437,7 +437,7 @@ func TestLookExport(t *testing.T) {
 		answer := make(chan *cftest.Response)
 		history(s, scans(250, false), func(int) *cftest.Response { return <-answer })
 		app := openEvents(t, s, width)
-		app.Press("id:menu")
+		app.Press("id:more")
 		app.WaitFor("id:export-csv", wait)
 		app.Advance(time.Second)
 		app.Screenshot(fmt.Sprintf("export-menu-%v", width))
