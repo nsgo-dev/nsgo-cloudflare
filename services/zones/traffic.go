@@ -2,7 +2,6 @@ package zones
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 )
@@ -62,18 +61,35 @@ func (c *Client) Traffic(ctx context.Context, zoneID string, p Period) (Traffic,
 	return c.traffic(ctx, zoneID, p, time.Now().UTC())
 }
 
-func (c *Client) traffic(ctx context.Context, zoneID string, p Period, now time.Time) (Traffic, error) {
-	query, layout, count := fmt.Sprintf(trafficQuery, "Date", "httpRequests1dGroups", "date"), time.DateOnly, 7
-	last := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	at := func(i int) time.Time { return last.AddDate(0, 0, i) }
-	switch p {
-	case Last24Hours:
-		query, layout, count = fmt.Sprintf(trafficQuery, "Time", "httpRequests1hGroups", "datetime"), time.RFC3339, 24
-		last = now.Truncate(time.Hour)
-		at = func(i int) time.Time { return last.Add(time.Duration(i) * time.Hour) }
-	case Last30Days:
-		count = 30
+// window is the hours or the days of a period, and where Cloudflare keeps their numbers.
+type window struct {
+	// dataset is what to query, field its time, and typ that field's type, written as layout.
+	dataset, field, typ, layout string
+	// count is how many hours or days there are, and at the start of the one i after the last.
+	count int
+	at    func(i int) time.Time
+}
+
+func windowOf(p Period, now time.Time) window {
+	if p == Last24Hours {
+		last := now.Truncate(time.Hour)
+		return window{"httpRequests1hGroups", "datetime", "Time", time.RFC3339, 24, func(i int) time.Time { return last.Add(time.Duration(i) * time.Hour) }}
 	}
+	last := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	w := window{"httpRequests1dGroups", "date", "Date", time.DateOnly, 7, func(i int) time.Time { return last.AddDate(0, 0, i) }}
+	if p == Last30Days {
+		w.count = 30
+	}
+	return w
+}
+
+// variables are a query's, for the whole window.
+func (w window) variables(zoneID string) map[string]any {
+	return map[string]any{"zone": zoneID, "since": w.at(1 - w.count).Format(w.layout), "until": w.at(1).Format(w.layout)}
+}
+
+func (c *Client) traffic(ctx context.Context, zoneID string, p Period, now time.Time) (Traffic, error) {
+	w := windowOf(p, now)
 	type uniq struct {
 		Uniques int64 `json:"uniques"`
 	}
@@ -99,21 +115,21 @@ func (c *Client) traffic(ctx context.Context, zoneID string, p Period, now time.
 			} `json:"zones"`
 		} `json:"viewer"`
 	}
-	err := c.session.GraphQL(ctx, query, map[string]any{"zone": zoneID, "since": at(1 - count).Format(layout), "until": at(1).Format(layout)}, &data)
+	err := c.session.GraphQL(ctx, fmt.Sprintf(trafficQuery, w.typ, w.dataset, w.field), w.variables(zoneID), &data)
 	if err != nil {
 		return Traffic{}, err
 	}
 	if len(data.Viewer.Zones) == 0 {
-		return Traffic{}, errors.New("Cloudflare has no analytics for this zone")
+		return Traffic{}, errNoAnalytics
 	}
-	t := Traffic{Period: p, Points: make([]Point, count)}
+	t := Traffic{Period: p, Points: make([]Point, w.count)}
 	index := map[int64]int{}
 	for i := range t.Points {
-		t.Points[i].Time = at(i + 1 - count)
+		t.Points[i].Time = w.at(i + 1 - w.count)
 		index[t.Points[i].Time.Unix()] = i
 	}
 	for _, g := range data.Viewer.Zones[0].Points {
-		when, err := time.Parse(layout, g.Dimensions.Time)
+		when, err := time.Parse(w.layout, g.Dimensions.Time)
 		if err != nil {
 			return Traffic{}, fmt.Errorf("reading Cloudflare's analytics: %w", err)
 		}

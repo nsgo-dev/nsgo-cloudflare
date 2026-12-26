@@ -188,6 +188,43 @@ func TestTraffic(t *testing.T) {
 	}
 }
 
+// TestTop divides the traffic into the parts the chart's own totals have, and paths and hosts into those of the sampled requests.
+func TestTop(t *testing.T) {
+	s := cftest.Demo()
+	c := zones.NewClient(s.Session())
+	for _, p := range []zones.Period{zones.Last24Hours, zones.Last7Days, zones.Last30Days} {
+		d, err := c.Traffic(t.Context(), cftest.ZoneID, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for by, first := range map[zones.Dimension]string{zones.ByCountry: "US", zones.ByStatus: "200", zones.ByPath: "/", zones.ByHost: "example.com", zones.ByBrowser: "Chrome", zones.ByContentType: "js"} {
+			top, err := c.Top(t.Context(), cftest.ZoneID, by, p)
+			if err != nil || len(top.Shares) == 0 || len(top.Shares) > zones.TopLimit || top.Shares[0].Name != first {
+				t.Fatalf("period %d by %d = %+v, %v", p, by, top, err)
+			}
+			var sum int64
+			for i, one := range top.Shares {
+				sum += one.Count
+				if i > 0 && one.Count > top.Shares[i-1].Count {
+					t.Errorf("period %d by %d has %s after a smaller one", p, by, one.Name)
+				}
+			}
+			if sum > top.Total {
+				t.Errorf("period %d by %d has %d of %d", p, by, sum, top.Total)
+			}
+			if off := d.Total.Requests - top.Total; by == zones.ByStatus && (off < 0 || off > 10) {
+				t.Errorf("period %d answered %d requests out of %d", p, top.Total, d.Total.Requests)
+			}
+		}
+	}
+	s.Handle("POST /graphql", func(*cftest.Request) cftest.Response {
+		return cftest.Raw("application/json", []byte(`{"data":{"viewer":{"zones":[{"maps":[],"all":[],"groups":[]}]}},"errors":null}`))
+	})
+	if top, err := c.Top(t.Context(), cftest.ZoneID, zones.ByPath, zones.Last7Days); err != nil || top.Total != 0 || len(top.Shares) != 0 {
+		t.Fatalf("a quiet zone answers %+v, %v", top, err)
+	}
+}
+
 // TestAdd opens a new website on the name servers it was given.
 func TestAdd(t *testing.T) {
 	s := cftest.Demo()
@@ -512,6 +549,103 @@ func TestChart(t *testing.T) {
 	})
 }
 
+// TestBreakdown shows what the traffic is made of, each part with its number and its share.
+func TestBreakdown(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 900)
+	open(t, app, "")
+	app.WaitFor("id:share-US >> text:/ · 34.1%$/", 5*time.Second)
+	if app.Exists("id:share-BR") {
+		t.Error("the breakdown is long before anyone asked")
+	}
+	app.Press("id:more-shares")
+	app.WaitFor("id:share-T1 >> text:Tor", 5*time.Second)
+	meter := func(name string) core.Points {
+		return app.Find("id:share-" + name).Children[0].Children[1].Bounds().Size.Width
+	}
+	if most, least := meter("US"), meter("T1"); most != least {
+		t.Errorf("the meters are %v and %v wide, so that they cannot be compared", most, least)
+	}
+	if app.Exists("id:more-shares") {
+		t.Error("there is more to show after all of it")
+	}
+	app.Press("id:by-status")
+	app.WaitFor("id:share-404 >> text:404 Not Found", 5*time.Second)
+	app.Press("id:more-shares")
+	app.WaitFor("id:share-522 >> text:522 Connection Timed Out", 5*time.Second)
+	app.Press("id:by-host")
+	app.WaitFor("id:share-api.example.com", 5*time.Second)
+	day := app.Find("id:share-api.example.com >> text:%").Text
+	app.Press("id:period-month")
+	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:share-api.example.com >> text:%").Text != day })
+	app.Press("id:by-browser")
+	app.WaitFor("text:Counted in page views", 5*time.Second)
+	if label := app.Find("id:by-browser").Props.Label; label != "Browsers" {
+		t.Errorf("the tab reads %q", label)
+	}
+}
+
+// TestBreakdownRefused says in its place that one part is refused, while the chart and the others show.
+func TestBreakdownRefused(t *testing.T) {
+	s := cftest.Demo()
+	refused := true
+	s.HandleGraphQL("httpRequestsAdaptiveGroups", func(*cftest.Request) cftest.Response {
+		if !refused {
+			return cftest.Raw("application/json", []byte(`{"data":{"viewer":{"zones":[{"all":[{"count":4}],"groups":[{"count":3,"dimensions":{"name":""}},{"count":1,"dimensions":{"name":"/a"}}]}]}},"errors":null}`))
+		}
+		return cftest.Raw("application/json", []byte(`{"data":null,"errors":[{"message":"zone does not have access to the path"}]}`))
+	})
+	app := start(t, s, 360)
+	open(t, app, "")
+	app.WaitFor("id:share-US", 5*time.Second)
+	app.Press("id:by-path")
+	app.WaitFor("id:failure >> text:does not have access to the path", 5*time.Second)
+	if !app.Exists("id:chart") {
+		t.Error("the chart goes with the paths")
+	}
+	refused = false
+	app.Press("id:retry")
+	app.WaitFor("id:share- >> text:Unknown", 5*time.Second)
+	if !app.Exists("id:share- >> text:3 · 75%") {
+		t.Error("the share is not that of all requests")
+	}
+	fits(t, app, "id:shares", 360)
+}
+
+// fits fails when what the selector finds, or anything in it, reaches past the window's edges.
+func fits(t *testing.T, app *nsgotest.App, selector string, width core.Points) {
+	t.Helper()
+	var check func(v *nsgotest.View)
+	check = func(v *nsgotest.View) {
+		if b := v.Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > width+0.5 {
+			t.Errorf("%s has %s%q from %v to %v in a window of %v", selector, v.Props.TestID, v.Text, b.Origin.X, b.Origin.X+b.Size.Width, width)
+		}
+		for _, c := range v.Children {
+			check(c)
+		}
+	}
+	check(app.Find(selector))
+}
+
+// chinese shows view in Chinese, for which an app has to have the language itself.
+func chinese(t *testing.T, view core.Node) *nsgotest.App {
+	t.Helper()
+	i18n.SetApp(locales.Catalog)
+	t.Cleanup(func() { i18n.SetApp(nil) })
+	return show(t, view, 360, nsgotest.Size(360, 1200), nsgotest.Locale("zh-CN"))
+}
+
+// TestUnknown names in the user's language what Cloudflare calls unknown.
+func TestUnknown(t *testing.T) {
+	app := chinese(t, zones.ZoneView{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID})
+	app.WaitFor("id:by-browser", 5*time.Second)
+	app.Press("id:by-browser")
+	app.WaitFor("id:more-shares", 5*time.Second)
+	app.WaitFor("id:share-Chrome", 5*time.Second)
+	app.Press("id:more-shares")
+	app.WaitFor("id:share-Unknown >> text:未知", 5*time.Second)
+}
+
 // TestZoneView is one website alone, with a page of the app's own, inside a view it goes back from.
 func TestZoneView(t *testing.T) {
 	left := false
@@ -563,6 +697,10 @@ func TestLook(t *testing.T) {
 		app.Hover("id:chart")
 		app.Advance(time.Second)
 		app.Screenshot("overview")
+		app.Press("id:by-status")
+		app.WaitFor("id:share-404", 5*time.Second)
+		app.Advance(time.Second)
+		app.Screenshot("breakdown")
 		for _, page := range []string{"caching", "ssl", "speed"} {
 			app.Press("id:page-" + page)
 			app.Advance(time.Second)
@@ -601,6 +739,10 @@ func TestLook(t *testing.T) {
 		app.Press("id:period-month")
 		app.Advance(time.Second)
 		app.Screenshot("phone")
+		app.Press("id:by-path")
+		app.WaitFor("id:share-/products", 5*time.Second)
+		app.Advance(time.Second)
+		app.Screenshot("phone-breakdown")
 		app.Press("id:page-ssl")
 		app.WaitFor("text:Universal · until", 5*time.Second)
 		app.Screenshot("phone-ssl")
