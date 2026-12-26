@@ -148,8 +148,9 @@ func TestLostImport(t *testing.T) {
 	walk(app, zone, "id:page-dns")
 	app.WaitFor("text:staging", wait)
 	s.FailNext(faulty.Writes, faulty.Lost)
-	walk(app, "label:More", "id:import")
+	walk(app, "label:More", "id:import", "id:import-form-submit")
 	app.WaitFor("text:/It may have been done all the same/", wait)
+	walk(app, "id:import-form-cancel")
 	app.WaitFor("text:192.0.2.99", wait)
 }
 

@@ -55,14 +55,20 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Seconds":      {"n"},
-	"DeleteText":   {"type_", "name"},
-	"Imported":     {"n"},
-	"ReadOnly":     {"type_"},
-	"Range":        {"low", "high"},
-	"Select":       {"name", "content"},
-	"Selected":     {"n"},
-	"DiscardTitle": {"n"},
+	"Seconds":         {"n"},
+	"DeleteText":      {"type_", "name"},
+	"Imported":        {"n"},
+	"ReadOnly":        {"type_"},
+	"Range":           {"low", "high"},
+	"Select":          {"name", "content"},
+	"Selected":        {"n"},
+	"DiscardTitle":    {"n"},
+	"RemoveTag":       {"tag"},
+	"TooMany":         {"max_"},
+	"WillChange":      {"n"},
+	"DeleteManyTitle": {"n"},
+	"AndMore":         {"n"},
+	"DeletedMany":     {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -70,15 +76,21 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	Seconds      func(n int) string
-	DeleteText   func(type_ string, name string) string
-	Imported     func(n int) string
-	ReadOnly     func(type_ string) string
-	Range        func(low string, high string) string
-	Select       func(name string, content string) string
-	Selected     func(n int) string
-	DiscardTitle func(n int) string
+	Texts           map[string]string
+	Seconds         func(n int) string
+	DeleteText      func(type_ string, name string) string
+	Imported        func(n int) string
+	ReadOnly        func(type_ string) string
+	Range           func(low string, high string) string
+	Select          func(name string, content string) string
+	Selected        func(n int) string
+	DiscardTitle    func(n int) string
+	RemoveTag       func(tag string) string
+	TooMany         func(max_ int) string
+	WillChange      func(n int) string
+	DeleteManyTitle func(n int) string
+	AndMore         func(n int) string
+	DeletedMany     func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -175,6 +187,27 @@ const (
 	textSelectAll
 	textDiscard
 	textDiscardText
+	textTags
+	textTagHint
+	textTagRule
+	textFlatten
+	textAnswers
+	textBothFamilies
+	textOnlyIpv4
+	textOnlyIpv6
+	textClearSelection
+	textEditSelected
+	textEditMany
+	textUnchanged
+	textChanges
+	textSavedMany
+	textChangedMany
+	textDeleteManyText
+	textImportTitle
+	textImportShort
+	textFile
+	textImportProxy
+	textImportProxyDetail
 	numTexts
 )
 
@@ -269,6 +302,27 @@ var keyOfText = [numTexts]string{
 	"selectAll",
 	"discard",
 	"discardText",
+	"tags",
+	"tagHint",
+	"tagRule",
+	"flatten",
+	"answers",
+	"bothFamilies",
+	"onlyIpv4",
+	"onlyIpv6",
+	"clearSelection",
+	"editSelected",
+	"editMany",
+	"unchanged",
+	"changes",
+	"savedMany",
+	"changedMany",
+	"deleteManyText",
+	"importTitle",
+	"importShort",
+	"file",
+	"importProxy",
+	"importProxyDetail",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -361,6 +415,27 @@ Add
 Select all
 Discard
 They are taken off this list and not added to your DNS records.
+Tags
+team:web
+Up to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters.
+Flatten CNAME
+Addresses in answers
+IPv4 and IPv6
+IPv4 only
+IPv6 only
+Clear selection
+Edit…
+Edit records
+Unchanged
+Changes
+Records saved
+Some of these records were changed elsewhere. Look at the changes again, then save.
+They stop resolving as soon as resolvers forget them:
+Import zone file
+Import
+File
+Proxy imported records
+A, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -453,6 +528,27 @@ DS 记录
 全选
 舍弃
 它们会从此列表中移除，不会添加到你的 DNS 记录。
+标签
+team:web
+最多 20 个标签，格式为“名称”或“名称:值”。名称最多 32 个字符，可用字母、数字、- 和 _；值最多 100 个字符。
+展平 CNAME
+应答中的地址
+IPv4 和 IPv6
+仅 IPv4
+仅 IPv6
+清除选择
+编辑…
+编辑记录
+不更改
+更改
+记录已保存
+其中有记录已在别处更改。请重新核对更改内容，再保存。
+解析器缓存过期后，它们将不再解析：
+导入区域文件
+导入
+文件
+代理导入的记录
+适用于 A、AAAA 和 CNAME 记录。文件中带有 cf-proxied 标签的记录以该标签为准。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -533,6 +629,12 @@ func init() {
 		i18n.MessageSpec{Key: "select", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "content", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "selected", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "discardTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removeTag", Params: []i18n.Param{{Name: "tag", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "tooMany", Params: []i18n.Param{{Name: "max", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "willChange", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "deleteManyTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "andMore", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "deletedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -589,6 +691,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DiscardTitle != nil {
 		s.DiscardTitle = t.DiscardTitle
+	}
+	if t.RemoveTag != nil {
+		s.RemoveTag = t.RemoveTag
+	}
+	if t.TooMany != nil {
+		s.TooMany = t.TooMany
+	}
+	if t.WillChange != nil {
+		s.WillChange = t.WillChange
+	}
+	if t.DeleteManyTitle != nil {
+		s.DeleteManyTitle = t.DeleteManyTitle
+	}
+	if t.AndMore != nil {
+		s.AndMore = t.AndMore
+	}
+	if t.DeletedMany != nil {
+		s.DeletedMany = t.DeletedMany
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1632,3 +1752,485 @@ func DiscardText(cx *core.Scope) string { return textFor(cx, textDiscardText) }
 
 // DiscardText is the package's DiscardText in the language of msgs.
 func (msgs Messages) DiscardText() string { return msgs.text(textDiscardText) }
+
+// Tags says "Tags"
+// in the language the app shows under cx.
+func Tags(cx *core.Scope) string { return textFor(cx, textTags) }
+
+// Tags is the package's Tags in the language of msgs.
+func (msgs Messages) Tags() string { return msgs.text(textTags) }
+
+// TagHint says "team:web"
+// in the language the app shows under cx.
+func TagHint(cx *core.Scope) string { return textFor(cx, textTagHint) }
+
+// TagHint is the package's TagHint in the language of msgs.
+func (msgs Messages) TagHint() string { return msgs.text(textTagHint) }
+
+// TagRule says "Up to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters."
+// in the language the app shows under cx.
+func TagRule(cx *core.Scope) string { return textFor(cx, textTagRule) }
+
+// TagRule is the package's TagRule in the language of msgs.
+func (msgs Messages) TagRule() string { return msgs.text(textTagRule) }
+
+// RemoveTag says "Remove {tag}"
+// in the language the app shows under cx.
+func RemoveTag(cx *core.Scope, tag string) string { return For(cx).RemoveTag(tag) }
+
+// RemoveTag is the package's RemoveTag in the language of msgs.
+func (msgs Messages) RemoveTag(tag string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveTag(tag))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeTag", tag); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveTag; f != nil {
+					return f(tag)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeTag", tag); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveTag; f != nil {
+					return f(tag)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(tag)
+		case "zh-Hans":
+			return "移除 " + tag
+		}
+	}
+}
+
+// Flatten says "Flatten CNAME"
+// in the language the app shows under cx.
+func Flatten(cx *core.Scope) string { return textFor(cx, textFlatten) }
+
+// Flatten is the package's Flatten in the language of msgs.
+func (msgs Messages) Flatten() string { return msgs.text(textFlatten) }
+
+// Answers says "Addresses in answers"
+// in the language the app shows under cx.
+func Answers(cx *core.Scope) string { return textFor(cx, textAnswers) }
+
+// Answers is the package's Answers in the language of msgs.
+func (msgs Messages) Answers() string { return msgs.text(textAnswers) }
+
+// BothFamilies says "IPv4 and IPv6"
+// in the language the app shows under cx.
+func BothFamilies(cx *core.Scope) string { return textFor(cx, textBothFamilies) }
+
+// BothFamilies is the package's BothFamilies in the language of msgs.
+func (msgs Messages) BothFamilies() string { return msgs.text(textBothFamilies) }
+
+// OnlyIpv4 says "IPv4 only"
+// in the language the app shows under cx.
+func OnlyIpv4(cx *core.Scope) string { return textFor(cx, textOnlyIpv4) }
+
+// OnlyIpv4 is the package's OnlyIpv4 in the language of msgs.
+func (msgs Messages) OnlyIpv4() string { return msgs.text(textOnlyIpv4) }
+
+// OnlyIpv6 says "IPv6 only"
+// in the language the app shows under cx.
+func OnlyIpv6(cx *core.Scope) string { return textFor(cx, textOnlyIpv6) }
+
+// OnlyIpv6 is the package's OnlyIpv6 in the language of msgs.
+func (msgs Messages) OnlyIpv6() string { return msgs.text(textOnlyIpv6) }
+
+// ClearSelection says "Clear selection"
+// in the language the app shows under cx.
+func ClearSelection(cx *core.Scope) string { return textFor(cx, textClearSelection) }
+
+// ClearSelection is the package's ClearSelection in the language of msgs.
+func (msgs Messages) ClearSelection() string { return msgs.text(textClearSelection) }
+
+// EditSelected says "Edit…"
+// in the language the app shows under cx.
+func EditSelected(cx *core.Scope) string { return textFor(cx, textEditSelected) }
+
+// EditSelected is the package's EditSelected in the language of msgs.
+func (msgs Messages) EditSelected() string { return msgs.text(textEditSelected) }
+
+// EditMany says "Edit records"
+// in the language the app shows under cx.
+func EditMany(cx *core.Scope) string { return textFor(cx, textEditMany) }
+
+// EditMany is the package's EditMany in the language of msgs.
+func (msgs Messages) EditMany() string { return msgs.text(textEditMany) }
+
+// Unchanged says "Unchanged"
+// in the language the app shows under cx.
+func Unchanged(cx *core.Scope) string { return textFor(cx, textUnchanged) }
+
+// Unchanged is the package's Unchanged in the language of msgs.
+func (msgs Messages) Unchanged() string { return msgs.text(textUnchanged) }
+
+// TooMany says "Cloudflare changes up to {max, number} records at once. Select fewer."
+// in the language the app shows under cx.
+func TooMany(cx *core.Scope, max_ int) string { return For(cx).TooMany(max_) }
+
+// TooMany is the package's TooMany in the language of msgs.
+func (msgs Messages) TooMany(max_ int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TooMany(max_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "tooMany", max_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TooMany; f != nil {
+					return f(max_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "tooMany", max_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TooMany; f != nil {
+					return f(max_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare changes up to " + msgs.arg(i18n.FormatNumber("en", float64(max_))) + " records at once. Select fewer."
+		case "zh-Hans":
+			return "Cloudflare 一次最多更改 " + i18n.FormatNumber("zh-Hans", float64(max_)) + " 条记录，请减少选择。"
+		}
+	}
+}
+
+// WillChange says "{n, plural, =0 {Nothing changes} one {# record changes} other {# records change}}"
+// in the language the app shows under cx.
+func WillChange(cx *core.Scope, n int) string { return For(cx).WillChange(n) }
+
+// WillChange is the package's WillChange in the language of msgs.
+func (msgs Messages) WillChange(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WillChange(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "willChange", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WillChange; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "willChange", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WillChange; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("Nothing changes")
+			default:
+				switch i18n.Cardinal("en", float64(n)) {
+				case i18n.One:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" record changes")
+				default:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" records change")
+				}
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("没有更改")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 条记录将更改")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// Changes says "Changes"
+// in the language the app shows under cx.
+func Changes(cx *core.Scope) string { return textFor(cx, textChanges) }
+
+// Changes is the package's Changes in the language of msgs.
+func (msgs Messages) Changes() string { return msgs.text(textChanges) }
+
+// SavedMany says "Records saved"
+// in the language the app shows under cx.
+func SavedMany(cx *core.Scope) string { return textFor(cx, textSavedMany) }
+
+// SavedMany is the package's SavedMany in the language of msgs.
+func (msgs Messages) SavedMany() string { return msgs.text(textSavedMany) }
+
+// ChangedMany says "Some of these records were changed elsewhere. Look at the changes again, then save."
+// in the language the app shows under cx.
+func ChangedMany(cx *core.Scope) string { return textFor(cx, textChangedMany) }
+
+// ChangedMany is the package's ChangedMany in the language of msgs.
+func (msgs Messages) ChangedMany() string { return msgs.text(textChangedMany) }
+
+// DeleteManyTitle says "{n, plural, one {Delete # record?} other {Delete # records?}}"
+// in the language the app shows under cx.
+func DeleteManyTitle(cx *core.Scope, n int) string { return For(cx).DeleteManyTitle(n) }
+
+// DeleteManyTitle is the package's DeleteManyTitle in the language of msgs.
+func (msgs Messages) DeleteManyTitle(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteManyTitle(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteManyTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteManyTitle; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteManyTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteManyTitle; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Delete ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" record?")
+			default:
+				b.WriteString("Delete ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" records?")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("删除 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条记录？")
+			}
+			return b.String()
+		}
+	}
+}
+
+// DeleteManyText says "They stop resolving as soon as resolvers forget them:"
+// in the language the app shows under cx.
+func DeleteManyText(cx *core.Scope) string { return textFor(cx, textDeleteManyText) }
+
+// DeleteManyText is the package's DeleteManyText in the language of msgs.
+func (msgs Messages) DeleteManyText() string { return msgs.text(textDeleteManyText) }
+
+// AndMore says "{n, plural, one {and # more} other {and # more}}"
+// in the language the app shows under cx.
+func AndMore(cx *core.Scope, n int) string { return For(cx).AndMore(n) }
+
+// AndMore is the package's AndMore in the language of msgs.
+func (msgs Messages) AndMore(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AndMore(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "andMore", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AndMore; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "andMore", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AndMore; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("and ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more")
+			default:
+				b.WriteString("and ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("以及另外 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条")
+			}
+			return b.String()
+		}
+	}
+}
+
+// DeletedMany says "{n, plural, one {# record deleted} other {# records deleted}}"
+// in the language the app shows under cx.
+func DeletedMany(cx *core.Scope, n int) string { return For(cx).DeletedMany(n) }
+
+// DeletedMany is the package's DeletedMany in the language of msgs.
+func (msgs Messages) DeletedMany(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeletedMany(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deletedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeletedMany; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deletedMany", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeletedMany; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" record deleted")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" records deleted")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已删除 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条记录")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ImportTitle says "Import zone file"
+// in the language the app shows under cx.
+func ImportTitle(cx *core.Scope) string { return textFor(cx, textImportTitle) }
+
+// ImportTitle is the package's ImportTitle in the language of msgs.
+func (msgs Messages) ImportTitle() string { return msgs.text(textImportTitle) }
+
+// ImportShort says "Import"
+// in the language the app shows under cx.
+func ImportShort(cx *core.Scope) string { return textFor(cx, textImportShort) }
+
+// ImportShort is the package's ImportShort in the language of msgs.
+func (msgs Messages) ImportShort() string { return msgs.text(textImportShort) }
+
+// File says "File"
+// in the language the app shows under cx.
+func File(cx *core.Scope) string { return textFor(cx, textFile) }
+
+// File is the package's File in the language of msgs.
+func (msgs Messages) File() string { return msgs.text(textFile) }
+
+// ImportProxy says "Proxy imported records"
+// in the language the app shows under cx.
+func ImportProxy(cx *core.Scope) string { return textFor(cx, textImportProxy) }
+
+// ImportProxy is the package's ImportProxy in the language of msgs.
+func (msgs Messages) ImportProxy() string { return msgs.text(textImportProxy) }
+
+// ImportProxyDetail says "A, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record."
+// in the language the app shows under cx.
+func ImportProxyDetail(cx *core.Scope) string { return textFor(cx, textImportProxyDetail) }
+
+// ImportProxyDetail is the package's ImportProxyDetail in the language of msgs.
+func (msgs Messages) ImportProxyDetail() string { return msgs.text(textImportProxyDetail) }

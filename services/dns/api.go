@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -35,7 +36,13 @@ type Record struct {
 	// Proxiable is whether Cloudflare can proxy a record of this type and content.
 	Proxiable bool
 	Comment   string
-	Modified  time.Time
+	// Tags are names with a value after a colon, or names alone. A zone on a free plan has none.
+	Tags []string
+	// Flatten has Cloudflare answer with the addresses that a CNAME record leads to, in place of its content. A proxied one and one at the zone's top are always answered so.
+	Flatten bool
+	// IPv4Only and IPv6Only leave the other kind of address out of the answers for a proxied record.
+	IPv4Only, IPv6Only bool
+	Modified           time.Time
 }
 
 // Types are the records Create and Update take, all that Cloudflare's API writes: the common ones first.
@@ -74,11 +81,14 @@ type recordJSON struct {
 	Comment   string          `json:"comment"`
 	Modified  time.Time       `json:"modified_on"`
 	Data      json.RawMessage `json:"data"`
+	Tags      []string        `json:"tags"`
+	Settings  map[string]any  `json:"settings"`
 }
 
 func (r *recordJSON) record() Record {
+	set := func(name string) bool { on, _ := r.Settings[name].(bool); return on }
 	record := Record{ID: r.ID, Type: r.Type, Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: int(r.Priority),
-		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Modified: r.Modified}
+		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Tags: r.Tags, Flatten: set("flatten_cname"), IPv4Only: set("ipv4_only"), IPv6Only: set("ipv6_only"), Modified: r.Modified}
 	if read := structures[record.Type]; read != nil {
 		record.Data = read(r.Data)
 	}
@@ -178,6 +188,12 @@ func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, e
 	if prioritized(r.Type) {
 		body.Priority = cloudflare.F(float64(r.Priority))
 	}
+	if len(r.Tags) > 0 {
+		body.Tags = cloudflare.F[any](r.Tags)
+	}
+	if settings, some := r.settings(Record{}, nil); some {
+		body.Settings = cloudflare.F[any](settings)
+	}
 	var made struct {
 		Result recordJSON `json:"result"`
 	}
@@ -187,7 +203,7 @@ func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, e
 	return made.Result.record(), nil
 }
 
-// Update reads the record id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Record does not hold, such as tags. An error of change saves nothing.
+// Update reads the record id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Record does not hold. An error of change saves nothing.
 func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Record) error) (Record, error) {
 	var now struct {
 		Result recordJSON `json:"result"`
@@ -195,7 +211,9 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: cloudflare.F(zoneID)}, option.WithResponseBodyInto(&now)); err != nil {
 		return Record{}, err
 	}
-	r := now.Result.record()
+	was := now.Result.record()
+	r := was
+	r.Tags = slices.Clone(was.Tags)
 	if err := change(&r); err != nil {
 		return Record{}, err
 	}
@@ -212,6 +230,13 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	if prioritized(r.Type) {
 		body.Priority = cloudflare.F(float64(r.Priority))
 	}
+	// Only what changes: the free plan has neither, and refuses them.
+	if !sameTags(r.Tags, was.Tags) {
+		body.Tags = cloudflare.F[any](append([]string{}, r.Tags...))
+	}
+	if settings, some := r.settings(was, now.Result.Settings); some {
+		body.Settings = cloudflare.F[any](settings)
+	}
 	var changed struct {
 		Result recordJSON `json:"result"`
 	}
@@ -219,6 +244,27 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 		return Record{}, err
 	}
 	return changed.Result.record(), nil
+}
+
+// settings are now, a record's own, with what r has other than was. some is false when nothing is.
+func (r Record) settings(was Record, now map[string]any) (all map[string]any, some bool) {
+	if all = maps.Clone(now); all == nil {
+		all = map[string]any{}
+	}
+	for _, one := range []struct {
+		name    string
+		was, is bool
+	}{{"flatten_cname", was.Flatten, r.Flatten}, {"ipv4_only", was.IPv4Only, r.IPv4Only}, {"ipv6_only", was.IPv6Only, r.IPv6Only}} {
+		if one.is != one.was {
+			all[one.name], some = one.is, true
+		}
+	}
+	return all, some
+}
+
+// sameTags reports whether a and b are the same tags, whose order means nothing.
+func sameTags(a, b []string) bool {
+	return len(a) == len(b) && !slices.ContainsFunc(a, func(t string) bool { return !slices.Contains(b, t) })
 }
 
 // Delete removes the record id.
