@@ -32,6 +32,7 @@ const (
 	DashPageRules      Place = "{}/rules/page-rules"
 	DashErrorPages     Place = "{}/error-pages"
 	DashFirewall       Place = "{}/security/security-rules"
+	DashWebAssets      Place = "{}/security/web-assets"
 	DashWorkers        Place = "workers-and-pages"
 	DashWorker         Place = "workers/services/view/{}/production"
 	DashDurableObjects Place = "workers/durable-objects"

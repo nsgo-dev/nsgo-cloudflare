@@ -307,6 +307,24 @@ const (
 	textDeleteSecurityTxt
 	textDeleteSecurityTxtTitle
 	textDeleteSecurityTxtText
+	textClientScripts
+	textScriptsOff
+	textNoScripts
+	textSearchScripts
+	textScript
+	textScriptUrl
+	textLastSeen
+	textFirstSeen
+	textMalicious
+	textSeldomSeen
+	textNotSeen
+	textReportedAs
+	textIntegrity
+	textMalware
+	textMagecart
+	textCryptomining
+	textSeenOn
+	textNoScriptMatch
 	numTexts
 )
 
@@ -521,6 +539,24 @@ var keyOfText = [numTexts]string{
 	"deleteSecurityTxt",
 	"deleteSecurityTxtTitle",
 	"deleteSecurityTxtText",
+	"clientScripts",
+	"scriptsOff",
+	"noScripts",
+	"searchScripts",
+	"script",
+	"scriptUrl",
+	"lastSeen",
+	"firstSeen",
+	"malicious",
+	"seldomSeen",
+	"notSeen",
+	"reportedAs",
+	"integrity",
+	"malware",
+	"magecart",
+	"cryptomining",
+	"seenOn",
+	"noScriptMatch",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -733,6 +769,24 @@ security.txt saved
 Delete security.txt
 Delete security.txt?
 Requests for it go to the origin. This cannot be undone.
+Client-side scripts
+Continuous script monitoring is off
+No scripts seen yet
+Search by script or page
+Script
+URL
+Last seen
+First seen
+Malicious
+Rarely seen
+Not seen lately
+Reported as
+Integrity score, 1 (malicious) to 99
+Malware score
+Magecart score
+Crypto mining score
+Pages
+No matching scripts
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -945,6 +999,24 @@ security.txt 已保存
 删除 security.txt
 删除 security.txt？
 对它的请求将转到源站。此操作无法撤消。
+客户端脚本
+持续脚本监控已关闭
+尚未发现脚本
+按脚本或页面搜索
+脚本
+URL
+最近出现
+首次出现
+恶意
+很少出现
+近期未出现
+被举报为
+完整性分数，1（恶意）到 99
+恶意软件分数
+Magecart 分数
+加密货币挖矿分数
+页面
+没有匹配的脚本
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3316,3 +3388,129 @@ func DeleteSecurityTxtText(cx *core.Scope) string { return textFor(cx, textDelet
 
 // DeleteSecurityTxtText is the package's DeleteSecurityTxtText in the language of msgs.
 func (msgs Messages) DeleteSecurityTxtText() string { return msgs.text(textDeleteSecurityTxtText) }
+
+// ClientScripts says "Client-side scripts"
+// in the language the app shows under cx.
+func ClientScripts(cx *core.Scope) string { return textFor(cx, textClientScripts) }
+
+// ClientScripts is the package's ClientScripts in the language of msgs.
+func (msgs Messages) ClientScripts() string { return msgs.text(textClientScripts) }
+
+// ScriptsOff says "Continuous script monitoring is off"
+// in the language the app shows under cx.
+func ScriptsOff(cx *core.Scope) string { return textFor(cx, textScriptsOff) }
+
+// ScriptsOff is the package's ScriptsOff in the language of msgs.
+func (msgs Messages) ScriptsOff() string { return msgs.text(textScriptsOff) }
+
+// NoScripts says "No scripts seen yet"
+// in the language the app shows under cx.
+func NoScripts(cx *core.Scope) string { return textFor(cx, textNoScripts) }
+
+// NoScripts is the package's NoScripts in the language of msgs.
+func (msgs Messages) NoScripts() string { return msgs.text(textNoScripts) }
+
+// SearchScripts says "Search by script or page"
+// in the language the app shows under cx.
+func SearchScripts(cx *core.Scope) string { return textFor(cx, textSearchScripts) }
+
+// SearchScripts is the package's SearchScripts in the language of msgs.
+func (msgs Messages) SearchScripts() string { return msgs.text(textSearchScripts) }
+
+// Script says "Script"
+// in the language the app shows under cx.
+func Script(cx *core.Scope) string { return textFor(cx, textScript) }
+
+// Script is the package's Script in the language of msgs.
+func (msgs Messages) Script() string { return msgs.text(textScript) }
+
+// ScriptUrl says "URL"
+// in the language the app shows under cx.
+func ScriptUrl(cx *core.Scope) string { return textFor(cx, textScriptUrl) }
+
+// ScriptUrl is the package's ScriptUrl in the language of msgs.
+func (msgs Messages) ScriptUrl() string { return msgs.text(textScriptUrl) }
+
+// LastSeen says "Last seen"
+// in the language the app shows under cx.
+func LastSeen(cx *core.Scope) string { return textFor(cx, textLastSeen) }
+
+// LastSeen is the package's LastSeen in the language of msgs.
+func (msgs Messages) LastSeen() string { return msgs.text(textLastSeen) }
+
+// FirstSeen says "First seen"
+// in the language the app shows under cx.
+func FirstSeen(cx *core.Scope) string { return textFor(cx, textFirstSeen) }
+
+// FirstSeen is the package's FirstSeen in the language of msgs.
+func (msgs Messages) FirstSeen() string { return msgs.text(textFirstSeen) }
+
+// Malicious says "Malicious"
+// in the language the app shows under cx.
+func Malicious(cx *core.Scope) string { return textFor(cx, textMalicious) }
+
+// Malicious is the package's Malicious in the language of msgs.
+func (msgs Messages) Malicious() string { return msgs.text(textMalicious) }
+
+// SeldomSeen says "Rarely seen"
+// in the language the app shows under cx.
+func SeldomSeen(cx *core.Scope) string { return textFor(cx, textSeldomSeen) }
+
+// SeldomSeen is the package's SeldomSeen in the language of msgs.
+func (msgs Messages) SeldomSeen() string { return msgs.text(textSeldomSeen) }
+
+// NotSeen says "Not seen lately"
+// in the language the app shows under cx.
+func NotSeen(cx *core.Scope) string { return textFor(cx, textNotSeen) }
+
+// NotSeen is the package's NotSeen in the language of msgs.
+func (msgs Messages) NotSeen() string { return msgs.text(textNotSeen) }
+
+// ReportedAs says "Reported as"
+// in the language the app shows under cx.
+func ReportedAs(cx *core.Scope) string { return textFor(cx, textReportedAs) }
+
+// ReportedAs is the package's ReportedAs in the language of msgs.
+func (msgs Messages) ReportedAs() string { return msgs.text(textReportedAs) }
+
+// Integrity says "Integrity score, 1 (malicious) to 99"
+// in the language the app shows under cx.
+func Integrity(cx *core.Scope) string { return textFor(cx, textIntegrity) }
+
+// Integrity is the package's Integrity in the language of msgs.
+func (msgs Messages) Integrity() string { return msgs.text(textIntegrity) }
+
+// Malware says "Malware score"
+// in the language the app shows under cx.
+func Malware(cx *core.Scope) string { return textFor(cx, textMalware) }
+
+// Malware is the package's Malware in the language of msgs.
+func (msgs Messages) Malware() string { return msgs.text(textMalware) }
+
+// Magecart says "Magecart score"
+// in the language the app shows under cx.
+func Magecart(cx *core.Scope) string { return textFor(cx, textMagecart) }
+
+// Magecart is the package's Magecart in the language of msgs.
+func (msgs Messages) Magecart() string { return msgs.text(textMagecart) }
+
+// Cryptomining says "Crypto mining score"
+// in the language the app shows under cx.
+func Cryptomining(cx *core.Scope) string { return textFor(cx, textCryptomining) }
+
+// Cryptomining is the package's Cryptomining in the language of msgs.
+func (msgs Messages) Cryptomining() string { return msgs.text(textCryptomining) }
+
+// SeenOn says "Pages"
+// in the language the app shows under cx.
+func SeenOn(cx *core.Scope) string { return textFor(cx, textSeenOn) }
+
+// SeenOn is the package's SeenOn in the language of msgs.
+func (msgs Messages) SeenOn() string { return msgs.text(textSeenOn) }
+
+// NoScriptMatch says "No matching scripts"
+// in the language the app shows under cx.
+func NoScriptMatch(cx *core.Scope) string { return textFor(cx, textNoScriptMatch) }
+
+// NoScriptMatch is the package's NoScriptMatch in the language of msgs.
+func (msgs Messages) NoScriptMatch() string { return msgs.text(textNoScriptMatch) }
