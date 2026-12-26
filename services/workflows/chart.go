@@ -45,6 +45,7 @@ func (s Series) lengthUnit() float64 {
 // newMetrics asks for nothing until needed says that somebody looks.
 func newMetrics(cx *core.Scope, w *workflowPage, needed func() bool) *metrics {
 	m := &metrics{Metrics: kit.NewMetrics(cx)}
+	m.Untitled = true
 	m.runs = core.NewResource(cx, func() (Period, bool) { return Period(m.Period.Get()), needed() }, func(ctx context.Context, at Period, _ core.ResourceInfo) (Runs, error) {
 		return w.client.Runs(ctx, w.AccountID, w.name, at)
 	})

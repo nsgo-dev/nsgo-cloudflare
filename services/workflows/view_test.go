@@ -89,7 +89,7 @@ func sent(s *cftest.Server, request string) int {
 func TestList(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, 900)
-	app.WaitFor("id:workflow-image-pipeline >> text:Errored 5 · Complete 125", wait)
+	app.WaitFor("id:workflow-image-pipeline >> text:Errored\u00a05 · Complete\u00a0125", wait)
 	app.WaitFor("id:workflow-legacy-import >> text:Worker deleted · Never run", wait)
 	app.WaitFor("id:workflow-onboarding >> text:Never run", wait)
 	fill(app, "id:search", "weekly")
@@ -507,7 +507,7 @@ func TestCountsFollow(t *testing.T) {
 		return cftest.Result(map[string]any{"status": status})
 	})
 	app := start(t, s, 900)
-	app.WaitFor("id:workflow-w >> text:Paused 1", wait)
+	app.WaitFor("id:workflow-w >> text:Paused\u00a01", wait)
 	open(app, "w", "i")
 	badge(app, "Paused")
 	choose(app, "terminate")
@@ -515,7 +515,7 @@ func TestCountsFollow(t *testing.T) {
 	badge(app, "Terminated")
 	press(app, "id:instance-page >> label:Back")
 	press(app, "id:workflow-page >> label:Back")
-	app.WaitFor("id:workflow-w >> text:Terminated 1", wait)
+	app.WaitFor("id:workflow-w >> text:Terminated\u00a01", wait)
 }
 
 // TestStepRefreshFails says on the step's page why it could not be brought up to date.

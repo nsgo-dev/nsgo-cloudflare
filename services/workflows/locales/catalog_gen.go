@@ -2280,10 +2280,10 @@ func NeverRun(cx *core.Scope) string { return textFor(cx, textNeverRun) }
 // NeverRun is the package's NeverRun in the language of msgs.
 func (msgs Messages) NeverRun() string { return msgs.text(textNeverRun) }
 
-// Count says "{status} {n, number}"
+// Count says "{status}\u00a0{n, number}"
 // in the language the app shows under cx.
 //
-// How many instances have a status, such as: Complete 1,284. Several of these stand on one line.
+// How many instances have a status, such as: Complete 1,284. Several of these stand on one line, which breaks between them only: the space is a no-break one.
 func Count(cx *core.Scope, status string, n int) string { return For(cx).Count(status, n) }
 
 // Count is the package's Count in the language of msgs.
@@ -2318,9 +2318,9 @@ func (msgs Messages) Count(status string, n int) string {
 		}
 		switch lang {
 		case "", "en":
-			return msgs.arg(status) + " " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+			return msgs.arg(status) + "\u00a0" + msgs.arg(i18n.FormatNumber("en", float64(n)))
 		case "zh-Hans":
-			return status + " " + i18n.FormatNumber("zh-Hans", float64(n))
+			return status + "\u00a0" + i18n.FormatNumber("zh-Hans", float64(n))
 		}
 	}
 }
