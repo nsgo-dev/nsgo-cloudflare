@@ -266,9 +266,17 @@ func (f *form) screen(cx *core.Scope) base.NavPage {
 		groups = append(groups, f.connection(cx))
 	}
 	groups = append(groups, f.cachingAndPool(cx), core.Show{When: func() bool { return f.old.Managed() || f.reach.Get() != reachVPC }, Then: f.security})
+	// A refusal is of what was sent: over fields that changed since, it would read as a fault of what they say now.
+	type sent struct {
+		Config
+		Secrets
+	}
+	edited := core.NewSignal(cx, false)
+	core.Watch(cx, func() sent { c, secrets := f.filled(); return sent{c, secrets} }, func(sent) { edited.Set(true) })
+	core.Watch(cx, f.saving.Busy, func(bool) { edited.Set(false) })
 	body := core.VStack(ui.FillRest,
 		// Over what scrolls, since the fields are longer than most windows.
-		core.Show{When: func() bool { return f.saving.Err() != nil }, Then: func(cx *core.Scope) core.Node {
+		core.Show{When: func() bool { return f.saving.Err() != nil && !edited.Get() }, Then: func(cx *core.Scope) core.Node {
 			return core.View{Role: core.RoleAlert, TestID: "form-error", Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Symmetric(8, kit.Gutter), Background: core.ColorDanger.Faded(0.08)}, Children: []core.Node{
 				core.Text{ContentFunc: func() string {
 					if err := f.saving.Err(); err != nil {
