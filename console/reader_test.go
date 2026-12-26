@@ -56,6 +56,7 @@ func TestReaderForms(t *testing.T) {
 		{"access", "id:tab-policies", "text:Contractors, approved"},
 		{"members", "text:Sam Ortiz", "id:edit"},
 		{"gateway", "text:No file sharing for contractors"},
+		{"devices", "id:tab-profiles", "text:Engineers", "id:split"},
 		{"tokens", "text:Backup to R2", "id:edit"},
 		{"r2", "text:acme-assets", "id:settings"},
 		{"queues", "text:image-uploads", "id:browse"},
@@ -67,7 +68,7 @@ func TestReaderForms(t *testing.T) {
 			app.WaitFor("id:service-"+way[0], 5*time.Second)
 			app.Press("id:service-" + way[0])
 			for _, press := range way[1:] {
-				app.WaitFor(press, 5*time.Second)
+				app.WaitUntil(5*time.Second, func() bool { return app.Exists(press) && app.Enabled(press) })
 				app.Press(press)
 			}
 			read(t, app, strings.Join(way, ", "))

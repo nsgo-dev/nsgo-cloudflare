@@ -41,6 +41,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | AI Gateway | `aig` |
 | Access | `access`, `access_acct`, `access_service_token`, `access_audit_log` (read) |
 | Gateway | `teams` |
+| Devices | `teams` |
 | Tunnels | `argotunnel` |
 | Turnstile | `challenge_widgets` |
 | Lists, bulk redirects | Not filled in. Add **Account Filter Lists: Edit** and **Bulk URL Redirects: Edit** in the form. |
