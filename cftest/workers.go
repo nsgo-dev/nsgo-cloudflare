@@ -30,6 +30,8 @@ type workersDemo struct {
 	fields      map[string]any
 	compat      string
 	flags       []string
+	placement   map[string]any
+	limits      map[string]any
 	bindings    []map[string]any
 	modules     []workersModule
 	versions    []map[string]any // the newest first
@@ -120,7 +122,7 @@ func workersData(s *Server) {
 		v := map[string]any{"id": s.uuid(), "number": number, "annotations": notes,
 			"metadata": map[string]any{"author_email": author, "author_id": "5f1c2d3e", "created_on": at, "modified_on": at, "source": source, "hasPreview": true},
 			"resources": map[string]any{"bindings": bound, "script": map[string]any{"etag": s.ID(), "handlers": d.fields["handlers"], "last_deployed_from": source},
-				"script_runtime": map[string]any{"compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard"}}}
+				"script_runtime": map[string]any{"compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "limits": d.limits}}}
 		d.versions = append([]map[string]any{v}, d.versions...)
 		return v
 	}
@@ -144,7 +146,7 @@ func workersData(s *Server) {
 	}
 	script := func(name string, age time.Duration, load float64, handlers []string, bindings []map[string]any, modules ...workersModule) *workersDemo {
 		at := demoTime.Add(-age)
-		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, bindings: bindings, modules: modules, load: load, faulty: 400, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
+		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, placement: map[string]any{"mode": "smart"}, bindings: bindings, modules: modules, load: load, faulty: 400, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
 			fields: map[string]any{"id": name, "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
 				"compatibility_date": "2026-11-02", "last_deployed_from": "wrangler", "logpush": false, "has_modules": true, "has_assets": false}}
 		if len(modules) == 0 {
@@ -171,6 +173,7 @@ func workersData(s *Server) {
 	}, module("index.js", workersMain), module("lib/auth.js", workersAuth), module("lib/http.js", workersHTTP),
 		workersModule{"resize.wasm", "application/wasm", []byte("\x00asm\x01\x00\x00\x00demo")})
 	api.versions, api.deployments = nil, nil
+	api.limits = map[string]any{"cpu_ms": 200, "subrequests": 500}
 	messages := []string{"Add /v1/orders", "Fix pagination of orders", "", "Read profiles from KV", "Send the digest through the queue", "", "Limit bursts per customer", "Upgrade the runtime", "", "Return 404 as JSON"}
 	const builds = 31
 	for i := range builds {
