@@ -75,7 +75,65 @@ func aiGatewayEvents(logs map[string][]map[string]any) []map[string]any {
 	return events
 }
 
+// aiGatewayUsage answers with the numbers of a gateway: load says how many requests come in a busy hour.
+func aiGatewayUsage(load map[string]float64) Handler {
+	kinds := []struct {
+		provider, model string
+		share, in, out  float64
+		cost            float64
+	}{
+		{"openai", "gpt-5-mini", .46, 1200, 380, .0011}, {"anthropic", "claude-sonnet-4-5", .24, 8900, 1240, .0454}, {"workers-ai", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", .16, 640, 210, .0007}, {"google-ai-studio", "gemini-2.5-flash", .1, 2210, 95, .0009}, {"openai", "text-embedding-3-small", .04, 48, 0, .000001},
+	}
+	return func(r *Request) Response {
+		var in struct {
+			Query     string
+			Variables struct{ Account, Gateway, From, To string }
+		}
+		r.Decode(&in)
+		from, _ := time.Parse(time.RFC3339, in.Variables.From)
+		to, _ := time.Parse(time.RFC3339, in.Variables.To)
+		if to.Sub(from) > 32*24*time.Hour {
+			return Raw("application/json", []byte(`{"data":null,"errors":[{"message":"query time range is too large","path":["viewer","accounts","0","groups"]}]}`))
+		}
+		if in.Variables.Account != AccountID {
+			return analytics(map[string]any{"groups": []any{}, "models": []any{}})
+		}
+		names := []string{"cost", "cachedRequests", "erroredRequests", "tokensIn", "tokensOut"}
+		models := make([]map[string]any, len(kinds))
+		for i, k := range kinds {
+			models[i] = map[string]any{"count": 0.0, "sum": map[string]float64{}, "dimensions": map[string]any{"provider": k.provider, "model": k.model}}
+		}
+		groups := groupsOver(in.Query, in.Variables.From, in.Variables.To, func(_ time.Time, n int, busy, hours float64) []map[string]any {
+			count, sum := 0.0, map[string]float64{}
+			for i, k := range kinds {
+				requests := math.Round(load[in.Variables.Gateway] * busy * hours * k.share)
+				cached, failed := math.Round(requests*.17), math.Round(requests*.01)
+				// A provider was overloaded in the fifteenth hour or day.
+				if k.provider == "anthropic" && n%24 == 15 {
+					failed = math.Round(requests * .4)
+				}
+				paid := requests - cached - failed
+				one := map[string]float64{"cost": paid * k.cost, "cachedRequests": cached, "erroredRequests": failed, "tokensIn": paid * k.in, "tokensOut": paid * k.out}
+				total := models[i]["sum"].(map[string]float64)
+				for _, name := range names {
+					sum[name] += one[name]
+					total[name] += one[name]
+				}
+				count += requests
+				models[i]["count"] = models[i]["count"].(float64) + requests
+			}
+			if count == 0 {
+				return nil
+			}
+			return []map[string]any{{"count": count, "sum": sum}}
+		})
+		models = slices.DeleteFunc(models, func(m map[string]any) bool { return m["count"] == 0.0 })
+		return analytics(map[string]any{"groups": groups, "models": models})
+	}
+}
+
 func aiGatewayData(s *Server) {
+	s.HandleGraphQL("aiGatewayRequestsAdaptiveGroups", aiGatewayUsage(map[string]float64{"production": 420, "support-bot": 36}))
 	// Gateways have their times in another form than everything else.
 	at := func(t time.Time) string { return t.UTC().Format(time.DateTime) }
 	gateway := func(id string, fields map[string]any) map[string]any {

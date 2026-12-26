@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's gateways and opens each on its logs and its URLs. It fills what holds it.
+// View lists an account's gateways and opens each on its logs, its numbers and its URLs. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string

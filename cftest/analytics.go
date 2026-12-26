@@ -9,6 +9,17 @@ import (
 
 // overTime answers a query for a dataset's hours or days between from and to with the groups each gives for them. busy is how much there is to do then, about 1 at noon, and hours how many such hours the group is of. The groups' time goes by the name time, as the clients ask for it.
 func overTime(query, from, to string, each func(at time.Time, i int, busy, hours float64) []map[string]any) Response {
+	return analytics(map[string]any{"groups": groupsOver(query, from, to, each)})
+}
+
+// analytics answers with an account's datasets by their names in the query.
+func analytics(datasets map[string]any) Response {
+	body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{datasets}}}, "errors": nil})
+	return Raw("application/json", body)
+}
+
+// groupsOver are the groups overTime answers with.
+func groupsOver(query, from, to string, each func(at time.Time, i int, busy, hours float64) []map[string]any) []map[string]any {
 	dimension, step, layout, hours := "time: datetimeHour", time.Hour, time.RFC3339, 1.0
 	if !strings.Contains(query, dimension) {
 		step, layout, hours = 24*time.Hour, time.DateOnly, 17
@@ -30,6 +41,5 @@ func overTime(query, from, to string, each func(at time.Time, i int, busy, hours
 			groups = append(groups, g)
 		}
 	}
-	body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{"groups": groups}}}}, "errors": nil})
-	return Raw("application/json", body)
+	return groups
 }
