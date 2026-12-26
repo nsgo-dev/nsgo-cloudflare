@@ -24,6 +24,8 @@ type SignIn struct {
 	Done func(*session.Session, session.Credentials)
 	// Demo, when set, has a button of its own, for showing cftest.Demo's account.
 	Demo func()
+	// Below stands under the form, such as the sign-ins an app has kept.
+	Below core.Node
 	// TokenOnly leaves out the global key, which can do everything its user can. The token's field, then the only one, has the focus from the start where there is a keyboard.
 	TokenOnly bool
 	TestID    string
@@ -145,6 +147,7 @@ func (s SignIn) Render(cx *core.Scope) core.Node {
 				}},
 				ui.Button{Text: locales.Connect(cx), Busy: busy.Get, Disabled: func() bool { return !credentials().Valid() }, OnPress: connect, Style: core.Style{Width: core.Pct(100)}, TestID: "connect"},
 				demo,
+				s.Below,
 			),
 		}}}}
 	})
