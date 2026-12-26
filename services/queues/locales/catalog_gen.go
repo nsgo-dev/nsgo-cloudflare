@@ -159,6 +159,12 @@ const (
 	textDeliver
 	textBrowse
 	textRetry
+	textAverageBacklog
+	textDelivered
+	textDeadLettered
+	textFailed
+	textRetriesEach
+	textAverageConcurrency
 	textSettings
 	textDelay
 	textRetention
@@ -251,6 +257,12 @@ var keyOfText = [numTexts]string{
 	"deliver",
 	"browse",
 	"retry",
+	"averageBacklog",
+	"delivered",
+	"deadLettered",
+	"failed",
+	"retriesEach",
+	"averageConcurrency",
 	"settings",
 	"delay",
 	"retention",
@@ -314,25 +326,25 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("QueuesSearch queuesNameNo queuesNo queues matchCreate queueQueue createdEdit queueQueue savedMoreProducersConsumerNo producersNo consumerPausedActiveDeliveryWorkerR2 bucketHTTP pullMessagesBacklogOldest messageDeliver messagesBrowse messagesRetrySettingsDelivery delayMessage retentionNoneDefaultIDCreatedDelete queueDelete this queue?Queue deletedPurge messagesDelete every message?Purge startedAdd consumerConsumer savedDelete this consumer?Consumer deletedWorker nameBatch sizeBatch timeoutRetriesRetry delayConcurrencyAutomaticHide pulled messages forDead letter queueNonethen deletedSend messageSendMessage sentBodyTextJSONBytesNot valid JSONLonger than 128 KBDelayMessageTypeAttemptsSentIn the queuePulledNo messages waitingNo pulled messagesNo messages to pullDelete this message?No consumer gets it.Message deletedPullHidden untilBack in queueOut of attemptsAcknowledgeAcknowledge allThe queue deletes them for good.Return to queueReturn allReturn anyway",
+var textsEn = i18n.NewTexts("QueuesSearch queuesNameNo queuesNo queues matchCreate queueQueue createdEdit queueQueue savedMoreProducersConsumerNo producersNo consumerPausedActiveDeliveryWorkerR2 bucketHTTP pullMessagesBacklogOldest messageDeliver messagesBrowse messagesRetryAverage backlogDeliveredTo dead letter queueFailedRetries per messageAverage concurrencySettingsDelivery delayMessage retentionNoneDefaultIDCreatedDelete queueDelete this queue?Queue deletedPurge messagesDelete every message?Purge startedAdd consumerConsumer savedDelete this consumer?Consumer deletedWorker nameBatch sizeBatch timeoutRetriesRetry delayConcurrencyAutomaticHide pulled messages forDead letter queueNonethen deletedSend messageSendMessage sentBodyTextJSONBytesNot valid JSONLonger than 128 KBDelayMessageTypeAttemptsSentIn the queuePulledNo messages waitingNo pulled messagesNo messages to pullDelete this message?No consumer gets it.Message deletedPullHidden untilBack in queueOut of attemptsAcknowledgeAcknowledge allThe queue deletes them for good.Return to queueReturn allReturn anyway",
 	[]uint16{
 		6, 13, 4, 9, 15, 12, 13, 10, 11, 4, 9, 8, 12, 11, 6, 6,
-		8, 6, 9, 9, 8, 7, 14, 16, 15, 5, 8, 14, 17, 4, 7, 2,
-		7, 12, 18, 13, 14, 21, 13, 12, 14, 21, 16, 11, 10, 13, 7, 11,
-		11, 9, 24, 17, 4, 12, 12, 4, 12, 4, 4, 4, 5, 14, 18, 5,
-		7, 4, 8, 4, 12, 6, 19, 18, 19, 20, 20, 15, 4, 12, 13, 15,
-		11, 15, 32, 15, 10, 13,
+		8, 6, 9, 9, 8, 7, 14, 16, 15, 5, 15, 9, 20, 6, 19, 19,
+		8, 14, 17, 4, 7, 2, 7, 12, 18, 13, 14, 21, 13, 12, 14, 21,
+		16, 11, 10, 13, 7, 11, 11, 9, 24, 17, 4, 12, 12, 4, 12, 4,
+		4, 4, 5, 14, 18, 5, 7, 4, 8, 4, 12, 6, 19, 18, 19, 20,
+		20, 15, 4, 12, 13, 15, 11, 15, 32, 15, 10, 13,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("队列搜索队列名称没有队列没有匹配的队列创建队列队列已创建编辑队列队列已保存更多生产者消费者没有生产者没有消费者已暂停运行中投递WorkerR2 存储桶HTTP 拉取消息积压最早的消息投递消息浏览消息重试设置投递延迟消息保留时间无默认ID创建时间删除队列删除这个队列？队列已删除清空消息删除所有消息？已开始清空添加消费者消费者已保存删除这个消费者？消费者已删除Worker 名称批次大小批次等待时间重试次数重试延迟并发数自动拉取后隐藏死信队列无之后删除发送消息发送消息已发送内容文本JSON字节不是有效的 JSON超过 128 KB延迟消息类型投递次数发送时间队列中已拉取没有等待中的消息没有已拉取的消息没有可拉取的消息删除这条消息？消费者将不会收到它。消息已删除拉取隐藏至已回到队列次数已用完确认全部确认队列会将其永久删除。放回队列全部放回仍然放回",
+var textsZhHans = i18n.NewTexts("队列搜索队列名称没有队列没有匹配的队列创建队列队列已创建编辑队列队列已保存更多生产者消费者没有生产者没有消费者已暂停运行中投递WorkerR2 存储桶HTTP 拉取消息积压最早的消息投递消息浏览消息重试平均积压已送达转入死信队列失败每条消息的重试次数平均并发数设置投递延迟消息保留时间无默认ID创建时间删除队列删除这个队列？队列已删除清空消息删除所有消息？已开始清空添加消费者消费者已保存删除这个消费者？消费者已删除Worker 名称批次大小批次等待时间重试次数重试延迟并发数自动拉取后隐藏死信队列无之后删除发送消息发送消息已发送内容文本JSON字节不是有效的 JSON超过 128 KB延迟消息类型投递次数发送时间队列中已拉取没有等待中的消息没有已拉取的消息没有可拉取的消息删除这条消息？消费者将不会收到它。消息已删除拉取隐藏至已回到队列次数已用完确认全部确认队列会将其永久删除。放回队列全部放回仍然放回",
 	[]uint16{
 		6, 12, 6, 12, 21, 12, 15, 12, 15, 6, 9, 9, 15, 15, 9, 9,
-		6, 6, 12, 11, 6, 6, 15, 12, 12, 6, 6, 12, 18, 3, 6, 2,
-		12, 12, 21, 15, 12, 21, 15, 15, 18, 24, 18, 13, 12, 18, 12, 12,
-		9, 6, 15, 12, 3, 12, 12, 6, 15, 6, 6, 4, 6, 20, 13, 6,
-		6, 6, 12, 12, 9, 9, 24, 24, 24, 21, 30, 15, 6, 9, 15, 15,
-		6, 12, 30, 12, 12, 12,
+		6, 6, 12, 11, 6, 6, 15, 12, 12, 6, 12, 9, 18, 6, 27, 15,
+		6, 12, 18, 3, 6, 2, 12, 12, 21, 15, 12, 21, 15, 15, 18, 24,
+		18, 13, 12, 18, 12, 12, 9, 6, 15, 12, 3, 12, 12, 6, 15, 6,
+		6, 4, 6, 20, 13, 6, 6, 6, 12, 12, 9, 9, 24, 24, 24, 21,
+		30, 15, 6, 9, 15, 15, 6, 12, 30, 12, 12, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -954,6 +966,48 @@ func Retry(cx *core.Scope) string { return textFor(cx, textRetry) }
 
 // Retry is the package's Retry in the language of msgs.
 func (msgs Messages) Retry() string { return msgs.text(textRetry) }
+
+// AverageBacklog says "Average backlog"
+// in the language the app shows under cx.
+func AverageBacklog(cx *core.Scope) string { return textFor(cx, textAverageBacklog) }
+
+// AverageBacklog is the package's AverageBacklog in the language of msgs.
+func (msgs Messages) AverageBacklog() string { return msgs.text(textAverageBacklog) }
+
+// Delivered says "Delivered"
+// in the language the app shows under cx.
+func Delivered(cx *core.Scope) string { return textFor(cx, textDelivered) }
+
+// Delivered is the package's Delivered in the language of msgs.
+func (msgs Messages) Delivered() string { return msgs.text(textDelivered) }
+
+// DeadLettered says "To dead letter queue"
+// in the language the app shows under cx.
+func DeadLettered(cx *core.Scope) string { return textFor(cx, textDeadLettered) }
+
+// DeadLettered is the package's DeadLettered in the language of msgs.
+func (msgs Messages) DeadLettered() string { return msgs.text(textDeadLettered) }
+
+// Failed says "Failed"
+// in the language the app shows under cx.
+func Failed(cx *core.Scope) string { return textFor(cx, textFailed) }
+
+// Failed is the package's Failed in the language of msgs.
+func (msgs Messages) Failed() string { return msgs.text(textFailed) }
+
+// RetriesEach says "Retries per message"
+// in the language the app shows under cx.
+func RetriesEach(cx *core.Scope) string { return textFor(cx, textRetriesEach) }
+
+// RetriesEach is the package's RetriesEach in the language of msgs.
+func (msgs Messages) RetriesEach() string { return msgs.text(textRetriesEach) }
+
+// AverageConcurrency says "Average concurrency"
+// in the language the app shows under cx.
+func AverageConcurrency(cx *core.Scope) string { return textFor(cx, textAverageConcurrency) }
+
+// AverageConcurrency is the package's AverageConcurrency in the language of msgs.
+func (msgs Messages) AverageConcurrency() string { return msgs.text(textAverageConcurrency) }
 
 // Settings says "Settings"
 // in the language the app shows under cx.
