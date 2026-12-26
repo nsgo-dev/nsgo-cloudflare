@@ -21,6 +21,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the index of this name, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -52,6 +54,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.indexes = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Index, error) {
 		return p.client.Indexes(ctx, v.AccountID)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.indexes, func(i Index) route { return route{index: i} }), func(r route) kit.Item { return kit.Item{ID: r.index.Name, Name: r.index.Name} })
 	stack := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
 		case r.from != nil:

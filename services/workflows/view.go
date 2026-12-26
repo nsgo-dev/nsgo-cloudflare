@@ -18,6 +18,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the workflow of this name, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -71,6 +73,7 @@ func (v View) build(cx *core.Scope) core.Node {
 			return err
 		}, func() { p.list.Mutate(fresh) }
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.list, func(w Workflow) route { return route{workflow: w.Name} }), func(r route) kit.Item { return kit.Item{ID: r.workflow, Name: r.workflow} })
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, depth func() int) base.NavPage {
 		// A page covered by another rests.
 		top := func() bool { return depth() == p.nav.Depth() }

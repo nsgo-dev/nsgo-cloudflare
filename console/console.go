@@ -17,7 +17,7 @@ import (
 
 // Service is a destination of the console's sidebar. An app adds its own beside this package's.
 type Service struct {
-	// ID names it in View.Selected.
+	// ID names it in View.Selected and Place.
 	ID string
 	// Section and Title are its group's and its own words, read again as the language changes. Neighbours with the same section share its heading, and services without one have none.
 	Section, Title func(cx *core.Scope) string
@@ -37,6 +37,8 @@ type View struct {
 	ServicesFunc func() []Service
 	// Selected and Account are the service's and the account's IDs, kept by the app when set, as to open where the user left; the console keeps its own otherwise.
 	Selected, Account *core.Signal[string]
+	// Place is where the user is, more exactly than Selected, which follows it. An app that sets it leads there, to another account by setting Account in the same Batch; it asks with a Leaver of its own before that when something may be lost.
+	Place *core.Signal[Place]
 	// Opened has a narrow window start with the selected service, and not with the sidebar.
 	Opened bool
 	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
@@ -47,6 +49,18 @@ type View struct {
 
 	// detail reports whether a narrow window shows the service rather than the sidebar.
 	detail *core.Signal[bool]
+	// first is the place as the console was built. Another one by the time it shows was asked for meanwhile.
+	first Place
+}
+
+// Place is somewhere in the console.
+type Place struct {
+	// Service is a Service's ID.
+	Service string
+	// Item is what is open of the service, as its view's Item takes it, empty for the service's first page.
+	Item string
+	// Page is the page open of an item that has places of its own, a website's, by its ID.
+	Page string
 }
 
 // Hold says that a service's view, whose scope is cx, loses something by going away while lost holds, such as text not saved. The console then asks before it shows another service or account.
@@ -75,8 +89,19 @@ func (v View) Render(cx *core.Scope) core.Node {
 		}
 		v.ServicesFunc = func() []Service { return services }
 	}
-	if v.Selected == nil {
-		v.Selected = core.NewSignal(cx, "")
+	if v.Place == nil {
+		v.Place = core.NewSignal(cx, Place{})
+	}
+	if at, selected := v.Place, v.Selected; selected != nil {
+		if at.GetUntracked().Service == "" {
+			at.Set(Place{Service: selected.GetUntracked()})
+		}
+		cx.Effect(func() { selected.Set(at.Get().Service) })
+		cx.Effect(func() {
+			if id := selected.Get(); id != at.GetUntracked().Service {
+				at.Set(Place{Service: id})
+			}
+		})
 	}
 	if v.Account == nil {
 		v.Account = core.NewSignal(cx, "")
@@ -86,6 +111,7 @@ func (v View) Render(cx *core.Scope) core.Node {
 }
 
 func (v View) build(cx *core.Scope) core.Node {
+	v.first = v.Place.GetUntracked()
 	accounts := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]session.Account, error) {
 		return v.Session.Accounts(ctx)
 	})
@@ -110,6 +136,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		kit.Async[[]session.Account]{Resource: accounts, IsEmpty: func(l []session.Account) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.UserX, Title: locales.NoAccount(cx), TestID: "no-account"},
 			Then: func(cx *core.Scope, accounts func() []session.Account) core.Node {
+				// This may come again, as for another language, and by then its last place is no longer one that was asked for meanwhile.
+				cx.Cleanup(func() { v.first = v.Place.GetUntracked() })
 				return v.split(cx, accounts, leaver.Ask)
 			}},
 		// The footer has the way to other credentials, which matters most when these reach nothing.
@@ -134,7 +162,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 		return all[0]
 	})
 	selected := core.NewMemo(cx, func() string {
-		services, want := v.ServicesFunc(), v.Selected.Get()
+		services, want := v.ServicesFunc(), v.Place.Get().Service
 		for _, s := range services {
 			if s.ID == want {
 				return s.ID
@@ -149,13 +177,34 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	// In a narrow window the sidebar is the first page, and a service the one after it.
 	detail := v.detail
 	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
+	// told is where the view in front is, or was led; the console leads to any other place. led counts those.
+	told := v.Place.GetUntracked()
+	// known is the place that needs no window made to show it: the one from before, and what the view in front told. The view of another service may be there by the time a new place is looked at, and told with it.
+	known := told
+	// of is the account whose service shows.
+	var of string
+	led := core.NewSignal(cx, 0)
+	if told != v.first {
+		detail.Set(true)
+	}
+	cx.Effect(func() {
+		at := v.Place.Get()
+		if at == known {
+			return
+		}
+		known = at
+		if at != told {
+			led.Set(led.GetUntracked() + 1)
+		}
+		detail.Set(true)
+	})
 	pick := func(id string) {
 		if id == selected.GetUntracked() {
 			detail.Set(true)
 			return
 		}
 		leave(func() {
-			v.Selected.Set(id)
+			v.Place.Set(Place{Service: id})
 			detail.Set(true)
 		})
 	}
@@ -177,12 +226,35 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 		OnVisibilityChange: func(c base.ColumnVisibility) { detail.Set(c == base.DetailOnly) },
 		Sidebar: v.sidebar(accounts, account.Get, selected.Get, pick, func(id string) {
 			if id != account.GetUntracked().ID {
-				leave(func() { v.Account.Set(id) })
+				leave(func() {
+					cx.Batch(func() {
+						v.Account.Set(id)
+						known = Place{Service: v.Place.GetUntracked().Service}
+						v.Place.Set(known)
+					})
+				})
 			}
 		}),
 		Detail: core.Dynamic(func(cx *core.Scope) core.Node {
 			a, id := account.Get(), selected.Get()
+			led.Get()
 			return core.Untracked(cx, func() core.Node {
+				at := v.Place.Get()
+				if at.Service != id {
+					at = Place{Service: id}
+				}
+				// With another account alone, what was open belongs to the one before, though this one may have something of the same name.
+				quiet := of != "" && at == told && a.ID != of
+				of, told = a.ID, at
+				kit.VisitKey.Provide(cx, &kit.Visit{Item: at.Item, Page: at.Page, Quiet: quiet, Shows: func(i kit.Item) {
+					now := Place{Service: id, Item: i.ID, Page: i.Page}
+					if i.ID == "" && v.Place.GetUntracked().Service != id {
+						// The service shows for want of one that was asked for.
+						now = v.Place.GetUntracked()
+					}
+					told, known = now, now
+					v.Place.Set(now)
+				}})
 				for _, s := range v.ServicesFunc() {
 					if s.ID == id {
 						return s.View(v.Session, a)

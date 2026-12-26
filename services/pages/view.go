@@ -18,8 +18,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
-	// Project opens the project of this name over the list.
-	Project string
+	// Item opens the project of this name, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -49,14 +49,16 @@ type service struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	routes := []route{{}}
-	if v.Project != "" {
-		routes = append(routes, route{Project: v.Project})
+	at, routes := kit.Arrive(cx, v.Item), []route{{}}
+	if at.Item != "" {
+		// Its page needs only the name, and the list comes ten projects at a time.
+		routes = append(routes, route{Project: at.Item})
 	}
 	s := &service{View: v, cx: cx, client: client, nav: base.NewNav(cx, routes...), open: map[string]*projectPage{}}
 	s.projects = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Project, error) {
 		return client.Projects(ctx, v.AccountID)
 	})
+	kit.Follow(cx, at, s.nav, kit.Listed(s.projects, func(p Project) route { return route{Project: p.Name} }), func(r route) kit.Item { return kit.Item{ID: r.Project, Name: r.Project} })
 	return s.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
 		case r.Live:

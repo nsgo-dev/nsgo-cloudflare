@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the policy, location or list with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -102,6 +104,7 @@ func (v View) build(cx *core.Scope) core.Node {
 			}
 		}
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, p.items, itemOf, p.push)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {
@@ -135,6 +138,27 @@ func (p *page) want(name string) {
 	if now := p.wanted.GetUntracked(); !strings.Contains(now, name) {
 		p.wanted.Set(now + " " + name)
 	}
+}
+
+// items are the pages of what View.Item can name.
+func (p *page) items() (all []route, known bool, err error) {
+	policies, ok, _ := kit.Listed(p.policies, func(o Policy) route { return route{policy: &o} })()
+	locations, found, _ := kit.Listed(p.locations, func(l Location) route { return route{location: &l} })()
+	lists, have, _ := kit.Listed(p.lists, func(l List) route { return route{list: &l} })()
+	return slices.Concat(policies, locations, lists), ok && found && have, nil
+}
+
+// itemOf is what the page of r is about.
+func itemOf(r route) kit.Item {
+	switch {
+	case r.policy != nil:
+		return kit.Item{ID: r.policy.ID, Name: r.policy.Name}
+	case r.location != nil:
+		return kit.Item{ID: r.location.ID, Name: r.location.Name}
+	case r.list != nil:
+		return kit.Item{ID: r.list.ID, Name: r.list.Name}
+	}
+	return kit.Item{}
 }
 
 func (p *page) push(r route) {

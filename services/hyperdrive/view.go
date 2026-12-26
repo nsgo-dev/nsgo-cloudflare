@@ -18,6 +18,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the configuration with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -49,6 +51,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.configs = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Config, error) {
 		return client.List(ctx, v.AccountID)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.configs, func(c Config) route { return route{config: c} }), func(r route) kit.Item { return kit.Item{ID: r.config.ID, Name: r.config.Name} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

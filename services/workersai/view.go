@@ -21,6 +21,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the model of this name, such as "@cf/meta/llama-3.3-70b-instruct-fp8-fast", over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the catalogue's title.
 	Back func()
 }
@@ -46,6 +48,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		}
 		return false
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), nav, kit.Listed(list.models, func(m Model) Model { return m }), func(m Model) kit.Item { return kit.Item{ID: m.Name, Name: m.Name} })
 	return nav.Stack(ui.FillRest, func(cx *core.Scope, m Model, _ func() int) base.NavPage {
 		if m.Name != "" {
 			p := playgrounds[m.Name]

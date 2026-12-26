@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the device with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -106,6 +108,20 @@ func (v View) build(cx *core.Scope) core.Node {
 		stop()
 		stop = cx.AfterFunc(typing, func() { p.asked.Set(q) })
 	})
+	at := kit.Arrive(cx, v.Item)
+	// There can be more devices than the list loads at once.
+	wantedDevice := core.NewResource(cx, func() (string, bool) { return at.Item, at.Item != "" }, func(ctx context.Context, id string, _ core.ResourceInfo) (Device, error) {
+		return p.client.Device(ctx, v.AccountID, id)
+	})
+	kit.Follow(cx, at, p.nav, func() ([]route, bool, error) {
+		d, _ := wantedDevice.Get()
+		return []route{{device: &d}}, !wantedDevice.Loading(), wantedDevice.Err()
+	}, func(r route) kit.Item {
+		if r.device == nil {
+			return kit.Item{}
+		}
+		return kit.Item{ID: r.device.ID, Name: deviceName(cx, *r.device)}
+	}, p.push)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

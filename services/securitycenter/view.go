@@ -21,6 +21,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the insight with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -52,6 +54,8 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.archivedList = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Insight, error) {
 		return p.client.List(ctx, v.AccountID, true)
 	})
+	at := kit.Arrive(cx, v.Item)
+	kit.Follow(cx, at, p.nav, func() ([]Insight, bool, error) { return p.find(at.Item) }, func(i Insight) kit.Item { return kit.Item{ID: i.ID, Name: i.Title()} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, i Insight, _ func() int) base.NavPage {
 			if i.ID == "" {
@@ -175,6 +179,26 @@ func (p *page) table(cx *core.Scope, get func() []Insight) core.Node {
 					})
 				}},
 			}})
+}
+
+// find looks for the insight id among the active ones, then among the archived, whose tab then shows.
+func (p *page) find(id string) (all []Insight, known bool, err error) {
+	if p.active.Loading() {
+		return nil, false, nil
+	}
+	is := func(i Insight) bool { return i.ID == id }
+	if all, _ = p.active.Get(); slices.ContainsFunc(all, is) {
+		return all, true, nil
+	}
+	p.wanted.Set(true)
+	if all, _ = p.archivedList.Get(); slices.ContainsFunc(all, is) {
+		p.archived.Set(true)
+	}
+	// Only one that neither list has is gone. While the active ones cannot be read, their tab shows why.
+	if state := p.archivedList.State(); p.active.State() == core.ResourceReady {
+		known, err = state == core.ResourceReady || state == core.ResourceErrored, p.archivedList.Err()
+	}
+	return all, known, err
 }
 
 // putText is what the button of an insight does, which is archived now or not.

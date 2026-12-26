@@ -21,6 +21,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the token with this ID, the user's own or the account's, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -88,6 +90,8 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.Own(ctx, v.AccountID)
 	})
 	kit.Hold(cx, p.open.Get)
+	at := kit.Arrive(cx, v.Item)
+	kit.Follow(cx, at, p.nav, func() ([]route, bool, error) { return p.find(at.Item) }, func(r route) kit.Item { return kit.Item{ID: r.token.ID, Name: r.token.Name} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {
@@ -122,6 +126,32 @@ func locked(err error) bool {
 		})
 	}
 	return false
+}
+
+// find looks for the token id among the user's own, then among the account's, whose tab then shows.
+func (p *page) find(id string) (all []route, known bool, err error) {
+	if p.mine.Loading() {
+		return nil, false, nil
+	}
+	is := func(t Token) bool { return t.ID == id }
+	list, _ := p.mine.Get()
+	owner, known := User, slices.ContainsFunc(list.tokens, is)
+	if !known {
+		p.seen.Set(true)
+		list, _ = p.theirs.Get()
+		owner = Owner{p.AccountID}
+		// Only one that neither list has is gone. While the user's own cannot be read, their tab shows why.
+		if state := p.theirs.State(); p.mine.State() == core.ResourceReady {
+			known, err = state == core.ResourceReady || state == core.ResourceErrored, p.theirs.Err()
+		}
+		if slices.ContainsFunc(list.tokens, is) {
+			p.account.Set(true)
+		}
+	}
+	for _, t := range list.tokens {
+		all = append(all, route{owner: owner, token: t})
+	}
+	return all, known, err
 }
 
 // shown is the resource of the tab in front, and who owns its tokens.

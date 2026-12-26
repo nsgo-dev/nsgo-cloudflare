@@ -19,6 +19,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the member with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -55,6 +57,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.client.List(ctx, v.AccountID)
 	})
 	p.me = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (string, error) { return p.client.Me(ctx) })
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.members, func(m Member) route { return route{member: m} }), func(r route) kit.Item { return kit.Item{ID: r.member.ID, Name: r.member.Email} })
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			switch {

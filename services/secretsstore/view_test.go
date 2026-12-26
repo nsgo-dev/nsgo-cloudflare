@@ -225,7 +225,7 @@ func TestLanguageWhileTyping(t *testing.T) {
 	}
 	app.Press("id:secret-form-submit")
 	app.WaitForGone("id:secret-form", wait)
-	app.WaitFor("text:创建密钥", wait)
+	app.WaitFor("id:secret-page >> text:更换值", wait)
 }
 
 // TestDuplicate offers the secret's own services and comment for the copy, under a name of its own.

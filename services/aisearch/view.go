@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the instance with this ID, which its namespace and a slash go before outside the "default" one, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -48,7 +50,11 @@ type page struct {
 }
 
 func (v View) build(cx *core.Scope) core.Node {
-	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), namespace: core.NewSignal(cx, DefaultNamespace), confirm: kit.NewConfirm(cx), playgrounds: map[Ref]*playground{}}
+	at, namespace := kit.Arrive(cx, v.Item), DefaultNamespace
+	if n, _, ok := strings.Cut(at.Item, "/"); ok {
+		namespace = n
+	}
+	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), namespace: core.NewSignal(cx, namespace), confirm: kit.NewConfirm(cx), playgrounds: map[Ref]*playground{}}
 	words := locales.For(cx)
 	p.namespaces = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Namespace, error) {
 		return p.client.Namespaces(ctx, v.AccountID)
@@ -65,6 +71,11 @@ func (v View) build(cx *core.Scope) core.Node {
 		}
 		return false
 	})
+	kit.Follow(cx, at, p.nav, func() ([]route, bool, error) {
+		_, known := p.namespaces.Get()
+		list, ready, err := kit.Listed(p.instances, func(i Instance) route { return route{i} })()
+		return list, ready && known, err
+	}, func(r route) kit.Item { return kit.Item{ID: r.instance.key(), Name: r.instance.ID} })
 	stack := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		if r.instance.ID == "" {
 			if v.Back != nil {
@@ -75,6 +86,14 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.instancePage(cx, r.instance)
 	})
 	return core.View{Style: ui.FillRest, Children: []core.Node{stack, p.confirm}}
+}
+
+// key is what View.Item takes for the instance.
+func (r Ref) key() string {
+	if r.Namespace == "" || r.Namespace == DefaultNamespace {
+		return r.ID
+	}
+	return r.Namespace + "/" + r.ID
 }
 
 // here is the namespace whose instances show: the chosen one, unless it is gone.

@@ -22,6 +22,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the queue with this ID, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -59,6 +61,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.queues = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Queue, error) {
 		return client.List(ctx, v.AccountID)
 	})
+	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.queues, func(q Queue) route { return route{id: q.ID, name: q.Name} }), func(r route) kit.Item { return kit.Item{ID: r.id, Name: r.name} })
 	stack := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch {
 		case r.in != nil:

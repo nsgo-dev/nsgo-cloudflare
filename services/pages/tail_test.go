@@ -145,7 +145,7 @@ func openLive(t *testing.T, w wire, width core.Points, locale string) *nsgotest.
 	t.Helper()
 	at := session.New(session.Credentials{Token: cftest.Token}, session.Config{BaseURL: "https://cloudflare.invalid/client/v4", HTTPClient: &http.Client{Transport: w}})
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
-		return pages.View{Session: at, AccountID: cftest.AccountID, Project: "acme-docs"}
+		return pages.View{Session: at, AccountID: cftest.AccountID, Item: "acme-docs"}
 	}, nsgotest.Size(width, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: locale}))
 	id := row(t, w.Server, 3)
 	app.WaitFor(id, 5*time.Second)

@@ -20,6 +20,8 @@ import (
 type View struct {
 	Session   *session.Session
 	AccountID string
+	// Item opens the secret with this ID, which its store's and a slash go before when that is not the account's first store, over the list. One that is not there says so and leaves the list.
+	Item string
 	// Back, when set, puts a back button before the list's title.
 	Back func()
 }
@@ -47,7 +49,12 @@ type page struct {
 }
 
 func (v View) build(cx *core.Scope) core.Node {
-	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), chosen: core.NewSignal(cx, ""), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx)}
+	at := kit.Arrive(cx, v.Item)
+	store, _, held := strings.Cut(at.Item, "/")
+	if !held {
+		store = ""
+	}
+	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), chosen: core.NewSignal(cx, store), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx)}
 	p.form = newForm(p)
 	p.stores = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Store, error) {
 		return p.client.Stores(ctx, v.AccountID)
@@ -58,6 +65,12 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.quota = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Quota, error) {
 		return p.client.Quota(ctx, v.AccountID)
 	})
+	kit.Follow(cx, at, p.nav, func() ([]route, bool, error) {
+		if list, _ := p.stores.Get(); len(list) == 0 {
+			return nil, p.stores.State() == core.ResourceReady, nil
+		}
+		return kit.Listed(p.secrets, func(s Secret) route { return route{s} })()
+	}, func(r route) kit.Item { return kit.Item{ID: p.key(r.secret), Name: r.secret.Name} })
 	stack := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		if r.secret.ID == "" {
 			if v.Back != nil {
@@ -68,6 +81,14 @@ func (v View) build(cx *core.Scope) core.Node {
 		return p.detail(cx, r.secret)
 	})
 	return core.View{Style: ui.FillRest, Children: []core.Node{stack, p.form, p.confirm}}
+}
+
+// key is what View.Item takes for the secret.
+func (p *page) key(s Secret) string {
+	if list := p.known(); s.ID == "" || len(list) == 0 || list[0].ID == s.StoreID {
+		return s.ID
+	}
+	return s.StoreID + "/" + s.ID
 }
 
 // store is the one that shows, zero while there is none.

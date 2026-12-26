@@ -56,3 +56,5 @@ chartLabel:
   message: "{metric}, highest {reading}"
 more: "More"
 openInDashboard: "Open in dashboard"
+notFound: "Not found"
+notFoundText: "It may have been deleted, or is in another account."
