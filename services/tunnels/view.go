@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's tunnels, and shows each one's hostnames and connectors. It fills what holds it.
+// View lists an account's tunnels, shows each one's hostnames, private routes and connectors, and the virtual networks the routes are in. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -25,17 +25,26 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
+// route is a page of the stack: the list when it names nothing, a tunnel's, or the virtual networks'.
+type route struct {
+	tunnel   Tunnel
+	networks bool
+}
+
 // page is the view's state: the list, and what its pages share.
 type page struct {
 	View
 	cx      *core.Scope
 	client  *Client
-	nav     *base.Nav[Tunnel]
+	nav     *base.Nav[route]
 	tunnels *core.Resource[[]Tunnel]
 	query   *core.Signal[string]
 	confirm *kit.Confirm
 	install *install
 	counts  *counter
+	// networks are the account's virtual networks, which load once something wants them.
+	networks *core.Resource[[]VirtualNetwork]
+	wanted   *core.Signal[bool]
 
 	creating *core.Signal[bool]
 	name     *core.Signal[string]
@@ -43,20 +52,25 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx), creating: core.NewSignal(cx, false), name: core.NewSignal(cx, "")}
-	// A stack's route with no ID is the list.
-	p.nav = base.NewNav(cx, Tunnel{})
+	p := &page{View: v, cx: cx, client: client, query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx), creating: core.NewSignal(cx, false), name: core.NewSignal(cx, ""), wanted: core.NewSignal(cx, false)}
+	p.nav = base.NewNav(cx, route{})
 	p.install = newInstall(p)
 	p.counts = newCounter(p)
 	p.tunnels = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Tunnel, error) {
 		return client.List(ctx, v.AccountID)
 	})
+	p.networks = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, p.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]VirtualNetwork, error) {
+		return client.VirtualNetworks(ctx, v.AccountID)
+	})
 	return core.View{Style: ui.FillRest, Children: []core.Node{
-		p.nav.Stack(ui.FillRest, func(cx *core.Scope, t Tunnel, _ func() int) base.NavPage {
-			if t.ID == "" {
-				return p.list(cx)
+		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
+			switch {
+			case r.networks:
+				return newVirtualNetworks(p, cx).screen(cx)
+			case r.tunnel.ID != "":
+				return newDetail(p, cx, r.tunnel).screen(cx)
 			}
-			return newDetail(p, cx, t).screen(cx)
+			return p.list(cx)
 		}),
 		p.createForm(cx), p.install, p.confirm,
 	}}
@@ -66,6 +80,14 @@ func (v View) build(cx *core.Scope) core.Node {
 func (p *page) reload() {
 	p.counts.reset()
 	p.tunnels.Refetch()
+}
+
+// wantNetworks loads the virtual networks, unless they are there already.
+func (p *page) wantNetworks() {
+	if core.Untracked(p.cx, p.networks.Err) != nil {
+		p.networks.Refetch()
+	}
+	p.wanted.Set(true)
 }
 
 func (p *page) list(cx *core.Scope) base.NavPage {
@@ -85,7 +107,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.Waypoints, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Tunnel) core.Node {
 			return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),
-				kit.Table[Tunnel]{TestID: "tunnel", Label: locales.Title(cx), Rows: shown(get), Key: func(t Tunnel) string { return t.ID }, OnOpen: p.nav.Push,
+				kit.Table[Tunnel]{TestID: "tunnel", Label: locales.Title(cx), Rows: shown(get), Key: func(t Tunnel) string { return t.ID }, OnOpen: func(t Tunnel) { p.nav.Push(route{tunnel: t}) },
 					Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Tunnel]{
 						{Title: locales.Name(cx), Flex: 3, Text: func(t Tunnel) string { return t.Name }},
@@ -96,7 +118,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Created(cx), Width: 120, Text: func(t Tunnel) string { return kit.Ago(cx, t.Created) }},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "tunnels", Body: body, Actions: []core.Node{kit.Refresh(cx, p.tunnels.Loading, p.reload), add(cx)}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "tunnels", Body: body, Actions: []core.Node{kit.Refresh(cx, p.tunnels.Loading, p.reload),
+		ui.IconButton{Icon: lucide.Network, Label: locales.VirtualNetworks(cx), OnPress: func() { p.nav.Push(route{networks: true}) }, TestID: "virtual-networks"}, add(cx)}}.Screen(cx)
 }
 
 func (p *page) createForm(cx *core.Scope) core.Node {
@@ -114,7 +137,7 @@ func (p *page) createForm(cx *core.Scope) core.Node {
 		},
 		Done: func() {
 			p.reload()
-			p.nav.Push(made)
+			p.nav.Push(route{tunnel: made})
 			p.install.show(made.ID)
 		}}
 }

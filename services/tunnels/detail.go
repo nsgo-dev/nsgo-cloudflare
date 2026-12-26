@@ -18,6 +18,7 @@ import (
 // The tabs of a tunnel's page.
 const (
 	tabHostnames  = "hostnames"
+	tabPrivate    = "private"
 	tabConnectors = "connectors"
 )
 
@@ -34,6 +35,7 @@ type detail struct {
 	task       *kit.Task
 	host       *hostForm
 	removal    *hostRemoval
+	private    *privateRoutes
 
 	renaming, rotating, deleting, showing *core.Signal[bool]
 	newName, typed                        *core.Signal[string]
@@ -64,7 +66,7 @@ func newDetail(p *page, cx *core.Scope, t Tunnel) *detail {
 	d.config = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, t.Remote }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Config, error) {
 		return p.client.Config(ctx, p.AccountID, t.ID)
 	})
-	d.host, d.removal = newHostForm(d), newHostRemoval(d)
+	d.host, d.removal, d.private = newHostForm(d), newHostRemoval(d), newPrivateRoutes(d)
 	return d
 }
 
@@ -82,27 +84,62 @@ func (d *detail) reload() {
 	if d.remote {
 		d.config.Refetch()
 	}
+	if d.private.wanted.GetUntracked() {
+		d.private.list.Refetch()
+	}
+}
+
+// show opens a tab.
+func (d *detail) show(tab string) {
+	if tab == tabPrivate {
+		d.private.wanted.Set(true)
+	}
+	d.tab.Set(tab)
 }
 
 func (d *detail) screen(cx *core.Scope) base.NavPage {
-	loading := func() bool { return d.tunnel.Loading() || d.connectors.Loading() || d.config.Loading() }
-	actions := []core.Node{kit.Refresh(cx, loading, d.reload), d.menu(cx)}
-	if d.remote {
-		actions = append(actions, ui.Button{Text: locales.AddHostname(cx), Icon: lucide.Plus, TestID: "add-hostname", OnPress: func() { d.host.edit(Host{}) },
-			Disabled: func() bool { _, ok := d.config.Get(); return !ok }})
+	loading := func() bool {
+		return d.tunnel.Loading() || d.connectors.Loading() || d.config.Loading() || d.private.list.Loading()
 	}
-	tabs := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: d.tab.Get, OnChange: d.tab.Set, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		{Value: tabHostnames, Label: locales.Hostnames(cx)}, {Value: tabConnectors, Label: locales.Connectors(cx)}}}
-	body := core.VStack(ui.FillRest, d.summary(cx),
-		core.View{Style: core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{tabs}},
+	add := core.Dynamic(func(cx *core.Scope) core.Node {
+		switch {
+		case d.tab.Get() == tabPrivate:
+			return ui.Button{Text: locales.AddRoute(cx), Icon: lucide.Plus, TestID: "add-route", OnPress: func() { d.private.edit(PrivateRoute{}) }}
+		case d.remote:
+			return ui.Button{Text: locales.AddHostname(cx), Icon: lucide.Plus, TestID: "add-hostname", OnPress: func() { d.host.edit(Host{}) },
+				Disabled: func() bool { _, ok := d.config.Get(); return !ok }}
+		}
+		return core.Group{}
+	})
+	actions := []core.Node{kit.Refresh(cx, loading, d.reload), d.menu(cx), add}
+	body := core.VStack(ui.FillRest, d.summary(cx), d.tabs(cx),
 		core.Dynamic(func(cx *core.Scope) core.Node {
-			if d.tab.Get() == tabConnectors {
+			switch d.tab.Get() {
+			case tabPrivate:
+				return d.private.table(cx)
+			case tabConnectors:
 				return d.links(cx)
 			}
 			return d.hostnames(cx)
 		}),
-		d.renameForm(cx), d.rotateForm(cx), d.deleteDialog(cx), d.linkInfo(cx), d.host, d.removal)
+		d.renameForm(cx), d.rotateForm(cx), d.deleteDialog(cx), d.linkInfo(cx), d.host, d.removal, d.private)
 	return kit.Page{TitleFunc: d.name, Body: body, Back: func() { d.nav.Pop(1) }, TestID: "tunnel-page", Actions: actions}.Screen(cx)
+}
+
+// tabs scroll sideways where they do not fit, as on a phone.
+func (d *detail) tabs(cx *core.Scope) core.Node {
+	labels := map[string]*core.Ref{}
+	option := func(tab, label string) ui.Option[string] {
+		labels[tab] = &core.Ref{}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+	}
+	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: d.tab.Get, OnChange: d.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
+		option(tabHostnames, locales.Hostnames(cx)), option(tabPrivate, locales.PrivateRoutes(cx)), option(tabConnectors, locales.Connectors(cx))}}
+	cx.Effect(func() {
+		labels[d.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
+	})
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
+		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
 }
 
 // summary is the line under the title: how the tunnel does, since when it is there, and its ID.
@@ -377,12 +414,16 @@ func (d *detail) hostnames(cx *core.Scope) core.Node {
 // hostMenu is a hostname's menu; the catch-all has none, since it neither moves nor goes.
 func (d *detail) hostMenu(cx *core.Scope, row func() rule, config func() Config, name func() string) core.Node {
 	return core.Show{When: func() bool { return !row().last }, Then: func(cx *core.Scope) core.Node {
-		open := core.NewSignal(cx, false)
-		label := func() string { return locales.MoreFor(cx, name()) }
-		return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, LabelFunc: label, TestID: "hostname-menu",
-			Trigger: ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
-			Children: d.hostItems(cx, row, config)}
+		return rowMenu(cx, "hostname-menu", name, d.hostItems(cx, row, config)...)
 	}}
+}
+
+// rowMenu is the menu at the end of a table's row, which name calls.
+func rowMenu(cx *core.Scope, id string, name func() string, items ...core.Node) core.Node {
+	open := core.NewSignal(cx, false)
+	label := func() string { return locales.MoreFor(cx, name()) }
+	return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, LabelFunc: label, TestID: id,
+		Trigger: ui.Button{Icon: lucide.Ellipsis, LabelFunc: label, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd, Children: items}
 }
 
 // hostItems is what the menu of row does.

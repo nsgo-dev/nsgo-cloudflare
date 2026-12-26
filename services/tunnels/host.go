@@ -298,17 +298,20 @@ func scrolled(fields ...core.Node) core.Node {
 	return core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.VStack(core.Style{Gap: 12}, fields...)}}
 }
 
+// switched is a dialog's row of a switch.
+func switched(label string, on *core.Signal[bool], id string) core.Node {
+	return core.HStack(core.Style{Gap: 12, JustifyContent: core.JustifySpaceBetween},
+		core.Text{Content: label, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+		ui.Switch{Label: label, Checked: on.Get, OnChange: on.Set, TestID: id})
+}
+
 // origin is how the connector speaks to the service, for what the service's scheme speaks.
 func (f *hostForm) origin(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		http, tls := speaks(f.scheme.Get())
 		var fields core.Group
 		if tls {
-			label := locales.NoTlsVerify(cx)
-			fields = append(fields,
-				core.HStack(core.Style{Gap: 12, JustifyContent: core.JustifySpaceBetween},
-					core.Text{Content: label, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-					ui.Switch{Label: label, Checked: f.noVerify.Get, OnChange: f.noVerify.Set, TestID: "host-no-verify"}),
+			fields = append(fields, switched(locales.NoTlsVerify(cx), f.noVerify, "host-no-verify"),
 				kit.TextField(locales.ServerName(cx), f.serverName, ui.Input{Placeholder: "origin.example.com", TestID: "host-server-name"}))
 		}
 		if http {

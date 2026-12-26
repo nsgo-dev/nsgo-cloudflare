@@ -55,6 +55,11 @@ func TestRules(t *testing.T) {
 		limits   = account + "/billing/spend-policies"
 		index    = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
 	)
+	var shown []struct{ ID string }
+	if err := cftest.Demo().Session().JSON(t.Context(), http.MethodGet, tunnels, nil, nil, &shown); err != nil || len(shown) == 0 {
+		t.Fatalf("the demo's tunnels: %v, %v", shown, err)
+	}
+	tunnel := shown[0].ID // each demo has the same ones
 	for name, one := range map[string]struct {
 		method, path string
 		bad, good    any
@@ -88,6 +93,9 @@ func TestRules(t *testing.T) {
 		"list description":            {http.MethodPost, filters, object{"name": "a", "kind": "ip", "description": long(501)}, object{"name": "a", "kind": "ip", "description": long(500)}},
 		"tunnel without a name":       {http.MethodPost, tunnels, object{"config_src": "cloudflare"}, object{"name": "t"}},
 		"tunnel secret":               {http.MethodPost, tunnels, object{"name": "t", "tunnel_secret": "c2hvcnQ="}, object{"name": "t", "tunnel_secret": "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="}},
+		"route to a host":             {http.MethodPost, account + "/zerotrust/routes/hostname", object{"hostname": "10.0.0.1", "tunnel_id": tunnel}, object{"hostname": "nas.example.net", "tunnel_id": tunnel}},
+		"route's network":             {http.MethodPost, account + "/teamnet/routes", object{"network": "10.0.0.1/8", "tunnel_id": tunnel}, object{"network": "10.0.0.0/8", "tunnel_id": tunnel}},
+		"virtual network's name":      {http.MethodPost, account + "/teamnet/virtual_networks", object{"name": "default"}, object{"name": "other"}},
 		"gateway retries":             {http.MethodPost, gateways, with(gateway, "retry_max_attempts", 6), with(gateway, "retry_max_attempts", 5)},
 		"gateway kept logs":           {http.MethodPost, gateways, with(gateway, "log_management", 9999), with(gateway, "log_management", 10000)},
 		"gateway technique":           {http.MethodPost, gateways, with(gateway, "rate_limiting_technique", "leaky"), with(gateway, "rate_limiting_technique", "sliding")},

@@ -263,11 +263,13 @@ type Client struct {
 	tunnels *zero_trust.TunnelCloudflaredService
 	zones   *zones.ZoneService
 	records *cfdns.RecordService
+	// networks has the private routes and the virtual networks they are in.
+	networks networks
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, tunnels: zero_trust.NewTunnelCloudflaredService(s.Options()...), zones: zones.NewZoneService(s.Options()...), records: cfdns.NewRecordService(s.Options()...)}
+	return &Client{session: s, tunnels: zero_trust.NewTunnelCloudflaredService(s.Options()...), zones: zones.NewZoneService(s.Options()...), records: cfdns.NewRecordService(s.Options()...), networks: newNetworks(s)}
 }
 
 func tunnelOf(t *shared.CloudflareTunnel) Tunnel {

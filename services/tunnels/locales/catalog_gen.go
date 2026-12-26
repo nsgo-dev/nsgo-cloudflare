@@ -68,6 +68,8 @@ var Parameters = map[string][]string{
 	"RemoveRecord":    {"zone"},
 	"RecordUnread":    {"detail"},
 	"RecordKept":      {"detail"},
+	"RouteDeleteText": {"name"},
+	"NetworksFailed":  {"detail"},
 	"MoreFor":         {"name"},
 }
 
@@ -90,6 +92,8 @@ type Translation struct {
 	RemoveRecord    func(zone string) string
 	RecordUnread    func(detail string) string
 	RecordKept      func(detail string) string
+	RouteDeleteText func(name string) string
+	NetworksFailed  func(detail string) string
 	MoreFor         func(name string) string
 }
 
@@ -162,6 +166,28 @@ const (
 	textMoveDown
 	textEdit
 	textChanged
+	textPrivateRoutes
+	textNoRoutes
+	textAddRoute
+	textEditRoute
+	textRouteTo
+	textNetwork
+	textNetworkRule
+	textSubdomains
+	textAndSubdomains
+	textComment
+	textRouteSaved
+	textRouteDeleted
+	textVirtualNetwork
+	textVirtualNetworks
+	textNoVirtualNetworks
+	textAddVirtual
+	textEditVirtual
+	textDefault
+	textMakeDefault
+	textVirtualSaved
+	textVirtualDeleted
+	textVirtualDeleteText
 	textNoConnectors
 	textDataCenter
 	textConnector
@@ -242,6 +268,28 @@ var keyOfText = [numTexts]string{
 	"moveDown",
 	"edit",
 	"changed",
+	"privateRoutes",
+	"noRoutes",
+	"addRoute",
+	"editRoute",
+	"routeTo",
+	"network",
+	"networkRule",
+	"subdomains",
+	"andSubdomains",
+	"comment",
+	"routeSaved",
+	"routeDeleted",
+	"virtualNetwork",
+	"virtualNetworks",
+	"noVirtualNetworks",
+	"addVirtual",
+	"editVirtual",
+	"default",
+	"makeDefault",
+	"virtualSaved",
+	"virtualDeleted",
+	"virtualDeleteText",
 	"noConnectors",
 	"dataCenter",
 	"connector",
@@ -256,23 +304,25 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseDisable TLS verificationOrigin server nameHTTP Host headerOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDoneTunnel ID",
+var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseDisable TLS verificationOrigin server nameHTTP Host headerOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.Private routesNo private routesAdd routeEdit routeDestinationNetworkAn address or a range, such as 10.20.0.0/16.Include subdomainsand subdomainsCommentRoute savedRoute deletedVirtual networkVirtual networksNo virtual networksAdd networkEdit networkDefaultMake it the defaultNetwork savedNetwork deletedRoutes in it must be moved or deleted first. This cannot be undone.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDoneTunnel ID",
 	[]uint16{
 		7, 10, 19, 14, 13, 6, 4, 6, 7, 8, 4, 8, 10, 7, 4, 6,
 		14, 20, 15, 99, 8, 6, 15, 12, 10, 6, 12, 94, 19, 13, 21, 27,
 		23, 13, 92, 31, 14, 16, 12, 13, 19, 34, 8, 12, 25, 7, 12, 7,
-		11, 5, 15, 24, 18, 16, 15, 43, 14, 13, 16, 7, 9, 4, 72, 13,
-		11, 9, 7, 6, 14, 9, 7, 10, 4, 9,
+		11, 5, 15, 24, 18, 16, 15, 43, 14, 13, 16, 7, 9, 4, 72, 14,
+		17, 9, 10, 11, 7, 44, 18, 14, 7, 11, 13, 15, 16, 19, 11, 12,
+		7, 19, 13, 15, 67, 13, 11, 9, 7, 6, 14, 9, 7, 10, 4, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求不验证 TLS 证书源站服务器名称HTTP Host 标头源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成隧道 ID",
+var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求不验证 TLS 证书源站服务器名称HTTP Host 标头源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。私有路由没有私有路由添加路由编辑路由目标网络地址或地址段，例如 10.20.0.0/16。包含子域名及子域名备注路由已保存路由已删除虚拟网络虚拟网络没有虚拟网络添加网络编辑网络默认设为默认网络网络已保存网络已删除其中的路由必须先移走或删除。此操作无法撤销。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成隧道 ID",
 	[]uint16{
 		6, 12, 21, 12, 12, 6, 6, 6, 6, 6, 9, 9, 9, 12, 6, 9,
 		18, 18, 15, 105, 6, 6, 18, 12, 12, 9, 12, 87, 18, 15, 15, 24,
 		18, 12, 96, 24, 15, 15, 15, 15, 21, 30, 9, 15, 27, 6, 12, 6,
-		9, 6, 18, 20, 21, 16, 12, 45, 18, 15, 18, 6, 6, 6, 63, 15,
-		12, 9, 6, 6, 12, 12, 12, 6, 6, 9,
+		9, 6, 18, 20, 21, 16, 12, 45, 18, 15, 18, 6, 6, 6, 63, 12,
+		18, 12, 12, 6, 6, 43, 15, 12, 6, 15, 15, 12, 12, 18, 12, 12,
+		6, 18, 15, 15, 66, 15, 12, 9, 6, 6, 12, 12, 12, 6, 6, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -358,6 +408,8 @@ func init() {
 		i18n.MessageSpec{Key: "removeRecord", Params: []i18n.Param{{Name: "zone", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "recordUnread", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "recordKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "routeDeleteText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "networksFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
@@ -430,6 +482,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RecordKept != nil {
 		s.RecordKept = t.RecordKept
+	}
+	if t.RouteDeleteText != nil {
+		s.RouteDeleteText = t.RouteDeleteText
+	}
+	if t.NetworksFailed != nil {
+		s.NetworksFailed = t.NetworksFailed
 	}
 	if t.MoreFor != nil {
 		s.MoreFor = t.MoreFor
@@ -1472,6 +1530,246 @@ func Changed(cx *core.Scope) string { return textFor(cx, textChanged) }
 
 // Changed is the package's Changed in the language of msgs.
 func (msgs Messages) Changed() string { return msgs.text(textChanged) }
+
+// PrivateRoutes says "Private routes"
+// in the language the app shows under cx.
+func PrivateRoutes(cx *core.Scope) string { return textFor(cx, textPrivateRoutes) }
+
+// PrivateRoutes is the package's PrivateRoutes in the language of msgs.
+func (msgs Messages) PrivateRoutes() string { return msgs.text(textPrivateRoutes) }
+
+// NoRoutes says "No private routes"
+// in the language the app shows under cx.
+func NoRoutes(cx *core.Scope) string { return textFor(cx, textNoRoutes) }
+
+// NoRoutes is the package's NoRoutes in the language of msgs.
+func (msgs Messages) NoRoutes() string { return msgs.text(textNoRoutes) }
+
+// AddRoute says "Add route"
+// in the language the app shows under cx.
+func AddRoute(cx *core.Scope) string { return textFor(cx, textAddRoute) }
+
+// AddRoute is the package's AddRoute in the language of msgs.
+func (msgs Messages) AddRoute() string { return msgs.text(textAddRoute) }
+
+// EditRoute says "Edit route"
+// in the language the app shows under cx.
+func EditRoute(cx *core.Scope) string { return textFor(cx, textEditRoute) }
+
+// EditRoute is the package's EditRoute in the language of msgs.
+func (msgs Messages) EditRoute() string { return msgs.text(textEditRoute) }
+
+// RouteTo says "Destination"
+// in the language the app shows under cx.
+func RouteTo(cx *core.Scope) string { return textFor(cx, textRouteTo) }
+
+// RouteTo is the package's RouteTo in the language of msgs.
+func (msgs Messages) RouteTo() string { return msgs.text(textRouteTo) }
+
+// Network says "Network"
+// in the language the app shows under cx.
+func Network(cx *core.Scope) string { return textFor(cx, textNetwork) }
+
+// Network is the package's Network in the language of msgs.
+func (msgs Messages) Network() string { return msgs.text(textNetwork) }
+
+// NetworkRule says "An address or a range, such as 10.20.0.0/16."
+// in the language the app shows under cx.
+func NetworkRule(cx *core.Scope) string { return textFor(cx, textNetworkRule) }
+
+// NetworkRule is the package's NetworkRule in the language of msgs.
+func (msgs Messages) NetworkRule() string { return msgs.text(textNetworkRule) }
+
+// Subdomains says "Include subdomains"
+// in the language the app shows under cx.
+func Subdomains(cx *core.Scope) string { return textFor(cx, textSubdomains) }
+
+// Subdomains is the package's Subdomains in the language of msgs.
+func (msgs Messages) Subdomains() string { return msgs.text(textSubdomains) }
+
+// AndSubdomains says "and subdomains"
+// in the language the app shows under cx.
+func AndSubdomains(cx *core.Scope) string { return textFor(cx, textAndSubdomains) }
+
+// AndSubdomains is the package's AndSubdomains in the language of msgs.
+func (msgs Messages) AndSubdomains() string { return msgs.text(textAndSubdomains) }
+
+// Comment says "Comment"
+// in the language the app shows under cx.
+func Comment(cx *core.Scope) string { return textFor(cx, textComment) }
+
+// Comment is the package's Comment in the language of msgs.
+func (msgs Messages) Comment() string { return msgs.text(textComment) }
+
+// RouteSaved says "Route saved"
+// in the language the app shows under cx.
+func RouteSaved(cx *core.Scope) string { return textFor(cx, textRouteSaved) }
+
+// RouteSaved is the package's RouteSaved in the language of msgs.
+func (msgs Messages) RouteSaved() string { return msgs.text(textRouteSaved) }
+
+// RouteDeleted says "Route deleted"
+// in the language the app shows under cx.
+func RouteDeleted(cx *core.Scope) string { return textFor(cx, textRouteDeleted) }
+
+// RouteDeleted is the package's RouteDeleted in the language of msgs.
+func (msgs Messages) RouteDeleted() string { return msgs.text(textRouteDeleted) }
+
+// RouteDeleteText says "Devices no longer reach it through {name}."
+// in the language the app shows under cx.
+func RouteDeleteText(cx *core.Scope, name string) string { return For(cx).RouteDeleteText(name) }
+
+// RouteDeleteText is the package's RouteDeleteText in the language of msgs.
+func (msgs Messages) RouteDeleteText(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RouteDeleteText(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "routeDeleteText", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RouteDeleteText; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "routeDeleteText", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RouteDeleteText; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Devices no longer reach it through " + msgs.arg(name) + "."
+		case "zh-Hans":
+			return "设备将无法再通过 " + name + " 访问它。"
+		}
+	}
+}
+
+// VirtualNetwork says "Virtual network"
+// in the language the app shows under cx.
+func VirtualNetwork(cx *core.Scope) string { return textFor(cx, textVirtualNetwork) }
+
+// VirtualNetwork is the package's VirtualNetwork in the language of msgs.
+func (msgs Messages) VirtualNetwork() string { return msgs.text(textVirtualNetwork) }
+
+// VirtualNetworks says "Virtual networks"
+// in the language the app shows under cx.
+func VirtualNetworks(cx *core.Scope) string { return textFor(cx, textVirtualNetworks) }
+
+// VirtualNetworks is the package's VirtualNetworks in the language of msgs.
+func (msgs Messages) VirtualNetworks() string { return msgs.text(textVirtualNetworks) }
+
+// NoVirtualNetworks says "No virtual networks"
+// in the language the app shows under cx.
+func NoVirtualNetworks(cx *core.Scope) string { return textFor(cx, textNoVirtualNetworks) }
+
+// NoVirtualNetworks is the package's NoVirtualNetworks in the language of msgs.
+func (msgs Messages) NoVirtualNetworks() string { return msgs.text(textNoVirtualNetworks) }
+
+// NetworksFailed says "The virtual networks did not load, so the route keeps the one it has, or the default one. {detail}"
+// in the language the app shows under cx.
+func NetworksFailed(cx *core.Scope, detail string) string { return For(cx).NetworksFailed(detail) }
+
+// NetworksFailed is the package's NetworksFailed in the language of msgs.
+func (msgs Messages) NetworksFailed(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NetworksFailed(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "networksFailed", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NetworksFailed; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "networksFailed", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NetworksFailed; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The virtual networks did not load, so the route keeps the one it has, or the default one. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "虚拟网络未能加载，路由将保留原有的虚拟网络，或使用默认网络。" + detail
+		}
+	}
+}
+
+// AddVirtual says "Add network"
+// in the language the app shows under cx.
+func AddVirtual(cx *core.Scope) string { return textFor(cx, textAddVirtual) }
+
+// AddVirtual is the package's AddVirtual in the language of msgs.
+func (msgs Messages) AddVirtual() string { return msgs.text(textAddVirtual) }
+
+// EditVirtual says "Edit network"
+// in the language the app shows under cx.
+func EditVirtual(cx *core.Scope) string { return textFor(cx, textEditVirtual) }
+
+// EditVirtual is the package's EditVirtual in the language of msgs.
+func (msgs Messages) EditVirtual() string { return msgs.text(textEditVirtual) }
+
+// Default says "Default"
+// in the language the app shows under cx.
+func Default(cx *core.Scope) string { return textFor(cx, textDefault) }
+
+// Default is the package's Default in the language of msgs.
+func (msgs Messages) Default() string { return msgs.text(textDefault) }
+
+// MakeDefault says "Make it the default"
+// in the language the app shows under cx.
+func MakeDefault(cx *core.Scope) string { return textFor(cx, textMakeDefault) }
+
+// MakeDefault is the package's MakeDefault in the language of msgs.
+func (msgs Messages) MakeDefault() string { return msgs.text(textMakeDefault) }
+
+// VirtualSaved says "Network saved"
+// in the language the app shows under cx.
+func VirtualSaved(cx *core.Scope) string { return textFor(cx, textVirtualSaved) }
+
+// VirtualSaved is the package's VirtualSaved in the language of msgs.
+func (msgs Messages) VirtualSaved() string { return msgs.text(textVirtualSaved) }
+
+// VirtualDeleted says "Network deleted"
+// in the language the app shows under cx.
+func VirtualDeleted(cx *core.Scope) string { return textFor(cx, textVirtualDeleted) }
+
+// VirtualDeleted is the package's VirtualDeleted in the language of msgs.
+func (msgs Messages) VirtualDeleted() string { return msgs.text(textVirtualDeleted) }
+
+// VirtualDeleteText says "Routes in it must be moved or deleted first. This cannot be undone."
+// in the language the app shows under cx.
+func VirtualDeleteText(cx *core.Scope) string { return textFor(cx, textVirtualDeleteText) }
+
+// VirtualDeleteText is the package's VirtualDeleteText in the language of msgs.
+func (msgs Messages) VirtualDeleteText() string { return msgs.text(textVirtualDeleteText) }
 
 // NoConnectors says "No connectors"
 // in the language the app shows under cx.

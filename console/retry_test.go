@@ -62,6 +62,18 @@ func TestOnce(t *testing.T) {
 			return firewall.NewClient(s).AddAccess(ctx, "z", firewall.AccessRule{Mode: "block", Target: "ip", Value: "192.0.2.1"})
 		},
 		"tunnel": func() error { _, err := tunnels.NewClient(s).Create(ctx, "a", "office"); return err },
+		"private route": func() error {
+			_, err := tunnels.NewClient(s).AddPrivateRoute(ctx, "a", "t", tunnels.PrivateRoute{Network: "10.0.0.0/8"})
+			return err
+		},
+		"private hostname": func() error {
+			_, err := tunnels.NewClient(s).AddPrivateRoute(ctx, "a", "t", tunnels.PrivateRoute{Hostname: "nas.example.net"})
+			return err
+		},
+		"virtual network": func() error {
+			_, err := tunnels.NewClient(s).AddVirtualNetwork(ctx, "a", tunnels.VirtualNetwork{Name: "branch"})
+			return err
+		},
 		"widget": func() error {
 			_, err := turnstile.NewClient(s).Create(ctx, "a", turnstile.Widget{Name: "form"})
 			return err
@@ -169,6 +181,10 @@ func TestGone(t *testing.T) {
 		"limit":         func() error { return billing.NewClient(s).DeleteLimit(ctx, "a", billing.Limit{ID: "l"}) },
 		"budget":        func() error { return billing.NewClient(s).DeleteBudget(ctx, "a", "b") },
 		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
+		"private route": func() error {
+			return tunnels.NewClient(s).DeletePrivateRoute(ctx, "a", tunnels.PrivateRoute{ID: "r", Network: "10.0.0.0/8"})
+		},
+		"virtual network": func() error { return tunnels.NewClient(s).DeleteVirtualNetwork(ctx, "a", "n") },
 	} {
 		if err := remove(); err != nil {
 			t.Errorf("%s: %v", name, err)
