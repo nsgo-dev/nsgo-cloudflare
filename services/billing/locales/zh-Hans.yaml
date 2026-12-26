@@ -52,3 +52,44 @@ due:
   message: "待付 {amount}"
 kind: "类型"
 invoice: "发票"
+limits: "限额"
+byProduct: "Workers 和 Durable Objects"
+wholeAccount: "整个账户"
+add: "添加"
+addLimit: "添加限额或提醒"
+editLimit: "编辑限额或提醒"
+addBudget: "添加预算提醒"
+editBudget: "编辑预算提醒"
+stopsAt:
+  message: "达到 {amount} 时停用"
+emailsAt:
+  message: "达到 {amount} 时发邮件"
+off: "关"
+near: "即将达到"
+reached: "已达到"
+spent:
+  message: "目前 {amount}"
+spentUntil:
+  message: "目前 {amount}，{date}重新计算"
+notOffered: "Cloudflare 尚未对此账户提供这些限额"
+spentUnknown: "目前的费用暂时无法获取"
+product: "产品"
+amountUSD: "金额（美元）"
+amountRule: "大于零的金额，例如 50 或 12.50"
+then: "达到时"
+stop: "停用该产品"
+emailOnly: "只发邮件"
+stopText:
+  message: "{product} 会在整个账户中停用，直到账单周期结束，或者限额被调高或关闭。本周期已产生的费用也计算在内。最终账单仍可能超过这个金额。"
+email: "达到 80% 和 100% 时通知的邮箱"
+emails: "邮箱地址"
+removeEmail:
+  message: "移除 {address}"
+enabled: "启用"
+saved: "已保存"
+deleted: "已删除"
+deleteTitle:
+  message: "删除 {name}？"
+deleteLimitText:
+  message: "之后 {product} 不再受此限额约束，无论费用多少。"
+changed: "此内容已在别处更改。请刷新后重试。"

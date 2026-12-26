@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
@@ -104,7 +105,15 @@ func TestOnce(t *testing.T) {
 			return err
 		},
 		"token": func() error { _, _, err := tokens.NewClient(s).Create(ctx, tokens.User, tokens.Token{}); return err },
-		"roll":  func() error { _, err := tokens.NewClient(s).Roll(ctx, tokens.User, "t"); return err },
+		"limit": func() error {
+			return billing.NewClient(s).CreateLimit(ctx, "a", billing.Limit{Name: "cap", Product: billing.Workers, Amount: billing.Money{Nanos: 5e9}})
+		},
+		// Sent again it would meet the version it made itself.
+		"limit's change": func() error {
+			return billing.NewClient(s).UpdateLimit(ctx, "a", billing.Limit{ID: "l", Name: "cap", Product: billing.Workers, Amount: billing.Money{Nanos: 5e9}})
+		},
+		"budget": func() error { return billing.NewClient(s).CreateBudget(ctx, "a", billing.Budget{Name: "all"}) },
+		"roll":   func() error { _, err := tokens.NewClient(s).Roll(ctx, tokens.User, "t"); return err },
 	} {
 		asked.Store(0)
 		if err := create(); err == nil {
@@ -147,6 +156,8 @@ func TestGone(t *testing.T) {
 		"notification":  func() error { return notifications.NewClient(s).Delete(ctx, "a", "p") },
 		"webhook":       func() error { return notifications.NewClient(s).DeleteWebhook(ctx, "a", "w") },
 		"PagerDuty":     func() error { return notifications.NewClient(s).DisconnectPagerDuty(ctx, "a") },
+		"limit":         func() error { return billing.NewClient(s).DeleteLimit(ctx, "a", billing.Limit{ID: "l"}) },
+		"budget":        func() error { return billing.NewClient(s).DeleteBudget(ctx, "a", "b") },
 		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
 	} {
 		if err := remove(); err != nil {

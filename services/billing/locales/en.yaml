@@ -52,3 +52,44 @@ due:
   message: "{amount} due"
 kind: "Type"
 invoice: "Invoice"
+limits: "Limits"
+byProduct: "Workers and Durable Objects"
+wholeAccount: "Whole account"
+add: "Add"
+addLimit: "Add limit or alert"
+editLimit: "Edit limit or alert"
+addBudget: "Add budget alert"
+editBudget: "Edit budget alert"
+stopsAt:
+  message: "Stops at {amount}"
+emailsAt:
+  message: "Email at {amount}"
+off: "Off"
+near: "Nearly reached"
+reached: "Reached"
+spent:
+  message: "{amount} so far"
+spentUntil:
+  message: "{amount} so far, resets {date}"
+notOffered: "Cloudflare does not offer these limits for this account yet"
+spentUnknown: "Cost so far unavailable"
+product: "Product"
+amountUSD: "Amount (USD)"
+amountRule: "An amount above zero, such as 50 or 12.50"
+then: "When it is reached"
+stop: "Stop the product"
+emailOnly: "Only send an email"
+stopText:
+  message: "{product} stops in the whole account until the billing period ends, or until this limit is raised or turned off. What this period has cost already counts. The invoice can still be higher."
+email: "Email at 80% and at 100%"
+emails: "Email addresses"
+removeEmail:
+  message: "Remove {address}"
+enabled: "Enabled"
+saved: "Saved"
+deleted: "Deleted"
+deleteTitle:
+  message: "Delete {name}?"
+deleteLimitText:
+  message: "{product} then runs without this limit, whatever it costs."
+changed: "This was changed elsewhere. Refresh, then try again."

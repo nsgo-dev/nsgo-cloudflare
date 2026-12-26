@@ -36,6 +36,10 @@ func TestRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	invitation := object{"email": "ana@example.net", "roles": []string{roles[0].ID}}
+	limit := object{"name": "p", "product_id": "workers", "action": "notification", "notification_email": "ops@example.com", "threshold_cents": 100, "enabled": true}
+	budget := func(dollars ...string) object {
+		return object{"name": "b", "alert_type": "billing_budget_alert", "enabled": true, "filters": object{"total_spend_dollars": dollars}, "mechanisms": object{"email": []object{{"id": "ops@example.com"}}}}
+	}
 	const (
 		buckets  = account + "/r2/buckets"
 		bucket   = buckets + "/acme-assets"
@@ -46,6 +50,7 @@ func TestRules(t *testing.T) {
 		configs  = account + "/hyperdrive/configs"
 		people   = account + "/members"
 		notices  = account + "/alerting/v3/policies"
+		limits   = account + "/billing/spend-policies"
 		index    = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
 	)
 	for name, one := range map[string]struct {
@@ -78,6 +83,14 @@ func TestRules(t *testing.T) {
 		"Hyperdrive user":             {http.MethodPost, configs, with(config, "origin", with(origin, "user", long(64))), with(config, "origin", with(origin, "user", long(63)))},
 		"Hyperdrive database":         {http.MethodPost, configs, with(config, "origin", with(origin, "database", long(64))), with(config, "origin", with(origin, "database", long(63)))},
 		"Hyperdrive stale":            {http.MethodPost, configs, with(config, "caching", object{"max_age": 60, "stale_while_revalidate": -1}), with(config, "caching", object{"max_age": 60, "stale_while_revalidate": 0})},
+		"spend policy's name":         {http.MethodPost, limits, with(limit, "name", " "), with(limit, "name", long(200))},
+		"spend policy's product":      {http.MethodPost, limits, with(limit, "product_id", "r2"), with(limit, "product_id", "durable_objects")},
+		"spend policy's threshold":    {http.MethodPost, limits, with(limit, "threshold_cents", 0), with(limit, "threshold_cents", 1)},
+		"spend policy's email":        {http.MethodPost, limits, with(limit, "notification_email", ""), limit},
+		"spend policy's bare email":   {http.MethodPost, limits, with(limit, "notification_email", "Ops <ops@example.com>"), limit},
+		"second limit that stops":     {http.MethodPost, limits, with(limit, "action", "usage_block"), with(with(limit, "action", "usage_block"), "enabled", false)},
+		"budget of nothing":           {http.MethodPost, notices, budget("0"), budget("0.01")},
+		"budget of two amounts":       {http.MethodPost, notices, budget("1", "2"), budget("1")},
 		"Vectorize filtered property": {http.MethodPost, index, object{"propertyName": "$size", "indexType": "string"}, object{"propertyName": "size", "indexType": "string"}},
 		"invitation's address":        {http.MethodPost, people, with(invitation, "email", long(80)+"@example.com"), invitation},
 		"invitation of a member":      {http.MethodPost, people, with(invitation, "email", "lee@example.com"), invitation},

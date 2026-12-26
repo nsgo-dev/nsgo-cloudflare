@@ -316,6 +316,12 @@ func readBilling(t *testing.T, ctx context.Context, s *session.Session, account 
 	for _, p := range first(report(t, "billing periods", many[billing.Period])(c.Periods(ctx, account))) {
 		report(t, "usage", func(u billing.Usage) int { return len(u.Products) })(c.Usage(ctx, account, p))
 	}
+	if list, err := c.Limits(ctx, account); session.KindOf(err) == session.KindNotFound {
+		t.Log("spend limits               NOT OFFERED")
+	} else {
+		report(t, "spend limits", many[billing.Limit])(list, err)
+	}
+	report(t, "budget alerts", many[billing.Budget])(c.Budgets(ctx, account))
 	report(t, "subscriptions", many[billing.Subscription])(c.Subscriptions(ctx, account))
 	report(t, "billing history", many[billing.Entry])(c.History(ctx, account))
 }

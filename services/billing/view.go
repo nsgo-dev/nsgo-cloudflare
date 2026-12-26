@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows an account's usage and its cost, its subscriptions and its billing history. It fills what holds it.
+// View shows an account's usage and its cost, the limits and alerts on it, its subscriptions and its billing history. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -28,6 +28,7 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 // The tabs of the first page, which are also the names of what they load.
 const (
 	tabUsage         = "usage"
+	tabLimits        = "limits"
 	tabSubscriptions = "subscriptions"
 	tabHistory       = "history"
 )
@@ -49,6 +50,7 @@ type page struct {
 	// chosen is the place among periods of the one that shows.
 	chosen        *core.Signal[int]
 	usage         *core.Resource[report]
+	limits        *limitsTab
 	subscriptions *core.Resource[[]Subscription]
 	history       *core.Resource[[]Entry]
 	// entry is what the dialog shows of history.
@@ -66,6 +68,7 @@ func (v View) build(cx *core.Scope) core.Node {
 		u, err := p.client.Usage(ctx, v.AccountID, at)
 		return report{Usage: u, period: at}, err
 	})
+	p.limits = newLimitsTab(p)
 	p.subscriptions = core.NewResource(cx, p.when(tabSubscriptions), func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Subscription, error) {
 		return p.client.Subscriptions(ctx, v.AccountID)
 	})
@@ -79,7 +82,7 @@ func (v View) build(cx *core.Scope) core.Node {
 			}
 			return p.first(cx)
 		}),
-		core.Dynamic(p.entryInfo),
+		core.Dynamic(p.entryInfo), core.Dynamic(p.limits.limitForm), core.Dynamic(p.limits.budgetForm), p.limits.confirm,
 	}}
 }
 
@@ -97,11 +100,13 @@ func (p *page) show(tab string) {
 
 func (p *page) first(cx *core.Scope) base.NavPage {
 	tabs := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		{Value: tabUsage, Label: locales.Usage(cx), TestID: "tab-usage"}, {Value: tabSubscriptions, Label: locales.Subscriptions(cx), TestID: "tab-subscriptions"}, {Value: tabHistory, Label: locales.History(cx), TestID: "tab-history"}}}
+		{Value: tabUsage, Label: locales.Usage(cx), TestID: "tab-usage"}, {Value: tabLimits, Label: locales.Limits(cx), TestID: "tab-limits"}, {Value: tabSubscriptions, Label: locales.Subscriptions(cx), TestID: "tab-subscriptions"}, {Value: tabHistory, Label: locales.History(cx), TestID: "tab-history"}}}
 	body := core.VStack(ui.FillRest,
 		core.View{Style: core.Style{Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine, FlexShrink: core.NoShrink}, Children: []core.Node{tabs}},
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			switch p.tab.Get() {
+			case tabLimits:
+				return p.limits.view(cx)
 			case tabSubscriptions:
 				return p.subscriptionsView(cx)
 			case tabHistory:
@@ -111,6 +116,8 @@ func (p *page) first(cx *core.Scope) base.NavPage {
 		}))
 	loading := func() bool {
 		switch p.tab.Get() {
+		case tabLimits:
+			return p.limits.loading()
 		case tabSubscriptions:
 			return p.subscriptions.Loading()
 		case tabHistory:
@@ -120,6 +127,8 @@ func (p *page) first(cx *core.Scope) base.NavPage {
 	}
 	refresh := func() {
 		switch p.tab.GetUntracked() {
+		case tabLimits:
+			p.limits.refresh()
 		case tabSubscriptions:
 			p.subscriptions.Refetch()
 		case tabHistory:

@@ -1,4 +1,4 @@
-// Package billing shows what an account costs: its usage by product and day, its subscriptions and its billing history. Client is for a program's own use, View for an app's screen. Neither reads how the account pays, nor whom Cloudflare bills.
+// Package billing shows what an account costs: its usage by product and day, its subscriptions and its billing history, and keeps the limits and alerts on its spending. Client is for a program's own use, View for an app's screen. Neither reads how the account pays, nor whom Cloudflare bills.
 package billing
 
 import (
@@ -14,6 +14,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
+	"github.com/cloudflare/cloudflare-go/v7/alerting"
 	cfbilling "github.com/cloudflare/cloudflare-go/v7/billing"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
@@ -96,16 +97,19 @@ type Entry struct {
 	Invoice string
 }
 
-// Client reads what accounts cost.
+// Client reads what accounts cost, and changes the limits and alerts on it.
 type Client struct {
 	usage         *cfbilling.UsageService
 	history       *cfbilling.HistoryService
 	subscriptions *accounts.SubscriptionService
+	limits        *cfbilling.SpendPolicyService
+	alerts        *alerting.PolicyService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{usage: cfbilling.NewUsageService(s.Options()...), history: cfbilling.NewHistoryService(s.Options()...), subscriptions: accounts.NewSubscriptionService(s.Options()...)}
+	return &Client{usage: cfbilling.NewUsageService(s.Options()...), history: cfbilling.NewHistoryService(s.Options()...), subscriptions: accounts.NewSubscriptionService(s.Options()...),
+		limits: cfbilling.NewSpendPolicyService(s.Options()...), alerts: alerting.NewPolicyService(s.Options()...)}
 }
 
 // Periods returns the billing periods to read Usage of, the current one first, or none for an account whose usage Cloudflare does not report, such as one with an Enterprise contract. Of an account that replaced its subscription they are the newer one's.

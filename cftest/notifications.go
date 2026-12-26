@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -38,7 +39,8 @@ func notificationsData(s *Server) {
 		return object{"type": id, "display_name": name, "description": description, "filter_options": append([]object{}, filters...)}
 	}
 	types := object{
-		"Billing": []object{kind("billing_usage_alert", "Usage Based Billing", "Get notified when your usage of a product goes above a set level.", filter("product", "1-1", choice("worker_requests", "Workers Standard Requests"), choice("r2_storage", "R2 Storage")), filter("limit", "1-1"))},
+		"Billing": []object{kind("billing_budget_alert", "Budget Alert", "Get notified when what your account has used in a billing period costs more than a set amount.", filter("total_spend_dollars", "1-1")),
+			kind("billing_usage_alert", "Usage Based Billing", "Get notified when your usage of a product goes above a set level.", filter("product", "1-1", choice("worker_requests", "Workers Standard Requests"), choice("r2_storage", "R2 Storage")), filter("limit", "1-1"))},
 		"Cloudflare Status": []object{
 			kind("incident_alert", "Incident Alerts", "Get notified when an ongoing incident at Cloudflare affects you.", filter("affected_components", "0-n", choice("API", "API"), choice("Dashboard", "Dashboard"), choice("DNS", "DNS"), choice("Workers", "Workers"), choice("Pages", "Pages"), choice("R2", "R2"), choice("Access", "Access"), choice("Stream", "Stream"), choice("Images", "Images"), choice("Queues", "Queues")),
 				filter("incident_impact", "0-n", choice("INCIDENT_IMPACT_NONE", "None"), choice("INCIDENT_IMPACT_MINOR", "Minor"), choice("INCIDENT_IMPACT_MAJOR", "Major"), choice("INCIDENT_IMPACT_CRITICAL", "Critical"))),
@@ -76,6 +78,8 @@ func notificationsData(s *Server) {
 		policy("5e7d9c3b1f8a4206b5d0c7e94a2f6b18", "Tunnel down", "", "tunnel_health_event", true, object{"new_status": []string{"TUNNEL_STATUS_TYPE_DOWN"}}, object{"webhooks": of(chat)}),
 		policy("8b4f2e6d0a9c4c71931e5d7f6a8b2c40", "Major incidents", "", "incident_alert", false, object{"incident_impact": []string{"INCIDENT_IMPACT_MAJOR", "INCIDENT_IMPACT_CRITICAL"}}, object{"email": of("ops@example.com"), "webhooks": of(chat, status)}),
 		policy("a90c4d1e7b3f45688e2d6c5b4f1a0e97", "Workers usage", "", "billing_usage_alert", true, object{"product": []string{"worker_requests"}, "limit": []string{"10000000"}}, object{"email": of("dana@example.com")}),
+		policy("b1c6e2f09a7d4835962e4f0d8c3a5b17", "Monthly budget", "", "billing_budget_alert", true, object{"total_spend_dollars": []string{"50"}}, object{"email": of("finance@example.com", "dana@example.com")}),
+		policy("d47f0a3b5c9e4162870b6d1e2f8c9a35", "Runaway usage", "", "billing_budget_alert", true, object{"total_spend_dollars": []string{"250"}}, object{"email": of("ops@example.com"), "webhooks": of(chat)}),
 	}
 	webhooks := []object{
 		{"id": chat, "name": "Ops chat", "type": "slack", "url": "https://hooks.slack.com/...", "created_at": demoTime.Add(-300 * day), "last_success": demoTime.Add(-3 * time.Hour), "last_failure": demoTime.Add(-40 * day)},
@@ -119,6 +123,11 @@ func notificationsData(s *Server) {
 		}
 		if slices.ContainsFunc(keys, func(k string) bool { return len(in.Filters[k]) == 0 }) {
 			return no(17103, "Filters selection must be provided to create a policy.")
+		}
+		if budget := in.Filters["total_spend_dollars"]; in.Type == "billing_budget_alert" {
+			if dollars, _ := strconv.ParseFloat(budget[0], 64); len(budget) != 1 || dollars <= 0 {
+				return no(17103, "total_spend_dollars takes one value greater than zero")
+			}
 		}
 		p["name"], p["description"], p["alert_type"], p["enabled"], p["modified"] = in.Name, in.Description, in.Type, in.Enabled, time.Now().UTC()
 		if in.Interval != "" {
