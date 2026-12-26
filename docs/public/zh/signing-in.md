@@ -80,6 +80,8 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 
 表单不会申请 Secrets Store 和 AI Search 的权限。要使用它们，请在表单里加上 **Account > Secrets Store: Edit**，或 **Account > AI Search: Edit** 和 **Account > AI Search: Run**。
 
+账户的第一个 AI 网关如果创建于 2026 年 9 月 24 日或之后，日志就在 Workers Logs 中。要查看它们，请加上 **Workers Observability: Read**，表单同样不会申请这项权限。
+
 ### 管理 API 令牌
 
 预先填好的权限不允许 Flaredeck 改动 API 令牌，也不允许改动同样是令牌的 R2 访问密钥。要改动它们，请用有相应权限的令牌登录：

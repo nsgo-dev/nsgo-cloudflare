@@ -110,7 +110,9 @@ type Server struct {
 	queue func(account, of string) (id, name string)
 	// connectorLogs opens the log of a tunnel's connector, at an address with a token of the tunnel's.
 	connectorLogs func(tunnelID, connectorID string) (stream, error)
-	next          int
+	// events are what the products stored in Workers Observability, by its names for their datasets.
+	events map[string]func() []map[string]any
+	next   int
 }
 
 // override is what answers a pattern now, with its wildcards as its own pattern calls them.
@@ -124,7 +126,7 @@ var wildcards = regexp.MustCompile(`\{(\w+)(\.{3})?\}`)
 
 // New returns a server that knows no path. Handle adds them; Demo returns one with every service's data.
 func New() *Server {
-	return &Server{mux: http.NewServeMux(), override: map[string]override{}, grants: map[string]string{}}
+	return &Server{mux: http.NewServeMux(), override: map[string]override{}, grants: map[string]string{}, events: map[string]func() []map[string]any{}}
 }
 
 // base is where the fake's sessions send requests; nothing listens there.

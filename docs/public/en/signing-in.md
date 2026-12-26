@@ -80,6 +80,8 @@ The filled-in form does not ask for Email Sending, whose key Cloudflare does not
 
 The form does not ask for Secrets Store or AI Search. To use them, add **Account > Secrets Store: Edit**, or **Account > AI Search: Edit** and **Account > AI Search: Run**, there.
 
+The logs of AI gateways are in Workers Logs for accounts that made their first gateway on September 24, 2026 or later. To see them, add **Workers Observability: Read**, which the form does not ask for either.
+
 ### Manage API tokens
 
 The filled-in form does not let Flaredeck change API tokens, nor R2's access keys, which are tokens too. Sign in with a token that may:

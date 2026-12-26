@@ -135,7 +135,6 @@ const (
 	textNoLogs
 	textNoMatch
 	textLogsOff
-	textLogsElsewhere
 	textLearnMore
 	textRestApi
 	textBaseURL
@@ -151,6 +150,17 @@ const (
 	textLogID
 	textMetadata
 	textLimitRule
+	textSearchLogs
+	textPeriod
+	textAnyTime
+	textLastHour
+	textLastDay
+	textLastWeek
+	textLastMonth
+	textLogsLocked
+	textLogsLockedText
+	textAllGateways
+	textEvent
 	numTexts
 )
 
@@ -210,7 +220,6 @@ var keyOfText = [numTexts]string{
 	"noLogs",
 	"noMatch",
 	"logsOff",
-	"logsElsewhere",
 	"learnMore",
 	"restApi",
 	"baseURL",
@@ -226,6 +235,17 @@ var keyOfText = [numTexts]string{
 	"logID",
 	"metadata",
 	"limitRule",
+	"searchLogs",
+	"period",
+	"anyTime",
+	"lastHour",
+	"lastDay",
+	"lastWeek",
+	"lastMonth",
+	"logsLocked",
+	"logsLockedText",
+	"allGateways",
+	"event",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -283,7 +303,6 @@ Any cache
 No logs
 No logs match
 This gateway keeps no logs
-Accounts new to AI Gateway since September 24, 2026 find them in Workers Logs.
 Learn more
 Cloudflare API
 Base URL
@@ -299,6 +318,17 @@ Path
 Log ID
 Metadata
 Enter a whole number, or nothing for no limit.
+Search logs
+Period
+Any time
+Last hour
+Last 24 hours
+Last 7 days
+Last 30 days
+These logs are in Workers Logs
+To see them, sign in with a token that has the permission Workers Observability: Read.
+Workers Logs does not say which gateway each request went through, so these are of all of them.
+Event
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -356,7 +386,6 @@ Token
 没有日志
 没有匹配的日志
 此网关不保留日志
-2026 年 9 月 24 日起开始使用 AI Gateway 的账户，日志在 Workers Logs 中。
 了解更多
 Cloudflare API
 基础 URL
@@ -372,6 +401,17 @@ OpenAI 兼容，任何提供商
 日志 ID
 元数据
 请输入整数，留空表示不限制。
+搜索日志
+时间段
+任何时间
+过去 1 小时
+过去 24 小时
+过去 7 天
+过去 30 天
+这些日志在 Workers Logs 中
+要查看它们，请使用具有 Workers Observability: Read 权限的令牌登录。
+Workers Logs 未说明每个请求经过哪个网关，因此这里是所有网关的请求。
+事件
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1066,13 +1106,6 @@ func LogsOff(cx *core.Scope) string { return textFor(cx, textLogsOff) }
 // LogsOff is the package's LogsOff in the language of msgs.
 func (msgs Messages) LogsOff() string { return msgs.text(textLogsOff) }
 
-// LogsElsewhere says "Accounts new to AI Gateway since September 24, 2026 find them in Workers Logs."
-// in the language the app shows under cx.
-func LogsElsewhere(cx *core.Scope) string { return textFor(cx, textLogsElsewhere) }
-
-// LogsElsewhere is the package's LogsElsewhere in the language of msgs.
-func (msgs Messages) LogsElsewhere() string { return msgs.text(textLogsElsewhere) }
-
 // LearnMore says "Learn more"
 // in the language the app shows under cx.
 func LearnMore(cx *core.Scope) string { return textFor(cx, textLearnMore) }
@@ -1263,3 +1296,80 @@ func LimitRule(cx *core.Scope) string { return textFor(cx, textLimitRule) }
 
 // LimitRule is the package's LimitRule in the language of msgs.
 func (msgs Messages) LimitRule() string { return msgs.text(textLimitRule) }
+
+// SearchLogs says "Search logs"
+// in the language the app shows under cx.
+func SearchLogs(cx *core.Scope) string { return textFor(cx, textSearchLogs) }
+
+// SearchLogs is the package's SearchLogs in the language of msgs.
+func (msgs Messages) SearchLogs() string { return msgs.text(textSearchLogs) }
+
+// Period says "Period"
+// in the language the app shows under cx.
+func Period(cx *core.Scope) string { return textFor(cx, textPeriod) }
+
+// Period is the package's Period in the language of msgs.
+func (msgs Messages) Period() string { return msgs.text(textPeriod) }
+
+// AnyTime says "Any time"
+// in the language the app shows under cx.
+func AnyTime(cx *core.Scope) string { return textFor(cx, textAnyTime) }
+
+// AnyTime is the package's AnyTime in the language of msgs.
+func (msgs Messages) AnyTime() string { return msgs.text(textAnyTime) }
+
+// LastHour says "Last hour"
+// in the language the app shows under cx.
+func LastHour(cx *core.Scope) string { return textFor(cx, textLastHour) }
+
+// LastHour is the package's LastHour in the language of msgs.
+func (msgs Messages) LastHour() string { return msgs.text(textLastHour) }
+
+// LastDay says "Last 24 hours"
+// in the language the app shows under cx.
+func LastDay(cx *core.Scope) string { return textFor(cx, textLastDay) }
+
+// LastDay is the package's LastDay in the language of msgs.
+func (msgs Messages) LastDay() string { return msgs.text(textLastDay) }
+
+// LastWeek says "Last 7 days"
+// in the language the app shows under cx.
+func LastWeek(cx *core.Scope) string { return textFor(cx, textLastWeek) }
+
+// LastWeek is the package's LastWeek in the language of msgs.
+func (msgs Messages) LastWeek() string { return msgs.text(textLastWeek) }
+
+// LastMonth says "Last 30 days"
+// in the language the app shows under cx.
+func LastMonth(cx *core.Scope) string { return textFor(cx, textLastMonth) }
+
+// LastMonth is the package's LastMonth in the language of msgs.
+func (msgs Messages) LastMonth() string { return msgs.text(textLastMonth) }
+
+// LogsLocked says "These logs are in Workers Logs"
+// in the language the app shows under cx.
+func LogsLocked(cx *core.Scope) string { return textFor(cx, textLogsLocked) }
+
+// LogsLocked is the package's LogsLocked in the language of msgs.
+func (msgs Messages) LogsLocked() string { return msgs.text(textLogsLocked) }
+
+// LogsLockedText says "To see them, sign in with a token that has the permission Workers Observability: Read."
+// in the language the app shows under cx.
+func LogsLockedText(cx *core.Scope) string { return textFor(cx, textLogsLockedText) }
+
+// LogsLockedText is the package's LogsLockedText in the language of msgs.
+func (msgs Messages) LogsLockedText() string { return msgs.text(textLogsLockedText) }
+
+// AllGateways says "Workers Logs does not say which gateway each request went through, so these are of all of them."
+// in the language the app shows under cx.
+func AllGateways(cx *core.Scope) string { return textFor(cx, textAllGateways) }
+
+// AllGateways is the package's AllGateways in the language of msgs.
+func (msgs Messages) AllGateways() string { return msgs.text(textAllGateways) }
+
+// Event says "Event"
+// in the language the app shows under cx.
+func Event(cx *core.Scope) string { return textFor(cx, textEvent) }
+
+// Event is the package's Event in the language of msgs.
+func (msgs Messages) Event() string { return msgs.text(textEvent) }

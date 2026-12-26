@@ -73,8 +73,17 @@ func workersStored(s *Server, script, host, version string, runs []func(host str
 	return lines
 }
 
-// workersTelemetry answers the queries of the stored logs.
+// workersTelemetry answers the queries of the stored logs, the scripts' and those of the other products in events.
 func workersTelemetry(s *Server, scripts func() []*workersDemo) {
+	s.events["cloudflare-workers"] = func() []map[string]any {
+		var lines []map[string]any
+		for _, d := range scripts() {
+			if d.stored != nil {
+				lines = append(lines, d.stored()...)
+			}
+		}
+		return lines
+	}
 	type filter struct {
 		Key, Operation, Type string
 		Value                any
@@ -89,9 +98,11 @@ func workersTelemetry(s *Server, scripts func() []*workersDemo) {
 		Filters         []filter
 		Needle          *struct{ Value string }
 		Key             string
+		Datasets        []string
 		Parameters      struct {
-			Filters []filter
-			Needle  *struct{ Value string }
+			Datasets []string
+			Filters  []filter
+			Needle   *struct{ Value string }
 		}
 	}
 	refused := envelope(http.StatusBadRequest, map[string]any{"success": false, "result": nil, "errors": []any{map[string]any{"message": "Bad Request"}}})
@@ -111,11 +122,12 @@ func workersTelemetry(s *Server, scripts func() []*workersDemo) {
 		if r.PathValue("account") != AccountID {
 			return found, ok
 		}
-		for _, d := range scripts() {
-			if d.stored == nil {
+		for _, name := range append(q.Datasets, q.Parameters.Datasets...) {
+			lines := s.events[name]
+			if lines == nil {
 				continue
 			}
-			for _, line := range d.stored() {
+			for _, line := range lines() {
 				if at := line["timestamp"].(int64); at < q.Timeframe.From || at > q.Timeframe.To {
 					continue
 				}
@@ -186,7 +198,7 @@ func workersTelemetry(s *Server, scripts func() []*workersDemo) {
 		for _, line := range found {
 			if v := workersField(line, q.Key); workersType(v) != "" && !seen[v] {
 				seen[v] = true
-				values = append(values, map[string]any{"dataset": "cloudflare-workers", "key": q.Key, "type": workersType(v), "value": v})
+				values = append(values, map[string]any{"dataset": line["dataset"], "key": q.Key, "type": workersType(v), "value": v})
 			}
 		}
 		return Result(values[:min(len(values), cmp.Or(q.Limit, 50))])
@@ -218,7 +230,9 @@ func workersFields(line map[string]any, each func(key string, v any)) {
 		}
 	}
 	for _, part := range []string{"$metadata", "$workers"} {
-		walk(part+".", line[part].(map[string]any))
+		if o, ok := line[part].(map[string]any); ok {
+			walk(part+".", o)
+		}
 	}
 	if source, ok := line["source"].(map[string]any); ok {
 		walk("", source)

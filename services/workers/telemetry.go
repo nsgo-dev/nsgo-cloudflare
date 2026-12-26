@@ -5,17 +5,16 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/telemetry"
 )
 
 // LogRetention is how long Cloudflare keeps stored logs, and the longest stretch a query may cover.
-const LogRetention = 7 * 24 * time.Hour
+const LogRetention = telemetry.Retention
 
 // LogQuery says which stored log lines are meant. All of what it names must hold.
 type LogQuery struct {
@@ -63,24 +62,29 @@ type LogPage struct {
 	Next string
 }
 
-// maxLogPage is how many lines Cloudflare returns at most to a request.
-const maxLogPage = 2000
+// workersDataset is where Cloudflare puts what Workers log, beside the telemetry of its other products.
+const workersDataset = "cloudflare-workers"
+
+func (q LogQuery) telemetry() telemetry.Query {
+	out := telemetry.Query{Dataset: workersDataset, From: q.From, To: q.To, Search: q.Search}
+	if q.Script != "" {
+		out.Filters = append(out.Filters, telemetry.Filter{Key: "$metadata.service", Operation: "eq", Value: q.Script})
+	}
+	for _, f := range q.Filters {
+		out.Filters = append(out.Filters, telemetry.Filter(f))
+	}
+	return out
+}
 
 // StoredLogs returns a page of the stored lines q asks for, in Cloudflare's order, which is the newest first: at most limit of them, 2,000 being the most, that follow after, a page's Next or empty for the first page. A line can be found some 15 to 60 seconds after it was written.
 func (c *Client) StoredLogs(ctx context.Context, accountID string, q LogQuery, limit int, after string) (LogPage, error) {
-	limit = min(max(limit, 1), maxLogPage)
-	in := telemetryRun{QueryID: "stored-logs", View: "events", Limit: limit, Offset: after, Dry: true, Timeframe: timeframe(q), Parameters: telemetryParameters{Datasets: workersDataset, Filters: q.filters(), Needle: q.needle()}}
-	if after != "" {
-		in.Direction = "next"
-	}
-	var got struct {
-		Events struct{ Events []json.RawMessage }
-	}
-	if err := c.session.JSON(ctx, http.MethodPost, telemetryPath(accountID, "query"), nil, in, &got); err != nil {
+	limit = min(max(limit, 1), telemetry.MaxPage)
+	events, err := telemetry.Events(ctx, c.session, accountID, q.telemetry(), limit, after)
+	if err != nil {
 		return LogPage{}, err
 	}
-	page := LogPage{Lines: make([]StoredLog, 0, len(got.Events.Events))}
-	for _, raw := range got.Events.Events {
+	page := LogPage{Lines: make([]StoredLog, 0, len(events))}
+	for _, raw := range events {
 		page.Lines = append(page.Lines, parseStored(raw))
 	}
 	if n := len(page.Lines); n >= limit {
@@ -104,7 +108,7 @@ func (c *Client) StoredRun(ctx context.Context, accountID string, line StoredLog
 	var lines []StoredLog
 	q := LogQuery{From: line.Time.Add(-aroundRun), To: line.Time.Add(aroundRun), Script: line.Script, Filters: []LogFilter{{"$metadata.requestId", "eq", line.Request}}}
 	for after, more := "", line.Request != ""; more; more = after != "" {
-		page, err := c.StoredLogs(ctx, accountID, q, maxLogPage, after)
+		page, err := c.StoredLogs(ctx, accountID, q, telemetry.MaxPage, after)
 		if err != nil {
 			return StoredRun{}, err
 		}
@@ -140,125 +144,20 @@ type LogKey struct {
 
 // LogKeys returns the fields of the lines q asks for, at most limit of them.
 func (c *Client) LogKeys(ctx context.Context, accountID string, q LogQuery, limit int) ([]LogKey, error) {
-	when := timeframe(q)
-	in := struct {
-		Datasets []string          `json:"datasets"`
-		Filters  []telemetryFilter `json:"filters"`
-		Needle   *telemetryNeedle  `json:"needle,omitempty"`
-		From     int64             `json:"from"`
-		To       int64             `json:"to"`
-		Limit    int               `json:"limit"`
-	}{workersDataset, q.filters(), q.needle(), when.From, when.To, limit}
-	var got []struct {
-		Key, Type  string
-		LastSeenAt float64
-	}
-	if err := c.session.JSON(ctx, http.MethodPost, telemetryPath(accountID, "keys"), nil, in, &got); err != nil {
+	got, err := telemetry.Keys(ctx, c.session, accountID, q.telemetry(), limit)
+	if err != nil {
 		return nil, err
 	}
 	keys := make([]LogKey, len(got))
 	for i, k := range got {
-		keys[i] = LogKey{Name: k.Key, Type: k.Type, LastSeen: time.UnixMilli(int64(k.LastSeenAt))}
+		keys[i] = LogKey(k)
 	}
 	return keys, nil
 }
 
 // LogValues returns the values key has in the lines q asks for, at most limit of them: strings, float64s or bools, as the key's Type says.
 func (c *Client) LogValues(ctx context.Context, accountID string, q LogQuery, key LogKey, limit int) ([]any, error) {
-	in := struct {
-		Datasets  []string           `json:"datasets"`
-		Key       string             `json:"key"`
-		Type      string             `json:"type"`
-		Filters   []telemetryFilter  `json:"filters"`
-		Needle    *telemetryNeedle   `json:"needle,omitempty"`
-		Timeframe telemetryTimeframe `json:"timeframe"`
-		Limit     int                `json:"limit"`
-	}{workersDataset, key.Name, key.Type, q.filters(), q.needle(), timeframe(q), limit}
-	var got []struct{ Value any }
-	if err := c.session.JSON(ctx, http.MethodPost, telemetryPath(accountID, "values"), nil, in, &got); err != nil {
-		return nil, err
-	}
-	values := make([]any, len(got))
-	for i, v := range got {
-		values[i] = v.Value
-	}
-	return values, nil
-}
-
-// The SDK has a union of types for the filters of each of the three requests, and its events drop the fields a script logs, so these are the package's own.
-
-// workersDataset is where Cloudflare puts what Workers log, beside the telemetry of its other products.
-var workersDataset = []string{"cloudflare-workers"}
-
-type telemetryRun struct {
-	// QueryID names the query, which matters only for one that is saved.
-	QueryID string `json:"queryId"`
-	View    string `json:"view"`
-	Limit   int    `json:"limit"`
-	// Offset is the ID of the line before the page's first.
-	Offset    string `json:"offset,omitempty"`
-	Direction string `json:"offsetDirection,omitempty"`
-	// Dry keeps Cloudflare from storing the answer for a later look.
-	Dry        bool                `json:"dry"`
-	Timeframe  telemetryTimeframe  `json:"timeframe"`
-	Parameters telemetryParameters `json:"parameters"`
-}
-
-type telemetryTimeframe struct {
-	From int64 `json:"from"`
-	To   int64 `json:"to"`
-}
-
-type telemetryParameters struct {
-	Datasets []string          `json:"datasets"`
-	Filters  []telemetryFilter `json:"filters"`
-	Needle   *telemetryNeedle  `json:"needle,omitempty"`
-}
-
-type telemetryFilter struct {
-	Key       string `json:"key"`
-	Operation string `json:"operation"`
-	Type      string `json:"type"`
-	Value     any    `json:"value,omitempty"`
-}
-
-type telemetryNeedle struct {
-	Value string `json:"value"`
-	Regex bool   `json:"isRegex"`
-	Case  bool   `json:"matchCase"`
-}
-
-func telemetryPath(accountID, what string) string {
-	return "accounts/" + url.PathEscape(accountID) + "/workers/observability/telemetry/" + what
-}
-
-func timeframe(q LogQuery) telemetryTimeframe {
-	return telemetryTimeframe{q.From.UnixMilli(), q.To.UnixMilli()}
-}
-
-func (q LogQuery) needle() *telemetryNeedle {
-	if q.Search == "" {
-		return nil
-	}
-	return &telemetryNeedle{Value: q.Search}
-}
-
-func (q LogQuery) filters() []telemetryFilter {
-	out := []telemetryFilter{}
-	if q.Script != "" {
-		out = append(out, telemetryFilter{"$metadata.service", "eq", "string", q.Script})
-	}
-	for _, f := range q.Filters {
-		typ := "number"
-		switch f.Value.(type) {
-		case string, nil:
-			typ = "string"
-		case bool:
-			typ = "boolean"
-		}
-		out = append(out, telemetryFilter{f.Key, f.Operation, typ, f.Value})
-	}
-	return out
+	return telemetry.Values(ctx, c.session, accountID, q.telemetry(), telemetry.Key(key), limit)
 }
 
 // invocationLine is the type of the line Cloudflare adds for each run.

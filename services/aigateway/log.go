@@ -17,15 +17,22 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway/locales"
 )
 
-// logPage is a request that went through a gateway: what is known of it, and what it sent and was answered.
+// logPage is a request that went through a gateway: what is known of it, and what it sent and was answered, or the event Workers Logs has of it.
 type logPage struct {
-	cx                *core.Scope
-	log               Log
-	request, response *core.Resource[Body]
-	width             *core.Signal[core.Points]
+	cx                       *core.Scope
+	log                      Log
+	request, response, event *core.Resource[Body]
+	width                    *core.Signal[core.Points]
 }
 
 func newLogPage(cx *core.Scope, client *Client, gateway string, l Log) *logPage {
+	p := &logPage{cx: cx, log: l, width: core.NewSignal(cx, core.Points(0))}
+	if l.Event != nil {
+		p.event = core.NewResource(cx, nil, func(context.Context, struct{}, core.ResourceInfo) (Body, error) {
+			return Body{Data: l.Event, ContentType: "application/json"}, nil
+		})
+		return p
+	}
 	load := func(get func(ctx context.Context, id, logID string) (Body, error)) *core.Resource[Body] {
 		return core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Body, error) {
 			if l.BodiesSkipped {
@@ -34,7 +41,8 @@ func newLogPage(cx *core.Scope, client *Client, gateway string, l Log) *logPage 
 			return get(ctx, gateway, l.ID)
 		})
 	}
-	return &logPage{cx: cx, log: l, request: load(client.RequestBody), response: load(client.ResponseBody), width: core.NewSignal(cx, core.Points(0))}
+	p.request, p.response = load(client.RequestBody), load(client.ResponseBody)
+	return p
 }
 
 // wideEnough is the least width of a page whose facts stand beside the bodies.
@@ -44,7 +52,12 @@ func (p *logPage) page(cx *core.Scope, back func()) base.NavPage {
 	wide := core.NewMemo(cx, func() bool { return cmp.Or(p.width.Get(), cx.Env().Window().Width) >= wideEnough })
 	return kit.Page{Title: modelText(p.log), Back: back, TestID: "log-page", Body: core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { p.width.Set(b.Size.Width) }, Children: []core.Node{
 		core.Dynamic(func(cx *core.Scope) core.Node {
-			bodies := []core.Node{p.body(cx, locales.Request(cx), "request", p.request), p.body(cx, locales.Response(cx), "response", p.response)}
+			var bodies []core.Node
+			if p.event != nil {
+				bodies = append(bodies, p.body(cx, locales.Event(cx), "event", p.event))
+			} else {
+				bodies = append(bodies, p.body(cx, locales.Request(cx), "request", p.request), p.body(cx, locales.Response(cx), "response", p.response))
+			}
 			if !wide.Get() {
 				return kit.Scroll(append([]core.Node{p.facts(cx)}, bodies...)...)
 			}

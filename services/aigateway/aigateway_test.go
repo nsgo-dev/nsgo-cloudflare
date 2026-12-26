@@ -12,6 +12,7 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -20,7 +21,10 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 const (
 	wait     = 5 * time.Second
@@ -393,14 +397,6 @@ func TestEmpty(t *testing.T) {
 		if app.Exists("id:model-filter") {
 			t.Fatal("no logs can be filtered")
 		}
-	})
-	t.Run("logs in Workers Logs", func(t *testing.T) {
-		s := cftest.Demo()
-		s.Handle("GET "+gateways, func(r *cftest.Request) cftest.Response {
-			return cftest.Page(r, []map[string]any{{"id": "default", "collect_logs": true, "authentication": true, "created_at": time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)}})
-		})
-		app := open(t, s, 900, "default")
-		app.WaitFor("id:logs-elsewhere", wait)
 	})
 	t.Run("no gateways", func(t *testing.T) {
 		s := cftest.New()

@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // gatewayPage is a gateway's logs and URLs.
@@ -25,16 +27,24 @@ type gatewayPage struct {
 	form    *editor
 	confirm *kit.Confirm
 
-	model, provider *core.Signal[string]
+	search, model, provider *core.Signal[string]
+	// typed is what stands in the search field, which counts once it is entered.
+	typed           *core.Signal[string]
+	period          *core.Signal[time.Duration]
 	outcome, cached *core.Signal[answer]
 	first           *core.Resource[firstPage]
+	// found is where the logs are, once that is known, and at the same for what shows them.
+	found atomic.Pointer[place]
+	at    *core.Signal[place]
 	// models are the ones seen in the gateway's logs, which its filter offers.
 	models  *core.Signal[[]string]
 	seen    *core.Signal[bool]
 	rows    *core.Signal[[]Log]
-	next    *core.Signal[int]
+	next    *core.Signal[mark]
 	loading *core.Signal[bool]
 	failed  *core.Signal[error]
+	// query is what the logs shown were asked for with, so that later pages count their period from the same moment.
+	query LogQuery
 	// generation counts the lists of logs, so that a page asked for by filters no longer set is dropped.
 	generation int
 	// wanted is whether the next page was asked for and has not come. The list asks once per number of rows, so what first brings again has to ask for it itself.
@@ -60,32 +70,117 @@ func (a answer) query() *bool {
 
 // filters are what the logs shown match, comparable so that only a change loads them again.
 type filters struct {
-	provider, model string
+	search, provider, model string
+	// period goes back from now, and is 0 for all there is.
+	period          time.Duration
 	outcome, cached answer
 }
 
-// firstPage is the newest logs that match what was asked, of which filtered says whether it was less than all.
+// firstPage is the newest logs that match what was asked with query, of which filtered says whether it was less than all.
 type firstPage struct {
 	LogPage
 	filtered bool
+	query    LogQuery
+	at       place
 }
 
-func (f filters) query(page int) LogQuery {
-	return LogQuery{Provider: f.provider, Model: f.model, Success: f.outcome.query(), Cached: f.cached.query(), Page: page}
+// mark is where a page of logs begins: its number, or in Workers Logs the log before it. The zero mark is none.
+type mark struct {
+	page  int
+	after string
+}
+
+func (f filters) query(now time.Time) LogQuery {
+	q := LogQuery{Search: f.search, Provider: f.provider, Model: f.model, Success: f.outcome.query(), Cached: f.cached.query()}
+	if f.period > 0 {
+		q.Since = now.Add(-f.period)
+	}
+	return q
+}
+
+// place is where an account's logs are.
+type place struct {
+	// workers says that it is Workers Logs, where they have fields.
+	workers bool
+	fields  LogFields
+	// locked says that the session may not read them there.
+	locked bool
+}
+
+// logsMoved is the day from which a new account's requests are logged in Workers Logs.
+var logsMoved = time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC)
+
+// find looks for the logs of the gateway called id.
+func (c *Client) find(ctx context.Context, id string) (place, error) {
+	workers, err := c.LogsInWorkers(ctx)
+	if err != nil {
+		// Without an answer there is what Cloudflare says of accounts by their first gateway, which only counts where there are no logs.
+		page, err := c.Logs(ctx, id, LogQuery{})
+		if err != nil || len(page.Logs) > 0 {
+			return place{}, err
+		}
+		list, err := c.Gateways(ctx)
+		if err != nil {
+			return place{}, err
+		}
+		workers = !slices.ContainsFunc(list, func(g Gateway) bool { return g.Created.Before(logsMoved) })
+	}
+	if !workers {
+		return place{}, nil
+	}
+	fields, err := c.LogFields(ctx)
+	if forbidden(err) {
+		return place{workers: true, locked: true}, nil
+	}
+	return place{workers: true, fields: fields}, err
+}
+
+// forbidden reports whether err says that the session is good, but may not do what it asked: Cloudflare answers some of that with 401.
+func forbidden(err error) bool {
+	if session.KindOf(err) == session.KindSignedOut {
+		e, ok := session.AsAPIError(err)
+		return ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == session.CodeAuthentication })
+	}
+	return session.KindOf(err) == session.KindForbidden
+}
+
+// page returns a page of the logs of the gateway called id.
+func (c *Client) page(ctx context.Context, id string, at place, q LogQuery) (LogPage, error) {
+	switch {
+	case at.locked:
+		return LogPage{}, nil
+	case at.workers:
+		return c.WorkersLogs(ctx, id, at.fields, q)
+	}
+	return c.Logs(ctx, id, q)
 }
 
 func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
-	p := &gatewayPage{overview: o, cx: cx, gateway: core.NewSignal(cx, g), urls: core.NewSignal(cx, false), confirm: kit.NewConfirm(cx), model: core.NewSignal(cx, ""), provider: core.NewSignal(cx, ""),
+	p := &gatewayPage{overview: o, cx: cx, gateway: core.NewSignal(cx, g), urls: core.NewSignal(cx, false), confirm: kit.NewConfirm(cx), model: core.NewSignal(cx, ""), provider: core.NewSignal(cx, ""), search: core.NewSignal(cx, ""), typed: core.NewSignal(cx, ""), period: core.NewSignal(cx, time.Duration(0)), at: core.NewSignal(cx, place{}),
 		outcome: core.NewSignal(cx, either), cached: core.NewSignal(cx, either), seen: core.NewSignal(cx, false), rows: core.NewSignalFunc[[]Log](cx, nil, nil), models: core.NewSignalFunc(cx, nil, slices.Equal[[]string]),
-		next: core.NewSignal(cx, 0), loading: core.NewSignal(cx, false), failed: core.NewSignal[error](cx, nil)}
+		next: core.NewSignal(cx, mark{}), loading: core.NewSignal(cx, false), failed: core.NewSignal[error](cx, nil)}
 	p.form = newEditor(cx, o.client, func(g Gateway) {
 		p.gateway.Set(g)
 		kit.Notify(o.cx, locales.Saved(o.cx))
 		o.gateways.Refetch()
 	}, o.gateways.Refetch)
-	p.first = core.NewResource(cx, func() (filters, bool) { return p.filters(), true }, func(ctx context.Context, f filters, _ core.ResourceInfo) (firstPage, error) {
-		page, err := o.client.Logs(ctx, g.ID, f.query(1))
-		return firstPage{page, f != filters{}}, err
+	p.first = core.NewResource(cx, func() (filters, bool) { return p.filters(), true }, func(ctx context.Context, f filters, info core.ResourceInfo) (firstPage, error) {
+		at := p.found.Load()
+		if at == nil || info.Refetching {
+			found, err := o.client.find(ctx, g.ID)
+			if err != nil {
+				return firstPage{}, err
+			}
+			at = &found
+			p.found.Store(at)
+		}
+		now := time.Now()
+		q := f.query(now)
+		if at.workers {
+			q.Until = now
+		}
+		page, err := o.client.page(ctx, g.ID, *at, q)
+		return firstPage{page, f != filters{}, q, *at}, err
 	})
 	// A list loaded again, as by Refresh, has the gateway as it is now.
 	cx.Effect(func() {
@@ -111,7 +206,9 @@ func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
 		}
 		p.generation++
 		p.rows.Set(first.Logs)
-		p.next.Set(first.Next)
+		p.next.Set(mark{first.Next, first.After})
+		p.query = first.query
+		p.at.Set(first.at)
 		p.loading.Set(false)
 		p.failed.Set(nil)
 		if len(first.Logs) > 0 {
@@ -126,15 +223,15 @@ func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
 }
 
 func (p *gatewayPage) filters() filters {
-	return filters{provider: p.provider.Get(), model: p.model.Get(), outcome: p.outcome.Get(), cached: p.cached.Get()}
+	return filters{search: p.search.Get(), period: p.period.Get(), provider: p.provider.Get(), model: p.model.Get(), outcome: p.outcome.Get(), cached: p.cached.Get()}
 }
 
 func (p *gatewayPage) filtered() bool { return p.filters() != filters{} }
 
 // more loads the next page of logs under the ones shown.
 func (p *gatewayPage) more() {
-	page := p.next.GetUntracked()
-	if page == 0 {
+	next := p.next.GetUntracked()
+	if next == (mark{}) {
 		return
 	}
 	p.wanted = true
@@ -143,16 +240,17 @@ func (p *gatewayPage) more() {
 	}
 	p.loading.Set(true)
 	p.failed.Set(nil)
-	generation, query := p.generation, core.Untracked(p.cx, p.filters).query(page)
-	// The pages go on from the logs that are here: those that came since would push them out of reach.
-	if rows := p.rows.GetUntracked(); len(rows) > 0 && !rows[0].Time.IsZero() {
+	generation, query, at := p.generation, p.query, p.at.GetUntracked()
+	query.Page, query.After = next.page, next.after
+	// The numbered pages go on from the logs that are here: those that came since would push them out of reach.
+	if rows := p.rows.GetUntracked(); !at.workers && len(rows) > 0 && !rows[0].Time.IsZero() {
 		query.Until = rows[0].Time.Truncate(time.Second).Add(time.Second)
 	}
 	var ctx context.Context
 	p.cx.Run(func() { ctx = p.cx.Context() })
 	id := p.gateway.GetUntracked().ID
 	go func() {
-		answer, err := p.client.Logs(ctx, id, query)
+		answer, err := p.client.page(ctx, id, at, query)
 		p.cx.Post(func() {
 			if generation != p.generation {
 				return
@@ -163,7 +261,7 @@ func (p *gatewayPage) more() {
 				return
 			}
 			p.wanted = false
-			p.next.Set(answer.Next)
+			p.next.Set(mark{answer.Next, answer.After})
 			p.rows.Update(func(rows []Log) []Log {
 				rows = slices.Clone(rows)
 				for _, l := range answer.Logs {
@@ -234,24 +332,54 @@ func (p *gatewayPage) filterBar(cx *core.Scope) core.Node {
 	question := func(value *core.Signal[answer], all, is, not, label, id string) core.Node {
 		return ui.Select[answer]{Label: label, Value: value.Get, OnChange: value.Set, Style: share(104), TestID: id, Options: []ui.Option[answer]{{Value: either, Label: all}, {Value: yes, Label: is}, {Value: no, Label: not}}}
 	}
+	enter := func(s string) { p.search.Set(strings.TrimSpace(s)) }
+	periods := func() []ui.Option[time.Duration] {
+		const hour, day = time.Hour, 24 * time.Hour
+		options := []ui.Option[time.Duration]{{Label: locales.AnyTime(cx)}, {Value: hour, Label: locales.LastHour(cx)}, {Value: day, Label: locales.LastDay(cx)}, {Value: 7 * day, Label: locales.LastWeek(cx)}, {Value: 30 * day, Label: locales.LastMonth(cx)}}
+		if p.at.Get().workers {
+			// A week is all it keeps.
+			options = []ui.Option[time.Duration]{options[1], options[2], {Label: locales.LastWeek(cx)}}
+		}
+		return options
+	}
+	// can shows a filter only where the logs have the field it goes by.
+	can := func(has func(LogFields) bool, filter core.Node) core.Node {
+		return core.Show{When: func() bool { at := p.at.Get(); return !at.workers || has(at.fields) }, Then: func(*core.Scope) core.Node { return filter }}
+	}
 	return core.HStack(core.Style{Gap: 8, Wrap: core.Wrap, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}},
-		ui.Select[string]{Label: locales.Model(cx), Value: p.model.Get, OnChange: p.model.Set, OptionsFunc: models, Searchable: true, SearchPlaceholder: locales.Model(cx), OnQueryChange: typed.Set, TestID: "model-filter",
-			Style: core.Style{FlexGrow: 2, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(300), MinWidth: core.Pt(0)}},
-		ui.Select[string]{Label: locales.Provider(cx), Value: p.provider.Get, OnChange: p.provider.Set, Style: share(126), TestID: "provider-filter", OptionsFunc: func() []ui.Option[string] {
+		// Each search is a query of its own, so it waits for the whole text.
+		ui.Input{Value: p.typed.Get, OnChange: func(s string) {
+			p.typed.Set(s)
+			if s == "" {
+				enter(s)
+			}
+		}, OnSubmit: enter, OnBlur: func() { enter(p.typed.GetUntracked()) }, Placeholder: locales.SearchLogs(cx), Label: locales.SearchLogs(cx), Role: core.RoleSearchField, ReturnKeyType: core.ReturnKeySearch, NoAutoCorrect: true,
+			AutoCapitalize: core.AutoCapitalizeNone, TestID: "log-search", Style: core.Style{FlexGrow: 2, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(200), MinWidth: core.Pt(0)}},
+		ui.Select[time.Duration]{Label: locales.Period(cx), Value: p.period.Get, OnChange: p.period.Set, OptionsFunc: periods, Style: share(126), TestID: "period-filter"},
+		can(func(f LogFields) bool { return f.Model.Key != "" }, ui.Select[string]{Label: locales.Model(cx), Value: p.model.Get, OnChange: p.model.Set, OptionsFunc: models, Searchable: true, SearchPlaceholder: locales.Model(cx), OnQueryChange: typed.Set, TestID: "model-filter",
+			Style: core.Style{FlexGrow: 2, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(300), MinWidth: core.Pt(0)}}),
+		can(func(f LogFields) bool { return f.Provider.Key != "" }, ui.Select[string]{Label: locales.Provider(cx), Value: p.provider.Get, OnChange: p.provider.Set, Style: share(126), TestID: "provider-filter", OptionsFunc: func() []ui.Option[string] {
 			options := []ui.Option[string]{{Label: locales.AllProviders(cx)}}
 			for _, provider := range sortedProviders(p.rows.Get()) {
 				options = append(options, ui.Option[string]{Value: provider.Slug, Label: provider.Name})
 			}
 			return options
-		}},
-		question(p.outcome, locales.AnyStatus(cx), locales.Succeeded(cx), locales.Failed(cx), locales.Status(cx), "status-filter"),
-		question(p.cached, locales.AnyCache(cx), locales.Cached(cx), locales.NotCached(cx), locales.Cache(cx), "cache-filter"),
+		}}),
+		can(LogFields.Outcome, question(p.outcome, locales.AnyStatus(cx), locales.Succeeded(cx), locales.Failed(cx), locales.Status(cx), "status-filter")),
+		can(func(f LogFields) bool { return f.Cached.Key != "" }, question(p.cached, locales.AnyCache(cx), locales.Cached(cx), locales.NotCached(cx), locales.Cache(cx), "cache-filter")),
 	)
 }
 
 func (p *gatewayPage) logs(cx *core.Scope) core.Node {
 	return core.VStack(ui.FillRest,
 		core.Show{When: func() bool { return p.seen.Get() || p.filtered() }, Then: p.filterBar},
+		core.Show{When: func() bool {
+			list, _ := p.gateways.Get()
+			at := p.at.Get()
+			return p.seen.Get() && at.workers && at.fields.Gateway.Key == "" && len(list) > 1
+		}, Then: func(cx *core.Scope) core.Node {
+			return core.Text{Content: locales.AllGateways(cx), TestID: "all-gateways", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}})}
+		}},
 		kit.Async[firstPage]{Resource: p.first, IsEmpty: func(first firstPage) bool { return len(first.Logs) == 0 && !p.seen.Get() && !p.filtered() }, Empty: core.Dynamic(p.empty), Then: func(cx *core.Scope, _ func() firstPage) core.Node {
 			return core.VStack(ui.FillRest, p.table(cx),
 				kit.Trouble(cx, p.failed.Get, p.more))
@@ -295,14 +423,14 @@ const workersLogs = "https://developers.cloudflare.com/ai-gateway/observability/
 func (p *gatewayPage) empty(cx *core.Scope) core.Node {
 	shown, _ := p.first.Get()
 	switch {
+	case shown.at.locked:
+		return kit.Blank{Icon: lucide.Lock, Title: locales.LogsLocked(cx), TestID: "logs-locked", Action: core.VStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, MaxWidth: core.Pt(360)},
+			core.Text{Content: locales.LogsLockedText(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter})}, ui.Link{Text: locales.LearnMore(cx), Href: workersLogs})}
 	// Without its filters the list may still be the one of before, on its way out.
 	case p.filtered() || shown.filtered:
 		return kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"}
 	case !p.gateway.Get().CollectLogs:
 		return kit.Blank{Icon: lucide.ScrollText, Title: locales.LogsOff(cx), TestID: "logs-off", Action: ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, OnPress: func() { p.form.edit(p.gateway.GetUntracked()) }}}
-	case p.logsElsewhere():
-		return kit.Blank{Icon: lucide.ScrollText, Title: locales.NoLogs(cx), TestID: "logs-elsewhere", Action: core.VStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, MaxWidth: core.Pt(360)},
-			core.Text{Content: locales.LogsElsewhere(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter})}, ui.Link{Text: locales.LearnMore(cx), Href: workersLogs})}
 	}
 	return kit.Blank{Icon: lucide.ScrollText, Title: locales.NoLogs(cx), TestID: "no-logs"}
 }

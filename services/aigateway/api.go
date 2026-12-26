@@ -219,6 +219,8 @@ type Log struct {
 	Metadata string
 	// BodiesSkipped is set when the gateway was told not to keep what was sent and answered. Older logs do not say.
 	BodiesSkipped bool
+	// Event is the whole event of a log from Workers Logs, as Cloudflare has it: some of what it says may have no field here, or be missing from those above. RequestBody and ResponseBody have nothing of such a log. It is nil for one from Logs.
+	Event json.RawMessage
 }
 
 func logOf(id string, at time.Time, provider, model, path string, success, cached bool, status, duration, in, out int64, cost float64, metadata string, stored, known bool) Log {
@@ -226,28 +228,34 @@ func logOf(id string, at time.Time, provider, model, path string, success, cache
 		TokensIn: int(in), TokensOut: int(out), Cost: cost, Metadata: metadata, BodiesSkipped: known && !stored}
 }
 
-// LogQuery narrows Logs; its zero value is the newest page of all logs.
+// LogQuery narrows Logs and WorkersLogs; its zero value is the newest page of all logs.
 type LogQuery struct {
+	// Search is text in what Cloudflare knows of a request. In Workers Logs that is all of the event.
+	Search string
 	// Provider is a provider's name in URLs, such as "openai", and Model a model's whole name.
 	Provider, Model string
 	// Success and Cached keep the logs that are, or are not; nil keeps both.
 	Success, Cached *bool
+	// Since leaves out older logs.
+	Since time.Time
 	// Until, to the second, leaves out newer logs: with it a busy gateway's pages hold still while they are read one after the other.
 	Until time.Time
-	// Page counts from 1, which 0 is too.
-	Page int
+	// Page counts from 1, which 0 is too. Workers Logs has no such numbers: After is the LogPage.After of the page before, empty for the first.
+	Page  int
+	After string
 }
 
-// LogPage is a page of logs, newest first. Next is the page after it, 0 at the end.
+// LogPage is a page of logs, newest first. Next is the page after it, 0 at the end, and After stands for that page in Workers Logs, empty at the end.
 type LogPage struct {
-	Logs []Log
-	Next int
+	Logs  []Log
+	Next  int
+	After string
 }
 
 // logsPage is how many logs a page has.
 const logsPage = 50
 
-// Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. Cloudflare keeps the logs of accounts whose first gateway is from September 24, 2026 or later in Workers Logs instead, and has none here.
+// Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. It has none for an account whose logs are in Workers Logs: see LogsInWorkers.
 func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, error) {
 	page := max(q.Page, 1)
 	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(page)), PerPage: cloudflare.F(int64(logsPage)),
@@ -263,6 +271,12 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 	}
 	if q.Cached != nil {
 		params.Cached = cloudflare.F(*q.Cached)
+	}
+	if q.Search != "" {
+		params.Search = cloudflare.F(q.Search)
+	}
+	if !q.Since.IsZero() {
+		params.StartDate = cloudflare.F(q.Since)
 	}
 	if !q.Until.IsZero() {
 		params.EndDate = cloudflare.F(q.Until)
@@ -375,7 +389,7 @@ func ValidName(name string) bool { return len(name) <= MaxName && validName.Matc
 func sortedProviders(logs []Log) []Provider {
 	out := slices.Clone(Providers)
 	for _, l := range logs {
-		if !slices.ContainsFunc(out, func(p Provider) bool { return p.Slug == l.Provider }) {
+		if l.Provider != "" && !slices.ContainsFunc(out, func(p Provider) bool { return p.Slug == l.Provider }) {
 			out = append(out, Provider{l.Provider, l.Provider})
 		}
 	}
