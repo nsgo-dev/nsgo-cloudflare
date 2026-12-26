@@ -87,6 +87,8 @@ var Parameters = map[string][]string{
 	"SettingsOf":              {"name"},
 	"MakePublicTitle":         {"name"},
 	"RemoveDomain":            {"name"},
+	"MoreFor":                 {"name"},
+	"TlsFrom":                 {"version"},
 	"RemoveDomainTitle":       {"name"},
 	"CorsHeaders":             {"names"},
 	"CorsExposes":             {"names"},
@@ -146,6 +148,8 @@ type Translation struct {
 	SettingsOf              func(name string) string
 	MakePublicTitle         func(name string) string
 	RemoveDomain            func(name string) string
+	MoreFor                 func(name string) string
+	TlsFrom                 func(version string) string
 	RemoveDomainTitle       func(name string) string
 	CorsHeaders             func(names string) string
 	CorsExposes             func(names string) string
@@ -311,6 +315,7 @@ const (
 	textProblem
 	textOff
 	textRemove
+	textMinTls
 	textRemoveDomainText
 	textCors
 	textNoCors
@@ -513,6 +518,7 @@ var keyOfText = [numTexts]string{
 	"problem",
 	"off",
 	"remove",
+	"minTls",
 	"removeDomainText",
 	"cors",
 	"noCors",
@@ -713,6 +719,7 @@ Blocked
 Error
 Off
 Remove
+Minimum TLS version
 The bucket stops answering at this address. What Cloudflare has cached stays until it expires.
 CORS rules
 No rules
@@ -913,6 +920,7 @@ r2.dev 地址
 错误
 已关闭
 移除
+最低 TLS 版本
 存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。
 CORS 规则
 没有规则
@@ -1075,6 +1083,8 @@ func init() {
 		i18n.MessageSpec{Key: "settingsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "makePublicTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeDomain", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "tlsFrom", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeDomainTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "corsHeaders", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "corsExposes", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
@@ -1222,6 +1232,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RemoveDomain != nil {
 		s.RemoveDomain = t.RemoveDomain
+	}
+	if t.MoreFor != nil {
+		s.MoreFor = t.MoreFor
+	}
+	if t.TlsFrom != nil {
+		s.TlsFrom = t.TlsFrom
 	}
 	if t.RemoveDomainTitle != nil {
 		s.RemoveDomainTitle = t.RemoveDomainTitle
@@ -3687,6 +3703,99 @@ func (msgs Messages) RemoveDomain(name string) string {
 			return "Remove " + msgs.arg(name)
 		case "zh-Hans":
 			return "移除 " + name
+		}
+	}
+}
+
+// MoreFor says "More for {name}"
+// in the language the app shows under cx.
+func MoreFor(cx *core.Scope, name string) string { return For(cx).MoreFor(name) }
+
+// MoreFor is the package's MoreFor in the language of msgs.
+func (msgs Messages) MoreFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreFor(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "More for " + msgs.arg(name)
+		case "zh-Hans":
+			return name + " 的更多操作"
+		}
+	}
+}
+
+// MinTls says "Minimum TLS version"
+// in the language the app shows under cx.
+func MinTls(cx *core.Scope) string { return textFor(cx, textMinTls) }
+
+// MinTls is the package's MinTls in the language of msgs.
+func (msgs Messages) MinTls() string { return msgs.text(textMinTls) }
+
+// TlsFrom says "TLS {version} or later"
+// in the language the app shows under cx.
+func TlsFrom(cx *core.Scope, version string) string { return For(cx).TlsFrom(version) }
+
+// TlsFrom is the package's TlsFrom in the language of msgs.
+func (msgs Messages) TlsFrom(version string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TlsFrom(version))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "tlsFrom", version); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TlsFrom; f != nil {
+					return f(version)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "tlsFrom", version); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TlsFrom; f != nil {
+					return f(version)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "TLS " + msgs.arg(version) + " or later"
+		case "zh-Hans":
+			return "TLS " + version + " 或更高"
 		}
 	}
 }

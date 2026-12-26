@@ -263,18 +263,55 @@ func (p *settings) domainRow(cx *core.Scope, d func() Domain) core.Node {
 		}
 		return locales.Pending(cx), ui.BadgeWarn
 	}
-	return ui.FormRow{Title: name, TestID: "domain-" + name, Control: core.HStack(core.Style{Gap: 8, FlexShrink: core.NoShrink},
+	open, editing, more := core.NewSignal(cx, false), core.NewSignal(cx, false), locales.MoreFor(cx, name)
+	menu := ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: more, TestID: "domain-menu",
+		Trigger: ui.Button{Icon: lucide.Ellipsis, Label: more, Variant: ui.ButtonGhost, Size: ui.SizeSmall}, Placement: core.PlaceBottom, Align: core.AlignEnd,
+		Children: []core.Node{
+			ui.MenuItem{Text: locales.MinTls(cx), Icon: lucide.LockKeyhole, TestID: "domain-tls", OnSelect: func() { editing.Set(true) }},
+			ui.MenuItem{Text: locales.Remove(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "domain-remove", OnSelect: func() {
+				p.confirm.Ask(locales.RemoveDomainTitle(p.cx, name), locales.RemoveDomainText(p.cx), locales.Remove(p.cx),
+					func(ctx context.Context) error { return p.client.RemoveDomain(ctx, p.AccountID, p.bucket.Ref, name) }, p.domains.Refetch)
+			}},
+		}}
+	least := func() string {
+		if v := d().MinTLS; v != "" {
+			return locales.TlsFrom(cx, v)
+		}
+		return ""
+	}
+	return ui.FormRow{Title: name, DetailFunc: least, TestID: "domain-" + name, Control: core.HStack(core.Style{Gap: 8, FlexShrink: core.NoShrink},
 		ui.Badge{Style: core.Style{AlignSelf: core.AlignCenter}, TextFunc: func() string { text, _ := status(); return text }, VariantFunc: func() ui.BadgeVariant { _, variant := status(); return variant }},
-		ui.IconButton{Icon: lucide.Trash, Label: locales.RemoveDomain(cx, name), TestID: "domain-remove", OnPress: func() {
-			p.confirm.Ask(locales.RemoveDomainTitle(p.cx, name), locales.RemoveDomainText(p.cx), locales.Remove(p.cx),
-				func(ctx context.Context) error { return p.client.RemoveDomain(ctx, p.AccountID, p.bucket.Ref, name) }, p.domains.Refetch)
-		}},
+		menu,
 		ui.Switch{Label: name, Checked: func() bool { return d().Enabled }, Disabled: p.task.Busy, TestID: "domain-switch", OnChange: func(on bool) {
 			p.task.Run(func(ctx context.Context) error {
 				return p.client.SetDomainEnabled(ctx, p.AccountID, p.bucket.Ref, name, on)
 			}, p.domains.Refetch)
 		}},
+		p.tlsForm(cx, editing, d),
 	)}
+}
+
+// tlsForm chooses the oldest version of TLS a domain is read with.
+func (p *settings) tlsForm(cx *core.Scope, open *core.Signal[bool], d func() Domain) core.Node {
+	least := core.NewSignal(cx, "")
+	core.Watch(cx, open.Get, func(o bool) {
+		if o {
+			least.Set(core.Untracked(cx, d).MinTLS)
+		}
+	})
+	options := make([]ui.Option[string], len(TLSVersions))
+	for i, v := range TLSVersions {
+		options[i] = ui.Option[string]{Value: v, Label: "TLS " + v, TestID: "tls-" + v}
+	}
+	return kit.Form{Open: open, Title: core.Untracked(cx, d).Name, TestID: "tls-form", Reload: p.domains.Refetch, Done: p.domains.Refetch,
+		Valid: func() bool { return least.Get() != "" && least.Get() != d().MinTLS },
+		Submit: func() func(ctx context.Context) error {
+			name, version := core.Untracked(cx, d).Name, least.GetUntracked()
+			return func(ctx context.Context) error {
+				return p.client.SetDomainTLS(ctx, p.AccountID, p.bucket.Ref, name, version)
+			}
+		},
+		Fields: []core.Node{kit.Field{Label: locales.MinTls(cx), Control: ui.Select[string]{Options: options, Value: least.Get, OnChange: least.Set, Label: locales.MinTls(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "tls-version"}}}}
 }
 
 func (p *settings) domainForm(cx *core.Scope, open *core.Signal[bool]) core.Node {

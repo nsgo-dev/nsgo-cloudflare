@@ -208,6 +208,11 @@ off: "Off"
 remove: "Remove"
 removeDomain:
   message: "Remove {name}"
+moreFor:
+  message: "More for {name}"
+minTls: "Minimum TLS version"
+tlsFrom:
+  message: "TLS {version} or later"
 removeDomainTitle:
   message: "Remove {name}?"
 removeDomainText: "The bucket stops answering at this address. What Cloudflare has cached stays until it expires."
