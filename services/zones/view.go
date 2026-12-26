@@ -65,6 +65,9 @@ func Pages() []Page {
 		{ID: "speed", Title: func(cx *core.Scope) string { return locales.Speed(cx) }, Icon: lucide.Zap, View: func(s *session.Session, z Zone, back func()) core.Node {
 			return Speed{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Back: back}
 		}},
+		{ID: "health", Title: func(cx *core.Scope) string { return locales.HealthChecks(cx) }, Icon: lucide.HeartPulse, View: func(s *session.Session, z Zone, back func()) core.Node {
+			return HealthChecks{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Free: z.Plan == freePlan, Back: back}
+		}},
 	}
 }
 
