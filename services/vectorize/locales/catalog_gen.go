@@ -209,6 +209,7 @@ const (
 	textNoQuery
 	textNoResults
 	textAddVectors
+	textAdd
 	textAddVectorsFrom
 	textChecking
 	textEmptyFile
@@ -303,6 +304,7 @@ var keyOfText = [numTexts]string{
 	"noQuery",
 	"noResults",
 	"addVectors",
+	"add",
 	"addVectorsFrom",
 	"checking",
 	"emptyFile",
@@ -395,6 +397,7 @@ Run query
 No query yet
 No matches
 Add vectors
+Add
 NDJSON
 Checking the file…
 No vectors in this file
@@ -487,6 +490,7 @@ ID
 尚未查询
 没有匹配的向量
 添加向量
+添加
 NDJSON
 正在检查文件…
 文件中没有向量
@@ -2235,6 +2239,15 @@ func AddVectors(cx *core.Scope) string { return textFor(cx, textAddVectors) }
 
 // AddVectors is the package's AddVectors in the language of msgs.
 func (msgs Messages) AddVectors() string { return msgs.text(textAddVectors) }
+
+// Add says "Add"
+// in the language the app shows under cx.
+//
+// The button that adds vectors, in a window without room for its whole name.
+func Add(cx *core.Scope) string { return textFor(cx, textAdd) }
+
+// Add is the package's Add in the language of msgs.
+func (msgs Messages) Add() string { return msgs.text(textAdd) }
 
 // AddVectorsFrom says "NDJSON"
 // in the language the app shows under cx.
