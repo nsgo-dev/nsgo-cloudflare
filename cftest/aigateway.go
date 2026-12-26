@@ -1,6 +1,7 @@
 package cftest
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -51,6 +53,28 @@ func gatewayLogs(s *Server, count int) []map[string]any {
 	return logs
 }
 
+// aiGatewayEvents are logs as Workers Logs has them, those of the last days. Cloudflare documents the fields of $metadata, but not what else such an event has: the rest is named here as in the API's own logs, which does not say that the real ones are.
+func aiGatewayEvents(logs map[string][]map[string]any) []map[string]any {
+	now := time.Now().Truncate(time.Second)
+	var events []map[string]any
+	for _, id := range slices.Sorted(maps.Keys(logs)) {
+		for i, l := range logs[id] {
+			level, metadata := "info", map[string]any{}
+			if l["success"] == false {
+				level = "error"
+			}
+			_ = json.Unmarshal([]byte(l["metadata"].(string)), &metadata)
+			source := map[string]any{"gateway": id, "metadata": metadata, "level": level}
+			for _, name := range []string{"provider", "model", "path", "success", "cached", "status_code", "duration", "tokens_in", "tokens_out", "cost"} {
+				source[name] = l[name]
+			}
+			events = append(events, map[string]any{"dataset": "ai-gateway", "timestamp": now.Add(l["created_at"].(time.Time).Sub(demoTime)).UnixMilli(), "source": source,
+				"$metadata": map[string]any{"id": fmt.Sprintf("01KCEV%s%04d", strings.ToUpper(strings.ReplaceAll(id, "-", "")), i), "level": level, "service": id, "message": fmt.Sprint("POST ", l["path"]), "account": AccountID}})
+		}
+	}
+	return events
+}
+
 func aiGatewayData(s *Server) {
 	// Gateways have their times in another form than everything else.
 	at := func(t time.Time) string { return t.UTC().Format(time.DateTime) }
@@ -67,6 +91,7 @@ func aiGatewayData(s *Server) {
 		gateway("experiments", map[string]any{"collect_logs": false, "rate_limiting_limit": 50, "rate_limiting_interval": 600, "modified_at": at(demoTime.AddDate(0, -1, 0))}),
 	}
 	logs := map[string][]map[string]any{"production": gatewayLogs(s, 130), "support-bot": gatewayLogs(s, 12)}
+	s.events["ai-gateway"] = sync.OnceValue(func() []map[string]any { return aiGatewayEvents(logs) })
 	find := func(id string) int {
 		return slices.IndexFunc(list, func(g map[string]any) bool { return g["id"] == id })
 	}
@@ -91,6 +116,10 @@ func aiGatewayData(s *Server) {
 		return false
 	}
 
+	// Its gateways are from before Cloudflare put the logs of new accounts in Workers Logs.
+	s.Handle("GET /accounts/{account}/ai-gateway/logging-state", func(*Request) Response {
+		return Result(map[string]any{"platform": "legacy", "migrated_at": nil, "migration_available": true})
+	})
 	s.Handle("GET /accounts/{account}/ai-gateway/gateways", func(r *Request) Response { return Page(r, list) })
 	s.Handle("POST /accounts/{account}/ai-gateway/gateways", func(r *Request) Response {
 		body := map[string]any{}
@@ -157,7 +186,14 @@ func aiGatewayData(s *Server) {
 					keep = false
 				}
 			}
-			if until, err := time.Parse(time.RFC3339, q.Get("end_date")); err == nil && l["created_at"].(time.Time).After(until) {
+			at := l["created_at"].(time.Time)
+			if until, err := time.Parse(time.RFC3339, q.Get("end_date")); err == nil && at.After(until) {
+				keep = false
+			}
+			if since, err := time.Parse(time.RFC3339, q.Get("start_date")); err == nil && at.Before(since) {
+				keep = false
+			}
+			if text := strings.ToLower(fmt.Sprint(l["provider"], " ", l["model"], " ", l["path"], " ", l["metadata"])); !strings.Contains(text, strings.ToLower(q.Get("search"))) {
 				keep = false
 			}
 			if keep {
