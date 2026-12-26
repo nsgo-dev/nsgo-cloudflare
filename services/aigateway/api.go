@@ -30,6 +30,11 @@ type Gateway struct {
 	// Default is the gateway requests without a name go through, which Cloudflare makes itself.
 	Default bool
 	Settings
+	Handling
+	// DLP, SpendLimits and Exports are set in the dashboard. No method changes them, and those that change something else keep them.
+	DLP               []DLPPolicy
+	SpendLimits       []SpendLimit
+	Exports           []Export
 	Created, Modified time.Time
 }
 
@@ -70,16 +75,25 @@ func (c *Client) path(id string) string { return c.base + "/" + url.PathEscape(i
 
 // rawGateway is a gateway as the API writes it.
 type rawGateway struct {
-	ID             string `json:"id"`
-	Default        bool   `json:"is_default"`
-	CacheTTL       int    `json:"cache_ttl"`
-	RateLimit      int    `json:"rate_limiting_limit"`
-	RateInterval   int    `json:"rate_limiting_interval"`
-	RateTechnique  string `json:"rate_limiting_technique"`
-	CollectLogs    bool   `json:"collect_logs"`
-	Authentication bool   `json:"authentication"`
-	Created        stamp  `json:"created_at"`
-	Modified       stamp  `json:"modified_at"`
+	ID             string          `json:"id"`
+	Default        bool            `json:"is_default"`
+	CacheTTL       int             `json:"cache_ttl"`
+	RateLimit      int             `json:"rate_limiting_limit"`
+	RateInterval   int             `json:"rate_limiting_interval"`
+	RateTechnique  string          `json:"rate_limiting_technique"`
+	CollectLogs    bool            `json:"collect_logs"`
+	Authentication bool            `json:"authentication"`
+	RetryAttempts  int             `json:"retry_max_attempts"`
+	RetryDelay     int             `json:"retry_delay"`
+	RetryBackoff   Backoff         `json:"retry_backoff"`
+	LogLimit       int             `json:"log_management"`
+	LogStrategy    string          `json:"log_management_strategy"`
+	Guardrails     json.RawMessage `json:"guardrails"`
+	DLP            json.RawMessage `json:"dlp"`
+	SpendLimits    json.RawMessage `json:"spend_limits"`
+	OTel           json.RawMessage `json:"otel"`
+	Created        stamp           `json:"created_at"`
+	Modified       stamp           `json:"modified_at"`
 }
 
 // stamp is a time of a gateway, which Cloudflare writes as "2026-12-25 01:38:33" in UTC, though its reference says RFC 3339. One it cannot read is left zero: a gateway is worth showing without it.
@@ -100,8 +114,10 @@ func (t *stamp) UnmarshalJSON(data []byte) error {
 }
 
 func (r rawGateway) gateway() Gateway {
-	return Gateway{ID: r.ID, Default: r.Default, Created: r.Created.Time, Modified: r.Modified.Time, Settings: Settings{CacheTTL: r.CacheTTL, RateLimit: r.RateLimit, RateInterval: r.RateInterval,
+	g := Gateway{ID: r.ID, Default: r.Default, Created: r.Created.Time, Modified: r.Modified.Time, Handling: r.handling(), Settings: Settings{CacheTTL: r.CacheTTL, RateLimit: r.RateLimit, RateInterval: r.RateInterval,
 		RateSliding: r.RateTechnique == "sliding", CollectLogs: r.CollectLogs, Authentication: r.Authentication}}
+	r.rest(&g)
+	return g
 }
 
 // gatewaysPage is how many gateways Gateways asks for at once; an account may have 20.
@@ -164,13 +180,16 @@ func (c *Client) Create(ctx context.Context, id string, s Settings) (Gateway, er
 var kept = []string{"cache_invalidate_on_update", "byok_only", "dlp", "guardrails", "log_classification", "log_management", "log_management_strategy", "logpush", "logpush_public_key", "multiprovider_enabled",
 	"otel", "retry_backoff", "retry_delay", "retry_max_attempts", "spend_limits", "stripe", "workers_ai_billing_mode", "zdr"}
 
-// Update changes the settings of the gateway called id, and leaves those Settings does not have, such as its guardrails, as they are.
+// Update changes the settings of the gateway called id, and leaves those Settings does not have, such as its guardrails, as they are: SetHandling changes some of them.
 func (c *Client) Update(ctx context.Context, id string, s Settings) (Gateway, error) {
-	return c.change(ctx, id, func(Settings) Settings { return s })
+	return c.change(ctx, id, func(now *Gateway) error {
+		now.Settings = s
+		return nil
+	})
 }
 
-// change is Update to what to makes of the settings the gateway has now.
-func (c *Client) change(ctx context.Context, id string, to func(now Settings) Settings) (Gateway, error) {
+// change makes the Settings and the Handling of the gateway called id what to makes of those it has now, unless that fails.
+func (c *Client) change(ctx context.Context, id string, to func(now *Gateway) error) (Gateway, error) {
 	var answer json.RawMessage
 	if err := c.session.JSON(ctx, http.MethodGet, c.path(id), nil, nil, &answer); err != nil {
 		return Gateway{}, err
@@ -179,15 +198,20 @@ func (c *Client) change(ctx context.Context, id string, to func(now Settings) Se
 	if err := cmp.Or(json.Unmarshal(answer, &now), json.Unmarshal(answer, &current)); err != nil {
 		return Gateway{}, fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
-	s := to(current.gateway().Settings)
+	was := current.gateway()
+	next := was
+	if err := to(&next); err != nil {
+		return Gateway{}, err
+	}
 	body := map[string]any{"cache_invalidate_on_update": false}
 	for _, name := range kept {
 		if value, ok := now[name]; ok && !bytes.Equal(value, []byte("null")) {
 			body[name] = value
 		}
 	}
-	s.fields(body)
-	if s.Authentication {
+	next.Settings.fields(body)
+	next.Handling.fields(body, was.Handling)
+	if next.Authentication {
 		body["authentication"] = true
 	}
 	var raw rawGateway
