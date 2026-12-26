@@ -172,6 +172,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 			d.newName.Set(core.Untracked(d.cx, d.name))
 			d.renaming.Set(true)
 		}},
+		kit.InDashboard(cx, kit.DashTunnel.In(d.AccountID, d.id)),
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: locales.Rotate(cx), Icon: lucide.KeyRound, TestID: "rotate", OnSelect: func() {
 			d.also.Set(false)

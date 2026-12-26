@@ -13,6 +13,8 @@ import (
 type Speed struct {
 	Session *session.Session
 	ZoneID  string
+	// ZoneName and AccountID are for the way to Cloudflare's dashboard: without a name there is none, and without an account the dashboard asks for it.
+	ZoneName, AccountID string
 	// Back, when set, puts a back button before the title.
 	Back func()
 }
@@ -21,7 +23,7 @@ type Speed struct {
 func (v Speed) Render(cx *core.Scope) core.Node {
 	return kit.Root(cx, func(cx *core.Scope) core.Node {
 		s := newSettings(cx, NewClient(v.Session), v.ZoneID, RocketLoader, SpeedBrain, CloudflareFonts, Brotli, Polish, WebP, AVIF, HTTP2, HTTP2Priorities, OriginHTTPVersion, HTTP3, ZeroRTT, EarlyHints, WebSockets, IPv6)
-		return s.page(cx, locales.Speed(cx), "speed", v.Back, nil, func(cx *core.Scope) []core.Node {
+		return s.page(cx, locales.Speed(cx), "speed", kit.DashSpeed.In(v.AccountID, v.ZoneName), v.Back, nil, func(cx *core.Scope) []core.Node {
 			return []core.Node{
 				ui.FormSection{Title: locales.SpeedPages(cx), Children: []core.Node{
 					s.toggle("Rocket Loader", RocketLoader), s.toggle("Speed Brain", SpeedBrain), s.toggle("Cloudflare Fonts", CloudflareFonts),

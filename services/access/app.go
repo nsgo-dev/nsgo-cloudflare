@@ -73,6 +73,7 @@ func (d *appPage) menu(cx *core.Scope) core.Node {
 			d.confirm.Ask(locales.RevokeTitle(d.page.cx, name), locales.RevokeText(d.page.cx), locales.RevokeShort(d.page.cx),
 				func(ctx context.Context) error { return d.client.RevokeSessions(ctx, d.AccountID, d.id) }, func() { kit.Notify(d.page.cx, locales.Revoked(d.page.cx)) })
 		}},
+		kit.InDashboard(cx, kit.DashApps.In(d.AccountID)),
 		ui.MenuItem{Text: locales.DeleteApp(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() {
 			a := core.Untracked(cx, d.now)
 			text := locales.DeleteAppText(d.page.cx)
@@ -127,7 +128,7 @@ func (d *appPage) sections(cx *core.Scope) core.Node {
 		overview = append(overview, row(locales.Updated(cx), func() string { return kit.Time(cx, a.Updated) }))
 		sections := []core.Node{ui.FormSection{Children: overview}}
 		if !a.Editable() {
-			sections = append([]core.Node{core.Text{Content: locales.ReadOnly(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "read-only"}}, sections...)
+			sections = append([]core.Node{core.Text{Content: locales.ReadOnly(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "read-only"}, kit.DashboardButton(cx, kit.DashApps.In(d.AccountID))}, sections...)
 		}
 
 		var places []core.Node

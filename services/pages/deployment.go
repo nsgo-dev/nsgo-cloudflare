@@ -98,9 +98,11 @@ func (p *deploymentPage) menu(cx *core.Scope) core.Node {
 		}
 		return actions{retry: project.Source != nil && d.State.Finished(), rollback: d.Environment == Production && d.State == Deployed && !p.live(), remove: !p.live()}
 	})
+	always := func() bool { return true }
 	return kit.MoreWhile(locales.More(cx),
 		kit.Choice{When: func() bool { return can.Get().retry }, Item: ui.MenuItem{Text: locales.Retry(cx), Icon: lucide.RotateCcw, TestID: "retry-deployment", OnSelect: p.retry}},
 		kit.Choice{When: func() bool { return can.Get().rollback }, Item: ui.MenuItem{Text: locales.Rollback(cx), Icon: lucide.Undo2, TestID: "rollback", OnSelect: p.rollback}},
+		kit.Choice{When: always, Item: kit.InDashboard(cx, kit.DashDeployment.In(p.AccountID, p.name, p.id))},
 		kit.Choice{When: func() bool { return can.Get().remove }, Item: ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-deployment", OnSelect: p.remove}},
 	)
 }

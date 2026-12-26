@@ -129,6 +129,7 @@ func (s *service) project(cx *core.Scope, name string) base.NavPage {
 			}}
 		}},
 		kit.Refresh(cx, func() bool { return p.project.Loading() || p.history.Loading() || p.domains.Loading() }, p.refresh),
+		kit.DashboardMenu(cx, kit.DashPages.In(s.AccountID, name)),
 		core.Show{When: func() bool { v, _ := p.project.Get(); return v.Source != nil }, Then: func(cx *core.Scope) core.Node {
 			return ui.Button{Text: locales.Deploy(cx), Icon: lucide.Rocket, TestID: "deploy", OnPress: func() {
 				v, _ := now(p.cx, p.project)

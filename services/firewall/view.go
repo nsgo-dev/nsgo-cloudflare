@@ -22,6 +22,8 @@ type View struct {
 	ZoneID  string
 	// ZoneName stands in the examples of an empty expression.
 	ZoneName string
+	// AccountID is for the way to Cloudflare's dashboard, which asks for the account without it.
+	AccountID string
 	// Back, when set, puts a back button before the title, as in a page of a zone.
 	Back func()
 }
@@ -157,7 +159,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 		return core.Group{}
 	})
-	return kit.Page{Title: locales.Title(cx), TestID: "firewall", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "firewall", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), kit.DashboardMenu(cx, kit.DashFirewall.In(p.AccountID, p.ZoneName)), add}}.Screen(cx)
 }
 
 // tabs choose what the first page shows. They scroll sideways where they do not fit, as on a phone.

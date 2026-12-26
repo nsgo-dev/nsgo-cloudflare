@@ -145,8 +145,8 @@ func zonePages() []zones.Page {
 		return email.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}})
 	return append(pages, zones.Page{ID: "rules", Title: locales.Rules, Icon: lucide.Route, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+		return rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}}, zones.Page{ID: "firewall", Title: locales.Firewall, Icon: lucide.ShieldAlert, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
-		return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, Back: back}
+		return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}})
 }

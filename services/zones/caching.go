@@ -23,6 +23,8 @@ type Caching struct {
 	ZoneID  string
 	// ZoneName makes the examples of what to purge the zone's own.
 	ZoneName string
+	// AccountID is for the way to Cloudflare's dashboard, which asks for the account without it.
+	AccountID string
 	// Back, when set, puts a back button before the title.
 	Back func()
 }
@@ -40,7 +42,7 @@ func (v Caching) build(cx *core.Scope) core.Node {
 	s := newSettings(cx, client, v.ZoneID, CacheLevel, BrowserCacheTTL, AlwaysOnline, TieredCache, SmartTieredCache)
 	confirm := kit.NewConfirm(cx)
 	custom := core.NewSignal(cx, false)
-	page := s.page(cx, locales.Caching(cx), "caching", v.Back, nil, func(cx *core.Scope) []core.Node {
+	page := s.page(cx, locales.Caching(cx), "caching", kit.DashCaching.In(v.AccountID, v.ZoneName), v.Back, nil, func(cx *core.Scope) []core.Node {
 		ttls := []ui.Option[string]{{Value: "0", Label: locales.OriginHeaders(cx)}}
 		for _, d := range browserTTLs {
 			ttls = append(ttls, ui.Option[string]{Value: strconv.Itoa(int(d.Seconds())), Label: kit.Length(cx, d)})

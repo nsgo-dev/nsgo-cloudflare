@@ -148,6 +148,7 @@ func (s *tokensTab) screen(cx *core.Scope, first ServiceToken) base.NavPage {
 				p.confirm.Ask(locales.DisableTitle(pageCx, now.GetUntracked().Name), locales.DisableText(pageCx), locales.DisableShort(pageCx), enable(false), p.tokens.Refetch)
 			}}
 		}},
+		kit.InDashboard(cx, kit.DashServiceTokens.In(p.AccountID)),
 		ui.MenuItem{Text: locales.DeleteToken(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() {
 			t, inUse := now.GetUntracked(), locales.TokenInUse(pageCx)
 			p.confirm.Ask(locales.DeleteTitle(pageCx, t.Name), locales.DeleteTokenText(pageCx), kit.DeleteLabel(pageCx), func(ctx context.Context) error {
