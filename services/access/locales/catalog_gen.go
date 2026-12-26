@@ -60,7 +60,6 @@ var Parameters = map[string][]string{
 	"ExcludeShort":     {"rules"},
 	"AddRuleTo":        {"part"},
 	"RuleKind":         {"n"},
-	"Choose":           {"kind"},
 	"BadEmail":         {"value"},
 	"BadDomain":        {"value"},
 	"BadIp":            {"value"},
@@ -98,7 +97,6 @@ type Translation struct {
 	ExcludeShort     func(rules string) string
 	AddRuleTo        func(part string) string
 	RuleKind         func(n string) string
-	Choose           func(kind string) string
 	BadEmail         func(value string) string
 	BadDomain        func(value string) string
 	BadIp            func(value string) string
@@ -172,6 +170,7 @@ const (
 	textInfrastructure
 	textMcp
 	textMcpPortal
+	textAppLauncher
 	textProxyEndpoint
 	textEndUser
 	textPublicHost
@@ -222,6 +221,7 @@ const (
 	textRequireAll
 	textExcludeAny
 	textAddRule
+	textPick
 	textEdit
 	textMore
 	textEditApp
@@ -392,6 +392,7 @@ var keyOfText = [numTexts]string{
 	"infrastructure",
 	"mcp",
 	"mcpPortal",
+	"appLauncher",
 	"proxyEndpoint",
 	"endUser",
 	"publicHost",
@@ -442,6 +443,7 @@ var keyOfText = [numTexts]string{
 	"requireAll",
 	"excludeAny",
 	"addRule",
+	"pick",
 	"edit",
 	"more",
 	"editApp",
@@ -568,41 +570,41 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleEditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTimeNo login methodsAdd login methodEdit login methodSearch login methodsRedirect URLUnchangedNeeded again for this changeGitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.Authorization URLToken URLCertificate URL (JWKS)Enter a whole address, with https://.Proof Key for Code Exchange (PKCE)ScopesEmail claimAdditional claimsLogin methods of this type are edited in the Cloudflare dashboard.This login method comes from another account and cannot be changed here.People can no longer sign in with it. This cannot be undone.Test policyPolicy testCloudflare ended the test before it went through everyone.Not testedNobody has signed in yetSearch usersUsersSeatNoneLast sign-inFirst seenDevicesActive sessionsNo active sessionsThey are signed out of every application, and can sign in again while a policy lets them in. Their devices stay connected.Cloudflare did not end the sessions. Try again.Free seat…This also removes the registrations of their devices. They stay in the list, and signing in takes a seat again.Free seatSeat freedSettingsEdit settingsTeam domainGlobal session durationLogin pageNo header textHeader textFooter textLogo URLBackground colorText colorEnter a color such as #1f2937.",
+var textsEn = i18n.NewTexts("AccessApplicationsPoliciesGroupsService tokensLogin logZero Trust is not set up in this accountOpen the dashboardAdd applicationAdd policyAdd groupCreate service tokenCreateNo matchesNo applicationsNo reusable policiesNo groupsNo service tokensNo logins yetSearch applicationsSearch policiesSearch groupsSearch service tokensSearch by emailNameTypeAddressSession durationSessionStatusActionRulesUpdatedCreatedSelf-hostedBrowser isolationBookmarkDashboard SSOInfrastructureMCP serverMCP portalApp LauncherProxy endpointEnd userPublic hostnamePrivate destinationWorker previewsAll WorkersPreviews of all WorkersAllowBlockBypassService authAllow after signing inBlockBypass, no sign-inService auth, no login pageNeverNo session, check every requestOne-time PINPasskeysAll login methodsEmailEmail domainEveryoneIP rangeCountryAccess groupService tokenAny valid service tokenLogin methodAuthentication methodAuthentication contextGitHub organizationOIDC claimValid certificateCertificate common nameDevice postureEmail listIP listExternal evaluationService token tagLinked app tokenUser risk scoreAccount memberIncludeRequireExcludeInclude any ofRequire all ofExclude any ofAdd ruleAdd…EditMoreEdit applicationEdit policyEdit groupRevoke sessions…Everyone signed in to it has to sign in again.RevokeSessions revokedDelete application…This cannot be undone.Its addresses are no longer behind Access: whoever reaches them gets in without signing in. This cannot be undone.Application deletedDeletedYesNoLogin methodsSkip the login method choiceShow in App LauncherAudience tag (AUD)Applications of this type are edited in the Cloudflare dashboard.DestinationsOther settings, kept as they areNo policies, so nobody gets inBelongs to this application onlyThis application has policies of its own, which are edited in the Cloudflare dashboard.Discard your changes?DiscardSavedThis was changed elsewhere. Go back, refresh and try again.Public hostnamesDefaultAdd policySame as the applicationClient IDClient secretCopy client IDCopy client secretCopiedCopy the client secret now. Cloudflare does not show it again.DoneLast usedNeverExpiresExpiry dateExpiredLeakedThe secret was found in public, so Cloudflare disabled the token. Rotate the secret, then enable the token.DisabledEnableDisable service tokenPrograms that sign in with it no longer get in until you enable it again.DisableValid forUsed inRenewService token renewedRotate secretRotateThe leaked secret never works again. Enable the token afterwards to use the new one.Old secret stops workingAt onceDelete service tokenPrograms that sign in with it no longer get in. This cannot be undone.A policy or group still uses this token. Take it out of their rules first.WhoApplicationResultAllowedBlockedIP addressTimeNo login methodsAdd login methodEdit login methodSearch login methodsRedirect URLUnchangedNeeded again for this changeGitHub has to approve it after you save: open the login method in the dashboard and select Finish setup.Authorization URLToken URLCertificate URL (JWKS)Enter a whole address, with https://.Proof Key for Code Exchange (PKCE)ScopesEmail claimAdditional claimsLogin methods of this type are edited in the Cloudflare dashboard.This login method comes from another account and cannot be changed here.People can no longer sign in with it. This cannot be undone.Test policyPolicy testCloudflare ended the test before it went through everyone.Not testedNobody has signed in yetSearch usersUsersSeatNoneLast sign-inFirst seenDevicesActive sessionsNo active sessionsThey are signed out of every application, and can sign in again while a policy lets them in. Their devices stay connected.Cloudflare did not end the sessions. Try again.Free seat…This also removes the registrations of their devices. They stay in the list, and signing in takes a seat again.Free seatSeat freedSettingsEdit settingsTeam domainGlobal session durationLogin pageNo header textHeader textFooter textLogo URLBackground colorText colorEnter a color such as #1f2937.",
 	[]uint16{
 		6, 12, 8, 6, 14, 9, 40, 18, 15, 10, 9, 20, 6, 10, 15, 20,
 		9, 17, 13, 19, 15, 13, 21, 15, 4, 4, 7, 16, 7, 6, 6, 5,
-		7, 7, 11, 17, 8, 13, 14, 10, 10, 14, 8, 15, 19, 15, 11, 23,
-		5, 5, 6, 12, 22, 5, 18, 27, 5, 31, 12, 8, 17, 5, 12, 8,
-		8, 7, 12, 13, 23, 12, 21, 22, 19, 10, 17, 23, 14, 10, 7, 19,
-		17, 16, 15, 14, 7, 7, 7, 14, 14, 14, 8, 4, 4, 16, 11, 10,
-		18, 46, 6, 16, 21, 22, 114, 19, 7, 3, 2, 13, 28, 20, 18, 65,
-		12, 32, 30, 32, 87, 21, 7, 5, 59, 16, 7, 10, 23, 9, 13, 14,
-		18, 6, 62, 4, 9, 5, 7, 11, 7, 6, 107, 8, 6, 21, 73, 7,
-		9, 7, 5, 21, 13, 6, 84, 24, 7, 20, 70, 74, 3, 11, 6, 7,
-		7, 10, 4, 16, 16, 17, 20, 12, 9, 28, 104, 17, 9, 22, 37, 34,
-		6, 11, 17, 66, 72, 60, 11, 11, 58, 10, 24, 12, 5, 4, 4, 12,
-		10, 7, 15, 18, 122, 47, 12, 111, 9, 10, 8, 13, 11, 23, 10, 14,
-		11, 11, 8, 16, 10, 30,
+		7, 7, 11, 17, 8, 13, 14, 10, 10, 12, 14, 8, 15, 19, 15, 11,
+		23, 5, 5, 6, 12, 22, 5, 18, 27, 5, 31, 12, 8, 17, 5, 12,
+		8, 8, 7, 12, 13, 23, 12, 21, 22, 19, 10, 17, 23, 14, 10, 7,
+		19, 17, 16, 15, 14, 7, 7, 7, 14, 14, 14, 8, 6, 4, 4, 16,
+		11, 10, 18, 46, 6, 16, 21, 22, 114, 19, 7, 3, 2, 13, 28, 20,
+		18, 65, 12, 32, 30, 32, 87, 21, 7, 5, 59, 16, 7, 10, 23, 9,
+		13, 14, 18, 6, 62, 4, 9, 5, 7, 11, 7, 6, 107, 8, 6, 21,
+		73, 7, 9, 7, 5, 21, 13, 6, 84, 24, 7, 20, 70, 74, 3, 11,
+		6, 7, 7, 10, 4, 16, 16, 17, 20, 12, 9, 28, 104, 17, 9, 22,
+		37, 34, 6, 11, 17, 66, 72, 60, 11, 11, 58, 10, 24, 12, 5, 4,
+		4, 12, 10, 7, 15, 18, 122, 47, 12, 111, 9, 10, 8, 13, 11, 23,
+		10, 14, 11, 11, 8, 16, 10, 30,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间没有登录方式添加登录方式编辑登录方式搜索登录方式重定向 URL保持不变此更改需要重新输入保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。授权 URL令牌 URL证书 URL (JWKS)请输入以 https:// 开头的完整地址。授权码交换证明密钥 (PKCE)范围邮箱声明其他声明此类登录方式需在 Cloudflare 控制台中编辑。此登录方式来自另一个账户，无法在此更改。将无法再使用它登录。此操作无法撤销。测试策略策略测试Cloudflare 在测试完所有人之前结束了测试。未测试还没有人登录过搜索用户用户席位无上次登录首次出现设备活动会话没有活动会话此用户将从所有应用程序退出；只要策略允许，仍可重新登录。其设备保持连接。Cloudflare 未结束这些会话，请重试。释放席位…其设备注册也会一并移除。此用户仍会保留在列表中，再次登录时会重新占用席位。释放席位席位已释放设置编辑设置团队域全局会话时长登录页没有页眉文字页眉文字页脚文字徽标 URL背景颜色文字颜色请输入颜色，例如 #1f2937。",
+var textsZhHans = i18n.NewTexts("Access应用程序策略组服务令牌登录日志此账户尚未设置 Zero Trust打开控制台添加应用程序添加策略添加组创建服务令牌创建没有匹配项没有应用程序没有可重用策略没有组没有服务令牌还没有登录记录搜索应用程序搜索策略搜索组搜索服务令牌按邮箱搜索名称类型地址会话时长会话状态操作规则更新时间创建时间自托管浏览器隔离书签控制台 SSO基础设施MCP 服务器MCP 门户应用启动器代理端点最终用户公共主机名私有目标Worker 预览所有 Worker所有 Worker 的预览允许阻止绕过服务验证登录后允许阻止绕过，无需登录服务验证，不显示登录页永不无会话，每次请求都检查一次性 PIN通行密钥所有登录方式邮箱邮箱域名所有人IP 范围国家/地区Access 组服务令牌任意有效服务令牌登录方式验证方法验证上下文GitHub 组织OIDC 声明有效证书证书通用名称设备态势邮箱列表IP 列表外部评估服务令牌标签关联应用令牌用户风险评分账户成员包含必须排除包含任一必须全部满足排除任一添加规则添加…编辑更多编辑应用程序编辑策略编辑组撤销会话…所有已登录的人都需要重新登录。撤销会话已撤销删除应用程序…此操作无法撤销。其地址将不再受 Access 保护，任何能访问到的人都无需登录即可进入。此操作无法撤销。应用程序已删除已删除是否登录方式跳过登录方式选择在应用启动器中显示受众标签 (AUD)此类应用程序需在 Cloudflare 控制台中编辑。目标其他设置（保持不变）没有策略，任何人都无法进入仅属于此应用程序此应用程序使用自己的策略，需在 Cloudflare 控制台中编辑。放弃更改？放弃已保存此内容已在别处更改。请返回并刷新后重试。公共主机名默认添加策略与应用程序相同客户端 ID客户端密钥复制客户端 ID复制客户端密钥已复制请立即复制客户端密钥。Cloudflare 不会再次显示。完成上次使用从未过期过期时间已过期已泄露此密钥已在公开场合被发现，Cloudflare 已停用该令牌。请先轮换密钥，再启用令牌。已停用启用停用服务令牌使用它登录的程序将无法进入，直到你重新启用。停用有效期用于续期服务令牌已续期轮换密钥轮换泄露的密钥将永久失效。轮换后请启用令牌以使用新密钥。旧密钥失效时间立即删除服务令牌使用它登录的程序将无法再进入。此操作无法撤销。仍有策略或组在使用此令牌。请先将其从规则中移除。访问者应用程序结果已允许已阻止IP 地址时间没有登录方式添加登录方式编辑登录方式搜索登录方式重定向 URL保持不变此更改需要重新输入保存后还需要 GitHub 授权：在控制台中打开此登录方式，选择 Finish setup。授权 URL令牌 URL证书 URL (JWKS)请输入以 https:// 开头的完整地址。授权码交换证明密钥 (PKCE)范围邮箱声明其他声明此类登录方式需在 Cloudflare 控制台中编辑。此登录方式来自另一个账户，无法在此更改。将无法再使用它登录。此操作无法撤销。测试策略策略测试Cloudflare 在测试完所有人之前结束了测试。未测试还没有人登录过搜索用户用户席位无上次登录首次出现设备活动会话没有活动会话此用户将从所有应用程序退出；只要策略允许，仍可重新登录。其设备保持连接。Cloudflare 未结束这些会话，请重试。释放席位…其设备注册也会一并移除。此用户仍会保留在列表中，再次登录时会重新占用席位。释放席位席位已释放设置编辑设置团队域全局会话时长登录页没有页眉文字页眉文字页脚文字徽标 URL背景颜色文字颜色请输入颜色，例如 #1f2937。",
 	[]uint16{
 		6, 12, 6, 3, 12, 12, 32, 15, 18, 12, 9, 18, 6, 15, 18, 21,
 		9, 18, 21, 18, 12, 9, 18, 15, 6, 6, 6, 12, 6, 6, 6, 6,
-		12, 12, 9, 15, 6, 13, 12, 13, 10, 12, 12, 15, 12, 13, 13, 23,
-		6, 6, 6, 12, 15, 6, 21, 33, 6, 33, 13, 12, 18, 6, 12, 9,
-		9, 13, 10, 12, 24, 12, 12, 15, 13, 11, 12, 18, 12, 12, 9, 12,
-		18, 18, 18, 12, 6, 6, 6, 12, 18, 12, 12, 6, 6, 18, 12, 9,
-		15, 45, 6, 15, 21, 24, 116, 21, 9, 3, 3, 12, 24, 27, 18, 57,
-		6, 30, 39, 24, 78, 15, 6, 9, 60, 15, 6, 12, 21, 12, 15, 18,
-		21, 9, 65, 6, 12, 6, 6, 12, 9, 9, 110, 9, 6, 18, 66, 6,
-		9, 6, 6, 21, 12, 6, 78, 21, 6, 18, 69, 72, 9, 12, 6, 9,
-		9, 9, 6, 18, 18, 18, 18, 13, 12, 27, 96, 10, 10, 17, 46, 34,
-		6, 12, 12, 57, 60, 54, 12, 12, 56, 9, 21, 12, 6, 6, 3, 12,
-		12, 6, 12, 18, 108, 47, 15, 111, 12, 15, 6, 12, 9, 18, 9, 18,
-		12, 12, 10, 12, 12, 35,
+		12, 12, 9, 15, 6, 13, 12, 13, 10, 15, 12, 12, 15, 12, 13, 13,
+		23, 6, 6, 6, 12, 15, 6, 21, 33, 6, 33, 13, 12, 18, 6, 12,
+		9, 9, 13, 10, 12, 24, 12, 12, 15, 13, 11, 12, 18, 12, 12, 9,
+		12, 18, 18, 18, 12, 6, 6, 6, 12, 18, 12, 12, 9, 6, 6, 18,
+		12, 9, 15, 45, 6, 15, 21, 24, 116, 21, 9, 3, 3, 12, 24, 27,
+		18, 57, 6, 30, 39, 24, 78, 15, 6, 9, 60, 15, 6, 12, 21, 12,
+		15, 18, 21, 9, 65, 6, 12, 6, 6, 12, 9, 9, 110, 9, 6, 18,
+		66, 6, 9, 6, 6, 21, 12, 6, 78, 21, 6, 18, 69, 72, 9, 12,
+		6, 9, 9, 9, 6, 18, 18, 18, 18, 13, 12, 27, 96, 10, 10, 17,
+		46, 34, 6, 12, 12, 57, 60, 54, 12, 12, 56, 9, 21, 12, 6, 6,
+		3, 12, 12, 6, 12, 18, 108, 47, 15, 111, 12, 15, 6, 12, 9, 18,
+		9, 18, 12, 12, 10, 12, 12, 35,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -680,7 +682,6 @@ func init() {
 		i18n.MessageSpec{Key: "excludeShort", Params: []i18n.Param{{Name: "rules", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "addRuleTo", Params: []i18n.Param{{Name: "part", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ruleKind", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "choose", Params: []i18n.Param{{Name: "kind", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badEmail", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badDomain", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badIp", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
@@ -752,9 +753,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RuleKind != nil {
 		s.RuleKind = t.RuleKind
-	}
-	if t.Choose != nil {
-		s.Choose = t.Choose
 	}
 	if t.BadEmail != nil {
 		s.BadEmail = t.BadEmail
@@ -1128,6 +1126,13 @@ func McpPortal(cx *core.Scope) string { return textFor(cx, textMcpPortal) }
 
 // McpPortal is the package's McpPortal in the language of msgs.
 func (msgs Messages) McpPortal() string { return msgs.text(textMcpPortal) }
+
+// AppLauncher says "App Launcher"
+// in the language the app shows under cx.
+func AppLauncher(cx *core.Scope) string { return textFor(cx, textAppLauncher) }
+
+// AppLauncher is the package's AppLauncher in the language of msgs.
+func (msgs Messages) AppLauncher() string { return msgs.text(textAppLauncher) }
 
 // ProxyEndpoint says "Proxy endpoint"
 // in the language the app shows under cx.
@@ -1696,48 +1701,12 @@ func (msgs Messages) RuleKind(n string) string {
 	}
 }
 
-// Choose says "Add {kind}"
+// Pick says "Add…"
 // in the language the app shows under cx.
-func Choose(cx *core.Scope, kind string) string { return For(cx).Choose(kind) }
+func Pick(cx *core.Scope) string { return textFor(cx, textPick) }
 
-// Choose is the package's Choose in the language of msgs.
-func (msgs Messages) Choose(kind string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Choose(kind))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "choose", kind); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].Choose; f != nil {
-					return f(kind)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "choose", kind); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].Choose; f != nil {
-					return f(kind)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return "Add " + msgs.arg(kind)
-		case "zh-Hans":
-			return "添加" + kind
-		}
-	}
-}
+// Pick is the package's Pick in the language of msgs.
+func (msgs Messages) Pick() string { return msgs.text(textPick) }
 
 // BadEmail says "{value} is not an email address."
 // in the language the app shows under cx.

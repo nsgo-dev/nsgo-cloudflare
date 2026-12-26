@@ -39,6 +39,7 @@ dashSso: "控制台 SSO"
 infrastructure: "基础设施"
 mcp: "MCP 服务器"
 mcpPortal: "MCP 门户"
+appLauncher: "应用启动器"
 proxyEndpoint: "代理端点"
 endUser: "最终用户"
 publicHost: "公共主机名"
@@ -99,8 +100,7 @@ addRuleTo:
   message: "添加规则：{part}"
 ruleKind:
   message: "规则 {n} 的类型"
-choose:
-  message: "添加{kind}"
+pick: "添加…"
 badEmail:
   message: "{value} 不是邮箱地址。"
 badDomain:

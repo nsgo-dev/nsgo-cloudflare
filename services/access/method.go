@@ -53,7 +53,11 @@ func (p *page) methodScreen(cx *core.Scope, m *LoginMethod) base.NavPage {
 	} else {
 		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() { p.removeMethod(m) }, TestID: "form-delete"})
 	}
-	sections := []core.Node{core.Text{Content: why, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "read-only"}, ui.FormSection{Children: rows}}
+	sections := []core.Node{core.Text{Content: why, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "read-only"}}
+	if !m.ReadOnly {
+		sections = append(sections, kit.DashboardButton(cx, dashboard))
+	}
+	sections = append(sections, ui.FormSection{Children: rows})
 	if list := m.Settings(); len(list) > 0 {
 		sections = append(sections, kept(cx, list))
 	}
@@ -285,7 +289,7 @@ func (f *methodForm) credentials(cx *core.Scope) core.Node {
 	if f.old.ID == "" && f.kind.GetUntracked() == GitHub {
 		fields = append(fields, core.HStack(core.Style{Gap: 12, Wrap: core.Wrap},
 			core.Text{Content: locales.FinishGithub(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.Shrink(1)}), TestID: "finish-github"},
-			ui.Button{Text: locales.OpenDashboard(cx), Icon: lucide.ExternalLink, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, TestID: "open-dashboard", OnPress: func() { cx.OpenURL(dashboard, nil) }}))
+			kit.DashboardButton(cx, dashboard)))
 	}
 	return core.VStack(core.Style{Gap: 20}, fields...)
 }
