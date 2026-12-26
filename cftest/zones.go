@@ -287,6 +287,13 @@ func zonesData(s *Server) {
 		return Result(map[string]any{"enabled": in.Enabled})
 	})
 
+	originCertificates(s, func() (names []string) {
+		for _, z := range zones {
+			names = append(names, z["name"].(string))
+		}
+		return names
+	})
+
 	s.HandleGraphQL("httpRequests1", traffic)
 	s.HandleGraphQL("httpRequestsAdaptiveGroups", trafficGroups)
 }
