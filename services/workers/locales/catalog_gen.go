@@ -228,7 +228,27 @@ const (
 	textRollBackText
 	textSecretsText
 	textDeployAnyway
+	textRealTime
+	textStored
 	textSearchLogs
+	textPeriod
+	textLastHour
+	textLastWeek
+	textLevel
+	textAnyLevel
+	textWarnings
+	textInfo
+	textDebug
+	textTrigger
+	textAnyTrigger
+	textAlarms
+	textQueues
+	textAnyOutcome
+	textNoLogs
+	textLogsOff
+	textTurnOn
+	textRequestId
+	textRayId
 	textStatus
 	textAllStatuses
 	textPause
@@ -407,7 +427,27 @@ var keyOfText = [numTexts]string{
 	"rollBackText",
 	"secretsText",
 	"deployAnyway",
+	"realTime",
+	"stored",
 	"searchLogs",
+	"period",
+	"lastHour",
+	"lastWeek",
+	"level",
+	"anyLevel",
+	"warnings",
+	"info",
+	"debug",
+	"trigger",
+	"anyTrigger",
+	"alarms",
+	"queues",
+	"anyOutcome",
+	"noLogs",
+	"logsOff",
+	"turnOn",
+	"requestId",
+	"rayId",
 	"status",
 	"allStatuses",
 	"pause",
@@ -472,7 +512,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
 	[]uint16{
 		7, 14, 10, 15, 4, 8, 11, 8, 8, 7, 7, 4, 7, 10, 6, 6,
 		18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7, 4, 13,
@@ -480,15 +520,17 @@ var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameH
 		6, 12, 14, 15, 23, 10, 8, 12, 11, 9, 5, 7, 14, 8, 10, 15,
 		10, 16, 17, 6, 13, 5, 16, 8, 13, 6, 10, 11, 16, 9, 19, 9,
 		18, 20, 8, 9, 21, 9, 10, 8, 10, 11, 11, 13, 4, 10, 8, 7,
-		7, 6, 7, 6, 8, 6, 2, 14, 11, 13, 9, 6, 83, 91, 13, 11,
-		6, 3, 5, 6, 5, 4, 6, 10, 12, 12, 20, 4, 7, 8, 8, 7,
-		10, 2, 9, 9, 12, 8, 9, 20, 11, 13, 12, 32, 9, 66, 14, 8,
-		17, 13, 44, 127, 6, 7, 9, 18, 13, 16, 17, 15, 55, 25, 16, 14,
-		10, 10, 4, 5, 13, 15, 25, 42, 14, 12, 24, 23, 3,
+		7, 6, 7, 6, 8, 6, 2, 14, 11, 13, 9, 6, 83, 91, 13, 9,
+		6, 11, 6, 9, 11, 5, 9, 8, 4, 5, 7, 11, 6, 6, 11, 22,
+		20, 7, 10, 6, 6, 3, 5, 6, 5, 4, 6, 10, 12, 12, 20, 4,
+		7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11, 13, 12, 32,
+		9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13, 16, 17, 15,
+		55, 25, 16, 14, 10, 10, 4, 5, 13, 15, 25, 42, 14, 12, 24, 23,
+		3,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
 	[]uint16{
 		7, 13, 13, 21, 6, 12, 12, 12, 6, 6, 6, 6, 12, 13, 6, 6,
 		17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6, 6, 16,
@@ -497,10 +539,12 @@ var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配�
 		10, 16, 15, 6, 12, 6, 11, 6, 11, 6, 12, 11, 15, 9, 22, 9,
 		18, 12, 8, 6, 12, 9, 11, 8, 12, 10, 10, 13, 6, 6, 6, 6,
 		6, 6, 12, 6, 12, 9, 2, 12, 12, 12, 6, 6, 84, 90, 12, 12,
-		6, 6, 6, 6, 6, 6, 9, 12, 18, 9, 12, 6, 6, 10, 6, 9,
-		6, 6, 6, 10, 12, 9, 9, 21, 11, 12, 12, 28, 9, 65, 15, 9,
-		21, 15, 48, 114, 6, 6, 12, 21, 15, 21, 21, 14, 50, 30, 18, 12,
-		12, 12, 6, 3, 6, 15, 24, 52, 15, 15, 27, 26, 3,
+		9, 12, 12, 15, 12, 6, 12, 6, 6, 6, 12, 18, 6, 6, 12, 24,
+		22, 6, 9, 6, 6, 6, 6, 6, 6, 6, 9, 12, 18, 9, 12, 6,
+		6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11, 12, 12, 28,
+		9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15, 21, 21, 14,
+		50, 30, 18, 12, 12, 12, 6, 3, 6, 15, 24, 52, 15, 15, 27, 26,
+		3,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1914,12 +1958,152 @@ func DeployAnyway(cx *core.Scope) string { return textFor(cx, textDeployAnyway) 
 // DeployAnyway is the package's DeployAnyway in the language of msgs.
 func (msgs Messages) DeployAnyway() string { return msgs.text(textDeployAnyway) }
 
+// RealTime says "Real-time"
+// in the language the app shows under cx.
+func RealTime(cx *core.Scope) string { return textFor(cx, textRealTime) }
+
+// RealTime is the package's RealTime in the language of msgs.
+func (msgs Messages) RealTime() string { return msgs.text(textRealTime) }
+
+// Stored says "Stored"
+// in the language the app shows under cx.
+func Stored(cx *core.Scope) string { return textFor(cx, textStored) }
+
+// Stored is the package's Stored in the language of msgs.
+func (msgs Messages) Stored() string { return msgs.text(textStored) }
+
 // SearchLogs says "Search logs"
 // in the language the app shows under cx.
 func SearchLogs(cx *core.Scope) string { return textFor(cx, textSearchLogs) }
 
 // SearchLogs is the package's SearchLogs in the language of msgs.
 func (msgs Messages) SearchLogs() string { return msgs.text(textSearchLogs) }
+
+// Period says "Period"
+// in the language the app shows under cx.
+func Period(cx *core.Scope) string { return textFor(cx, textPeriod) }
+
+// Period is the package's Period in the language of msgs.
+func (msgs Messages) Period() string { return msgs.text(textPeriod) }
+
+// LastHour says "Last hour"
+// in the language the app shows under cx.
+func LastHour(cx *core.Scope) string { return textFor(cx, textLastHour) }
+
+// LastHour is the package's LastHour in the language of msgs.
+func (msgs Messages) LastHour() string { return msgs.text(textLastHour) }
+
+// LastWeek says "Last 7 days"
+// in the language the app shows under cx.
+func LastWeek(cx *core.Scope) string { return textFor(cx, textLastWeek) }
+
+// LastWeek is the package's LastWeek in the language of msgs.
+func (msgs Messages) LastWeek() string { return msgs.text(textLastWeek) }
+
+// Level says "Level"
+// in the language the app shows under cx.
+func Level(cx *core.Scope) string { return textFor(cx, textLevel) }
+
+// Level is the package's Level in the language of msgs.
+func (msgs Messages) Level() string { return msgs.text(textLevel) }
+
+// AnyLevel says "Any level"
+// in the language the app shows under cx.
+func AnyLevel(cx *core.Scope) string { return textFor(cx, textAnyLevel) }
+
+// AnyLevel is the package's AnyLevel in the language of msgs.
+func (msgs Messages) AnyLevel() string { return msgs.text(textAnyLevel) }
+
+// Warnings says "Warnings"
+// in the language the app shows under cx.
+func Warnings(cx *core.Scope) string { return textFor(cx, textWarnings) }
+
+// Warnings is the package's Warnings in the language of msgs.
+func (msgs Messages) Warnings() string { return msgs.text(textWarnings) }
+
+// Info says "Info"
+// in the language the app shows under cx.
+func Info(cx *core.Scope) string { return textFor(cx, textInfo) }
+
+// Info is the package's Info in the language of msgs.
+func (msgs Messages) Info() string { return msgs.text(textInfo) }
+
+// Debug says "Debug"
+// in the language the app shows under cx.
+func Debug(cx *core.Scope) string { return textFor(cx, textDebug) }
+
+// Debug is the package's Debug in the language of msgs.
+func (msgs Messages) Debug() string { return msgs.text(textDebug) }
+
+// Trigger says "Trigger"
+// in the language the app shows under cx.
+func Trigger(cx *core.Scope) string { return textFor(cx, textTrigger) }
+
+// Trigger is the package's Trigger in the language of msgs.
+func (msgs Messages) Trigger() string { return msgs.text(textTrigger) }
+
+// AnyTrigger says "Any trigger"
+// in the language the app shows under cx.
+func AnyTrigger(cx *core.Scope) string { return textFor(cx, textAnyTrigger) }
+
+// AnyTrigger is the package's AnyTrigger in the language of msgs.
+func (msgs Messages) AnyTrigger() string { return msgs.text(textAnyTrigger) }
+
+// Alarms says "Alarms"
+// in the language the app shows under cx.
+func Alarms(cx *core.Scope) string { return textFor(cx, textAlarms) }
+
+// Alarms is the package's Alarms in the language of msgs.
+func (msgs Messages) Alarms() string { return msgs.text(textAlarms) }
+
+// Queues says "Queues"
+// in the language the app shows under cx.
+func Queues(cx *core.Scope) string { return textFor(cx, textQueues) }
+
+// Queues is the package's Queues in the language of msgs.
+func (msgs Messages) Queues() string { return msgs.text(textQueues) }
+
+// AnyOutcome says "Any outcome"
+// in the language the app shows under cx.
+func AnyOutcome(cx *core.Scope) string { return textFor(cx, textAnyOutcome) }
+
+// AnyOutcome is the package's AnyOutcome in the language of msgs.
+func (msgs Messages) AnyOutcome() string { return msgs.text(textAnyOutcome) }
+
+// NoLogs says "No logs in this period"
+// in the language the app shows under cx.
+func NoLogs(cx *core.Scope) string { return textFor(cx, textNoLogs) }
+
+// NoLogs is the package's NoLogs in the language of msgs.
+func (msgs Messages) NoLogs() string { return msgs.text(textNoLogs) }
+
+// LogsOff says "Workers Logs are off"
+// in the language the app shows under cx.
+func LogsOff(cx *core.Scope) string { return textFor(cx, textLogsOff) }
+
+// LogsOff is the package's LogsOff in the language of msgs.
+func (msgs Messages) LogsOff() string { return msgs.text(textLogsOff) }
+
+// TurnOn says "Turn on"
+// in the language the app shows under cx.
+func TurnOn(cx *core.Scope) string { return textFor(cx, textTurnOn) }
+
+// TurnOn is the package's TurnOn in the language of msgs.
+func (msgs Messages) TurnOn() string { return msgs.text(textTurnOn) }
+
+// RequestId says "Request ID"
+// in the language the app shows under cx.
+func RequestId(cx *core.Scope) string { return textFor(cx, textRequestId) }
+
+// RequestId is the package's RequestId in the language of msgs.
+func (msgs Messages) RequestId() string { return msgs.text(textRequestId) }
+
+// RayId says "Ray ID"
+// in the language the app shows under cx.
+func RayId(cx *core.Scope) string { return textFor(cx, textRayId) }
+
+// RayId is the package's RayId in the language of msgs.
+func (msgs Messages) RayId() string { return msgs.text(textRayId) }
 
 // Status says "Status"
 // in the language the app shows under cx.

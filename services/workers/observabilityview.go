@@ -36,26 +36,22 @@ func (s *scriptPage) observability(cx *core.Scope) (section, dialog core.Node) {
 				}}
 			}
 			// What is only sent elsewhere is not found here, which the switch alone would promise.
-			exported := func(of func(Observability) Recording) func() string {
+			elsewhere := func(of func(Observability) Recording) func() string {
 				return func() string {
-					r := of(get())
-					switch {
-					case !r.Enabled || r.Stored:
-						return ""
-					case len(r.Destinations) == 0:
-						return locales.NotStored(cx)
+					if r := of(get()); r.Enabled && !r.Stored {
+						return exported(cx, r)
 					}
-					return locales.OnlyExported(cx, strings.Join(r.Destinations, ", "))
+					return ""
 				}
 			}
 			logs, spans := func(o Observability) Recording { return o.Logs }, func(o Observability) Recording { return o.Traces }
 			return core.Group{
-				flip("observe-logs", locales.WorkersLogs(cx), func(o *Observability) *bool { return &o.Logs.Enabled }, exported(logs)),
+				flip("observe-logs", locales.WorkersLogs(cx), func(o *Observability) *bool { return &o.Logs.Enabled }, elsewhere(logs)),
 				sampling("log-sampling", locales.LogSampling(cx), logs, false),
 				core.Show{When: func() bool { return get().Logs.Enabled }, Then: func(cx *core.Scope) core.Node {
 					return flip("observe-invocations", locales.InvocationLogs(cx), func(o *Observability) *bool { return &o.Invocations }, nil)
 				}},
-				flip("observe-traces", locales.Traces(cx), func(o *Observability) *bool { return &o.Traces.Enabled }, exported(spans)),
+				flip("observe-traces", locales.Traces(cx), func(o *Observability) *bool { return &o.Traces.Enabled }, elsewhere(spans)),
 				sampling("trace-sampling", locales.TraceSampling(cx), spans, true),
 			}
 		}}.Render(cx)}}
@@ -85,6 +81,14 @@ func (s *scriptPage) observability(cx *core.Scope) (section, dialog core.Node) {
 			}, Done: s.observed.Refetch, Reload: s.observed.Refetch}
 	})
 	return section, dialog
+}
+
+// exported is where a recording goes that Cloudflare does not store.
+func exported(cx *core.Scope, r Recording) string {
+	if len(r.Destinations) == 0 {
+		return locales.NotStored(cx)
+	}
+	return locales.OnlyExported(cx, strings.Join(r.Destinations, ", "))
 }
 
 // observe changes what is recorded.

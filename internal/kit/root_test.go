@@ -46,6 +46,7 @@ func TestExplainLost(t *testing.T) {
 		{url.Error{Op: "Post", URL: rules, Err: refused}, false},
 		{url.Error{Op: "Get", URL: rules, Err: io.ErrUnexpectedEOF}, false},
 		{url.Error{Op: "Post", URL: "https://cloudflare.invalid/client/v4/graphql", Err: io.ErrUnexpectedEOF}, false},
+		{url.Error{Op: "Post", URL: "https://cloudflare.invalid/client/v4/accounts/a/workers/observability/telemetry/query", Err: io.ErrUnexpectedEOF}, false},
 	} {
 		var got string
 		start(t, func(cx *core.Scope) core.Node {

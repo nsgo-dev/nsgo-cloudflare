@@ -303,6 +303,12 @@ func clockTime(cx *core.Scope, t time.Time) string {
 
 // logDialog is all of an event.
 func logDialog(cx *core.Scope, open *core.Signal[bool], e Event) core.Node {
+	title, _, _ := strings.Cut(e.title(cx, true), "?")
+	return kit.Info{Open: open, Title: title, TestID: "event", Children: []core.Node{scrolled(eventDetails(cx, e)...)}}
+}
+
+// eventDetails are what is known of an event, its console and its exceptions.
+func eventDetails(cx *core.Scope, e Event) []core.Node {
 	mono := ui.TypeCode.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})
 	status := ""
 	if e.Status != 0 {
@@ -344,6 +350,5 @@ func logDialog(cx *core.Scope, open *core.Signal[bool], e Event) core.Node {
 		}
 		children = append(children, ui.FormSection{Title: locales.Exceptions(cx), Children: rows})
 	}
-	title, _, _ := strings.Cut(e.title(cx, true), "?")
-	return kit.Info{Open: open, Title: title, TestID: "event", Children: []core.Node{scrolled(children...)}}
+	return children
 }
