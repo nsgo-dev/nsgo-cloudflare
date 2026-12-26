@@ -27,6 +27,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -176,6 +177,9 @@ var ofZone = map[string]func(s *session.Session, back func()) core.Node{
 	},
 	"health": func(s *session.Session, back func()) core.Node {
 		return zones.HealthChecks{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", Back: back}
+	},
+	"loadbalancing": func(s *session.Session, back func()) core.Node {
+		return loadbalancing.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
 	},
 	"customhostnames": func(s *session.Session, back func()) core.Node {
 		return customhostnames.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}

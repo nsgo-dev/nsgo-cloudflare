@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -153,6 +154,8 @@ func zonePages() []zones.Page {
 		return rules.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}}, zones.Page{ID: "firewall", Title: locales.Firewall, Icon: lucide.ShieldAlert, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return firewall.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
+	}}, zones.Page{ID: "loadbalancing", Title: locales.LoadBalancing, Icon: lucide.Split, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
+		return loadbalancing.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}}, zones.Page{ID: "customhostnames", Title: locales.CustomHostnames, Icon: lucide.Globe, View: func(s *session.Session, z zones.Zone, back func()) core.Node {
 		return customhostnames.View{Session: s, ZoneID: z.ID, ZoneName: z.Name, AccountID: z.AccountID, Back: back}
 	}})

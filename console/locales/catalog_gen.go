@@ -103,6 +103,7 @@ const (
 	textLists
 	textSecurityInsights
 	textFirewall
+	textLoadBalancing
 	textCustomHostnames
 	textDurableObjects
 	textWorkflows
@@ -187,6 +188,7 @@ var keyOfText = [numTexts]string{
 	"lists",
 	"securityInsights",
 	"firewall",
+	"loadBalancing",
 	"customHostnames",
 	"durableObjects",
 	"workflows",
@@ -269,6 +271,7 @@ Turnstile
 Lists
 Security insights
 Firewall
+Load balancing
 Custom hostnames
 Durable Objects
 Workflows
@@ -351,6 +354,7 @@ Turnstile
 列表
 安全洞察
 防火墙
+负载均衡
 自定义主机名
 Durable Objects
 Workflows
@@ -713,6 +717,13 @@ func Firewall(cx *core.Scope) string { return textFor(cx, textFirewall) }
 
 // Firewall is the package's Firewall in the language of msgs.
 func (msgs Messages) Firewall() string { return msgs.text(textFirewall) }
+
+// LoadBalancing says "Load balancing"
+// in the language the app shows under cx.
+func LoadBalancing(cx *core.Scope) string { return textFor(cx, textLoadBalancing) }
+
+// LoadBalancing is the package's LoadBalancing in the language of msgs.
+func (msgs Messages) LoadBalancing() string { return msgs.text(textLoadBalancing) }
 
 // CustomHostnames says "Custom hostnames"
 // in the language the app shows under cx.

@@ -68,6 +68,7 @@ const (
 	DashGroups         Place = "one:access/rule-groups"
 	DashServiceTokens  Place = "one:access/service-auth/service-tokens"
 	DashLogins         Place = "one:logs/access"
+	DashBalancing      Place = "load-balancing"
 	DashConfigurations Place = "configurations"
 	DashProfile        Place = "/profile"
 	DashAccounts       Place = "/"

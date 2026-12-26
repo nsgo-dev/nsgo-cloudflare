@@ -57,6 +57,7 @@ In the console, these open from a website's page:
 | `email` | Email Routing: rules, destination addresses, the catch-all, DNS records, and activity: messages by outcome over time and one by one. Email Sending: sending domains with their DNS records, suppressed addresses, a test message. Authentication: the SPF and DMARC records with a form for each, a check of the SPF record, and whether Cloudflare gets the DMARC reports |
 | `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules and custom errors, each with templates to start from, error pages, snippets, managed transforms, URL normalization, page rules |
 | `firewall` | WAF custom rules with templates to start from, IP access rules, rate limiting rules, managed rules: which rulesets run, OWASP sensitivity, changes to single rules, exceptions, leaked password detection; bot settings, security events with filters and top addresses, countries, paths, hosts and rules |
+| `loadbalancing` | Load balancers of a website with their pools in order; pools of servers with their health, switched off and on one by one; monitors |
 | `customhostnames` | Custom hostnames of Cloudflare for SaaS with their state, certificate and the records their owners add, the fallback origin |
 
 Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL`, `Security`, `Speed` and `HealthChecks`.
