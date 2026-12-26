@@ -68,6 +68,7 @@ type state struct {
 	// numbered is how many windows there were, each of which has its number.
 	numbered int
 	tray     tray
+	atLogin  atLogin
 }
 
 // App runs once as the app starts.
@@ -90,7 +91,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), all: console.Services(), link: core.NewSignal[*link](app, nil), storedPlace: core.NewPersisted(app, "console.place", console.Place{}, core.PersistOptions{}), storedAccount: core.NewPersisted(app, "console.account", "", core.PersistOptions{}),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		category:   core.NewSignal(app, ""),
-		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash"), reach: core.NewSignalFunc[[]session.Account](app, nil, nil), tray: newTray(app)}
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash"), reach: core.NewSignalFunc[[]session.Account](app, nil, nil), tray: newTray(app), atLogin: newAtLogin(app)}
 	s.marks = newMarks(app, s)
 	if s.config.HTTPClient == nil {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
@@ -113,7 +114,9 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s.followHealth()
 	s.followTray()
 	s.followDock()
-	s.openFirst(func(*window) {})
+	if !s.quiet() {
+		s.openFirst(func(*window) {})
+	}
 	return s
 }
 

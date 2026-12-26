@@ -144,3 +144,8 @@ purgeEverything: "Purge everything"
 purged:
   message: "The cache of {name} is purged."
   description: "name is a website."
+atLogin:
+  message: "Open at login"
+  description: "At login to the computer, not to Cloudflare."
+atLoginQuiet: "Without a window while the icon is on"
+atLoginRefused: "The system did not allow it. Look for Flaredeck in its settings for login items or startup apps."

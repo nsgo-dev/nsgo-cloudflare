@@ -116,6 +116,7 @@ The menu of Flaredeck's own icon in the Dock or the taskbar has what you pinned 
 - **Open with**: the service that Flaredeck starts with, or the one you left. On a phone, it starts with the list of services unless you choose one here.
 - **Lock when away**: Flaredeck asks for [who you are](signing-in.md#lock-flaredeck) at launch and after that long away.
 - **Show in the menu bar** or **Show in the system tray**: [an icon](#in-the-menu-bar-and-the-dock) with the account's state and what you pinned.
+- **Open at login**: Flaredeck opens as you log in to the computer, without a window while that icon is on. On macOS this needs a build in an app bundle, as `go tool nsgo build` makes it. The setting shows what the system says, so it follows a change in the system's own settings.
 - **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
 - **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
 - **Network**: a [proxy](#use-a-proxy).
