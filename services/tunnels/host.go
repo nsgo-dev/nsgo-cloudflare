@@ -2,6 +2,7 @@ package tunnels
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -38,6 +39,17 @@ func split(service string) (scheme, address string) {
 	return "", service
 }
 
+// speaks reports whether the connector sends requests over HTTP to a service of this scheme, and whether through TLS.
+func speaks(scheme string) (http, tls bool) {
+	switch scheme {
+	case "http://", "unix:":
+		return true, false
+	case "https://", "unix+tls:":
+		return true, true
+	}
+	return false, false
+}
+
 // hostForm is the dialog that adds and edits a hostname, and the service of the catch-all.
 type hostForm struct {
 	d    *detail
@@ -47,6 +59,8 @@ type hostForm struct {
 	catchAll *core.Signal[bool]
 
 	hostname, path, scheme, address *core.Signal[string]
+	hostHeader, serverName          *core.Signal[string]
+	noVerify                        *core.Signal[bool]
 	// record is whether to make the DNS record, nil until the user says: a hostname that is new here needs one.
 	record *core.Signal[*bool]
 	zones  *core.Resource[[]Zone]
@@ -58,7 +72,7 @@ type hostForm struct {
 
 func newHostForm(d *detail) *hostForm {
 	f := &hostForm{d: d, open: core.NewSignal(d.cx, false), old: core.NewSignalFunc(d.cx, Host{}, nil), catchAll: core.NewSignal(d.cx, false), hostname: core.NewSignal(d.cx, ""), path: core.NewSignal(d.cx, ""),
-		scheme: core.NewSignal(d.cx, schemes[0].prefix), address: core.NewSignal(d.cx, ""), record: core.NewSignal[*bool](d.cx, nil), wanted: core.NewSignal(d.cx, false)}
+		scheme: core.NewSignal(d.cx, schemes[0].prefix), address: core.NewSignal(d.cx, ""), hostHeader: core.NewSignal(d.cx, ""), serverName: core.NewSignal(d.cx, ""), noVerify: core.NewSignal(d.cx, false), record: core.NewSignal[*bool](d.cx, nil), wanted: core.NewSignal(d.cx, false)}
 	f.zones = core.NewResource(d.cx, func() (struct{}, bool) { return struct{}{}, f.wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Zone, error) {
 		return d.client.Zones(ctx, d.AccountID)
 	})
@@ -67,10 +81,16 @@ func newHostForm(d *detail) *hostForm {
 
 // edit opens the dialog on h, a new hostname when it is empty.
 func (f *hostForm) edit(h Host) {
+	if h.Service == "" {
+		h = core.Untracked(f.d.cx, func() Host { config, _ := f.d.config.Get(); return config.blank() })
+	}
 	f.catchAll.Set(false)
 	f.old.Set(h)
 	f.hostname.Set(h.Hostname)
 	f.path.Set(h.Path)
+	f.hostHeader.Set(h.Origin.HostHeader)
+	f.serverName.Set(h.Origin.ServerName)
+	f.noVerify.Set(h.Origin.NoTLSVerify)
 	f.record.Set(nil)
 	f.wanted.Set(true)
 	f.setService(h.Service)
@@ -116,6 +136,17 @@ func (f *hostForm) result() Host {
 		address = input.Narrow(address)
 	}
 	h.Service = f.scheme.Get() + address
+	// What the scheme has no field for stays as it was, whatever was typed before another scheme was picked.
+	http, tls := speaks(f.scheme.Get())
+	if text := f.hostHeader.Get(); http && text != h.Origin.HostHeader {
+		h.Origin.HostHeader = strings.TrimSpace(input.Narrow(text))
+	}
+	if tls {
+		h.Origin.NoTLSVerify = f.noVerify.Get()
+		if text := f.serverName.Get(); text != h.Origin.ServerName {
+			h.Origin.ServerName = input.Host(text)
+		}
+	}
 	return h
 }
 
@@ -131,7 +162,7 @@ func (f *hostForm) valid() bool {
 		return true
 	}
 	h := f.result()
-	return !h.catchesAll() && !strings.ContainsAny(h.Hostname, " /:") && !hasPath(f.hostname.Get())
+	return !h.catchesAll() && !strings.ContainsAny(h.Hostname, " /:") && !hasPath(f.hostname.Get()) && !strings.ContainsAny(h.Origin.HostHeader+h.Origin.ServerName, " \t/")
 }
 
 // hasPath reports whether what was typed as a hostname goes on after its host, which the path's field is for: without it the hostname would give out the whole service.
@@ -170,20 +201,22 @@ func (f *hostForm) submit() func(ctx context.Context) error {
 	old, next := f.old.GetUntracked(), core.Untracked(d.cx, f.result)
 	configure := d.configure(func(c *Config) error {
 		i := c.Index(old)
-		if i < 0 && c.Index(next) >= 0 {
-			// An earlier try saved it and lost the answer.
-			return nil
-		}
-		if old.Service == "" {
-			c.Hosts = append(c.Hosts, next)
-			return nil
-		}
 		if i < 0 {
+			// An earlier try may have saved it and lost the answer.
+			i = c.Index(next)
+		}
+		switch {
+		case i >= 0:
+		case old.Service == "":
+			i = len(c.Hosts)
+			c.Hosts = append(c.Hosts, c.blank())
+		default:
 			return errGone
 		}
-		// The settings as they are now, not as the page last saw them.
-		next.fields = c.Hosts[i].fields
-		c.Hosts[i] = next
+		// The settings as they are now, not as the page last saw them, but for those changed here.
+		made, now := next, c.Hosts[i]
+		made.fields, made.Origin = now.fields, now.Origin.merged(old.Origin, next.Origin)
+		c.Hosts[i] = made
 		return nil
 	}, &f.saved)
 	records := core.Untracked(d.cx, f.records)
@@ -219,14 +252,14 @@ func (f *hostForm) Render(cx *core.Scope) core.Node {
 			form.Title = locales.EditHostname(cx)
 			form.Danger = ui.Button{Text: kit.DeleteLabel(cx), Variant: ui.ButtonDanger, TestID: "host-delete", OnPress: func() {
 				f.open.Set(false)
-				d.remove(old)
+				d.removal.ask(old)
 			}}
 		}
-		form.Fields = []core.Node{
+		form.Fields = []core.Node{scrolled(
 			kit.TextField(locales.Hostname(cx), f.hostname, ui.Input{Placeholder: "app.example.com", AutoFocus: old.Service == "", TestID: "host-name"}),
 			kit.TextField(locales.PathHint(cx), f.path, ui.Input{Placeholder: "^/api/", TestID: "host-path"}),
-			f.service(cx), f.settings(cx, old), f.dns(cx),
-		}
+			f.service(cx), f.origin(cx), f.settings(cx, old), f.dns(cx),
+		)}
 		form.Done = func() {
 			kit.Settle(d.cx, d.config, f.saved)
 			kit.Notify(d.cx, locales.Saved(d.cx))
@@ -260,9 +293,42 @@ func (f *hostForm) service(cx *core.Scope) core.Node {
 			}}})}
 }
 
-// settings are the origin settings the dialog keeps but does not edit.
+// scrolled holds fields that may be taller than the window, whose buttons they would push out.
+func scrolled(fields ...core.Node) core.Node {
+	return core.Scroll{Style: core.Style{FlexShrink: core.Shrink(1), MinHeight: core.Pt(0)}, Children: []core.Node{core.VStack(core.Style{Gap: 12}, fields...)}}
+}
+
+// origin is how the connector speaks to the service, for what the service's scheme speaks.
+func (f *hostForm) origin(cx *core.Scope) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		http, tls := speaks(f.scheme.Get())
+		var fields core.Group
+		if tls {
+			label := locales.NoTlsVerify(cx)
+			fields = append(fields,
+				core.HStack(core.Style{Gap: 12, JustifyContent: core.JustifySpaceBetween},
+					core.Text{Content: label, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+					ui.Switch{Label: label, Checked: f.noVerify.Get, OnChange: f.noVerify.Set, TestID: "host-no-verify"}),
+				kit.TextField(locales.ServerName(cx), f.serverName, ui.Input{Placeholder: "origin.example.com", TestID: "host-server-name"}))
+		}
+		if http {
+			fields = append(fields, kit.TextField(locales.HostHeader(cx), f.hostHeader, ui.Input{Placeholder: "app.internal", TestID: "host-header"}))
+		}
+		return fields
+	})
+}
+
+// settings are h's origin settings that the dialog has no field for, and keeps.
 func (f *hostForm) settings(cx *core.Scope, h Host) core.Node {
-	settings := h.Settings()
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		http, tls := speaks(f.scheme.Get())
+		return kept(cx, slices.DeleteFunc(h.Settings(), func(s Setting) bool {
+			return tls && (s.Name == "noTLSVerify" || s.Name == "originServerName") || http && s.Name == "httpHostHeader"
+		}))
+	})
+}
+
+func kept(cx *core.Scope, settings []Setting) core.Node {
 	if len(settings) == 0 {
 		return core.Group{}
 	}

@@ -46,8 +46,8 @@ func TestChangeDuringRefresh(t *testing.T) {
 		"remove": {func(app *nsgotest.App) {
 			app.Press(row + " >> id:hostname-menu")
 			app.Press("id:hostname-delete")
-			app.WaitFor("id:confirm-action", wait)
-			app.Press("id:confirm-action")
+			app.WaitFor("id:remove-action", wait)
+			app.Press("id:remove-action")
 		}, func(app *nsgotest.App) bool { return !app.Exists(row) }},
 	} {
 		t.Run(name, func(t *testing.T) {

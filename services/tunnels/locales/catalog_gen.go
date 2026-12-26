@@ -65,6 +65,9 @@ var Parameters = map[string][]string{
 	"ZonesFailed":     {"detail"},
 	"RemoveTitle":     {"hostname"},
 	"RemoveText":      {"service"},
+	"RemoveRecord":    {"zone"},
+	"RecordUnread":    {"detail"},
+	"RecordKept":      {"detail"},
 	"MoreFor":         {"name"},
 }
 
@@ -84,6 +87,9 @@ type Translation struct {
 	ZonesFailed     func(detail string) string
 	RemoveTitle     func(hostname string) string
 	RemoveText      func(service string) string
+	RemoveRecord    func(zone string) string
+	RecordUnread    func(detail string) string
+	RecordKept      func(detail string) string
 	MoreFor         func(name string) string
 }
 
@@ -144,6 +150,9 @@ const (
 	textStatusCode
 	textOther
 	textCatchAll
+	textNoTlsVerify
+	textServerName
+	textHostHeader
 	textOriginSettings
 	textNoZone
 	textSaved
@@ -221,6 +230,9 @@ var keyOfText = [numTexts]string{
 	"statusCode",
 	"other",
 	"catchAll",
+	"noTlsVerify",
+	"serverName",
+	"hostHeader",
 	"originSettings",
 	"noZone",
 	"saved",
@@ -244,23 +256,23 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDoneTunnel ID",
+var textsEn = i18n.NewTexts("TunnelsNo tunnelsNo matching tunnelsSearch tunnelsCreate tunnelCreateNameStatusHealthyDegradedDownInactiveConnectorsCreatedMoreRenameTunnel renamedShow install commandRun a connectorRun this on the server that reaches your services. Anyone with the token in it can run this tunnel.PlatformDockerGet cloudflaredCopy commandCopy tokenCopiedRotate tokenConnectors started with the old token cannot connect again. They keep running until they stop.Disconnect them nowToken rotatedDisconnect connectorsDisconnect every connector?Connectors disconnectedDelete tunnelIts hostnames stop answering, and its connectors have nothing to run. This cannot be undone.Disconnect its connectors firstTunnel deletedPublic hostnamesAdd hostnameEdit hostnameNo public hostnamesConfigured by a file on its serverHostnameAny hostnamePath (regular expression)ServiceService typeAddressStatus codeOtherEverything elseDisable TLS verificationOrigin server nameHTTP Host headerOrigin settingsThis account has no zone for this hostname.Hostname savedService savedHostname removedMove upMove downEditThis hostname was changed or removed elsewhere. Refresh, then try again.No connectorsData centerConnectorVersionSystemOrigin addressConnectedStartedConnectionDoneTunnel ID",
 	[]uint16{
 		7, 10, 19, 14, 13, 6, 4, 6, 7, 8, 4, 8, 10, 7, 4, 6,
 		14, 20, 15, 99, 8, 6, 15, 12, 10, 6, 12, 94, 19, 13, 21, 27,
 		23, 13, 92, 31, 14, 16, 12, 13, 19, 34, 8, 12, 25, 7, 12, 7,
-		11, 5, 15, 15, 43, 14, 13, 16, 7, 9, 4, 72, 13, 11, 9, 7,
-		6, 14, 9, 7, 10, 4, 9,
+		11, 5, 15, 24, 18, 16, 15, 43, 14, 13, 16, 7, 9, 4, 72, 13,
+		11, 9, 7, 6, 14, 9, 7, 10, 4, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成隧道 ID",
+var textsZhHans = i18n.NewTexts("隧道没有隧道没有匹配的隧道搜索隧道创建隧道创建名称状态正常降级已断开未启用连接器创建时间更多重命名隧道已重命名显示安装命令运行连接器在能访问你的服务的服务器上运行。拿到其中令牌的任何人都能运行这条隧道。平台Docker获取 cloudflared复制命令复制令牌已复制轮换令牌用旧令牌启动的连接器无法再次连接，但会一直运行到停止为止。立即断开它们令牌已轮换断开连接器断开所有连接器？连接器已断开删除隧道它的主机名将停止响应，连接器也不再有隧道可运行。此操作无法撤销。先断开它的连接器隧道已删除公共主机名添加主机名编辑主机名没有公共主机名由服务器上的文件配置主机名任意主机名路径（正则表达式）服务服务类型地址状态码其他其他所有请求不验证 TLS 证书源站服务器名称HTTP Host 标头源站设置此账户没有该主机名所属的域名。主机名已保存服务已保存主机名已删除上移下移编辑此主机名已在别处更改或删除。请刷新后重试。没有连接器数据中心连接器版本系统源站地址连接时间启动时间连接完成隧道 ID",
 	[]uint16{
 		6, 12, 21, 12, 12, 6, 6, 6, 6, 6, 9, 9, 9, 12, 6, 9,
 		18, 18, 15, 105, 6, 6, 18, 12, 12, 9, 12, 87, 18, 15, 15, 24,
 		18, 12, 96, 24, 15, 15, 15, 15, 21, 30, 9, 15, 27, 6, 12, 6,
-		9, 6, 18, 12, 45, 18, 15, 18, 6, 6, 6, 63, 15, 12, 9, 6,
-		6, 12, 12, 12, 6, 6, 9,
+		9, 6, 18, 20, 21, 16, 12, 45, 18, 15, 18, 6, 6, 6, 63, 15,
+		12, 9, 6, 6, 12, 12, 12, 6, 6, 9,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -343,6 +355,9 @@ func init() {
 		i18n.MessageSpec{Key: "zonesFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeTitle", Params: []i18n.Param{{Name: "hostname", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeText", Params: []i18n.Param{{Name: "service", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeRecord", Params: []i18n.Param{{Name: "zone", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "recordUnread", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "recordKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
@@ -406,6 +421,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RemoveText != nil {
 		s.RemoveText = t.RemoveText
+	}
+	if t.RemoveRecord != nil {
+		s.RemoveRecord = t.RemoveRecord
+	}
+	if t.RecordUnread != nil {
+		s.RecordUnread = t.RecordUnread
+	}
+	if t.RecordKept != nil {
+		s.RecordKept = t.RecordKept
 	}
 	if t.MoreFor != nil {
 		s.MoreFor = t.MoreFor
@@ -1062,6 +1086,27 @@ func CatchAll(cx *core.Scope) string { return textFor(cx, textCatchAll) }
 // CatchAll is the package's CatchAll in the language of msgs.
 func (msgs Messages) CatchAll() string { return msgs.text(textCatchAll) }
 
+// NoTlsVerify says "Disable TLS verification"
+// in the language the app shows under cx.
+func NoTlsVerify(cx *core.Scope) string { return textFor(cx, textNoTlsVerify) }
+
+// NoTlsVerify is the package's NoTlsVerify in the language of msgs.
+func (msgs Messages) NoTlsVerify() string { return msgs.text(textNoTlsVerify) }
+
+// ServerName says "Origin server name"
+// in the language the app shows under cx.
+func ServerName(cx *core.Scope) string { return textFor(cx, textServerName) }
+
+// ServerName is the package's ServerName in the language of msgs.
+func (msgs Messages) ServerName() string { return msgs.text(textServerName) }
+
+// HostHeader says "HTTP Host header"
+// in the language the app shows under cx.
+func HostHeader(cx *core.Scope) string { return textFor(cx, textHostHeader) }
+
+// HostHeader is the package's HostHeader in the language of msgs.
+func (msgs Messages) HostHeader() string { return msgs.text(textHostHeader) }
+
 // OriginSettings says "Origin settings"
 // in the language the app shows under cx.
 func OriginSettings(cx *core.Scope) string { return textFor(cx, textOriginSettings) }
@@ -1247,7 +1292,7 @@ func (msgs Messages) RemoveTitle(hostname string) string {
 	}
 }
 
-// RemoveText says "Its visitors no longer reach {service}. Its DNS record stays."
+// RemoveText says "Its visitors no longer reach {service}."
 // in the language the app shows under cx.
 func RemoveText(cx *core.Scope, service string) string { return For(cx).RemoveText(service) }
 
@@ -1283,9 +1328,140 @@ func (msgs Messages) RemoveText(service string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Its visitors no longer reach " + msgs.arg(service) + ". Its DNS record stays."
+			return "Its visitors no longer reach " + msgs.arg(service) + "."
 		case "zh-Hans":
-			return "它的访客将无法再访问 " + service + "。DNS 记录会保留。"
+			return "它的访客将无法再访问 " + service + "。"
+		}
+	}
+}
+
+// RemoveRecord says "Delete its DNS record in {zone} too"
+// in the language the app shows under cx.
+func RemoveRecord(cx *core.Scope, zone string) string { return For(cx).RemoveRecord(zone) }
+
+// RemoveRecord is the package's RemoveRecord in the language of msgs.
+func (msgs Messages) RemoveRecord(zone string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveRecord(zone))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeRecord", zone); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveRecord; f != nil {
+					return f(zone)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeRecord", zone); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveRecord; f != nil {
+					return f(zone)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete its DNS record in " + msgs.arg(zone) + " too"
+		case "zh-Hans":
+			return "同时删除它在 " + zone + " 中的 DNS 记录"
+		}
+	}
+}
+
+// RecordUnread says "Its DNS record could not be read, and stays. {detail}"
+// in the language the app shows under cx.
+func RecordUnread(cx *core.Scope, detail string) string { return For(cx).RecordUnread(detail) }
+
+// RecordUnread is the package's RecordUnread in the language of msgs.
+func (msgs Messages) RecordUnread(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RecordUnread(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "recordUnread", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RecordUnread; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "recordUnread", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RecordUnread; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Its DNS record could not be read, and stays. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "它的 DNS 记录未能读取，将会保留。" + detail
+		}
+	}
+}
+
+// RecordKept says "The hostname was removed, but its DNS record stays. {detail}"
+// in the language the app shows under cx.
+//
+// detail is a sentence on why the record was not deleted.
+func RecordKept(cx *core.Scope, detail string) string { return For(cx).RecordKept(detail) }
+
+// RecordKept is the package's RecordKept in the language of msgs.
+func (msgs Messages) RecordKept(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RecordKept(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "recordKept", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RecordKept; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "recordKept", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RecordKept; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The hostname was removed, but its DNS record stays. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "主机名已删除，但它的 DNS 记录仍保留。" + detail
 		}
 	}
 }

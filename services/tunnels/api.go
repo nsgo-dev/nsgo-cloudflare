@@ -88,8 +88,40 @@ type Host struct {
 	Path string
 	// Service is where requests go, such as "http://localhost:8080", "ssh://localhost:22" or "http_status:404".
 	Service string
+	// Origin is how the connector speaks to Service. What a new Host leaves empty is up to the whole configuration.
+	Origin Origin
 	// fields are the rule as Cloudflare keeps it, with what Host does not show.
 	fields map[string]json.RawMessage
+}
+
+// Origin is how a connector speaks to a service over HTTP and TLS: what holds for a host, by its own settings or those of the whole configuration.
+type Origin struct {
+	// NoTLSVerify takes any certificate of an HTTPS service, such as one it signed itself.
+	NoTLSVerify bool `json:"noTLSVerify"`
+	// HostHeader is the Host header of the requests to the service, the public hostname when empty.
+	HostHeader string `json:"httpHostHeader"`
+	// ServerName is the name the certificate of an HTTPS service must have, the one in Service's address when empty.
+	ServerName string `json:"originServerName"`
+}
+
+// merged is o as it is now with what was changed from was to next, so that what was changed elsewhere meanwhile stays.
+func (o Origin) merged(was, next Origin) Origin {
+	if next.NoTLSVerify != was.NoTLSVerify {
+		o.NoTLSVerify = next.NoTLSVerify
+	}
+	if next.HostHeader != was.HostHeader {
+		o.HostHeader = next.HostHeader
+	}
+	if next.ServerName != was.ServerName {
+		o.ServerName = next.ServerName
+	}
+	return o
+}
+
+// originOf reads an originRequest over defaults, which hold for what it does not have.
+func originOf(settings json.RawMessage, defaults Origin) Origin {
+	_ = json.Unmarshal(settings, &defaults)
+	return defaults
 }
 
 // Setting is one of a Host's origin settings, as Cloudflare names it, with its value in JSON.
@@ -97,7 +129,7 @@ type Setting struct {
 	Name, Value string
 }
 
-// Settings returns the host's origin settings, such as noTLSVerify, by name. Changing a Host's fields keeps them.
+// Settings returns all of the host's own origin settings as they were read, such as connectTimeout, by name. Changing a Host's fields keeps those that Origin does not have.
 func (h Host) Settings() []Setting {
 	var origin map[string]json.RawMessage
 	if json.Unmarshal(h.fields["originRequest"], &origin) != nil {
@@ -110,8 +142,8 @@ func (h Host) Settings() []Setting {
 	return list
 }
 
-func hostOf(fields map[string]json.RawMessage) Host {
-	h := Host{fields: fields}
+func hostOf(fields map[string]json.RawMessage, defaults Origin) Host {
+	h := Host{Origin: originOf(fields["originRequest"], defaults), fields: fields}
 	_ = json.Unmarshal(fields["hostname"], &h.Hostname)
 	_ = json.Unmarshal(fields["path"], &h.Path)
 	_ = json.Unmarshal(fields["service"], &h.Service)
@@ -121,8 +153,8 @@ func hostOf(fields map[string]json.RawMessage) Host {
 // catchesAll reports whether h takes every request, which only the last rule may.
 func (h Host) catchesAll() bool { return (h.Hostname == "" || h.Hostname == "*") && h.Path == "" }
 
-// rule is h as Cloudflare takes it.
-func (h Host) rule() map[string]json.RawMessage {
+// rule is h as Cloudflare takes it, in a configuration with these defaults.
+func (h Host) rule(defaults Origin) map[string]json.RawMessage {
 	fields := maps.Clone(h.fields)
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
@@ -137,6 +169,26 @@ func (h Host) rule() map[string]json.RawMessage {
 	set("hostname", h.Hostname)
 	set("path", h.Path)
 	set("service", h.Service)
+	if h.fields == nil {
+		defaults = Origin{}
+	}
+	if was := originOf(h.fields["originRequest"], defaults); was != h.Origin {
+		var origin map[string]json.RawMessage
+		if _ = json.Unmarshal(fields["originRequest"], &origin); origin == nil {
+			origin = map[string]json.RawMessage{}
+		}
+		// What is off or empty now is said too: left out, the configuration's own would hold.
+		if h.Origin.NoTLSVerify != was.NoTLSVerify {
+			origin["noTLSVerify"], _ = json.Marshal(h.Origin.NoTLSVerify)
+		}
+		if h.Origin.HostHeader != was.HostHeader {
+			origin["httpHostHeader"], _ = json.Marshal(h.Origin.HostHeader)
+		}
+		if h.Origin.ServerName != was.ServerName {
+			origin["originServerName"], _ = json.Marshal(h.Origin.ServerName)
+		}
+		fields["originRequest"], _ = json.Marshal(origin)
+	}
 	return fields
 }
 
@@ -157,12 +209,28 @@ func (c Config) Index(h Host) int {
 	})
 }
 
+// blank is a host yet to be filled in that knows the settings of the whole configuration, so what differs from them is saved even when it is off or empty.
+func (c Config) blank() Host {
+	return hostOf(map[string]json.RawMessage{}, originOf(c.fields["originRequest"], Origin{}))
+}
+
+// named is how many of c's hosts have hostname, each for a path of its own.
+func (c Config) named(hostname string) (n int) {
+	for _, h := range c.Hosts {
+		if strings.EqualFold(h.Hostname, hostname) {
+			n++
+		}
+	}
+	return n
+}
+
 func configOf(version int, fields map[string]json.RawMessage) Config {
 	c := Config{Version: version, CatchAll: NotFound, fields: fields}
+	defaults := originOf(fields["originRequest"], Origin{})
 	var rules []map[string]json.RawMessage
 	_ = json.Unmarshal(fields["ingress"], &rules)
 	for i, r := range rules {
-		h := hostOf(r)
+		h := hostOf(r, defaults)
 		if i == len(rules)-1 && h.catchesAll() {
 			c.CatchAll, c.last = h.Service, r
 			break
@@ -177,13 +245,14 @@ func (c Config) body() map[string]any {
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
 	}
+	defaults := originOf(fields["originRequest"], Origin{})
 	rules := make([]map[string]json.RawMessage, 0, len(c.Hosts)+1)
 	for _, h := range c.Hosts {
-		rules = append(rules, h.rule())
+		rules = append(rules, h.rule(defaults))
 	}
-	last := hostOf(c.last)
+	last := hostOf(c.last, Origin{})
 	last.Service = cmp.Or(c.CatchAll, NotFound)
-	rules = append(rules, last.rule())
+	rules = append(rules, last.rule(Origin{}))
 	fields["ingress"], _ = json.Marshal(rules)
 	return map[string]any{"config": fields}
 }
@@ -362,17 +431,25 @@ func ZoneOf(list []Zone, hostname string) (Zone, bool) {
 // Address is the name a hostname's CNAME record points to for its visitors to reach the tunnel id.
 func Address(id string) string { return id + ".cfargotunnel.com" }
 
-// Route gives hostname a proxied CNAME record to the tunnel id in the zone. A record that already points there is kept, and proxied if it was not; Cloudflare refuses when the hostname has another address.
-func (c *Client) Route(ctx context.Context, zoneID, hostname, id string) error {
+// routes returns the zone's CNAME records that send hostname to the tunnel id.
+func (c *Client) routes(ctx context.Context, zoneID, hostname, id string) ([]cfdns.RecordResponse, error) {
 	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Name: cloudflare.F(cfdns.RecordListParamsName{Exact: cloudflare.F(hostname)}),
 		Type: cloudflare.F(cfdns.RecordListParamsTypeCNAME)}))
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(found, func(r cfdns.RecordResponse) bool {
+		return !strings.EqualFold(r.Name, hostname) || !strings.EqualFold(r.Content, Address(id))
+	}), nil
+}
+
+// Route gives hostname a proxied CNAME record to the tunnel id in the zone. A record that already points there is kept, and proxied if it was not; Cloudflare refuses when the hostname has another address.
+func (c *Client) Route(ctx context.Context, zoneID, hostname, id string) error {
+	found, err := c.routes(ctx, zoneID, hostname, id)
 	if err != nil {
 		return err
 	}
 	for _, r := range found {
-		if !strings.EqualFold(r.Name, hostname) || !strings.EqualFold(r.Content, Address(id)) {
-			continue
-		}
 		if r.Proxied {
 			return nil
 		}
@@ -383,4 +460,25 @@ func (c *Client) Route(ctx context.Context, zoneID, hostname, id string) error {
 	_, err = c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
 		Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}}, session.Once())
 	return err
+}
+
+// Routed reports whether hostname has a CNAME record to the tunnel id in the zone, which Unroute deletes.
+func (c *Client) Routed(ctx context.Context, zoneID, hostname, id string) (bool, error) {
+	found, err := c.routes(ctx, zoneID, hostname, id)
+	return len(found) > 0, err
+}
+
+// Unroute deletes hostname's CNAME record to the tunnel id in the zone. A record of that name that points elsewhere stays, and having none is no failure.
+func (c *Client) Unroute(ctx context.Context, zoneID, hostname, id string) error {
+	found, err := c.routes(ctx, zoneID, hostname, id)
+	if err != nil {
+		return err
+	}
+	for _, r := range found {
+		_, err := c.records.Delete(ctx, r.ID, cfdns.RecordDeleteParams{ZoneID: cloudflare.F(zoneID)})
+		if err := session.Gone(err); err != nil {
+			return err
+		}
+	}
+	return nil
 }
