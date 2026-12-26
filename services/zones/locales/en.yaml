@@ -18,6 +18,9 @@ deleteTitle:
 deleteText: "Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare."
 deletePartialText: "Its settings go with it, and the host names that point at Cloudflare stop working."
 deleted: "Website deleted"
+bringRecords: "Bring over the current DNS records first"
+bringRecordsDetail: "Without them the site and its mail go offline once the name servers change."
+findRecords: "Find records"
 setServers: "Name servers to set at your registrar"
 replacing:
   message: "Instead of {servers}"
