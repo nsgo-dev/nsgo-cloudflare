@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/images"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/k2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
@@ -128,6 +129,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"aisearch": func(s *session.Session, item string, back func()) core.Node {
 		return aisearch.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"images": func(s *session.Session, item string, back func()) core.Node {
+		return images.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"access": func(s *session.Session, item string, back func()) core.Node {
 		return access.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

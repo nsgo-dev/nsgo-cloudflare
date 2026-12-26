@@ -41,6 +41,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Load balancing | Buying the add-on. Sending requests to pools by region or by a rule, which stays as it is when a load balancer changes here; the weights of pools and their coordinates; load shedding; private servers in a virtual network; session affinity by header; groups of monitors; how health was over time. |
 | Zaraz | Adding a tool and changing what it does, triggers, variables, consent and the settings, and turning Preview & Publish on or off, which decides whether changes wait for you to publish them. Switching tools while a variable is a secret: the API takes the settings only whole and leaves the value of a secret out. How many events were used. |
 | Hyperdrive | Disabling an uploaded certificate for Hyperdrive and deleting it, and enabling one that was uploaded elsewhere. |
+| Images | Signing keys and signed addresses, flexible variants, the blur and the browser's cache time of a variant, which are kept, importing from S3, links for others to upload with, and transformations. Cloudflare's API finds images by creator and metadata; a search by name goes through those loaded so far. |
 | Lists | Changing the order of bulk redirect rules. |
 | Logpush | Jobs to anything but R2 and an HTTPS address, for which you prove first that the destination is yours. Filters, sampling and the format of a job, and changing one other than turning it on and off. Of a destination only the bucket and its folder show, or the host, since the rest of its address may hold a password. |
 | Notifications | Connecting PagerDuty, which asks for consent there, though it can be disconnected here; silencing notifications for a time; headers of a webhook's own. What was sent is kept for 30 days, or 90 on an Enterprise plan. |
@@ -70,6 +71,7 @@ Models of Workers AI that only answer over a WebSocket, or whose input is their 
 | What | At most |
 | --- | --- |
 | Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. |
+| Image uploaded to Images | 10 MB |
 | Value in KV | 25 MiB |
 | Value in Secrets Store | 64 KiB |
 | SQL file imported into D1 | 5 GiB |

@@ -98,6 +98,7 @@ const (
 	DashInsights       Place = "security-center"
 	DashSecretsStore   Place = "secrets-store"
 	DashAISearch       Place = "ai/ai-search"
+	DashImages         Place = "images/hosted"
 	DashFilters        Place = "one:gateway/policies"
 	DashLocations      Place = "one:gateway/locations"
 	DashFilterLists    Place = "one:team/lists"

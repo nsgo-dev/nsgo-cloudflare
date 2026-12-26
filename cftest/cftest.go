@@ -251,8 +251,12 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 		w.status = resp.Status
 		w.body.Write(resp.Body)
 	}
-	// A signed URL is its own credential, as R2's downloads are.
+	// A signed URL is its own credential, as R2's downloads are, and what another host has is open to all, as a picture at imagedelivery.net is: "GET /open/imagedelivery.net/{path...}" answers it.
 	signed := strings.HasPrefix(r.URL.Path, "/client/v4/signed/")
+	if !strings.HasPrefix(in.URL.Path, "/client/v4/") {
+		in.URL, signed = in.URL.JoinPath(), true
+		in.URL.Path, in.URL.RawPath = "/client/v4/open/"+r.URL.Host+r.URL.Path, "/client/v4/open/"+r.URL.Host+r.URL.EscapedPath()
+	}
 	grant := s.grants[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	granted := grant != "" && strings.HasPrefix(strings.TrimPrefix(in.URL.Path, "/client/v4"), grant)
 	if _, pattern := s.mux.Handler(in); !signed && !granted && r.Header.Get("Authorization") != "Bearer "+Token && r.Header.Get("X-Auth-Key") != Token {
