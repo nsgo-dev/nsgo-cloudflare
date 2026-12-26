@@ -37,9 +37,6 @@ const (
 	postures    = "postures"
 )
 
-// dashboard is where someone sets Zero Trust up.
-const dashboard = "https://one.dash.cloudflare.com/"
-
 // route is a page of the stack: the tabs when it names nothing. Each form's item has no ID when it is new.
 type route struct {
 	app    *App
@@ -172,7 +169,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	body := core.Dynamic(func(cx *core.Scope) core.Node {
 		if missing.Get() {
 			return kit.Blank{Icon: lucide.ShieldCheck, Title: locales.NotEnabled(cx), TestID: "not-enabled", Action: ui.Button{Text: locales.OpenDashboard(cx), Icon: lucide.ExternalLink, Variant: ui.ButtonSecondary, TestID: "open-dashboard",
-				OnPress: func() { cx.OpenURL(dashboard, nil) }}}
+				OnPress: func() { cx.OpenURL(kit.DashZeroTrust.In(p.AccountID), nil) }}}
 		}
 		return core.VStack(ui.FillRest, p.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
 			switch p.tab.Get() {
@@ -264,7 +261,10 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		return core.Group{}
 	})
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
-		place := map[string]kit.Place{tabApps: kit.DashApps, tabPolicies: kit.DashPolicies, tabGroups: kit.DashGroups, tabTokens: kit.DashServiceTokens, tabLogins: kit.DashLogins}[p.tab.Get()]
+		place, ok := map[string]kit.Place{tabApps: kit.DashApps, tabPolicies: kit.DashPolicies, tabGroups: kit.DashGroups, tabTokens: kit.DashServiceTokens, tabLogins: kit.DashLogins}[p.tab.Get()]
+		if !ok {
+			place = kit.DashZeroTrust
+		}
 		return kit.DashboardMenu(cx, place.In(p.AccountID))
 	})
 	return kit.Page{Title: locales.Title(cx), TestID: "access", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)

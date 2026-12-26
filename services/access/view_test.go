@@ -191,6 +191,18 @@ func TestOtherApp(t *testing.T) {
 	}
 }
 
+// TestDashboard leads to Zero Trust from every tab, to the page of what the tab lists where that is known.
+func TestDashboard(t *testing.T) {
+	ui := desktop(t, cftest.Demo())
+	for _, c := range []struct{ tab, path string }{{"apps", "access/apps"}, {"methods", ""}, {"users", ""}, {"settings", ""}, {"groups", "access/rule-groups"}} {
+		ui.Press("id:tab-" + c.tab)
+		choose(ui, "id:menu", "id:dashboard")
+		if got, want := ui.OpenedURLs[len(ui.OpenedURLs)-1], "https://one.dash.cloudflare.com/"+cftest.AccountID+"/"+c.path; got != want {
+			t.Errorf("%s leads to %s, want %s", c.tab, got, want)
+		}
+	}
+}
+
 func TestAddPolicy(t *testing.T) {
 	s := cftest.Demo()
 	ui := desktop(t, s)
@@ -498,7 +510,7 @@ func TestNotEnabledPage(t *testing.T) {
 		t.Fatal("there is something to add where nothing can be")
 	}
 	ui.Press("id:open-dashboard")
-	if len(ui.OpenedURLs) != 1 || ui.OpenedURLs[0] != "https://one.dash.cloudflare.com/" {
+	if len(ui.OpenedURLs) != 1 || ui.OpenedURLs[0] != "https://one.dash.cloudflare.com/"+cftest.AccountID+"/" {
 		t.Fatalf("opened %v", ui.OpenedURLs)
 	}
 }

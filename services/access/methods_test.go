@@ -273,6 +273,7 @@ func TestDeleteLoginMethod(t *testing.T) {
 	ui := desktop(t, s)
 	open(ui, "methods", "Acme Google", "method-page")
 	ui.WaitFor("id:read-only", wait)
+	ui.Find("id:open-dashboard")
 	text(ui, "id:kept", "apps_domain: example.com")
 	ui.WaitFor("text:/Grafana.*Engineering/", wait)
 	ui.Press("id:form-delete")
@@ -293,8 +294,8 @@ func TestOddLoginMethods(t *testing.T) {
 	ui := desktop(t, s)
 	open(ui, "methods", "Shared", "method-page")
 	text(ui, "id:read-only", "another account")
-	if ui.Exists("id:form-delete") {
-		t.Fatal("a method of another account can be deleted")
+	if ui.Exists("id:form-delete") || ui.Exists("id:open-dashboard") {
+		t.Fatal("a method of another account can be deleted or edited elsewhere")
 	}
 	ui.Key("Escape")
 	ui.WaitForGone("id:method-page", wait)
