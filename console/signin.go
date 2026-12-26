@@ -24,7 +24,7 @@ type SignIn struct {
 	Done func(*session.Session, session.Credentials)
 	// Demo, when set, has a button of its own, for showing cftest.Demo's account.
 	Demo func()
-	// TokenOnly leaves out the global key, which can do everything its user can.
+	// TokenOnly leaves out the global key, which can do everything its user can. The token's field, then the only one, has the focus from the start where there is a keyboard.
 	TokenOnly bool
 	TestID    string
 }
@@ -106,8 +106,10 @@ func (s SignIn) Render(cx *core.Scope) core.Node {
 			})
 		}()
 	}
+	// A phone would cover half the page with its keyboard.
+	keyboard := core.Untracked(cx, cx.Env().HardwareKeyboard)
 	input := func(label string, value *core.Signal[string], masked bool, id string) core.Node {
-		return ui.Input{Label: label, Value: value.Get, OnChange: value.Set, OnSubmit: func(string) { connect() }, SubmitBehavior: core.SubmitBehaviorSubmit, Masked: masked, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: id}
+		return ui.Input{AutoFocus: s.TokenOnly && keyboard, Label: label, Value: value.Get, OnChange: value.Set, OnSubmit: func(string) { connect() }, SubmitBehavior: core.SubmitBehaviorSubmit, Masked: masked, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: id}
 	}
 	field := func(label string, value *core.Signal[string], masked bool, id string) core.Node {
 		return core.VStack(core.Style{Gap: 6}, core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}, input(label, value, masked, id))

@@ -79,6 +79,30 @@ func TestReturnKeepsFocus(t *testing.T) {
 	}
 }
 
+// TestTokenIsReadyToPaste has the focus in the only field, but does not bring up a phone's keyboard.
+func TestTokenIsReadyToPaste(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		env  core.Environment
+		only bool
+		want bool
+	}{
+		{"desktop", core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, HardwareKeyboard: true}, true, true},
+		{"phone", core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone}, true, false},
+		{"desktop with the global key", core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, HardwareKeyboard: true}, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if nsgotest.Target() != "" && !c.env.HardwareKeyboard {
+				t.Skip("a real window has the keyboard of its machine")
+			}
+			app := nsgotest.Start(t, func(*core.Scope) core.Node { return SignIn{TokenOnly: c.only} }, nsgotest.Environment(c.env), nsgotest.Size(700, 700), nsgotest.Locale("en-US"))
+			if got := app.Find("id:token").Focused; got != c.want {
+				t.Errorf("the field has the focus: %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 // TestSignInFitsAnApp has only what the app asks for, in the part of the window the app gives it.
 func TestSignInFitsAnApp(t *testing.T) {
 	config := session.Config{HTTPClient: cftest.Demo().Session().HTTPClient()}
