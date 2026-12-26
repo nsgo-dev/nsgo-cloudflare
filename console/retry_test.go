@@ -68,6 +68,14 @@ func TestOnce(t *testing.T) {
 			_, err := zones.NewClient(s).CreateHealthCheck(ctx, "z", zones.HealthCheck{Name: "web", Address: "192.0.2.1", Type: zones.CheckTCP})
 			return err
 		},
+		"speed test": func() error {
+			_, err := zones.NewClient(s).TestSpeed(ctx, "z", "example.com", "us-central1")
+			return err
+		},
+		"repeated speed test": func() error {
+			_, err := zones.NewClient(s).RepeatSpeedTest(ctx, "z", "example.com", "us-central1", zones.SpeedDaily)
+			return err
+		},
 		"client certificate": func() error {
 			_, _, err := zones.NewClient(s).CreateClientCertificate(ctx, "z", "kiosk", zones.KeyECDSA, 90)
 			return err
@@ -221,6 +229,7 @@ func TestGone(t *testing.T) {
 		"health":        func() error { return zones.NewClient(s).DeleteHealthCheck(ctx, "z", "h") },
 		"certificate":   func() error { return zones.NewClient(s).RevokeOriginCertificate(ctx, "c") },
 		"own cert":      func() error { return zones.NewClient(s).DeleteCustomCertificate(ctx, "z", "c") },
+		"speed test":    func() error { return zones.NewClient(s).StopSpeedTest(ctx, "z", "example.com", "us-central1") },
 		"balancer":      func() error { return loadbalancing.NewClient(s).DeleteBalancer(ctx, "z", "b") },
 		"pool":          func() error { return loadbalancing.NewClient(s).DeletePool(ctx, "a", "p") },
 		"monitor":       func() error { return loadbalancing.NewClient(s).DeleteMonitor(ctx, "a", "m") },

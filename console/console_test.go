@@ -215,7 +215,7 @@ func TestZonePages(t *testing.T) {
 		app.Press("id:service-zones")
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
-		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "health", "crawlers", "rules", "firewall", "loadbalancing", "customhostnames"} {
+		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "speedtests", "health", "crawlers", "rules", "firewall", "loadbalancing", "customhostnames"} {
 			app.WaitFor("id:page-"+page, 5*time.Second)
 			app.ScrollIntoView("id:page-" + page)
 			app.Press("id:page-" + page)

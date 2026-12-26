@@ -71,6 +71,8 @@ var Parameters = map[string][]string{
 	"ChooseFileFor":          {"name"},
 	"DeleteCertificateTitle": {"hosts"},
 	"ValidUntil":             {"date"},
+	"TestsLeft":              {"n"},
+	"TestedPageRule":         {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -95,6 +97,8 @@ type Translation struct {
 	ChooseFileFor          func(name string) string
 	DeleteCertificateTitle func(hosts string) string
 	ValidUntil             func(date string) string
+	TestsLeft              func(n int) string
+	TestedPageRule         func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -391,6 +395,40 @@ const (
 	textCrawlerAssists
 	textCrawlerAiSearch
 	textCrawlerSearch
+	textSpeedTests
+	textNoTests
+	textTestPage
+	textStartTest
+	textTestAgain
+	textTestedPage
+	textTestRegion
+	textTestRepeat
+	textTestTime
+	textTestOnce
+	textEveryDay
+	textEveryWeek
+	textRepeatDaily
+	textRepeatWeekly
+	textRepeatStop
+	textOnMobile
+	textOnDesktop
+	textTestRunning
+	textTestFailed
+	textTestUnreachable
+	textTestNoName
+	textTestNotHtml
+	textTestTooSlow
+	textScore
+	textScoreTrend
+	textTestHistory
+	textOlderTests
+	textLargestPaint
+	textBlockingTime
+	textLayoutShift
+	textFirstPaint
+	textSpeedIndex
+	textTimeToInteractive
+	textFirstByte
 	numTexts
 )
 
@@ -685,6 +723,40 @@ var keyOfText = [numTexts]string{
 	"crawlerAssists",
 	"crawlerAiSearch",
 	"crawlerSearch",
+	"speedTests",
+	"noTests",
+	"testPage",
+	"startTest",
+	"testAgain",
+	"testedPage",
+	"testRegion",
+	"testRepeat",
+	"testTime",
+	"testOnce",
+	"everyDay",
+	"everyWeek",
+	"repeatDaily",
+	"repeatWeekly",
+	"repeatStop",
+	"onMobile",
+	"onDesktop",
+	"testRunning",
+	"testFailed",
+	"testUnreachable",
+	"testNoName",
+	"testNotHtml",
+	"testTooSlow",
+	"score",
+	"scoreTrend",
+	"testHistory",
+	"olderTests",
+	"largestPaint",
+	"blockingTime",
+	"layoutShift",
+	"firstPaint",
+	"speedIndex",
+	"timeToInteractive",
+	"firstByte",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -977,6 +1049,40 @@ gathers for training
 answers questions
 AI search
 search engine
+Speed tests
+No page was tested
+Test a page
+Test
+Test again
+Page
+From
+Repeat
+Tested
+Once
+Every day
+Every week
+Repeat every day
+Repeat every week
+Stop repeating
+Mobile
+Desktop
+Testing…
+Failed
+The page could not be reached
+The address could not be looked up in DNS
+The address does not answer with a web page
+The test took too long
+Score
+Score over time
+Tests
+Older tests
+Largest Contentful Paint
+Total Blocking Time
+Cumulative Layout Shift
+First Contentful Paint
+Speed Index
+Time to Interactive
+Time to First Byte
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1269,6 +1375,40 @@ AI 爬虫
 回答用户提问
 AI 搜索
 搜索引擎
+速度测试
+还没有测试过页面
+测试页面
+测试
+再次测试
+页面
+测试地点
+重复
+测试时间
+仅一次
+每天
+每周
+每天重复
+每周重复
+停止重复
+手机
+桌面
+测试中…
+失败
+无法访问该页面
+无法通过 DNS 解析该地址
+该地址返回的不是网页
+测试超时
+得分
+得分变化
+测试记录
+更早的测试
+最大内容绘制
+总阻塞时间
+累积布局偏移
+首次内容绘制
+速度指数
+可交互时间
+首字节时间
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1357,6 +1497,8 @@ func init() {
 		i18n.MessageSpec{Key: "chooseFileFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteCertificateTitle", Params: []i18n.Param{{Name: "hosts", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "validUntil", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "testsLeft", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "testedPageRule", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1437,6 +1579,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ValidUntil != nil {
 		s.ValidUntil = t.ValidUntil
+	}
+	if t.TestsLeft != nil {
+		s.TestsLeft = t.TestsLeft
+	}
+	if t.TestedPageRule != nil {
+		s.TestedPageRule = t.TestedPageRule
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -4185,3 +4333,353 @@ func CrawlerSearch(cx *core.Scope) string { return textFor(cx, textCrawlerSearch
 
 // CrawlerSearch is the package's CrawlerSearch in the language of msgs.
 func (msgs Messages) CrawlerSearch() string { return msgs.text(textCrawlerSearch) }
+
+// SpeedTests says "Speed tests"
+// in the language the app shows under cx.
+func SpeedTests(cx *core.Scope) string { return textFor(cx, textSpeedTests) }
+
+// SpeedTests is the package's SpeedTests in the language of msgs.
+func (msgs Messages) SpeedTests() string { return msgs.text(textSpeedTests) }
+
+// NoTests says "No page was tested"
+// in the language the app shows under cx.
+func NoTests(cx *core.Scope) string { return textFor(cx, textNoTests) }
+
+// NoTests is the package's NoTests in the language of msgs.
+func (msgs Messages) NoTests() string { return msgs.text(textNoTests) }
+
+// TestPage says "Test a page"
+// in the language the app shows under cx.
+func TestPage(cx *core.Scope) string { return textFor(cx, textTestPage) }
+
+// TestPage is the package's TestPage in the language of msgs.
+func (msgs Messages) TestPage() string { return msgs.text(textTestPage) }
+
+// StartTest says "Test"
+// in the language the app shows under cx.
+func StartTest(cx *core.Scope) string { return textFor(cx, textStartTest) }
+
+// StartTest is the package's StartTest in the language of msgs.
+func (msgs Messages) StartTest() string { return msgs.text(textStartTest) }
+
+// TestsLeft says "{n, plural, =0 {No tests left this month} one {# test left this month} other {# tests left this month}}"
+// in the language the app shows under cx.
+func TestsLeft(cx *core.Scope, n int) string { return For(cx).TestsLeft(n) }
+
+// TestsLeft is the package's TestsLeft in the language of msgs.
+func (msgs Messages) TestsLeft(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TestsLeft(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "testsLeft", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TestsLeft; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "testsLeft", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TestsLeft; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("No tests left this month")
+			default:
+				switch i18n.Cardinal("en", float64(n)) {
+				case i18n.One:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" test left this month")
+				default:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" tests left this month")
+				}
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("本月的测试次数已用完")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString("本月还可以测试 ")
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 次")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// TestAgain says "Test again"
+// in the language the app shows under cx.
+func TestAgain(cx *core.Scope) string { return textFor(cx, textTestAgain) }
+
+// TestAgain is the package's TestAgain in the language of msgs.
+func (msgs Messages) TestAgain() string { return msgs.text(textTestAgain) }
+
+// TestedPage says "Page"
+// in the language the app shows under cx.
+func TestedPage(cx *core.Scope) string { return textFor(cx, textTestedPage) }
+
+// TestedPage is the package's TestedPage in the language of msgs.
+func (msgs Messages) TestedPage() string { return msgs.text(textTestedPage) }
+
+// TestedPageRule says "A page of {name} or one of its subdomains"
+// in the language the app shows under cx.
+func TestedPageRule(cx *core.Scope, name string) string { return For(cx).TestedPageRule(name) }
+
+// TestedPageRule is the package's TestedPageRule in the language of msgs.
+func (msgs Messages) TestedPageRule(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TestedPageRule(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "testedPageRule", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TestedPageRule; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "testedPageRule", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TestedPageRule; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "A page of " + msgs.arg(name) + " or one of its subdomains"
+		case "zh-Hans":
+			return name + " 或其子域名上的页面"
+		}
+	}
+}
+
+// TestRegion says "From"
+// in the language the app shows under cx.
+func TestRegion(cx *core.Scope) string { return textFor(cx, textTestRegion) }
+
+// TestRegion is the package's TestRegion in the language of msgs.
+func (msgs Messages) TestRegion() string { return msgs.text(textTestRegion) }
+
+// TestRepeat says "Repeat"
+// in the language the app shows under cx.
+func TestRepeat(cx *core.Scope) string { return textFor(cx, textTestRepeat) }
+
+// TestRepeat is the package's TestRepeat in the language of msgs.
+func (msgs Messages) TestRepeat() string { return msgs.text(textTestRepeat) }
+
+// TestTime says "Tested"
+// in the language the app shows under cx.
+func TestTime(cx *core.Scope) string { return textFor(cx, textTestTime) }
+
+// TestTime is the package's TestTime in the language of msgs.
+func (msgs Messages) TestTime() string { return msgs.text(textTestTime) }
+
+// TestOnce says "Once"
+// in the language the app shows under cx.
+func TestOnce(cx *core.Scope) string { return textFor(cx, textTestOnce) }
+
+// TestOnce is the package's TestOnce in the language of msgs.
+func (msgs Messages) TestOnce() string { return msgs.text(textTestOnce) }
+
+// EveryDay says "Every day"
+// in the language the app shows under cx.
+func EveryDay(cx *core.Scope) string { return textFor(cx, textEveryDay) }
+
+// EveryDay is the package's EveryDay in the language of msgs.
+func (msgs Messages) EveryDay() string { return msgs.text(textEveryDay) }
+
+// EveryWeek says "Every week"
+// in the language the app shows under cx.
+func EveryWeek(cx *core.Scope) string { return textFor(cx, textEveryWeek) }
+
+// EveryWeek is the package's EveryWeek in the language of msgs.
+func (msgs Messages) EveryWeek() string { return msgs.text(textEveryWeek) }
+
+// RepeatDaily says "Repeat every day"
+// in the language the app shows under cx.
+func RepeatDaily(cx *core.Scope) string { return textFor(cx, textRepeatDaily) }
+
+// RepeatDaily is the package's RepeatDaily in the language of msgs.
+func (msgs Messages) RepeatDaily() string { return msgs.text(textRepeatDaily) }
+
+// RepeatWeekly says "Repeat every week"
+// in the language the app shows under cx.
+func RepeatWeekly(cx *core.Scope) string { return textFor(cx, textRepeatWeekly) }
+
+// RepeatWeekly is the package's RepeatWeekly in the language of msgs.
+func (msgs Messages) RepeatWeekly() string { return msgs.text(textRepeatWeekly) }
+
+// RepeatStop says "Stop repeating"
+// in the language the app shows under cx.
+func RepeatStop(cx *core.Scope) string { return textFor(cx, textRepeatStop) }
+
+// RepeatStop is the package's RepeatStop in the language of msgs.
+func (msgs Messages) RepeatStop() string { return msgs.text(textRepeatStop) }
+
+// OnMobile says "Mobile"
+// in the language the app shows under cx.
+func OnMobile(cx *core.Scope) string { return textFor(cx, textOnMobile) }
+
+// OnMobile is the package's OnMobile in the language of msgs.
+func (msgs Messages) OnMobile() string { return msgs.text(textOnMobile) }
+
+// OnDesktop says "Desktop"
+// in the language the app shows under cx.
+func OnDesktop(cx *core.Scope) string { return textFor(cx, textOnDesktop) }
+
+// OnDesktop is the package's OnDesktop in the language of msgs.
+func (msgs Messages) OnDesktop() string { return msgs.text(textOnDesktop) }
+
+// TestRunning says "Testing…"
+// in the language the app shows under cx.
+func TestRunning(cx *core.Scope) string { return textFor(cx, textTestRunning) }
+
+// TestRunning is the package's TestRunning in the language of msgs.
+func (msgs Messages) TestRunning() string { return msgs.text(textTestRunning) }
+
+// TestFailed says "Failed"
+// in the language the app shows under cx.
+func TestFailed(cx *core.Scope) string { return textFor(cx, textTestFailed) }
+
+// TestFailed is the package's TestFailed in the language of msgs.
+func (msgs Messages) TestFailed() string { return msgs.text(textTestFailed) }
+
+// TestUnreachable says "The page could not be reached"
+// in the language the app shows under cx.
+func TestUnreachable(cx *core.Scope) string { return textFor(cx, textTestUnreachable) }
+
+// TestUnreachable is the package's TestUnreachable in the language of msgs.
+func (msgs Messages) TestUnreachable() string { return msgs.text(textTestUnreachable) }
+
+// TestNoName says "The address could not be looked up in DNS"
+// in the language the app shows under cx.
+func TestNoName(cx *core.Scope) string { return textFor(cx, textTestNoName) }
+
+// TestNoName is the package's TestNoName in the language of msgs.
+func (msgs Messages) TestNoName() string { return msgs.text(textTestNoName) }
+
+// TestNotHtml says "The address does not answer with a web page"
+// in the language the app shows under cx.
+func TestNotHtml(cx *core.Scope) string { return textFor(cx, textTestNotHtml) }
+
+// TestNotHtml is the package's TestNotHtml in the language of msgs.
+func (msgs Messages) TestNotHtml() string { return msgs.text(textTestNotHtml) }
+
+// TestTooSlow says "The test took too long"
+// in the language the app shows under cx.
+func TestTooSlow(cx *core.Scope) string { return textFor(cx, textTestTooSlow) }
+
+// TestTooSlow is the package's TestTooSlow in the language of msgs.
+func (msgs Messages) TestTooSlow() string { return msgs.text(textTestTooSlow) }
+
+// Score says "Score"
+// in the language the app shows under cx.
+func Score(cx *core.Scope) string { return textFor(cx, textScore) }
+
+// Score is the package's Score in the language of msgs.
+func (msgs Messages) Score() string { return msgs.text(textScore) }
+
+// ScoreTrend says "Score over time"
+// in the language the app shows under cx.
+func ScoreTrend(cx *core.Scope) string { return textFor(cx, textScoreTrend) }
+
+// ScoreTrend is the package's ScoreTrend in the language of msgs.
+func (msgs Messages) ScoreTrend() string { return msgs.text(textScoreTrend) }
+
+// TestHistory says "Tests"
+// in the language the app shows under cx.
+func TestHistory(cx *core.Scope) string { return textFor(cx, textTestHistory) }
+
+// TestHistory is the package's TestHistory in the language of msgs.
+func (msgs Messages) TestHistory() string { return msgs.text(textTestHistory) }
+
+// OlderTests says "Older tests"
+// in the language the app shows under cx.
+func OlderTests(cx *core.Scope) string { return textFor(cx, textOlderTests) }
+
+// OlderTests is the package's OlderTests in the language of msgs.
+func (msgs Messages) OlderTests() string { return msgs.text(textOlderTests) }
+
+// LargestPaint says "Largest Contentful Paint"
+// in the language the app shows under cx.
+func LargestPaint(cx *core.Scope) string { return textFor(cx, textLargestPaint) }
+
+// LargestPaint is the package's LargestPaint in the language of msgs.
+func (msgs Messages) LargestPaint() string { return msgs.text(textLargestPaint) }
+
+// BlockingTime says "Total Blocking Time"
+// in the language the app shows under cx.
+func BlockingTime(cx *core.Scope) string { return textFor(cx, textBlockingTime) }
+
+// BlockingTime is the package's BlockingTime in the language of msgs.
+func (msgs Messages) BlockingTime() string { return msgs.text(textBlockingTime) }
+
+// LayoutShift says "Cumulative Layout Shift"
+// in the language the app shows under cx.
+func LayoutShift(cx *core.Scope) string { return textFor(cx, textLayoutShift) }
+
+// LayoutShift is the package's LayoutShift in the language of msgs.
+func (msgs Messages) LayoutShift() string { return msgs.text(textLayoutShift) }
+
+// FirstPaint says "First Contentful Paint"
+// in the language the app shows under cx.
+func FirstPaint(cx *core.Scope) string { return textFor(cx, textFirstPaint) }
+
+// FirstPaint is the package's FirstPaint in the language of msgs.
+func (msgs Messages) FirstPaint() string { return msgs.text(textFirstPaint) }
+
+// SpeedIndex says "Speed Index"
+// in the language the app shows under cx.
+func SpeedIndex(cx *core.Scope) string { return textFor(cx, textSpeedIndex) }
+
+// SpeedIndex is the package's SpeedIndex in the language of msgs.
+func (msgs Messages) SpeedIndex() string { return msgs.text(textSpeedIndex) }
+
+// TimeToInteractive says "Time to Interactive"
+// in the language the app shows under cx.
+func TimeToInteractive(cx *core.Scope) string { return textFor(cx, textTimeToInteractive) }
+
+// TimeToInteractive is the package's TimeToInteractive in the language of msgs.
+func (msgs Messages) TimeToInteractive() string { return msgs.text(textTimeToInteractive) }
+
+// FirstByte says "Time to First Byte"
+// in the language the app shows under cx.
+func FirstByte(cx *core.Scope) string { return textFor(cx, textFirstByte) }
+
+// FirstByte is the package's FirstByte in the language of msgs.
+func (msgs Messages) FirstByte() string { return msgs.text(textFirstByte) }
