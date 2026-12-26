@@ -178,7 +178,7 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## Change how requests are sent
 
-`session.Config` has `HTTPClient` for your own transport, `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, `Pace` for [the rate limit](#stay-under-the-rate-limit), `ReadOnly` for [a program that only looks](#only-read), and `OnRequest` for [a log](#log-the-requests). A session never changes once made, so goroutines can share it.
+`session.Config` has `HTTPClient` for your own transport (`session.Transport` is the usual one with a proxy of your choice), `BaseURL` for a proxy in front of the API, `Options` for every request of the SDK, `Pace` for [the rate limit](#stay-under-the-rate-limit), `ReadOnly` for [a program that only looks](#only-read), and `OnRequest` for [a log](#log-the-requests). A session never changes once made, so goroutines can share it.
 
 ### Only read
 

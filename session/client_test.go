@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -79,5 +80,36 @@ func TestOwnClient(t *testing.T) {
 	http.DefaultTransport = &http.Transport{MaxIdleConns: 3}
 	if later, ok := New(Credentials{Token: "t"}, Config{}).HTTPClient().Transport.(*http.Transport); !ok || later.MaxIdleConns != 3 {
 		t.Error("a transport set later is not used")
+	}
+}
+
+// TestTransport goes by the proxy it is given, whatever the environment says, and straight without one.
+func TestTransport(t *testing.T) {
+	t.Setenv("HTTP_PROXY", "http://environment.invalid")
+	var by []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		by = append(by, r.URL.Host)
+		_, _ = io.WriteString(w, `{"success":true,"result":[]}`)
+	}))
+	defer server.Close()
+	u, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		proxy *url.URL
+		base  string
+	}{{u, "http://cloudflare.invalid/client/v4"}, {nil, server.URL}} {
+		transport := Transport(nil)
+		if test.proxy != nil {
+			transport = Transport(http.ProxyURL(test.proxy))
+		}
+		s := New(Credentials{Token: "t"}, Config{BaseURL: test.base, HTTPClient: &http.Client{Transport: transport}})
+		if err := s.JSON(t.Context(), http.MethodGet, "accounts", nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(by) != 2 || by[0] != "cloudflare.invalid" || by[1] != "" {
+		t.Fatalf("the requests went by %q", by)
 	}
 }

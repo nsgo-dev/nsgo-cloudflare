@@ -26,7 +26,7 @@ services/
 
 `session.New` signs requests with an API token or an email and global key. A service's client gives `Session.Options()` to the SDK's per-service constructors; the SDK's root client, which reads the environment, is never made. `Do`, `JSON` and `GraphQL` cover what the SDK does not: streams, raw bodies, analytics. `Credential` says what the session signs with, as Cloudflare knows it. `KindOf` and `Message` turn either's errors into what a user can act on.
 
-The library stores nothing. Flaredeck keeps the credentials in the system's keychain through `Scope.Secrets`, and the last account and service and what the settings choose in `Scope.Storage`, beside the list of its sign-ins: each has the name of its keychain entry and what Cloudflare calls it, and never the credentials.
+The library stores nothing. Flaredeck keeps the credentials in the system's keychain through `Scope.Secrets`, and the last account and service and what the settings choose in `Scope.Storage`, beside the list of its sign-ins: each has the name of its keychain entry and what Cloudflare calls it, and never the credentials. A proxy of the settings has its address there too, and its user name and password in the keychain.
 
 ## Views
 
