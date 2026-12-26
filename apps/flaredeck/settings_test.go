@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,6 +54,10 @@ func fits(t *testing.T, app *nsgotest.App, width core.Points) {
 			b, name := v.Bounds(), v.Props.Label
 			if name == "" {
 				t.Errorf("a %s at %v has no name", role, b)
+			}
+			// The settings' categories are in a strip that scrolls.
+			if strings.HasPrefix(v.Props.TestID, "settings-nav-") {
+				continue
 			}
 			if b.Origin.X < 0 || b.Origin.X+b.Size.Width > width {
 				t.Errorf("%q is at %v in a window of %v", name, b, width)

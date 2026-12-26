@@ -88,7 +88,7 @@ func (s *state) settingsPages(cx *core.Scope, view ui.Settings) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		view.Categories = []ui.SettingsCategory{s.general(cx, view.Narrow, signedIn.Get(), lockable.Get()),
 			{ID: "sidebar", Title: locales.Sidebar(cx), Icon: lucide.PanelLeft, Groups: []ui.SettingsGroup{{ID: "services", Items: []ui.SettingsItem{{ID: "services", Content: inCard(view.Narrow, s.sidebarSettings)}}}}},
-			{ID: "network", Title: locales.Network(cx), Icon: lucide.Network, Groups: []ui.SettingsGroup{{ID: "proxy", Items: []ui.SettingsItem{{ID: "proxy", Content: inCard(view.Narrow, s.network)}}}}}}
+			{ID: "network", Title: locales.Network(cx), Icon: lucide.Network, Groups: []ui.SettingsGroup{{ID: "proxy", Items: []ui.SettingsItem{{ID: "proxy", Content: inCard(view.Narrow, s.network)}}}}}, s.help(cx)}
 		return view
 	})
 }

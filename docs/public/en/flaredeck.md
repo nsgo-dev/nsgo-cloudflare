@@ -66,6 +66,7 @@ The menu greys out what the page in front does not have. **Go** lists all servic
 - **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
 - **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
 - **Network**: a [proxy](#use-a-proxy).
+- **Help**: these guides, where to report a problem, and the version and system to paste into the report. On a desktop, the **Help** menu has them too.
 
 ### Use a proxy
 

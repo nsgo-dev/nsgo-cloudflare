@@ -153,6 +153,12 @@ const (
 	textProxyWorks
 	textProxyInvalid
 	textStatusPage
+	textHelp
+	textGuides
+	textGuidesAddress
+	textReport
+	textCopyVersion
+	textVersion
 	numTexts
 )
 
@@ -216,24 +222,30 @@ var keyOfText = [numTexts]string{
 	"proxyWorks",
 	"proxyInvalid",
 	"statusPage",
+	"help",
+	"guides",
+	"guidesAddress",
+	"report",
+	"copyVersion",
+	"version",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.New…Find…RefreshBackGoSettings…GeneralLanguageOpen withWhere you leftSidebarSign-insLock when awayAt launch tooOffFlaredeck is lockedUnlock FlaredeckChange when Flaredeck locksYou were not recognised. Try again.This device has no passcode or other way to tell who you are. Set one up, or sign out.Sign out of everything?All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.NetworkProxyNoneEnvironment variablesAddressAddressUser namePasswordCheck and saveThe proxy worksEnter an address such as http://proxy.example.com:8080, starting with http, https or socks5.Status page",
+var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.New…Find…RefreshBackGoSettings…GeneralLanguageOpen withWhere you leftSidebarSign-insLock when awayAt launch tooOffFlaredeck is lockedUnlock FlaredeckChange when Flaredeck locksYou were not recognised. Try again.This device has no passcode or other way to tell who you are. Set one up, or sign out.Sign out of everything?All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.NetworkProxyNoneEnvironment variablesAddressAddressUser namePasswordCheck and saveThe proxy worksEnter an address such as http://proxy.example.com:8080, starting with http, https or socks5.Status pageHelpGuideshttps://nsgo.dev/cloudflare/docs/Report a problemCopy version and systemVersion",
 	[]uint16{
 		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55, 14,
 		13, 19, 6, 20, 77, 5, 70, 6, 7, 7, 4, 2, 11, 7, 8, 9,
 		14, 7, 8, 14, 13, 3, 19, 16, 27, 35, 86, 23, 122, 7, 5, 4,
-		21, 7, 7, 9, 8, 14, 15, 92, 11,
+		21, 7, 7, 9, 8, 14, 15, 92, 11, 4, 6, 33, 16, 23, 7,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。新建…查找…刷新返回前往设置…通用语言启动时打开上次离开的页面侧边栏登录离开时锁定启动时也会锁定关闭Flaredeck 已锁定解锁 Flaredeck更改 Flaredeck 的锁定设置未能识别你的身份，请重试。这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。退出所有登录？所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。网络代理不使用环境变量指定地址地址用户名密码检查并保存代理可用请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。状态页",
+var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。新建…查找…刷新返回前往设置…通用语言启动时打开上次离开的页面侧边栏登录离开时锁定启动时也会锁定关闭Flaredeck 已锁定解锁 Flaredeck更改 Flaredeck 的锁定设置未能识别你的身份，请重试。这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。退出所有登录？所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。网络代理不使用环境变量指定地址地址用户名密码检查并保存代理可用请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。状态页帮助使用指南https://nsgo.dev/zh/cloudflare/docs/报告问题复制版本和系统信息版本",
 	[]uint16{
 		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66, 18,
 		18, 21, 6, 21, 75, 6, 57, 9, 9, 6, 6, 6, 9, 6, 6, 15,
 		21, 9, 6, 15, 21, 6, 19, 16, 32, 39, 111, 21, 123, 6, 6, 9,
-		12, 12, 6, 9, 6, 15, 12, 94, 9,
+		12, 12, 6, 9, 6, 15, 12, 94, 9, 6, 12, 36, 12, 27, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1277,3 +1289,45 @@ func StatusPage(cx *core.Scope) string { return textFor(cx, textStatusPage) }
 
 // StatusPage is the package's StatusPage in the language of msgs.
 func (msgs Messages) StatusPage() string { return msgs.text(textStatusPage) }
+
+// Help says "Help"
+// in the language the app shows under cx.
+func Help(cx *core.Scope) string { return textFor(cx, textHelp) }
+
+// Help is the package's Help in the language of msgs.
+func (msgs Messages) Help() string { return msgs.text(textHelp) }
+
+// Guides says "Guides"
+// in the language the app shows under cx.
+func Guides(cx *core.Scope) string { return textFor(cx, textGuides) }
+
+// Guides is the package's Guides in the language of msgs.
+func (msgs Messages) Guides() string { return msgs.text(textGuides) }
+
+// GuidesAddress says "https://nsgo.dev/cloudflare/docs/"
+// in the language the app shows under cx.
+func GuidesAddress(cx *core.Scope) string { return textFor(cx, textGuidesAddress) }
+
+// GuidesAddress is the package's GuidesAddress in the language of msgs.
+func (msgs Messages) GuidesAddress() string { return msgs.text(textGuidesAddress) }
+
+// Report says "Report a problem"
+// in the language the app shows under cx.
+func Report(cx *core.Scope) string { return textFor(cx, textReport) }
+
+// Report is the package's Report in the language of msgs.
+func (msgs Messages) Report() string { return msgs.text(textReport) }
+
+// CopyVersion says "Copy version and system"
+// in the language the app shows under cx.
+func CopyVersion(cx *core.Scope) string { return textFor(cx, textCopyVersion) }
+
+// CopyVersion is the package's CopyVersion in the language of msgs.
+func (msgs Messages) CopyVersion() string { return msgs.text(textCopyVersion) }
+
+// Version says "Version"
+// in the language the app shows under cx.
+func Version(cx *core.Scope) string { return textFor(cx, textVersion) }
+
+// Version is the package's Version in the language of msgs.
+func (msgs Messages) Version() string { return msgs.text(textVersion) }

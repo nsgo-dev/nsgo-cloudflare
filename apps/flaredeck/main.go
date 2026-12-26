@@ -284,5 +284,6 @@ func (s *state) menu() []desktop.MenuItem {
 		{Label: locales.View(s.app), Items: []desktop.MenuItem{command(locales.Refresh(s.app), kit.CommandRefresh), {Separator: true}, {Label: locales.Appearance(s.app), Items: looks}}},
 		{Label: locales.Go(s.app), Items: visit},
 		window,
+		s.helpMenu(),
 	}
 }
