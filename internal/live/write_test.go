@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -95,6 +96,12 @@ func (f *fence) learn(r *http.Request) (*http.Response, error) {
 	// These two answer without a name of ours beside the ID. Both refuse to make what is there already, so what they answer is new.
 	if made, ok := answer.Result.(map[string]any); ok && r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/rulesets") || strings.HasSuffix(r.URL.Path, "/pagerules")) {
 		if id, ok := made["id"].(string); ok && id != "" {
+			f.made[id] = true
+		}
+	}
+	// So does this one, with the ID under another name.
+	if made, ok := answer.Result.(map[string]any); ok && r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/rum/site_info") {
+		if id, ok := made["site_tag"].(string); ok && id != "" {
 			f.made[id] = true
 		}
 	}
@@ -263,7 +270,7 @@ func TestWrite(t *testing.T) {
 	name := prefix + strings.ToLower(rand.Text()[:8])
 	for service, write := range map[string]func(*bench, context.Context){
 		"rules": writeRules, "pagerules": writePageRules, "email": writeEmail, "access": writeAccess, "tokens": writeTokens, "hyperdrive": writeHyperdrive, "vectorize": writeVectorize, "durableobjects": writeDurableObjects, "workflows": writeWorkflows,
-		"kv": writeKV, "d1": writeD1, "r2": writeR2, "queues": writeQueues, "workers": writeWorkers, "tunnels": writeTunnels, "turnstile": writeTurnstile, "lists": writeLists, "aigateway": writeGateway, "firewall": writeFirewall,
+		"kv": writeKV, "d1": writeD1, "r2": writeR2, "queues": writeQueues, "workers": writeWorkers, "tunnels": writeTunnels, "turnstile": writeTurnstile, "lists": writeLists, "webanalytics": writeWebAnalytics, "aigateway": writeGateway, "firewall": writeFirewall,
 		"dns": writeDNS, "zone": writeZone, "pages": writePages, "workersai": writeAI,
 	} {
 		t.Run(service, func(t *testing.T) {
@@ -508,6 +515,18 @@ func writeLists(b *bench, ctx context.Context) {
 	b.is("update item", len(page.Items) == 2 && slices.ContainsFunc(page.Items, func(i lists.Item) bool { return i.Comment == "two" }))
 	b.do("delete items", c.Remove(ctx, b.account, l.ID, []string{page.Items[0].ID}))
 	b.do("describe", c.Describe(ctx, b.account, l.ID, b.name+" once more"))
+}
+
+// writeWebAnalytics makes a site outside Cloudflare: one for a website would count its visitors.
+func writeWebAnalytics(b *bench, ctx context.Context) {
+	c := webanalytics.NewClient(b.s)
+	made, err := c.Create(ctx, b.account, webanalytics.NewSite{Host: b.name + ".example.com"})
+	b.begin("create site", err)
+	b.later("site", func(ctx context.Context) error { return c.Delete(ctx, b.account, made.ID) })
+	b.is("snippet", made.Token != "" && strings.Contains(made.Snippet(), made.Token))
+	got, err := c.Get(ctx, b.account, made.ID)
+	b.do("get", err)
+	b.is("site", got.Name == b.name+".example.com" && got.Setup == webanalytics.Manual)
 }
 
 func writeGateway(b *bench, ctx context.Context) {

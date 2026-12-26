@@ -31,6 +31,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
@@ -165,7 +166,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "ai": readAI, "billing": readBilling,
+	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "webanalytics": readWebAnalytics, "ai": readAI, "billing": readBilling,
 }
 
 func TestRead(t *testing.T) {
@@ -333,6 +334,21 @@ func readLists(t *testing.T, ctx context.Context, s *session.Session, account st
 		report(t, "items", func(p lists.Page) int { return len(p.Items) })(c.Items(ctx, account, l.ID, lists.Query{}))
 	}
 	report(t, "bulk redirects", func(s lists.Ruleset) int { return len(s.Rules) })(c.Rules(ctx, account))
+}
+
+func readWebAnalytics(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := webanalytics.NewClient(s)
+	for _, w := range first(report(t, "sites", many[webanalytics.Site])(c.List(ctx, account))) {
+		report[webanalytics.Site](t, "site", nil)(c.Get(ctx, account, w.ID))
+		report(t, "rules", many[webanalytics.Rule])(c.Rules(ctx, account, w.RulesetID))
+		for _, p := range []webanalytics.Period{webanalytics.Last24Hours, webanalytics.Last30Days} {
+			report[webanalytics.Traffic](t, "traffic", nil)(c.Traffic(ctx, account, w.ID, p))
+			report[webanalytics.Vitals](t, "vitals", nil)(c.Vitals(ctx, account, w.ID, p))
+		}
+		for _, d := range []webanalytics.Dimension{webanalytics.ByPath, webanalytics.ByCountry, webanalytics.ByReferrer, webanalytics.ByBrowser} {
+			report(t, "top", func(top webanalytics.Top) int { return len(top.Shares) })(c.Top(ctx, account, w.ID, d, webanalytics.Last7Days))
+		}
+	}
 }
 
 func readAI(t *testing.T, ctx context.Context, s *session.Session, account string) {

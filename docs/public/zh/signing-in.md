@@ -22,14 +22,14 @@ order: 5
 
 | 用于 | 键 |
 | --- | --- |
-| 账户、成员、审计日志 | `account_settings`（read） |
+| 账户、成员、审计日志、Web Analytics | `account_settings`（read） |
 | 网站 | `zone`、`zone_settings`、`cache`（purge）、`ssl_and_certificates`（read）、`analytics`（read） |
 | DNS | `dns` |
 | Email Routing | `email_routing_rule`、`email_routing_address` |
 | 规则 | `dynamic_redirect`、`zone_transform_rules`、`managed_headers`、`cache_settings`、`config_settings`、`origin`、`response_compression`、`page_rules` |
 | 防火墙 | `zone_waf`、`firewall_services` |
 | Workers、Durable Objects、Workflows | `workers_scripts`、`workers_routes` |
-| 账户各项服务的指标 | `account_analytics`（read） |
+| 账户各项服务的指标、Web Analytics | `account_analytics`（read） |
 | Pages | `page` |
 | 队列 | `queues` |
 | R2 | `workers_r2` |
@@ -46,6 +46,10 @@ order: 5
 | Turnstile | `challenge_widgets` |
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
 | 账户的 API 令牌、R2 的访问密钥 | `account_api_tokens`（read） |
+
+### 改动 Web Analytics 站点
+
+预先填好的权限可以查看站点和它们的数据。要添加、删除站点或改动规则，请在表单里把 **Account Settings** 改成 **Edit**。
 
 ### 查看和注册域名
 

@@ -39,6 +39,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | R2 | Making access keys that belong to a user, or that may change buckets. Those of a user show among the user's API tokens. |
 | Registrar | Renewing by hand, restoring and transferring domains, changing contacts, the transfer lock and what WHOIS shows, and registering premium domains or those whose registry asks for more about the registrant, such as .us, .uk and .ca. A domain is registered to the account's default contact, which is set there with the payment method. |
 | Rules | Adding and editing page rules, which can be viewed and deleted. |
+| Web Analytics | Changing how a site gets its snippet, turning a site off and leaving out visitors from the EU. |
 | Workers | Adding and editing bindings of the rarer types, such as rate limits, mTLS certificates and Secrets Store, which can be viewed and deleted. Splitting traffic between more than two versions. Counting and charting stored logs, saved queries, and looking at traces. |
 | Websites | Traffic from more than 30 days ago, and narrowing it to one country, path or host. Ordering, uploading and deleting edge certificates. Image transformations and Automatic Platform Optimization. |
 | Tunnels | Origin settings other than TLS verification, the server name and the Host header. The form shows those a hostname has, and keeps them. Choosing which traffic devices send to Cloudflare, which private routes depend on. Following the logs of several connectors at once. |

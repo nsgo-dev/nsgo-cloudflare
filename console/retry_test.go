@@ -30,6 +30,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
@@ -139,6 +140,14 @@ func TestOnce(t *testing.T) {
 		},
 		"budget": func() error { return billing.NewClient(s).CreateBudget(ctx, "a", billing.Budget{Name: "all"}) },
 		"roll":   func() error { _, err := tokens.NewClient(s).Roll(ctx, tokens.User, "t"); return err },
+		"site": func() error {
+			_, err := webanalytics.NewClient(s).Create(ctx, "a", webanalytics.NewSite{Host: "example.com"})
+			return err
+		},
+		"site's rule": func() error {
+			_, err := webanalytics.NewClient(s).CreateRule(ctx, "a", "r", webanalytics.Rule{Host: "example.com"})
+			return err
+		},
 	} {
 		asked.Store(0)
 		if err := create(); err == nil {
@@ -189,6 +198,8 @@ func TestGone(t *testing.T) {
 		"PagerDuty":     func() error { return notifications.NewClient(s).DisconnectPagerDuty(ctx, "a") },
 		"limit":         func() error { return billing.NewClient(s).DeleteLimit(ctx, "a", billing.Limit{ID: "l"}) },
 		"budget":        func() error { return billing.NewClient(s).DeleteBudget(ctx, "a", "b") },
+		"site":          func() error { return webanalytics.NewClient(s).Delete(ctx, "a", "s") },
+		"site's rule":   func() error { return webanalytics.NewClient(s).DeleteRule(ctx, "a", "r", "u") },
 		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
 		"private route": func() error {
 			return tunnels.NewClient(s).DeletePrivateRoute(ctx, "a", tunnels.PrivateRoute{ID: "r", Network: "10.0.0.0/8"})
