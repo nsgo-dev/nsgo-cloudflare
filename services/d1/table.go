@@ -334,7 +334,7 @@ func (p *tablePage) editRow(cx *core.Scope, t Table, row Row) core.Node {
 		}
 		return out
 	}
-	return kit.Form{Open: p.open, Title: locales.Row(cx, name), TestID: "row-form", Fields: []core.Node{scrolled(cx, rows...)},
+	return kit.Form{Open: p.open, Title: locales.Row(cx, name), TestID: "row-form", Fields: rows,
 		Valid:   changed,
 		Unsaved: changed,
 		Submit: func() func(ctx context.Context) error {

@@ -506,6 +506,21 @@ func TestLook(t *testing.T) {
 		app.WaitFor("id:chart", 5*time.Second)
 		shot(app, "phone-metrics")
 	})
+	for prefix, width := range map[string]core.Points{"": 900, "phone-": 390} {
+		t.Run(prefix+"transfer", func(t *testing.T) {
+			app := start(t, cftest.Demo(), width)
+			open(t, app, "feature-flags")
+			pick(t, app, flags)
+			app.WaitFor("id:import-existing", wait)
+			shot(app, prefix+"import")
+			app.Press("id:import-form-cancel")
+			app.WaitForGone("id:import-form", wait)
+			app.Press("id:more")
+			app.Press("id:export")
+			app.WaitFor("id:export-form", wait)
+			shot(app, prefix+"export")
+		})
+	}
 	t.Run("dark", func(t *testing.T) {
 		app := start(t, cftest.Demo(), 900, true)
 		open(t, app, "feature-flags", "checkout/new-flow")
