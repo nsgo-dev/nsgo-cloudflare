@@ -89,9 +89,18 @@ func tokensData(s *Server) {
 	theirs := []map[string]any{
 		token(s.ID(), "CI deploys", "active", "cfat", 12*time.Minute, policy("allow", map[string]any{account + "." + AccountID: "*"}, "Workers Scripts Write", "Pages Write", "Workers KV Storage Write"), policy("allow", map[string]any{account + "." + AccountID: map[string]any{zone + ".*": "*"}}, "Workers Routes Write", "Cache Purge")),
 		token(s.ID(), "Log shipping", "active", "cfat", 0, policy("allow", map[string]any{account + "." + AccountID: "*"}, "Audit Logs Read", "Account Analytics Read")),
+		// Keys of R2's S3 API: one on two buckets, one on all of the account's, and one whose time is over.
+		token(s.ID(), "Contract archive", "active", "cfat", 5*time.Hour, policy("allow", map[string]any{bucket + "." + AccountID + "_default_acme-backups": "*", bucket + "." + AccountID + "_eu_acme-customer-records": "*"}, "Workers R2 Storage Bucket Item Write")),
+		token(s.ID(), "Media mirror", "active", "cfat", 0, policy("allow", map[string]any{account + "." + AccountID: map[string]any{bucket + ".*": "*"}}, "Workers R2 Storage Bucket Item Read")),
+		token(s.ID(), "Migration", "expired", "cfat", 33*24*time.Hour, policy("allow", map[string]any{account + "." + AccountID: "*"}, "Workers R2 Storage Write")),
 	}
 	theirs[0]["creator_email_at_creation"] = "dana@example.com"
 	theirs[1]["creator_email_at_creation"] = "lee@example.com"
+	for _, key := range theirs[2:] {
+		key["creator_email_at_creation"] = "dana@example.com"
+	}
+	theirs[3]["expires_on"] = now.AddDate(0, 0, 60)
+	theirs[4]["expires_on"] = now.AddDate(0, 0, -30)
 
 	// check refuses what Cloudflare would, and gives the policies the names and IDs its answers have.
 	check := func(owner string, t map[string]any) *Response {

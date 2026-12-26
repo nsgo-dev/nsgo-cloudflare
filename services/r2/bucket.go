@@ -69,6 +69,10 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			}),
 			accent(locales.AddDomain(cx), "add-domain", func() { adding.Set(true) }),
 		}},
+		ui.FormSection{Title: locales.S3Api(cx), TestID: "s3", Children: []core.Node{
+			longRow(cx, locales.Endpoint(cx), Endpoint(v.AccountID, b.Jurisdiction), "endpoint"),
+			accent(locales.AccessKeys(cx), "bucket-keys", func() { v.nav.Push(route{Page: pageKeys, Bucket: b}) }),
+		}},
 		ui.FormSection{Title: locales.Cors(cx), TestID: "cors", Children: []core.Node{
 			rows(cx, cors, func(cx *core.Scope, get func() Rules[CORSRule]) core.Node {
 				return ruleRows(cx, locales.NoCors(cx), func() []CORSRule { return get().Rules }, func(r CORSRule) core.Node {
