@@ -155,7 +155,7 @@ func workersData(s *Server) {
 	script := func(name string, age time.Duration, load float64, handlers []string, bindings []map[string]any, modules ...workersModule) *workersDemo {
 		at := demoTime.Add(-age)
 		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, placement: map[string]any{"mode": "smart"}, bindings: bindings, modules: modules, load: load, faulty: 400, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
-			fields: map[string]any{"id": name, "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
+			fields: map[string]any{"id": name, "tag": workersTag(name), "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
 				"compatibility_date": "2026-11-02", "last_deployed_from": "wrangler", "logpush": false, "has_modules": true, "has_assets": false}}
 		if len(modules) == 0 {
 			d.modules = []workersModule{module("index.js", "export default {\n  async fetch(request, env) {\n    return new Response(\"Hello from "+name+"\");\n  },\n};\n")}
@@ -611,6 +611,7 @@ func workersData(s *Server) {
 		return workersGraph(map[string]any{"total": total, "parts": parts, "outcomes": outcomes})
 	})
 	workersCronRuns(s, find)
+	workersBuilds(s)
 	// The account's usage asks for both kinds of requests at once.
 	s.HandleGraphQL("pagesFunctionsInvocationsAdaptiveGroups", func(r *Request) Response {
 		var in struct {
