@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -310,6 +311,37 @@ func rulesData(s *Server) {
 		return answer(set)
 	})
 
+	s.Handle("POST /accounts/{account}/request-tracer/trace", func(r *Request) Response {
+		var in struct{ URL, Method string }
+		r.Decode(&in)
+		u, err := url.Parse(in.URL)
+		if err != nil || in.Method == "" || u.Host != "example.com" && !strings.HasSuffix(u.Host, ".example.com") {
+			return Refuse(http.StatusBadRequest, 1010, "The zone of the requested URL does not belong to the account.")
+		}
+		step := func(r m) m {
+			expression := r["expression"].(string)
+			return m{"type": "rule", "step_name": r["id"], "description": r["description"], "action": r["action"], "expression": expression, "action_parameters": r["action_parameters"], "matched": traced(expression, u)}
+		}
+		steps := []m{}
+		group := func(phase string, rules []m) {
+			under, matched := []m{}, false
+			for _, r := range rules {
+				if on, _ := r["enabled"].(bool); on {
+					under = append(under, step(r))
+					matched = matched || under[len(under)-1]["matched"].(bool)
+				}
+			}
+			steps = append(steps, m{"type": "ruleset", "step_name": phase, "name": "default", "kind": "zone", "matched": matched, "trace": under})
+		}
+		for _, set := range sets[ZoneID] {
+			group(set.phase, set.rules)
+			if set.phase == "http_request_transform" {
+				group("http_request_firewall_custom", []m{{"id": "f1c2d3e4a5b6475891a2b3c4d5e6f708", "description": "Logins from abroad", "action": "managed_challenge", "enabled": true, "expression": `starts_with(http.request.uri.path, "/login")`}})
+			}
+		}
+		return Result(m{"status_code": 200, "trace": steps})
+	})
+
 	type transform struct {
 		id        string
 		response  bool
@@ -398,4 +430,26 @@ func rulesData(s *Server) {
 		pages[zone] = slices.Delete(pages[zone], i, i+1)
 		return Result(m{"id": id})
 	})
+}
+
+// traced reports whether a request of u meets an expression of the demo, as far as a trace of it needs: those that ask for the host or the path alone.
+func traced(expression string, u *url.URL) bool {
+	if expression == "true" {
+		return true
+	}
+	if strings.Contains(expression, "http.response.code") {
+		return false
+	}
+	for before, ok := range map[string]func(want string) bool{
+		`http.host eq "`:                          func(want string) bool { return u.Host == want },
+		`http.request.uri.path eq "`:              func(want string) bool { return u.Path == want },
+		`starts_with(http.request.uri.path, "`:    func(want string) bool { return strings.HasPrefix(u.Path, want) },
+		`http.host in {"example.com" "www.exampl`: func(string) bool { return u.Host == "example.com" || u.Host == "www.example.com" },
+	} {
+		if rest, found := strings.CutPrefix(expression, before); found {
+			want, _, _ := strings.Cut(rest, `"`)
+			return ok(want)
+		}
+	}
+	return false
 }

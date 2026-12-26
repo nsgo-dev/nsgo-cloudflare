@@ -84,6 +84,7 @@ func TestReadOnly(t *testing.T) {
 		{"POST", "accounts/a/queues/q/messages/peek", `{}`, true},
 		{"POST", "accounts/a/queues/q/messages/pull", `{}`, false},
 		{"POST", "accounts/a/registrar/domain-check", `{}`, true},
+		{"POST", "accounts/a/request-tracer/trace", `{}`, true},
 		{"POST", "accounts/a/registrar/registrations", `{}`, false},
 		{"POST", "accounts/a/workers/scripts/s/tails", "", true},
 		{"DELETE", "accounts/a/workers/scripts/s/tails/t", "", true},

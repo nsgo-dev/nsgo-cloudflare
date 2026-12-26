@@ -236,6 +236,7 @@ var places = []struct {
 	{"zones", "crawler referrals", []string{zone, "id:page-crawlers"}, "id:by-referral", "id:share-OpenAI"},
 	{"zones", "rules", []string{zone}, "id:page-rules", "id:tab-managed"},
 	{"zones", "managed transforms", []string{zone, "id:page-rules"}, "id:tab-managed", "id:switch-add_security_headers"},
+	{"zones", "request trace", []string{zone, "id:page-rules", "id:more"}, "id:trace-request", "id:trace-run"},
 	{"zones", "error pages", []string{zone, "id:page-rules"}, "id:tab-errorpages", "id:error-page-500_errors"},
 	{"zones", "snippets", []string{zone, "id:page-rules"}, "id:tab-snippets", "text:security_headers"},
 	{"zones", "snippet", []string{zone, "id:page-rules", "id:tab-snippets"}, "text:security_headers", "id:snippet-code"},
