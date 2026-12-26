@@ -269,27 +269,177 @@ var keyOfText = [numTexts]string{
 	"leave",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("RegistrarSearch domainsNo domains registered with CloudflareNo matching domainsDomainExpiresAuto-renewStatusActiveExpires soonRegisteringTransferringExpiredSuspendedRedemptionBeing deletedRegistrationRegisteredRenew, restore or transferOpen dashboardProtectionTransfer lockLockedUnlockedContacts in WHOISRedactedPublicContactsNone on fileRegistrantAdministratorTechnicalBillingThis domain expires within 30 days, so Cloudflare may charge the account right away, at today's price. Renewals are not refunded.Turn onTurn offAuto-renew is onAuto-renew is offCloudflare is still making this change. Refresh in a while to see it.Find a domainName or domainSearchLook for a name or a domainNo domains foundPriceFirst yearEach year afterAvailableTakenPremiumIn the dashboardNot soldClosedUnavailableIt is registered already, or kept back by its registry.Its registry asks a premium price, and such domains cannot be registered here.Domains with this extension are registered in the dashboard.Cloudflare does not sell this extension.The registry of this extension takes no new domains now.RegisterThe registry of this extension asks for more about the registrant, which is given in the dashboard.TermRedact contacts in WHOISThe account's default contactTotalNot refundableThis can take a minuteAfter that the domain renews by itself, at the price then.The price has changed. Nothing was bought.The domain can no longer be registered. Nothing was bought.The domain is not registered. You can try again.Cloudflare's answer was lost, and the domain may have been bought. Look again to find out.Look againNot known yetWaiting for the registryWaiting for youConfirm the address in the message sent to the registrant.Continue in the dashboardRegisteredLeave while the order is on its way?The domain may be bought all the same. Look for it among your domains later.Leave",
-	[]uint16{
-		9, 14, 37, 19, 6, 7, 10, 6, 6, 12, 11, 12, 7, 9, 10, 13,
-		12, 10, 26, 14, 10, 13, 6, 8, 17, 8, 6, 8, 12, 10, 13, 9,
-		7, 129, 7, 8, 16, 17, 69, 13, 14, 6, 27, 16, 5, 10, 15, 9,
-		5, 7, 16, 8, 6, 11, 55, 78, 60, 40, 56, 8, 99, 4, 24, 29,
-		5, 14, 22, 58, 42, 59, 48, 90, 10, 13, 24, 15, 58, 25, 10, 36,
-		76, 5,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Registrar
+Search domains
+No domains registered with Cloudflare
+No matching domains
+Domain
+Expires
+Auto-renew
+Status
+Active
+Expires soon
+Registering
+Transferring
+Expired
+Suspended
+Redemption
+Being deleted
+Registration
+Registered
+Renew, restore or transfer
+Open dashboard
+Protection
+Transfer lock
+Locked
+Unlocked
+Contacts in WHOIS
+Redacted
+Public
+Contacts
+None on file
+Registrant
+Administrator
+Technical
+Billing
+This domain expires within 30 days, so Cloudflare may charge the account right away, at today's price. Renewals are not refunded.
+Turn on
+Turn off
+Auto-renew is on
+Auto-renew is off
+Cloudflare is still making this change. Refresh in a while to see it.
+Find a domain
+Name or domain
+Search
+Look for a name or a domain
+No domains found
+Price
+First year
+Each year after
+Available
+Taken
+Premium
+In the dashboard
+Not sold
+Closed
+Unavailable
+It is registered already, or kept back by its registry.
+Its registry asks a premium price, and such domains cannot be registered here.
+Domains with this extension are registered in the dashboard.
+Cloudflare does not sell this extension.
+The registry of this extension takes no new domains now.
+Register
+The registry of this extension asks for more about the registrant, which is given in the dashboard.
+Term
+Redact contacts in WHOIS
+The account's default contact
+Total
+Not refundable
+This can take a minute
+After that the domain renews by itself, at the price then.
+The price has changed. Nothing was bought.
+The domain can no longer be registered. Nothing was bought.
+The domain is not registered. You can try again.
+Cloudflare's answer was lost, and the domain may have been bought. Look again to find out.
+Look again
+Not known yet
+Waiting for the registry
+Waiting for you
+Confirm the address in the message sent to the registrant.
+Continue in the dashboard
+Registered
+Leave while the order is on its way?
+The domain may be bought all the same. Look for it among your domains later.
+Leave
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("域名注册搜索域名没有在 Cloudflare 注册的域名没有匹配的域名域名到期自动续费状态有效即将到期注册中转移中已过期已暂停赎回期删除中注册信息注册于续费、赎回或转移打开控制台保护转移锁已锁定未锁定WHOIS 中的联系人已隐藏公开联系人没有记录注册人管理联系人技术联系人账单联系人这个域名 30 天内到期，Cloudflare 可能马上按今天的价格向账户扣款。续费不退款。开启关闭已开启自动续费已关闭自动续费Cloudflare 仍在处理这项更改，请稍后刷新查看。查找域名名称或域名搜索输入名称或域名来查找没有找到域名价格首年之后每年可注册已被注册溢价限控制台不出售停止注册不可注册它已被注册，或由注册局保留。注册局对它收取溢价，这类域名不能在这里注册。这个后缀的域名要在控制台注册。Cloudflare 不出售这个后缀。这个后缀的注册局目前不接受新域名。注册这个后缀的注册局要求提供更多注册人信息，请在控制台填写并注册。年限在 WHOIS 中隐藏联系人账户的默认联系人合计不可退款可能需要一分钟到期后按当时的价格自动续费。价格已变动，没有购买。这个域名不能再注册了，没有购买。这个域名没有注册，可以重试。没有收到 Cloudflare 的答复，域名可能已经买下。请再查一次。再查一次尚不清楚等待注册局等待你操作请在发给注册人的邮件中确认地址。请到控制台继续已注册订单仍在处理，要离开吗？域名仍可能被买下，请稍后在域名列表中查看。离开",
-	[]uint16{
-		12, 12, 36, 21, 6, 6, 12, 6, 6, 12, 9, 9, 9, 9, 9, 9,
-		12, 9, 24, 15, 6, 9, 9, 9, 21, 9, 6, 9, 12, 9, 15, 15,
-		15, 108, 6, 6, 21, 21, 62, 12, 15, 6, 30, 18, 6, 6, 12, 9,
-		12, 6, 12, 9, 12, 12, 42, 66, 45, 35, 51, 6, 93, 6, 28, 24,
-		6, 12, 21, 42, 33, 48, 42, 81, 12, 12, 15, 15, 48, 21, 9, 36,
-		63, 6,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+域名注册
+搜索域名
+没有在 Cloudflare 注册的域名
+没有匹配的域名
+域名
+到期
+自动续费
+状态
+有效
+即将到期
+注册中
+转移中
+已过期
+已暂停
+赎回期
+删除中
+注册信息
+注册于
+续费、赎回或转移
+打开控制台
+保护
+转移锁
+已锁定
+未锁定
+WHOIS 中的联系人
+已隐藏
+公开
+联系人
+没有记录
+注册人
+管理联系人
+技术联系人
+账单联系人
+这个域名 30 天内到期，Cloudflare 可能马上按今天的价格向账户扣款。续费不退款。
+开启
+关闭
+已开启自动续费
+已关闭自动续费
+Cloudflare 仍在处理这项更改，请稍后刷新查看。
+查找域名
+名称或域名
+搜索
+输入名称或域名来查找
+没有找到域名
+价格
+首年
+之后每年
+可注册
+已被注册
+溢价
+限控制台
+不出售
+停止注册
+不可注册
+它已被注册，或由注册局保留。
+注册局对它收取溢价，这类域名不能在这里注册。
+这个后缀的域名要在控制台注册。
+Cloudflare 不出售这个后缀。
+这个后缀的注册局目前不接受新域名。
+注册
+这个后缀的注册局要求提供更多注册人信息，请在控制台填写并注册。
+年限
+在 WHOIS 中隐藏联系人
+账户的默认联系人
+合计
+不可退款
+可能需要一分钟
+到期后按当时的价格自动续费。
+价格已变动，没有购买。
+这个域名不能再注册了，没有购买。
+这个域名没有注册，可以重试。
+没有收到 Cloudflare 的答复，域名可能已经买下。请再查一次。
+再查一次
+尚不清楚
+等待注册局
+等待你操作
+请在发给注册人的邮件中确认地址。
+请到控制台继续
+已注册
+订单仍在处理，要离开吗？
+域名仍可能被买下，请稍后在域名列表中查看。
+离开
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

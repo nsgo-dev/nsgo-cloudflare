@@ -241,25 +241,165 @@ var keyOfText = [numTexts]string{
 	"copiedJson",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Audit logNo entriesPeriodLast 24 hoursLast 7 daysLast 30 daysLast 90 daysLast 18 monthsChosen datesFirst and last dayActionAll changesAll, with viewsAction typeEmail, token name or IPEmail or IPCreateUpdateDeleteViewFiltersWebsite or zone IDAny resultAll productsResource IDExportCSVJSONStopResultSuccessFailedResourceActorIP addressTimeNo access to the audit logReading it takes a sign-in with the Audit Logs: Read permission of this account.IDEmailThroughDashboardAPIAPI tokenAPI keyOAuthOrigin CA keyToken nameToken IDTypeUserAccountCloudflare systemCloudflare staffDelegated serviceZoneZone IDProductScopeRequestMethodAddressStatus codeRay IDUser agentRequest bodyResponse bodyMetadataChangesOldNewNothingCloudflare has no earlier change to compare withCloudflare did not log what changedCopy JSONEntry copied",
-	[]uint16{
-		9, 10, 6, 13, 11, 12, 12, 14, 12, 18, 6, 11, 15, 11, 23, 11,
-		6, 6, 6, 4, 7, 18, 10, 12, 11, 6, 3, 4, 4, 6, 7, 6,
-		8, 5, 10, 4, 26, 80, 2, 5, 7, 9, 3, 9, 7, 5, 13, 10,
-		8, 4, 4, 7, 17, 16, 17, 4, 7, 7, 5, 7, 6, 7, 11, 6,
-		10, 12, 13, 8, 7, 3, 3, 7, 48, 35, 9, 12,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Audit log
+No entries
+Period
+Last 24 hours
+Last 7 days
+Last 30 days
+Last 90 days
+Last 18 months
+Chosen dates
+First and last day
+Action
+All changes
+All, with views
+Action type
+Email, token name or IP
+Email or IP
+Create
+Update
+Delete
+View
+Filters
+Website or zone ID
+Any result
+All products
+Resource ID
+Export
+CSV
+JSON
+Stop
+Result
+Success
+Failed
+Resource
+Actor
+IP address
+Time
+No access to the audit log
+Reading it takes a sign-in with the Audit Logs: Read permission of this account.
+ID
+Email
+Through
+Dashboard
+API
+API token
+API key
+OAuth
+Origin CA key
+Token name
+Token ID
+Type
+User
+Account
+Cloudflare system
+Cloudflare staff
+Delegated service
+Zone
+Zone ID
+Product
+Scope
+Request
+Method
+Address
+Status code
+Ray ID
+User agent
+Request body
+Response body
+Metadata
+Changes
+Old
+New
+Nothing
+Cloudflare has no earlier change to compare with
+Cloudflare did not log what changed
+Copy JSON
+Entry copied
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("审计日志没有记录时间段最近 24 小时最近 7 天最近 30 天最近 90 天最近 18 个月指定日期起止日期操作所有更改全部，含查看操作类型邮箱、令牌名称或 IP邮箱或 IP创建更新删除查看筛选网站名称或 ID所有结果所有产品资源 ID导出CSVJSON停止结果成功失败资源操作者IP 地址时间无法查看审计日志登录所用的凭据需要此账户的“审计日志：读取”（Audit Logs: Read）权限。ID邮箱途径控制台APIAPI 令牌API 密钥OAuthOrigin CA 密钥令牌名称令牌 ID类型用户账户Cloudflare 系统Cloudflare 员工委托服务网站网站 ID产品范围请求方法地址状态码Ray ID用户代理请求正文响应正文元数据更改旧值新值无Cloudflare 没有更早的更改可供比较Cloudflare 没有记录更改的内容复制 JSON已复制记录",
-	[]uint16{
-		12, 12, 9, 16, 12, 13, 13, 16, 12, 12, 6, 12, 18, 12, 27, 12,
-		6, 6, 6, 6, 6, 18, 12, 12, 9, 6, 3, 4, 6, 6, 6, 6,
-		6, 9, 9, 6, 24, 97, 2, 6, 6, 9, 3, 10, 10, 5, 16, 12,
-		9, 6, 6, 6, 17, 17, 12, 6, 9, 6, 6, 6, 6, 6, 9, 6,
-		12, 12, 12, 9, 6, 6, 6, 3, 44, 38, 11, 15,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+审计日志
+没有记录
+时间段
+最近 24 小时
+最近 7 天
+最近 30 天
+最近 90 天
+最近 18 个月
+指定日期
+起止日期
+操作
+所有更改
+全部，含查看
+操作类型
+邮箱、令牌名称或 IP
+邮箱或 IP
+创建
+更新
+删除
+查看
+筛选
+网站名称或 ID
+所有结果
+所有产品
+资源 ID
+导出
+CSV
+JSON
+停止
+结果
+成功
+失败
+资源
+操作者
+IP 地址
+时间
+无法查看审计日志
+登录所用的凭据需要此账户的“审计日志：读取”（Audit Logs: Read）权限。
+ID
+邮箱
+途径
+控制台
+API
+API 令牌
+API 密钥
+OAuth
+Origin CA 密钥
+令牌名称
+令牌 ID
+类型
+用户
+账户
+Cloudflare 系统
+Cloudflare 员工
+委托服务
+网站
+网站 ID
+产品
+范围
+请求
+方法
+地址
+状态码
+Ray ID
+用户代理
+请求正文
+响应正文
+元数据
+更改
+旧值
+新值
+无
+Cloudflare 没有更早的更改可供比较
+Cloudflare 没有记录更改的内容
+复制 JSON
+已复制记录
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

@@ -96,7 +96,7 @@ func (c *console) render(cx *core.Scope) core.Node {
 				}, Icon: lucide.Play, Shortcut: "mod+enter", Busy: c.task.Busy, Disabled: func() bool { return len(d1.Split(c.sql.Get())) == 0 }, OnPress: c.run, TestID: "run"})),
 	)
 	return core.Group{
-		ui.ResizablePanelGroup{Axis: base.Vertical, Style: ui.FillRest, Panels: []base.ResizablePanel{
+		ui.ResizablePanelGroup{Axis: base.Vertical, HandleLabel: locales.ResizeResult(cx), Style: ui.FillRest, Panels: []base.ResizablePanel{
 			{Size: func() core.Points { return 220 }, MinSize: 120, Children: []core.Node{write}},
 			{MinSize: 120, Children: []core.Node{core.Dynamic(c.results)}},
 		}},

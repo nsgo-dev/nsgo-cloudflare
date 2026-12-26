@@ -143,21 +143,81 @@ var keyOfText = [numTexts]string{
 	"details",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Security insightsSearch insightsNothing foundNothing archivedNo matchActiveArchivedArchiveRestoreInsight archivedInsight restoredInsightConcernsTypeFoundFound byLast checkedStateResolvedSeverityAll severitiesCriticalModerateLowCompliance violationEmail securityExposed infrastructureInsecure configurationWeak authenticationConfiguration suggestionHow it was foundWhat to doOpen linkDetails",
-	[]uint16{
-		17, 15, 13, 16, 8, 6, 8, 7, 7, 16, 16, 7, 8, 4, 5, 8,
-		12, 5, 8, 8, 14, 8, 8, 3, 20, 14, 22, 22, 19, 24, 16, 10,
-		9, 7,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Security insights
+Search insights
+Nothing found
+Nothing archived
+No match
+Active
+Archived
+Archive
+Restore
+Insight archived
+Insight restored
+Insight
+Concerns
+Type
+Found
+Found by
+Last checked
+State
+Resolved
+Severity
+All severities
+Critical
+Moderate
+Low
+Compliance violation
+Email security
+Exposed infrastructure
+Insecure configuration
+Weak authentication
+Configuration suggestion
+How it was found
+What to do
+Open link
+Details
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("安全洞察搜索洞察没有发现问题没有已归档的洞察没有匹配项待处理已归档归档恢复洞察已归档洞察已恢复洞察涉及对象类型发现时间发现者上次检查状态已解决严重程度所有严重程度严重中等低违反合规要求电子邮件安全暴露的基础设施不安全的配置身份验证薄弱配置建议发现方式处理方法打开链接详细信息",
-	[]uint16{
-		12, 12, 18, 24, 15, 9, 9, 6, 6, 15, 15, 6, 12, 6, 12, 9,
-		12, 6, 9, 12, 18, 6, 6, 3, 18, 18, 21, 18, 18, 12, 12, 12,
-		12, 12,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+安全洞察
+搜索洞察
+没有发现问题
+没有已归档的洞察
+没有匹配项
+待处理
+已归档
+归档
+恢复
+洞察已归档
+洞察已恢复
+洞察
+涉及对象
+类型
+发现时间
+发现者
+上次检查
+状态
+已解决
+严重程度
+所有严重程度
+严重
+中等
+低
+违反合规要求
+电子邮件安全
+暴露的基础设施
+不安全的配置
+身份验证薄弱
+配置建议
+发现方式
+处理方法
+打开链接
+详细信息
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

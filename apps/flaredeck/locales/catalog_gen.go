@@ -147,19 +147,71 @@ var keyOfText = [numTexts]string{
 	"settingsMenu",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Sign outQuitLeave the demoAppearanceSystemLightDarkFileEditViewWindowSettingsCloseLeave without saving?Files on their way stop, and what is not saved is lost.Saved sign-insSaved sign-inAdd another sign-inRemoveRemove this sign-in?Its credentials are deleted from the keychain. They stay valid at Cloudflare.LeaveThe keychain no longer has these credentials. Sign in with them again.New…Find…RefreshBackGoSettings…",
-	[]uint16{
-		8, 4, 14, 10, 6, 5, 4, 4, 4, 4, 6, 8, 5, 21, 55, 14,
-		13, 19, 6, 20, 77, 5, 70, 6, 7, 7, 4, 2, 11,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Sign out
+Quit
+Leave the demo
+Appearance
+System
+Light
+Dark
+File
+Edit
+View
+Window
+Settings
+Close
+Leave without saving?
+Files on their way stop, and what is not saved is lost.
+Saved sign-ins
+Saved sign-in
+Add another sign-in
+Remove
+Remove this sign-in?
+Its credentials are deleted from the keychain. They stay valid at Cloudflare.
+Leave
+The keychain no longer has these credentials. Sign in with them again.
+New…
+Find…
+Refresh
+Back
+Go
+Settings…
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("退出登录退出退出演示外观跟随系统浅色深色文件编辑显示窗口设置关闭不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。已保存的登录已保存的登录添加另一个登录移除移除这个登录？钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。离开钥匙串中已经没有这些凭据，请重新登录。新建…查找…刷新返回前往设置…",
-	[]uint16{
-		12, 6, 12, 6, 12, 6, 6, 6, 6, 6, 6, 6, 6, 21, 66, 18,
-		18, 21, 6, 21, 75, 6, 57, 9, 9, 6, 6, 6, 9,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+退出登录
+退出
+退出演示
+外观
+跟随系统
+浅色
+深色
+文件
+编辑
+显示
+窗口
+设置
+关闭
+不保存就离开？
+正在传输的文件会停止，没有保存的内容会丢失。
+已保存的登录
+已保存的登录
+添加另一个登录
+移除
+移除这个登录？
+钥匙串中的凭据会被删除，但它们在 Cloudflare 仍然有效。
+离开
+钥匙串中已经没有这些凭据，请重新登录。
+新建…
+查找…
+刷新
+返回
+前往
+设置…
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

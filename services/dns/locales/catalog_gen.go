@@ -271,27 +271,189 @@ var keyOfText = [numTexts]string{
 	"discardText",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.",
-	[]uint16{
-		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
-		6, 9, 19, 4, 19, 19, 43, 12, 14, 59, 3, 5, 5, 6, 4, 6,
-		10, 17, 8, 13, 11, 7, 9, 11, 6, 8, 10, 16, 11, 5, 10, 7,
-		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 24,
-		22, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11, 16,
-		10, 19, 120, 22, 3, 10, 7, 63,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+DNS records
+Search records
+Add record
+Edit record
+No DNS records
+No records match
+Type
+Name
+Content
+TTL
+Automatic
+Priority
+Comment
+Proxy through Cloudflare
+Proxied
+DNS only
+Status
+All types
+Delete this record?
+More
+Export zone file…
+Import zone file…
+The file is over 32 MB. Import it in parts.
+Record saved
+Record deleted
+This record was changed elsewhere. Refresh, then try again.
+Tag
+Flags
+Value
+Weight
+Port
+Target
+Parameters
+Certificate usage
+Selector
+Matching type
+Certificate
+Key tag
+Algorithm
+Digest type
+Digest
+Protocol
+Public key
+Fingerprint type
+Fingerprint
+Order
+Preference
+Service
+Regular expression
+Replacement
+Certificate type
+Latitude
+Latitude, degrees
+Latitude, minutes
+Latitude, seconds
+Latitude, north or south
+Longitude
+Longitude, degrees
+Longitude, minutes
+Longitude, seconds
+Longitude, east or west
+Altitude (m)
+Size (m)
+Horizontal precision (m)
+Vertical precision (m)
+Turn on
+Turn off
+Turn off DNSSEC?
+First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.
+On
+Off
+Pending
+Turning off
+Error
+Add the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.
+The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.
+DS record
+Whole record
+Signing key
+Scan for records
+Scan again
+Looking for records
+The scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.
+No other records found
+Add
+Select all
+Discard
+They are taken off this list and not added to your DNS records.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥扫描现有记录重新扫描正在查找记录扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。没有找到其他记录添加全选舍弃它们会从此列表中移除，不会添加到你的 DNS 记录。",
-	[]uint16{
-		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
-		6, 12, 21, 6, 21, 21, 42, 15, 15, 51, 6, 6, 3, 6, 6, 6,
-		6, 12, 9, 12, 6, 12, 6, 12, 6, 6, 6, 12, 6, 6, 12, 6,
-		15, 6, 12, 6, 12, 12, 12, 18, 6, 12, 12, 12, 18, 15, 15, 21,
-		21, 6, 6, 16, 200, 9, 9, 9, 12, 6, 141, 118, 9, 12, 12, 18,
-		12, 18, 125, 24, 6, 6, 6, 68,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+DNS 记录
+搜索记录
+添加记录
+编辑记录
+没有 DNS 记录
+没有匹配的记录
+类型
+名称
+内容
+TTL
+自动
+优先级
+备注
+通过 Cloudflare 代理
+已代理
+仅 DNS
+状态
+所有类型
+删除这条记录？
+更多
+导出区域文件…
+导入区域文件…
+文件超过 32 MB，请拆分后导入。
+记录已保存
+记录已删除
+此记录已在别处更改。请刷新后重试。
+标记
+标志
+值
+权重
+端口
+目标
+参数
+证书用途
+选择器
+匹配类型
+证书
+密钥标签
+算法
+摘要类型
+摘要
+协议
+公钥
+指纹类型
+指纹
+顺序
+优先顺序
+服务
+正则表达式
+替换
+证书类型
+纬度
+纬度，度
+纬度，分
+纬度，秒
+纬度，北或南
+经度
+经度，度
+经度，分
+经度，秒
+经度，东或西
+海拔（米）
+大小（米）
+水平精度（米）
+垂直精度（米）
+开启
+关闭
+关闭 DNSSEC？
+请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。
+已开启
+已关闭
+待生效
+正在关闭
+错误
+请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。
+注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。
+DS 记录
+完整记录
+签名密钥
+扫描现有记录
+重新扫描
+正在查找记录
+扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。
+没有找到其他记录
+添加
+全选
+舍弃
+它们会从此列表中移除，不会添加到你的 DNS 记录。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
