@@ -206,6 +206,6 @@ s := session.New(credentials, session.Config{OnRequest: func(r session.Request) 
 ```
 
 - 它拿不到请求头、查询参数和正文，因此不会接触到凭据或机密。路径里有 ID，也有名称，例如 KV 的键名。
-- 没有收到应答时 `Status` 是 0。
+- 没有收到应答时 `Status` 是 0；`Code` 是 Cloudflare 拒绝请求时给出的错误代码。
 - 它在发送请求的 goroutine 上运行。在界面里使用时，先用 `Scope.Post` 回到引擎的 goroutine，再改动 signal。
 - 实时日志，以及通过 Cloudflare 签名地址传输的文件，不经过它。

@@ -206,6 +206,6 @@ s := session.New(credentials, session.Config{OnRequest: func(r session.Request) 
 ```
 
 - It gets no header, query or body, so no credential or secret reaches it. A path has IDs in it, and names such as a KV key's.
-- `Status` is 0 when no answer came.
+- `Status` is 0 when no answer came, and `Code` is Cloudflare's own for why it refused.
 - It runs on the goroutine that sent the request. In a view, bring what it hears to the engine's goroutine with `Scope.Post` before you touch a signal.
 - Live logs and files that go to or come from an address Cloudflare signed do not pass it.

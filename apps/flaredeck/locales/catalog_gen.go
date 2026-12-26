@@ -70,6 +70,8 @@ var Parameters = map[string][]string{
 	"ProxyNotKept": {"detail"},
 	"Incident":     {"name"},
 	"Incidents":    {"name", "n"},
+	"CrashReports": {"n"},
+	"NotSaved":     {"detail"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -88,6 +90,8 @@ type Translation struct {
 	ProxyNotKept func(detail string) string
 	Incident     func(name string) string
 	Incidents    func(name string, n int) string
+	CrashReports func(n int) string
+	NotSaved     func(detail string) string
 }
 
 var supplyMu sync.Mutex
@@ -168,6 +172,14 @@ const (
 	textNotifications
 	textNotifyWhen
 	textNotifyRefused
+	textSave
+	textDiagnostics
+	textDiagnosticLog
+	textLogHolds
+	textLogSoFar
+	textSaveLog
+	textSaveCrashes
+	textCrashed
 	numTexts
 )
 
@@ -246,6 +258,14 @@ var keyOfText = [numTexts]string{
 	"notifications",
 	"notifyWhen",
 	"notifyRefused",
+	"save",
+	"diagnostics",
+	"diagnosticLog",
+	"logHolds",
+	"logSoFar",
+	"saveLog",
+	"saveCrashes",
+	"crashed",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -322,6 +342,14 @@ Go to…
 Notifications
 When a deployment, a build or a file transfer ends, or a tunnel goes down, while you are in another app
 The system does not let Flaredeck show notifications. Allow them in its settings first.
+Save...
+Diagnostics
+Diagnostic log
+Keeps the time, method, path without IDs, status and duration of each request to Cloudflare in memory, until you quit
+Log so far
+Save the diagnostic log
+Save the crash reports
+Flaredeck closed unexpectedly the last time. You can save the report, to pass on with a description of the problem.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -398,6 +426,14 @@ https://nsgo.dev/zh/cloudflare/docs/
 通知
 你在使用其他应用时，如果部署、构建或文件传输结束，或者隧道断开，就发出通知
 系统不允许 Flaredeck 显示通知，请先在系统设置里允许。
+保存…
+诊断
+诊断日志
+在内存里记录每个 Cloudflare 请求的时间、方法、不含 ID 的路径、状态和耗时，退出后即清除
+目前的日志
+保存诊断日志
+保存崩溃报告
+Flaredeck 上次意外退出。你可以保存报告，反馈问题时一并提供。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -480,6 +516,8 @@ func init() {
 		i18n.MessageSpec{Key: "proxyNotKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "incident", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "incidents", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "crashReports", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "notSaved", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -542,6 +580,12 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Incidents != nil {
 		s.Incidents = t.Incidents
+	}
+	if t.CrashReports != nil {
+		s.CrashReports = t.CrashReports
+	}
+	if t.NotSaved != nil {
+		s.NotSaved = t.NotSaved
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1546,3 +1590,164 @@ func NotifyRefused(cx *core.Scope) string { return textFor(cx, textNotifyRefused
 
 // NotifyRefused is the package's NotifyRefused in the language of msgs.
 func (msgs Messages) NotifyRefused() string { return msgs.text(textNotifyRefused) }
+
+// Save says "Save..."
+// in the language the app shows under cx.
+func Save(cx *core.Scope) string { return textFor(cx, textSave) }
+
+// Save is the package's Save in the language of msgs.
+func (msgs Messages) Save() string { return msgs.text(textSave) }
+
+// Diagnostics says "Diagnostics"
+// in the language the app shows under cx.
+func Diagnostics(cx *core.Scope) string { return textFor(cx, textDiagnostics) }
+
+// Diagnostics is the package's Diagnostics in the language of msgs.
+func (msgs Messages) Diagnostics() string { return msgs.text(textDiagnostics) }
+
+// DiagnosticLog says "Diagnostic log"
+// in the language the app shows under cx.
+func DiagnosticLog(cx *core.Scope) string { return textFor(cx, textDiagnosticLog) }
+
+// DiagnosticLog is the package's DiagnosticLog in the language of msgs.
+func (msgs Messages) DiagnosticLog() string { return msgs.text(textDiagnosticLog) }
+
+// LogHolds says "Keeps the time, method, path without IDs, status and duration of each request to Cloudflare in memory, until you quit"
+// in the language the app shows under cx.
+func LogHolds(cx *core.Scope) string { return textFor(cx, textLogHolds) }
+
+// LogHolds is the package's LogHolds in the language of msgs.
+func (msgs Messages) LogHolds() string { return msgs.text(textLogHolds) }
+
+// LogSoFar says "Log so far"
+// in the language the app shows under cx.
+func LogSoFar(cx *core.Scope) string { return textFor(cx, textLogSoFar) }
+
+// LogSoFar is the package's LogSoFar in the language of msgs.
+func (msgs Messages) LogSoFar() string { return msgs.text(textLogSoFar) }
+
+// SaveLog says "Save the diagnostic log"
+// in the language the app shows under cx.
+func SaveLog(cx *core.Scope) string { return textFor(cx, textSaveLog) }
+
+// SaveLog is the package's SaveLog in the language of msgs.
+func (msgs Messages) SaveLog() string { return msgs.text(textSaveLog) }
+
+// CrashReports says "{n, plural, one {# crash report} other {# crash reports}}"
+// in the language the app shows under cx.
+//
+// How many times the app crashed and left a report.
+func CrashReports(cx *core.Scope, n int) string { return For(cx).CrashReports(n) }
+
+// CrashReports is the package's CrashReports in the language of msgs.
+func (msgs Messages) CrashReports(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CrashReports(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "crashReports", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].CrashReports; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "crashReports", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].CrashReports; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" crash report")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" crash reports")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 份崩溃报告")
+			}
+			return b.String()
+		}
+	}
+}
+
+// SaveCrashes says "Save the crash reports"
+// in the language the app shows under cx.
+func SaveCrashes(cx *core.Scope) string { return textFor(cx, textSaveCrashes) }
+
+// SaveCrashes is the package's SaveCrashes in the language of msgs.
+func (msgs Messages) SaveCrashes() string { return msgs.text(textSaveCrashes) }
+
+// Crashed says "Flaredeck closed unexpectedly the last time. You can save the report, to pass on with a description of the problem."
+// in the language the app shows under cx.
+func Crashed(cx *core.Scope) string { return textFor(cx, textCrashed) }
+
+// Crashed is the package's Crashed in the language of msgs.
+func (msgs Messages) Crashed() string { return msgs.text(textCrashed) }
+
+// NotSaved says "The file could not be saved. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the system's error.
+func NotSaved(cx *core.Scope, detail string) string { return For(cx).NotSaved(detail) }
+
+// NotSaved is the package's NotSaved in the language of msgs.
+func (msgs Messages) NotSaved(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotSaved(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notSaved", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotSaved; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notSaved", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotSaved; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The file could not be saved. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "无法保存文件。" + detail
+		}
+	}
+}

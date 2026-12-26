@@ -59,6 +59,10 @@ type state struct {
 	lock                        lock
 	proxy                       *proxy
 	notices                     notices
+	journal                     *journal
+	// crashes are what earlier launches left as they crashed, and toldCrash the time of the last one the user was told of, in milliseconds.
+	crashes   *core.Signal[[]core.CrashReport]
+	toldCrash preference[int64]
 	// numbered is how many windows there were, each of which has its number.
 	numbered int
 }
@@ -83,11 +87,15 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), all: console.Services(), link: core.NewSignal[*link](app, nil), storedPlace: core.NewPersisted(app, "console.place", console.Place{}, core.PersistOptions{}), storedAccount: core.NewPersisted(app, "console.account", "", core.PersistOptions{}),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		category:   core.NewSignal(app, ""),
-		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app)}
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash")}
 	s.marks = newMarks(app, s)
 	if s.config.HTTPClient == nil {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
 	}
+	if s.config.OnRequest == nil {
+		s.config.OnRequest = s.journal.hear
+	}
+	s.findCrashes()
 	app.SetLocale(s.language.GetUntracked())
 	place := s.storedPlace.GetUntracked()
 	if place.Service == "" {
@@ -176,8 +184,9 @@ func (w *window) view(cx *core.Scope) core.Node {
 		return nil
 	}
 	noticed, troubled := func() bool { return w.notice.Get() != "" }, func() bool { return len(w.news()) > 0 }
-	bars := core.Group{core.Show{When: noticed, Then: w.noticeBar}, below(noticed, core.Show{When: troubled, Then: w.incidentBar})}
-	under := func() bool { return noticed() || troubled() }
+	over := func() bool { return noticed() || w.crashed() }
+	bars := core.Group{core.Show{When: noticed, Then: w.noticeBar}, below(noticed, core.Show{When: w.crashed, Then: w.crashBar}), below(over, core.Show{When: troubled, Then: w.incidentBar})}
+	under := func() bool { return over() || troubled() }
 	w.spoken.Get()
 	ses := w.session.Get()
 	if ses == nil {

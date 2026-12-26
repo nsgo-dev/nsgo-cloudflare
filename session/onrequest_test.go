@@ -56,25 +56,32 @@ func testOnRequest(t *testing.T) {
 		if strings.HasSuffix(r.URL.Path, "/gone") {
 			status = 404
 		}
-		resp := answer(r, status, `{"success":true,"result":[]}`)
+		body := `{"success":true,"result":[]}`
+		if status == 404 {
+			body = `{"success":false,"errors":[{"code":7003,"message":"No route for that URI"}]}`
+		}
+		resp := answer(r, status, body)
 		resp.Header.Set("CF-Ray", "8f2b3c4d5e6f7a8b-NRT")
 		return resp, nil
 	})}, Options: []option.RequestOption{option.WithMaxRetries(0)}})
 	if _, err := s.Accounts(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	_ = s.JSON(t.Context(), http.MethodDelete, "zones/a%2Fb/gone", url.Values{"q": {"1"}}, nil, nil)
+	// What OnRequest is told of a refusal is there for the caller too.
+	if err := s.JSON(t.Context(), http.MethodDelete, "zones/a%2Fb/gone", url.Values{"q": {"1"}}, nil, nil); err == nil || !strings.Contains(err.Error(), "No route for that URI (7003)") {
+		t.Errorf("the refusal is %v", err)
+	}
 	_ = s.JSON(t.Context(), http.MethodPost, "lost", nil, nil, nil)
 	_ = s.WithToken("short-lived").JSON(t.Context(), http.MethodPut, "assets", nil, nil, nil)
 	var got []string
 	for _, r := range h.take() {
-		got = append(got, fmt.Sprintf("%s %s %d %s", r.Method, r.Path, r.Status, r.RayID))
+		got = append(got, fmt.Sprintf("%s %s %d %d %s", r.Method, r.Path, r.Status, r.Code, r.RayID))
 		if r.Duration != 20*time.Millisecond {
 			t.Errorf("%s %s took %v", r.Method, r.Path, r.Duration)
 		}
 	}
 	const ray = " 8f2b3c4d5e6f7a8b-NRT"
-	want := []string{"GET accounts 200" + ray, "GET zones 200" + ray, "DELETE zones/a%2Fb/gone 404" + ray, "POST lost 0 ", "PUT assets 200" + ray}
+	want := []string{"GET accounts 200 0" + ray, "GET zones 200 0" + ray, "DELETE zones/a%2Fb/gone 404 7003" + ray, "POST lost 0 0 ", "PUT assets 200 0" + ray}
 	if !slices.Equal(got, want) {
 		t.Errorf("heard %q, want %q", got, want)
 	}

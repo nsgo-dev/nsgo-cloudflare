@@ -169,6 +169,19 @@ func (s *Server) Handle(pattern string, h Handler) {
 	})
 }
 
+// Pattern is what Handle was given for a request to path, relative to the API's base, without its method: the path with a wildcard for each ID and name in it. It is empty for one the server has no answer for.
+func (s *Server) Pattern(method, path string) string {
+	r, err := http.NewRequest(method, base+"/"+path, nil)
+	if err != nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, pattern := s.mux.Handler(r)
+	_, pattern, _ = strings.Cut(pattern, "/client/v4/")
+	return pattern
+}
+
 // dataset is a GraphQL dataset with what answers the queries of it.
 type dataset struct {
 	name string
