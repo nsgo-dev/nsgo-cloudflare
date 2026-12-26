@@ -395,6 +395,8 @@ const (
 	textCrawlerAssists
 	textCrawlerAiSearch
 	textCrawlerSearch
+	textApoPlugin
+	textApoByDevice
 	textSpeedTests
 	textNoTests
 	textTestPage
@@ -723,6 +725,8 @@ var keyOfText = [numTexts]string{
 	"crawlerAssists",
 	"crawlerAiSearch",
 	"crawlerSearch",
+	"apoPlugin",
+	"apoByDevice",
 	"speedTests",
 	"noTests",
 	"testPage",
@@ -1049,6 +1053,8 @@ gathers for training
 answers questions
 AI search
 search engine
+Needs Cloudflare's plugin in WordPress, which was not found
+Cache by device type
 Speed tests
 No page was tested
 Test a page
@@ -1375,6 +1381,8 @@ AI 爬虫
 回答用户提问
 AI 搜索
 搜索引擎
+需要在 WordPress 中安装 Cloudflare 插件，目前没有检测到
+按设备类型缓存
 速度测试
 还没有测试过页面
 测试页面
@@ -4333,6 +4341,20 @@ func CrawlerSearch(cx *core.Scope) string { return textFor(cx, textCrawlerSearch
 
 // CrawlerSearch is the package's CrawlerSearch in the language of msgs.
 func (msgs Messages) CrawlerSearch() string { return msgs.text(textCrawlerSearch) }
+
+// ApoPlugin says "Needs Cloudflare's plugin in WordPress, which was not found"
+// in the language the app shows under cx.
+func ApoPlugin(cx *core.Scope) string { return textFor(cx, textApoPlugin) }
+
+// ApoPlugin is the package's ApoPlugin in the language of msgs.
+func (msgs Messages) ApoPlugin() string { return msgs.text(textApoPlugin) }
+
+// ApoByDevice says "Cache by device type"
+// in the language the app shows under cx.
+func ApoByDevice(cx *core.Scope) string { return textFor(cx, textApoByDevice) }
+
+// ApoByDevice is the package's ApoByDevice in the language of msgs.
+func (msgs Messages) ApoByDevice() string { return msgs.text(textApoByDevice) }
 
 // SpeedTests says "Speed tests"
 // in the language the app shows under cx.
