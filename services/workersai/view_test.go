@@ -362,7 +362,7 @@ func TestLook(t *testing.T) {
 
 	rank := open(t, cftest.Demo(), 1000, "bge-reranker-base")
 	rank.Press("id:documents")
-	rank.Commit("id:documents", "Cats meow\nA dog barks when a stranger comes near the house\nFish are silent")
+	rank.Commit("id:documents", "Cats meow\nFish are silent\nA dog barks when a stranger comes near the house")
 	ask(rank, "Which animal barks?")
 	rank.WaitFor("id:run-summary", wait)
 	rank.Screenshot("ranking")
