@@ -139,6 +139,9 @@ const (
 	textDate
 	textAmount
 	textKind
+	textCharge
+	textRefund
+	textSubscription
 	textInvoice
 	textLimits
 	textByProduct
@@ -208,6 +211,9 @@ var keyOfText = [numTexts]string{
 	"date",
 	"amount",
 	"kind",
+	"charge",
+	"refund",
+	"subscription",
 	"invoice",
 	"limits",
 	"byProduct",
@@ -275,6 +281,9 @@ Description
 Date
 Amount
 Type
+Charge
+Refund
+Subscription
 Invoice
 Limits
 Workers and Durable Objects
@@ -342,6 +351,9 @@ Cloudflare 只提供按量付费账户的用量
 日期
 金额
 类型
+扣款
+退款
+订阅
 发票
 限额
 Workers 和 Durable Objects
@@ -1153,6 +1165,29 @@ func Kind(cx *core.Scope) string { return textFor(cx, textKind) }
 
 // Kind is the package's Kind in the language of msgs.
 func (msgs Messages) Kind() string { return msgs.text(textKind) }
+
+// Charge says "Charge"
+// in the language the app shows under cx.
+//
+// What an entry of the billing history is, beside a refund.
+func Charge(cx *core.Scope) string { return textFor(cx, textCharge) }
+
+// Charge is the package's Charge in the language of msgs.
+func (msgs Messages) Charge() string { return msgs.text(textCharge) }
+
+// Refund says "Refund"
+// in the language the app shows under cx.
+func Refund(cx *core.Scope) string { return textFor(cx, textRefund) }
+
+// Refund is the package's Refund in the language of msgs.
+func (msgs Messages) Refund() string { return msgs.text(textRefund) }
+
+// Subscription says "Subscription"
+// in the language the app shows under cx.
+func Subscription(cx *core.Scope) string { return textFor(cx, textSubscription) }
+
+// Subscription is the package's Subscription in the language of msgs.
+func (msgs Messages) Subscription() string { return msgs.text(textSubscription) }
 
 // Invoice says "Invoice"
 // in the language the app shows under cx.
