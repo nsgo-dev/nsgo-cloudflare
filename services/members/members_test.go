@@ -491,6 +491,30 @@ func TestUnknownSelf(t *testing.T) {
 	app.WaitFor("text:/^If this is you/", wait)
 }
 
+// TestLateMember opens the menu before the member's own answer comes, which leaves it in place with the item that is pressed next.
+func TestLateMember(t *testing.T) {
+	s, asked, answer := faulty.New(cftest.Demo()), make(chan struct{}), make(chan struct{})
+	lee := named(t, s.Server, "lee@example.com")
+	s.FailNext(faulty.At(http.MethodGet, "/members/"+lee.ID), func(_ *http.Request, ask func() (*http.Response, error)) (*http.Response, error) {
+		close(asked)
+		<-answer
+		return ask()
+	})
+	app := startAs(t, s.Session(), look{})
+	open(t, app, "Lee Park")
+	<-asked
+	app.Press("id:more")
+	app.WaitFor("id:remove", wait)
+	item := app.Find("id:remove").ID
+	close(answer)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:member-page >> id:refresh") })
+	if now := app.Find("id:remove").ID; now != item {
+		t.Fatalf("the item was made anew: view %d, then %d", item, now)
+	}
+	app.Press("id:remove")
+	app.WaitFor("id:confirm-action", wait)
+}
+
 func TestRemove(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s, look{})

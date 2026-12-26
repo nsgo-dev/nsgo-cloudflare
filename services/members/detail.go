@@ -78,22 +78,20 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 }
 
 func (d *detail) menu(cx *core.Scope) core.Node {
-	open := core.NewSignal(cx, false)
-	return core.Dynamic(func(cx *core.Scope) core.Node {
-		text := locales.Remove(cx)
-		items := []core.Node{kit.InDashboard(cx, kit.DashMembers.In(d.AccountID))}
+	invited := func() bool { return !d.isMe(d.now()) && d.now().Status != Accepted }
+	remove := func() string {
 		switch {
 		case d.isMe(d.now()):
-			text = locales.Leave(cx)
-		case d.now().Status != Accepted:
-			text = locales.Withdraw(cx)
-			if len(d.now().Policies) > 0 {
-				items = append(items, ui.MenuItem{Text: locales.InviteAgain(cx), Icon: lucide.Send, TestID: "again", OnSelect: d.again})
-			}
+			return locales.Leave(cx)
+		case invited():
+			return locales.Withdraw(cx)
 		}
-		items = append(items, ui.MenuItem{Text: text, Icon: lucide.UserMinus, Variant: ui.MenuItemDanger, TestID: "remove", OnSelect: d.remove})
-		return kit.More(open, locales.More(cx), items...)
-	})
+		return locales.Remove(cx)
+	}
+	return kit.MoreWhile(locales.More(cx),
+		kit.Choice{When: func() bool { return true }, Item: kit.InDashboard(cx, kit.DashMembers.In(d.AccountID))},
+		kit.Choice{When: func() bool { return invited() && len(d.now().Policies) > 0 }, Item: ui.MenuItem{Text: locales.InviteAgain(cx), Icon: lucide.Send, TestID: "again", OnSelect: d.again}},
+		kit.Choice{When: func() bool { return true }, Item: ui.MenuItem{TextFunc: remove, Icon: lucide.UserMinus, Variant: ui.MenuItemDanger, TestID: "remove", OnSelect: d.remove}})
 }
 
 // close takes the member's page away. The answer that ends it may come after its question was closed and another page opened, which stays.
