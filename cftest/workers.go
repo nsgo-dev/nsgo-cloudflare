@@ -43,8 +43,9 @@ type workersDemo struct {
 	observability map[string]any
 	// stored returns its stored log lines, the newest first; nil when it has none.
 	stored func() []map[string]any
-	// load is the requests of its busiest hour.
-	load float64
+	// load is the requests of its busiest hour, and one in every faulty of them fails.
+	load   float64
+	faulty int
 }
 
 type workersModule struct {
@@ -142,7 +143,7 @@ func workersData(s *Server) {
 	}
 	script := func(name string, age time.Duration, load float64, handlers []string, bindings []map[string]any, modules ...workersModule) *workersDemo {
 		at := demoTime.Add(-age)
-		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, bindings: bindings, modules: modules, load: load, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
+		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, bindings: bindings, modules: modules, load: load, faulty: 400, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
 			fields: map[string]any{"id": name, "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
 				"compatibility_date": "2026-11-02", "last_deployed_from": "wrangler", "logpush": false, "has_modules": true, "has_assets": false}}
 		if len(modules) == 0 {
@@ -153,7 +154,7 @@ func workersData(s *Server) {
 		return d
 	}
 
-	api := script("acme-api", 0, 4200, []string{"fetch", "scheduled"}, []map[string]any{
+	api := script("acme-api", 0, 2800, []string{"fetch", "scheduled"}, []map[string]any{
 		{"type": "service", "name": "AUTH", "service": "auth", "environment": "production"},
 		{"type": "d1", "name": "DB", "id": "7f3c1a52-0f0b-4a8e-9c57-2c5b7a9d1e42", "database_id": "7f3c1a52-0f0b-4a8e-9c57-2c5b7a9d1e42"},
 		{"type": "kv_namespace", "name": "PROFILES", "namespace_id": "0f2ac74b498b48028cb68387c421e279"},
@@ -193,12 +194,13 @@ func workersData(s *Server) {
 
 	scripts := []*workersDemo{
 		api,
-		script("auth", 26*time.Hour, 3900, []string{"fetch"}, []map[string]any{{"type": "secret_text", "name": "SIGNING_KEY"}}),
+		script("auth", 26*time.Hour, 2600, []string{"fetch"}, []map[string]any{{"type": "secret_text", "name": "SIGNING_KEY"}}),
 		script("docs-search", 4*24*time.Hour, 260, []string{"fetch"}, []map[string]any{{"type": "vectorize", "name": "INDEX", "index_name": "docs"}, {"type": "ai", "name": "AI"}}),
-		script("image-resizer", 12*24*time.Hour, 900, []string{"fetch"}, []map[string]any{{"type": "images", "name": "IMAGES"}}),
+		script("image-resizer", 12*24*time.Hour, 600, []string{"fetch"}, []map[string]any{{"type": "images", "name": "IMAGES"}}),
 		script("order-queue", 40*24*time.Hour, 120, []string{"queue"}, []map[string]any{}),
 		script("webhooks", 95*24*time.Hour, 45, []string{"fetch", "email"}, []map[string]any{}),
 	}
+	scripts[5].faulty = 9
 	// They are many, and few tests ask for them.
 	api.stored = sync.OnceValue(func() []map[string]any {
 		return workersStored(s, "acme-api", "api.example.com", api.versions[1]["id"].(string), workersRuns)
@@ -478,11 +480,36 @@ func workersData(s *Server) {
 			Variables struct{ Script, From, To string }
 		}
 		r.Decode(&in)
-		load := 0.0
-		if d := find(in.Variables.Script); d != nil {
-			load = d.load
+		d := find(in.Variables.Script)
+		if d == nil {
+			d = &workersDemo{}
 		}
-		return workersNumbers(load, in.Variables.From, in.Variables.To)
+		hours, requests, failed := d.numbers(in.Variables.From, in.Variables.To)
+		total := []map[string]any{}
+		if requests > 0 {
+			total = append(total, map[string]any{"sum": map[string]any{"requests": requests, "errors": failed, "subrequests": requests * 2}, "quantiles": map[string]any{"cpuTimeP50": 2140.0, "cpuTimeP99": 18730.0}})
+		}
+		return workersGraph(map[string]any{"total": total, "hours": hours})
+	})
+	// The account's usage asks for both kinds of requests at once.
+	s.HandleGraphQL("pagesFunctionsInvocationsAdaptiveGroups", func(r *Request) Response {
+		var in struct {
+			Variables struct{ Account, Midnight, From, To string }
+		}
+		r.Decode(&in)
+		sum := func(n int) []map[string]any { return []map[string]any{{"sum": map[string]any{"requests": n}}} }
+		today, rows := 0, []map[string]any{}
+		if in.Variables.Account != AccountID {
+			return workersGraph(map[string]any{"workers": rows, "pages": rows, "scripts": rows})
+		}
+		for _, d := range scripts {
+			_, n, _ := d.numbers(in.Variables.Midnight, in.Variables.To)
+			today += n
+			if _, n, failed := d.numbers(in.Variables.From, in.Variables.To); n > 0 {
+				rows = append(rows, map[string]any{"dimensions": map[string]any{"scriptName": d.fields["id"]}, "sum": map[string]any{"requests": n, "errors": failed}})
+			}
+		}
+		return workersGraph(map[string]any{"workers": sum(today), "pages": sum(today / 40), "scripts": rows})
 	})
 
 	tails := map[string]bool{}
@@ -646,27 +673,27 @@ func workersUpload(r *Request) (metadata workersMetadata, modules []workersModul
 	return metadata, modules, nil
 }
 
-// workersNumbers are a day's requests, quiet at night, with one bad hour.
-func workersNumbers(load float64, from, to string) Response {
+// workersGraph is the answer to a query of an account's analytics.
+func workersGraph(account map[string]any) Response {
+	return graph(map[string]any{"viewer": map[string]any{"accounts": []any{account}}}, "")
+}
+
+// numbers are the script's requests of each hour, quiet at night, with one bad hour, and their sums.
+func (d *workersDemo) numbers(from, to string) (hours []map[string]any, requests, failed int) {
 	start, _ := time.Parse(time.RFC3339, from)
 	end, _ := time.Parse(time.RFC3339, to)
 	shape := []float64{.31, .24, .2, .18, .2, .27, .42, .6, .78, .88, .93, .9, .84, .91, 1, .97, .9, .82, .74, .69, .6, .52, .45, .3}
-	hours, requests, failed := []map[string]any{}, 0, 0
-	for i := 0; load > 0 && !start.Add(time.Duration(i)*time.Hour).After(end); i++ {
-		n := int(load * shape[i%24])
-		bad := n / 400
+	hours = []map[string]any{}
+	for i := 0; d.load > 0 && !start.Add(time.Duration(i)*time.Hour).After(end); i++ {
+		n := int(d.load * shape[i%24])
+		bad := n / d.faulty
 		if i%24 == 13 {
 			bad = n / 6
 		}
 		hours = append(hours, map[string]any{"dimensions": map[string]any{"datetimeHour": start.Add(time.Duration(i) * time.Hour)}, "sum": map[string]any{"requests": n, "errors": bad}})
 		requests, failed = requests+n, failed+bad
 	}
-	total := []map[string]any{}
-	if requests > 0 {
-		total = append(total, map[string]any{"sum": map[string]any{"requests": requests, "errors": failed, "subrequests": requests * 2}, "quantiles": map[string]any{"cpuTimeP50": 2140.0, "cpuTimeP99": 18730.0}})
-	}
-	body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{"total": total, "hours": hours}}}}, "errors": nil})
-	return Raw("application/json", body)
+	return hours, requests, failed
 }
 
 // workersSocket is a tail's connection: the runs that are due when it is read.
