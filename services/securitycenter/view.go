@@ -153,7 +153,7 @@ func (p *page) table(cx *core.Scope, get func() []Insight) core.Node {
 			Columns: []kit.Column[Insight]{
 				{Title: locales.Insight(cx), Flex: 4, Text: Insight.Title},
 				{Title: locales.Concerns(cx), Flex: 3, Text: func(i Insight) string { return i.Subject }},
-				{Title: locales.Type(cx), Flex: 2, Wide: true, Text: func(i Insight) string { return typeText(cx, i.Type) }},
+				{Title: locales.Type(cx), Flex: 3, Wide: true, Text: func(i Insight) string { return typeText(cx, i.Type) }},
 				{Title: locales.Found(cx), Width: 88, Wide: true, Text: func(i Insight) string { return kit.Ago(cx, i.Since) }},
 				{Title: locales.SeverityLabel(cx), Width: 84, Trailing: true, Text: func(i Insight) string { return severityText(cx, i.Severity) }, Cell: func(cx *core.Scope, row func() Insight) core.Node {
 					return severityBadge(cx, func() Severity { return row().Severity })
@@ -286,7 +286,7 @@ func (p *page) context(cx *core.Scope, id string) core.Node {
 		return core.VStack(core.Style{Gap: 6}, core.HStack(core.Style{Gap: 8, Padding: core.Edges{Left: 12}},
 			core.Text{Content: locales.Details(cx), Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}, core.Spacer(), kit.CopyButton(cx, locales.Details(cx), get)),
 			core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusCard, Padding: core.Symmetric(10, 8)}, Children: []core.Node{
-				editor.Editor{Value: get, LanguageFunc: func() string { return "json" }, ReadOnly: true, SoftWrap: true, NoLineNumbers: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 1, MaxRows: 40, ScrollBeyondLastLine: -1, Label: locales.Details(cx), TestID: "context"},
+				editor.Editor{Value: get, LanguageFunc: func() string { return "json" }, ReadOnly: true, SoftWrap: true, NoLineNumbers: true, NoFolding: true, NoActiveLine: true, NoIndentGuides: true, MinRows: 1, MaxRows: 40, ScrollBeyondLastLine: -1, Label: locales.Details(cx), TestID: "context"},
 			}})
 	}}
 }
