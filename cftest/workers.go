@@ -291,8 +291,14 @@ func workersData(s *Server) {
 		domains = slices.DeleteFunc(domains, func(m map[string]any) bool { return m["service"] == name })
 		return Result(nil)
 	})
-	on("GET /settings", func(_ *Request, d *workersDemo) Response {
-		return Result(map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "observability": d.observability, "tags": []string{}})
+	on("GET /settings", func(_ *Request, d *workersDemo) Response { return Result(d.settings()) })
+	on("PATCH /settings", func(r *Request, d *workersDemo) Response {
+		if refused := workersChange(r, d, func(name string) bool { return find(name) != nil }); refused != nil {
+			return *refused
+		}
+		d.fields["last_deployed_from"] = "api"
+		deploy(d, time.Now().UTC(), "api", "", share(addVersion(d, time.Now().UTC(), "api", "upload", ""), 100))
+		return Result(d.settings())
 	})
 	workersSettings(on)
 	workersTelemetry(s, func() []*workersDemo { return scripts })
@@ -321,7 +327,11 @@ func workersData(s *Server) {
 		}
 		return Page(r, list)
 	})
+	stale := Refuse(http.StatusBadRequest, 10215, "Secret edit failed. You attempted to modify a secret, but the latest version of your Worker isn't currently deployed.")
 	on("PUT /secrets", func(r *Request, d *workersDemo) Response {
+		if !d.served() {
+			return stale
+		}
 		var in struct{ Name, Text, Type string }
 		r.Decode(&in)
 		if in.Name == "" {
@@ -339,6 +349,9 @@ func workersData(s *Server) {
 		return Result(one)
 	})
 	on("DELETE /secrets/{secret}", func(r *Request, d *workersDemo) Response {
+		if !d.served() {
+			return stale
+		}
 		kept := slices.DeleteFunc(slices.Clone(d.bindings), func(b map[string]any) bool { return b["name"] == r.PathValue("secret") && b["type"] == "secret_text" })
 		if len(kept) == len(d.bindings) {
 			return Refuse(http.StatusNotFound, 10056, "Secret binding not found.")
