@@ -144,6 +144,7 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 - Publishing again uploads only the files that changed, and keeps the Worker's secrets, bindings, triggers and settings.
 - `Create` does the same for a new script, and fails with `workers.ErrExists` rather than replace one.
 - `UploadVersion` uploads a version that takes no traffic until `Deploy` gives it some. With `KeepAssets` it serves the files of the newest version.
+- `EditableCode` returns the code of a Worker of a single JavaScript module with the version it is of, and `PublishCode` gives changed code all the traffic. It fails with `ErrVersionChanged` when another version was uploaded or deployed meanwhile.
 - For static assets alone, leave out `File`, `Source` and `Modules`.
 - Everything in `Files` becomes public, dotfiles included, unless `Assets.Ignore` leaves it out. With an `.assetsignore` or a `_worker.js` at the top, `Ignore` is required.
 - For a single-page app, set `Assets.NotFoundHandling` to `"single-page-application"`.

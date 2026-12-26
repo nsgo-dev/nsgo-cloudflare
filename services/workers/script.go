@@ -52,6 +52,7 @@ type scriptPage struct {
 	runs        *core.Resource[[]CronRun]
 	secrets     *core.Resource[[]Secret]
 	modules     *core.Resource[[]Module]
+	editing     *codeEdit
 	log         *kit.Live[Event]
 	archive     *archive
 }
@@ -80,6 +81,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.runs = load(s, p.client.CronRuns, tabTriggers)
 	s.secrets = load(s, p.client.Secrets, tabSecrets)
 	s.modules = load(s, p.client.Source, tabCode)
+	s.editing = newCodeEdit(s)
 	s.log = kit.NewLive[Event](cx)
 	s.archive = newArchive(s)
 	p.open[r.script] = s
@@ -106,7 +108,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 			l.Refetch()
 		}
 	}
-	return kit.Page{Title: r.script, Back: func() { p.nav.Pop(1) }, TestID: "worker",
+	return kit.Page{Title: r.script, Back: func() { s.discard(func() { p.nav.Pop(1) }) }, Unsaved: s.editing.changed, TestID: "worker",
 		Actions: []core.Node{
 			// The live log has nothing to load again.
 			core.Show{When: func() bool { return s.tab.Get() != tabLogs || s.archive.shown.Get() }, Then: func(cx *core.Scope) core.Node { return kit.Refresh(cx, loading, refetch) }},
