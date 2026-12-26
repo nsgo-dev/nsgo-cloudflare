@@ -19,11 +19,15 @@ import (
 
 // traffic is the overview's analytics: a total for each metric, and a chart of the one selected.
 type traffic struct {
+	client *Client
+	zoneID string
 	data   *core.Resource[Traffic]
 	period *core.Signal[Period]
 	// metric is the index of the selected one, and hover the point under the pointer, -1 for none.
 	metric, hover *core.Signal[int]
 	width         *core.Signal[core.Points]
+	// refreshes is how often the user asked for the breakdown again.
+	refreshes *core.Signal[int]
 }
 
 // trafficSource is what a load of analytics depends on.
@@ -31,11 +35,16 @@ type trafficSource struct{ period Period }
 
 // newTraffic loads the analytics of the zone while live holds.
 func newTraffic(cx *core.Scope, client *Client, zoneID string, live func() bool) *traffic {
-	t := &traffic{period: core.NewSignal(cx, Last24Hours), metric: core.NewSignal(cx, 0), hover: core.NewSignal(cx, -1), width: core.NewSignal(cx, core.Points(0))}
+	t := &traffic{client: client, zoneID: zoneID, refreshes: core.NewSignal(cx, 0), period: core.NewSignal(cx, Last24Hours), metric: core.NewSignal(cx, 0), hover: core.NewSignal(cx, -1), width: core.NewSignal(cx, core.Points(0))}
 	t.data = core.NewResource(cx, func() (trafficSource, bool) { return trafficSource{t.period.Get()}, live() }, func(ctx context.Context, s trafficSource, _ core.ResourceInfo) (Traffic, error) {
 		return client.Traffic(ctx, zoneID, s.period)
 	})
 	return t
+}
+
+func (t *traffic) refresh() {
+	t.data.Refetch()
+	t.refreshes.Set(t.refreshes.GetUntracked() + 1)
 }
 
 // metric is one of the numbers a zone's traffic has.
@@ -85,7 +94,12 @@ func (t *traffic) section(cx *core.Scope) core.Node {
 						return t.chart(cx, m, get)
 					}))
 				}},
-		}})
+		}},
+		// A refusal of the chart is one of the breakdown too, and without a request there is nothing to divide.
+		core.Show{When: func() bool {
+			d, ok := t.data.Get()
+			return t.data.State() != core.ResourceErrored && (!ok || d.Total.Requests > 0)
+		}, Then: t.breakdown})
 }
 
 // totals are the metrics' sums, which choose what the chart shows.

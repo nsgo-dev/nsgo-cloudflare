@@ -220,6 +220,7 @@ func zonesData(s *Server) {
 	})
 
 	s.HandleGraphQL("httpRequests1", traffic)
+	s.HandleGraphQL("httpRequestsAdaptiveGroups", trafficGroups)
 }
 
 // zoneName is what a zone can be called.
@@ -262,23 +263,110 @@ func traffic(r *Request) Response {
 	if err != nil || err2 != nil {
 		return graph(nil, "cannot parse filter")
 	}
-	points, visitors := []any{}, 0
+	points, visitors, all := []any{}, 0, 0
 	for t := since; t.Before(until); t = t.Add(step) {
-		n := 118_000 * (1 + 0.12*math.Sin(float64(t.YearDay())))
-		if d := t.Weekday(); d == time.Saturday || d == time.Sunday {
-			n *= 0.7
-		}
-		if step == time.Hour {
-			n *= (1 + 0.55*math.Sin(float64(t.Hour()-9)/24*2*math.Pi)) / 24
-		}
+		n := visits(t, step)
 		requests := int(n)
+		all += requests
 		cached := int(n * (0.64 + 0.05*math.Cos(n)))
 		uniques := int(n / 9)
 		visitors += uniques
 		points = append(points, map[string]any{"dimensions": map[string]any{"time": t.Format(layout)}, "uniq": map[string]any{"uniques": uniques},
 			"sum": map[string]any{"requests": requests, "cachedRequests": cached, "bytes": requests * 41_000, "cachedBytes": cached * 47_000, "threats": requests / 640}})
 	}
-	return graph(map[string]any{"viewer": map[string]any{"zones": []any{map[string]any{"total": []any{map[string]any{"uniq": map[string]any{"uniques": visitors * 2 / 3}}}, "points": points}}}}, "")
+	for name, parts := range trafficMaps {
+		if !strings.Contains(in.Query, name) {
+			continue
+		}
+		count := all
+		if name == "browserMap" {
+			// Pages are what browsers show, and the rest are the files in them.
+			count /= 6
+		}
+		return trafficZone(map[string]any{"maps": []any{map[string]any{"sum": map[string]any{"parts": parted(count, parts)}}}})
+	}
+	return trafficZone(map[string]any{"total": []any{map[string]any{"uniq": map[string]any{"uniques": visitors * 2 / 3}}}, "points": points})
+}
+
+// visits is how many requests came in the hour or the day from t on.
+func visits(t time.Time, step time.Duration) float64 {
+	n := 118_000 * (1 + 0.12*math.Sin(float64(t.YearDay())))
+	if d := t.Weekday(); d == time.Saturday || d == time.Sunday {
+		n *= 0.7
+	}
+	if step == time.Hour {
+		n *= (1 + 0.55*math.Sin(float64(t.Hour()-9)/24*2*math.Pi)) / 24
+	}
+	return n
+}
+
+func trafficZone(zone map[string]any) Response {
+	return graph(map[string]any{"viewer": map[string]any{"zones": []any{zone}}}, "")
+}
+
+// portion is what a part of the traffic has in common, and how many of ten thousand requests are in it.
+type portion struct {
+	name any
+	of   int
+}
+
+// trafficMaps are the parts the hourly and daily groups keep.
+var trafficMaps = map[string][]portion{
+	"countryMap":        {{"US", 3410}, {"DE", 1290}, {"JP", 1120}, {"GB", 860}, {"FR", 640}, {"IN", 580}, {"BR", 430}, {"CA", 390}, {"NL", 310}, {"AU", 260}, {"SG", 220}, {"XX", 170}, {"T1", 90}, {"SE", 130}, {"ES", 60}, {"PL", 40}},
+	"responseStatusMap": {{200, 8020}, {304, 870}, {301, 420}, {404, 380}, {403, 160}, {499, 60}, {503, 50}, {522, 40}},
+	"contentTypeMap":    {{"js", 2480}, {"html", 1930}, {"webp", 1720}, {"css", 1240}, {"json", 1180}, {"png", 620}, {"svg", 410}, {"empty", 260}, {"woff2", 160}},
+	"browserMap":        {{"Chrome", 4730}, {"MobileSafari", 2110}, {"ChromeMobile", 1480}, {"Safari", 690}, {"Firefox", 480}, {"Edge", 310}, {"Unknown", 200}},
+}
+
+// trafficDimensions are the parts of single requests, of which the paths leave out those too rare to name.
+var trafficDimensions = map[string][]portion{
+	"clientRequestPath": {{"/", 1420}, {"/api/v1/products", 1180}, {"/assets/app.js", 960}, {"/assets/app.css", 910}, {"/products", 640}, {"/api/v1/cart", 520}, {"/images/hero.webp", 480}, {"/checkout", 210}, {"/favicon.ico", 190}, {"/wp-login.php", 120},
+		{"/blog/2026/how-we-moved-our-image-pipeline-to-workers-and-what-it-cost", 90}, {"/robots.txt", 70}, {"/sitemap.xml", 40}, {"/api/v1/search", 380}, {"/account", 160}, {"/.env", 30}},
+	"clientRequestHTTPHost": {{"example.com", 5310}, {"www.example.com", 2440}, {"api.example.com", 1960}, {"staging.example.com", 290}},
+}
+
+// parted is count requests as the elements of a map.
+func parted(count int, parts []portion) []any {
+	var out []any
+	for _, p := range parts {
+		out = append(out, map[string]any{"name": p.name, "count": count * p.of / 10_000})
+	}
+	return out
+}
+
+// trafficGroups answers the groups of single requests, which reach 31 days back and 30 at once.
+func trafficGroups(r *Request) Response {
+	var in struct {
+		Query     string            `json:"query"`
+		Variables map[string]string `json:"variables"`
+	}
+	r.Decode(&in)
+	since, err := time.Parse(time.RFC3339, in.Variables["since"])
+	until, err2 := time.Parse(time.RFC3339, in.Variables["until"])
+	switch {
+	case err != nil || err2 != nil:
+		return graph(nil, "error parsing args")
+	case time.Since(since) > 31*24*time.Hour:
+		return graph(nil, "cannot request data older than 2678400s")
+	case until.Sub(since) > 30*24*time.Hour:
+		return graph(nil, "query time range is too large. Time range can't be wider than 2592000s")
+	}
+	all := 0.0
+	for t := since; t.Before(until); t = t.Add(time.Hour) {
+		all += visits(t, time.Hour)
+	}
+	groups := []any{}
+	for name, parts := range trafficDimensions {
+		if !strings.Contains(in.Query, name) {
+			continue
+		}
+		parts = slices.Clone(parts)
+		slices.SortFunc(parts, func(a, b portion) int { return b.of - a.of })
+		for _, p := range parts[:min(len(parts), 15)] {
+			groups = append(groups, map[string]any{"count": int(all) * p.of / 10_000, "dimensions": map[string]any{"name": p.name}})
+		}
+	}
+	return trafficZone(map[string]any{"all": []any{map[string]any{"count": int(all)}}, "groups": groups})
 }
 
 // jsonKind is what v is in JSON, which a setting's value always stays.

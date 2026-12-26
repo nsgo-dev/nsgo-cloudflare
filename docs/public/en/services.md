@@ -13,7 +13,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 
 | Section | Package | Covers |
 | --- | --- | --- |
-| Domains | `zones` | Websites: status, traffic, cache, SSL/TLS, network settings |
+| Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS, network settings |
 | | `registrar` | Domains registered with Cloudflare: expiry, auto-renew, transfer lock, contacts; finding others and registering them |
 | Compute | `workers` | Scripts, versions and rollback, secrets, cron triggers, domains and routes, metrics, live logs, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |

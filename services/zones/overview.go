@@ -43,7 +43,7 @@ func (s *site) overview(cx *core.Scope, first Zone, back func()) kit.Page {
 	refresh := kit.Refresh(cx, func() bool { return o.zone.Loading() || o.quick.busy() }, func() {
 		o.zone.Refetch()
 		o.quick.resource.Refetch()
-		t.data.Refetch()
+		t.refresh()
 	})
 	return kit.Page{TitleFunc: func() string { z, _ := o.zone.Get(); return z.Name }, TestID: "zone-page", Back: back, Actions: []core.Node{refresh, o.menu(cx)},
 		Body: core.Group{o.confirm, kit.Async[Zone]{Resource: o.zone, Then: func(cx *core.Scope, get func() Zone) core.Node {
