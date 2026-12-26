@@ -42,6 +42,11 @@ func sourceTitle(cx *core.Scope, source string) string {
 		return "Vectorize"
 	case SourceWorkflow:
 		return "Workflows"
+	// The form offers neither, whose events Cloudflare does not list.
+	case "images":
+		return "Images"
+	case "stream":
+		return "Stream"
 	}
 	return source
 }
