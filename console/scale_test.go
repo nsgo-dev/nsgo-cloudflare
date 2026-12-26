@@ -54,6 +54,7 @@ func TestLargeAccount(t *testing.T) {
 		"kv":             {account + "storage/kv/namespaces", "id", "title", "namespace", 1000, 100},
 		"hyperdrive":     {account + "hyperdrive/configs", "id", "name", "config", 500, 100},
 		"vectorize":      {account + "vectorize/v2/indexes", "name", "name", "index", 500, 0},
+		"aisearch":       {account + "ai-search/namespaces/default/instances", "id", "id", "instance", 1000, 100},
 		"access":         {account + "access/apps", "id", "name", "app", 1000, 100},
 		"gateway":        {account + "gateway/rules", "id", "name", "policy", 500, 0},
 		"tunnels":        {account + "cfd_tunnel", "id", "name", "tunnel", 500, 100},

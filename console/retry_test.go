@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
@@ -149,6 +150,14 @@ func TestOnce(t *testing.T) {
 			_, err := webanalytics.NewClient(s).CreateRule(ctx, "a", "r", webanalytics.Rule{Host: "example.com"})
 			return err
 		},
+		"search instance": func() error {
+			_, err := aisearch.NewClient(s).Create(ctx, "a", aisearch.Instance{Ref: aisearch.Ref{Namespace: "default", ID: "docs"}})
+			return err
+		},
+		"search sync": func() error {
+			_, err := aisearch.NewClient(s).Sync(ctx, "a", aisearch.Ref{Namespace: "default", ID: "docs"})
+			return err
+		},
 		"store": func() error { _, err := secretsstore.NewClient(s).CreateStore(ctx, "a", "main"); return err },
 		"secret": func() error {
 			_, err := secretsstore.NewClient(s).Create(ctx, "a", "s", secretsstore.Secret{Name: "KEY"}, "v")
@@ -200,6 +209,7 @@ func TestGone(t *testing.T) {
 		"profile":       func() error { return devices.NewClient(s).DeleteProfile(ctx, "a", "p") },
 		"workflow":      func() error { return workflows.NewClient(s).Delete(ctx, "a", "w") },
 		"configuration": func() error { return hyperdrive.NewClient(s).Delete(ctx, "a", "c") },
+		"search":        func() error { return aisearch.NewClient(s).Delete(ctx, "a", aisearch.Ref{Namespace: "n", ID: "i"}) },
 		"index":         func() error { return vectorize.NewClient(s).Delete(ctx, "a", "i") },
 		"store":         func() error { return secretsstore.NewClient(s).DeleteStore(ctx, "a", "s") },
 		"secret":        func() error { return secretsstore.NewClient(s).Delete(ctx, "a", "s", "k") },
