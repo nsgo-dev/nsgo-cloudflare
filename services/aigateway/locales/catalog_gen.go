@@ -76,6 +76,20 @@ var Parameters = map[string][]string{
 	"SecretTaken":         {"name"},
 	"SecretLeft":          {"name"},
 	"DeleteTheseLogsText": {"filters"},
+	"RetriesOf":           {"n"},
+	"ForEach":             {"key"},
+	"ExitTo":              {"name", "n"},
+	"ExitEnds":            {"name"},
+	"RenameText":          {"model"},
+	"DeleteRouteText":     {"model"},
+	"DeployText":          {"model"},
+	"BadJson":             {"line", "error_"},
+	"ModelN":              {"n"},
+	"PartOf":              {"what", "n"},
+	"MoveUp":              {"name"},
+	"MoveDown":            {"name"},
+	"RemoveModel":         {"name"},
+	"SlugNote":            {"slug"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -105,6 +119,20 @@ type Translation struct {
 	SecretTaken         func(name string) string
 	SecretLeft          func(name string) string
 	DeleteTheseLogsText func(filters string) string
+	RetriesOf           func(n int) string
+	ForEach             func(key string) string
+	ExitTo              func(name string, n int) string
+	ExitEnds            func(name string) string
+	RenameText          func(model string) string
+	DeleteRouteText     func(model string) string
+	DeployText          func(model string) string
+	BadJson             func(line int, error_ string) string
+	ModelN              func(n int) string
+	PartOf              func(what string, n int) string
+	MoveUp              func(name string) string
+	MoveDown            func(name string) string
+	RemoveModel         func(name string) string
+	SlugNote            func(slug string) string
 }
 
 var supplyMu sync.Mutex
@@ -270,6 +298,56 @@ const (
 	textRating
 	textGoodAnswer
 	textBadAnswer
+	textRoutes
+	textNoRoutes
+	textAddRoute
+	textRouteAdded
+	textLive
+	textNotLive
+	textLiveVersion
+	textNoLive
+	textVersions
+	textInvalid
+	textNoSteps
+	textYes
+	textNo
+	textCondition
+	textSplit
+	textWithin
+	textOver
+	textRename
+	textRenameRoute
+	textRouteRenamed
+	textDeleteRoute
+	textDeleteRouteTitle
+	textRouteDeleted
+	textEdit
+	textMakeLive
+	textDeployTitle
+	textVersionLive
+	textVersionSaved
+	textLiveElsewhere
+	textVersionUnknown
+	textNotFlow
+	textFlow
+	textFallbackChain
+	textFlowReference
+	textAddFallback
+	textTimeout
+	textTimeoutRule
+	textRetriesRule
+	textCustomProviders
+	textNoCustoms
+	textAddProvider
+	textAddProviderTitle
+	textProviderAdded
+	textSlug
+	textSlugRule
+	textAddressRule
+	textDeleteProvider
+	textDeleteProviderTitle
+	textDeleteProviderText
+	textProviderDeleted
 	numTexts
 )
 
@@ -433,6 +511,56 @@ var keyOfText = [numTexts]string{
 	"rating",
 	"goodAnswer",
 	"badAnswer",
+	"routes",
+	"noRoutes",
+	"addRoute",
+	"routeAdded",
+	"live",
+	"notLive",
+	"liveVersion",
+	"noLive",
+	"versions",
+	"invalid",
+	"noSteps",
+	"yes",
+	"no",
+	"condition",
+	"split",
+	"within",
+	"over",
+	"rename",
+	"renameRoute",
+	"routeRenamed",
+	"deleteRoute",
+	"deleteRouteTitle",
+	"routeDeleted",
+	"edit",
+	"makeLive",
+	"deployTitle",
+	"versionLive",
+	"versionSaved",
+	"liveElsewhere",
+	"versionUnknown",
+	"notFlow",
+	"flow",
+	"fallbackChain",
+	"flowReference",
+	"addFallback",
+	"timeout",
+	"timeoutRule",
+	"retriesRule",
+	"customProviders",
+	"noCustoms",
+	"addProvider",
+	"addProviderTitle",
+	"providerAdded",
+	"slug",
+	"slugRule",
+	"addressRule",
+	"deleteProvider",
+	"deleteProviderTitle",
+	"deleteProviderText",
+	"providerDeleted",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -594,6 +722,56 @@ Logs deleted
 Rating
 Good answer
 Bad answer
+Routes
+No dynamic routes
+Add route
+Route added
+Live
+Not live
+Live version
+No version is live
+Versions
+Invalid
+No steps
+Yes
+No
+Condition
+Percentage split
+Within
+Over
+Rename…
+Rename route
+Route renamed
+Delete route…
+Delete this route?
+Route deleted
+Edit
+Make live
+Make this version live?
+Version is live
+Version saved
+Someone else made another version live. Go back and look at it, then try again.
+The version was made, but Cloudflare does not say which it is. Go back and choose it from the versions.
+Enter a list of elements: [ … ].
+Flow
+Fallback chain
+What a flow can have
+Add fallback
+Timeout in seconds
+Enter a number above 0.
+Enter a whole number from 0.
+Custom providers
+No custom providers
+Add provider
+Add custom provider
+Provider added
+Slug
+Use letters, digits, _ and hyphens.
+Enter an address that starts with https://.
+Delete provider…
+Delete this provider?
+Requests that go to it through any gateway fail from then on.
+Provider deleted
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -755,6 +933,56 @@ Cloudflare 按这些筛选条件找到的日志不一致，因此没有删除任
 评价
 回答得好
 回答得不好
+路由
+没有动态路由
+添加路由
+路由已添加
+已上线
+未上线
+当前版本
+没有上线的版本
+版本
+无效
+没有步骤
+是
+否
+条件
+按比例分流
+未超出
+超出
+重命名…
+重命名路由
+路由已重命名
+删除路由…
+删除此路由？
+路由已删除
+编辑
+上线
+上线此版本？
+版本已上线
+版本已保存
+其他人上线了另一个版本。请返回查看，然后重试。
+版本已创建，但 Cloudflare 没有说明是哪一个。请返回，在版本列表中选择。
+请输入元素列表：[ … ]。
+流程
+后备链
+流程可包含的内容
+添加后备模型
+超时（秒）
+请输入大于 0 的数字。
+请输入 0 或更大的整数。
+自定义提供商
+没有自定义提供商
+添加提供商
+添加自定义提供商
+提供商已添加
+标识
+请使用字母、数字、_ 和连字符。
+请输入以 https:// 开头的地址。
+删除提供商…
+删除此提供商？
+此后，经由任何网关发往它的请求都会失败。
+提供商已删除
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -848,6 +1076,20 @@ func init() {
 		i18n.MessageSpec{Key: "secretTaken", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "secretLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTheseLogsText", Params: []i18n.Param{{Name: "filters", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "retriesOf", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "forEach", Params: []i18n.Param{{Name: "key", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "exitTo", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "exitEnds", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "renameText", Params: []i18n.Param{{Name: "model", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteRouteText", Params: []i18n.Param{{Name: "model", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deployText", Params: []i18n.Param{{Name: "model", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "badJson", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}, {Name: "error", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "modelN", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "partOf", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "moveUp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moveDown", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeModel", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "slugNote", Params: []i18n.Param{{Name: "slug", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -943,6 +1185,48 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteTheseLogsText != nil {
 		s.DeleteTheseLogsText = t.DeleteTheseLogsText
+	}
+	if t.RetriesOf != nil {
+		s.RetriesOf = t.RetriesOf
+	}
+	if t.ForEach != nil {
+		s.ForEach = t.ForEach
+	}
+	if t.ExitTo != nil {
+		s.ExitTo = t.ExitTo
+	}
+	if t.ExitEnds != nil {
+		s.ExitEnds = t.ExitEnds
+	}
+	if t.RenameText != nil {
+		s.RenameText = t.RenameText
+	}
+	if t.DeleteRouteText != nil {
+		s.DeleteRouteText = t.DeleteRouteText
+	}
+	if t.DeployText != nil {
+		s.DeployText = t.DeployText
+	}
+	if t.BadJson != nil {
+		s.BadJson = t.BadJson
+	}
+	if t.ModelN != nil {
+		s.ModelN = t.ModelN
+	}
+	if t.PartOf != nil {
+		s.PartOf = t.PartOf
+	}
+	if t.MoveUp != nil {
+		s.MoveUp = t.MoveUp
+	}
+	if t.MoveDown != nil {
+		s.MoveDown = t.MoveDown
+	}
+	if t.RemoveModel != nil {
+		s.RemoveModel = t.RemoveModel
+	}
+	if t.SlugNote != nil {
+		s.SlugNote = t.SlugNote
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3002,3 +3286,993 @@ func BadAnswer(cx *core.Scope) string { return textFor(cx, textBadAnswer) }
 
 // BadAnswer is the package's BadAnswer in the language of msgs.
 func (msgs Messages) BadAnswer() string { return msgs.text(textBadAnswer) }
+
+// Routes says "Routes"
+// in the language the app shows under cx.
+func Routes(cx *core.Scope) string { return textFor(cx, textRoutes) }
+
+// Routes is the package's Routes in the language of msgs.
+func (msgs Messages) Routes() string { return msgs.text(textRoutes) }
+
+// NoRoutes says "No dynamic routes"
+// in the language the app shows under cx.
+func NoRoutes(cx *core.Scope) string { return textFor(cx, textNoRoutes) }
+
+// NoRoutes is the package's NoRoutes in the language of msgs.
+func (msgs Messages) NoRoutes() string { return msgs.text(textNoRoutes) }
+
+// AddRoute says "Add route"
+// in the language the app shows under cx.
+func AddRoute(cx *core.Scope) string { return textFor(cx, textAddRoute) }
+
+// AddRoute is the package's AddRoute in the language of msgs.
+func (msgs Messages) AddRoute() string { return msgs.text(textAddRoute) }
+
+// RouteAdded says "Route added"
+// in the language the app shows under cx.
+func RouteAdded(cx *core.Scope) string { return textFor(cx, textRouteAdded) }
+
+// RouteAdded is the package's RouteAdded in the language of msgs.
+func (msgs Messages) RouteAdded() string { return msgs.text(textRouteAdded) }
+
+// Live says "Live"
+// in the language the app shows under cx.
+func Live(cx *core.Scope) string { return textFor(cx, textLive) }
+
+// Live is the package's Live in the language of msgs.
+func (msgs Messages) Live() string { return msgs.text(textLive) }
+
+// NotLive says "Not live"
+// in the language the app shows under cx.
+func NotLive(cx *core.Scope) string { return textFor(cx, textNotLive) }
+
+// NotLive is the package's NotLive in the language of msgs.
+func (msgs Messages) NotLive() string { return msgs.text(textNotLive) }
+
+// LiveVersion says "Live version"
+// in the language the app shows under cx.
+func LiveVersion(cx *core.Scope) string { return textFor(cx, textLiveVersion) }
+
+// LiveVersion is the package's LiveVersion in the language of msgs.
+func (msgs Messages) LiveVersion() string { return msgs.text(textLiveVersion) }
+
+// NoLive says "No version is live"
+// in the language the app shows under cx.
+func NoLive(cx *core.Scope) string { return textFor(cx, textNoLive) }
+
+// NoLive is the package's NoLive in the language of msgs.
+func (msgs Messages) NoLive() string { return msgs.text(textNoLive) }
+
+// Versions says "Versions"
+// in the language the app shows under cx.
+func Versions(cx *core.Scope) string { return textFor(cx, textVersions) }
+
+// Versions is the package's Versions in the language of msgs.
+func (msgs Messages) Versions() string { return msgs.text(textVersions) }
+
+// Invalid says "Invalid"
+// in the language the app shows under cx.
+func Invalid(cx *core.Scope) string { return textFor(cx, textInvalid) }
+
+// Invalid is the package's Invalid in the language of msgs.
+func (msgs Messages) Invalid() string { return msgs.text(textInvalid) }
+
+// NoSteps says "No steps"
+// in the language the app shows under cx.
+func NoSteps(cx *core.Scope) string { return textFor(cx, textNoSteps) }
+
+// NoSteps is the package's NoSteps in the language of msgs.
+func (msgs Messages) NoSteps() string { return msgs.text(textNoSteps) }
+
+// RetriesOf says "{n, plural, =0 {no retries} one {# retry} other {# retries}}"
+// in the language the app shows under cx.
+func RetriesOf(cx *core.Scope, n int) string { return For(cx).RetriesOf(n) }
+
+// RetriesOf is the package's RetriesOf in the language of msgs.
+func (msgs Messages) RetriesOf(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RetriesOf(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "retriesOf", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RetriesOf; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "retriesOf", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RetriesOf; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("no retries")
+			default:
+				switch i18n.Cardinal("en", float64(n)) {
+				case i18n.One:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" retry")
+				default:
+					b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+					b.WriteString(" retries")
+				}
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch {
+			case n == 0:
+				b.WriteString("不重试")
+			default:
+				switch i18n.Cardinal("zh-Hans", float64(n)) {
+				default:
+					b.WriteString("重试 ")
+					b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+					b.WriteString(" 次")
+				}
+			}
+			return b.String()
+		}
+	}
+}
+
+// Yes says "Yes"
+// in the language the app shows under cx.
+func Yes(cx *core.Scope) string { return textFor(cx, textYes) }
+
+// Yes is the package's Yes in the language of msgs.
+func (msgs Messages) Yes() string { return msgs.text(textYes) }
+
+// No says "No"
+// in the language the app shows under cx.
+func No(cx *core.Scope) string { return textFor(cx, textNo) }
+
+// No is the package's No in the language of msgs.
+func (msgs Messages) No() string { return msgs.text(textNo) }
+
+// Condition says "Condition"
+// in the language the app shows under cx.
+func Condition(cx *core.Scope) string { return textFor(cx, textCondition) }
+
+// Condition is the package's Condition in the language of msgs.
+func (msgs Messages) Condition() string { return msgs.text(textCondition) }
+
+// Split says "Percentage split"
+// in the language the app shows under cx.
+func Split(cx *core.Scope) string { return textFor(cx, textSplit) }
+
+// Split is the package's Split in the language of msgs.
+func (msgs Messages) Split() string { return msgs.text(textSplit) }
+
+// ForEach says "for each {key}"
+// in the language the app shows under cx.
+//
+// Whose requests a limit counts together; key is the name of a field, such as metadata.userId.
+func ForEach(cx *core.Scope, key string) string { return For(cx).ForEach(key) }
+
+// ForEach is the package's ForEach in the language of msgs.
+func (msgs Messages) ForEach(key string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ForEach(key))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "forEach", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ForEach; f != nil {
+					return f(key)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "forEach", key); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ForEach; f != nil {
+					return f(key)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "for each " + msgs.arg(key)
+		case "zh-Hans":
+			return "按 " + key + " 分别计算"
+		}
+	}
+}
+
+// Within says "Within"
+// in the language the app shows under cx.
+func Within(cx *core.Scope) string { return textFor(cx, textWithin) }
+
+// Within is the package's Within in the language of msgs.
+func (msgs Messages) Within() string { return msgs.text(textWithin) }
+
+// Over says "Over"
+// in the language the app shows under cx.
+func Over(cx *core.Scope) string { return textFor(cx, textOver) }
+
+// Over is the package's Over in the language of msgs.
+func (msgs Messages) Over() string { return msgs.text(textOver) }
+
+// ExitTo says "{name} → step {n, number}"
+// in the language the app shows under cx.
+//
+// Where a request goes from a step; name is how it went, such as Yes, Failed or 10%.
+func ExitTo(cx *core.Scope, name string, n int) string { return For(cx).ExitTo(name, n) }
+
+// ExitTo is the package's ExitTo in the language of msgs.
+func (msgs Messages) ExitTo(name string, n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ExitTo(name, n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "exitTo", name, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ExitTo; f != nil {
+					return f(name, n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "exitTo", name, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ExitTo; f != nil {
+					return f(name, n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " → step " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return name + " → 第 " + i18n.FormatNumber("zh-Hans", float64(n)) + " 步"
+		}
+	}
+}
+
+// ExitEnds says "{name} → end"
+// in the language the app shows under cx.
+//
+// As exitTo, where the route ends.
+func ExitEnds(cx *core.Scope, name string) string { return For(cx).ExitEnds(name) }
+
+// ExitEnds is the package's ExitEnds in the language of msgs.
+func (msgs Messages) ExitEnds(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ExitEnds(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "exitEnds", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ExitEnds; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "exitEnds", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ExitEnds; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " → end"
+		case "zh-Hans":
+			return name + " → 结束"
+		}
+	}
+}
+
+// Rename says "Rename…"
+// in the language the app shows under cx.
+func Rename(cx *core.Scope) string { return textFor(cx, textRename) }
+
+// Rename is the package's Rename in the language of msgs.
+func (msgs Messages) Rename() string { return msgs.text(textRename) }
+
+// RenameRoute says "Rename route"
+// in the language the app shows under cx.
+func RenameRoute(cx *core.Scope) string { return textFor(cx, textRenameRoute) }
+
+// RenameRoute is the package's RenameRoute in the language of msgs.
+func (msgs Messages) RenameRoute() string { return msgs.text(textRenameRoute) }
+
+// RenameText says "Requests for the model {model} fail from then on."
+// in the language the app shows under cx.
+func RenameText(cx *core.Scope, model string) string { return For(cx).RenameText(model) }
+
+// RenameText is the package's RenameText in the language of msgs.
+func (msgs Messages) RenameText(model string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RenameText(model))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "renameText", model); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RenameText; f != nil {
+					return f(model)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "renameText", model); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RenameText; f != nil {
+					return f(model)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Requests for the model " + msgs.arg(model) + " fail from then on."
+		case "zh-Hans":
+			return "此后，请求模型 " + model + " 会失败。"
+		}
+	}
+}
+
+// RouteRenamed says "Route renamed"
+// in the language the app shows under cx.
+func RouteRenamed(cx *core.Scope) string { return textFor(cx, textRouteRenamed) }
+
+// RouteRenamed is the package's RouteRenamed in the language of msgs.
+func (msgs Messages) RouteRenamed() string { return msgs.text(textRouteRenamed) }
+
+// DeleteRoute says "Delete route…"
+// in the language the app shows under cx.
+func DeleteRoute(cx *core.Scope) string { return textFor(cx, textDeleteRoute) }
+
+// DeleteRoute is the package's DeleteRoute in the language of msgs.
+func (msgs Messages) DeleteRoute() string { return msgs.text(textDeleteRoute) }
+
+// DeleteRouteTitle says "Delete this route?"
+// in the language the app shows under cx.
+func DeleteRouteTitle(cx *core.Scope) string { return textFor(cx, textDeleteRouteTitle) }
+
+// DeleteRouteTitle is the package's DeleteRouteTitle in the language of msgs.
+func (msgs Messages) DeleteRouteTitle() string { return msgs.text(textDeleteRouteTitle) }
+
+// DeleteRouteText says "All its versions go too. Requests for the model {model} fail from then on."
+// in the language the app shows under cx.
+func DeleteRouteText(cx *core.Scope, model string) string { return For(cx).DeleteRouteText(model) }
+
+// DeleteRouteText is the package's DeleteRouteText in the language of msgs.
+func (msgs Messages) DeleteRouteText(model string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteRouteText(model))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteRouteText", model); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteRouteText; f != nil {
+					return f(model)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteRouteText", model); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteRouteText; f != nil {
+					return f(model)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "All its versions go too. Requests for the model " + msgs.arg(model) + " fail from then on."
+		case "zh-Hans":
+			return "它的所有版本也会一并删除。此后，请求模型 " + model + " 会失败。"
+		}
+	}
+}
+
+// RouteDeleted says "Route deleted"
+// in the language the app shows under cx.
+func RouteDeleted(cx *core.Scope) string { return textFor(cx, textRouteDeleted) }
+
+// RouteDeleted is the package's RouteDeleted in the language of msgs.
+func (msgs Messages) RouteDeleted() string { return msgs.text(textRouteDeleted) }
+
+// Edit says "Edit"
+// in the language the app shows under cx.
+func Edit(cx *core.Scope) string { return textFor(cx, textEdit) }
+
+// Edit is the package's Edit in the language of msgs.
+func (msgs Messages) Edit() string { return msgs.text(textEdit) }
+
+// MakeLive says "Make live"
+// in the language the app shows under cx.
+func MakeLive(cx *core.Scope) string { return textFor(cx, textMakeLive) }
+
+// MakeLive is the package's MakeLive in the language of msgs.
+func (msgs Messages) MakeLive() string { return msgs.text(textMakeLive) }
+
+// DeployTitle says "Make this version live?"
+// in the language the app shows under cx.
+func DeployTitle(cx *core.Scope) string { return textFor(cx, textDeployTitle) }
+
+// DeployTitle is the package's DeployTitle in the language of msgs.
+func (msgs Messages) DeployTitle() string { return msgs.text(textDeployTitle) }
+
+// DeployText says "Requests for the model {model} get it from then on."
+// in the language the app shows under cx.
+func DeployText(cx *core.Scope, model string) string { return For(cx).DeployText(model) }
+
+// DeployText is the package's DeployText in the language of msgs.
+func (msgs Messages) DeployText(model string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeployText(model))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deployText", model); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeployText; f != nil {
+					return f(model)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deployText", model); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeployText; f != nil {
+					return f(model)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Requests for the model " + msgs.arg(model) + " get it from then on."
+		case "zh-Hans":
+			return "此后，请求模型 " + model + " 会使用此版本。"
+		}
+	}
+}
+
+// VersionLive says "Version is live"
+// in the language the app shows under cx.
+func VersionLive(cx *core.Scope) string { return textFor(cx, textVersionLive) }
+
+// VersionLive is the package's VersionLive in the language of msgs.
+func (msgs Messages) VersionLive() string { return msgs.text(textVersionLive) }
+
+// VersionSaved says "Version saved"
+// in the language the app shows under cx.
+func VersionSaved(cx *core.Scope) string { return textFor(cx, textVersionSaved) }
+
+// VersionSaved is the package's VersionSaved in the language of msgs.
+func (msgs Messages) VersionSaved() string { return msgs.text(textVersionSaved) }
+
+// LiveElsewhere says "Someone else made another version live. Go back and look at it, then try again."
+// in the language the app shows under cx.
+func LiveElsewhere(cx *core.Scope) string { return textFor(cx, textLiveElsewhere) }
+
+// LiveElsewhere is the package's LiveElsewhere in the language of msgs.
+func (msgs Messages) LiveElsewhere() string { return msgs.text(textLiveElsewhere) }
+
+// VersionUnknown says "The version was made, but Cloudflare does not say which it is. Go back and choose it from the versions."
+// in the language the app shows under cx.
+func VersionUnknown(cx *core.Scope) string { return textFor(cx, textVersionUnknown) }
+
+// VersionUnknown is the package's VersionUnknown in the language of msgs.
+func (msgs Messages) VersionUnknown() string { return msgs.text(textVersionUnknown) }
+
+// BadJson says "Line {line, number}: {error}"
+// in the language the app shows under cx.
+//
+// error is what the JSON parser says, in English.
+func BadJson(cx *core.Scope, line int, error_ string) string { return For(cx).BadJson(line, error_) }
+
+// BadJson is the package's BadJson in the language of msgs.
+func (msgs Messages) BadJson(line int, error_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BadJson(line, error_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "badJson", line, error_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BadJson; f != nil {
+					return f(line, error_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "badJson", line, error_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BadJson; f != nil {
+					return f(line, error_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Line " + msgs.arg(i18n.FormatNumber("en", float64(line))) + ": " + msgs.arg(error_)
+		case "zh-Hans":
+			return "第 " + i18n.FormatNumber("zh-Hans", float64(line)) + " 行：" + error_
+		}
+	}
+}
+
+// NotFlow says "Enter a list of elements: [ … ]."
+// in the language the app shows under cx.
+func NotFlow(cx *core.Scope) string { return textFor(cx, textNotFlow) }
+
+// NotFlow is the package's NotFlow in the language of msgs.
+func (msgs Messages) NotFlow() string { return msgs.text(textNotFlow) }
+
+// Flow says "Flow"
+// in the language the app shows under cx.
+func Flow(cx *core.Scope) string { return textFor(cx, textFlow) }
+
+// Flow is the package's Flow in the language of msgs.
+func (msgs Messages) Flow() string { return msgs.text(textFlow) }
+
+// FallbackChain says "Fallback chain"
+// in the language the app shows under cx.
+func FallbackChain(cx *core.Scope) string { return textFor(cx, textFallbackChain) }
+
+// FallbackChain is the package's FallbackChain in the language of msgs.
+func (msgs Messages) FallbackChain() string { return msgs.text(textFallbackChain) }
+
+// FlowReference says "What a flow can have"
+// in the language the app shows under cx.
+func FlowReference(cx *core.Scope) string { return textFor(cx, textFlowReference) }
+
+// FlowReference is the package's FlowReference in the language of msgs.
+func (msgs Messages) FlowReference() string { return msgs.text(textFlowReference) }
+
+// AddFallback says "Add fallback"
+// in the language the app shows under cx.
+func AddFallback(cx *core.Scope) string { return textFor(cx, textAddFallback) }
+
+// AddFallback is the package's AddFallback in the language of msgs.
+func (msgs Messages) AddFallback() string { return msgs.text(textAddFallback) }
+
+// ModelN says "Model {n, number}"
+// in the language the app shows under cx.
+func ModelN(cx *core.Scope, n int) string { return For(cx).ModelN(n) }
+
+// ModelN is the package's ModelN in the language of msgs.
+func (msgs Messages) ModelN(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ModelN(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "modelN", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ModelN; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "modelN", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ModelN; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Model " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "模型 " + i18n.FormatNumber("zh-Hans", float64(n))
+		}
+	}
+}
+
+// PartOf says "{what} of model {n, number}"
+// in the language the app shows under cx.
+//
+// The name of a field for a screen reader; what is the field's label, such as Timeout in seconds.
+func PartOf(cx *core.Scope, what string, n int) string { return For(cx).PartOf(what, n) }
+
+// PartOf is the package's PartOf in the language of msgs.
+func (msgs Messages) PartOf(what string, n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PartOf(what, n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "partOf", what, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PartOf; f != nil {
+					return f(what, n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "partOf", what, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PartOf; f != nil {
+					return f(what, n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(what) + " of model " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "模型 " + i18n.FormatNumber("zh-Hans", float64(n)) + " 的" + what
+		}
+	}
+}
+
+// MoveUp says "Move {name} up"
+// in the language the app shows under cx.
+func MoveUp(cx *core.Scope, name string) string { return For(cx).MoveUp(name) }
+
+// MoveUp is the package's MoveUp in the language of msgs.
+func (msgs Messages) MoveUp(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoveUp(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moveUp", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoveUp; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moveUp", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoveUp; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(name) + " up"
+		case "zh-Hans":
+			return "上移" + name
+		}
+	}
+}
+
+// MoveDown says "Move {name} down"
+// in the language the app shows under cx.
+func MoveDown(cx *core.Scope, name string) string { return For(cx).MoveDown(name) }
+
+// MoveDown is the package's MoveDown in the language of msgs.
+func (msgs Messages) MoveDown(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoveDown(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moveDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoveDown; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moveDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoveDown; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(name) + " down"
+		case "zh-Hans":
+			return "下移" + name
+		}
+	}
+}
+
+// RemoveModel says "Remove {name}"
+// in the language the app shows under cx.
+func RemoveModel(cx *core.Scope, name string) string { return For(cx).RemoveModel(name) }
+
+// RemoveModel is the package's RemoveModel in the language of msgs.
+func (msgs Messages) RemoveModel(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveModel(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeModel", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveModel; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeModel", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveModel; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除" + name
+		}
+	}
+}
+
+// Timeout says "Timeout in seconds"
+// in the language the app shows under cx.
+func Timeout(cx *core.Scope) string { return textFor(cx, textTimeout) }
+
+// Timeout is the package's Timeout in the language of msgs.
+func (msgs Messages) Timeout() string { return msgs.text(textTimeout) }
+
+// TimeoutRule says "Enter a number above 0."
+// in the language the app shows under cx.
+func TimeoutRule(cx *core.Scope) string { return textFor(cx, textTimeoutRule) }
+
+// TimeoutRule is the package's TimeoutRule in the language of msgs.
+func (msgs Messages) TimeoutRule() string { return msgs.text(textTimeoutRule) }
+
+// RetriesRule says "Enter a whole number from 0."
+// in the language the app shows under cx.
+func RetriesRule(cx *core.Scope) string { return textFor(cx, textRetriesRule) }
+
+// RetriesRule is the package's RetriesRule in the language of msgs.
+func (msgs Messages) RetriesRule() string { return msgs.text(textRetriesRule) }
+
+// CustomProviders says "Custom providers"
+// in the language the app shows under cx.
+func CustomProviders(cx *core.Scope) string { return textFor(cx, textCustomProviders) }
+
+// CustomProviders is the package's CustomProviders in the language of msgs.
+func (msgs Messages) CustomProviders() string { return msgs.text(textCustomProviders) }
+
+// NoCustoms says "No custom providers"
+// in the language the app shows under cx.
+func NoCustoms(cx *core.Scope) string { return textFor(cx, textNoCustoms) }
+
+// NoCustoms is the package's NoCustoms in the language of msgs.
+func (msgs Messages) NoCustoms() string { return msgs.text(textNoCustoms) }
+
+// AddProvider says "Add provider"
+// in the language the app shows under cx.
+func AddProvider(cx *core.Scope) string { return textFor(cx, textAddProvider) }
+
+// AddProvider is the package's AddProvider in the language of msgs.
+func (msgs Messages) AddProvider() string { return msgs.text(textAddProvider) }
+
+// AddProviderTitle says "Add custom provider"
+// in the language the app shows under cx.
+func AddProviderTitle(cx *core.Scope) string { return textFor(cx, textAddProviderTitle) }
+
+// AddProviderTitle is the package's AddProviderTitle in the language of msgs.
+func (msgs Messages) AddProviderTitle() string { return msgs.text(textAddProviderTitle) }
+
+// ProviderAdded says "Provider added"
+// in the language the app shows under cx.
+func ProviderAdded(cx *core.Scope) string { return textFor(cx, textProviderAdded) }
+
+// ProviderAdded is the package's ProviderAdded in the language of msgs.
+func (msgs Messages) ProviderAdded() string { return msgs.text(textProviderAdded) }
+
+// Slug says "Slug"
+// in the language the app shows under cx.
+func Slug(cx *core.Scope) string { return textFor(cx, textSlug) }
+
+// Slug is the package's Slug in the language of msgs.
+func (msgs Messages) Slug() string { return msgs.text(textSlug) }
+
+// SlugRule says "Use letters, digits, _ and hyphens."
+// in the language the app shows under cx.
+func SlugRule(cx *core.Scope) string { return textFor(cx, textSlugRule) }
+
+// SlugRule is the package's SlugRule in the language of msgs.
+func (msgs Messages) SlugRule() string { return msgs.text(textSlugRule) }
+
+// SlugNote says "Requests name it {slug}."
+// in the language the app shows under cx.
+//
+// slug is what a request has for this provider, such as custom-acme.
+func SlugNote(cx *core.Scope, slug string) string { return For(cx).SlugNote(slug) }
+
+// SlugNote is the package's SlugNote in the language of msgs.
+func (msgs Messages) SlugNote(slug string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SlugNote(slug))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "slugNote", slug); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SlugNote; f != nil {
+					return f(slug)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "slugNote", slug); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SlugNote; f != nil {
+					return f(slug)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Requests name it " + msgs.arg(slug) + "."
+		case "zh-Hans":
+			return "请求中的名称是 " + slug + "。"
+		}
+	}
+}
+
+// AddressRule says "Enter an address that starts with https://."
+// in the language the app shows under cx.
+func AddressRule(cx *core.Scope) string { return textFor(cx, textAddressRule) }
+
+// AddressRule is the package's AddressRule in the language of msgs.
+func (msgs Messages) AddressRule() string { return msgs.text(textAddressRule) }
+
+// DeleteProvider says "Delete provider…"
+// in the language the app shows under cx.
+func DeleteProvider(cx *core.Scope) string { return textFor(cx, textDeleteProvider) }
+
+// DeleteProvider is the package's DeleteProvider in the language of msgs.
+func (msgs Messages) DeleteProvider() string { return msgs.text(textDeleteProvider) }
+
+// DeleteProviderTitle says "Delete this provider?"
+// in the language the app shows under cx.
+func DeleteProviderTitle(cx *core.Scope) string { return textFor(cx, textDeleteProviderTitle) }
+
+// DeleteProviderTitle is the package's DeleteProviderTitle in the language of msgs.
+func (msgs Messages) DeleteProviderTitle() string { return msgs.text(textDeleteProviderTitle) }
+
+// DeleteProviderText says "Requests that go to it through any gateway fail from then on."
+// in the language the app shows under cx.
+func DeleteProviderText(cx *core.Scope) string { return textFor(cx, textDeleteProviderText) }
+
+// DeleteProviderText is the package's DeleteProviderText in the language of msgs.
+func (msgs Messages) DeleteProviderText() string { return msgs.text(textDeleteProviderText) }
+
+// ProviderDeleted says "Provider deleted"
+// in the language the app shows under cx.
+func ProviderDeleted(cx *core.Scope) string { return textFor(cx, textProviderDeleted) }
+
+// ProviderDeleted is the package's ProviderDeleted in the language of msgs.
+func (msgs Messages) ProviderDeleted() string { return msgs.text(textProviderDeleted) }

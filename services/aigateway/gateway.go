@@ -25,17 +25,19 @@ type tab uint8
 const (
 	tabLogs tab = iota
 	tabUsage
+	tabRoutes
 	tabKeys
 	tabEndpoints
 )
 
-// gatewayPage is a gateway's logs, numbers, provider keys and URLs.
+// gatewayPage is a gateway's logs, numbers, dynamic routes, provider keys and URLs.
 type gatewayPage struct {
 	*overview
 	cx      *core.Scope
 	gateway *core.Signal[Gateway]
 	tab     *core.Signal[tab]
 	history *history
+	flows   *flows
 	keys    *keyring
 	confirm *kit.Confirm
 
@@ -173,6 +175,9 @@ func newGatewayPage(cx *core.Scope, o *overview, g Gateway) *gatewayPage {
 		next: core.NewSignal(cx, mark{}), loading: core.NewSignal(cx, false), failed: core.NewSignal[error](cx, nil)}
 	usage := core.NewMemo(cx, func() bool { return p.tab.Get() == tabUsage })
 	p.history = newHistory(cx, o.client, g.ID, usage.Get)
+	routes := core.NewMemo(cx, func() bool { return p.tab.Get() == tabRoutes })
+	p.flows = newFlows(cx, o, g.ID, routes.Get)
+	o.wantCustoms.Set(true)
 	keys := core.NewMemo(cx, func() bool { return p.tab.Get() == tabKeys })
 	p.keys = newKeyring(cx, o.client, g.ID, func() bool { return p.gateway.Get().Authentication }, p.confirm, keys.Get)
 	p.first = core.NewResource(cx, func() (filters, bool) { return p.filters(), true }, func(ctx context.Context, f filters, info core.ResourceInfo) (firstPage, error) {
@@ -326,7 +331,7 @@ func (p *gatewayPage) said(f filters) []string {
 		all = append(all, locales.LastMonth(cx))
 	}
 	if f.provider != "" {
-		all = append(all, ProviderName(f.provider))
+		all = append(all, p.providerName(f.provider))
 	}
 	if f.model != "" {
 		all = append(all, f.model)
@@ -368,6 +373,8 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 					return kit.Refresh(cx, func() bool { return p.first.Loading() || p.gateways.Loading() }, func() { p.first.Refetch(); p.gateways.Refetch() })
 				case tabUsage:
 					return kit.Refresh(cx, p.history.usage.Loading, p.history.usage.Refetch)
+				case tabRoutes:
+					return kit.Refresh(cx, p.flows.routes.Loading, p.flows.routes.Refetch)
 				case tabKeys:
 					return kit.Refresh(cx, p.keys.keys.Loading, p.keys.keys.Refetch)
 				}
@@ -386,13 +393,18 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 			core.Show{When: func() bool { return p.tab.Get() == tabKeys }, Then: func(cx *core.Scope) core.Node {
 				return kit.New(ui.Button{Text: locales.AddKey(cx), Icon: lucide.Plus, OnPress: p.keys.add, TestID: "add-key"})
 			}},
+			core.Show{When: func() bool { return p.tab.Get() == tabRoutes }, Then: func(cx *core.Scope) core.Node {
+				return kit.New(ui.Button{Text: locales.AddRoute(cx), Icon: lucide.Plus, OnPress: p.flows.add, TestID: "add-route"})
+			}},
 		},
 		Body: core.Group{core.VStack(ui.FillRest,
-			kit.Bar(ui.Tabs[tab]{Label: id, Value: p.tab.Get, OnChange: p.tab.Set, Options: []ui.Option[tab]{{Value: tabLogs, Label: locales.Logs(cx), TestID: "tab-logs"}, {Value: tabUsage, Label: locales.Analytics(cx), TestID: "tab-analytics"}, {Value: tabKeys, Label: locales.Keys(cx), TestID: "tab-keys"}, {Value: tabEndpoints, Label: locales.Endpoints(cx), TestID: "tab-endpoints"}}, TestID: "tabs"}),
+			core.VStack(core.Style{Padding: core.Edges{Top: 10, Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}, FlexShrink: core.NoShrink}, kit.Strip(cx, ui.Tabs[tab]{Label: id, Value: p.tab.Get, OnChange: p.tab.Set, Options: []ui.Option[tab]{{Value: tabLogs, Label: locales.Logs(cx), TestID: "tab-logs"}, {Value: tabUsage, Label: locales.Analytics(cx), TestID: "tab-analytics"}, {Value: tabRoutes, Label: locales.Routes(cx), TestID: "tab-routes"}, {Value: tabKeys, Label: locales.Keys(cx), TestID: "tab-keys"}, {Value: tabEndpoints, Label: locales.Endpoints(cx), TestID: "tab-endpoints"}}, TestID: "tabs"})),
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				switch p.tab.Get() {
 				case tabUsage:
 					return p.history.view(cx)
+				case tabRoutes:
+					return p.flows.view(cx)
 				case tabKeys:
 					return p.keys.view(cx)
 				case tabEndpoints:
@@ -455,7 +467,7 @@ func (p *gatewayPage) filterBar(cx *core.Scope) core.Node {
 			Style: core.Style{FlexGrow: 2, FlexShrink: core.Shrink(1), FlexBasis: core.Pt(300), MinWidth: core.Pt(0)}}),
 		can(func(f LogFields) bool { return f.Provider.Key != "" }, ui.Select[string]{Label: locales.Provider(cx), Value: p.provider.Get, OnChange: p.provider.Set, Style: share(126), TestID: "provider-filter", OptionsFunc: func() []ui.Option[string] {
 			options := []ui.Option[string]{{Label: locales.AllProviders(cx)}}
-			for _, provider := range sortedProviders(p.rows.Get()) {
+			for _, provider := range p.providers(p.rows.Get()) {
 				options = append(options, ui.Option[string]{Value: provider.Slug, Label: provider.Name})
 			}
 			return options
@@ -492,7 +504,7 @@ func (p *gatewayPage) table(cx *core.Scope) core.Node {
 		Empty: core.Dynamic(p.empty),
 		Columns: []kit.Column[Log]{
 			{Title: locales.Model(cx), Flex: 1, Text: modelText},
-			{Title: locales.Provider(cx), Width: 124, Text: func(l Log) string { return ProviderName(l.Provider) }},
+			{Title: locales.Provider(cx), Width: 124, Text: func(l Log) string { return p.providerName(l.Provider) }},
 			{Title: locales.Time(cx), Width: 132, Text: func(l Log) string {
 				return kit.Date(cx, l.Time.Local(), "MMMdjms")
 			}},
@@ -541,7 +553,7 @@ func (p *gatewayPage) endpoints(cx *core.Scope) core.Node {
 		urls = append(urls, row(locales.TokenHeader(cx), AuthorizationHeader+": Bearer TOKEN", "token-header"))
 	}
 	urls = append(urls, row(locales.Compat(cx), p.client.CompatURL(id), "compat"))
-	for _, provider := range sortedProviders(nil) {
+	for _, provider := range p.providers(nil) {
 		urls = append(urls, row(provider.Name, p.client.ProviderURL(id, provider.Slug), provider.Slug))
 	}
 	return kit.Scroll(

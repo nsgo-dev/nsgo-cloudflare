@@ -435,9 +435,12 @@ var validName = regexp.MustCompile(`^[a-z0-9_]+(?:-[a-z0-9_]+)*$`)
 // ValidName reports whether Cloudflare takes name for a new gateway: lowercase letters, digits and _, with single hyphens between them.
 func ValidName(name string) bool { return len(name) <= MaxName && validName.MatchString(name) }
 
-// sortedProviders is what a filter offers: the documented providers and those of logs, by name.
-func sortedProviders(logs []Log) []Provider {
+// sortedProviders is what a filter offers: the documented providers, the account's own and those of logs, by name.
+func sortedProviders(logs []Log, own []CustomProvider) []Provider {
 	out := slices.Clone(Providers)
+	for _, p := range own {
+		out = append(out, p.Provider())
+	}
 	for _, l := range logs {
 		if l.Provider != "" && !slices.ContainsFunc(out, func(p Provider) bool { return p.Slug == l.Provider }) {
 			out = append(out, Provider{l.Provider, l.Provider})
