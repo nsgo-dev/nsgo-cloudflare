@@ -488,6 +488,12 @@ const (
 	textCloseTitle
 	textCloseText
 	textExceptionRemoved
+	textPreviews
+	textNoPreviews
+	textTags
+	textDeletePreview
+	textDeletePreviewText
+	textPreviewDeleted
 	numTexts
 )
 
@@ -819,6 +825,12 @@ var keyOfText = [numTexts]string{
 	"closeTitle",
 	"closeText",
 	"exceptionRemoved",
+	"previews",
+	"noPreviews",
+	"tags",
+	"deletePreview",
+	"deletePreviewText",
+	"previewDeleted",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -1148,6 +1160,12 @@ Sign-in no longer required
 Remove the exception?
 This application lets people in without sign-in. Without it, the other applications decide who gets in, and where there are none, everyone does.
 Exception removed
+Previews
+No previews
+Tags
+Delete preview…
+Its addresses stop answering. Its deployments, secrets and Durable Objects, with their data, go with it.
+Preview deleted
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1477,6 +1495,12 @@ WebSocket 连接会被拒绝。
 移除这个例外？
 这个应用让人无需登录即可访问。移除后由其他应用决定谁可以进入；如果没有其他应用，所有人都可以进入。
 已移除例外
+预览
+没有预览
+标签
+删除预览…
+它的地址会停止响应。它的部署、密钥和 Durable Object（包括其中的数据）也会一并删除。
+预览已删除
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -6124,3 +6148,45 @@ func (msgs Messages) TurnOffNamed(name string) string {
 		}
 	}
 }
+
+// Previews says "Previews"
+// in the language the app shows under cx.
+func Previews(cx *core.Scope) string { return textFor(cx, textPreviews) }
+
+// Previews is the package's Previews in the language of msgs.
+func (msgs Messages) Previews() string { return msgs.text(textPreviews) }
+
+// NoPreviews says "No previews"
+// in the language the app shows under cx.
+func NoPreviews(cx *core.Scope) string { return textFor(cx, textNoPreviews) }
+
+// NoPreviews is the package's NoPreviews in the language of msgs.
+func (msgs Messages) NoPreviews() string { return msgs.text(textNoPreviews) }
+
+// Tags says "Tags"
+// in the language the app shows under cx.
+func Tags(cx *core.Scope) string { return textFor(cx, textTags) }
+
+// Tags is the package's Tags in the language of msgs.
+func (msgs Messages) Tags() string { return msgs.text(textTags) }
+
+// DeletePreview says "Delete preview…"
+// in the language the app shows under cx.
+func DeletePreview(cx *core.Scope) string { return textFor(cx, textDeletePreview) }
+
+// DeletePreview is the package's DeletePreview in the language of msgs.
+func (msgs Messages) DeletePreview() string { return msgs.text(textDeletePreview) }
+
+// DeletePreviewText says "Its addresses stop answering. Its deployments, secrets and Durable Objects, with their data, go with it."
+// in the language the app shows under cx.
+func DeletePreviewText(cx *core.Scope) string { return textFor(cx, textDeletePreviewText) }
+
+// DeletePreviewText is the package's DeletePreviewText in the language of msgs.
+func (msgs Messages) DeletePreviewText() string { return msgs.text(textDeletePreviewText) }
+
+// PreviewDeleted says "Preview deleted"
+// in the language the app shows under cx.
+func PreviewDeleted(cx *core.Scope) string { return textFor(cx, textPreviewDeleted) }
+
+// PreviewDeleted is the package's PreviewDeleted in the language of msgs.
+func (msgs Messages) PreviewDeleted() string { return msgs.text(textPreviewDeleted) }

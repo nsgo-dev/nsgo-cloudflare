@@ -268,6 +268,8 @@ var places = []struct {
 	{"workers", "triggers", []string{"id:script-acme-api"}, "id:tab-triggers", "id:add-cron"},
 	{"workers", "secrets", []string{"id:script-acme-api"}, "id:tab-secrets", "id:add-secret"},
 	{"workers", "code", []string{"id:script-acme-api"}, "id:tab-code", "id:module"},
+	{"workers", "previews", []string{"id:script-acme-api", "id:more"}, "id:previews", "text:fix/burst-limit"},
+	{"workers", "preview", []string{"id:script-acme-api", "id:more", "id:previews"}, "text:fix/burst-limit", "id:preview-deployment-2"},
 	{"durableobjects", "list", nil, "", "id:namespace-" + cftest.DurableObjectsID},
 	{"durableobjects", "namespace", nil, "id:namespace-" + cftest.DurableObjectsID, "id:namespace-page"},
 	{"durableobjects", "objects", []string{"id:namespace-" + cftest.DurableObjectsID}, "id:tab-objects", "id:with-data"},

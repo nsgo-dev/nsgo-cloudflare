@@ -316,6 +316,7 @@ func workersData(s *Server) {
 		return Result(d.settings())
 	})
 	workersSettings(on)
+	workersPreviews(s, subdomain, func(name string) bool { return find(name) != nil })
 	workersTelemetry(s, func() []*workersDemo { return scripts })
 	on("GET /content/v2", func(_ *Request, d *workersDemo) Response {
 		if len(d.modules) == 0 {

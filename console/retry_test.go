@@ -256,6 +256,7 @@ func TestGone(t *testing.T) {
 		"database":      func() error { return d1.NewClient(s).Delete(ctx, "a", "d") },
 		"project":       func() error { return pages.NewClient(s).DeleteProject(ctx, "a", "p") },
 		"worker":        func() error { return workers.NewClient(s).Delete(ctx, "a", "w", false) },
+		"preview":       func() error { return workers.NewClient(s).DeletePreview(ctx, "a", "w", "p") },
 		"mail rule":     func() error { return email.NewClient(s).DeleteRule(ctx, "z", "r") },
 		"mail address":  func() error { return email.NewClient(s).DeleteAddress(ctx, "a", "d") },
 		"application":   func() error { return access.NewClient(s).DeleteApp(ctx, "a", "p") },
