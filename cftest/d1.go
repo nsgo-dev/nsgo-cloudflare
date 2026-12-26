@@ -682,11 +682,16 @@ func (d *d1Database) selectRows(rest string, params []any) (any, d1Error) {
 			at = append(at, i)
 		}
 		if where, ok := strings.CutPrefix(after, "WHERE "); ok {
+			after = ""
+			if i, _ := d1Outside(where, " ORDER BY "); i >= 0 {
+				where, after = where[:i], where[i+1:]
+			}
 			var err d1Error
 			if at, err = t.match(where, &params); err != "" {
 				return nil, err
 			}
-		} else if order, ok := strings.CutPrefix(after, "ORDER BY "); ok {
+		}
+		if order, ok := strings.CutPrefix(after, "ORDER BY "); ok {
 			first := d1Parts(order, ",")[0]
 			column, down := strings.CutSuffix(first, " DESC")
 			slices.SortStableFunc(at, func(a, b int) int {
@@ -824,27 +829,50 @@ func d1Returning(at []int, returning bool) any {
 	return d1Answer([]string{"1"}, rows, len(at), len(at))
 }
 
-// match are the rows for which every x = ? or x IS ? of where holds. It knows only the conditions the d1 package writes.
+// d1Holds are the comparisons match knows, by how the left side stands to the right one.
+var d1Holds = map[string]func(order int) bool{
+	" = ": func(o int) bool { return o == 0 }, " IS ": func(o int) bool { return o == 0 }, " <> ": func(o int) bool { return o != 0 }, " IS NOT ": func(o int) bool { return o != 0 },
+	" < ": func(o int) bool { return o < 0 }, " <= ": func(o int) bool { return o <= 0 }, " > ": func(o int) bool { return o > 0 }, " >= ": func(o int) bool { return o >= 0 },
+}
+
+// match are the rows for which every condition of where holds. It knows only the conditions the d1 package writes.
 func (t *d1Table) match(where string, params *[]any) ([]int, d1Error) {
-	if where == "" || !strings.HasPrefix(where, "t.") {
+	if !strings.HasPrefix(where, "t.") && !strings.HasPrefix(where, "instr(") {
 		return nil, ""
 	}
-	type term struct {
-		column string
-		value  any
-		other  bool
-	}
-	var terms []term
+	var terms []func(row int) bool
 	for _, part := range d1Parts(where, " AND ") {
-		i, op := d1Outside(part, " = ", " IS ", " <> ")
+		i, op := d1Outside(part, " IS NOT ", " IS ", " = ", " <> ", " < ", " <= ", " > ", " >= ")
 		if i < 0 {
 			return nil, "not authorized"
 		}
-		terms = append(terms, term{part[:i], d1Value(part[i+len(op):], params), op == " <> "})
+		column, value := part[:i], d1Value(part[i+len(op):], params)
+		if text, ok := strings.CutPrefix(column, "instr(lower("); ok {
+			column = strings.TrimSuffix(text, "), lower(?))")
+			sought, _ := d1Value("?", params).(string)
+			first := op == " = "
+			terms = append(terms, func(row int) bool {
+				v := t.cell(row, column)
+				at := strings.Index(strings.ToLower(fmt.Sprint(v)), strings.ToLower(sought))
+				return v != nil && (at == 0 || at > 0 && !first)
+			})
+			continue
+		}
+		if name, ok := strings.CutPrefix(column, `t."`); ok {
+			if name, _ = d1Name(`"` + name); t.column(name) < 0 {
+				return nil, d1Error("no such column: t." + name)
+			}
+			value = t.columns[t.column(name)].store(value)
+		}
+		terms = append(terms, func(row int) bool {
+			v := t.cell(row, column)
+			// Only IS compares with NULL.
+			return d1Holds[op](d1Compare(v, value)) && (v != nil && value != nil || strings.HasPrefix(op, " IS "))
+		})
 	}
 	var at []int
 	for i := range t.rows {
-		if !slices.ContainsFunc(terms, func(m term) bool { return (d1Compare(t.cell(i, m.column), m.value) != 0) != m.other }) {
+		if !slices.ContainsFunc(terms, func(holds func(int) bool) bool { return !holds(i) }) {
 			at = append(at, i)
 		}
 	}

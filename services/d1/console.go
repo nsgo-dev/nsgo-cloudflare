@@ -351,6 +351,6 @@ func (c *console) rowDialog(cx *core.Scope) core.Node {
 		if i < 0 || i >= len(o.Rows) {
 			return nil
 		}
-		return rowInfo(cx, c.open, i, resultColumns(o.Columns), o.Rows[i])
+		return rowInfo(cx, c.open, i, resultColumns(o.Columns), o.Rows[i], nil)
 	})
 }
