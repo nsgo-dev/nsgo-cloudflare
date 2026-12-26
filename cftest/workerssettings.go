@@ -8,7 +8,9 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"regexp"
 	"slices"
+	"time"
 )
 
 const (
@@ -26,12 +28,20 @@ var workersClasses = map[string]map[string]string{
 
 // workersForm is what a change of a script's settings has. What is nil stays.
 type workersForm struct {
-	Bindings *[]map[string]any `json:"bindings"`
+	Bindings           *[]map[string]any `json:"bindings"`
+	CompatibilityDate  *string           `json:"compatibility_date"`
+	CompatibilityFlags *[]string         `json:"compatibility_flags"`
+	Placement          *map[string]any   `json:"placement"`
+	Limits             *map[string]any   `json:"limits"`
 }
 
 // settings are d's as the API gives them.
 func (d *workersDemo) settings() map[string]any {
-	return map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "observability": d.observability, "tags": []string{}}
+	all := map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": d.placement, "logpush": false, "observability": d.observability, "tags": []string{}}
+	if len(d.limits) > 0 {
+		all["limits"] = d.limits
+	}
+	return all
 }
 
 // served reports whether d's newest version takes traffic, which a change of its settings and secrets needs.
@@ -61,18 +71,73 @@ func workersChange(r *Request, d *workersDemo, exists func(name string) bool) *R
 	if err := json.Unmarshal(data, &in); err != nil {
 		return refuse(10021, "%v", err)
 	}
-	if in.Bindings == nil {
-		return nil
+	if refused := in.check(refuse); refused != nil {
+		return refused
 	}
+	if in.Bindings != nil {
+		bound, refused := d.bind(*in.Bindings, exists, refuse)
+		if refused != nil {
+			return refused
+		}
+		d.bindings = bound
+	}
+	if in.CompatibilityDate != nil {
+		d.compat, d.fields["compatibility_date"] = *in.CompatibilityDate, *in.CompatibilityDate
+	}
+	if in.CompatibilityFlags != nil {
+		d.flags = *in.CompatibilityFlags
+	}
+	if in.Placement != nil {
+		d.placement = *in.Placement
+	}
+	if in.Limits != nil {
+		d.limits = *in.Limits
+	}
+	return nil
+}
+
+// refusing makes the refusal of a change.
+type refusing func(code int, format string, args ...any) *Response
+
+var workersFlag = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// check answers with what is wrong with the runtime's settings. The words are the runtime's own for the flags, and else ours.
+func (in *workersForm) check(refuse refusing) *Response {
+	if in.CompatibilityDate != nil {
+		date, err := time.Parse(time.DateOnly, *in.CompatibilityDate)
+		if err != nil {
+			return refuse(10021, "Invalid compatibility date: %s", *in.CompatibilityDate)
+		}
+		if date.After(time.Now().UTC()) {
+			return refuse(10021, "Can't set compatibility date in the future: %s", *in.CompatibilityDate)
+		}
+	}
+	if in.CompatibilityFlags != nil {
+		for _, flag := range *in.CompatibilityFlags {
+			if !workersFlag.MatchString(flag) {
+				return refuse(10021, "No such compatibility flag: %s", flag)
+			}
+		}
+	}
+	if in.Limits != nil {
+		if ms, ok := (*in.Limits)["cpu_ms"].(float64); ok && (ms < 1 || ms > 300_000) {
+			return refuse(10021, "The CPU limit must be between 1 and 300000 ms.")
+		}
+	}
+	return nil
+}
+
+// bind returns the bindings that list makes of d's.
+func (d *workersDemo) bind(list []map[string]any, exists func(name string) bool, refuse refusing) ([]map[string]any, *Response) {
 	bound, names, variables := []map[string]any{}, map[string]bool{}, 0
-	for _, b := range *in.Bindings {
+	for _, b := range list {
 		name, _ := b["name"].(string)
 		text := func(key string) string { v, _ := b[key].(string); return v }
 		if name == "" {
-			return refuse(10052, "A binding needs a name.")
+			return nil, refuse(10052, "A binding needs a name.")
 		}
 		if names[name] {
-			return refuse(10053, "Binding name '%s' already in use. Please use a different name and try again.", name)
+			return nil, refuse(10053, "Binding name '%s' already in use. Please use a different name and try again.", name)
 		}
 		names[name] = true
 		switch b["type"] {
@@ -85,17 +150,17 @@ func workersChange(r *Request, d *workersDemo, exists func(name string) bool) *R
 			b = d.bindings[i]
 		case "plain_text":
 			if len(text("text")) > workersMaxText {
-				return refuse(10054, "Variable '%s' exceeds the size limit of 5 KB.", name)
+				return nil, refuse(10054, "Variable '%s' exceeds the size limit of 5 KB.", name)
 			}
 		case "json":
 			if text, _ := json.Marshal(b["json"]); len(text) > workersMaxText {
-				return refuse(10054, "Variable '%s' exceeds the size limit of 5 KB.", name)
+				return nil, refuse(10054, "Variable '%s' exceeds the size limit of 5 KB.", name)
 			}
 		case "secret_text":
 			b = map[string]any{"name": name, "type": "secret_text"}
 		case "service":
 			if !exists(text("service")) {
-				return refuse(10143, "Service binding '%s' references Worker '%s' which was not found. Verify the Worker exists in your account and that the service name in your configuration is correct.", name, text("service"))
+				return nil, refuse(10143, "Service binding '%s' references Worker '%s' which was not found. Verify the Worker exists in your account and that the service name in your configuration is correct.", name, text("service"))
 			}
 			if b["environment"] == nil {
 				b["environment"] = "production"
@@ -107,7 +172,7 @@ func workersChange(r *Request, d *workersDemo, exists func(name string) bool) *R
 			}
 			namespace := workersClasses[script][text("class_name")]
 			if namespace == "" {
-				return refuse(10061, "Cannot create binding for class '%s' because it is not currently configured to implement Durable Objects. Ensure a --new-class migration has been applied to it.", text("class_name"))
+				return nil, refuse(10061, "Cannot create binding for class '%s' because it is not currently configured to implement Durable Objects. Ensure a --new-class migration has been applied to it.", text("class_name"))
 			}
 			b["namespace_id"] = namespace
 		case "d1":
@@ -119,8 +184,7 @@ func workersChange(r *Request, d *workersDemo, exists func(name string) bool) *R
 		bound = append(bound, b)
 	}
 	if variables > workersMaxBindings {
-		return refuse(10055, "Too many variables and secrets: a Worker can have %d.", workersMaxBindings)
+		return nil, refuse(10055, "Too many variables and secrets: a Worker can have %d.", workersMaxBindings)
 	}
-	d.bindings = bound
-	return nil
+	return bound, nil
 }
