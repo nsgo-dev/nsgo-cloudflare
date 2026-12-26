@@ -78,6 +78,10 @@ func (s *settings) hstsRow(cx *core.Scope, open *core.Signal[bool]) core.Node {
 		if why := s.reason(SecurityHeader); why != "" {
 			return why
 		}
+		if v, _ := s.setting(SecurityHeader); v.Value == "" {
+			// What could not be read is not off.
+			return "—"
+		}
 		if h := s.hsts(); h.Enabled {
 			return locales.HstsOn(cx, kit.Length(cx, h.MaxAge))
 		}

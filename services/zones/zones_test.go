@@ -576,6 +576,8 @@ func TestForbidden(t *testing.T) {
 	if app.Enabled("id:websockets") || app.Exists("id:websockets-row >> text:/lacks the permission/") {
 		t.Fatal("a refused setting is not just disabled")
 	}
+	app = show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 390, nsgotest.Size(390, 1200))
+	app.WaitFor("id:security_header-row >> text:—", 5*time.Second)
 }
 
 func TestCaching(t *testing.T) {
@@ -873,6 +875,7 @@ func TestBreakdown(t *testing.T) {
 	day := app.Find("id:share-api.example.com >> text:%").Text
 	app.Press("id:period-month")
 	app.WaitUntil(5*time.Second, func() bool { return app.Find("id:share-api.example.com >> text:%").Text != day })
+	app.WaitFor("id:shares >> text:Requests", 5*time.Second)
 	app.Press("id:by-browser")
 	app.WaitFor("text:Counted in page views", 5*time.Second)
 	if label := app.Find("id:by-browser").Props.Label; label != "Browsers" {
