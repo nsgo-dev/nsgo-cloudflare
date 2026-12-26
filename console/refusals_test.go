@@ -32,6 +32,7 @@ func startRefused(t *testing.T, width core.Points, locale string, services []con
 var unlisted = map[string]string{
 	"containers": "Containers",
 	"vpc":        "Connectivity Directory",
+	"flagship":   "Flagship",
 }
 
 // TestRefusedServices marks every service that Cloudflare refuses, with what it needs on its page, and none that was not opened. The mark goes once the service loads.

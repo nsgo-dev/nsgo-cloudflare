@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/flagship"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
@@ -142,7 +143,12 @@ func TestOnce(t *testing.T) {
 		"items": func() error {
 			return lists.NewClient(s).Add(ctx, "a", "l", lists.IPs, []lists.Item{{Value: "192.0.2.1"}})
 		},
-		"queue":     func() error { _, err := queues.NewClient(s).Create(ctx, "a", "jobs", queues.Settings{}); return err },
+		"queue":    func() error { _, err := queues.NewClient(s).Create(ctx, "a", "jobs", queues.Settings{}); return err },
+		"flag app": func() error { _, err := flagship.NewClient(s).CreateApp(ctx, "a", "shop"); return err },
+		"flag": func() error {
+			_, err := flagship.NewClient(s).CreateFlag(ctx, "a", "p", flagship.Flag{Key: "f"})
+			return err
+		},
 		"namespace": func() error { _, err := kv.NewClient(s).CreateNamespace(ctx, "a", "cache"); return err },
 		"database":  func() error { _, err := d1.NewClient(s).Create(ctx, "a", "shop", d1.Location{}); return err },
 		"bucket": func() error {
@@ -270,6 +276,8 @@ func TestGone(t *testing.T) {
 		"list":          func() error { return lists.NewClient(s).Delete(ctx, "a", "l") },
 		"items":         func() error { return lists.NewClient(s).Remove(ctx, "a", "l", []string{"i"}) },
 		"queue":         func() error { return queues.NewClient(s).Delete(ctx, "a", "q") },
+		"flag app":      func() error { return flagship.NewClient(s).DeleteApp(ctx, "a", "p") },
+		"flag":          func() error { return flagship.NewClient(s).DeleteFlag(ctx, "a", "p", "f") },
 		"namespace":     func() error { return kv.NewClient(s).DeleteNamespace(ctx, "a", "n") },
 		"key":           func() error { return kv.NewClient(s).Delete(ctx, "a", "n", "k") },
 		"database":      func() error { return d1.NewClient(s).Delete(ctx, "a", "d") },

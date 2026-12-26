@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/durableobjects"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/flagship"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/home"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
@@ -84,6 +85,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"queues": func(s *session.Session, item string, back func()) core.Node {
 		return queues.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"flagship": func(s *session.Session, item string, back func()) core.Node {
+		return flagship.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"r2": func(s *session.Session, item string, back func()) core.Node {
 		return r2.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

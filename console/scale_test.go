@@ -50,6 +50,7 @@ func TestLargeAccount(t *testing.T) {
 		"containers":     {account + "containers/applications", "id", "name", "app", 500, 0},
 		"pages":          {account + "pages/projects", "id", "name", "project", 300, 10},
 		"queues":         {account + "queues", "queue_id", "queue_name", "queue", 1000, 100},
+		"flagship":       {account + "flagship/apps", "id", "name", "app", 500, 0},
 		"r2":             {account + "r2/buckets", "id", "name", "bucket", 1000, 1000},
 		"d1":             {account + "d1/database", "uuid", "name", "database", 2000, 100},
 		"kv":             {account + "storage/kv/namespaces", "id", "title", "namespace", 1000, 100},
