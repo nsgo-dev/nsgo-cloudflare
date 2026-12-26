@@ -35,6 +35,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/realtime"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/stream"
@@ -284,6 +285,8 @@ func TestOnce(t *testing.T) {
 		},
 		"live input":       func() error { _, err := stream.NewClient(s).CreateInput(ctx, "a", stream.Input{Name: "i"}); return err },
 		"live input's key": func() error { _, err := stream.NewClient(s).RotateKeys(ctx, "a", "i"); return err },
+		"SFU app":          func() error { _, err := realtime.NewClient(s).CreateApp(ctx, "a", "x"); return err },
+		"TURN key":         func() error { _, err := realtime.NewClient(s).CreateTURNKey(ctx, "a", "x"); return err },
 		"captions":         func() error { return stream.NewClient(s).Generate(ctx, "a", "v", "en") },
 		"download":         func() error { return stream.NewClient(s).CreateDownload(ctx, "a", "v", stream.SoundOnly) },
 	} {
@@ -354,6 +357,8 @@ func TestGone(t *testing.T) {
 		"captions":      func() error { return stream.NewClient(s).DeleteCaptions(ctx, "a", "v", "en") },
 		"download":      func() error { return stream.NewClient(s).DeleteDownload(ctx, "a", "v", stream.SoundOnly) },
 		"live input":    func() error { return stream.NewClient(s).DeleteInput(ctx, "a", "i") },
+		"SFU app":       func() error { return realtime.NewClient(s).DeleteApp(ctx, "a", "i") },
+		"TURN key":      func() error { return realtime.NewClient(s).DeleteTURNKey(ctx, "a", "i") },
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
 		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
 		"membership":    func() error { return account.NewClient(s).Leave(ctx, "m") },

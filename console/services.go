@@ -39,6 +39,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pipelines"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/realtime"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/registrar"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/rules"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
@@ -140,6 +141,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "stream", Section: locales.Media, Title: locales.Stream, Icon: lucide.Clapperboard, Permissions: []Permission{edit("stream")}, View: func(s *session.Session, a session.Account) core.Node {
 			return stream.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "realtime", Section: locales.Media, Title: locales.Realtime, Icon: lucide.Video, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"Realtime"}, realtime.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, Permissions: []Permission{edit("access"), edit("access_acct"), edit("access_service_token"), read("access_audit_log"), read("teams")}, View: func(s *session.Session, a session.Account) core.Node {
 			return access.View{Session: s, AccountID: a.ID}

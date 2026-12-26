@@ -103,6 +103,8 @@ const (
 	DashImages         Place = "images/hosted"
 	DashStream         Place = "stream/videos"
 	DashInputs         Place = "stream/inputs"
+	DashSFU            Place = "realtime/sfu"
+	DashTURN           Place = "realtime/turn"
 	DashFilters        Place = "one:gateway/policies"
 	DashLocations      Place = "one:gateway/locations"
 	DashFilterLists    Place = "one:team/lists"
