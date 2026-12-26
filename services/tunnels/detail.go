@@ -20,6 +20,7 @@ const (
 	tabHostnames  = "hostnames"
 	tabPrivate    = "private"
 	tabConnectors = "connectors"
+	tabLog        = "log"
 )
 
 // detail is a tunnel's page.
@@ -36,6 +37,7 @@ type detail struct {
 	host       *hostForm
 	removal    *hostRemoval
 	private    *privateRoutes
+	log        *connectorLog
 
 	renaming, rotating, deleting, showing *core.Signal[bool]
 	newName, typed                        *core.Signal[string]
@@ -66,7 +68,7 @@ func newDetail(p *page, cx *core.Scope, t Tunnel) *detail {
 	d.config = core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, t.Remote }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Config, error) {
 		return p.client.Config(ctx, p.AccountID, t.ID)
 	})
-	d.host, d.removal, d.private = newHostForm(d), newHostRemoval(d), newPrivateRoutes(d)
+	d.host, d.removal, d.private, d.log = newHostForm(d), newHostRemoval(d), newPrivateRoutes(d), newConnectorLog(d)
 	return d
 }
 
@@ -119,6 +121,8 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 				return d.private.table(cx)
 			case tabConnectors:
 				return d.links(cx)
+			case tabLog:
+				return d.log.tab(cx)
 			}
 			return d.hostnames(cx)
 		}),
@@ -134,7 +138,7 @@ func (d *detail) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: d.tab.Get, OnChange: d.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabHostnames, locales.Hostnames(cx)), option(tabPrivate, locales.PrivateRoutes(cx)), option(tabConnectors, locales.Connectors(cx))}}
+		option(tabHostnames, locales.Hostnames(cx)), option(tabPrivate, locales.PrivateRoutes(cx)), option(tabConnectors, locales.Connectors(cx)), option(tabLog, locales.LiveLog(cx))}}
 	cx.Effect(func() {
 		labels[d.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})
@@ -294,38 +298,43 @@ func (d *detail) deleteDialog(cx *core.Scope) core.Node {
 		}}
 }
 
-// links is the table of the connectors' connections.
-func (d *detail) links(cx *core.Scope) core.Node {
+// withConnectors shows what then builds while the tunnel has connectors.
+func (d *detail) withConnectors(cx *core.Scope, then func(cx *core.Scope, get func() []Connector) core.Node) core.Node {
 	return kit.Async[[]Connector]{Resource: d.connectors, IsEmpty: func(l []Connector) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Unplug, Title: locales.NoConnectors(cx), TestID: "no-connectors",
 			Action: ui.Button{Text: locales.Install(cx), Variant: ui.ButtonSecondary, OnPress: func() { d.install.show(d.id) }, TestID: "install-first"}},
-		Then: func(cx *core.Scope, get func() []Connector) core.Node {
-			rows := func() []link {
-				var all []link
-				for _, c := range get() {
-					if len(c.Connections) == 0 {
-						all = append(all, link{connector: c})
-					}
-					for _, n := range c.Connections {
-						all = append(all, link{connector: c, connection: n})
-					}
+		Then: then}
+}
+
+// links is the table of the connectors' connections.
+func (d *detail) links(cx *core.Scope) core.Node {
+	return d.withConnectors(cx, func(cx *core.Scope, get func() []Connector) core.Node {
+		rows := func() []link {
+			var all []link
+			for _, c := range get() {
+				if len(c.Connections) == 0 {
+					all = append(all, link{connector: c})
 				}
-				return all
+				for _, n := range c.Connections {
+					all = append(all, link{connector: c, connection: n})
+				}
 			}
-			return kit.Table[link]{TestID: "connection", Label: locales.Connectors(cx), Rows: rows, Key: func(l link) string { return l.connector.ID + l.connection.ID },
-				OnOpen: func(l link) {
-					d.shown.Set(l)
-					d.showing.Set(true)
-				},
-				Name: func(l link) string { return l.connection.DataCenter + " " + l.connector.ID },
-				Columns: []kit.Column[link]{
-					{Title: locales.DataCenter(cx), Width: 88, Text: func(l link) string { return l.connection.DataCenter }},
-					{Title: locales.Connector(cx), Flex: 2, Mono: true, Wide: true, Text: func(l link) string { return l.connector.ID }},
-					{Title: locales.Version(cx), Width: 84, Text: func(l link) string { return l.connector.Version }},
-					{Title: locales.Origin(cx), Flex: 1, Mono: true, Text: func(l link) string { return l.connection.OriginIP }},
-					{Title: locales.Connected(cx), Width: 96, Trailing: true, Text: func(l link) string { return kit.Ago(cx, l.connection.Opened) }},
-				}}
-		}}
+			return all
+		}
+		return kit.Table[link]{TestID: "connection", Label: locales.Connectors(cx), Rows: rows, Key: func(l link) string { return l.connector.ID + l.connection.ID },
+			OnOpen: func(l link) {
+				d.shown.Set(l)
+				d.showing.Set(true)
+			},
+			Name: func(l link) string { return l.connection.DataCenter + " " + l.connector.ID },
+			Columns: []kit.Column[link]{
+				{Title: locales.DataCenter(cx), Width: 88, Text: func(l link) string { return l.connection.DataCenter }},
+				{Title: locales.Connector(cx), Flex: 2, Mono: true, Wide: true, Text: func(l link) string { return l.connector.ID }},
+				{Title: locales.Version(cx), Width: 84, Text: func(l link) string { return l.connector.Version }},
+				{Title: locales.Origin(cx), Flex: 1, Mono: true, Text: func(l link) string { return l.connection.OriginIP }},
+				{Title: locales.Connected(cx), Width: 96, Trailing: true, Text: func(l link) string { return kit.Ago(cx, l.connection.Opened) }},
+			}}
+	})
 }
 
 func (d *detail) linkInfo(cx *core.Scope) core.Node {

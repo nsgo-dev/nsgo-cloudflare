@@ -28,7 +28,7 @@ order: 2
 | AI | `workersai` | 模型目录与试用 |
 | | `aigateway` | 网关及其日志 |
 | 网络与安全 | `access` | 应用、策略、用户组、服务令牌、登录日志 |
-| | `tunnels` | Cloudflare Tunnel：状态、主机名及其 DNS 记录和源站设置、私有路由与虚拟网络、连接器、令牌 |
+| | `tunnels` | Cloudflare Tunnel：状态、主机名及其 DNS 记录和源站设置、私有路由与虚拟网络、连接器及其实时日志、令牌 |
 | | `turnstile` | 小组件及其密钥 |
 | | `lists` | IP 地址、主机名、AS 号和重定向的列表，CSV 导入，批量重定向 |
 | 管理账户 | `account` | 账户的名称、滥用举报联系人和双因素要求；你的个人资料、所属账户、收到的邀请 |

@@ -6,11 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 )
 
 func init() { services = append(services, tunnelsData) }
@@ -180,6 +183,28 @@ func tunnelsData(s *Server) {
 		t.config, t.version = in.Config, t.version+1
 		return config(t)
 	})
+
+	on("POST "+one+"/management", func(r *Request, t *tunnel) Response {
+		var in struct {
+			Resources []string `json:"resources"`
+		}
+		if r.Decode(&in); !slices.Equal(in.Resources, []string{"logs"}) {
+			return Refuse(http.StatusBadRequest, 1004, "A management token needs the resources it is for")
+		}
+		token := "demo-management-" + s.ID()
+		s.grants[token] = "/logs/" + t.fields["id"].(string)
+		return Result(token)
+	})
+	s.connectorLogs = func(tunnelID, connectorID string) (stream, error) {
+		for _, t := range tunnels {
+			for _, c := range t.connectors {
+				if t.fields["id"] == tunnelID && (connectorID == "" || c["id"] == connectorID) {
+					return &tunnelLog{closed: make(chan struct{})}, nil
+				}
+			}
+		}
+		return nil, &socket.StatusError{Status: 530, Err: errors.New("expected handshake response status code 101 but got 530")}
+	}
 
 	tunnelNetworks(s, uuid, func(id any) (string, bool) {
 		i := slices.IndexFunc(tunnels, func(t *tunnel) bool { return t.fields["id"] == id })

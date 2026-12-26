@@ -134,7 +134,7 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 
 ## 跟随实时日志或模型的回答
 
-`workers.Client.Tail` 以及 `workersai` 的 `Chat` 和 `Stream` 返回可以用 range 遍历的序列，跳出循环就会结束请求：
+`workers.Client.Tail`、`tunnels.Client.Logs` 以及 `workersai` 的 `Chat` 和 `Stream` 返回可以用 range 遍历的序列，跳出循环就会结束请求：
 
 ```go
 func follow(ctx context.Context, s *session.Session, accountID string) error {
