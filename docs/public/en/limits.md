@@ -23,6 +23,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Service | What stays there |
 | --- | --- |
 | Access | Setting up Zero Trust, editing applications that are not self-hosted, which can be viewed and deleted, and editing policies that belong to one application. |
+| Billing | Payment methods, the billing address, invoices as files, and changing subscriptions. Usage and its cost are there for pay-as-you-go accounts only, as in the dashboard. |
 | Account and profile | Your email address, password and two-factor authentication. Who may use the API. |
 | DNS | Adding and editing types other than A, AAAA, CNAME, TXT, MX, NS and PTR. Others, such as SRV, can be viewed and deleted. |
 | Email Routing | Editing rules with matches or actions the form has no fields for. Rules from a Worker's Wrangler configuration change there. |

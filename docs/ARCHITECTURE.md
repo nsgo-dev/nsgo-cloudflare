@@ -8,7 +8,7 @@ apps/flaredeck      keychain, menu, theme
 services/
   zones dns email rules firewall   workers durableobjects workflows pages queues
   r2 d1 kv hyperdrive vectorize   workersai aigateway   access tunnels turnstile
-  account members tokens audit notifications
+  account members tokens audit notifications billing
   │   view.go  ── internal/kit   pages, tables, dialogs, loading and failure
   │   api.go
   └── session       credentials, requests, errors        cftest  the API in memory
