@@ -202,23 +202,115 @@ var keyOfText = [numTexts]string{
 	"membershipsEdit",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Account and profileAccountProfileMembershipsEditNameToo long. At most 65 bytes: a Latin letter takes 1, a Chinese character 3.Abuse contactSuper AdministratorsOrganizationTypeStandardCreatedRequire two-factor authenticationFor every member of the account.Require two-factor authentication?Members who have not turned it on must do so to use the account.You are one of them.That includes you.RequireEdit accountAccount savedThe account was changed elsewhere. Refresh and try again.NameFirst nameLast nameCountryPhonePostal codeEmailTwo-factor authenticationRequired by one of your accountsUser IDNot setChange these in Cloudflare's dashboard.Edit profileProfile savedInvitationsAccountsNo membershipsRequires two-factor authenticationAcceptDeclineTo join later, you need a new one.Invitation declinedLeaveYou lose access to this account, and only its members can invite you back. If you are its only Super Administrator, it is left without one.This is the account you are in now. You and this app lose access to it, and only its members can invite you back. If you are its only Super Administrator, it is left without one.No access to your userUser Details: EditMemberships: Edit",
-	[]uint16{
-		19, 7, 7, 11, 4, 4, 74, 13, 20, 12, 4, 8, 7, 33, 32, 34,
-		64, 20, 18, 7, 12, 13, 57, 4, 10, 9, 7, 5, 11, 5, 25, 32,
-		7, 7, 39, 12, 13, 11, 8, 14, 34, 6, 7, 34, 19, 5, 139, 178,
-		22, 18, 17,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Account and profile
+Account
+Profile
+Memberships
+Edit
+Name
+Too long. At most 65 bytes: a Latin letter takes 1, a Chinese character 3.
+Abuse contact
+Super Administrators
+Organization
+Type
+Standard
+Created
+Require two-factor authentication
+For every member of the account.
+Require two-factor authentication?
+Members who have not turned it on must do so to use the account.
+You are one of them.
+That includes you.
+Require
+Edit account
+Account saved
+The account was changed elsewhere. Refresh and try again.
+Name
+First name
+Last name
+Country
+Phone
+Postal code
+Email
+Two-factor authentication
+Required by one of your accounts
+User ID
+Not set
+Change these in Cloudflare's dashboard.
+Edit profile
+Profile saved
+Invitations
+Accounts
+No memberships
+Requires two-factor authentication
+Accept
+Decline
+To join later, you need a new one.
+Invitation declined
+Leave
+You lose access to this account, and only its members can invite you back. If you are its only Super Administrator, it is left without one.
+This is the account you are in now. You and this app lose access to it, and only its members can invite you back. If you are its only Super Administrator, it is left without one.
+No access to your user
+User Details: Edit
+Memberships: Edit
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账户与个人资料账户个人资料所属账户编辑名称名称太长。最多 65 字节：英文字母占 1 字节，汉字占 3 字节。滥用举报联系人超级管理员组织类型标准创建时间要求双因素身份验证适用于账户的每一位成员。要求双因素身份验证？尚未开启的成员必须开启后才能使用此账户。你也尚未开启。也包括你自己。要求编辑账户账户已保存账户已在别处更改。请刷新后重试。姓名名姓国家或地区电话邮政编码电子邮件双因素身份验证你所属的某个账户要求开启用户 ID未设置请在 Cloudflare 控制台更改这些内容。编辑个人资料个人资料已保存邀请账户没有所属账户要求双因素身份验证接受拒绝以后要加入，需要新的邀请。邀请已拒绝退出你会失去此账户的访问权限，只有账户成员才能重新邀请你。如果你是唯一的超级管理员，账户将没有超级管理员。这是你当前所在的账户。你和本应用都会失去它的访问权限，只有账户成员才能重新邀请你。如果你是唯一的超级管理员，账户将没有超级管理员。无法访问你的用户User Details: EditMemberships: Edit",
-	[]uint16{
-		21, 6, 12, 12, 6, 6, 82, 21, 15, 6, 6, 6, 12, 27, 36, 30,
-		60, 21, 21, 6, 12, 15, 48, 6, 3, 3, 15, 6, 12, 12, 21, 36,
-		9, 9, 48, 18, 21, 6, 6, 18, 27, 6, 6, 39, 15, 6, 153, 195,
-		24, 18, 17,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+账户与个人资料
+账户
+个人资料
+所属账户
+编辑
+名称
+名称太长。最多 65 字节：英文字母占 1 字节，汉字占 3 字节。
+滥用举报联系人
+超级管理员
+组织
+类型
+标准
+创建时间
+要求双因素身份验证
+适用于账户的每一位成员。
+要求双因素身份验证？
+尚未开启的成员必须开启后才能使用此账户。
+你也尚未开启。
+也包括你自己。
+要求
+编辑账户
+账户已保存
+账户已在别处更改。请刷新后重试。
+姓名
+名
+姓
+国家或地区
+电话
+邮政编码
+电子邮件
+双因素身份验证
+你所属的某个账户要求开启
+用户 ID
+未设置
+请在 Cloudflare 控制台更改这些内容。
+编辑个人资料
+个人资料已保存
+邀请
+账户
+没有所属账户
+要求双因素身份验证
+接受
+拒绝
+以后要加入，需要新的邀请。
+邀请已拒绝
+退出
+你会失去此账户的访问权限，只有账户成员才能重新邀请你。如果你是唯一的超级管理员，账户将没有超级管理员。
+这是你当前所在的账户。你和本应用都会失去它的访问权限，只有账户成员才能重新邀请你。如果你是唯一的超级管理员，账户将没有超级管理员。
+无法访问你的用户
+User Details: Edit
+Memberships: Edit
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

@@ -178,21 +178,107 @@ var keyOfText = [numTexts]string{
 	"deleted",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("TurnstileSearch widgetsNo widgetsNo matching widgetsCreate widgetCreateEdit widgetEditMoreNameModeManagedNon-interactiveInvisibleDomainsAdd a domainAny domainSite keySecret keyShow secret keyHide secret keyCopy secret keyCopiedPre-clearanceNoneNon-interactive challengesManaged challenges and belowAll challengesRegionChinaCreatedModifiedSettingsKeysIn the pageOn the serverLanguageRotate secret keyOld secret keyKeeps working for two hoursStops working nowSecret key rotatedWidget savedThis widget was changed elsewhere. Refresh, then try again.Delete widgetPages with this widget no longer verify their visitors, and its secret key stops working. This cannot be undone.Widget deleted",
-	[]uint16{
-		9, 14, 10, 19, 13, 6, 11, 4, 4, 4, 4, 7, 15, 9, 7, 12,
-		10, 8, 10, 15, 15, 15, 6, 13, 4, 26, 28, 14, 6, 5, 7, 8,
-		8, 4, 11, 13, 8, 17, 14, 27, 17, 18, 12, 59, 13, 112, 14,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Turnstile
+Search widgets
+No widgets
+No matching widgets
+Create widget
+Create
+Edit widget
+Edit
+More
+Name
+Mode
+Managed
+Non-interactive
+Invisible
+Domains
+Add a domain
+Any domain
+Site key
+Secret key
+Show secret key
+Hide secret key
+Copy secret key
+Copied
+Pre-clearance
+None
+Non-interactive challenges
+Managed challenges and below
+All challenges
+Region
+China
+Created
+Modified
+Settings
+Keys
+In the page
+On the server
+Language
+Rotate secret key
+Old secret key
+Keeps working for two hours
+Stops working now
+Secret key rotated
+Widget saved
+This widget was changed elsewhere. Refresh, then try again.
+Delete widget
+Pages with this widget no longer verify their visitors, and its secret key stops working. This cannot be undone.
+Widget deleted
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Turnstile搜索小组件没有小组件没有匹配的小组件创建小组件创建编辑小组件编辑更多名称模式托管非交互式不可见域名添加域名任意域名站点密钥私密密钥显示私密密钥隐藏私密密钥复制私密密钥已复制预先放行无非交互式质询托管质询及以下所有质询区域中国创建时间修改时间设置密钥页面代码服务器代码语言轮换私密密钥旧私密密钥继续有效两小时立即失效私密密钥已轮换小组件已保存此小组件已在别处更改。请刷新后重试。删除小组件使用此小组件的页面将无法再验证访客，其私密密钥也会失效。此操作无法撤销。小组件已删除",
-	[]uint16{
-		9, 15, 15, 24, 15, 6, 15, 6, 6, 6, 6, 6, 12, 9, 6, 12,
-		12, 12, 12, 18, 18, 18, 9, 12, 3, 18, 21, 12, 6, 6, 12, 12,
-		6, 6, 12, 15, 6, 18, 15, 21, 12, 21, 18, 54, 15, 108, 18,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Turnstile
+搜索小组件
+没有小组件
+没有匹配的小组件
+创建小组件
+创建
+编辑小组件
+编辑
+更多
+名称
+模式
+托管
+非交互式
+不可见
+域名
+添加域名
+任意域名
+站点密钥
+私密密钥
+显示私密密钥
+隐藏私密密钥
+复制私密密钥
+已复制
+预先放行
+无
+非交互式质询
+托管质询及以下
+所有质询
+区域
+中国
+创建时间
+修改时间
+设置
+密钥
+页面代码
+服务器代码
+语言
+轮换私密密钥
+旧私密密钥
+继续有效两小时
+立即失效
+私密密钥已轮换
+小组件已保存
+此小组件已在别处更改。请刷新后重试。
+删除小组件
+使用此小组件的页面将无法再验证访客，其私密密钥也会失效。此操作无法撤销。
+小组件已删除
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.

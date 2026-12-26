@@ -499,37 +499,351 @@ var keyOfText = [numTexts]string{
 	"maybeCut",
 }
 
-// textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkflowsSearch workflowsNo workflowsNo workflows matchNameWorkerClassInstancesMetricsSelect allClearActionsCreated onEach runs again from its first step with the same parameters. Logs and outputs are lost.They stop now and cannot be resumed. What their steps did stays.FailuresStopCloseRetention savedDefaultThe retention was changed elsewhere meanwhile. Save again to replace it.For new instances. Saving makes a new version of the workflow; the next deployment of the Worker may set the retention again.Cloudflare has no steps for this versionExpandLoopIn parallelUntil one succeedsUntil one endsEven if some failConditionOtherwiseTryIf that failsIn any caseFunctionEnds hereLeaves the loopVersionsDetailsMoreWorker deletedNever runQueuedRunningWaitingPausingPausedRolling backCompleteErroredTerminatedStatusAll statusesDelete workflowDelete this workflow?Workflow deletedStart instanceStartInstance startedInstance IDGenerated when emptyUp to 100 letters, digits, - and _, not starting with -Another instance has this ID.ParametersNot valid JSONOver 1 MBSearch or enter an IDNo instancesStarted byAPIScheduleEventUnknownCreatedDurationStartedError rateAverage duration, secAverage duration, minAverage duration, hrAverage duration, daysLoadingthe plan’s defaultKept for 3 days after the end on the Free plan, 7 to 30 on PaidRetentionCounted from the end of an instance, whose code may set its own. Defaults: 3 days on the Free plan; 7 on Paid, or 30 for workflows from before September 2026.Complete or terminatedPlan’s defaultSchedules–JurisdictionLast instanceNeverIDLimitsInstances at onceAccount’s limitSteps per instance1,024 on Free, 10,000 on PaidOutput per stepVersionLanguageJavaScriptPythonCurrentNo versionsStepsDataPauseResumeRestartTerminateRoll back and terminatePauses after the current stepInstance pausedInstance resumedRestart this instance?It runs again from the first step with the same parameters. Its log and output are lost.Instance restartedTerminate this instance?It stops now and cannot be resumed. What its steps did stays.Its steps are undone where the code says how, then it stops for good.Instance terminatedRolling backSend eventEvent sentEvent typeUp to 100 letters, digits, - and _, not starting with -PayloadSendSteps rolled backRollback failedNo steps yetStepTypeSleepEvent waitRollbackTerminationAttemptsAttemptsOutputNo outputNo parametersErrorHidden by the codeRetryingSleepingReceivedTimed outStoppedStartedEndedQueuedWakesTimes outScheduleScheduled forEventRetry policyRetriesRetry delaySet by the codeAttempt timeoutRestart from hereThis step and those after it run again. What they returned is lost.This step is no longer in the logNo instance has this ID, or it is no longer keptThe log may cut this output short.",
-	[]uint16{
-		9, 16, 12, 18, 4, 6, 5, 9, 7, 10, 5, 7, 10, 88, 64, 8,
-		4, 5, 15, 7, 72, 125, 40, 6, 4, 11, 18, 14, 17, 9, 9, 3,
-		13, 11, 8, 9, 15, 8, 7, 4, 14, 9, 6, 7, 7, 7, 6, 12,
-		8, 7, 10, 6, 12, 15, 21, 16, 14, 5, 16, 11, 20, 55, 29, 10,
-		14, 9, 21, 12, 10, 3, 8, 5, 7, 7, 8, 7, 10, 21, 21, 20,
-		22, 7, 20, 63, 9, 158, 22, 16, 9, 3, 12, 13, 5, 2, 6, 17,
-		17, 18, 29, 15, 7, 8, 10, 6, 7, 11, 5, 4, 5, 6, 7, 9,
-		23, 29, 15, 16, 22, 88, 18, 24, 61, 69, 19, 12, 10, 10, 10, 55,
-		7, 4, 17, 15, 12, 4, 4, 5, 10, 8, 11, 8, 8, 6, 9, 13,
-		5, 18, 8, 8, 8, 9, 7, 7, 5, 6, 5, 9, 8, 13, 5, 12,
-		7, 11, 15, 15, 17, 67, 33, 48, 34,
-	})
+// textsEn are the messages without arguments in en, one a line.
+var textsEn = i18n.NewTextLines(`
+Workflows
+Search workflows
+No workflows
+No workflows match
+Name
+Worker
+Class
+Instances
+Metrics
+Select all
+Clear
+Actions
+Created on
+Each runs again from its first step with the same parameters. Logs and outputs are lost.
+They stop now and cannot be resumed. What their steps did stays.
+Failures
+Stop
+Close
+Retention saved
+Default
+The retention was changed elsewhere meanwhile. Save again to replace it.
+For new instances. Saving makes a new version of the workflow; the next deployment of the Worker may set the retention again.
+Cloudflare has no steps for this version
+Expand
+Loop
+In parallel
+Until one succeeds
+Until one ends
+Even if some fail
+Condition
+Otherwise
+Try
+If that fails
+In any case
+Function
+Ends here
+Leaves the loop
+Versions
+Details
+More
+Worker deleted
+Never run
+Queued
+Running
+Waiting
+Pausing
+Paused
+Rolling back
+Complete
+Errored
+Terminated
+Status
+All statuses
+Delete workflow
+Delete this workflow?
+Workflow deleted
+Start instance
+Start
+Instance started
+Instance ID
+Generated when empty
+Up to 100 letters, digits, - and _, not starting with -
+Another instance has this ID.
+Parameters
+Not valid JSON
+Over 1 MB
+Search or enter an ID
+No instances
+Started by
+API
+Schedule
+Event
+Unknown
+Created
+Duration
+Started
+Error rate
+Average duration, sec
+Average duration, min
+Average duration, hr
+Average duration, days
+Loading
+the plan’s default
+Kept for 3 days after the end on the Free plan, 7 to 30 on Paid
+Retention
+Counted from the end of an instance, whose code may set its own. Defaults: 3 days on the Free plan; 7 on Paid, or 30 for workflows from before September 2026.
+Complete or terminated
+Plan’s default
+Schedules
+–
+Jurisdiction
+Last instance
+Never
+ID
+Limits
+Instances at once
+Account’s limit
+Steps per instance
+1,024 on Free, 10,000 on Paid
+Output per step
+Version
+Language
+JavaScript
+Python
+Current
+No versions
+Steps
+Data
+Pause
+Resume
+Restart
+Terminate
+Roll back and terminate
+Pauses after the current step
+Instance paused
+Instance resumed
+Restart this instance?
+It runs again from the first step with the same parameters. Its log and output are lost.
+Instance restarted
+Terminate this instance?
+It stops now and cannot be resumed. What its steps did stays.
+Its steps are undone where the code says how, then it stops for good.
+Instance terminated
+Rolling back
+Send event
+Event sent
+Event type
+Up to 100 letters, digits, - and _, not starting with -
+Payload
+Send
+Steps rolled back
+Rollback failed
+No steps yet
+Step
+Type
+Sleep
+Event wait
+Rollback
+Termination
+Attempts
+Attempts
+Output
+No output
+No parameters
+Error
+Hidden by the code
+Retrying
+Sleeping
+Received
+Timed out
+Stopped
+Started
+Ended
+Queued
+Wakes
+Times out
+Schedule
+Scheduled for
+Event
+Retry policy
+Retries
+Retry delay
+Set by the code
+Attempt timeout
+Restart from here
+This step and those after it run again. What they returned is lost.
+This step is no longer in the log
+No instance has this ID, or it is no longer kept
+The log may cut this output short.
+`)
 
-// textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workflows搜索工作流没有工作流没有匹配的工作流名称Worker类实例指标全选清除操作创建日期每个实例将用相同的参数从第一步重新运行，现有的日志和输出会丢失。它们会立即停止，无法继续。各步骤已完成的操作不会撤销。失败的实例停止关闭保留时间已保存默认保留时间刚刚在别处被修改。再次保存会覆盖它。只对新实例生效。保存会生成工作流的新版本；下次部署 Worker 时，保留时间可能会被重新设置。Cloudflare 没有这个版本的步骤展开循环并行直到一个成功直到一个结束部分失败也继续条件否则尝试失败时无论如何函数到此结束跳出循环版本详情更多Worker 已删除从未运行排队中运行中等待中正在暂停已暂停正在回滚已完成出错已终止状态所有状态删除工作流删除这个工作流？工作流已删除启动实例启动实例已启动实例 ID留空则自动生成最多 100 个字母、数字、- 和 _，不能以 - 开头已有实例使用这个 ID。参数不是有效的 JSON超过 1 MB搜索或输入 ID没有实例触发方式API定时事件未知创建时间用时已启动错误率平均用时（秒）平均用时（分钟）平均用时（小时）平均用时（天）正在加载按方案默认结束后保留时间：免费方案 3 天，付费方案 7 至 30 天保留时间从实例结束时算起，代码可为单个实例另行设置。默认值：免费方案 3 天；付费方案 7 天，2026 年 9 月之前创建的工作流为 30 天。已完成或已终止方案默认值定时–数据管辖区最近一次实例从未ID限制同时运行的实例账户上限每个实例的步骤免费方案 1,024，付费方案 10,000每个步骤的输出版本语言JavaScriptPython当前没有版本步骤数据暂停继续重新启动终止回滚并终止当前步骤结束后暂停实例已暂停实例已继续重新启动这个实例？将用相同的参数从第一步重新运行。现有的日志和输出会丢失。实例已重新启动终止这个实例？实例会立即停止，无法继续。各步骤已完成的操作不会撤销。先撤销代码中定义了回滚的步骤，再永久停止。实例已终止正在回滚发送事件事件已发送事件类型最多 100 个字母、数字、- 和 _，不能以 - 开头内容发送步骤已回滚回滚失败还没有步骤步骤类型休眠等待事件回滚终止尝试次数尝试记录输出没有输出没有参数错误已由代码隐藏等待重试休眠中已收到已超时已停止开始时间结束时间排队时间唤醒时间超时时间定时计划时间事件重试策略重试重试间隔由代码决定单次超时从这里重新启动这个步骤及之后的步骤会重新运行，它们的输出会丢失。日志中已没有这个步骤没有使用这个 ID 的实例，或已不再保留日志中的输出可能不完整。",
-	[]uint16{
-		9, 15, 15, 24, 6, 6, 3, 6, 6, 6, 6, 6, 12, 96, 81, 15,
-		6, 6, 21, 6, 66, 128, 38, 6, 6, 6, 18, 18, 21, 6, 6, 6,
-		9, 12, 6, 12, 12, 6, 6, 6, 16, 12, 9, 9, 9, 12, 9, 12,
-		9, 6, 9, 6, 12, 15, 24, 18, 12, 6, 15, 9, 21, 60, 30, 6,
-		20, 11, 18, 12, 12, 3, 6, 6, 6, 12, 6, 9, 9, 21, 24, 24,
-		21, 12, 15, 70, 12, 171, 21, 15, 6, 3, 15, 18, 6, 2, 6, 21,
-		12, 21, 40, 21, 6, 6, 10, 6, 6, 12, 6, 6, 6, 6, 12, 6,
-		15, 27, 15, 15, 27, 84, 21, 21, 81, 63, 15, 12, 12, 15, 12, 60,
-		6, 6, 15, 12, 15, 6, 6, 6, 12, 6, 6, 12, 12, 6, 12, 12,
-		6, 18, 12, 9, 9, 9, 9, 12, 12, 12, 12, 12, 6, 12, 6, 12,
-		6, 12, 15, 12, 21, 75, 30, 52, 36,
-	})
+// textsZhHans are the messages without arguments in zh-Hans, one a line.
+var textsZhHans = i18n.NewTextLines(`
+Workflows
+搜索工作流
+没有工作流
+没有匹配的工作流
+名称
+Worker
+类
+实例
+指标
+全选
+清除
+操作
+创建日期
+每个实例将用相同的参数从第一步重新运行，现有的日志和输出会丢失。
+它们会立即停止，无法继续。各步骤已完成的操作不会撤销。
+失败的实例
+停止
+关闭
+保留时间已保存
+默认
+保留时间刚刚在别处被修改。再次保存会覆盖它。
+只对新实例生效。保存会生成工作流的新版本；下次部署 Worker 时，保留时间可能会被重新设置。
+Cloudflare 没有这个版本的步骤
+展开
+循环
+并行
+直到一个成功
+直到一个结束
+部分失败也继续
+条件
+否则
+尝试
+失败时
+无论如何
+函数
+到此结束
+跳出循环
+版本
+详情
+更多
+Worker 已删除
+从未运行
+排队中
+运行中
+等待中
+正在暂停
+已暂停
+正在回滚
+已完成
+出错
+已终止
+状态
+所有状态
+删除工作流
+删除这个工作流？
+工作流已删除
+启动实例
+启动
+实例已启动
+实例 ID
+留空则自动生成
+最多 100 个字母、数字、- 和 _，不能以 - 开头
+已有实例使用这个 ID。
+参数
+不是有效的 JSON
+超过 1 MB
+搜索或输入 ID
+没有实例
+触发方式
+API
+定时
+事件
+未知
+创建时间
+用时
+已启动
+错误率
+平均用时（秒）
+平均用时（分钟）
+平均用时（小时）
+平均用时（天）
+正在加载
+按方案默认
+结束后保留时间：免费方案 3 天，付费方案 7 至 30 天
+保留时间
+从实例结束时算起，代码可为单个实例另行设置。默认值：免费方案 3 天；付费方案 7 天，2026 年 9 月之前创建的工作流为 30 天。
+已完成或已终止
+方案默认值
+定时
+–
+数据管辖区
+最近一次实例
+从未
+ID
+限制
+同时运行的实例
+账户上限
+每个实例的步骤
+免费方案 1,024，付费方案 10,000
+每个步骤的输出
+版本
+语言
+JavaScript
+Python
+当前
+没有版本
+步骤
+数据
+暂停
+继续
+重新启动
+终止
+回滚并终止
+当前步骤结束后暂停
+实例已暂停
+实例已继续
+重新启动这个实例？
+将用相同的参数从第一步重新运行。现有的日志和输出会丢失。
+实例已重新启动
+终止这个实例？
+实例会立即停止，无法继续。各步骤已完成的操作不会撤销。
+先撤销代码中定义了回滚的步骤，再永久停止。
+实例已终止
+正在回滚
+发送事件
+事件已发送
+事件类型
+最多 100 个字母、数字、- 和 _，不能以 - 开头
+内容
+发送
+步骤已回滚
+回滚失败
+还没有步骤
+步骤
+类型
+休眠
+等待事件
+回滚
+终止
+尝试次数
+尝试记录
+输出
+没有输出
+没有参数
+错误
+已由代码隐藏
+等待重试
+休眠中
+已收到
+已超时
+已停止
+开始时间
+结束时间
+排队时间
+唤醒时间
+超时时间
+定时
+计划时间
+事件
+重试策略
+重试
+重试间隔
+由代码决定
+单次超时
+从这里重新启动
+这个步骤及之后的步骤会重新运行，它们的输出会丢失。
+日志中已没有这个步骤
+没有使用这个 ID 的实例，或已不再保留
+日志中的输出可能不完整。
+`)
 
 // texts returns the messages without arguments in lang, nil for a
 // language the catalog lacks.
