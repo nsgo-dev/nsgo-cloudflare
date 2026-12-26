@@ -18,6 +18,7 @@ import (
 func (s *scriptPage) overview(cx *core.Scope) core.Node {
 	bindings, runtime := newBindingPart(s, cx), newRuntimeForm(s, cx)
 	observability, sampling := s.observability(cx)
+	forwarding, tails := s.forwarding(cx)
 	traffic := newDeployForm(s, cx)
 	return core.Group{
 		kit.Scroll(
@@ -34,12 +35,12 @@ func (s *scriptPage) overview(cx *core.Scope) core.Node {
 				}},
 			}},
 			runtime.section(cx),
-			observability,
+			observability, forwarding,
 			// The settings' failure shows once, above.
 			core.Show{When: func() bool { _, ok := s.settings.Get(); return ok && s.settings.Err() == nil }, Then: bindings.section},
 		),
 		traffic.dialog(cx), runtime.dialog(cx), bindings.dialogs(cx),
-		sampling,
+		sampling, tails,
 	}
 }
 

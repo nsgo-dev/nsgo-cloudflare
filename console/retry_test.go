@@ -139,6 +139,13 @@ func TestOnce(t *testing.T) {
 			_, err := r2.NewClient(s).CreateBucket(ctx, "a", r2.NewBucket{Name: "files"})
 			return err
 		},
+		"destination": func() error {
+			return workers.NewClient(s).AddDestination(ctx, "a", "axiom", workers.TelemetryLogs, "https://otel.example.com", nil)
+		},
+		"dispatch namespace": func() error {
+			_, err := workers.NewClient(s).CreateDispatchNamespace(ctx, "a", "shops", false)
+			return err
+		},
 		"mail rule": func() error {
 			_, err := email.NewClient(s).CreateRule(ctx, "z", email.Rule{})
 			return err
@@ -287,9 +294,12 @@ func TestGone(t *testing.T) {
 		"private route": func() error {
 			return tunnels.NewClient(s).DeletePrivateRoute(ctx, "a", tunnels.PrivateRoute{ID: "r", Network: "10.0.0.0/8"})
 		},
-		"virtual network": func() error { return tunnels.NewClient(s).DeleteVirtualNetwork(ctx, "a", "n") },
-		"dynamic route":   func() error { return aigateway.NewClient(s, "a").DeleteRoute(ctx, "g", "r") },
-		"custom provider": func() error { return aigateway.NewClient(s, "a").DeleteCustomProvider(ctx, "p") },
+		"destination":        func() error { return workers.NewClient(s).DeleteDestination(ctx, "a", "axiom") },
+		"dispatch namespace": func() error { return workers.NewClient(s).DeleteDispatchNamespace(ctx, "a", "shops") },
+		"dispatched script":  func() error { return workers.NewClient(s).DeleteDispatchScript(ctx, "a", "shops", "w") },
+		"virtual network":    func() error { return tunnels.NewClient(s).DeleteVirtualNetwork(ctx, "a", "n") },
+		"dynamic route":      func() error { return aigateway.NewClient(s, "a").DeleteRoute(ctx, "g", "r") },
+		"custom provider":    func() error { return aigateway.NewClient(s, "a").DeleteCustomProvider(ctx, "p") },
 	} {
 		if err := remove(); err != nil {
 			t.Errorf("%s: %v", name, err)

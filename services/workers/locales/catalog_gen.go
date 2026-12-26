@@ -55,52 +55,57 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"RequestCount":      {"n"},
-	"ErrorCount":        {"n"},
-	"AgainstFree":       {"n", "limit"},
-	"DeleteTitle":       {"name"},
-	"ForceText":         {"reason"},
-	"OnlyExported":      {"destinations"},
-	"VersionNumber":     {"number"},
-	"RollBackTitle":     {"version"},
-	"DeployTitle":       {"version"},
-	"NowDeployed":       {"version"},
-	"SecretsTitle":      {"version"},
-	"PausedWith":        {"n"},
-	"MoreLines":         {"n"},
-	"RanCron":           {"expression"},
-	"RanQueue":          {"name"},
-	"RanEmail":          {"recipient"},
-	"RanRpc":            {"method"},
-	"DetachTitle":       {"hostname"},
-	"DeleteRouteText":   {"pattern"},
-	"DeleteCronText":    {"expression"},
-	"LastRun":           {"ago", "result"},
-	"NoRuns":            {"weeks"},
-	"DeleteNamed":       {"name"},
-	"OpenNamed":         {"name"},
-	"ReplaceNamed":      {"name"},
-	"SecretExists":      {"name"},
-	"DeleteSecretTitle": {"name"},
-	"EditNamed":         {"name"},
-	"NewestNote":        {"version"},
-	"LimitRule":         {"most"},
-	"EnvLine":           {"n"},
-	"SecretNamed":       {"name"},
-	"Replaces":          {"kind"},
-	"TakenBy":           {"kind"},
-	"TrafficOf":         {"version"},
-	"SplitText":         {"version", "share", "other", "rest"},
-	"NowShares":         {"version", "share"},
-	"BuildNamed":        {"id"},
-	"Minutes":           {"m", "s_"},
-	"Seconds":           {"s_"},
-	"ByHookNamed":       {"name"},
-	"Except":            {"all", "some"},
-	"GuardDeleted":      {"name"},
-	"GuardStays":        {"name"},
-	"WithoutSignIn":     {"name"},
-	"TurnOffNamed":      {"name"},
+	"RequestCount":          {"n"},
+	"ErrorCount":            {"n"},
+	"AgainstFree":           {"n", "limit"},
+	"DeleteTitle":           {"name"},
+	"ForceText":             {"reason"},
+	"OnlyExported":          {"destinations"},
+	"VersionNumber":         {"number"},
+	"RollBackTitle":         {"version"},
+	"DeployTitle":           {"version"},
+	"NowDeployed":           {"version"},
+	"SecretsTitle":          {"version"},
+	"PausedWith":            {"n"},
+	"MoreLines":             {"n"},
+	"RanCron":               {"expression"},
+	"RanQueue":              {"name"},
+	"RanEmail":              {"recipient"},
+	"RanRpc":                {"method"},
+	"DetachTitle":           {"hostname"},
+	"DeleteRouteText":       {"pattern"},
+	"DeleteCronText":        {"expression"},
+	"LastRun":               {"ago", "result"},
+	"NoRuns":                {"weeks"},
+	"DeleteNamed":           {"name"},
+	"OpenNamed":             {"name"},
+	"ReplaceNamed":          {"name"},
+	"SecretExists":          {"name"},
+	"DeleteSecretTitle":     {"name"},
+	"EditNamed":             {"name"},
+	"NewestNote":            {"version"},
+	"LimitRule":             {"most"},
+	"EnvLine":               {"n"},
+	"SecretNamed":           {"name"},
+	"Replaces":              {"kind"},
+	"TakenBy":               {"kind"},
+	"TrafficOf":             {"version"},
+	"SplitText":             {"version", "share", "other", "rest"},
+	"NowShares":             {"version", "share"},
+	"BuildNamed":            {"id"},
+	"Minutes":               {"m", "s_"},
+	"Seconds":               {"s_"},
+	"ByHookNamed":           {"name"},
+	"Except":                {"all", "some"},
+	"GuardDeleted":          {"name"},
+	"GuardStays":            {"name"},
+	"WithoutSignIn":         {"name"},
+	"TurnOffNamed":          {"name"},
+	"HeaderName":            {"n"},
+	"HeaderValue":           {"n"},
+	"RemoveHeader":          {"n"},
+	"DeleteDestinationUsed": {"scripts"},
+	"ScriptCount":           {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -108,53 +113,58 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts             map[string]string
-	RequestCount      func(n int) string
-	ErrorCount        func(n int) string
-	AgainstFree       func(n string, limit string) string
-	DeleteTitle       func(name string) string
-	ForceText         func(reason string) string
-	OnlyExported      func(destinations string) string
-	VersionNumber     func(number string) string
-	RollBackTitle     func(version string) string
-	DeployTitle       func(version string) string
-	NowDeployed       func(version string) string
-	SecretsTitle      func(version string) string
-	PausedWith        func(n int) string
-	MoreLines         func(n int) string
-	RanCron           func(expression string) string
-	RanQueue          func(name string) string
-	RanEmail          func(recipient string) string
-	RanRpc            func(method string) string
-	DetachTitle       func(hostname string) string
-	DeleteRouteText   func(pattern string) string
-	DeleteCronText    func(expression string) string
-	LastRun           func(ago string, result string) string
-	NoRuns            func(weeks int) string
-	DeleteNamed       func(name string) string
-	OpenNamed         func(name string) string
-	ReplaceNamed      func(name string) string
-	SecretExists      func(name string) string
-	DeleteSecretTitle func(name string) string
-	EditNamed         func(name string) string
-	NewestNote        func(version string) string
-	LimitRule         func(most string) string
-	EnvLine           func(n int) string
-	SecretNamed       func(name string) string
-	Replaces          func(kind string) string
-	TakenBy           func(kind string) string
-	TrafficOf         func(version string) string
-	SplitText         func(version string, share string, other string, rest string) string
-	NowShares         func(version string, share string) string
-	BuildNamed        func(id string) string
-	Minutes           func(m string, s_ string) string
-	Seconds           func(s_ string) string
-	ByHookNamed       func(name string) string
-	Except            func(all string, some string) string
-	GuardDeleted      func(name string) string
-	GuardStays        func(name string) string
-	WithoutSignIn     func(name string) string
-	TurnOffNamed      func(name string) string
+	Texts                 map[string]string
+	RequestCount          func(n int) string
+	ErrorCount            func(n int) string
+	AgainstFree           func(n string, limit string) string
+	DeleteTitle           func(name string) string
+	ForceText             func(reason string) string
+	OnlyExported          func(destinations string) string
+	VersionNumber         func(number string) string
+	RollBackTitle         func(version string) string
+	DeployTitle           func(version string) string
+	NowDeployed           func(version string) string
+	SecretsTitle          func(version string) string
+	PausedWith            func(n int) string
+	MoreLines             func(n int) string
+	RanCron               func(expression string) string
+	RanQueue              func(name string) string
+	RanEmail              func(recipient string) string
+	RanRpc                func(method string) string
+	DetachTitle           func(hostname string) string
+	DeleteRouteText       func(pattern string) string
+	DeleteCronText        func(expression string) string
+	LastRun               func(ago string, result string) string
+	NoRuns                func(weeks int) string
+	DeleteNamed           func(name string) string
+	OpenNamed             func(name string) string
+	ReplaceNamed          func(name string) string
+	SecretExists          func(name string) string
+	DeleteSecretTitle     func(name string) string
+	EditNamed             func(name string) string
+	NewestNote            func(version string) string
+	LimitRule             func(most string) string
+	EnvLine               func(n int) string
+	SecretNamed           func(name string) string
+	Replaces              func(kind string) string
+	TakenBy               func(kind string) string
+	TrafficOf             func(version string) string
+	SplitText             func(version string, share string, other string, rest string) string
+	NowShares             func(version string, share string) string
+	BuildNamed            func(id string) string
+	Minutes               func(m string, s_ string) string
+	Seconds               func(s_ string) string
+	ByHookNamed           func(name string) string
+	Except                func(all string, some string) string
+	GuardDeleted          func(name string) string
+	GuardStays            func(name string) string
+	WithoutSignIn         func(name string) string
+	TurnOffNamed          func(name string) string
+	HeaderName            func(n int) string
+	HeaderValue           func(n int) string
+	RemoveHeader          func(n int) string
+	DeleteDestinationUsed func(scripts string) string
+	ScriptCount           func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -494,6 +504,47 @@ const (
 	textDeletePreview
 	textDeletePreviewText
 	textPreviewDeleted
+	textForwarding
+	textPaidOnly
+	textTailWorkers
+	textNoTailWorker
+	textTailsChanged
+	textDestinations
+	textNoDestinations
+	textAddShort
+	textAddDestination
+	textDestinationAdded
+	textDestinationSaved
+	textDestinationDeleted
+	textDestinationRule
+	textTelemetry
+	textMetrics
+	textEndpoint
+	textEndpointRule
+	textDestinationOn
+	textDestinationOff
+	textNeverDelivered
+	textHeaders
+	textAddHeader
+	textReplaceHeaders
+	textDestinationChanged
+	textHeadersLost
+	textDeleteDestinationText
+	textDestinationsLocked
+	textDispatchNamespaces
+	textNoNamespaces
+	textAddNamespace
+	textNamespaceCreated
+	textTrust
+	textTrusted
+	textUntrusted
+	textTrustedScripts
+	textTrustedText
+	textDeleteNamespace
+	textDeleteNamespaceFull
+	textDeleteNamespaceText
+	textNamespaceDeleted
+	textDeleteDispatchedText
 	numTexts
 )
 
@@ -831,6 +882,47 @@ var keyOfText = [numTexts]string{
 	"deletePreview",
 	"deletePreviewText",
 	"previewDeleted",
+	"forwarding",
+	"paidOnly",
+	"tailWorkers",
+	"noTailWorker",
+	"tailsChanged",
+	"destinations",
+	"noDestinations",
+	"addShort",
+	"addDestination",
+	"destinationAdded",
+	"destinationSaved",
+	"destinationDeleted",
+	"destinationRule",
+	"telemetry",
+	"metrics",
+	"endpoint",
+	"endpointRule",
+	"destinationOn",
+	"destinationOff",
+	"neverDelivered",
+	"headers",
+	"addHeader",
+	"replaceHeaders",
+	"destinationChanged",
+	"headersLost",
+	"deleteDestinationText",
+	"destinationsLocked",
+	"dispatchNamespaces",
+	"noNamespaces",
+	"addNamespace",
+	"namespaceCreated",
+	"trust",
+	"trusted",
+	"untrusted",
+	"trustedScripts",
+	"trustedText",
+	"deleteNamespace",
+	"deleteNamespaceFull",
+	"deleteNamespaceText",
+	"namespaceDeleted",
+	"deleteDispatchedText",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -1166,6 +1258,47 @@ Tags
 Delete preview…
 Its addresses stop answering. Its deployments, secrets and Durable Objects, with their data, go with it.
 Preview deleted
+Forwarding
+Needs Workers Paid. Logpush also needs a job for Workers trace events.
+Tail Workers
+No other Worker has a tail handler.
+Someone else changed the Tail Workers. Close this, refresh, then try again.
+OpenTelemetry destinations
+No destinations
+Add
+Add destination
+Destination added
+Destination saved
+Destination deleted
+Use two or more lowercase letters and digits, with hyphens between them.
+Telemetry
+Metrics
+Endpoint
+Enter an address that starts with https:// or http://.
+Send to it
+Off
+Never sent
+Headers
+Add header
+Replace the headers
+Someone else changed this destination. Close this, refresh, then try again.
+The change was made, but Cloudflare did not keep the headers. Turn on Replace the headers and enter them again.
+What Workers send to it goes nowhere from then on.
+This needs the permission Workers Observability: Edit.
+Dispatch namespaces
+No dispatch namespaces
+Add namespace
+Namespace created
+Trust
+Trusted
+Untrusted
+Trust its Workers
+They share the zone’s caches and see request.cf. Only for code of your own.
+Delete namespace…
+Delete namespace (not while it has Workers)
+Workers that dispatch to it fail from then on.
+Namespace deleted
+Requests dispatched to it fail from then on.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1501,6 +1634,47 @@ WebSocket 连接会被拒绝。
 删除预览…
 它的地址会停止响应。它的部署、密钥和 Durable Object（包括其中的数据）也会一并删除。
 预览已删除
+转发
+需要 Workers Paid。Logpush 还需要一个 Workers 跟踪事件的作业。
+Tail Worker
+其他 Worker 都没有 tail 处理程序。
+其他人更改了 Tail Worker。请关闭并刷新，然后重试。
+OpenTelemetry 目标
+没有目标
+添加
+添加目标
+目标已添加
+目标已保存
+目标已删除
+请使用至少两个小写字母或数字，中间可用连字符。
+遥测
+指标
+端点
+请输入以 https:// 或 http:// 开头的地址。
+发送到此目标
+关闭
+从未发送
+标头
+添加标头
+替换标头
+其他人更改了此目标。请关闭并刷新，然后重试。
+更改已生效，但 Cloudflare 没有保留标头。请打开“替换标头”，重新输入。
+此后，Worker 发送到它的内容不会到达任何地方。
+此操作需要 Workers Observability: Edit 权限。
+调度命名空间
+没有调度命名空间
+添加命名空间
+命名空间已创建
+信任
+受信任
+不受信任
+信任其中的 Worker
+它们共用区域的缓存，并能读取 request.cf。仅适用于自己的代码。
+删除命名空间…
+删除命名空间（需先删除其中的 Worker）
+此后，向它调度请求的 Worker 会出错。
+命名空间已删除
+此后，调度到它的请求会失败。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1619,6 +1793,11 @@ func init() {
 		i18n.MessageSpec{Key: "guardStays", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "withoutSignIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "turnOffNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "headerName", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "headerValue", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removeHeader", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "deleteDestinationUsed", Params: []i18n.Param{{Name: "scripts", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "scriptCount", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -1789,6 +1968,21 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TurnOffNamed != nil {
 		s.TurnOffNamed = t.TurnOffNamed
+	}
+	if t.HeaderName != nil {
+		s.HeaderName = t.HeaderName
+	}
+	if t.HeaderValue != nil {
+		s.HeaderValue = t.HeaderValue
+	}
+	if t.RemoveHeader != nil {
+		s.RemoveHeader = t.RemoveHeader
+	}
+	if t.DeleteDestinationUsed != nil {
+		s.DeleteDestinationUsed = t.DeleteDestinationUsed
+	}
+	if t.ScriptCount != nil {
+		s.ScriptCount = t.ScriptCount
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -6190,3 +6384,524 @@ func PreviewDeleted(cx *core.Scope) string { return textFor(cx, textPreviewDelet
 
 // PreviewDeleted is the package's PreviewDeleted in the language of msgs.
 func (msgs Messages) PreviewDeleted() string { return msgs.text(textPreviewDeleted) }
+
+// Forwarding says "Forwarding"
+// in the language the app shows under cx.
+func Forwarding(cx *core.Scope) string { return textFor(cx, textForwarding) }
+
+// Forwarding is the package's Forwarding in the language of msgs.
+func (msgs Messages) Forwarding() string { return msgs.text(textForwarding) }
+
+// PaidOnly says "Needs Workers Paid. Logpush also needs a job for Workers trace events."
+// in the language the app shows under cx.
+func PaidOnly(cx *core.Scope) string { return textFor(cx, textPaidOnly) }
+
+// PaidOnly is the package's PaidOnly in the language of msgs.
+func (msgs Messages) PaidOnly() string { return msgs.text(textPaidOnly) }
+
+// TailWorkers says "Tail Workers"
+// in the language the app shows under cx.
+func TailWorkers(cx *core.Scope) string { return textFor(cx, textTailWorkers) }
+
+// TailWorkers is the package's TailWorkers in the language of msgs.
+func (msgs Messages) TailWorkers() string { return msgs.text(textTailWorkers) }
+
+// NoTailWorker says "No other Worker has a tail handler."
+// in the language the app shows under cx.
+func NoTailWorker(cx *core.Scope) string { return textFor(cx, textNoTailWorker) }
+
+// NoTailWorker is the package's NoTailWorker in the language of msgs.
+func (msgs Messages) NoTailWorker() string { return msgs.text(textNoTailWorker) }
+
+// TailsChanged says "Someone else changed the Tail Workers. Close this, refresh, then try again."
+// in the language the app shows under cx.
+func TailsChanged(cx *core.Scope) string { return textFor(cx, textTailsChanged) }
+
+// TailsChanged is the package's TailsChanged in the language of msgs.
+func (msgs Messages) TailsChanged() string { return msgs.text(textTailsChanged) }
+
+// Destinations says "OpenTelemetry destinations"
+// in the language the app shows under cx.
+func Destinations(cx *core.Scope) string { return textFor(cx, textDestinations) }
+
+// Destinations is the package's Destinations in the language of msgs.
+func (msgs Messages) Destinations() string { return msgs.text(textDestinations) }
+
+// NoDestinations says "No destinations"
+// in the language the app shows under cx.
+func NoDestinations(cx *core.Scope) string { return textFor(cx, textNoDestinations) }
+
+// NoDestinations is the package's NoDestinations in the language of msgs.
+func (msgs Messages) NoDestinations() string { return msgs.text(textNoDestinations) }
+
+// AddShort says "Add"
+// in the language the app shows under cx.
+func AddShort(cx *core.Scope) string { return textFor(cx, textAddShort) }
+
+// AddShort is the package's AddShort in the language of msgs.
+func (msgs Messages) AddShort() string { return msgs.text(textAddShort) }
+
+// AddDestination says "Add destination"
+// in the language the app shows under cx.
+func AddDestination(cx *core.Scope) string { return textFor(cx, textAddDestination) }
+
+// AddDestination is the package's AddDestination in the language of msgs.
+func (msgs Messages) AddDestination() string { return msgs.text(textAddDestination) }
+
+// DestinationAdded says "Destination added"
+// in the language the app shows under cx.
+func DestinationAdded(cx *core.Scope) string { return textFor(cx, textDestinationAdded) }
+
+// DestinationAdded is the package's DestinationAdded in the language of msgs.
+func (msgs Messages) DestinationAdded() string { return msgs.text(textDestinationAdded) }
+
+// DestinationSaved says "Destination saved"
+// in the language the app shows under cx.
+func DestinationSaved(cx *core.Scope) string { return textFor(cx, textDestinationSaved) }
+
+// DestinationSaved is the package's DestinationSaved in the language of msgs.
+func (msgs Messages) DestinationSaved() string { return msgs.text(textDestinationSaved) }
+
+// DestinationDeleted says "Destination deleted"
+// in the language the app shows under cx.
+func DestinationDeleted(cx *core.Scope) string { return textFor(cx, textDestinationDeleted) }
+
+// DestinationDeleted is the package's DestinationDeleted in the language of msgs.
+func (msgs Messages) DestinationDeleted() string { return msgs.text(textDestinationDeleted) }
+
+// DestinationRule says "Use two or more lowercase letters and digits, with hyphens between them."
+// in the language the app shows under cx.
+func DestinationRule(cx *core.Scope) string { return textFor(cx, textDestinationRule) }
+
+// DestinationRule is the package's DestinationRule in the language of msgs.
+func (msgs Messages) DestinationRule() string { return msgs.text(textDestinationRule) }
+
+// Telemetry says "Telemetry"
+// in the language the app shows under cx.
+func Telemetry(cx *core.Scope) string { return textFor(cx, textTelemetry) }
+
+// Telemetry is the package's Telemetry in the language of msgs.
+func (msgs Messages) Telemetry() string { return msgs.text(textTelemetry) }
+
+// Metrics says "Metrics"
+// in the language the app shows under cx.
+func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
+
+// Metrics is the package's Metrics in the language of msgs.
+func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
+
+// Endpoint says "Endpoint"
+// in the language the app shows under cx.
+func Endpoint(cx *core.Scope) string { return textFor(cx, textEndpoint) }
+
+// Endpoint is the package's Endpoint in the language of msgs.
+func (msgs Messages) Endpoint() string { return msgs.text(textEndpoint) }
+
+// EndpointRule says "Enter an address that starts with https:// or http://."
+// in the language the app shows under cx.
+func EndpointRule(cx *core.Scope) string { return textFor(cx, textEndpointRule) }
+
+// EndpointRule is the package's EndpointRule in the language of msgs.
+func (msgs Messages) EndpointRule() string { return msgs.text(textEndpointRule) }
+
+// DestinationOn says "Send to it"
+// in the language the app shows under cx.
+func DestinationOn(cx *core.Scope) string { return textFor(cx, textDestinationOn) }
+
+// DestinationOn is the package's DestinationOn in the language of msgs.
+func (msgs Messages) DestinationOn() string { return msgs.text(textDestinationOn) }
+
+// DestinationOff says "Off"
+// in the language the app shows under cx.
+func DestinationOff(cx *core.Scope) string { return textFor(cx, textDestinationOff) }
+
+// DestinationOff is the package's DestinationOff in the language of msgs.
+func (msgs Messages) DestinationOff() string { return msgs.text(textDestinationOff) }
+
+// NeverDelivered says "Never sent"
+// in the language the app shows under cx.
+func NeverDelivered(cx *core.Scope) string { return textFor(cx, textNeverDelivered) }
+
+// NeverDelivered is the package's NeverDelivered in the language of msgs.
+func (msgs Messages) NeverDelivered() string { return msgs.text(textNeverDelivered) }
+
+// Headers says "Headers"
+// in the language the app shows under cx.
+func Headers(cx *core.Scope) string { return textFor(cx, textHeaders) }
+
+// Headers is the package's Headers in the language of msgs.
+func (msgs Messages) Headers() string { return msgs.text(textHeaders) }
+
+// HeaderName says "Name of header {n, number}"
+// in the language the app shows under cx.
+func HeaderName(cx *core.Scope, n int) string { return For(cx).HeaderName(n) }
+
+// HeaderName is the package's HeaderName in the language of msgs.
+func (msgs Messages) HeaderName(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HeaderName(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "headerName", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].HeaderName; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "headerName", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].HeaderName; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Name of header " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "标头 " + i18n.FormatNumber("zh-Hans", float64(n)) + " 的名称"
+		}
+	}
+}
+
+// HeaderValue says "Value of header {n, number}"
+// in the language the app shows under cx.
+func HeaderValue(cx *core.Scope, n int) string { return For(cx).HeaderValue(n) }
+
+// HeaderValue is the package's HeaderValue in the language of msgs.
+func (msgs Messages) HeaderValue(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HeaderValue(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "headerValue", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].HeaderValue; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "headerValue", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].HeaderValue; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Value of header " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "标头 " + i18n.FormatNumber("zh-Hans", float64(n)) + " 的值"
+		}
+	}
+}
+
+// RemoveHeader says "Remove header {n, number}"
+// in the language the app shows under cx.
+func RemoveHeader(cx *core.Scope, n int) string { return For(cx).RemoveHeader(n) }
+
+// RemoveHeader is the package's RemoveHeader in the language of msgs.
+func (msgs Messages) RemoveHeader(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveHeader(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeHeader", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveHeader; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeHeader", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveHeader; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove header " + msgs.arg(i18n.FormatNumber("en", float64(n)))
+		case "zh-Hans":
+			return "移除标头 " + i18n.FormatNumber("zh-Hans", float64(n))
+		}
+	}
+}
+
+// AddHeader says "Add header"
+// in the language the app shows under cx.
+func AddHeader(cx *core.Scope) string { return textFor(cx, textAddHeader) }
+
+// AddHeader is the package's AddHeader in the language of msgs.
+func (msgs Messages) AddHeader() string { return msgs.text(textAddHeader) }
+
+// ReplaceHeaders says "Replace the headers"
+// in the language the app shows under cx.
+func ReplaceHeaders(cx *core.Scope) string { return textFor(cx, textReplaceHeaders) }
+
+// ReplaceHeaders is the package's ReplaceHeaders in the language of msgs.
+func (msgs Messages) ReplaceHeaders() string { return msgs.text(textReplaceHeaders) }
+
+// DestinationChanged says "Someone else changed this destination. Close this, refresh, then try again."
+// in the language the app shows under cx.
+func DestinationChanged(cx *core.Scope) string { return textFor(cx, textDestinationChanged) }
+
+// DestinationChanged is the package's DestinationChanged in the language of msgs.
+func (msgs Messages) DestinationChanged() string { return msgs.text(textDestinationChanged) }
+
+// HeadersLost says "The change was made, but Cloudflare did not keep the headers. Turn on Replace the headers and enter them again."
+// in the language the app shows under cx.
+func HeadersLost(cx *core.Scope) string { return textFor(cx, textHeadersLost) }
+
+// HeadersLost is the package's HeadersLost in the language of msgs.
+func (msgs Messages) HeadersLost() string { return msgs.text(textHeadersLost) }
+
+// DeleteDestinationText says "What Workers send to it goes nowhere from then on."
+// in the language the app shows under cx.
+func DeleteDestinationText(cx *core.Scope) string { return textFor(cx, textDeleteDestinationText) }
+
+// DeleteDestinationText is the package's DeleteDestinationText in the language of msgs.
+func (msgs Messages) DeleteDestinationText() string { return msgs.text(textDeleteDestinationText) }
+
+// DeleteDestinationUsed says "What {scripts} send to it goes nowhere from then on."
+// in the language the app shows under cx.
+//
+// scripts are the names of Workers, one or several.
+func DeleteDestinationUsed(cx *core.Scope, scripts string) string {
+	return For(cx).DeleteDestinationUsed(scripts)
+}
+
+// DeleteDestinationUsed is the package's DeleteDestinationUsed in the language of msgs.
+func (msgs Messages) DeleteDestinationUsed(scripts string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteDestinationUsed(scripts))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteDestinationUsed", scripts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteDestinationUsed; f != nil {
+					return f(scripts)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteDestinationUsed", scripts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteDestinationUsed; f != nil {
+					return f(scripts)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "What " + msgs.arg(scripts) + " send to it goes nowhere from then on."
+		case "zh-Hans":
+			return "此后，" + scripts + " 发送到它的内容不会到达任何地方。"
+		}
+	}
+}
+
+// DestinationsLocked says "This needs the permission Workers Observability: Edit."
+// in the language the app shows under cx.
+func DestinationsLocked(cx *core.Scope) string { return textFor(cx, textDestinationsLocked) }
+
+// DestinationsLocked is the package's DestinationsLocked in the language of msgs.
+func (msgs Messages) DestinationsLocked() string { return msgs.text(textDestinationsLocked) }
+
+// DispatchNamespaces says "Dispatch namespaces"
+// in the language the app shows under cx.
+func DispatchNamespaces(cx *core.Scope) string { return textFor(cx, textDispatchNamespaces) }
+
+// DispatchNamespaces is the package's DispatchNamespaces in the language of msgs.
+func (msgs Messages) DispatchNamespaces() string { return msgs.text(textDispatchNamespaces) }
+
+// NoNamespaces says "No dispatch namespaces"
+// in the language the app shows under cx.
+func NoNamespaces(cx *core.Scope) string { return textFor(cx, textNoNamespaces) }
+
+// NoNamespaces is the package's NoNamespaces in the language of msgs.
+func (msgs Messages) NoNamespaces() string { return msgs.text(textNoNamespaces) }
+
+// AddNamespace says "Add namespace"
+// in the language the app shows under cx.
+func AddNamespace(cx *core.Scope) string { return textFor(cx, textAddNamespace) }
+
+// AddNamespace is the package's AddNamespace in the language of msgs.
+func (msgs Messages) AddNamespace() string { return msgs.text(textAddNamespace) }
+
+// NamespaceCreated says "Namespace created"
+// in the language the app shows under cx.
+func NamespaceCreated(cx *core.Scope) string { return textFor(cx, textNamespaceCreated) }
+
+// NamespaceCreated is the package's NamespaceCreated in the language of msgs.
+func (msgs Messages) NamespaceCreated() string { return msgs.text(textNamespaceCreated) }
+
+// ScriptCount says "{n, plural, one {# Worker} other {# Workers}}"
+// in the language the app shows under cx.
+func ScriptCount(cx *core.Scope, n int) string { return For(cx).ScriptCount(n) }
+
+// ScriptCount is the package's ScriptCount in the language of msgs.
+func (msgs Messages) ScriptCount(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ScriptCount(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "scriptCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ScriptCount; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "scriptCount", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ScriptCount; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" Worker")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" Workers")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个 Worker")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Trust says "Trust"
+// in the language the app shows under cx.
+func Trust(cx *core.Scope) string { return textFor(cx, textTrust) }
+
+// Trust is the package's Trust in the language of msgs.
+func (msgs Messages) Trust() string { return msgs.text(textTrust) }
+
+// Trusted says "Trusted"
+// in the language the app shows under cx.
+func Trusted(cx *core.Scope) string { return textFor(cx, textTrusted) }
+
+// Trusted is the package's Trusted in the language of msgs.
+func (msgs Messages) Trusted() string { return msgs.text(textTrusted) }
+
+// Untrusted says "Untrusted"
+// in the language the app shows under cx.
+func Untrusted(cx *core.Scope) string { return textFor(cx, textUntrusted) }
+
+// Untrusted is the package's Untrusted in the language of msgs.
+func (msgs Messages) Untrusted() string { return msgs.text(textUntrusted) }
+
+// TrustedScripts says "Trust its Workers"
+// in the language the app shows under cx.
+func TrustedScripts(cx *core.Scope) string { return textFor(cx, textTrustedScripts) }
+
+// TrustedScripts is the package's TrustedScripts in the language of msgs.
+func (msgs Messages) TrustedScripts() string { return msgs.text(textTrustedScripts) }
+
+// TrustedText says "They share the zone’s caches and see request.cf. Only for code of your own."
+// in the language the app shows under cx.
+func TrustedText(cx *core.Scope) string { return textFor(cx, textTrustedText) }
+
+// TrustedText is the package's TrustedText in the language of msgs.
+func (msgs Messages) TrustedText() string { return msgs.text(textTrustedText) }
+
+// DeleteNamespace says "Delete namespace…"
+// in the language the app shows under cx.
+func DeleteNamespace(cx *core.Scope) string { return textFor(cx, textDeleteNamespace) }
+
+// DeleteNamespace is the package's DeleteNamespace in the language of msgs.
+func (msgs Messages) DeleteNamespace() string { return msgs.text(textDeleteNamespace) }
+
+// DeleteNamespaceFull says "Delete namespace (not while it has Workers)"
+// in the language the app shows under cx.
+func DeleteNamespaceFull(cx *core.Scope) string { return textFor(cx, textDeleteNamespaceFull) }
+
+// DeleteNamespaceFull is the package's DeleteNamespaceFull in the language of msgs.
+func (msgs Messages) DeleteNamespaceFull() string { return msgs.text(textDeleteNamespaceFull) }
+
+// DeleteNamespaceText says "Workers that dispatch to it fail from then on."
+// in the language the app shows under cx.
+func DeleteNamespaceText(cx *core.Scope) string { return textFor(cx, textDeleteNamespaceText) }
+
+// DeleteNamespaceText is the package's DeleteNamespaceText in the language of msgs.
+func (msgs Messages) DeleteNamespaceText() string { return msgs.text(textDeleteNamespaceText) }
+
+// NamespaceDeleted says "Namespace deleted"
+// in the language the app shows under cx.
+func NamespaceDeleted(cx *core.Scope) string { return textFor(cx, textNamespaceDeleted) }
+
+// NamespaceDeleted is the package's NamespaceDeleted in the language of msgs.
+func (msgs Messages) NamespaceDeleted() string { return msgs.text(textNamespaceDeleted) }
+
+// DeleteDispatchedText says "Requests dispatched to it fail from then on."
+// in the language the app shows under cx.
+func DeleteDispatchedText(cx *core.Scope) string { return textFor(cx, textDeleteDispatchedText) }
+
+// DeleteDispatchedText is the package's DeleteDispatchedText in the language of msgs.
+func (msgs Messages) DeleteDispatchedText() string { return msgs.text(textDeleteDispatchedText) }

@@ -14,7 +14,7 @@ func TestExportLists(t *testing.T) {
 	headless(t)
 	for _, list := range []struct{ service, row, menu, name, columns, holds string }{
 		{"zones", "id:zone", "id:menu", "websites.csv", "name,status,paused,plan,type,name_servers,created,activated,id", "example.com"},
-		{"workers", "id:script", "id:menu", "workers.csv", "name,handlers,usage_model,compatibility_date,deployed_from,created,modified", "acme-api"},
+		{"workers", "id:script", "id:more", "workers.csv", "name,handlers,usage_model,compatibility_date,deployed_from,created,modified", "acme-api"},
 		{"members", "id:member", "id:menu", "members.csv", "name,email,status,roles,two_factor,id", "@example.com"},
 		{"tokens", "id:token", "id:menu", "api-tokens.csv", "name,status,expires,last_used,created,modified,creator,id", "active"},
 		{"r2", "id:bucket", "id:more", "r2-buckets.csv", "name,jurisdiction,created", "default"},

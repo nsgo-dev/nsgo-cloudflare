@@ -41,6 +41,7 @@ type scriptPage struct {
 
 	settings    *core.Resource[Settings]
 	observed    *core.Resource[Observability]
+	forwarded   *core.Resource[Forwarding]
 	figures     *figures
 	deployments *feed[Deployment]
 	versions    *feed[Version]
@@ -74,6 +75,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	}
 	s.settings = load(s, p.client.Settings, tabOverview, tabSecrets)
 	s.observed = load(s, p.client.Observability, tabOverview, tabLogs)
+	s.forwarded = load(s, p.client.Forwarding, tabOverview)
 	s.figures = newFigures(s)
 	s.deployments = newFeed(s, p.client.Deployments, func(d Deployment) string { return d.ID }, tabOverview, tabDeployments)
 	s.versions = newFeed(s, p.client.Versions, func(v Version) string { return v.ID }, tabOverview, tabDeployments)
@@ -99,7 +101,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	p.open[r.script] = s
 
 	parts := map[tab][]loader{
-		tabOverview:    {s.settings, s.observed, s.figures, s.deployments.first, s.versions.first},
+		tabOverview:    {s.settings, s.observed, s.forwarded, s.figures, s.deployments.first, s.versions.first},
 		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first, s.dev},
 		tabBuilds:      {s.build.config, s.build.builds.first},

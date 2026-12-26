@@ -47,6 +47,8 @@ type workersDemo struct {
 	secretAt int
 	// observability is what is recorded of its runs, nil when it was never set.
 	observability map[string]any
+	// tails are the Tail Workers that get the events of its runs.
+	tails []any
 	// stored returns its stored log lines, the newest first; nil when it has none.
 	stored func() []map[string]any
 	// load is the requests of its busiest hour, and one in every faulty of them fails.
@@ -213,6 +215,9 @@ func workersData(s *Server) {
 		script("order-queue", 40*24*time.Hour, 120, []string{"queue"}, []map[string]any{}),
 		script("webhooks", 95*24*time.Hour, 45, []string{"fetch", "email"}, []map[string]any{}),
 	}
+	// It takes the events of docs-search.
+	scripts[4].fields["handlers"] = []string{"queue", "tail"}
+	scripts[2].tails = []any{map[string]any{"service": "order-queue"}}
 	scripts[5].faulty = 9
 	scripts[3].dev["previews_enabled"] = true
 	// They are many, and few tests ask for them.
@@ -316,6 +321,8 @@ func workersData(s *Server) {
 		return Result(d.settings())
 	})
 	workersSettings(on)
+	workersDestinations(s)
+	workersDispatch(s)
 	workersPreviews(s, subdomain, func(name string) bool { return find(name) != nil })
 	workersTelemetry(s, func() []*workersDemo { return scripts })
 	on("GET /content/v2", func(_ *Request, d *workersDemo) Response {
