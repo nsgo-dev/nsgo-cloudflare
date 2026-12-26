@@ -54,6 +54,7 @@ Workers AI 里只通过 WebSocket 应答的模型不能在界面里试用。
 | --- | --- |
 | 上传到 R2 的对象 | 300 MB，更大的要用 R2 的 S3 API |
 | KV 的值 | 25 MiB |
+| Secrets Store 的值 | 64 KiB |
 | 导入 D1 的 SQL 文件 | 5 GiB |
 | Worker 的静态资源 | 每个文件 25 MiB |
 | 导入列表的 CSV 文件 | 32 MiB |

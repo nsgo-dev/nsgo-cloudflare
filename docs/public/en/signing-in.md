@@ -61,6 +61,8 @@ The filled-in form does not ask for this. Add the account permission for Registr
 
 The filled-in form does not ask for Email Sending, whose key Cloudflare does not document. For the **Sending** tab of a website's email, add **Email Sending: Edit** among the account's permissions.
 
+The form does not ask for Secrets Store. To use it, add **Account > Secrets Store: Edit** there.
+
 ### Manage API tokens
 
 The filled-in form does not let Flaredeck change API tokens, nor R2's access keys, which are tokens too. Sign in with a token that may:
