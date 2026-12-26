@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows an account's Access applications, reusable policies, groups, login methods, service tokens and login log, and edits all but the last. It fills what holds it.
+// View shows an account's Access applications, reusable policies, groups, login methods, service tokens, users and login log. It edits all but the last two, and signs users out. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -31,6 +31,7 @@ const (
 	tabGroups    = "groups"
 	tabMethods   = "methods"
 	tabTokens    = "tokens"
+	tabUsers     = "users"
 	tabLogins    = "logins"
 	organization = "organization"
 	lists        = "lists"
@@ -50,6 +51,7 @@ type route struct {
 	group  *Group
 	method *LoginMethod
 	token  *ServiceToken
+	user   *User
 	// saved receives what the form of an application saved.
 	saved func(App)
 }
@@ -67,6 +69,7 @@ type page struct {
 	policies *core.Resource[[]Policy]
 	groups   *core.Resource[[]Group]
 	tokens   *core.Resource[[]ServiceToken]
+	users    *core.Resource[[]User]
 	methods  *core.Resource[[]LoginMethod]
 	org      *core.Resource[Organization]
 	service  *tokensTab
@@ -84,6 +87,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.policies = load(p, tabPolicies, p.client.Policies)
 	p.groups = load(p, tabGroups, p.client.Groups)
 	p.tokens = load(p, tabTokens, p.client.Tokens)
+	p.users = load(p, tabUsers, p.client.Users)
 	p.methods = load(p, tabMethods, p.client.LoginMethods)
 	p.org = load(p, organization, p.client.Organization)
 	p.lists = load(p, lists, p.client.Lists)
@@ -107,6 +111,8 @@ func (v View) build(cx *core.Scope) core.Node {
 				return p.methodScreen(cx, r.method)
 			case r.token != nil:
 				return p.service.screen(cx, *r.token)
+			case r.user != nil:
+				return p.userScreen(cx, *r.user)
 			}
 			return p.screen(cx)
 		}),
@@ -176,6 +182,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 				return p.methodsView(cx)
 			case tabTokens:
 				return p.service.view(cx)
+			case tabUsers:
+				return p.usersView(cx)
 			case tabLogins:
 				return p.logins.view(cx)
 			}
@@ -192,6 +200,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			return p.methods.Loading()
 		case tabTokens:
 			return p.tokens.Loading()
+		case tabUsers:
+			return p.users.Loading()
 		case tabLogins:
 			return p.logins.first.Loading()
 		}
@@ -207,6 +217,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			p.methods.Refetch()
 		case tabTokens:
 			p.tokens.Refetch()
+		case tabUsers:
+			p.users.Refetch()
 		case tabLogins:
 			p.logins.refresh()
 		default:
@@ -249,7 +261,7 @@ func (p *page) tabs(cx *core.Scope) core.Node {
 		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
-		option(tabApps, locales.Apps(cx)), option(tabPolicies, locales.Policies(cx)), option(tabGroups, locales.Groups(cx)), option(tabMethods, locales.Methods(cx)), option(tabTokens, locales.Tokens(cx)), option(tabLogins, locales.Logins(cx))}}
+		option(tabApps, locales.Apps(cx)), option(tabPolicies, locales.Policies(cx)), option(tabGroups, locales.Groups(cx)), option(tabMethods, locales.Methods(cx)), option(tabTokens, locales.Tokens(cx)), option(tabUsers, locales.Users(cx)), option(tabLogins, locales.Logins(cx))}}
 	cx.Effect(func() {
 		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
 	})
