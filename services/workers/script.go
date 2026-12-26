@@ -47,7 +47,7 @@ type scriptPage struct {
 	crons       *core.Resource[[]string]
 	secrets     *core.Resource[[]Secret]
 	modules     *core.Resource[[]Module]
-	log         *log
+	log         *kit.Live[Event]
 }
 
 // loader is a part of a page that Refresh loads again.
@@ -73,7 +73,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.crons = load(s, p.client.Crons, tabTriggers)
 	s.secrets = load(s, p.client.Secrets, tabSecrets)
 	s.modules = load(s, p.client.Source, tabCode)
-	s.log = newLog(cx)
+	s.log = kit.NewLive[Event](cx)
 
 	parts := map[tab][]loader{
 		tabOverview:    {s.settings, s.metrics, s.deployments.first, s.versions.first},

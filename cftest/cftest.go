@@ -106,7 +106,9 @@ type Server struct {
 	grants map[string]string
 	// zoneName is the name of a zone, for the answers of other services that hold it.
 	zoneName func(id string) string
-	next     int
+	// connectorLogs opens the log of a tunnel's connector, at an address with a token of the tunnel's.
+	connectorLogs func(tunnelID, connectorID string) (stream, error)
+	next          int
 }
 
 // override is what answers a pattern now, with its wildcards as its own pattern calls them.
