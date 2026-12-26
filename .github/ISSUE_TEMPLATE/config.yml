@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability / 安全漏洞
+    url: https://github.com/nsgo-dev/nsgo-cloudflare/security/advisories/new
+    about: Report it privately, never in a public issue. / 请私下报告，不要公开提交 issue。
+  - name: NSGo
+    url: https://github.com/nsgo-dev/nsgo/issues
+    about: The UI toolkit these views are made with. / 这些视图所用的 UI 框架。
