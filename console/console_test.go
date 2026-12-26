@@ -55,6 +55,48 @@ func TestSelect(t *testing.T) {
 	app.WaitFor("text:Two of Side Projects", 5*time.Second)
 }
 
+// TestServicesChange orders the sidebar while the console shows, and leaves the page in front as it is.
+func TestServicesChange(t *testing.T) {
+	var services *core.Signal[[]string]
+	made := 0
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		services = core.NewSignalFunc(cx, []string{"one", "two"}, nil)
+		return console.View{Session: cftest.Demo().Session(), ServicesFunc: func() (all []console.Service) {
+			for _, id := range services.Get() {
+				v := own()[0]
+				v.ID, v.View = id, func(*session.Session, session.Account) core.Node {
+					made++
+					return core.Text{Content: "Page " + id}
+				}
+				all = append(all, v)
+			}
+			return all
+		}}
+	}, nsgotest.Size(1000, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("text:Page one", 5*time.Second)
+	app.Press("id:service-one")
+	app.Key(console.ServiceShortcut(1))
+	app.WaitFor("text:Page two", 5*time.Second)
+	app.Post(func() { services.Set([]string{"two", "three"}) })
+	app.WaitFor("id:service-three", 5*time.Second)
+	if made != 2 || app.Exists("id:service-one") {
+		t.Fatalf("%d pages were made", made)
+	}
+	app.Key(console.ServiceShortcut(1))
+	app.WaitFor("text:Page three", 5*time.Second)
+}
+
+// TestOpened starts a narrow window with the selected service, from where the sidebar is a step back.
+func TestOpened(t *testing.T) {
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return console.View{Session: cftest.Demo().Session(), Services: own(), Selected: core.NewSignal(cx, "two"), Opened: true}
+	}, nsgotest.Size(360, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("text:Two of Acme Labs", 5*time.Second)
+	if app.Exists("id:service-one") {
+		t.Fatal("the sidebar shows")
+	}
+}
+
 // TestPlainService shows a service with no more than it needs.
 func TestPlainService(t *testing.T) {
 	plain := console.Service{ID: "plain", Title: words("Plain"), View: own()[1].View}

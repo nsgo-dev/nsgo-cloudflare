@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/nsgo-dev/nsgo"
-	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/desktop"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -44,14 +43,19 @@ type state struct {
 	holds   *kit.Holds
 	confirm *kit.Confirm
 
-	// commands are what the menu has of the console's own actions, and settingsOpen whether the menu under the sidebar is.
-	commands     *kit.Commands
-	settingsOpen *core.Signal[bool]
-	services     []console.Service
+	// commands are what the menu has of the console's own actions.
+	commands *kit.Commands
+	// all are the services there are, which sidebar arranges, and opening says that the next console starts with the page of start rather than with the sidebar.
+	all     []console.Service
+	opening bool
 
 	selected, account *core.Signal[string]
-	appearance        *core.Signal[string]
-	appearanceStored  *core.Persisted[string]
+	// settingsOpen and category are whether the settings show, and which.
+	settingsOpen *core.Signal[bool]
+	category     *core.Signal[string]
+	// appearance is one of appearances, language one of languages, and start the ID of the service to open with: "" is the system's, and for start the last one.
+	appearance, language, start preference[string]
+	sidebar                     preference[arrangement]
 }
 
 // App runs once as the app starts.
@@ -69,13 +73,15 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	app.SetTheme(theme())
 	selected := core.NewPersisted(app, "console.service", "", core.PersistOptions{})
 	account := core.NewPersisted(app, "console.account", "", core.PersistOptions{})
-	appearance := core.NewPersisted(app, "appearance", "", core.PersistOptions{})
 	saved := core.NewPersisted(app, "logins", logins{}, core.PersistOptions{})
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), holds: &kit.Holds{}, confirm: kit.NewConfirm(app),
-		commands: kit.NewCommands(app), settingsOpen: core.NewSignal(app, false), services: console.Services(),
+		commands: kit.NewCommands(app), all: console.Services(),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
-		appearance: core.NewSignal(app, appearance.GetUntracked()), appearanceStored: appearance}
+		settingsOpen: core.NewSignal(app, false), category: core.NewSignal(app, ""),
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar")}
+	app.SetLocale(s.language.GetUntracked())
+	s.choosePage()
 	// Losing a preference to a full disk costs the user a click at the next launch, so a failed save stays quiet.
 	app.Effect(func() { _ = selected.Set(s.selected.Get()) })
 	app.Effect(func() {
@@ -124,11 +130,6 @@ func (s *state) quit(q *desktop.QuitRequest) {
 	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), locales.Quit(s.app), func(context.Context) error { return nil }, s.app.Quit)
 }
 
-func (s *state) setAppearance(a string) {
-	s.appearance.Set(a)
-	_ = s.appearanceStored.Set(a)
-}
-
 // root is the main window: the sign-in page or the console.
 func (s *state) root(cx *core.Scope) core.Node {
 	ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})
@@ -137,6 +138,7 @@ func (s *state) root(cx *core.Scope) core.Node {
 	cx.OnKeyWith(settingsShortcut, core.KeyOptions{YieldsToMenu: true, Title: func() string { return locales.Settings(cx) }}, s.openSettings)
 	return core.View{Style: core.Style{FlexGrow: 1, Background: core.ColorBackground, Color: core.ColorText}, Children: []core.Node{
 		s.confirm,
+		core.Func(s.settings),
 		core.Dynamic(func(cx *core.Scope) core.Node {
 			if s.loading.Get() {
 				return nil
@@ -144,10 +146,12 @@ func (s *state) root(cx *core.Scope) core.Node {
 			notice := core.Show{When: func() bool { return s.notice.Get() != "" }, Then: s.noticeBar}
 			ses := s.session.Get()
 			if ses == nil {
-				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: s.savedLogins(cx), Config: s.config})
+				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: core.VStack(core.Style{Gap: 16}, core.Func(s.savedLogins), core.HStack(core.Style{JustifyContent: core.JustifyCenter}, core.Func(s.settingsButton))), Config: s.config})
 			}
+			opened := s.opening
+			s.opening = false
 			return core.VStack(ui.FillRest, notice,
-				console.View{Session: ses, Services: s.services, Selected: s.selected, Account: s.account, TestID: "console", Footer: []core.Node{s.settings(cx)}})
+				console.View{Session: ses, ServicesFunc: s.services, Selected: s.selected, Account: s.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(s.settingsButton)}})
 		}),
 	}}
 }
@@ -167,35 +171,6 @@ func (s *state) visit(id string) {
 	}
 }
 
-const settingsShortcut = "mod+,"
-
-// openSettings opens the menu under the sidebar, wherever the console is.
-func (s *state) openSettings() {
-	if s.session.GetUntracked() == nil {
-		return
-	}
-	if c := core.Untracked(s.app, s.commands.Switcher); c != nil {
-		c.ShowSidebar()
-	}
-	s.settingsOpen.Set(true)
-}
-
-// settings is the menu under the sidebar, which phones and Linux desktops without a menu bar have alone.
-func (s *state) settings(cx *core.Scope) core.Node {
-	cx.Cleanup(func() { s.settingsOpen.Set(false) })
-	items := []core.Node{s.loginItems(cx)}
-	for _, a := range s.appearanceChoices(cx) {
-		items = append(items, ui.MenuItem{Text: a.label, Checked: func() bool { return s.appearance.Get() == a.value }, OnSelect: func() { s.setAppearance(a.value) }})
-	}
-	items = append(items, ui.MenuSeparator{},
-		core.Show{When: func() bool { return !s.demo.Get() }, Then: func(cx *core.Scope) core.Node {
-			return ui.MenuItem{Text: locales.AddSignIn(cx), Icon: lucide.Plus, OnSelect: s.another, TestID: "add-sign-in"}
-		}},
-		ui.MenuItem{TextFunc: func() string { return s.leaveLabel(cx) }, Icon: lucide.LogOut, OnSelect: s.leave, TestID: "sign-out"})
-	return ui.Menu{Open: s.settingsOpen.Get, OnOpenChange: func(o bool, _ base.Reason) { s.settingsOpen.Set(o) }, Label: locales.Settings(cx), TestID: "settings", Placement: core.PlaceTop, Align: core.AlignStart,
-		Trigger: ui.Button{Icon: lucide.Settings, Label: locales.Settings(cx), Variant: ui.ButtonGhost}, Children: items}
-}
-
 type appearanceChoice struct{ value, label string }
 
 func (s *state) appearanceChoices(cx *core.Scope) []appearanceChoice {
@@ -213,7 +188,7 @@ func (s *state) leaveLabel(cx *core.Scope) string {
 func (s *state) menu() []desktop.MenuItem {
 	var looks []desktop.MenuItem
 	for _, a := range s.appearanceChoices(s.app) {
-		looks = append(looks, desktop.MenuItem{Label: a.label, Checkable: true, Checked: s.appearance.Get() == a.value, OnSelect: func() { s.setAppearance(a.value) }})
+		looks = append(looks, desktop.MenuItem{Label: a.label, Checkable: true, Checked: s.appearance.Get() == a.value, OnSelect: func() { s.appearance.Set(a.value) }})
 	}
 	var file []desktop.MenuItem
 	if s.switchable() {
@@ -232,17 +207,16 @@ func (s *state) menu() []desktop.MenuItem {
 	visitable := s.commands.Switcher() != nil
 	visit := []desktop.MenuItem{command(locales.Back(s.app), kit.CommandBack), {Separator: true}}
 	section := ""
-	for i, v := range s.services {
+	for i, v := range s.services() {
 		if t := v.Section(s.app); i > 0 && t != section {
 			visit = append(visit, desktop.MenuItem{Separator: true})
 		}
 		section = v.Section(s.app)
-		shown := s.selected.Get() == v.ID || i == 0 && s.selected.Get() == ""
-		visit = append(visit, desktop.MenuItem{Label: v.Title(s.app), Shortcut: console.ServiceShortcut(i), Radio: true, Checked: visitable && shown, Disabled: !visitable, OnSelect: func() { s.visit(v.ID) }})
+		visit = append(visit, desktop.MenuItem{Label: v.Title(s.app), Shortcut: console.ServiceShortcut(i), Radio: true, Checked: visitable && s.selected.Get() == v.ID, Disabled: !visitable, OnSelect: func() { s.visit(v.ID) }})
 	}
 	file = append([]desktop.MenuItem{command(locales.New(s.app), kit.CommandNew), {Separator: true}}, file...)
 	return []desktop.MenuItem{
-		{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Label: locales.SettingsMenu(s.app), Shortcut: settingsShortcut, Disabled: s.session.Get() == nil || s.commands.Covered(), OnSelect: s.openSettings}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
+		{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Label: locales.SettingsMenu(s.app), Shortcut: settingsShortcut, Disabled: s.commands.Covered(), OnSelect: s.openSettings}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
 		{Label: locales.File(s.app), Items: file},
 		{Label: locales.Edit(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true}, {Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true}, command(locales.Find(s.app), kit.CommandFind)}},
 		{Label: locales.View(s.app), Items: []desktop.MenuItem{command(locales.Refresh(s.app), kit.CommandRefresh), {Separator: true}, {Label: locales.Appearance(s.app), Items: looks}}},
