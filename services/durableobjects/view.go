@@ -194,7 +194,7 @@ func (n *namespacePage) overview(cx *core.Scope) core.Node {
 		rows = append(rows, ui.FormRow{Title: locales.Class(cx), Value: func() string { return n.ns.Class }})
 	}
 	rows = append(rows, ui.FormRow{Title: locales.Storage(cx), Value: func() string { return backend(cx, n.ns) }})
-	return kit.Scroll(n.metrics.section(cx), ui.FormSection{Title: locales.Details(cx), TestID: "details", Children: rows})
+	return kit.Scroll(n.metrics, ui.FormSection{Title: locales.Details(cx), TestID: "details", Children: rows})
 }
 
 // objects is the tab of the namespace's objects.
