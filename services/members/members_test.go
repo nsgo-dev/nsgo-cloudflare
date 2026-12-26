@@ -665,6 +665,9 @@ func TestPhone(t *testing.T) {
 		}
 	}
 	app.WaitFor("label:/^kim@example.org, Workers Platform Admin, Invited$/", wait)
+	if app.Exists("text:sam@example.com") {
+		t.Error("the address takes the room of the roles")
+	}
 	fits()
 	open(t, app, "Sam Ortiz")
 	fits()

@@ -105,7 +105,7 @@ func (d *detail) close() {
 func (d *detail) again() {
 	cx, m := d.page.cx, core.Untracked(d.cx, d.now)
 	accepted, withdrawn := locales.AlreadyIn(cx), locales.Withdrawn(cx)
-	d.confirm.Ask(locales.AgainTitle(cx, m.Email), locales.AgainText(cx), locales.Send(cx), func(ctx context.Context) error {
+	d.confirm.AskPlain(locales.AgainTitle(cx, m.Email), locales.AgainText(cx), locales.Send(cx), func(ctx context.Context) error {
 		// Closing the question must not stop it between withdrawing the old invitation and sending the new one.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 		defer cancel()
