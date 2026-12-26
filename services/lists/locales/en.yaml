@@ -1,0 +1,138 @@
+title: "Lists"
+bulkRedirects: "Bulk redirects"
+filter: "Search lists"
+none: "No lists"
+noMatch: "No lists match"
+add: "Create list"
+create: "Create"
+name: "Name"
+badName: "Letters, digits and underscores only."
+kind: "Kind"
+ips: "IP addresses"
+hostnames: "Hostnames"
+asns: "AS numbers"
+redirects: "Redirects"
+enterprise:
+  message: "{kind} (Enterprise)"
+  description: "kind is what a list holds, such as: Hostnames. Such lists need Cloudflare's Enterprise plan."
+description: "Description"
+editDescription: "Edit description"
+content: "Content"
+ipCount:
+  message: "{n, plural, one {# address} other {# addresses}}"
+hostnameCount:
+  message: "{n, plural, one {# hostname} other {# hostnames}}"
+asnCount:
+  message: "{n, plural, one {# AS number} other {# AS numbers}}"
+redirectCount:
+  message: "{n, plural, one {# redirect} other {# redirects}}"
+first:
+  message: "First {count}"
+  description: "Shown while a list has more items than are loaded. count is one of the counts, such as: 500 addresses."
+rules: "Rules"
+modified: "Changed"
+saved: "Saved"
+more: "More"
+copyExpression: "Copy expression"
+copied: "Copied"
+deleteList: "Delete list"
+deleteTitle:
+  message: "Delete {name}?"
+deleteText: "Its items are deleted with it."
+deleteUsed:
+  message: "{n, plural, one {# rule uses this list. Cloudflare keeps a list until no rule does.} other {# rules use this list. Cloudflare keeps a list until no rule does.}}"
+deleted: "Deleted"
+startOfAddress: "Start of an address"
+searchHostnames: "Search hostnames"
+wholeNumber: "Whole AS number"
+searchUrls: "Search URLs"
+noItems: "Nothing on this list"
+noItemMatch:
+  message: "Nothing matches “{query}”"
+loadMore: "Load more"
+address: "Address"
+hostname: "Hostname"
+asn: "AS number"
+sourceUrl: "Source URL"
+targetUrl: "Target URL"
+status: "Status"
+select:
+  message: "Select {name}"
+selectAll: "Select all"
+selected:
+  message: "{n, plural, one {# selected} other {# selected}}"
+clearSelection: "Clear selection"
+deleteItemsTitle:
+  message: "{n, plural, one {Delete # item?} other {Delete # items?}}"
+andMore:
+  message: "{names} and {n} more"
+addItems: "Add items"
+addRedirect: "Add redirect"
+import: "Import redirects"
+lines: "One per line, with a comma before the description"
+redirectLines: "One per line, as CSV"
+redirectFields: "Source, target, status, preserve query string, include subdomains, match subpaths, keep path. All after the target can be left out."
+replaces: "What is on the list already is replaced, with its description."
+chooseFile: "Choose a CSV file…"
+csv: "CSV files"
+removeFile: "Remove file"
+reading: "Reading the file"
+largeFile: "The file is larger than 32 MB."
+emptyFile: "There is nothing in the file."
+notText: "The file is not UTF-8 text."
+badQuotes:
+  message: "Line {line}: a quotation mark is out of place."
+badAddress:
+  message: "Line {line}: “{text}” is no IP address or range. IPv4 ranges go from /8, IPv6 from /12."
+badHostname:
+  message: "Line {line}: “{text}” is no hostname."
+badAsn:
+  message: "Line {line}: “{text}” is no AS number."
+badSource:
+  message: "Line {line}: “{text}” is no source URL. It has no port, query or fragment."
+badTarget:
+  message: "Line {line}: “{text}” is no target URL. It starts with https:// or another scheme."
+badStatus:
+  message: "Line {line}: the status is 301, 302, 307 or 308, not “{text}”."
+badFlag:
+  message: "Line {line}: “{text}” is neither TRUE nor FALSE."
+longDescription:
+  message: "Line {line}: the description is longer than 500 characters."
+editItem: "Edit item"
+editRedirect: "Edit redirect"
+sourceRule: "A host and a path, without a port, query or fragment."
+targetRule: "A whole URL, such as https://example.com/new."
+permanent:
+  message: "{code} permanent"
+temporary:
+  message: "{code} temporary"
+keepQuery: "Preserve query string"
+subdomains: "Include subdomains"
+subpaths: "Match subpaths"
+keepPath: "Keep the rest of the path"
+apex:
+  message: "Also {domain} itself"
+changed: "Changed elsewhere in the meantime. Close and open it again."
+operationFailed: "Cloudflare could not finish the change and gave no reason."
+operationUnknown: "Cloudflare took the change, but did not say whether it is done."
+redirectVisitors: "Redirect visitors"
+rulesOn:
+  message: "{on} of {n} rules are on"
+showRules: "Show rules"
+noRules: "No bulk redirect rules"
+addRule: "Add rule"
+editRule: "Edit rule"
+rule: "Rule"
+list: "List"
+noList: "Not from a list"
+enabled: "Enabled"
+enableRule:
+  message: "Enable {name}"
+expression: "Expression"
+expressionRule:
+  message: "It has to look for the URL on the list: {expression}"
+deleteRuleTitle:
+  message: "Delete the rule {name}?"
+deleteRuleText: "Its redirects stop. The list stays."
+ruleGone: "The rule no longer exists."
+noRedirectLists: "Create a list of redirects first."

@@ -25,6 +25,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
@@ -164,7 +165,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "ai": readAI, "billing": readBilling,
+	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "lists": readLists, "ai": readAI, "billing": readBilling,
 }
 
 func TestRead(t *testing.T) {
@@ -324,6 +325,14 @@ func readBilling(t *testing.T, ctx context.Context, s *session.Session, account 
 	report(t, "budget alerts", many[billing.Budget])(c.Budgets(ctx, account))
 	report(t, "subscriptions", many[billing.Subscription])(c.Subscriptions(ctx, account))
 	report(t, "billing history", many[billing.Entry])(c.History(ctx, account))
+}
+
+func readLists(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := lists.NewClient(s)
+	for _, l := range first(report(t, "lists", many[lists.List])(c.Lists(ctx, account))) {
+		report(t, "items", func(p lists.Page) int { return len(p.Items) })(c.Items(ctx, account, l.ID, lists.Query{}))
+	}
+	report(t, "bulk redirects", func(s lists.Ruleset) int { return len(s.Rules) })(c.Rules(ctx, account))
 }
 
 func readAI(t *testing.T, ctx context.Context, s *session.Session, account string) {

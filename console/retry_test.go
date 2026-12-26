@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -64,6 +65,13 @@ func TestOnce(t *testing.T) {
 		"widget": func() error {
 			_, err := turnstile.NewClient(s).Create(ctx, "a", turnstile.Widget{Name: "form"})
 			return err
+		},
+		"list": func() error {
+			_, err := lists.NewClient(s).Create(ctx, "a", lists.List{Name: "blocked", Kind: lists.IPs})
+			return err
+		},
+		"items": func() error {
+			return lists.NewClient(s).Add(ctx, "a", "l", lists.IPs, []lists.Item{{Value: "192.0.2.1"}})
 		},
 		"queue":     func() error { _, err := queues.NewClient(s).Create(ctx, "a", "jobs", queues.Settings{}); return err },
 		"namespace": func() error { _, err := kv.NewClient(s).CreateNamespace(ctx, "a", "cache"); return err },
@@ -135,6 +143,8 @@ func TestGone(t *testing.T) {
 		"access rule":   func() error { return firewall.NewClient(s).DeleteAccess(ctx, "z", "r") },
 		"tunnel":        func() error { return tunnels.NewClient(s).Delete(ctx, "a", "t") },
 		"widget":        func() error { return turnstile.NewClient(s).Delete(ctx, "a", "w") },
+		"list":          func() error { return lists.NewClient(s).Delete(ctx, "a", "l") },
+		"items":         func() error { return lists.NewClient(s).Remove(ctx, "a", "l", []string{"i"}) },
 		"queue":         func() error { return queues.NewClient(s).Delete(ctx, "a", "q") },
 		"namespace":     func() error { return kv.NewClient(s).DeleteNamespace(ctx, "a", "n") },
 		"key":           func() error { return kv.NewClient(s).Delete(ctx, "a", "n", "k") },

@@ -28,6 +28,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | DNS | Adding and editing types other than A, AAAA, CNAME, TXT, MX, NS and PTR. Others, such as SRV, can be viewed and deleted. |
 | Email Routing | Editing rules with matches or actions the form has no fields for. Rules from a Worker's Wrangler configuration change there. |
 | Firewall | Editing rate limiting rules, which are only listed. |
+| Lists | Changing the order of bulk redirect rules. |
 | Notifications | Connecting PagerDuty, which asks for consent there, though it can be disconnected here; silencing notifications for a time; headers of a webhook's own. What was sent is kept for 30 days, or 90 on an Enterprise plan. |
 | Members | Roles on single domains and user groups, which stay as they are when roles change here. Skipping the invitation email. |
 | Pages | Creating projects and uploading files. A deployment started here builds a branch of the project's repository. |
@@ -42,3 +43,4 @@ Models of Workers AI that only answer over a WebSocket do not run in the playgro
 | Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. |
 | Value in KV | 25 MiB |
 | Static asset of a Worker | 25 MiB for each file |
+| CSV file for a list | 32 MiB |
