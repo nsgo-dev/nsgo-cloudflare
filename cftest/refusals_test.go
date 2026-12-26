@@ -31,6 +31,11 @@ func TestRules(t *testing.T) {
 	gateway := object{"id": "one", "cache_invalidate_on_update": false, "cache_ttl": 0, "collect_logs": true, "rate_limiting_interval": 0, "rate_limiting_limit": 0}
 	origin := object{"scheme": "postgres", "host": "db.example.com", "port": 5432, "database": "d", "user": "u", "password": "p"}
 	config := object{"name": "h", "origin": origin}
+	var roles []struct{ ID string }
+	if err := cftest.Demo().Session().JSON(t.Context(), http.MethodGet, account+"/iam/permission_groups", nil, nil, &roles); err != nil {
+		t.Fatal(err)
+	}
+	invitation := object{"email": "ana@example.net", "roles": []string{roles[0].ID}}
 	const (
 		buckets  = account + "/r2/buckets"
 		bucket   = buckets + "/acme-assets"
@@ -39,6 +44,7 @@ func TestRules(t *testing.T) {
 		tunnels  = account + "/cfd_tunnel"
 		gateways = account + "/ai-gateway/gateways"
 		configs  = account + "/hyperdrive/configs"
+		people   = account + "/members"
 		index    = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
 	)
 	for name, one := range map[string]struct {
@@ -71,6 +77,10 @@ func TestRules(t *testing.T) {
 		"Hyperdrive database":         {http.MethodPost, configs, with(config, "origin", with(origin, "database", long(64))), with(config, "origin", with(origin, "database", long(63)))},
 		"Hyperdrive stale":            {http.MethodPost, configs, with(config, "caching", object{"max_age": 60, "stale_while_revalidate": -1}), with(config, "caching", object{"max_age": 60, "stale_while_revalidate": 0})},
 		"Vectorize filtered property": {http.MethodPost, index, object{"propertyName": "$size", "indexType": "string"}, object{"propertyName": "size", "indexType": "string"}},
+		"invitation's address":        {http.MethodPost, people, with(invitation, "email", long(80)+"@example.com"), invitation},
+		"invitation of a member":      {http.MethodPost, people, with(invitation, "email", "lee@example.com"), invitation},
+		"invitation without roles":    {http.MethodPost, people, object{"email": "ana@example.net"}, invitation},
+		"invitation's role":           {http.MethodPost, people, with(invitation, "roles", []string{"none"}), invitation},
 	} {
 		if err := cftest.Demo().Session().JSON(t.Context(), one.method, one.path, nil, one.bad, nil); session.Message(err) == "" {
 			t.Errorf("%s: taken", name)
