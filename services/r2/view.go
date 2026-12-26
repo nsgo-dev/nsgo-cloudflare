@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's buckets, browses and changes the objects in them, and edits their settings. It fills what holds it. Uploads and downloads go on while it shows other pages, and stop when it goes.
+// View lists an account's buckets, browses and changes the objects in them, edits their settings, and makes keys for the S3 API. It fills what holds it. Uploads and downloads go on while it shows other pages, and stop when it goes.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -33,10 +33,12 @@ const (
 	pageSettings  = "settings"
 	pageCORS      = "cors"
 	pageLifecycle = "lifecycle"
+	pageKeys      = "keys"
 )
 
 type route struct {
-	Page   string
+	Page string
+	// Bucket is what the page is about. The page of keys may come without one.
 	Bucket Bucket
 	// Prefix is the folder an objects page shows.
 	Prefix string
@@ -58,14 +60,19 @@ type view struct {
 	objects, rules *core.Signal[int]
 	// s3 is the key the last link was signed with, for the next one. It is kept nowhere else.
 	s3 S3Key
+	// made is a new key while the dialog with its secret shows, which revealing says.
+	made      *core.Signal[issued]
+	revealing *core.Signal[bool]
 }
 
 func (v View) build(cx *core.Scope) core.Node {
-	p := &view{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), objects: core.NewSignal(cx, 0), rules: core.NewSignal(cx, 0)}
+	p := &view{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), objects: core.NewSignal(cx, 0), rules: core.NewSignal(cx, 0),
+		made: core.NewSignalFunc(cx, issued{}, nil), revealing: core.NewSignal(cx, false)}
 	p.buckets = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Bucket, error) {
 		return p.client.Buckets(ctx, v.AccountID)
 	})
 	p.files = newTransfers(cx, p.client, func() { bump(p.objects) })
+	kit.Hold(cx, p.revealing.Get)
 	pages := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		switch r.Page {
 		case pageObjects:
@@ -74,10 +81,12 @@ func (v View) build(cx *core.Scope) core.Node {
 			return p.settingsPage(cx, r.Bucket)
 		case pageCORS, pageLifecycle:
 			return p.rulesPage(cx, r)
+		case pageKeys:
+			return p.keysPage(cx, r.Bucket.Ref)
 		}
 		return p.bucketsPage(cx)
 	})
-	return core.VStack(ui.FillRest, pages, p.files)
+	return core.VStack(ui.FillRest, pages, p.files, p.issuedDialog(cx))
 }
 
 func bump(s *core.Signal[int]) { s.Update(func(n int) int { return n + 1 }) }
@@ -97,7 +106,7 @@ func (v *view) open(b Bucket, prefix string) {
 }
 
 func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
-	open := core.NewSignal(cx, false)
+	open, more := core.NewSignal(cx, false), core.NewSignal(cx, false)
 	add := func() core.Node {
 		return ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: func() { open.Set(true) }, TestID: "add"}
 	}
@@ -105,7 +114,7 @@ func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
 		Empty: kit.Blank{Icon: lucide.Cylinder, Title: locales.NoBuckets(cx), TestID: "empty"},
 		Then:  v.bucketsTable}
 	return kit.Page{Title: locales.Title(cx), TestID: "r2", Body: core.Group{list, v.createForm(cx, open)},
-		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), add()}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }}), add()}}.Screen(cx)
 }
 
 func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {

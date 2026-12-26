@@ -43,7 +43,7 @@ order: 5
 | 隧道 | `argotunnel` |
 | Turnstile | `challenge_widgets` |
 | 列表、批量重定向 | 不会预先填好。请在表单里加上 **Account Filter Lists: Edit** 和 **Bulk URL Redirects: Edit**。 |
-| 账户的 API 令牌 | `account_api_tokens`（read） |
+| 账户的 API 令牌、R2 的访问密钥 | `account_api_tokens`（read） |
 
 ### 查看和注册域名
 
@@ -51,10 +51,10 @@ order: 5
 
 ### 管理 API 令牌
 
-预先填好的权限不允许 Flaredeck 改动 API 令牌。要改动它们，请用有相应权限的令牌登录：
+预先填好的权限不允许 Flaredeck 改动 API 令牌，也不允许改动同样是令牌的 R2 访问密钥。要改动它们，请用有相应权限的令牌登录：
 
 - 管理自己的令牌：用 Cloudflare 的 **Create additional tokens** 模板创建。
-- 管理账户的令牌：加上 **Account API Tokens: Edit** 权限。
+- 管理账户的令牌和 R2 的访问密钥：加上 **Account API Tokens: Edit** 权限。Cloudflare 要求是超级管理员，或有权预配 API 令牌的成员。
 
 ### 管理账户、成员和个人资料
 

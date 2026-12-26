@@ -43,7 +43,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Tunnels | `argotunnel` |
 | Turnstile | `challenge_widgets` |
 | Lists, bulk redirects | Not filled in. Add **Account Filter Lists: Edit** and **Bulk URL Redirects: Edit** in the form. |
-| API tokens of the account | `account_api_tokens` (read) |
+| API tokens of the account, access keys of R2 | `account_api_tokens` (read) |
 
 ### See and register domains
 
@@ -51,10 +51,10 @@ The filled-in form does not ask for this. Add the account permission for Registr
 
 ### Manage API tokens
 
-The filled-in form does not let Flaredeck change API tokens. Sign in with a token that may:
+The filled-in form does not let Flaredeck change API tokens, nor R2's access keys, which are tokens too. Sign in with a token that may:
 
 - For your own tokens, make it from Cloudflare's **Create additional tokens** template.
-- For an account's tokens, give it **Account API Tokens: Edit**.
+- For an account's tokens and R2's access keys, give it **Account API Tokens: Edit**. Cloudflare asks for a super administrator, or a member allowed to provision API tokens.
 
 ### Manage the account, members and your profile
 

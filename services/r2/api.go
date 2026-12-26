@@ -17,6 +17,7 @@ import (
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -83,13 +84,14 @@ type Client struct {
 	session *session.Session
 	buckets *cfr2.BucketService
 	zones   *zones.ZoneService
+	tokens  *tokens.Client
 	// pastCatalog leaves out the question of checked.
 	pastCatalog bool
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), zones: zones.NewZoneService(s.Options()...)}
+	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), zones: zones.NewZoneService(s.Options()...), tokens: tokens.NewClient(s)}
 }
 
 // in adds to opts what every request about a bucket of a jurisdiction needs, without which Cloudflare answers that there is no such bucket.

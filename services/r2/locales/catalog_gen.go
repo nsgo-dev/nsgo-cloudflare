@@ -79,6 +79,9 @@ var Parameters = map[string][]string{
 	"CatalogText":       {"bucket"},
 	"LinkUntil":         {"name", "time_"},
 	"UploadLinkUntil":   {"name", "time_"},
+	"EndpointOf":        {"jurisdiction"},
+	"RevokeTitle":       {"name"},
+	"Revoked":           {"name"},
 	"SettingsOf":        {"name"},
 	"MakePublicTitle":   {"name"},
 	"RemoveDomain":      {"name"},
@@ -128,6 +131,9 @@ type Translation struct {
 	CatalogText       func(bucket string) string
 	LinkUntil         func(name string, time_ string) string
 	UploadLinkUntil   func(name string, time_ string) string
+	EndpointOf        func(jurisdiction string) string
+	RevokeTitle       func(name string) string
+	Revoked           func(name string) string
 	SettingsOf        func(name string) string
 	MakePublicTitle   func(name string) string
 	RemoveDomain      func(name string) string
@@ -229,6 +235,37 @@ const (
 	textSecretAccessKeyRule
 	textLinkMade
 	textLink
+	textS3Api
+	textEndpoint
+	textAccessKeys
+	textNoKeys
+	textCreateKey
+	textMake
+	textPermission
+	textObjectRead
+	textObjectWrite
+	textAdminRead
+	textAdminWrite
+	textBuckets
+	textChosenBuckets
+	textAllBuckets
+	textChooseBuckets
+	textExpires
+	textNever
+	textUntilRevoked
+	textStatus
+	textDisabled
+	textExpired
+	textLastUsed
+	textNeverUsed
+	textKeyPermission
+	textSecretOnce
+	textCopySecret
+	textCopied
+	textDone
+	textRevokeKey
+	textRevoke
+	textRevokeText
 	textNotMeasured
 	textSaved
 	textPublicAccess
@@ -346,6 +383,37 @@ var keyOfText = [numTexts]string{
 	"secretAccessKeyRule",
 	"linkMade",
 	"link",
+	"s3Api",
+	"endpoint",
+	"accessKeys",
+	"noKeys",
+	"createKey",
+	"make",
+	"permission",
+	"objectRead",
+	"objectWrite",
+	"adminRead",
+	"adminWrite",
+	"buckets",
+	"chosenBuckets",
+	"allBuckets",
+	"chooseBuckets",
+	"expires",
+	"never",
+	"untilRevoked",
+	"status",
+	"disabled",
+	"expired",
+	"lastUsed",
+	"neverUsed",
+	"keyPermission",
+	"secretOnce",
+	"copySecret",
+	"copied",
+	"done",
+	"revokeKey",
+	"revoke",
+	"revokeText",
 	"notMeasured",
 	"saved",
 	"publicAccess",
@@ -384,27 +452,31 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkNot measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
+var textsEn = i18n.NewTexts("R2Create bucketCreate bucketNo bucketsNo buckets matchSearch bucketsName3–63 lowercase letters, digits and hyphensLocationJurisdictionNoneAutomaticStorage classFor new objectsStandardInfrequent AccessCreatedWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaEuropean UnionUnited StatesObjectsNo objectsNo names start with thisName starts withTypeFolderSizeModifiedKeyBucket settingsUploadDownloadCloseMoreSelect allDeselectLoad moreGo to folder…Go to folderPathOpenOnly files can be uploaded, not folders.No previewThis cannot be undone.Delete folder…Objects deletedReplaceWaitingCancel allDismissTry againA file cannot be called “.” or “..” in R2.Cloudflare ended the deletion before it was done.Basin Catalog is on for this bucket. Changing it from outside can leave its tables in an invalid state.Change a Basin Catalog bucket?Change anywayPublic linkThe bucket is not publicNo link can lead to this keyCreate temporary link…Create upload link…Create temporary linkCreate upload linkCreate linkWorks forAccess Key ID32 characters, 0–9 and a–fSecret Access Key64 characters, 0–9 and a–f. The API token's own value does not work here.Temporary linkLinkS3 APIEndpointAccess keysNo access keysCreate keyCreatePermissionObject read onlyObject read and writeAdmin read onlyAdmin read and writeBucketsChosen bucketsAll bucketsChoose bucketsExpiresNeverUntil revokedStatusDisabledExpiredLast usedNeverAccess keys are API tokens of the account. Making or revoking one takes a sign-in with the Account API Tokens: Edit permission.Copy the secret now. Cloudflare does not show it again.Copy Secret Access KeyCopiedDoneRevoke…RevokePrograms that use this key, and links signed with it, stop working at once.Not measured yetSavedPublic accessr2.dev addressMake publicAnyone who knows an object's key can read it. Cloudflare limits the rate of r2.dev addresses and means them for development.Add domainAddDomainThe domain is in no zone of this account.ActivePendingBlockedErrorOffRemoveThe bucket stops answering at this address. What Cloudflare has cached stays until it expires.CORS rulesNo rulesLifecycle rulesNo rulesEdit as JSONAdd ruleThe rules are a JSON array.DiscardDiscard your changes?Replace newer rules?The bucket's rules have changed since this page opened. Saving replaces all of them.Save rules that delete objects?Cloudflare deletes what the rules match, objects already in the bucket too. This cannot be undone.EmptyEmpty bucket…Every object in the bucket is deleted. This cannot be undone.Delete bucket…Only an empty bucket can be deleted.",
 	[]uint16{
 		2, 13, 13, 10, 16, 14, 4, 44, 8, 12, 4, 9, 13, 15, 8, 17,
 		7, 21, 21, 14, 14, 12, 7, 14, 13, 7, 10, 24, 16, 4, 6, 4,
 		8, 3, 15, 6, 8, 5, 4, 10, 8, 9, 15, 12, 4, 4, 40, 10,
 		22, 16, 15, 7, 7, 10, 7, 9, 50, 49, 103, 30, 13, 11, 24, 28,
-		24, 21, 21, 18, 11, 9, 13, 30, 17, 77, 14, 4, 16, 5, 13, 14,
-		11, 124, 10, 3, 6, 41, 6, 7, 7, 5, 3, 6, 94, 10, 8, 15,
-		8, 12, 8, 27, 7, 21, 20, 84, 31, 98, 5, 15, 61, 16, 36,
+		24, 21, 21, 18, 11, 9, 13, 30, 17, 77, 14, 4, 6, 8, 11, 14,
+		10, 6, 10, 16, 21, 15, 20, 7, 14, 11, 14, 7, 5, 13, 6, 8,
+		7, 9, 5, 127, 55, 22, 6, 4, 9, 6, 75, 16, 5, 13, 14, 11,
+		124, 10, 3, 6, 41, 6, 7, 7, 5, 3, 6, 94, 10, 8, 15, 8,
+		12, 8, 27, 7, 21, 20, 84, 31, 98, 5, 15, 61, 16, 36,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
+var textsZhHans = i18n.NewTexts("R2创建存储桶创建存储桶没有存储桶没有匹配的存储桶搜索存储桶名称3–63 个小写字母、数字或连字符位置管辖区无自动存储类别用于新对象标准不频繁访问创建时间北美西部北美东部西欧东欧亚太大洋洲欧盟美国对象没有对象没有以此开头的名称名称开头类型文件夹大小修改时间键存储桶设置上传下载关闭更多全选取消选择加载更多前往文件夹…前往文件夹路径打开只能上传文件，不能上传文件夹。无法预览此操作无法撤销。删除文件夹…对象已删除替换等待中全部取消忽略重试R2 中的文件不能命名为“.”或“..”。Cloudflare 在删除完成之前结束了任务。此存储桶已启用 Basin Catalog，从外部更改可能使其中的表处于无效状态。更改启用了 Basin Catalog 的存储桶？仍要更改公开链接存储桶未公开没有链接能指向这个键创建临时链接…创建上传链接…创建临时链接创建上传链接创建链接有效期访问密钥 ID32 个字符，0–9 和 a–f机密访问密钥64 个字符，0–9 和 a–f。API 令牌本身的值在这里不能用。临时链接链接S3 API端点访问密钥没有访问密钥创建密钥创建权限对象只读对象读写管理员只读管理员读写存储桶所选存储桶所有存储桶选择存储桶过期时间永不直到吊销状态已停用已过期上次使用从未访问密钥是账户的 API 令牌。创建或吊销密钥需要用具有“Account API Tokens: Edit”权限的凭据登录。请立即复制机密访问密钥，Cloudflare 不会再次显示。复制机密访问密钥已复制完成吊销…吊销使用此密钥的程序和用它签名的链接会立即失效。尚未统计已保存公开访问r2.dev 地址公开任何知道对象键的人都可以读取它。Cloudflare 会限制 r2.dev 地址的速率，该地址仅供开发使用。添加域名添加域名该域名不属于此账户的任何区域。已生效等待中已阻止错误已关闭移除存储桶将不再响应此地址。Cloudflare 已缓存的内容在过期前仍会保留。CORS 规则没有规则生命周期规则没有规则以 JSON 编辑添加规则规则应为 JSON 数组。放弃放弃更改？替换较新的规则？打开此页面之后，存储桶的规则已被更改。保存会替换全部规则。保存会删除对象的规则？Cloudflare 会删除规则匹配的对象，包括存储桶中已有的对象。此操作无法撤销。清空清空存储桶…存储桶中的所有对象都会被删除。此操作无法撤销。删除存储桶…只能删除空的存储桶。",
 	[]uint16{
 		2, 15, 15, 15, 24, 15, 6, 43, 6, 9, 3, 6, 12, 15, 6, 15,
 		12, 12, 12, 6, 6, 6, 9, 6, 6, 6, 12, 27, 12, 6, 9, 6,
 		12, 3, 15, 6, 6, 6, 6, 6, 12, 12, 18, 15, 6, 6, 45, 12,
 		24, 18, 15, 6, 9, 12, 6, 6, 51, 50, 95, 45, 12, 12, 18, 30,
-		21, 21, 18, 18, 12, 9, 15, 30, 18, 76, 12, 6, 12, 9, 12, 13,
-		6, 124, 12, 6, 6, 45, 9, 9, 9, 6, 9, 6, 92, 11, 12, 18,
-		12, 15, 12, 27, 6, 15, 24, 87, 33, 104, 6, 18, 69, 18, 30,
+		21, 21, 18, 18, 12, 9, 15, 30, 18, 76, 12, 6, 6, 6, 12, 18,
+		12, 6, 6, 12, 12, 15, 15, 9, 15, 15, 15, 12, 6, 12, 6, 9,
+		9, 12, 6, 128, 68, 24, 9, 6, 9, 6, 66, 12, 9, 12, 13, 6,
+		124, 12, 6, 6, 45, 9, 9, 9, 6, 9, 6, 92, 11, 12, 18, 12,
+		15, 12, 27, 6, 15, 24, 87, 33, 104, 6, 18, 69, 18, 30,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -501,6 +573,9 @@ func init() {
 		i18n.MessageSpec{Key: "catalogText", Params: []i18n.Param{{Name: "bucket", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "linkUntil", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "uploadLinkUntil", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "time", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "endpointOf", Params: []i18n.Param{{Name: "jurisdiction", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "revoked", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "settingsOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "makePublicTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeDomain", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -622,6 +697,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.UploadLinkUntil != nil {
 		s.UploadLinkUntil = t.UploadLinkUntil
+	}
+	if t.EndpointOf != nil {
+		s.EndpointOf = t.EndpointOf
+	}
+	if t.RevokeTitle != nil {
+		s.RevokeTitle = t.RevokeTitle
+	}
+	if t.Revoked != nil {
+		s.Revoked = t.Revoked
 	}
 	if t.SettingsOf != nil {
 		s.SettingsOf = t.SettingsOf
@@ -2301,6 +2385,352 @@ func (msgs Messages) UploadLinkUntil(name string, time_ string) string {
 			return "Anyone with this link can upload " + msgs.arg(name) + " with a PUT request until " + msgs.arg(time_) + "."
 		case "zh-Hans":
 			return "在 " + time_ + " 之前，任何持有此链接的人都可以用 PUT 请求上传 " + name + "。"
+		}
+	}
+}
+
+// S3Api says "S3 API"
+// in the language the app shows under cx.
+func S3Api(cx *core.Scope) string { return textFor(cx, textS3Api) }
+
+// S3Api is the package's S3Api in the language of msgs.
+func (msgs Messages) S3Api() string { return msgs.text(textS3Api) }
+
+// Endpoint says "Endpoint"
+// in the language the app shows under cx.
+func Endpoint(cx *core.Scope) string { return textFor(cx, textEndpoint) }
+
+// Endpoint is the package's Endpoint in the language of msgs.
+func (msgs Messages) Endpoint() string { return msgs.text(textEndpoint) }
+
+// EndpointOf says "Endpoint, {jurisdiction}"
+// in the language the app shows under cx.
+func EndpointOf(cx *core.Scope, jurisdiction string) string { return For(cx).EndpointOf(jurisdiction) }
+
+// EndpointOf is the package's EndpointOf in the language of msgs.
+func (msgs Messages) EndpointOf(jurisdiction string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EndpointOf(jurisdiction))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "endpointOf", jurisdiction); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EndpointOf; f != nil {
+					return f(jurisdiction)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "endpointOf", jurisdiction); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EndpointOf; f != nil {
+					return f(jurisdiction)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Endpoint, " + msgs.arg(jurisdiction)
+		case "zh-Hans":
+			return "端点（" + jurisdiction + "）"
+		}
+	}
+}
+
+// AccessKeys says "Access keys"
+// in the language the app shows under cx.
+func AccessKeys(cx *core.Scope) string { return textFor(cx, textAccessKeys) }
+
+// AccessKeys is the package's AccessKeys in the language of msgs.
+func (msgs Messages) AccessKeys() string { return msgs.text(textAccessKeys) }
+
+// NoKeys says "No access keys"
+// in the language the app shows under cx.
+func NoKeys(cx *core.Scope) string { return textFor(cx, textNoKeys) }
+
+// NoKeys is the package's NoKeys in the language of msgs.
+func (msgs Messages) NoKeys() string { return msgs.text(textNoKeys) }
+
+// CreateKey says "Create key"
+// in the language the app shows under cx.
+func CreateKey(cx *core.Scope) string { return textFor(cx, textCreateKey) }
+
+// CreateKey is the package's CreateKey in the language of msgs.
+func (msgs Messages) CreateKey() string { return msgs.text(textCreateKey) }
+
+// Make says "Create"
+// in the language the app shows under cx.
+func Make(cx *core.Scope) string { return textFor(cx, textMake) }
+
+// Make is the package's Make in the language of msgs.
+func (msgs Messages) Make() string { return msgs.text(textMake) }
+
+// Permission says "Permission"
+// in the language the app shows under cx.
+func Permission(cx *core.Scope) string { return textFor(cx, textPermission) }
+
+// Permission is the package's Permission in the language of msgs.
+func (msgs Messages) Permission() string { return msgs.text(textPermission) }
+
+// ObjectRead says "Object read only"
+// in the language the app shows under cx.
+func ObjectRead(cx *core.Scope) string { return textFor(cx, textObjectRead) }
+
+// ObjectRead is the package's ObjectRead in the language of msgs.
+func (msgs Messages) ObjectRead() string { return msgs.text(textObjectRead) }
+
+// ObjectWrite says "Object read and write"
+// in the language the app shows under cx.
+func ObjectWrite(cx *core.Scope) string { return textFor(cx, textObjectWrite) }
+
+// ObjectWrite is the package's ObjectWrite in the language of msgs.
+func (msgs Messages) ObjectWrite() string { return msgs.text(textObjectWrite) }
+
+// AdminRead says "Admin read only"
+// in the language the app shows under cx.
+func AdminRead(cx *core.Scope) string { return textFor(cx, textAdminRead) }
+
+// AdminRead is the package's AdminRead in the language of msgs.
+func (msgs Messages) AdminRead() string { return msgs.text(textAdminRead) }
+
+// AdminWrite says "Admin read and write"
+// in the language the app shows under cx.
+func AdminWrite(cx *core.Scope) string { return textFor(cx, textAdminWrite) }
+
+// AdminWrite is the package's AdminWrite in the language of msgs.
+func (msgs Messages) AdminWrite() string { return msgs.text(textAdminWrite) }
+
+// Buckets says "Buckets"
+// in the language the app shows under cx.
+func Buckets(cx *core.Scope) string { return textFor(cx, textBuckets) }
+
+// Buckets is the package's Buckets in the language of msgs.
+func (msgs Messages) Buckets() string { return msgs.text(textBuckets) }
+
+// ChosenBuckets says "Chosen buckets"
+// in the language the app shows under cx.
+func ChosenBuckets(cx *core.Scope) string { return textFor(cx, textChosenBuckets) }
+
+// ChosenBuckets is the package's ChosenBuckets in the language of msgs.
+func (msgs Messages) ChosenBuckets() string { return msgs.text(textChosenBuckets) }
+
+// AllBuckets says "All buckets"
+// in the language the app shows under cx.
+func AllBuckets(cx *core.Scope) string { return textFor(cx, textAllBuckets) }
+
+// AllBuckets is the package's AllBuckets in the language of msgs.
+func (msgs Messages) AllBuckets() string { return msgs.text(textAllBuckets) }
+
+// ChooseBuckets says "Choose buckets"
+// in the language the app shows under cx.
+func ChooseBuckets(cx *core.Scope) string { return textFor(cx, textChooseBuckets) }
+
+// ChooseBuckets is the package's ChooseBuckets in the language of msgs.
+func (msgs Messages) ChooseBuckets() string { return msgs.text(textChooseBuckets) }
+
+// Expires says "Expires"
+// in the language the app shows under cx.
+func Expires(cx *core.Scope) string { return textFor(cx, textExpires) }
+
+// Expires is the package's Expires in the language of msgs.
+func (msgs Messages) Expires() string { return msgs.text(textExpires) }
+
+// Never says "Never"
+// in the language the app shows under cx.
+func Never(cx *core.Scope) string { return textFor(cx, textNever) }
+
+// Never is the package's Never in the language of msgs.
+func (msgs Messages) Never() string { return msgs.text(textNever) }
+
+// UntilRevoked says "Until revoked"
+// in the language the app shows under cx.
+func UntilRevoked(cx *core.Scope) string { return textFor(cx, textUntilRevoked) }
+
+// UntilRevoked is the package's UntilRevoked in the language of msgs.
+func (msgs Messages) UntilRevoked() string { return msgs.text(textUntilRevoked) }
+
+// Status says "Status"
+// in the language the app shows under cx.
+func Status(cx *core.Scope) string { return textFor(cx, textStatus) }
+
+// Status is the package's Status in the language of msgs.
+func (msgs Messages) Status() string { return msgs.text(textStatus) }
+
+// Disabled says "Disabled"
+// in the language the app shows under cx.
+func Disabled(cx *core.Scope) string { return textFor(cx, textDisabled) }
+
+// Disabled is the package's Disabled in the language of msgs.
+func (msgs Messages) Disabled() string { return msgs.text(textDisabled) }
+
+// Expired says "Expired"
+// in the language the app shows under cx.
+func Expired(cx *core.Scope) string { return textFor(cx, textExpired) }
+
+// Expired is the package's Expired in the language of msgs.
+func (msgs Messages) Expired() string { return msgs.text(textExpired) }
+
+// LastUsed says "Last used"
+// in the language the app shows under cx.
+func LastUsed(cx *core.Scope) string { return textFor(cx, textLastUsed) }
+
+// LastUsed is the package's LastUsed in the language of msgs.
+func (msgs Messages) LastUsed() string { return msgs.text(textLastUsed) }
+
+// NeverUsed says "Never"
+// in the language the app shows under cx.
+func NeverUsed(cx *core.Scope) string { return textFor(cx, textNeverUsed) }
+
+// NeverUsed is the package's NeverUsed in the language of msgs.
+func (msgs Messages) NeverUsed() string { return msgs.text(textNeverUsed) }
+
+// KeyPermission says "Access keys are API tokens of the account. Making or revoking one takes a sign-in with the Account API Tokens: Edit permission."
+// in the language the app shows under cx.
+func KeyPermission(cx *core.Scope) string { return textFor(cx, textKeyPermission) }
+
+// KeyPermission is the package's KeyPermission in the language of msgs.
+func (msgs Messages) KeyPermission() string { return msgs.text(textKeyPermission) }
+
+// SecretOnce says "Copy the secret now. Cloudflare does not show it again."
+// in the language the app shows under cx.
+func SecretOnce(cx *core.Scope) string { return textFor(cx, textSecretOnce) }
+
+// SecretOnce is the package's SecretOnce in the language of msgs.
+func (msgs Messages) SecretOnce() string { return msgs.text(textSecretOnce) }
+
+// CopySecret says "Copy Secret Access Key"
+// in the language the app shows under cx.
+func CopySecret(cx *core.Scope) string { return textFor(cx, textCopySecret) }
+
+// CopySecret is the package's CopySecret in the language of msgs.
+func (msgs Messages) CopySecret() string { return msgs.text(textCopySecret) }
+
+// Copied says "Copied"
+// in the language the app shows under cx.
+func Copied(cx *core.Scope) string { return textFor(cx, textCopied) }
+
+// Copied is the package's Copied in the language of msgs.
+func (msgs Messages) Copied() string { return msgs.text(textCopied) }
+
+// Done says "Done"
+// in the language the app shows under cx.
+func Done(cx *core.Scope) string { return textFor(cx, textDone) }
+
+// Done is the package's Done in the language of msgs.
+func (msgs Messages) Done() string { return msgs.text(textDone) }
+
+// RevokeKey says "Revoke…"
+// in the language the app shows under cx.
+func RevokeKey(cx *core.Scope) string { return textFor(cx, textRevokeKey) }
+
+// RevokeKey is the package's RevokeKey in the language of msgs.
+func (msgs Messages) RevokeKey() string { return msgs.text(textRevokeKey) }
+
+// Revoke says "Revoke"
+// in the language the app shows under cx.
+func Revoke(cx *core.Scope) string { return textFor(cx, textRevoke) }
+
+// Revoke is the package's Revoke in the language of msgs.
+func (msgs Messages) Revoke() string { return msgs.text(textRevoke) }
+
+// RevokeTitle says "Revoke {name}?"
+// in the language the app shows under cx.
+func RevokeTitle(cx *core.Scope, name string) string { return For(cx).RevokeTitle(name) }
+
+// RevokeTitle is the package's RevokeTitle in the language of msgs.
+func (msgs Messages) RevokeTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RevokeTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "revokeTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RevokeTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "revokeTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RevokeTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Revoke " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "吊销 " + name + "？"
+		}
+	}
+}
+
+// RevokeText says "Programs that use this key, and links signed with it, stop working at once."
+// in the language the app shows under cx.
+func RevokeText(cx *core.Scope) string { return textFor(cx, textRevokeText) }
+
+// RevokeText is the package's RevokeText in the language of msgs.
+func (msgs Messages) RevokeText() string { return msgs.text(textRevokeText) }
+
+// Revoked says "{name} revoked"
+// in the language the app shows under cx.
+func Revoked(cx *core.Scope, name string) string { return For(cx).Revoked(name) }
+
+// Revoked is the package's Revoked in the language of msgs.
+func (msgs Messages) Revoked(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Revoked(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "revoked", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Revoked; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "revoked", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Revoked; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " revoked"
+		case "zh-Hans":
+			return "已吊销 " + name
 		}
 	}
 }
