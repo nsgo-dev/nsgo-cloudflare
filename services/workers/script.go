@@ -21,6 +21,7 @@ const (
 	tabOverview tab = iota
 	tabLogs
 	tabDeployments
+	tabBuilds
 	tabTriggers
 	tabSecrets
 	tabCode
@@ -43,6 +44,7 @@ type scriptPage struct {
 	figures     *figures
 	deployments *feed[Deployment]
 	versions    *feed[Version]
+	build       *buildPart
 	dev         *core.Resource[WorkersDev]
 	domains     *core.Resource[[]Domain]
 	routes      *core.Resource[[]Route]
@@ -70,6 +72,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.figures = newFigures(s)
 	s.deployments = newFeed(s, p.client.Deployments, func(d Deployment) string { return d.ID }, tabOverview, tabDeployments)
 	s.versions = newFeed(s, p.client.Versions, func(v Version) string { return v.ID }, tabOverview, tabDeployments)
+	s.build = newBuildPart(s)
 	s.dev = load(s, p.client.WorkersDev, tabDeployments, tabTriggers)
 	s.domains = load(s, p.client.Domains, tabTriggers)
 	s.routes = load(s, p.client.Routes, tabTriggers)
@@ -79,11 +82,13 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.modules = load(s, p.client.Source, tabCode)
 	s.log = kit.NewLive[Event](cx)
 	s.archive = newArchive(s)
+	p.open[r.script] = s
 
 	parts := map[tab][]loader{
 		tabOverview:    {s.settings, s.observed, s.figures, s.deployments.first, s.versions.first},
 		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first, s.dev},
+		tabBuilds:      {s.build.config, s.build.builds.first},
 		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
 		tabSecrets:     {s.secrets, s.settings},
 		tabCode:        {s.modules},
@@ -116,6 +121,8 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 					return s.logTab(cx)
 				case tabDeployments:
 					return s.history(cx)
+				case tabBuilds:
+					return s.buildTab(cx)
 				case tabTriggers:
 					return s.triggers(cx)
 				case tabSecrets:
@@ -146,6 +153,7 @@ func (s *scriptPage) tabs(cx *core.Scope) core.Node {
 			option(tabOverview, locales.Overview(cx), "tab-overview"),
 			option(tabLogs, locales.Logs(cx), "tab-logs"),
 			option(tabDeployments, locales.Deployments(cx), "tab-deployments"),
+			option(tabBuilds, locales.Builds(cx), "tab-builds"),
 			option(tabTriggers, locales.Triggers(cx), "tab-triggers"),
 			option(tabSecrets, locales.Secrets(cx), "tab-secrets"),
 			option(tabCode, locales.Code(cx), "tab-code"),

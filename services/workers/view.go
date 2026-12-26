@@ -28,10 +28,12 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the view: the list, or the script it names, opened at a tab.
+// route is a page of the view: the list, or the script it names, opened at a tab, or a build of it.
 type route struct {
 	script string
 	tab    tab
+	// build is the build's ID, and short what its page is called by.
+	build, short string
 }
 
 // page is the view's state.
@@ -43,6 +45,8 @@ type page struct {
 	scripts *core.Resource[[]Script]
 	usage   *core.Resource[Usage]
 	query   *core.Signal[string]
+	// open are the scripts' pages in the stack, by name, for the pages of their builds above them.
+	open map[string]*scriptPage
 
 	// The dialog names the file that was picked.
 	naming *core.Signal[bool]
@@ -53,7 +57,7 @@ type page struct {
 
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
-	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), naming: core.NewSignal(cx, false), name: core.NewSignal(cx, ""), file: core.NewSignal(cx, "")}
+	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), open: map[string]*scriptPage{}, naming: core.NewSignal(cx, false), name: core.NewSignal(cx, ""), file: core.NewSignal(cx, "")}
 	p.scripts = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Script, error) {
 		return client.List(ctx, v.AccountID)
 	})
@@ -61,10 +65,13 @@ func (v View) build(cx *core.Scope) core.Node {
 		return client.Usage(ctx, v.AccountID)
 	})
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
-		if r.script == "" {
-			return p.list(cx)
+		switch {
+		case r.build != "":
+			return p.build(cx, r)
+		case r.script != "":
+			return p.script(cx, r)
 		}
-		return p.script(cx, r)
+		return p.list(cx)
 	})
 }
 

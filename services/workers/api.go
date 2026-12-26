@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
@@ -81,7 +82,11 @@ type Client struct {
 	// Dial opens the socket of a tail. NewClient's connects with the session's HTTP client; a test puts a fake here.
 	Dial Dialer
 
-	upkeep    socket.Upkeep
+	upkeep socket.Upkeep
+	// tags are the IDs by which the Builds API knows the scripts of an account, by their names, as List last read them.
+	tagging sync.Mutex
+	tags    map[string]map[string]string
+
 	session   *session.Session
 	scripts   *cfworkers.ScriptService
 	domains   *cfworkers.DomainService
@@ -92,7 +97,7 @@ type Client struct {
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
+	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, tags: map[string]map[string]string{}, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
 		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...)}
 }
 
@@ -111,14 +116,18 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 	if err != nil {
 		return nil, err
 	}
-	list := make([]Script, 0, len(found))
+	list, tags := make([]Script, 0, len(found)), map[string]string{}
 	for _, s := range found {
+		tags[s.ID] = s.Tag
 		list = append(list, Script{Name: s.ID, Created: s.CreatedOn, Modified: s.ModifiedOn, Handlers: s.Handlers, UsageModel: string(s.UsageModel),
 			CompatibilityDate: s.CompatibilityDate, DeployedFrom: s.LastDeployedFrom})
 	}
 	slices.SortFunc(list, func(a, b Script) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.Name, b.Name))
 	})
+	c.tagging.Lock()
+	c.tags[accountID] = tags
+	c.tagging.Unlock()
 	return list, nil
 }
 
