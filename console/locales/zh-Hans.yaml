@@ -1,4 +1,5 @@
 account: "账户"
+resizeSidebar: "调整侧边栏宽度"
 noAccount: "当前凭据没有可访问的账户"
 domains: "域名"
 compute: "计算"

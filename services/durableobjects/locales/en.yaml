@@ -54,6 +54,7 @@ liveNote: "Runs in the live object, and is billed."
 tables: "Tables"
 run: "Run"
 runSelection: "Run selection"
+resizeResult: "Resize the result"
 riskTitle:
   message: "{n, plural, one {Run this statement?} other {Run these statements?}}"
 riskAllRows:

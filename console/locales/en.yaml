@@ -1,4 +1,5 @@
 account: "Account"
+resizeSidebar: "Resize the sidebar"
 noAccount: "These credentials reach no account"
 domains: "Domains"
 compute: "Compute"
