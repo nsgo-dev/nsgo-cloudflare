@@ -153,6 +153,12 @@ const (
 	textProxyWorks
 	textProxyInvalid
 	textStatusPage
+	textHelp
+	textGuides
+	textGuidesAddress
+	textReport
+	textCopyVersion
+	textVersion
 	numTexts
 )
 
@@ -216,6 +222,12 @@ var keyOfText = [numTexts]string{
 	"proxyWorks",
 	"proxyInvalid",
 	"statusPage",
+	"help",
+	"guides",
+	"guidesAddress",
+	"report",
+	"copyVersion",
+	"version",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -277,6 +289,12 @@ Check and save
 The proxy works
 Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5.
 Status page
+Help
+Guides
+https://nsgo.dev/cloudflare/docs/
+Report a problem
+Copy version and system
+Version
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -338,6 +356,12 @@ Flaredeck 已锁定
 代理可用
 请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。
 状态页
+帮助
+使用指南
+https://nsgo.dev/zh/cloudflare/docs/
+报告问题
+复制版本和系统信息
+版本
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1381,3 +1405,45 @@ func StatusPage(cx *core.Scope) string { return textFor(cx, textStatusPage) }
 
 // StatusPage is the package's StatusPage in the language of msgs.
 func (msgs Messages) StatusPage() string { return msgs.text(textStatusPage) }
+
+// Help says "Help"
+// in the language the app shows under cx.
+func Help(cx *core.Scope) string { return textFor(cx, textHelp) }
+
+// Help is the package's Help in the language of msgs.
+func (msgs Messages) Help() string { return msgs.text(textHelp) }
+
+// Guides says "Guides"
+// in the language the app shows under cx.
+func Guides(cx *core.Scope) string { return textFor(cx, textGuides) }
+
+// Guides is the package's Guides in the language of msgs.
+func (msgs Messages) Guides() string { return msgs.text(textGuides) }
+
+// GuidesAddress says "https://nsgo.dev/cloudflare/docs/"
+// in the language the app shows under cx.
+func GuidesAddress(cx *core.Scope) string { return textFor(cx, textGuidesAddress) }
+
+// GuidesAddress is the package's GuidesAddress in the language of msgs.
+func (msgs Messages) GuidesAddress() string { return msgs.text(textGuidesAddress) }
+
+// Report says "Report a problem"
+// in the language the app shows under cx.
+func Report(cx *core.Scope) string { return textFor(cx, textReport) }
+
+// Report is the package's Report in the language of msgs.
+func (msgs Messages) Report() string { return msgs.text(textReport) }
+
+// CopyVersion says "Copy version and system"
+// in the language the app shows under cx.
+func CopyVersion(cx *core.Scope) string { return textFor(cx, textCopyVersion) }
+
+// CopyVersion is the package's CopyVersion in the language of msgs.
+func (msgs Messages) CopyVersion() string { return msgs.text(textCopyVersion) }
+
+// Version says "Version"
+// in the language the app shows under cx.
+func Version(cx *core.Scope) string { return textFor(cx, textVersion) }
+
+// Version is the package's Version in the language of msgs.
+func (msgs Messages) Version() string { return msgs.text(textVersion) }
