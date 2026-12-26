@@ -33,7 +33,7 @@ const otherZone = "9a7806061c88ada191ed06f989cc3dac"
 const wait = 5 * time.Second
 
 // desk is a window with tabs instead of the menu.
-const desk core.Points = 1000
+const desk core.Points = 1100
 
 func list(t *testing.T, s *cftest.Server, zone string, phase rules.Phase) rules.Ruleset {
 	t.Helper()

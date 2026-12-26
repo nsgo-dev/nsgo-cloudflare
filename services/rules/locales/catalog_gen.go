@@ -336,6 +336,13 @@ const (
 	textPhaseFirewall
 	textPhaseManaged
 	textPhaseLimits
+	textCloudConnector
+	textProvider
+	textConnectorHost
+	textConnectorHostRule
+	textConnectorR2Rule
+	textConnectorChanged
+	textConnectorGone
 	numTexts
 )
 
@@ -574,6 +581,13 @@ var keyOfText = [numTexts]string{
 	"phaseFirewall",
 	"phaseManaged",
 	"phaseLimits",
+	"cloudConnector",
+	"provider",
+	"connectorHost",
+	"connectorHostRule",
+	"connectorR2Rule",
+	"connectorChanged",
+	"connectorGone",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -810,6 +824,13 @@ Others
 Custom rules
 Managed rules
 Rate limiting rules
+Cloud Connector
+Provider
+Bucket's host name
+Only the host name, without a path
+The bucket's custom domain on this website, not its r2.dev address
+This rule was changed elsewhere. Close this, refresh and try again.
+This rule was deleted elsewhere. Refresh to see the rules.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1046,6 +1067,13 @@ WAF 质询
 自定义规则
 托管规则
 速率限制规则
+Cloud Connector
+提供商
+存储桶主机名
+只填主机名，不含路径
+填写存储桶在此网站上的自定义域名，不能用 r2.dev 地址
+此规则已在别处更改。请关闭此窗口，刷新后重试。
+此规则已在别处删除。请刷新后查看。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3629,3 +3657,56 @@ func PhaseLimits(cx *core.Scope) string { return textFor(cx, textPhaseLimits) }
 
 // PhaseLimits is the package's PhaseLimits in the language of msgs.
 func (msgs Messages) PhaseLimits() string { return msgs.text(textPhaseLimits) }
+
+// CloudConnector says "Cloud Connector"
+// in the language the app shows under cx.
+func CloudConnector(cx *core.Scope) string { return textFor(cx, textCloudConnector) }
+
+// CloudConnector is the package's CloudConnector in the language of msgs.
+func (msgs Messages) CloudConnector() string { return msgs.text(textCloudConnector) }
+
+// Provider says "Provider"
+// in the language the app shows under cx.
+//
+// Whose storage answers the requests of a Cloud Connector rule.
+func Provider(cx *core.Scope) string { return textFor(cx, textProvider) }
+
+// Provider is the package's Provider in the language of msgs.
+func (msgs Messages) Provider() string { return msgs.text(textProvider) }
+
+// ConnectorHost says "Bucket's host name"
+// in the language the app shows under cx.
+//
+// The DNS name of the storage bucket that answers.
+func ConnectorHost(cx *core.Scope) string { return textFor(cx, textConnectorHost) }
+
+// ConnectorHost is the package's ConnectorHost in the language of msgs.
+func (msgs Messages) ConnectorHost() string { return msgs.text(textConnectorHost) }
+
+// ConnectorHostRule says "Only the host name, without a path"
+// in the language the app shows under cx.
+func ConnectorHostRule(cx *core.Scope) string { return textFor(cx, textConnectorHostRule) }
+
+// ConnectorHostRule is the package's ConnectorHostRule in the language of msgs.
+func (msgs Messages) ConnectorHostRule() string { return msgs.text(textConnectorHostRule) }
+
+// ConnectorR2Rule says "The bucket's custom domain on this website, not its r2.dev address"
+// in the language the app shows under cx.
+func ConnectorR2Rule(cx *core.Scope) string { return textFor(cx, textConnectorR2Rule) }
+
+// ConnectorR2Rule is the package's ConnectorR2Rule in the language of msgs.
+func (msgs Messages) ConnectorR2Rule() string { return msgs.text(textConnectorR2Rule) }
+
+// ConnectorChanged says "This rule was changed elsewhere. Close this, refresh and try again."
+// in the language the app shows under cx.
+func ConnectorChanged(cx *core.Scope) string { return textFor(cx, textConnectorChanged) }
+
+// ConnectorChanged is the package's ConnectorChanged in the language of msgs.
+func (msgs Messages) ConnectorChanged() string { return msgs.text(textConnectorChanged) }
+
+// ConnectorGone says "This rule was deleted elsewhere. Refresh to see the rules."
+// in the language the app shows under cx.
+func ConnectorGone(cx *core.Scope) string { return textFor(cx, textConnectorGone) }
+
+// ConnectorGone is the package's ConnectorGone in the language of msgs.
+func (msgs Messages) ConnectorGone() string { return msgs.text(textConnectorGone) }
