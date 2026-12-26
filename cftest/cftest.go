@@ -106,6 +106,8 @@ type Server struct {
 	grants map[string]string
 	// zoneName is the name of a zone, for the answers of other services that hold it.
 	zoneName func(id string) string
+	// queue finds a queue of an account by its ID or its name, for the answers of other services that send to one.
+	queue func(account, of string) (id, name string)
 	// connectorLogs opens the log of a tunnel's connector, at an address with a token of the tunnel's.
 	connectorLogs func(tunnelID, connectorID string) (stream, error)
 	next          int
