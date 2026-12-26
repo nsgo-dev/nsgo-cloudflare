@@ -96,7 +96,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 								core.Text{ContentFunc: func() string { return row().Name() }, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 								p.youBadge(row))
 						}},
-						{Title: locales.Email(cx), Flex: 3, Text: func(m Member) string {
+						// Beside long roles on a phone neither could be read; the member's page has it.
+						{Title: locales.Email(cx), Flex: 3, Wide: true, Text: func(m Member) string {
 							if m.Email == m.Name() {
 								return ""
 							}
