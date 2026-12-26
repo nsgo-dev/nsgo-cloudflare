@@ -64,12 +64,23 @@ type folder struct {
 
 	open   *core.Signal[bool]
 	opened *core.Signal[Object]
+
+	// charts is whether the bucket's metrics show in place of the objects, and metrics is nil in a folder, which has none.
+	charts  *core.Signal[bool]
+	metrics *metrics
 }
 
 func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 	p := &folder{view: v, cx: cx, bucket: r.Bucket, prefix: r.Prefix, filter: core.NewSignal(cx, ""), asked: core.NewSignal(cx, ""), more: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
-		open: core.NewSignal(cx, false), opened: core.NewSignal(cx, Object{})}
+		open: core.NewSignal(cx, false), opened: core.NewSignal(cx, Object{}), charts: core.NewSignal(cx, false)}
 	p.load()
+	if r.Prefix == "" {
+		wanted := false
+		p.metrics = v.newMetrics(cx, r.Bucket.Ref, func() bool {
+			wanted = wanted || p.charts.Get()
+			return wanted
+		})
+	}
 
 	body := kit.Async[contents]{Resource: p.loaded,
 		// A filter that matches nothing keeps its field.
@@ -83,14 +94,39 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 	}
 	links, share := p.linkDialogs(cx, false)
 	uploadLinks, shareUpload := p.linkDialogs(cx, true)
+	files := p.dropZone(cx, p.path(cx), body)
 	return kit.Page{Title: title, Back: v.back, TestID: "objects",
-		Body: core.Group{p.dropZone(cx, p.path(cx), body), p.dialog(cx, share), links, uploadLinks, p.confirm},
+		Body: core.Group{p.tabs(cx, files), p.dialog(cx, share), links, uploadLinks, p.confirm},
 		Actions: []core.Node{
-			kit.Refresh(cx, p.loaded.Loading, p.loaded.Refetch),
+			kit.Refresh(cx, func() bool {
+				if p.charts.Get() {
+					return p.metrics.loading()
+				}
+				return p.loaded.Loading()
+			}, func() {
+				if p.charts.GetUntracked() {
+					p.metrics.refetch()
+					return
+				}
+				p.loaded.Refetch()
+			}),
 			ui.IconButton{Icon: lucide.Settings, Label: locales.Settings(cx), TestID: "settings", OnPress: func() { v.nav.Push(route{Page: pageSettings, Bucket: r.Bucket}) }},
 			p.menu(cx, func() { shareUpload("") }),
 			ui.Button{Text: locales.Upload(cx), Icon: lucide.Upload, OnPress: p.pick, TestID: "upload"},
 		}}.Screen(cx)
+}
+
+// tabs puts the choice between files and the bucket's metrics over what is chosen, or in a folder is files alone.
+func (p *folder) tabs(cx *core.Scope, files core.Node) core.Node {
+	if p.metrics == nil {
+		return files
+	}
+	return core.Group{
+		core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine, Padding: core.Symmetric(0, 2)}, Children: []core.Node{
+			ui.Tabs[bool]{Variant: ui.TabsUnderline, Label: p.bucket.Name, TestID: "tabs", Value: p.charts.Get, OnChange: p.charts.Set, Options: []ui.Option[bool]{
+				{Value: false, Label: locales.Objects(cx), TestID: "tab-objects"}, {Value: true, Label: locales.Metrics(cx), TestID: "tab-metrics"}}}}},
+		core.Show{When: p.charts.Get, Then: p.metrics.tab, Else: func(*core.Scope) core.Node { return files }},
+	}
 }
 
 // load sets up the list and what follows it.

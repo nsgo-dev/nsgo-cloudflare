@@ -161,6 +161,9 @@ func (m *Metrics) totals(cx *core.Scope) core.Node {
 			return core.Style{GridTemplateColumns: "minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr)"}
 		case m.narrow():
 			return core.Style{GridTemplateColumns: columns(min(n, 2))}
+		case n == 5 || n == 6:
+			// Four would leave the second row half empty.
+			return core.Style{GridTemplateColumns: columns(3)}
 		default:
 			return core.Style{GridTemplateColumns: columns(min(n, 4))}
 		}

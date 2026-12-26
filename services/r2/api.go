@@ -270,10 +270,7 @@ const usageQuery = `query($account: string!, $bucket: string, $since: Time, $unt
 
 // Usage returns how much is in a bucket, from Cloudflare's analytics: the credentials need the Account Analytics permission to read them.
 func (c *Client) Usage(ctx context.Context, accountID string, bucket Ref) (Usage, error) {
-	name, now := bucket.Name, time.Now().UTC()
-	if bucket.Jurisdiction != "" {
-		name = bucket.Jurisdiction + "_" + name
-	}
+	now := time.Now().UTC()
 	var data struct {
 		Viewer struct {
 			Accounts []struct {
@@ -290,7 +287,7 @@ func (c *Client) Usage(ctx context.Context, accountID string, bucket Ref) (Usage
 			} `json:"accounts"`
 		} `json:"viewer"`
 	}
-	err := c.session.GraphQL(ctx, usageQuery, map[string]any{"account": accountID, "bucket": name,
+	err := c.session.GraphQL(ctx, usageQuery, map[string]any{"account": accountID, "bucket": bucket.measured(),
 		"since": now.Add(-24 * time.Hour).Format(time.RFC3339), "until": now.Format(time.RFC3339)}, &data)
 	if err != nil {
 		return Usage{}, err

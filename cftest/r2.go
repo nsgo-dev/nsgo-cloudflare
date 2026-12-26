@@ -494,18 +494,115 @@ func r2Settings(s *Server, handle func(method, path string, h func(*Request, *r2
 		return Result(map[string]any{})
 	}))
 
-	s.HandleGraphQL("r2StorageAdaptiveGroups", func(r *Request) Response {
-		var q struct {
-			Variables struct{ Bucket string }
+	r2Metrics(s)
+}
+
+// r2Load is what a bucket of the demo is asked for in an hour, and how much it holds now.
+type r2Load struct {
+	written, listed, read, checked, deleted float64
+	down, up                                float64
+	objects, size                           int64
+	// cold is the part of them in Infrequent Access.
+	cold float64
+}
+
+// r2Metrics answers the analytics of the demo's buckets, by the names Cloudflare has for them there.
+func r2Metrics(s *Server) {
+	loads := map[string]r2Load{
+		"acme-assets":              {written: 6, listed: 34, read: 3_870, checked: 212, deleted: 2, down: 2_140_000_000, up: 31_000_000, objects: 48_213, size: 91_268_055_040, cold: 0.2},
+		"acme-backups":             {written: 1.4, listed: 2, checked: 4, up: 2_350_000, objects: 640, size: 1_503_238_553},
+		"acme-lakehouse":           {written: 18, listed: 7, read: 164, checked: 31, down: 38_000_000, up: 7_340_032, objects: 3, size: 7_340_132},
+		"eu_acme-customer-records": {listed: 1.2, read: 2.6, objects: 1, size: 25},
+	}
+	answer := func(key string, groups []any) Response {
+		body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{key: groups}}}}, "errors": nil})
+		return Raw("application/json", body)
+	}
+	type object = map[string]any
+	// numbers answers a dataset with the groups value makes of each hour or day: hours is how many a group is about, ago how many days back.
+	numbers := func(value func(l r2Load, hours, shape, ago float64, i int) []object) Handler {
+		return func(r *Request) Response {
+			var in struct {
+				Query     string
+				Variables struct{ Bucket, From, To string }
+			}
+			r.Decode(&in)
+			l, ok := loads[in.Variables.Bucket]
+			groups := []any{}
+			dimension, step, layout := "datetimeHour", time.Hour, time.RFC3339
+			if !strings.Contains(in.Query, dimension) {
+				step, layout = 24*time.Hour, time.DateOnly
+			}
+			from, _ := time.Parse(time.RFC3339, in.Variables.From)
+			to, _ := time.Parse(time.RFC3339, in.Variables.To)
+			if to.Sub(from) > 31*24*time.Hour {
+				return Raw("application/json", []byte(`{"data":null,"errors":[{"message":"cannot request a time range wider than 31 days"}]}`))
+			}
+			for i, at := 0, from.Truncate(step); ok && !at.After(to); i, at = i+1, at.Add(step) {
+				// Busy by day and calm by night, and never twice the same.
+				shape := 0.55 + 0.35*math.Sin(float64(at.Hour()-9)*math.Pi/12) + 0.1*float64(i*7%10)/10
+				for _, g := range value(l, step.Hours(), shape, to.Sub(at).Hours()/24, i) {
+					dimensions, _ := g["dimensions"].(object)
+					if dimensions == nil {
+						dimensions = object{}
+					}
+					// Asked for together, the classes are one group with the measure of the largest.
+					if class, ok := dimensions["storageClass"]; ok && class != "Standard" && !strings.Contains(in.Query, "storageClass") {
+						continue
+					}
+					dimensions["time"] = at.Format(layout)
+					g["dimensions"] = dimensions
+					groups = append(groups, g)
+				}
+			}
+			return answer("groups", groups)
 		}
-		r.Decode(&q)
-		groups := []any{}
-		for name, held := range map[string][2]int64{"acme-assets": {48_213, 91_268_055_040}, "acme-backups": {640, 1_503_238_553}, "acme-lakehouse": {3, 7_340_132}, "eu_acme-customer-records": {1, 25}} {
-			if name == q.Variables.Bucket {
-				groups = append(groups, map[string]any{"max": map[string]any{"objectCount": held[0], "payloadSize": held[1], "metadataSize": held[0] * 180}, "dimensions": map[string]any{"datetime": demoTime}})
+	}
+	s.HandleGraphQL("r2OperationsAdaptiveGroups", numbers(func(l r2Load, hours, shape, _ float64, _ int) []object {
+		var out []object
+		for _, a := range []struct {
+			name string
+			n    float64
+		}{{"PutObject", l.written}, {"ListObjects", l.listed}, {"GetObject", l.read}, {"HeadObject", l.checked}, {"DeleteObject", l.deleted}} {
+			if n := int(math.Round(a.n * hours * shape)); n > 0 {
+				out = append(out, object{"dimensions": object{"actionType": a.name}, "sum": object{"requests": n}})
 			}
 		}
-		body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{"r2StorageAdaptiveGroups": groups}}}}, "errors": nil})
-		return Raw("application/json", body)
+		return out
+	}))
+	s.HandleGraphQL("r2BandwidthUsageAdaptiveGroups", numbers(func(l r2Load, hours, shape, _ float64, _ int) []object {
+		if l.down+l.up == 0 {
+			return nil
+		}
+		return []object{{"sum": object{"bytesDownload": int64(l.down * hours * shape), "bytesUpload": int64(l.up * hours * shape)}}}
+	}))
+	held := numbers(func(l r2Load, _, _, ago float64, i int) []object {
+		if i%5 == 2 {
+			// An hour can pass without a measure.
+			return nil
+		}
+		// It has grown to what it is now.
+		part := 1 - 0.006*max(ago, 0)
+		class := func(name string, share float64) object {
+			return object{"dimensions": object{"storageClass": name}, "max": object{"objectCount": int64(math.Ceil(float64(l.objects) * part * share)), "payloadSize": int64(float64(l.size) * part * share), "metadataSize": int64(float64(l.objects) * 180 * part * share)}}
+		}
+		if l.cold == 0 {
+			return []object{class("Standard", 1)}
+		}
+		return []object{class("Standard", 1-l.cold), class("InfrequentAccess", l.cold)}
+	})
+	s.HandleGraphQL("r2StorageAdaptiveGroups", func(r *Request) Response {
+		var q struct {
+			Variables struct{ Bucket, From string }
+		}
+		r.Decode(&q)
+		if q.Variables.From != "" {
+			return held(r)
+		}
+		groups := []any{}
+		if l, ok := loads[q.Variables.Bucket]; ok {
+			groups = append(groups, object{"max": object{"objectCount": l.objects, "payloadSize": l.size, "metadataSize": l.objects * 180}, "dimensions": object{"datetime": demoTime}})
+		}
+		return answer("r2StorageAdaptiveGroups", groups)
 	})
 }
