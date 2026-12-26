@@ -71,6 +71,9 @@ func Pages() []Page {
 		{ID: "health", Title: func(cx *core.Scope) string { return locales.HealthChecks(cx) }, Icon: lucide.HeartPulse, View: func(s *session.Session, z Zone, back func()) core.Node {
 			return HealthChecks{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Free: z.Plan == freePlan, Back: back}
 		}},
+		{ID: "crawlers", Title: func(cx *core.Scope) string { return locales.AiCrawlers(cx) }, Icon: lucide.Bot, View: func(s *session.Session, z Zone, back func()) core.Node {
+			return Crawlers{Session: s, AccountID: z.AccountID, ZoneID: z.ID, ZoneName: z.Name, Free: z.Plan == freePlan, Back: back}
+		}},
 	}
 }
 

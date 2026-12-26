@@ -436,6 +436,9 @@ func trafficGroups(r *Request) Response {
 	case until.Sub(since) > 30*24*time.Hour:
 		return graph(nil, "query time range is too large. Time range can't be wider than 2592000s")
 	}
+	if strings.Contains(in.Query, "query ZoneCrawlers") || strings.Contains(in.Query, "query ZoneReferrals") {
+		return crawlerGroups(in.Query, in.Variables["zone"], since, until)
+	}
 	all := 0.0
 	for t := since; t.Before(until); t = t.Add(time.Hour) {
 		all += visits(t, time.Hour)
