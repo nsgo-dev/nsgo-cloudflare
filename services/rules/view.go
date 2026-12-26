@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's rules of every phase of this package, and edits them, turns its managed transforms and URL normalization on and off, and lists its page rules. It fills what holds it.
+// View shows a zone's rules of every phase of this package, edits them and its snippets, turns its managed transforms and URL normalization on and off, and lists its page rules. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -34,18 +34,20 @@ func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 const (
 	tabManaged   = "managed"
 	tabPageRules = "pagerules"
+	tabSnippets  = "snippets"
 )
 
 // tabs are the phases by how often they are used, not by when they run.
-var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), tabManaged, tabPageRules}
+var tabs = []string{string(Redirects), string(Rewrites), string(RequestHeaders), string(ResponseHeaders), string(CacheRules), string(Origins), string(Configuration), string(Compression), tabSnippets, tabManaged, tabPageRules}
 
 // tabsWidth is about what every tab takes; a narrower page has a menu of them, and where a font is wider the tabs scroll.
 const tabsWidth core.Points = 1000
 
-// route is a page of the stack: the tabs, or the form of a rule of phase, whose rule has no ID when it is new.
+// route is a page of the stack: the tabs, the form of a rule of phase, whose rule has no ID when it is new, or that of snippet, which has no name then.
 type route struct {
-	phase Phase
-	rule  Rule
+	phase   Phase
+	rule    Rule
+	snippet *Snippet
 }
 
 // page is the view's state. Each tab loads as it is first shown.
@@ -60,6 +62,7 @@ type page struct {
 	phases    map[string]*phaseTab
 	managed   *managedTab
 	pageRules *pageRulesTab
+	snippets  *snippetsTab
 	confirm   *kit.Confirm
 }
 
@@ -68,11 +71,14 @@ func (v View) build(cx *core.Scope) core.Node {
 	for _, phase := range Phases {
 		p.phases[string(phase)] = newPhaseTab(p, phase)
 	}
-	p.managed, p.pageRules = newManagedTab(p), newPageRulesTab(p)
+	p.managed, p.pageRules, p.snippets = newManagedTab(p), newPageRulesTab(p), newSnippetsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 			if r.phase != "" {
 				return newRulePage(p.phases[string(r.phase)], cx, r.rule).screen(cx)
+			}
+			if r.snippet != nil {
+				return newSnippetPage(p.snippets, cx, r.snippet).screen(cx)
 			}
 			if v.Back != nil {
 				kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -109,6 +115,8 @@ func (p *page) at(tab string) tabber {
 		return p.managed
 	case tabPageRules:
 		return p.pageRules
+	case tabSnippets:
+		return p.snippets
 	}
 	return p.phases[tab]
 }
@@ -122,6 +130,8 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 			options[i].Label = locales.Managed(cx)
 		case tabPageRules:
 			options[i].Label = locales.PageRules(cx)
+		case tabSnippets:
+			options[i].Label = locales.Snippets(cx)
 		}
 	}
 	narrow := core.NewMemo(cx, func() bool {
@@ -141,9 +151,16 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		chooser,
 		core.Dynamic(func(cx *core.Scope) core.Node { return p.at(p.tab.Get()).view(cx) }),
 	}}
-	add := core.Show{When: func() bool { return p.phases[p.tab.Get()] != nil }, Then: func(cx *core.Scope) core.Node {
-		return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: func() { p.phases[p.tab.GetUntracked()].open(newRule(Phase(p.tab.GetUntracked()))) }, TestID: "add"})
-	}}
+	add := core.Dynamic(func(cx *core.Scope) core.Node {
+		tab := p.tab.Get()
+		switch {
+		case tab == tabSnippets:
+			return kit.New(ui.Button{Text: locales.AddSnippet(cx), Icon: lucide.Plus, OnPress: func() { p.nav.Push(route{snippet: &Snippet{}}) }, TestID: "add"})
+		case p.phases[tab] != nil:
+			return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: func() { p.phases[tab].open(newRule(Phase(tab))) }, TestID: "add"})
+		}
+		return core.Group{}
+	})
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
 		if p.tab.Get() == tabPageRules {
 			return kit.DashboardMenu(cx, kit.DashPageRules.In(p.AccountID, p.ZoneName))
