@@ -289,7 +289,7 @@ func (s *sending) send(m Outgoing, domain string) {
 	words := map[int64]string{CodeNotEntitled: locales.NotEntitled(cx), CodeSendingDisabled: locales.SendingDisabled(cx), CodeSenderNotConfigured: locales.NotConfigured(cx, domain), CodeSuppressed: locales.IsSuppressed(cx, m.To),
 		CodeSendingNotReady: locales.NotReady(cx, domain), CodeAccountSuspended: locales.Suspended(cx), CodeOnlyVerified: locales.OnlyVerified(cx)}
 	var result Sent
-	s.p.confirm.Ask(locales.SendTitle(cx), locales.SendText(cx, m.From, m.To), locales.Send(cx), func(ctx context.Context) (err error) {
+	s.p.confirm.AskPlain(locales.SendTitle(cx), locales.SendText(cx, m.From, m.To), locales.Send(cx), func(ctx context.Context) (err error) {
 		result, err = s.p.client.Send(ctx, s.p.AccountID, m)
 		if e, ok := session.AsAPIError(err); ok {
 			for _, problem := range e.Problems {
