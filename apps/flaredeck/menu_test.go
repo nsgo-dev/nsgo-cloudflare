@@ -97,9 +97,9 @@ func TestMenuKeys(t *testing.T) {
 			}
 		}
 		app.Key("mod+n")
-		app.WaitFor("id:bucket-form", 5*time.Second)
-		app.Press("id:bucket-form-cancel")
-		app.WaitForGone("id:bucket-form", 5*time.Second)
+		app.WaitFor("id:queue-form", 5*time.Second)
+		app.Press("id:queue-form-cancel")
+		app.WaitForGone("id:queue-form", 5*time.Second)
 		app.Key("mod+,")
 		app.WaitFor("id:sign-out", 5*time.Second)
 	}

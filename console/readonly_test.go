@@ -116,10 +116,7 @@ func TestReadOnlyRecord(t *testing.T) {
 	for _, width := range []core.Points{1000, 360} {
 		s := cftest.Demo()
 		app := start(t, width, console.View{Session: readOnly(s), Services: console.Services()})
-		if width < 720 {
-			walk(app, "id:service-zones")
-		}
-		walk(app, zone, "id:page-dns", "text:/192.0.2.24/")
+		walk(app, "id:service-zones", zone, "id:page-dns", "text:/192.0.2.24/")
 		app.WaitFor("id:record-form-read-only", wait)
 		if app.Exists("id:record-form-submit") {
 			t.Error("the record can be saved")

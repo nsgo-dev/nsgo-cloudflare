@@ -36,7 +36,7 @@ func opens(t *testing.T, app *nsgotest.App, menu, want string) {
 // TestDashboard leads from each service's first page to the same place in Cloudflare's dashboard, wide and on a phone.
 func TestDashboard(t *testing.T) {
 	want := map[string]string{
-		"zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "pages": dash + "workers-and-pages",
+		"home": dash + "home", "zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "pages": dash + "workers-and-pages",
 		"queues": dash + "workers/queues", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize",
 		"workersai": dash + "ai/workers-ai", "aigateway": dash + "ai/ai-gateway", "access": one + "access/apps", "tunnels": dash + "tunnels", "turnstile": dash + "turnstile", "tokens": `^https://dash\.cloudflare\.com/profile/api-tokens`, "audit": dash + "audit-log",
 		"registrar": dash + "domains/registrations", "webanalytics": dash + "web-analytics", "secretsstore": dash + "secrets-store", "aisearch": dash + "ai/ai-search", "gateway": one + "gateway/policies", "devices": one + "team-resources/devices", "lists": dash + "configurations", "securitycenter": dash + "security-center",

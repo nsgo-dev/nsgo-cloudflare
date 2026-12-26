@@ -205,6 +205,7 @@ var places = []struct {
 	before        []string
 	open, has     string
 }{
+	{"home", "summary", nil, "", "id:pages-acme-storefront"},
 	{"zones", "list", nil, "", "id:zone-" + cftest.ZoneID},
 	{"zones", "website", nil, "id:zone-" + cftest.ZoneID, "id:pause"},
 	{"zones", "dns", []string{zone}, "id:page-dns", "id:type-filter"},

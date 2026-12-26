@@ -336,6 +336,9 @@ func traffic(r *Request) Response {
 		Variables map[string]string `json:"variables"`
 	}
 	r.Decode(&in)
+	if strings.Contains(in.Query, "HomeTraffic") {
+		return homeTraffic(in.Query, in.Variables)
+	}
 	layout, step := time.DateOnly, 24*time.Hour
 	if strings.Contains(in.Query, "httpRequests1hGroups") {
 		layout, step = time.RFC3339, time.Hour

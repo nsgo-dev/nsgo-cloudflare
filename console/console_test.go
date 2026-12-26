@@ -211,10 +211,8 @@ func TestServices(t *testing.T) {
 func TestZonePages(t *testing.T) {
 	for _, width := range []core.Points{1000, 390} {
 		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
-		if width < 720 {
-			app.WaitFor("id:service-zones", 5*time.Second)
-			app.Press("id:service-zones")
-		}
+		app.WaitFor("id:service-zones", 5*time.Second)
+		app.Press("id:service-zones")
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
 		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "health", "rules", "firewall"} {
@@ -237,8 +235,7 @@ func TestEmailName(t *testing.T) {
 		app := nsgotest.Start(t, func(*core.Scope) core.Node {
 			return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
 		}, nsgotest.Size(1000, 760), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
-		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
-		app.Press("id:zone-" + cftest.ZoneID)
+		walk(app, "id:service-zones", "id:zone-"+cftest.ZoneID)
 		app.WaitFor("id:page-email", 5*time.Second)
 		if label := app.Find("id:page-email").Props.Label; label != name {
 			t.Errorf("the page is called %q", label)
@@ -297,18 +294,16 @@ func TestLook(t *testing.T) {
 			app.Screenshot(c.name)
 		})
 	}
-	look("light", 1180, "en-US", false, "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
+	look("light", 1180, "en-US", false, "home", "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
 	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
-	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")
-	look("phone", 390, "en-US", false, "zones", "workers", "tunnels", "access", "tokens")
+	look("chinese", 1180, "zh-Hans-CN", false, "home", "zones", "r2", "aigateway")
+	look("phone", 390, "en-US", false, "home", "zones", "workers", "tunnels", "access", "tokens")
 
 	for name, width := range map[string]core.Points{"website": 1000, "phone-website": 360} {
 		t.Run(name, func(t *testing.T) {
 			app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
-			if width < 720 {
-				app.WaitFor("id:service-zones", 5*time.Second)
-				app.Press("id:service-zones")
-			}
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
 			app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 			app.Press("id:zone-" + cftest.ZoneID)
 			app.WaitFor("id:page-email", 5*time.Second)
@@ -370,10 +365,8 @@ func TestLook(t *testing.T) {
 	for name, width := range map[string]core.Points{"read-only": 1000, "read-only-phone": 360} {
 		t.Run(name, func(t *testing.T) {
 			app := start(t, width, console.View{Session: readOnly(cftest.Demo()), Services: console.Services()})
-			if width < 720 {
-				app.WaitFor("id:service-zones", 5*time.Second)
-				app.Press("id:service-zones")
-			}
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
 			walk(app, "id:zone-"+cftest.ZoneID, "id:page-dns")
 			app.WaitFor("text:/192.0.2.24/", 5*time.Second)
 			app.Advance(time.Second)
@@ -415,10 +408,8 @@ func deploys() zones.Page {
 func TestOwnZonePage(t *testing.T) {
 	for _, width := range []core.Points{1000, 360} {
 		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services(deploys())})
-		if width < 720 {
-			app.WaitFor("id:service-zones", 5*time.Second)
-			app.Press("id:service-zones")
-		}
+		app.WaitFor("id:service-zones", 5*time.Second)
+		app.Press("id:service-zones")
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
 		app.WaitFor("role:button Deploys", 5*time.Second)

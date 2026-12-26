@@ -154,6 +154,7 @@ const (
 	textRetry
 	textPinned
 	textRecent
+	textHome
 	numTexts
 )
 
@@ -236,6 +237,7 @@ var keyOfText = [numTexts]string{
 	"retry",
 	"pinned",
 	"recent",
+	"home",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -316,6 +318,7 @@ This address is in an account that your credentials do not reach
 Retry
 Pinned
 Recent
+Home
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -396,6 +399,7 @@ Global API Key
 重试
 已固定
 最近打开
+首页
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1242,3 +1246,10 @@ func Recent(cx *core.Scope) string { return textFor(cx, textRecent) }
 
 // Recent is the package's Recent in the language of msgs.
 func (msgs Messages) Recent() string { return msgs.text(textRecent) }
+
+// Home says "Home"
+// in the language the app shows under cx.
+func Home(cx *core.Scope) string { return textFor(cx, textHome) }
+
+// Home is the package's Home in the language of msgs.
+func (msgs Messages) Home() string { return msgs.text(textHome) }

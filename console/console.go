@@ -235,6 +235,10 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	if v.Marks != nil {
 		kit.PinKey.Provide(cx, marks.pin())
 	}
+	kit.LeadKey.Provide(cx, &kit.Lead{To: func(service, item string) { lead(account.GetUntracked().ID, Place{Service: service, Item: item}) },
+		Has: func(service string) bool {
+			return slices.ContainsFunc(v.ServicesFunc(), func(s Service) bool { return s.ID == service })
+		}})
 	find := newFinder(cx, v, accounts, account.Get, lead, marks)
 	var link func() string
 	if v.Link != nil {

@@ -1,0 +1,41 @@
+title: "Home"
+workers: "Workers"
+websites: "Websites"
+tunnels: "Tunnels"
+pages: "Pages"
+day:
+  message: "{n, plural, one {# request} other {# requests}} in 24 hours"
+errors:
+  message: "{n, plural, one {# error} other {# errors}}"
+  description: "Of a Worker, or of all: requests that failed."
+serverErrors:
+  message: "{n, plural, one {# server error} other {# server errors}}"
+  description: "Requests to a website that were answered with a status of 500 or above."
+ofRequests:
+  message: "{n, plural, one {of # request} other {of # requests}}"
+  description: "Follows a number of errors."
+quiet: "No requests in 24 hours"
+firstOnly:
+  message: "Numbers of the first {n}"
+  description: "Shown when the account has more websites than the page asks for numbers of."
+noWebsites: "No websites"
+noTunnels: "No tunnels"
+tunnelsUp: "No tunnel is down"
+tunnelsDown:
+  message: "{n, plural, one {# tunnel has lost connections} other {# tunnels have lost connections}}"
+noProjects: "No projects"
+deployed: "No latest deployment failed"
+notDeployed:
+  message: "{n, plural, one {The latest deployment of # project failed} other {The latest deployments of # projects failed}}"
+initializing: "Setting up"
+pending: "Pending"
+moved: "Moved"
+paused: "Paused"
+down: "Down"
+degraded: "Degraded"
+failed: "Failed"
+more:
+  message: "{n} more"
+  description: "Under the first few of a list, and opens the whole of it."
+retry: "Retry"
+loading: "Loading"

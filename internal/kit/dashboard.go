@@ -14,6 +14,7 @@ import (
 type Place string
 
 const (
+	DashHome           Place = "home"
 	DashZones          Place = "domains/overview"
 	DashZone           Place = "{}"
 	DashDNS            Place = "{}/dns/records"

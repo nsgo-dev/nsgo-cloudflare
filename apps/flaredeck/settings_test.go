@@ -128,6 +128,9 @@ func TestSidebar(t *testing.T) {
 		app.WaitFor("id:show-queues", 5*time.Second)
 		app.Advance(time.Second)
 		fits(t, app, width)
+		if app.Enabled("role:button Move Domains up") {
+			t.Error("a section moves above Home, which would seem to be part of it")
+		}
 		app.ScrollIntoView("id:show-queues")
 		app.Press("id:show-queues")
 		app.ScrollIntoView("id:show-zones")
@@ -137,12 +140,12 @@ func TestSidebar(t *testing.T) {
 			t.Error("the page in front went")
 		}
 		got := visits(t, app)
-		if i := slices.Index(got, "Websites"); i == 0 || slices.Contains(got, "Queues") != (front > 0) {
+		if i := slices.Index(got, "Websites"); i != 2 || slices.Contains(got, "Queues") != (front > 0) {
 			t.Errorf("the menu has %v after %v", got, before)
 		}
 		app = demo(t, storedBy(app), width)
 		app.WaitFor("id:service-zones", 5*time.Second)
-		if got := visits(t, app); app.Exists("id:service-queues") || slices.Index(got, "Websites") != 1 || len(got) != len(before)-1 {
+		if got := visits(t, app); app.Exists("id:service-queues") || slices.Index(got, "Websites") != 2 || len(got) != len(before)-1 {
 			t.Errorf("the next launch has %v after %v", got, before)
 		}
 	}
