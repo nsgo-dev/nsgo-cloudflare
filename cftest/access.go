@@ -51,18 +51,28 @@ func accessData(s *Server) {
 		return o
 	}
 	var providers, groups, policies, tokens, apps []object
+	// held is what is on each list.
+	held := map[string][]string{}
 	id := func(o object) string { return o["id"].(string) }
 
 	pin := add(&providers, object{"name": "", "type": "onetimepin", "config": object{}})
 	google := add(&providers, object{"name": "Acme Google", "type": "google-apps", "config": object{"apps_domain": "example.com", "client_id": "demo.apps.example", "client_secret": "demo-secret"}})
-	add(&providers, object{"name": "GitHub", "type": "github", "config": object{"client_id": "demo-github", "client_secret": "demo-secret"}})
+	github := add(&providers, object{"name": "GitHub", "type": "github", "config": object{"client_id": "demo-github", "client_secret": "demo-secret"}})
 	add(&providers, object{"name": "Partner SSO", "type": "oidc", "read_only": false, "config": object{"client_id": "cloudflare-access", "client_secret": "demo-secret", "auth_url": "https://id.example.net/oauth2/authorize", "token_url": "https://id.example.net/oauth2/token", "certs_url": "https://id.example.net/oauth2/jwks", "pkce_enabled": true, "email_claim_name": nil, "claims": []any{"groups", "department"}, "scopes": []any{"openid", "email", "profile"}, "prompt": "login"},
 		"scim_config": object{"enabled": true, "user_deprovision": true, "seat_deprovision": false, "identity_update_behavior": "automatic", "scim_base_url": "https://acme.cloudflareaccess.com/scim", "secret": "demo-scim"}})
 
+	var lists []object
+	for _, l := range accessLists {
+		held[l.id] = l.items
+		lists = append(lists, object{"id": l.id, "type": l.kind, "name": l.name, "description": "", "count": len(l.items), "created_at": demoTime.Add(-300 * day), "updated_at": demoTime.Add(-20 * day)})
+	}
+	encrypted := object{"id": "8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10", "name": "Disk encryption", "type": "disk_encryption", "description": "", "schedule": "5m", "expiration": "", "enabled": true, "match": parse(`[{"platform":"mac"}]`), "input": object{"requireAll": true}}
+	postures := []object{encrypted, {"id": uuid(), "name": "macOS 26 or later", "type": "os_version", "description": "", "schedule": "5m", "expiration": "", "enabled": true, "match": parse(`[{"platform":"mac"}]`), "input": object{"version": "26.0.0", "operator": ">="}}}
+
 	// The answer's is_default is a flag, where the API's schema has rules.
-	engineering := add(&groups, object{"name": "Engineering", "is_default": false, "include": parse(`[{"email_domain":{"domain":"example.com"}},{"github-organization":{"name":"acme-labs","team":"platform","identity_provider_id":"` + id(google) + `"}}]`), "require": []any{}, "exclude": parse(`[{"email":{"email":"intern@example.com"}}]`)})
+	engineering := add(&groups, object{"name": "Engineering", "is_default": false, "include": parse(`[{"email_domain":{"domain":"example.com"}},{"github-organization":{"name":"acme-labs","team":"platform","identity_provider_id":"` + id(github) + `"}}]`), "require": []any{}, "exclude": parse(`[{"email":{"email":"intern@example.com"}}]`)})
 	office := add(&groups, object{"name": "Office network", "is_default": false, "include": parse(`[{"ip":{"ip":"203.0.113.0/24"}},{"ip":{"ip":"2001:db8:40::/48"}}]`), "require": []any{}, "exclude": []any{}})
-	add(&groups, object{"name": "Contractors", "is_default": false, "include": parse(`[{"email":{"email":"ana@example.net"}},{"email":{"email":"ben@example.org"}}]`), "require": parse(`[{"login_method":{"id":"` + id(pin) + `"}}]`), "exclude": []any{}})
+	add(&groups, object{"name": "Contractors", "is_default": false, "include": parse(`[{"email":{"email":"ana@example.net"}},{"email":{"email":"ben@example.org"}}]`), "require": parse(`[{"login_method":{"id":"` + id(pin) + `"}}]`), "exclude": parse(`[{"email_list":{"id":"` + accessLists[0].id + `"}}]`)})
 
 	token := func(name, duration string, left, used time.Duration, more object) object {
 		o := object{"name": name, "client_id": secret()[:32] + ".access", "client_secret_version": 1, "duration": duration, "enabled": true, "expires_at": now.Add(left), "created_at": now.Add(-90 * day), "last_seen_at": now.Add(-used)}
@@ -88,7 +98,7 @@ func accessData(s *Server) {
 		return add(&policies, o)
 	}
 	team := policy("Engineering", "allow", `[{"group":{"id":"`+id(engineering)+`"}}]`, `[{"login_method":{"id":"`+id(google)+`"}}]`, `[]`, nil)
-	approved := policy("Contractors, approved", "allow", `[{"email":{"email":"ana@example.net"}},{"email":{"email":"ben@example.org"}}]`, `[{"device_posture":{"integration_uid":"8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10"}},{"geo":{"country_code":"DE"}}]`, `[]`,
+	approved := policy("Contractors, approved", "allow", `[{"email":{"email":"ana@example.net"}},{"email":{"email":"ben@example.org"}}]`, `[{"device_posture":{"integration_uid":"8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10"}},{"geo":{"country_code":"DE"}},{"auth_method":{"auth_method":"mfa"}}]`, `[]`,
 		object{"session_duration": "6h", "approval_required": true, "approval_groups": parse(`[{"approvals_needed":1,"email_addresses":["ops@example.com"]}]`), "purpose_justification_required": true, "purpose_justification_prompt": "What do you need this for?"})
 	pipeline := policy("Deploy pipeline", "non_identity", `[{"service_token":{"token_id":"`+id(deploy)+`"}}]`, `[]`, `[]`, nil)
 	health := policy("Health checks", "bypass", `[{"ip":{"ip":"192.0.2.10/32"}}]`, `[]`, `[]`, nil)
@@ -504,6 +514,107 @@ func accessData(s *Server) {
 		return &r
 	})
 
+	// What rules can name.
+	s.Handle("GET /accounts/{account}/gateway/lists", func(r *Request) Response { return Page(r, mine(r, lists)) })
+	s.Handle("GET /accounts/{account}/devices/posture", func(r *Request) Response { return Page(r, mine(r, postures)) })
+
+	// Policy tests. matches is what the fake makes of the rules it can judge: a rule about anything else, such as a certificate, is not true of anyone.
+	users := []object{
+		{"id": uuid(), "email": "maya@example.com", "name": "Maya Okafor", "country": "US", "method": id(google)},
+		{"id": uuid(), "email": "leo@example.com", "name": "Leo Lindqvist", "country": "SE", "method": id(google)},
+		{"id": uuid(), "email": "sam@example.com", "name": "Sam Moreau", "country": "FR", "method": id(github)},
+		{"id": uuid(), "email": "intern@example.com", "name": "", "country": "US", "method": id(google)},
+		{"id": uuid(), "email": "ana@example.net", "name": "Ana Vidal", "country": "DE", "method": id(pin)},
+		{"id": uuid(), "email": "ben@example.org", "name": "", "country": "PT", "method": id(pin)},
+	}
+	var matches func(rules, user object) bool
+	is := func(rule any, user object) bool {
+		for kind, v := range rule.(object) {
+			inner, _ := v.(object)
+			email := user["email"].(string)
+			switch kind {
+			case "everyone":
+				return true
+			case "email":
+				return inner["email"] == email
+			case "email_domain":
+				return strings.HasSuffix(email, "@"+fmt.Sprint(inner["domain"]))
+			case "email_list":
+				return slices.Contains(held[fmt.Sprint(inner["id"])], email)
+			case "geo":
+				return inner["country_code"] == user["country"]
+			case "login_method":
+				return inner["id"] == user["method"]
+			case "github-organization":
+				return inner["identity_provider_id"] == user["method"]
+			case "device_posture", "auth_method":
+				return true
+			case "group":
+				g := find(groups, inner["id"])
+				return g != nil && matches(g, user)
+			}
+		}
+		return false
+	}
+	matches = func(rules, user object) bool {
+		of := func(part string) []any { list, _ := rules[part].([]any); return list }
+		here := func(rule any) bool { return is(rule, user) }
+		return slices.ContainsFunc(of("include"), here) && !slices.ContainsFunc(of("require"), func(rule any) bool { return !here(rule) }) && !slices.ContainsFunc(of("exclude"), here)
+	}
+	type trial struct {
+		asked  int
+		people []object
+	}
+	trials := map[string]*trial{}
+	s.Handle("POST "+base+"policy-tests", func(r *Request) Response {
+		list, _ := body(r)["policies"].([]any)
+		if len(list) != 1 {
+			return invalid("policies must have one policy")
+		}
+		tried, whole := list[0].(object)
+		if !whole {
+			tried = find(policies, list[0])
+		}
+		if tried == nil {
+			return missing("policy")
+		}
+		if include, _ := tried["include"].([]any); len(include) == 0 || tried["name"] == nil || tried["name"] == "" || tried["decision"] == nil {
+			return invalid("a policy needs a name, a decision and an include rule")
+		}
+		t := &trial{}
+		for _, u := range mine(r, users) {
+			status := "blocked"
+			if tried["decision"] != "deny" && matches(tried, u) {
+				status = "approved"
+			}
+			t.people = append(t.people, object{"id": u["id"], "email": u["email"], "name": u["name"], "status": status})
+		}
+		test := uuid()
+		trials[test] = t
+		return Result(object{"id": test, "status": "success"})
+	})
+	s.Handle("GET "+base+"policy-tests/{id}", func(r *Request) Response {
+		t := trials[r.PathValue("id")]
+		if t == nil {
+			return missing("policy_test")
+		}
+		n := map[any]int{}
+		for _, u := range t.people {
+			n[u["status"]]++
+		}
+		out := object{"id": r.PathValue("id"), "status": "complete", "percent_users_processed": 100, "total_users": len(t.people), "users_approved": n["approved"], "users_blocked": n["blocked"], "users_errored": 0}
+		if t.asked++; t.asked == 1 {
+			out["status"], out["percent_users_processed"], out["users_approved"], out["users_blocked"] = "processing", 40, 0, 0
+		}
+		return Result(out)
+	})
+	s.Handle("GET "+base+"policy-tests/{id}/users", func(r *Request) Response {
+		if t := trials[r.PathValue("id")]; t != nil {
+			return Page(r, t.people)
+		}
+		return missing("policy_test")
+	})
+
 	// Service tokens.
 	until := func(duration any) any {
 		d, err := time.ParseDuration(fmt.Sprint(duration))
@@ -625,4 +736,14 @@ func accessData(s *Server) {
 		_ = json.Unmarshal(page.Body, &answer)
 		return Result(answer.Result)
 	})
+}
+
+// accessLists are the Zero Trust lists that Access's rules name, the first in a group.
+var accessLists = []struct {
+	id, kind, name string
+	items          []string
+}{
+	{"b3c1d9f2-6e04-4a7b-9c55-0d2e8f7a4b61", "EMAIL", "Former contractors", []string{"eli@example.net", "noor@example.org"}},
+	{"5a7e0c48-2f9d-4b16-8e3a-c94d1b6f7023", "EMAIL", "Security reviewers", []string{"maya@example.com", "sam@example.com"}},
+	{"e80f4b7a-93c2-4d58-a1f6-7b5c2d0e9134", "IP", "Partner offices", []string{"198.51.100.0/24", "192.0.2.64/26"}},
 }

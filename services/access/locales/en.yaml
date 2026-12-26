@@ -28,7 +28,6 @@ address: "Address"
 session: "Session duration"
 sessionShort: "Session"
 status: "Status"
-pick: "Add…"
 action: "Action"
 rules: "Rules"
 updated: "Updated"
@@ -98,7 +97,9 @@ excludeAny: "Exclude any of"
 addRule: "Add rule"
 addRuleTo:
   message: "Add rule: {part}"
-ruleKind: "Kind of rule"
+ruleKind:
+  message: "Kind of rule {n}"
+  description: "What a screen reader calls the choice of the n-th rule's kind."
 choose:
   message: "Add {kind}"
 badEmail:
@@ -230,3 +231,19 @@ methodLocked: "This login method comes from another account and cannot be change
 deleteMethodText: "People can no longer sign in with it. This cannot be undone."
 deleteMethodUsed:
   message: "People can no longer sign in with it, and these still name it: {names}. This cannot be undone."
+noMethodFor:
+  message: "Add a login method of the type {type} first."
+badGithub:
+  message: "{value} is not an organization, or an organization and a team such as acme/platform."
+testPolicy: "Test policy"
+testTitle: "Policy test"
+testing:
+  message: "Testing… {percent}%"
+testCounts:
+  message: "{allowed} allowed, {blocked} blocked"
+testCountsFailed:
+  message: "{allowed} allowed, {blocked} blocked, {failed} not tested"
+testStopped: "Cloudflare ended the test before it went through everyone."
+notTested: "Not tested"
+noUsers: "Nobody has signed in yet"
+filterUsers: "Search users"

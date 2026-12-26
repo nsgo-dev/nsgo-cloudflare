@@ -23,6 +23,8 @@ const (
 	GitHub     = "github"
 	// OpenID is any provider that speaks OpenID Connect.
 	OpenID = "oidc"
+	// GoogleWorkspace is of the other types. Rules can be about its groups.
+	GoogleWorkspace = "google-apps"
 )
 
 // LoginMethod is an identity provider of the account.
@@ -30,7 +32,7 @@ type LoginMethod struct {
 	ID string
 	// Name is what the login page calls it. The code by email may have none.
 	Name string
-	// Type is one of the types above or another of Cloudflare's names, such as "google-apps".
+	// Type is one of the types above or another of Cloudflare's names, such as GoogleWorkspace.
 	Type string
 	// ReadOnly is a method that comes from another account, which nobody can change or delete here.
 	ReadOnly bool

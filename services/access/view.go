@@ -24,7 +24,7 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// The tabs of the first page, which are also the names of what they load. organization has no tab. None of the names is a part of another.
+// The tabs of the first page, which are also the names of what they load. Those without a tab stand last. None of the names is a part of another.
 const (
 	tabApps      = "apps"
 	tabPolicies  = "policies"
@@ -33,6 +33,8 @@ const (
 	tabTokens    = "tokens"
 	tabLogins    = "logins"
 	organization = "organization"
+	lists        = "lists"
+	postures     = "postures"
 )
 
 // dashboard is where someone sets Zero Trust up.
@@ -43,6 +45,8 @@ type route struct {
 	app    *App
 	form   *App
 	policy *Policy
+	// test is a policy to try on the account's users.
+	test   *Policy
 	group  *Group
 	method *LoginMethod
 	token  *ServiceToken
@@ -67,6 +71,8 @@ type page struct {
 	org      *core.Resource[Organization]
 	service  *tokensTab
 	logins   *loginsTab
+	lists    *core.Resource[[]List]
+	postures *core.Resource[[]Posture]
 	confirm  *kit.Confirm
 	// opened is the application whose page is in the stack, nil without one.
 	opened *core.Resource[App]
@@ -80,6 +86,8 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.tokens = load(p, tabTokens, p.client.Tokens)
 	p.methods = load(p, tabMethods, p.client.LoginMethods)
 	p.org = load(p, organization, p.client.Organization)
+	p.lists = load(p, lists, p.client.Lists)
+	p.postures = load(p, postures, p.client.Postures)
 	p.service = newTokensTab(p)
 	p.logins = newLoginsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
@@ -91,6 +99,8 @@ func (v View) build(cx *core.Scope) core.Node {
 				return newAppForm(p, cx, *r.form, r.saved).screen(cx)
 			case r.policy != nil:
 				return newPolicyForm(p, cx, *r.policy).screen(cx)
+			case r.test != nil:
+				return p.testScreen(cx, *r.test)
 			case r.group != nil:
 				return newGroupForm(p, cx, *r.group).screen(cx)
 			case r.method != nil:
@@ -124,6 +134,9 @@ func (p *page) want(names ...string) {
 	p.wanted.Set(now)
 }
 
+// wantRules loads what rules name.
+func (p *page) wantRules() { p.want(tabGroups, tabTokens, tabMethods, lists, postures) }
+
 // reopen loads the application in the stack again, after a policy of it changed.
 func (p *page) reopen() {
 	if p.opened != nil {
@@ -136,8 +149,8 @@ func (p *page) show(tab string) {
 	p.logins.email.Set("")
 	switch tab {
 	case tabPolicies, tabGroups:
-		// Their rules name groups, tokens and login methods.
-		p.want(tab, tabGroups, tabTokens, tabMethods)
+		p.want(tab)
+		p.wantRules()
 	case tabLogins:
 		p.want(tab, tabApps)
 	default:

@@ -28,7 +28,6 @@ address: "地址"
 session: "会话时长"
 sessionShort: "会话"
 status: "状态"
-pick: "添加…"
 action: "操作"
 rules: "规则"
 updated: "更新时间"
@@ -98,7 +97,8 @@ excludeAny: "排除任一"
 addRule: "添加规则"
 addRuleTo:
   message: "添加规则：{part}"
-ruleKind: "规则类型"
+ruleKind:
+  message: "规则 {n} 的类型"
 choose:
   message: "添加{kind}"
 badEmail:
@@ -224,3 +224,19 @@ methodLocked: "此登录方式来自另一个账户，无法在此更改。"
 deleteMethodText: "将无法再使用它登录。此操作无法撤销。"
 deleteMethodUsed:
   message: "将无法再使用它登录，而以下各项仍引用它：{names}。此操作无法撤销。"
+noMethodFor:
+  message: "请先添加类型为 {type} 的登录方式。"
+badGithub:
+  message: "{value} 不是组织，也不是组织加团队（如 acme/platform）。"
+testPolicy: "测试策略"
+testTitle: "策略测试"
+testing:
+  message: "正在测试… {percent}%"
+testCounts:
+  message: "允许 {allowed} 人，阻止 {blocked} 人"
+testCountsFailed:
+  message: "允许 {allowed} 人，阻止 {blocked} 人，{failed} 人未能测试"
+testStopped: "Cloudflare 在测试完所有人之前结束了测试。"
+notTested: "未测试"
+noUsers: "还没有人登录过"
+filterUsers: "搜索用户"

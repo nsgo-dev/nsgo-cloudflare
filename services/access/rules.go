@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// The kinds of rules NewRule makes, by Cloudflare's names. There are more, such as "device_posture", which Rule shows and changes keep.
+// The kinds of rules NewRule makes, by Cloudflare's names. There are more, such as "auth_method", which Rule shows and changes keep.
 const (
 	// Email is an address, EmailDomain what comes after its @.
 	Email       = "email"
@@ -31,21 +31,34 @@ const (
 	WithToken    = "service_token"
 	AnyToken     = "any_valid_service_token"
 	LoggedInWith = "login_method"
+	// InGitHub is a GitHub organization such as "acme", or a team of it as in "acme/platform", and InWorkspace the address of a Google Workspace group. Both are about those who sign in with Rule.Method.
+	InGitHub    = "github-organization"
+	InWorkspace = "gsuite"
+	// OnEmailList and OnIPList hold the ID of a List, WithPosture that of a Posture.
+	OnEmailList = "email_list"
+	OnIPList    = "ip_list"
+	WithPosture = "device_posture"
 )
 
 // valueName is the field that holds a rule's value, by kind; empty for a kind without one.
-var valueName = map[string]string{Email: "email", EmailDomain: "domain", Everyone: "", IP: "ip", Country: "country_code", InGroup: "id", WithToken: "token_id", AnyToken: "", LoggedInWith: "id"}
+var valueName = map[string]string{Email: "email", EmailDomain: "domain", Everyone: "", IP: "ip", Country: "country_code", InGroup: "id", WithToken: "token_id", AnyToken: "", LoggedInWith: "id",
+	InGitHub: "name", InWorkspace: "email", OnEmailList: "id", OnIPList: "id", WithPosture: "integration_uid"}
+
+// methodOf is the type of login method a kind of rule is about, for those that are about one.
+var methodOf = map[string]string{InGitHub: GitHub, InWorkspace: GoogleWorkspace}
 
 // Rule is something true of a visitor.
 type Rule struct {
 	Kind string
 	// Value is what the rule compares with, or for a kind that is not Known what Cloudflare keeps, as JSON.
 	Value string
+	// Method is the ID of the login method an InGitHub or InWorkspace rule is about.
+	Method string
 	// raw is the rule as it came, nil for a new one.
 	raw json.RawMessage
 }
 
-// NewRule returns a rule of one of the kinds above.
+// NewRule returns a rule of one of the kinds above. InGitHub and InWorkspace take a Method too.
 func NewRule(kind, value string) Rule { return Rule{Kind: kind, Value: value} }
 
 // Known reports whether NewRule makes rules of r's kind and form.
@@ -58,8 +71,13 @@ func (r Rule) Known() bool {
 func (r Rule) Valid() bool {
 	switch r.Kind {
 	case Email:
-		name, domain, ok := strings.Cut(r.Value, "@")
-		return ok && name != "" && isDomain(domain)
+		return isEmail(r.Value)
+	case InWorkspace:
+		return isEmail(r.Value) && r.Method != ""
+	case InGitHub:
+		org, team, ok := strings.Cut(r.Value, "/")
+		// A team can have spaces in its name, an organization has letters, digits and hyphens.
+		return org != "" && ok == (team != "") && !strings.ContainsAny(org, " \t@:.") && team == strings.TrimSpace(team) && !strings.Contains(team, "/") && r.Method != ""
 	case EmailDomain:
 		return isDomain(r.Value)
 	case IP:
@@ -77,7 +95,12 @@ func (r Rule) Valid() bool {
 }
 
 // names reports whether r is about what has this ID.
-func (r Rule) names(id string) bool { return strings.Contains(r.Value, id) }
+func (r Rule) names(id string) bool { return r.Method == id || strings.Contains(r.Value, id) }
+
+func isEmail(text string) bool {
+	name, domain, ok := strings.Cut(text, "@")
+	return ok && name != "" && isDomain(domain)
+}
 
 func isDomain(name string) bool {
 	return strings.Contains(name, ".") && !strings.HasPrefix(name, ".") && !strings.HasSuffix(name, ".") && !strings.Contains(name, "..") && !strings.ContainsAny(name, " \t/@:,*")
@@ -92,18 +115,47 @@ func ruleOf(raw json.RawMessage) Rule {
 		return Rule{Kind: strings.Join(names, " "), Value: compact(raw), raw: raw}
 	}
 	r := Rule{Kind: names[0], Value: compact(kinds[names[0]]), raw: raw}
-	name, known := valueName[r.Kind]
-	if !known {
+	if _, known := valueName[r.Kind]; !known {
 		return r
 	}
 	var inner map[string]any
 	_ = json.Unmarshal(kinds[r.Kind], &inner)
-	if name == "" && len(inner) == 0 {
-		r.Value = ""
-	} else if value, ok := inner[name].(string); ok && len(inner) == 1 {
-		r.Value = value
+	if value, method, ok := partsOf(r.Kind, inner); ok {
+		r.Value, r.Method = value, method
 	}
 	return r
+}
+
+// partsOf reads the inside of a rule of a kind NewRule makes, and reports false when it says more than Rule holds.
+func partsOf(kind string, inner map[string]any) (value, method string, ok bool) {
+	name, left := valueName[kind], len(inner)
+	if name == "" {
+		return "", "", left == 0
+	}
+	value, ok = inner[name].(string)
+	left--
+	if ok && methodOf[kind] != "" {
+		method, _ = inner["identity_provider_id"].(string)
+		ok = method != ""
+		left--
+	}
+	switch kind {
+	case InGitHub:
+		if team, has := inner["team"]; has {
+			left--
+			text, isText := team.(string)
+			ok = ok && (isText || team == nil) && !strings.Contains(value+text, "/")
+			if text != "" {
+				value += "/" + text
+			}
+		}
+	case WithPosture:
+		// The account goes without saying.
+		if _, has := inner["account_id"]; has {
+			left--
+		}
+	}
+	return value, method, ok && left == 0
 }
 
 func compact(raw json.RawMessage) string {
@@ -122,6 +174,12 @@ func (r Rule) MarshalJSON() ([]byte, error) {
 	inner := map[string]string{}
 	if name := valueName[r.Kind]; name != "" {
 		inner[name] = r.Value
+	}
+	if r.Method != "" {
+		inner["identity_provider_id"] = r.Method
+	}
+	if org, team, ok := strings.Cut(r.Value, "/"); r.Kind == InGitHub && ok {
+		inner["name"], inner["team"] = org, team
 	}
 	return json.Marshal(map[string]any{r.Kind: inner})
 }

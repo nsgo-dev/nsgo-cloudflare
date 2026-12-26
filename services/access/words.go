@@ -154,7 +154,7 @@ func methodType(cx *core.Scope, kind string) string {
 		return "Microsoft Entra ID"
 	case "google":
 		return "Google"
-	case "google-apps":
+	case GoogleWorkspace:
 		return "Google Workspace"
 	case "github":
 		return "GitHub"
@@ -227,13 +227,13 @@ func kindText(cx *core.Scope, kind string) string {
 		return locales.AuthContext(cx)
 	case "azureAD":
 		return locales.GroupOf(cx, "Microsoft Entra")
-	case "gsuite":
+	case InWorkspace:
 		return locales.GroupOf(cx, "Google Workspace")
 	case "okta":
 		return locales.GroupOf(cx, "Okta")
 	case "saml":
 		return locales.GroupOf(cx, "SAML")
-	case "github-organization":
+	case InGitHub:
 		return locales.GithubOrganization(cx)
 	case "oidc":
 		return locales.OidcClaim(cx)
@@ -241,11 +241,11 @@ func kindText(cx *core.Scope, kind string) string {
 		return locales.Certificate(cx)
 	case "common_name":
 		return locales.CommonName(cx)
-	case "device_posture":
+	case WithPosture:
 		return locales.DevicePosture(cx)
-	case "email_list":
+	case OnEmailList:
 		return locales.EmailList(cx)
-	case "ip_list":
+	case OnIPList:
 		return locales.IpList(cx)
 	case "external_evaluation":
 		return locales.ExternalEvaluation(cx)
@@ -271,8 +271,26 @@ func (p *page) nameOf(cx *core.Scope, kind, id string) string {
 		name = named(p.tokens, func(t ServiceToken) (string, string) { return t.ID, t.Name }, id)
 	case LoggedInWith:
 		name = named(p.methods, func(m LoginMethod) (string, string) { return m.ID, methodName(cx, m) }, id)
+	case OnEmailList, OnIPList:
+		name = named(p.lists, func(l List) (string, string) { return l.ID, l.Name }, id)
+	case WithPosture:
+		name = named(p.postures, func(o Posture) (string, string) { return o.ID, o.Name }, id)
 	}
 	return cmp.Or(name, id)
+}
+
+// methodsFor are the IDs of the login methods a kind of rule can be about.
+func (p *page) methodsFor(kind string) []string {
+	want := methodOf[kind]
+	if want == "" {
+		return nil
+	}
+	return ids(p.methods, func(m LoginMethod) string {
+		if m.Type != want {
+			return ""
+		}
+		return m.ID
+	}, "")
 }
 
 func named[T any](r *core.Resource[[]T], of func(T) (id, name string), id string) string {
@@ -288,7 +306,12 @@ func named[T any](r *core.Resource[[]T], of func(T) (id, name string), id string
 // valueText is the value of a rule, with the names of what its IDs stand for.
 func (p *page) valueText(cx *core.Scope, r Rule) string {
 	if r.Known() {
-		return p.nameOf(cx, r.Kind, r.Value)
+		name := p.nameOf(cx, r.Kind, r.Value)
+		// Which method goes without saying while it is the only one.
+		if list := p.methodsFor(r.Kind); r.Method != "" && (len(list) != 1 || list[0] != r.Method) {
+			name += " (" + p.nameOf(cx, LoggedInWith, r.Method) + ")"
+		}
+		return name
 	}
 	var inner fields
 	if json.Unmarshal([]byte(r.Value), &inner) != nil {

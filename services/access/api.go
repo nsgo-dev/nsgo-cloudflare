@@ -306,13 +306,17 @@ type Client struct {
 	tokens    *zero_trust.AccessServiceTokenService
 	providers *zero_trust.IdentityProviderService
 	logs      *zero_trust.AccessLogAccessRequestService
+	lists     *zero_trust.GatewayListService
+	postures  *zero_trust.DevicePostureService
+	tested    *zero_trust.AccessApplicationPolicyTestUserService
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
 	o := s.Options()
 	return &Client{session: s, apps: zero_trust.NewAccessApplicationService(o...), policies: zero_trust.NewAccessPolicyService(o...), groups: zero_trust.NewAccessGroupService(o...),
-		tokens: zero_trust.NewAccessServiceTokenService(o...), providers: zero_trust.NewIdentityProviderService(o...), logs: zero_trust.NewAccessLogAccessRequestService(o...)}
+		tokens: zero_trust.NewAccessServiceTokenService(o...), providers: zero_trust.NewIdentityProviderService(o...), logs: zero_trust.NewAccessLogAccessRequestService(o...),
+		lists: zero_trust.NewGatewayListService(o...), postures: zero_trust.NewDevicePostureService(o...), tested: zero_trust.NewAccessApplicationPolicyTestUserService(o...)}
 }
 
 // NotEnabled reports whether err is an account without a Zero Trust organization, which every request here answers with. Someone sets it up in Cloudflare's dashboard.
