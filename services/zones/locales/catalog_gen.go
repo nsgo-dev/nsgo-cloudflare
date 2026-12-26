@@ -279,6 +279,11 @@ const (
 	textEarlyHints
 	textWebSockets
 	textIpv6
+	textPseudoOff
+	textPseudoAdd
+	textPseudoOverwrite
+	textIpGeolocation
+	textOnionRouting
 	numTexts
 )
 
@@ -474,6 +479,11 @@ var keyOfText = [numTexts]string{
 	"earlyHints",
 	"webSockets",
 	"ipv6",
+	"pseudoOff",
+	"pseudoAdd",
+	"pseudoOverwrite",
+	"ipGeolocation",
+	"onionRouting",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -667,6 +677,11 @@ HTTP/3 (QUIC)
 Early Hints
 WebSockets
 IPv6 compatibility
+Off
+Add a header
+Overwrite headers
+Send the visitor's country
+Onion routing for Tor
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -860,6 +875,11 @@ HTTP/3 (QUIC)
 Early Hints
 WebSockets
 IPv6 兼容
+关
+添加标头
+覆盖标头
+发送访客所在的国家或地区
+Tor 洋葱路由
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2783,3 +2803,38 @@ func Ipv6(cx *core.Scope) string { return textFor(cx, textIpv6) }
 
 // Ipv6 is the package's Ipv6 in the language of msgs.
 func (msgs Messages) Ipv6() string { return msgs.text(textIpv6) }
+
+// PseudoOff says "Off"
+// in the language the app shows under cx.
+func PseudoOff(cx *core.Scope) string { return textFor(cx, textPseudoOff) }
+
+// PseudoOff is the package's PseudoOff in the language of msgs.
+func (msgs Messages) PseudoOff() string { return msgs.text(textPseudoOff) }
+
+// PseudoAdd says "Add a header"
+// in the language the app shows under cx.
+func PseudoAdd(cx *core.Scope) string { return textFor(cx, textPseudoAdd) }
+
+// PseudoAdd is the package's PseudoAdd in the language of msgs.
+func (msgs Messages) PseudoAdd() string { return msgs.text(textPseudoAdd) }
+
+// PseudoOverwrite says "Overwrite headers"
+// in the language the app shows under cx.
+func PseudoOverwrite(cx *core.Scope) string { return textFor(cx, textPseudoOverwrite) }
+
+// PseudoOverwrite is the package's PseudoOverwrite in the language of msgs.
+func (msgs Messages) PseudoOverwrite() string { return msgs.text(textPseudoOverwrite) }
+
+// IpGeolocation says "Send the visitor's country"
+// in the language the app shows under cx.
+func IpGeolocation(cx *core.Scope) string { return textFor(cx, textIpGeolocation) }
+
+// IpGeolocation is the package's IpGeolocation in the language of msgs.
+func (msgs Messages) IpGeolocation() string { return msgs.text(textIpGeolocation) }
+
+// OnionRouting says "Onion routing for Tor"
+// in the language the app shows under cx.
+func OnionRouting(cx *core.Scope) string { return textFor(cx, textOnionRouting) }
+
+// OnionRouting is the package's OnionRouting in the language of msgs.
+func (msgs Messages) OnionRouting() string { return msgs.text(textOnionRouting) }
