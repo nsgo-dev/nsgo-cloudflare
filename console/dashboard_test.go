@@ -66,6 +66,43 @@ func TestDashboard(t *testing.T) {
 	}
 }
 
+// TestParseDashboardURL finds the places that addresses of Cloudflare's dashboard are about.
+func TestParseDashboardURL(t *testing.T) {
+	const dash, one = "https://dash.cloudflare.com/", "https://one.dash.cloudflare.com/"
+	for path, want := range map[string]console.Place{
+		"/example.com":                                        {Service: "zones", Item: "example.com"},
+		"/example.com/dns/records?type=A":                     {Service: "zones", Item: "example.com", Page: "dns"},
+		"/example.com/security/security-rules":                {Service: "zones", Item: "example.com", Page: "firewall"},
+		"/example.com/security/settings":                      {Service: "zones", Item: "example.com", Page: "security"},
+		"/example.com/web3":                                   {Service: "zones", Item: "example.com"},
+		"/workers/services/view/acme-api/production/settings": {Service: "workers", Item: "acme-api"},
+		"/workers/workflows/onboarding/instance/42":           {Service: "workflows", Item: "onboarding"},
+		"/r2/default/buckets/acme-assets":                     {Service: "r2", Item: "acme-assets"},
+		"/r2/eu/buckets/acme-customer-records/settings":       {Service: "r2", Item: "eu/acme-customer-records"},
+		"/r2/overview":                                        {Service: "r2"},
+		"/workers/d1/databases/" + cftest.D1DatabaseID:        {Service: "d1", Item: cftest.D1DatabaseID},
+	} {
+		if got, place, ok := console.ParseDashboardURL(dash + cftest.AccountID + path); !ok || got != cftest.AccountID || place != want {
+			t.Errorf("%s is %+v of %q, want %+v", path, place, got, want)
+		}
+	}
+	for address, want := range map[string]console.Place{
+		dash + "profile/api-tokens":                     {Service: "tokens"},
+		dash + "?to=/:account/workers/d1":               {Service: "d1"},
+		" " + one + "?to=/:account/access/policies\n":   {Service: "access"},
+		one + "?to=/:account/team-resources/devices/xy": {Service: "devices"},
+	} {
+		if got, place, ok := console.ParseDashboardURL(address); !ok || got != "" || place != want {
+			t.Errorf("%s is %+v of %q, want %+v of none", address, place, got, want)
+		}
+	}
+	for _, address := range []string{"", "acme-api", dash, dash + cftest.AccountID, dash + cftest.AccountID + "/stream", "http://dash.cloudflare.com/" + cftest.AccountID + "/r2/overview", "https://dash.cloudflare.com.example.net/" + cftest.AccountID + "/r2/overview", "https://example.com/" + cftest.AccountID + "/example.com/dns"} {
+		if _, place, ok := console.ParseDashboardURL(address); ok {
+			t.Errorf("%q is %+v", address, place)
+		}
+	}
+}
+
 // TestDashboardDetail does the same from the page of one thing.
 func TestDashboardDetail(t *testing.T) {
 	const id = `[0-9a-f-]{32,36}`

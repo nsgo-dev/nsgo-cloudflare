@@ -108,12 +108,20 @@ func (p Place) In(account string, names ...string) string {
 	return dash + url.PathEscape(account) + "/" + path
 }
 
-// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser. There is none without an address.
+// LinkKey is provided by a console whose app has links to its pages, and gives the one to the page that shows.
+var LinkKey = core.NewKey[func() string]("nsgo-cloudflare link", nil)
+
+// InDashboard is the item of a page's menu that opens address, which a Place gave, in the browser, after the one that copies the app's own link to the page where it has such. There is none without an address.
 func InDashboard(cx *core.Scope, address string) core.Node {
 	if address == "" {
 		return core.Group{}
 	}
-	return ui.MenuItem{Text: locales.OpenInDashboard(cx), Icon: externalIcon, TestID: "dashboard", OnSelect: func() { cx.OpenURL(address, nil) }}
+	open := ui.MenuItem{Text: locales.OpenInDashboard(cx), Icon: externalIcon, TestID: "dashboard", OnSelect: func() { cx.OpenURL(address, nil) }}
+	link := LinkKey.Use(cx)
+	if link == nil {
+		return open
+	}
+	return core.Group{ui.MenuItem{Text: locales.CopyLink(cx), Icon: linkIcon, TestID: "copy-link", OnSelect: func() { copyText(cx, core.Untracked(cx, link)) }}, open}
 }
 
 // DashboardButton opens address, which a Place gave, beside words that send the user to the dashboard.

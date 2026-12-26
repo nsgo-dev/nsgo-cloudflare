@@ -80,9 +80,9 @@ func (w *window) choosePage() {
 	w.opening = slices.Contains(shown, start)
 	switch {
 	case w.opening:
-		w.selected.Set(start)
-	case !slices.Contains(shown, w.selected.GetUntracked()):
-		w.selected.Set(shown[0])
+		w.place.Set(console.Place{Service: start})
+	case !slices.Contains(shown, w.place.GetUntracked().Service):
+		w.place.Set(console.Place{Service: shown[0]})
 	}
 }
 
@@ -92,7 +92,7 @@ func (w *window) services() []console.Service {
 	var shown []console.Service
 	for _, section := range a.sections(w.app, w.all) {
 		for _, v := range section.services {
-			if !slices.Contains(a.Hidden, v.ID) || v.ID == w.selected.Get() {
+			if !slices.Contains(a.Hidden, v.ID) || v.ID == w.place.Get().Service {
 				shown = append(shown, v)
 			}
 		}

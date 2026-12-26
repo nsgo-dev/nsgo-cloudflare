@@ -39,6 +39,8 @@ type View struct {
 	Selected, Account *core.Signal[string]
 	// Place is where the user is, more exactly than Selected, which follows it. An app that sets it leads there, to another account by setting Account in the same Batch; it asks with a Leaver of its own before that when something may be lost.
 	Place *core.Signal[Place]
+	// Link, when set, is the address that brings the app's users back to a place in an account, for the menus of the pages to copy. It is in the app's own URL scheme.
+	Link func(account string, place Place) string
 	// Opened has a narrow window start with the selected service, and not with the sidebar.
 	Opened bool
 	// Footer stands under the sidebar's items, such as the app's settings, and under what shows instead while the accounts load or cannot be read.
@@ -56,11 +58,11 @@ type View struct {
 // Place is somewhere in the console.
 type Place struct {
 	// Service is a Service's ID.
-	Service string
+	Service string `json:"service,omitempty"`
 	// Item is what is open of the service, as its view's Item takes it, empty for the service's first page.
-	Item string
+	Item string `json:"item,omitempty"`
 	// Page is the page open of an item that has places of its own, a website's, by its ID.
-	Page string
+	Page string `json:"page,omitempty"`
 }
 
 // Hold says that a service's view, whose scope is cx, loses something by going away while lost holds, such as text not saved. The console then asks before it shows another service or account.
@@ -208,7 +210,18 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			detail.Set(true)
 		})
 	}
-	kit.ProvideSwitcher(cx, &kit.Switcher{Pick: pick, ShowSidebar: func() { detail.Set(false) },
+	var link func() string
+	if v.Link != nil {
+		link = func() string {
+			at := v.Place.Get()
+			if id := selected.Get(); at.Service != id {
+				at = Place{Service: id}
+			}
+			return v.Link(account.Get().ID, at)
+		}
+		kit.LinkKey.Provide(cx, link)
+	}
+	kit.ProvideSwitcher(cx, &kit.Switcher{Pick: pick, Link: link, ShowSidebar: func() { detail.Set(false) },
 		Covers: func() bool { return compact.Get() && !detail.Get() && !base.SplitViewNative(cx) }})
 	cx.Effect(func() {
 		services := v.ServicesFunc()

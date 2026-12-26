@@ -1,6 +1,7 @@
 name: Flaredeck
 id: dev.nsgo.flaredeck
 version: 0.1.0
+url_schemes: [flaredeck]
 
 icon:
   apple: ../../assets/AppIcon.icon

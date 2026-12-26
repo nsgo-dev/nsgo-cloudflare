@@ -9,4 +9,5 @@ var (
 	errorIcon    = lucide.CircleAlert
 	moreIcon     = lucide.Ellipsis
 	externalIcon = lucide.ExternalLink
+	linkIcon     = lucide.Link
 )

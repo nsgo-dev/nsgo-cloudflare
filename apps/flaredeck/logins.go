@@ -157,6 +157,11 @@ func (s *state) show(ses *session.Session, demo bool) {
 	if s.demo.GetUntracked() && !demo {
 		s.leaveAccount()
 	}
+	if s.demo.GetUntracked() != demo || s.session.GetUntracked() != nil {
+		for _, w := range s.windows {
+			w.leaveItem()
+		}
+	}
 	s.demo.Set(demo)
 	s.session.Set(ses)
 }
