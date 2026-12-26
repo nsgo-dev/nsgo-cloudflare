@@ -60,6 +60,7 @@ var Parameters = map[string][]string{
 	"InOut":     {"input", "output"},
 	"SaveNamed": {"name"},
 	"Shown":     {"shown", "size"},
+	"Took":      {"tokens", "cost"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -74,6 +75,7 @@ type Translation struct {
 	InOut     func(input string, output string) string
 	SaveNamed func(name string) string
 	Shown     func(shown string, size string) string
+	Took      func(tokens string, cost string) string
 }
 
 var supplyMu sync.Mutex
@@ -161,6 +163,13 @@ const (
 	textLogsLockedText
 	textAllGateways
 	textEvent
+	textAnalytics
+	textErrors
+	textCacheRate
+	textCountBy
+	textProviders
+	textModels
+	textUnnamed
 	numTexts
 )
 
@@ -246,6 +255,13 @@ var keyOfText = [numTexts]string{
 	"logsLockedText",
 	"allGateways",
 	"event",
+	"analytics",
+	"errors",
+	"cacheRate",
+	"countBy",
+	"providers",
+	"models",
+	"unnamed",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -329,6 +345,13 @@ These logs are in Workers Logs
 To see them, sign in with a token that has the permission Workers Observability: Read.
 Workers Logs does not say which gateway each request went through, so these are of all of them.
 Event
+Analytics
+Errors
+Cache rate
+Count by
+Providers
+Models
+Not named
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -412,6 +435,13 @@ OpenAI 兼容，任何提供商
 要查看它们，请使用具有 Workers Observability: Read 权限的令牌登录。
 Workers Logs 未说明每个请求经过哪个网关，因此这里是所有网关的请求。
 事件
+分析
+错误
+缓存率
+统计方式
+提供商
+模型
+未注明
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -490,6 +520,7 @@ func init() {
 		i18n.MessageSpec{Key: "inOut", Params: []i18n.Param{{Name: "input", Kind: i18n.ParamString}, {Name: "output", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "shown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "took", Params: []i18n.Param{{Name: "tokens", Kind: i18n.ParamString}, {Name: "cost", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -540,6 +571,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Shown != nil {
 		s.Shown = t.Shown
+	}
+	if t.Took != nil {
+		s.Took = t.Took
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1373,3 +1407,97 @@ func Event(cx *core.Scope) string { return textFor(cx, textEvent) }
 
 // Event is the package's Event in the language of msgs.
 func (msgs Messages) Event() string { return msgs.text(textEvent) }
+
+// Analytics says "Analytics"
+// in the language the app shows under cx.
+func Analytics(cx *core.Scope) string { return textFor(cx, textAnalytics) }
+
+// Analytics is the package's Analytics in the language of msgs.
+func (msgs Messages) Analytics() string { return msgs.text(textAnalytics) }
+
+// Errors says "Errors"
+// in the language the app shows under cx.
+func Errors(cx *core.Scope) string { return textFor(cx, textErrors) }
+
+// Errors is the package's Errors in the language of msgs.
+func (msgs Messages) Errors() string { return msgs.text(textErrors) }
+
+// CacheRate says "Cache rate"
+// in the language the app shows under cx.
+func CacheRate(cx *core.Scope) string { return textFor(cx, textCacheRate) }
+
+// CacheRate is the package's CacheRate in the language of msgs.
+func (msgs Messages) CacheRate() string { return msgs.text(textCacheRate) }
+
+// CountBy says "Count by"
+// in the language the app shows under cx.
+func CountBy(cx *core.Scope) string { return textFor(cx, textCountBy) }
+
+// CountBy is the package's CountBy in the language of msgs.
+func (msgs Messages) CountBy() string { return msgs.text(textCountBy) }
+
+// Providers says "Providers"
+// in the language the app shows under cx.
+func Providers(cx *core.Scope) string { return textFor(cx, textProviders) }
+
+// Providers is the package's Providers in the language of msgs.
+func (msgs Messages) Providers() string { return msgs.text(textProviders) }
+
+// Models says "Models"
+// in the language the app shows under cx.
+func Models(cx *core.Scope) string { return textFor(cx, textModels) }
+
+// Models is the package's Models in the language of msgs.
+func (msgs Messages) Models() string { return msgs.text(textModels) }
+
+// Took says "{tokens} tokens · {cost}"
+// in the language the app shows under cx.
+//
+// What the requests for a model took; both are written already.
+func Took(cx *core.Scope, tokens string, cost string) string { return For(cx).Took(tokens, cost) }
+
+// Took is the package's Took in the language of msgs.
+func (msgs Messages) Took(tokens string, cost string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Took(tokens, cost))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "took", tokens, cost); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Took; f != nil {
+					return f(tokens, cost)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "took", tokens, cost); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Took; f != nil {
+					return f(tokens, cost)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(tokens) + " tokens · " + msgs.arg(cost)
+		case "zh-Hans":
+			return tokens + " 个 token · " + cost
+		}
+	}
+}
+
+// Unnamed says "Not named"
+// in the language the app shows under cx.
+func Unnamed(cx *core.Scope) string { return textFor(cx, textUnnamed) }
+
+// Unnamed is the package's Unnamed in the language of msgs.
+func (msgs Messages) Unnamed() string { return msgs.text(textUnnamed) }
