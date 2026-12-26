@@ -10,6 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
@@ -92,6 +93,9 @@ func Services() []Service {
 		}},
 		{ID: "aigateway", Section: locales.Ai, Title: locales.AiGateway, Icon: lucide.Waypoints, View: func(s *session.Session, a session.Account) core.Node {
 			return aigateway.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "aisearch", Section: locales.Ai, Title: locales.AiSearch, Icon: lucide.TextSearch, View: func(s *session.Session, a session.Account) core.Node {
+			return aisearch.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, View: func(s *session.Session, a session.Account) core.Node {
 			return access.View{Session: s, AccountID: a.ID}

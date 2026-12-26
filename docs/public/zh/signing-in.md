@@ -61,7 +61,7 @@ order: 5
 
 填好的表单不包含 Email Sending，因为 Cloudflare 的文档没有写出它的键名。要使用网站电子邮件页面的**发送**标签页，请在账户权限中加上 **Email Sending: Edit**。
 
-表单不会申请 Secrets Store 的权限。要使用它，请在表单里加上 **Account > Secrets Store: Edit**。
+表单不会申请 Secrets Store 和 AI Search 的权限。要使用它们，请在表单里加上 **Account > Secrets Store: Edit**，或 **Account > AI Search: Edit** 和 **Account > AI Search: Run**。
 
 ### 管理 API 令牌
 
