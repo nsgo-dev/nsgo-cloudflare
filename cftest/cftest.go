@@ -104,7 +104,9 @@ type Server struct {
 	datasets []dataset
 	// grants are the tokens given out for uploads, each good only for the paths that begin with the one it is kept with.
 	grants map[string]string
-	next   int
+	// zoneName is the name of a zone, for the answers of other services that hold it.
+	zoneName func(id string) string
+	next     int
 }
 
 // override is what answers a pattern now, with its wildcards as its own pattern calls them.
