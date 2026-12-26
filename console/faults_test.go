@@ -21,7 +21,8 @@ import (
 )
 
 const (
-	wait = 5 * time.Second
+	// Long, as several hundred of these run at once.
+	wait = 20 * time.Second
 	zone = "id:zone-" + cftest.ZoneID
 )
 
@@ -271,6 +272,8 @@ func TestUnreadPages(t *testing.T) {
 					app.WaitForGone("id:loading", wait)
 					// A button that waits for what the page still loads would lead nowhere once that fails.
 					app.WaitUntil(wait, func() bool { return app.Enabled(p.open) })
+					// A page that shows what the list knew loads the rest behind it: failing, that takes the place of what is pressed.
+					app.WaitUntil(wait, func() bool { return !app.Exists("id:refresh") || app.Enabled("id:refresh >> nth=0") })
 					rule = s.Fail(faulty.Every, f.fault)
 					walk(app, p.open)
 				}
