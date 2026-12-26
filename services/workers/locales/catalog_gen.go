@@ -97,6 +97,10 @@ var Parameters = map[string][]string{
 	"Seconds":           {"s_"},
 	"ByHookNamed":       {"name"},
 	"Except":            {"all", "some"},
+	"GuardDeleted":      {"name"},
+	"GuardStays":        {"name"},
+	"WithoutSignIn":     {"name"},
+	"TurnOffNamed":      {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -147,6 +151,10 @@ type Translation struct {
 	Seconds           func(s_ string) string
 	ByHookNamed       func(name string) string
 	Except            func(all string, some string) string
+	GuardDeleted      func(name string) string
+	GuardStays        func(name string) string
+	WithoutSignIn     func(name string) string
+	TurnOffNamed      func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -460,6 +468,26 @@ const (
 	textOneModuleOnly
 	textNotServing
 	textVersionChanged
+	textRequireSignIn
+	textNoZeroTrust
+	textGuardWhat
+	textWholeWorker
+	textWholeWorkerText
+	textNoSockets
+	textEveryWorker
+	textEveryVersionURL
+	textNobodyIn
+	textWhoGetsIn
+	textEmailDomain
+	textPolicyGone
+	textUnguardTitle
+	textUnguardText
+	textTurnOff
+	textGuardOn
+	textGuardOff
+	textCloseTitle
+	textCloseText
+	textExceptionRemoved
 	numTexts
 )
 
@@ -771,6 +799,26 @@ var keyOfText = [numTexts]string{
 	"oneModuleOnly",
 	"notServing",
 	"versionChanged",
+	"requireSignIn",
+	"noZeroTrust",
+	"guardWhat",
+	"wholeWorker",
+	"wholeWorkerText",
+	"noSockets",
+	"everyWorker",
+	"everyVersionURL",
+	"nobodyIn",
+	"whoGetsIn",
+	"emailDomain",
+	"policyGone",
+	"unguardTitle",
+	"unguardText",
+	"turnOff",
+	"guardOn",
+	"guardOff",
+	"closeTitle",
+	"closeText",
+	"exceptionRemoved",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -1080,6 +1128,26 @@ Discard
 Only a Worker of a single JavaScript module can be edited here.
 The newest version does not take all traffic. Deploy it to all traffic first, then edit its code.
 Another version was uploaded or deployed since you opened the code, so this one was not published. Copy your changes, cancel and edit the newest code.
+Require sign-in
+Zero Trust is not set up
+What to protect
+The whole Worker
+Its workers.dev address, custom domains, routes and preview URLs ask for a sign-in at once.
+WebSocket connections are refused.
+All Workers
+Preview URLs of all Workers
+Nobody gets in
+Who gets in
+Email domain
+This policy is no longer there. Choose another.
+Stop requiring sign-in?
+Everyone with the address gets in, unless another application guards it.
+Turn off
+Sign-in required
+Sign-in no longer required
+Remove the exception?
+This application lets people in without sign-in. Without it, the other applications decide who gets in, and where there are none, everyone does.
+Exception removed
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1389,6 +1457,26 @@ Cloudflare 省略了其中一部分
 这里只能编辑由单个 JavaScript 模块组成的 Worker。
 最新版本没有接收全部流量。请先将它部署到全部流量，再编辑代码。
 你打开代码之后有其他版本上传或部署，所以这次没有发布。请复制你的更改，取消后编辑最新的代码。
+要求登录
+尚未设置 Zero Trust
+保护范围
+整个 Worker
+它的 workers.dev 地址、自定义域名、路由和预览网址都会立即要求登录。
+WebSocket 连接会被拒绝。
+所有 Worker
+所有 Worker 的预览网址
+没有人可以进入
+谁可以进入
+邮箱域名
+这个策略已不存在，请选择其他策略。
+不再要求登录？
+知道地址的人都可以访问，除非还有其他应用保护它。
+关闭
+已要求登录
+已不再要求登录
+移除这个例外？
+这个应用让人无需登录即可访问。移除后由其他应用决定谁可以进入；如果没有其他应用，所有人都可以进入。
+已移除例外
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1503,6 +1591,10 @@ func init() {
 		i18n.MessageSpec{Key: "seconds", Params: []i18n.Param{{Name: "s", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "byHookNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "except", Params: []i18n.Param{{Name: "all", Kind: i18n.ParamString}, {Name: "some", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "guardDeleted", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "guardStays", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "withoutSignIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "turnOffNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1661,6 +1753,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Except != nil {
 		s.Except = t.Except
+	}
+	if t.GuardDeleted != nil {
+		s.GuardDeleted = t.GuardDeleted
+	}
+	if t.GuardStays != nil {
+		s.GuardStays = t.GuardStays
+	}
+	if t.WithoutSignIn != nil {
+		s.WithoutSignIn = t.WithoutSignIn
+	}
+	if t.TurnOffNamed != nil {
+		s.TurnOffNamed = t.TurnOffNamed
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -5708,3 +5812,315 @@ func VersionChanged(cx *core.Scope) string { return textFor(cx, textVersionChang
 
 // VersionChanged is the package's VersionChanged in the language of msgs.
 func (msgs Messages) VersionChanged() string { return msgs.text(textVersionChanged) }
+
+// RequireSignIn says "Require sign-in"
+// in the language the app shows under cx.
+func RequireSignIn(cx *core.Scope) string { return textFor(cx, textRequireSignIn) }
+
+// RequireSignIn is the package's RequireSignIn in the language of msgs.
+func (msgs Messages) RequireSignIn() string { return msgs.text(textRequireSignIn) }
+
+// NoZeroTrust says "Zero Trust is not set up"
+// in the language the app shows under cx.
+func NoZeroTrust(cx *core.Scope) string { return textFor(cx, textNoZeroTrust) }
+
+// NoZeroTrust is the package's NoZeroTrust in the language of msgs.
+func (msgs Messages) NoZeroTrust() string { return msgs.text(textNoZeroTrust) }
+
+// GuardWhat says "What to protect"
+// in the language the app shows under cx.
+func GuardWhat(cx *core.Scope) string { return textFor(cx, textGuardWhat) }
+
+// GuardWhat is the package's GuardWhat in the language of msgs.
+func (msgs Messages) GuardWhat() string { return msgs.text(textGuardWhat) }
+
+// WholeWorker says "The whole Worker"
+// in the language the app shows under cx.
+func WholeWorker(cx *core.Scope) string { return textFor(cx, textWholeWorker) }
+
+// WholeWorker is the package's WholeWorker in the language of msgs.
+func (msgs Messages) WholeWorker() string { return msgs.text(textWholeWorker) }
+
+// WholeWorkerText says "Its workers.dev address, custom domains, routes and preview URLs ask for a sign-in at once."
+// in the language the app shows under cx.
+func WholeWorkerText(cx *core.Scope) string { return textFor(cx, textWholeWorkerText) }
+
+// WholeWorkerText is the package's WholeWorkerText in the language of msgs.
+func (msgs Messages) WholeWorkerText() string { return msgs.text(textWholeWorkerText) }
+
+// NoSockets says "WebSocket connections are refused."
+// in the language the app shows under cx.
+func NoSockets(cx *core.Scope) string { return textFor(cx, textNoSockets) }
+
+// NoSockets is the package's NoSockets in the language of msgs.
+func (msgs Messages) NoSockets() string { return msgs.text(textNoSockets) }
+
+// EveryWorker says "All Workers"
+// in the language the app shows under cx.
+func EveryWorker(cx *core.Scope) string { return textFor(cx, textEveryWorker) }
+
+// EveryWorker is the package's EveryWorker in the language of msgs.
+func (msgs Messages) EveryWorker() string { return msgs.text(textEveryWorker) }
+
+// EveryVersionURL says "Preview URLs of all Workers"
+// in the language the app shows under cx.
+func EveryVersionURL(cx *core.Scope) string { return textFor(cx, textEveryVersionURL) }
+
+// EveryVersionURL is the package's EveryVersionURL in the language of msgs.
+func (msgs Messages) EveryVersionURL() string { return msgs.text(textEveryVersionURL) }
+
+// NobodyIn says "Nobody gets in"
+// in the language the app shows under cx.
+func NobodyIn(cx *core.Scope) string { return textFor(cx, textNobodyIn) }
+
+// NobodyIn is the package's NobodyIn in the language of msgs.
+func (msgs Messages) NobodyIn() string { return msgs.text(textNobodyIn) }
+
+// WhoGetsIn says "Who gets in"
+// in the language the app shows under cx.
+func WhoGetsIn(cx *core.Scope) string { return textFor(cx, textWhoGetsIn) }
+
+// WhoGetsIn is the package's WhoGetsIn in the language of msgs.
+func (msgs Messages) WhoGetsIn() string { return msgs.text(textWhoGetsIn) }
+
+// EmailDomain says "Email domain"
+// in the language the app shows under cx.
+func EmailDomain(cx *core.Scope) string { return textFor(cx, textEmailDomain) }
+
+// EmailDomain is the package's EmailDomain in the language of msgs.
+func (msgs Messages) EmailDomain() string { return msgs.text(textEmailDomain) }
+
+// PolicyGone says "This policy is no longer there. Choose another."
+// in the language the app shows under cx.
+func PolicyGone(cx *core.Scope) string { return textFor(cx, textPolicyGone) }
+
+// PolicyGone is the package's PolicyGone in the language of msgs.
+func (msgs Messages) PolicyGone() string { return msgs.text(textPolicyGone) }
+
+// UnguardTitle says "Stop requiring sign-in?"
+// in the language the app shows under cx.
+func UnguardTitle(cx *core.Scope) string { return textFor(cx, textUnguardTitle) }
+
+// UnguardTitle is the package's UnguardTitle in the language of msgs.
+func (msgs Messages) UnguardTitle() string { return msgs.text(textUnguardTitle) }
+
+// UnguardText says "Everyone with the address gets in, unless another application guards it."
+// in the language the app shows under cx.
+func UnguardText(cx *core.Scope) string { return textFor(cx, textUnguardText) }
+
+// UnguardText is the package's UnguardText in the language of msgs.
+func (msgs Messages) UnguardText() string { return msgs.text(textUnguardText) }
+
+// GuardDeleted says "The Access application {name} is deleted."
+// in the language the app shows under cx.
+func GuardDeleted(cx *core.Scope, name string) string { return For(cx).GuardDeleted(name) }
+
+// GuardDeleted is the package's GuardDeleted in the language of msgs.
+func (msgs Messages) GuardDeleted(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GuardDeleted(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "guardDeleted", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].GuardDeleted; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "guardDeleted", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].GuardDeleted; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The Access application " + msgs.arg(name) + " is deleted."
+		case "zh-Hans":
+			return "Access 应用“" + name + "”会被删除。"
+		}
+	}
+}
+
+// GuardStays says "The Access application {name} stays for the rest of what it guards."
+// in the language the app shows under cx.
+func GuardStays(cx *core.Scope, name string) string { return For(cx).GuardStays(name) }
+
+// GuardStays is the package's GuardStays in the language of msgs.
+func (msgs Messages) GuardStays(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GuardStays(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "guardStays", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].GuardStays; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "guardStays", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].GuardStays; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The Access application " + msgs.arg(name) + " stays for the rest of what it guards."
+		case "zh-Hans":
+			return "Access 应用“" + name + "”会保留，继续保护它的其他目标。"
+		}
+	}
+}
+
+// TurnOff says "Turn off"
+// in the language the app shows under cx.
+func TurnOff(cx *core.Scope) string { return textFor(cx, textTurnOff) }
+
+// TurnOff is the package's TurnOff in the language of msgs.
+func (msgs Messages) TurnOff() string { return msgs.text(textTurnOff) }
+
+// GuardOn says "Sign-in required"
+// in the language the app shows under cx.
+func GuardOn(cx *core.Scope) string { return textFor(cx, textGuardOn) }
+
+// GuardOn is the package's GuardOn in the language of msgs.
+func (msgs Messages) GuardOn() string { return msgs.text(textGuardOn) }
+
+// GuardOff says "Sign-in no longer required"
+// in the language the app shows under cx.
+func GuardOff(cx *core.Scope) string { return textFor(cx, textGuardOff) }
+
+// GuardOff is the package's GuardOff in the language of msgs.
+func (msgs Messages) GuardOff() string { return msgs.text(textGuardOff) }
+
+// WithoutSignIn says "{name}, without sign-in"
+// in the language the app shows under cx.
+func WithoutSignIn(cx *core.Scope, name string) string { return For(cx).WithoutSignIn(name) }
+
+// WithoutSignIn is the package's WithoutSignIn in the language of msgs.
+func (msgs Messages) WithoutSignIn(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WithoutSignIn(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "withoutSignIn", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WithoutSignIn; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "withoutSignIn", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WithoutSignIn; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + ", without sign-in"
+		case "zh-Hans":
+			return name + "（无需登录）"
+		}
+	}
+}
+
+// CloseTitle says "Remove the exception?"
+// in the language the app shows under cx.
+func CloseTitle(cx *core.Scope) string { return textFor(cx, textCloseTitle) }
+
+// CloseTitle is the package's CloseTitle in the language of msgs.
+func (msgs Messages) CloseTitle() string { return msgs.text(textCloseTitle) }
+
+// CloseText says "This application lets people in without sign-in. Without it, the other applications decide who gets in, and where there are none, everyone does."
+// in the language the app shows under cx.
+func CloseText(cx *core.Scope) string { return textFor(cx, textCloseText) }
+
+// CloseText is the package's CloseText in the language of msgs.
+func (msgs Messages) CloseText() string { return msgs.text(textCloseText) }
+
+// ExceptionRemoved says "Exception removed"
+// in the language the app shows under cx.
+func ExceptionRemoved(cx *core.Scope) string { return textFor(cx, textExceptionRemoved) }
+
+// ExceptionRemoved is the package's ExceptionRemoved in the language of msgs.
+func (msgs Messages) ExceptionRemoved() string { return msgs.text(textExceptionRemoved) }
+
+// TurnOffNamed says "Turn off {name}"
+// in the language the app shows under cx.
+func TurnOffNamed(cx *core.Scope, name string) string { return For(cx).TurnOffNamed(name) }
+
+// TurnOffNamed is the package's TurnOffNamed in the language of msgs.
+func (msgs Messages) TurnOffNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TurnOffNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "turnOffNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TurnOffNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "turnOffNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TurnOffNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Turn off " + msgs.arg(name)
+		case "zh-Hans":
+			return "关闭 " + name
+		}
+	}
+}
