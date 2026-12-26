@@ -46,6 +46,7 @@ type scriptPage struct {
 	versions    *feed[Version]
 	build       *buildPart
 	dev         *core.Resource[WorkersDev]
+	guards      *core.Resource[[]Guard]
 	domains     *core.Resource[[]Domain]
 	routes      *core.Resource[[]Route]
 	crons       *core.Resource[[]string]
@@ -75,6 +76,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.versions = newFeed(s, p.client.Versions, func(v Version) string { return v.ID }, tabOverview, tabDeployments)
 	s.build = newBuildPart(s)
 	s.dev = load(s, p.client.WorkersDev, tabDeployments, tabTriggers)
+	s.guards = load(s, p.client.Guards, tabTriggers)
 	s.domains = load(s, p.client.Domains, tabTriggers)
 	s.routes = load(s, p.client.Routes, tabTriggers)
 	s.crons = load(s, p.client.Crons, tabTriggers)
@@ -91,7 +93,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first, s.dev},
 		tabBuilds:      {s.build.config, s.build.builds.first},
-		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
+		tabTriggers:    {s.dev, s.guards, s.domains, s.routes, s.crons, s.runs},
 		tabSecrets:     {s.secrets, s.settings},
 		tabCode:        {s.modules},
 	}

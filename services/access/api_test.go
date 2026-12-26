@@ -441,3 +441,19 @@ func TestPublicPaths(t *testing.T) {
 		t.Errorf("Settings = %v", list)
 	}
 }
+
+// TestCreateForWorker makes an application of a script, with a policy that is its own.
+func TestCreateForWorker(t *testing.T) {
+	c, ctx := client(cftest.Demo()), t.Context()
+	id := strings.Repeat("a1", 16)
+	company := access.Policy{Name: "Company", Action: access.Allow, Rules: access.Rules{Include: []access.Rule{access.NewRule(access.EmailDomain, "example.com")}}}
+	for _, d := range []access.Destination{{Type: access.Worker, Address: id}, {Type: access.WorkerPreviews, Address: id}, {Type: access.AllWorkers}, {Type: access.AllWorkerPreviews}} {
+		made, err := c.CreateApp(ctx, cftest.AccountID, access.App{Name: "Worker", Destinations: []access.Destination{d}, Policies: []access.Policy{company}})
+		if err != nil || made.Domain != "" || len(made.Destinations) != 1 || made.Destinations[0].Type != d.Type || made.Destinations[0].Address != d.Address {
+			t.Fatalf("CreateApp = %+v, %v", made, err)
+		}
+		if p := made.Policies; len(p) != 1 || p[0].ID == "" || p[0].Name != "Company" || len(p[0].Include) != 1 || p[0].Include[0].Value != "example.com" {
+			t.Errorf("its policies are %+v", p)
+		}
+	}
+}
