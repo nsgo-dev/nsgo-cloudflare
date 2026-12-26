@@ -81,6 +81,7 @@ func TestFirstRules(t *testing.T) {
 		rules.Origins:       {Origin: rules.Origin{HostHeader: "a.example.com", SNI: "b.example.com", Host: "c.example.com", Port: 8443}},
 		rules.Configuration: {Config: map[string]string{"ssl": "strict", "rocket_loader": rules.Off, "disable_zaraz": rules.On}},
 		rules.Compression:   {Compression: []string{"brotli", "gzip"}},
+		rules.CustomErrors:  {Answer: rules.Answer{ContentType: "text/plain", Content: "Back soon", Status: 503}},
 	}
 	s := cftest.Demo()
 	c := rules.NewClient(s.Session())
@@ -112,7 +113,7 @@ func TestEditKeeps(t *testing.T) {
 	s := cftest.Demo()
 	c := rules.NewClient(s.Session())
 	kept := 0
-	for _, phase := range rules.Phases[:7] {
+	for _, phase := range rules.Phases[:8] {
 		for i, before := range stored(t, s, phase) {
 			set, err := c.EditRule(t.Context(), cftest.ZoneID, phase, before["id"].(string), func(r *rules.Rule) error {
 				r.Description += "!"
@@ -704,7 +705,7 @@ func TestEditForm(t *testing.T) {
 // TestEveryForm opens each rule of the demo: a form nobody touched has nothing to save or lose, and its rule stays what it was when saved.
 func TestEveryForm(t *testing.T) {
 	s := cftest.Demo()
-	for _, phase := range rules.Phases[:7] {
+	for _, phase := range rules.Phases[:8] {
 		t.Run(string(phase), func(t *testing.T) {
 			app := open(t, s, cftest.ZoneID, string(phase))
 			for i, before := range stored(t, s, phase) {
@@ -1247,7 +1248,7 @@ func TestLook(t *testing.T) {
 			for _, f := range []struct {
 				phase      rules.Phase
 				rule, name string
-			}{{rules.Redirects, "Old shop to the new one", "redirect"}, {rules.Rewrites, "Tracking out of the cache", "rewrite"}, {rules.ResponseHeaders, "Framing and origin software", "headers"}, {rules.CacheRules, "Assets for a month", "cache"}, {rules.Origins, "Documentation host", "origin"}, {rules.Configuration, "Admin area", "config"}} {
+			}{{rules.Redirects, "Old shop to the new one", "redirect"}, {rules.Rewrites, "Tracking out of the cache", "rewrite"}, {rules.ResponseHeaders, "Framing and origin software", "headers"}, {rules.CacheRules, "Assets for a month", "cache"}, {rules.Origins, "Documentation host", "origin"}, {rules.Configuration, "Admin area", "config"}, {rules.CustomErrors, "API errors", "error"}} {
 				tab(string(f.phase), "text:"+f.rule)
 				if f.name != "redirect" {
 					shot("text:"+f.rule, f.name+"-rules")
@@ -1275,6 +1276,12 @@ func TestLook(t *testing.T) {
 			app.Press("id:template-www")
 			shot("id:rule-page", "from-template")
 			back()
+			tab("errorpages", "id:error-page-500_errors")
+			shot("id:error-page-500_errors", "error-pages")
+			app.Press("id:error-page-500_errors")
+			shot("id:error-page-url", "error-page")
+			app.Press("id:error-page-form-cancel")
+			app.WaitForGone("id:error-page-form", wait)
 			tab("snippets", "text:security_headers")
 			shot("text:security_headers", "snippets")
 			app.Press("text:ab_test")
