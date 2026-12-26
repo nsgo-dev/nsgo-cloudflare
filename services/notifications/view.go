@@ -173,7 +173,14 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	action := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch p.tab.Get() {
 		case tabPolicies:
-			return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
+			// Beside the whole words a phone cuts the page's own name.
+			text := func() string {
+				if cx.Env().Window().Width < kit.CompactWidth {
+					return locales.AddShort(cx)
+				}
+				return locales.Add(cx)
+			}
+			return kit.New(ui.Button{TextFunc: text, Label: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() {
 				p.picking.Set("")
 				p.nav.Push(route{pick: true})
 			}})
@@ -302,7 +309,7 @@ func (p *page) picker(cx *core.Scope) base.NavPage {
 				Columns: []kit.Column[AlertType]{
 					{Title: locales.Type(cx), Flex: 2, Text: func(t AlertType) string { return t.Name }},
 					{Title: locales.Group(cx), Width: 150, Wide: true, Text: func(t AlertType) string { return t.Group }},
-					{Title: locales.Description(cx), Flex: 4, Text: func(t AlertType) string { return t.Description }},
+					{Title: locales.Description(cx), Flex: 4, Lines: 3, Text: func(t AlertType) string { return t.Description }},
 				}})
 	}}
 	return kit.Page{Title: locales.ChooseType(cx), Body: body, Back: func() { p.nav.Pop(1) }, TestID: "types", Actions: []core.Node{kit.Refresh(cx, p.types.Loading, p.types.Refetch)}}.Screen(cx)

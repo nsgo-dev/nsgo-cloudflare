@@ -93,6 +93,7 @@ const (
 	textPagerDuty
 	textHistory
 	textAdd
+	textAddShort
 	textAddWebhook
 	textEdit
 	textChooseType
@@ -220,6 +221,7 @@ var keyOfText = [numTexts]string{
 	"pagerDuty",
 	"history",
 	"add",
+	"addShort",
 	"addWebhook",
 	"edit",
 	"chooseType",
@@ -345,6 +347,7 @@ Webhooks
 PagerDuty
 History
 Add notification
+Add
 Add webhook
 Edit notification
 Notify me about
@@ -470,6 +473,7 @@ Webhook
 PagerDuty
 历史记录
 添加通知
+添加
 添加 Webhook
 编辑通知
 通知内容
@@ -777,6 +781,13 @@ func Add(cx *core.Scope) string { return textFor(cx, textAdd) }
 
 // Add is the package's Add in the language of msgs.
 func (msgs Messages) Add() string { return msgs.text(textAdd) }
+
+// AddShort says "Add"
+// in the language the app shows under cx.
+func AddShort(cx *core.Scope) string { return textFor(cx, textAddShort) }
+
+// AddShort is the package's AddShort in the language of msgs.
+func (msgs Messages) AddShort() string { return msgs.text(textAddShort) }
 
 // AddWebhook says "Add webhook"
 // in the language the app shows under cx.
