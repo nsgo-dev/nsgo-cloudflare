@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -59,11 +60,12 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"KeptOnlyNow": {"detail"},
-	"NotRead":     {"detail"},
-	"StillKept":   {"detail"},
-	"MoveUp":      {"name"},
-	"MoveDown":    {"name"},
+	"KeptOnlyNow":  {"detail"},
+	"NotRead":      {"detail"},
+	"StillKept":    {"detail"},
+	"MoveUp":       {"name"},
+	"MoveDown":     {"name"},
+	"AfterMinutes": {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -71,12 +73,13 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts       map[string]string
-	KeptOnlyNow func(detail string) string
-	NotRead     func(detail string) string
-	StillKept   func(detail string) string
-	MoveUp      func(name string) string
-	MoveDown    func(name string) string
+	Texts        map[string]string
+	KeptOnlyNow  func(detail string) string
+	NotRead      func(detail string) string
+	StillKept    func(detail string) string
+	MoveUp       func(name string) string
+	MoveDown     func(name string) string
+	AfterMinutes func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -120,6 +123,16 @@ const (
 	textLastUsed
 	textSidebar
 	textSignIns
+	textLock
+	textLockAtLaunch
+	textOff
+	textLocked
+	textUnlock
+	textChangeLock
+	textNotUnlocked
+	textCannotUnlock
+	textAbandonTitle
+	textAbandonText
 	numTexts
 )
 
@@ -161,6 +174,16 @@ var keyOfText = [numTexts]string{
 	"lastUsed",
 	"sidebar",
 	"signIns",
+	"lock",
+	"lockAtLaunch",
+	"off",
+	"locked",
+	"unlock",
+	"changeLock",
+	"notUnlocked",
+	"cannotUnlock",
+	"abandonTitle",
+	"abandonText",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -200,6 +223,16 @@ Open with
 Where you left
 Sidebar
 Sign-ins
+Lock when away
+At launch too
+Off
+Flaredeck is locked
+Unlock Flaredeck
+Change when Flaredeck locks
+You were not recognised. Try again.
+This device has no passcode or other way to tell who you are. Set one up, or sign out.
+Sign out of everything?
+All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -239,6 +272,16 @@ var textsZhHans = i18n.NewTextLines(`
 上次离开的页面
 侧边栏
 登录
+离开时锁定
+启动时也会锁定
+关闭
+Flaredeck 已锁定
+解锁 Flaredeck
+更改 Flaredeck 的锁定设置
+未能识别你的身份，请重试。
+这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。
+退出所有登录？
+所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -316,6 +359,7 @@ func init() {
 		i18n.MessageSpec{Key: "stillKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moveUp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moveDown", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "afterMinutes", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -363,6 +407,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.MoveDown != nil {
 		s.MoveDown = t.MoveDown
+	}
+	if t.AfterMinutes != nil {
+		s.AfterMinutes = t.AfterMinutes
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -847,3 +894,133 @@ func (msgs Messages) MoveDown(name string) string {
 		}
 	}
 }
+
+// Lock says "Lock when away"
+// in the language the app shows under cx.
+func Lock(cx *core.Scope) string { return textFor(cx, textLock) }
+
+// Lock is the package's Lock in the language of msgs.
+func (msgs Messages) Lock() string { return msgs.text(textLock) }
+
+// LockAtLaunch says "At launch too"
+// in the language the app shows under cx.
+func LockAtLaunch(cx *core.Scope) string { return textFor(cx, textLockAtLaunch) }
+
+// LockAtLaunch is the package's LockAtLaunch in the language of msgs.
+func (msgs Messages) LockAtLaunch() string { return msgs.text(textLockAtLaunch) }
+
+// Off says "Off"
+// in the language the app shows under cx.
+func Off(cx *core.Scope) string { return textFor(cx, textOff) }
+
+// Off is the package's Off in the language of msgs.
+func (msgs Messages) Off() string { return msgs.text(textOff) }
+
+// AfterMinutes says "{n, plural, one {After # minute} other {After # minutes}}"
+// in the language the app shows under cx.
+func AfterMinutes(cx *core.Scope, n int) string { return For(cx).AfterMinutes(n) }
+
+// AfterMinutes is the package's AfterMinutes in the language of msgs.
+func (msgs Messages) AfterMinutes(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AfterMinutes(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "afterMinutes", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AfterMinutes; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "afterMinutes", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AfterMinutes; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("After ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" minute")
+			default:
+				b.WriteString("After ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" minutes")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 分钟后")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Locked says "Flaredeck is locked"
+// in the language the app shows under cx.
+func Locked(cx *core.Scope) string { return textFor(cx, textLocked) }
+
+// Locked is the package's Locked in the language of msgs.
+func (msgs Messages) Locked() string { return msgs.text(textLocked) }
+
+// Unlock says "Unlock Flaredeck"
+// in the language the app shows under cx.
+func Unlock(cx *core.Scope) string { return textFor(cx, textUnlock) }
+
+// Unlock is the package's Unlock in the language of msgs.
+func (msgs Messages) Unlock() string { return msgs.text(textUnlock) }
+
+// ChangeLock says "Change when Flaredeck locks"
+// in the language the app shows under cx.
+func ChangeLock(cx *core.Scope) string { return textFor(cx, textChangeLock) }
+
+// ChangeLock is the package's ChangeLock in the language of msgs.
+func (msgs Messages) ChangeLock() string { return msgs.text(textChangeLock) }
+
+// NotUnlocked says "You were not recognised. Try again."
+// in the language the app shows under cx.
+func NotUnlocked(cx *core.Scope) string { return textFor(cx, textNotUnlocked) }
+
+// NotUnlocked is the package's NotUnlocked in the language of msgs.
+func (msgs Messages) NotUnlocked() string { return msgs.text(textNotUnlocked) }
+
+// CannotUnlock says "This device has no passcode or other way to tell who you are. Set one up, or sign out."
+// in the language the app shows under cx.
+func CannotUnlock(cx *core.Scope) string { return textFor(cx, textCannotUnlock) }
+
+// CannotUnlock is the package's CannotUnlock in the language of msgs.
+func (msgs Messages) CannotUnlock() string { return msgs.text(textCannotUnlock) }
+
+// AbandonTitle says "Sign out of everything?"
+// in the language the app shows under cx.
+func AbandonTitle(cx *core.Scope) string { return textFor(cx, textAbandonTitle) }
+
+// AbandonTitle is the package's AbandonTitle in the language of msgs.
+func (msgs Messages) AbandonTitle() string { return msgs.text(textAbandonTitle) }
+
+// AbandonText says "All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare."
+// in the language the app shows under cx.
+func AbandonText(cx *core.Scope) string { return textFor(cx, textAbandonText) }
+
+// AbandonText is the package's AbandonText in the language of msgs.
+func (msgs Messages) AbandonText() string { return msgs.text(textAbandonText) }
