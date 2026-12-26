@@ -189,7 +189,7 @@ func (p *page) pagerDutyView(cx *core.Scope) core.Node {
 				}
 				// It takes a consent at PagerDuty that only the dashboard asks for.
 				return kit.Blank{Icon: lucide.Siren, Title: locales.NoPagerDuty(cx), TestID: "no-pagerduty", Action: ui.Button{Text: locales.Connect(cx), Icon: lucide.ExternalLink, Variant: ui.ButtonSecondary, TestID: "connect",
-					OnPress: func() { cx.OpenURL(dashboard, nil) }}}
+					OnPress: func() { cx.OpenURL(kit.DashNotifications.In(p.AccountID), nil) }}}
 			})
 		}}
 	}

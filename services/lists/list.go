@@ -116,7 +116,11 @@ func (l *listPage) now() List {
 
 func (l *listPage) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
-	var items []core.Node
+	place := kit.DashConfigurations
+	if l.list.Kind == Redirects {
+		place = kit.DashRedirects
+	}
+	items := []core.Node{kit.InDashboard(cx, place.In(l.AccountID))}
 	if l.list.Kind == Redirects {
 		items = append(items, ui.MenuItem{Text: locales.Import(cx), Icon: lucide.FileUp, TestID: "import", OnSelect: l.adding.start})
 	} else {

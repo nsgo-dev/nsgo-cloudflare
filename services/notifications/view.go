@@ -34,9 +34,6 @@ const (
 	eligible     = "eligible"
 )
 
-// dashboard is where someone connects PagerDuty, for whichever account is in front there.
-const dashboard = "https://dash.cloudflare.com/?to=/:account/notifications"
-
 // route is a page of the stack: the tabs when it names nothing.
 type route struct {
 	// pick is the choice of what a new notification is about, and form the page that edits one, without an ID when it is new.
@@ -193,7 +190,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 		return core.Group{}
 	})
-	return kit.Page{Title: locales.Title(cx), TestID: "notifications", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), action}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "notifications", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), kit.DashboardMenu(cx, kit.DashNotifications.In(p.AccountID)), action}}.Screen(cx)
 }
 
 // tabs choose what the first page lists. They scroll sideways where they do not fit, as on a phone.
@@ -312,5 +309,5 @@ func (p *page) picker(cx *core.Scope) base.NavPage {
 					{Title: locales.Description(cx), Flex: 4, Lines: 3, Text: func(t AlertType) string { return t.Description }},
 				}})
 	}}
-	return kit.Page{Title: locales.ChooseType(cx), Body: body, Back: func() { p.nav.Pop(1) }, TestID: "types", Actions: []core.Node{kit.Refresh(cx, p.types.Loading, p.types.Refetch)}}.Screen(cx)
+	return kit.Page{Title: locales.ChooseType(cx), Body: body, Back: func() { p.nav.Pop(1) }, TestID: "types", Actions: []core.Node{kit.Refresh(cx, p.types.Loading, p.types.Refetch), kit.DashboardMenu(cx, kit.DashNotifications.In(p.AccountID))}}.Screen(cx)
 }

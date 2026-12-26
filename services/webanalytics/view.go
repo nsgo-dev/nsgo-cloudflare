@@ -89,7 +89,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					}})
 		}}
 	add := kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: p.add})
-	return kit.Page{Title: locales.Title(cx), TestID: "sites", Body: body, Actions: []core.Node{kit.Refresh(cx, p.sites.Loading, p.sites.Refetch), add}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "sites", Body: body, Actions: []core.Node{kit.Refresh(cx, p.sites.Loading, p.sites.Refetch), kit.DashboardMenu(cx, kit.DashWebAnalytics.In(p.AccountID)), add}}.Screen(cx)
 }
 
 func setupText(cx *core.Scope, s Setup) string {

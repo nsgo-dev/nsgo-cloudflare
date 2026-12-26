@@ -113,6 +113,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 			p.namespaces.Refetch()
 			p.instances.Refetch()
 		}),
+		kit.DashboardMenu(cx, kit.DashAISearch.In(p.AccountID)),
 		kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, TestID: "create", OnPress: func() { creating.Set(true) }}),
 	}}.Screen(cx)
 }

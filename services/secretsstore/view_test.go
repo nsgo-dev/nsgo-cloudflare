@@ -283,9 +283,13 @@ func TestStore(t *testing.T) {
 	app.Type("id:confirm-name", "default_secrets_store")
 	app.Press("id:confirm-action")
 	app.WaitFor("id:no-store", wait)
-	if app.Exists("id:add") || app.Exists("id:more") {
+	app.Press("id:more")
+	app.WaitFor("id:dashboard", wait)
+	if app.Exists("id:add") || app.Exists("id:delete-store") {
 		t.Fatal("a secret can be made, or a store deleted, without a store")
 	}
+	app.Key("Escape")
+	app.WaitForGone("id:dashboard", wait)
 	app.Press("id:create-store")
 	app.WaitUntil(wait, func() bool {
 		return app.Exists("id:store-name") && app.Find("id:store-name").Text == "default_secrets_store"

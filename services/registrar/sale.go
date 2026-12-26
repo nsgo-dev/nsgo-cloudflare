@@ -215,7 +215,7 @@ func (s *sale) screen(cx *core.Scope) base.NavPage {
 		s.deal.Refetch()
 	}
 	busy := func() bool { return s.deal.Loading() || s.task.Busy() }
-	return kit.Page{Title: s.name, Body: core.Group{body, s.confirm}, Back: s.leave, Unsaved: s.ordering.Get, TestID: "offer-page", Actions: []core.Node{kit.Refresh(cx, busy, refresh)}}.Screen(cx)
+	return kit.Page{Title: s.name, Body: core.Group{body, s.confirm}, Back: s.leave, Unsaved: s.ordering.Get, TestID: "offer-page", Actions: []core.Node{kit.Refresh(cx, busy, refresh), kit.DashboardMenu(cx, kit.DashRegister.In(s.AccountID))}}.Screen(cx)
 }
 
 // form is how the domain is bought.

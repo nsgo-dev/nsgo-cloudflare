@@ -89,7 +89,7 @@ func (p *page) changed() {
 }
 
 func (p *page) list(cx *core.Scope) base.NavPage {
-	creating, menu := core.NewSignal(cx, false), core.NewSignal(cx, false)
+	creating := core.NewSignal(cx, false)
 	has := func() bool { return p.store().ID != "" }
 	body := kit.Async[[]Store]{Resource: p.stores, IsEmpty: func(l []Store) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Vault, Title: locales.NoStore(cx), TestID: "no-store",
@@ -114,9 +114,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 			p.stores.Refetch()
 			p.changed()
 		}),
-		core.Show{When: has, Then: func(cx *core.Scope) core.Node {
-			return kit.More(menu, locales.More(cx), ui.MenuItem{Text: locales.DeleteStore(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-store", OnSelect: p.deleteStore})
-		}},
+		kit.MoreWhile(locales.More(cx), kit.Choice{When: func() bool { return true }, Item: kit.InDashboard(cx, kit.DashSecretsStore.In(p.AccountID))},
+			kit.Choice{When: has, Item: ui.MenuItem{Text: locales.DeleteStore(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-store", OnSelect: p.deleteStore}}),
 		// Without a store the page itself has the button for what comes first.
 		core.Show{When: has, Then: func(cx *core.Scope) core.Node {
 			return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, TestID: "add", OnPress: func() { p.form.show(creates, Secret{Scopes: []string{Workers}}) }})

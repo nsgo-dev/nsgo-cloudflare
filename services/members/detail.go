@@ -81,7 +81,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		text := locales.Remove(cx)
-		var items []core.Node
+		items := []core.Node{kit.InDashboard(cx, kit.DashMembers.In(d.AccountID))}
 		switch {
 		case d.isMe(d.now()):
 			text = locales.Leave(cx)

@@ -108,7 +108,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 						{Title: locales.Status(cx), Width: 88, Trailing: true, Text: func(m Member) string { return statusText(cx, m.Status) }, Cell: statusBadge},
 					}})
 		}}
-	return kit.Page{Title: locales.Title(cx), TestID: "members", Body: body, Actions: []core.Node{kit.Refresh(cx, p.members.Loading, refresh), invite}}.Screen(cx)
+	return kit.Page{Title: locales.Title(cx), TestID: "members", Body: body, Actions: []core.Node{kit.Refresh(cx, p.members.Loading, refresh), kit.DashboardMenu(cx, kit.DashMembers.In(p.AccountID)), invite}}.Screen(cx)
 }
 
 func rolesText(m Member) string {

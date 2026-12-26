@@ -59,7 +59,7 @@ func (d *splitPage) screen(cx *core.Scope) base.NavPage {
 		kit.Refresh(cx, d.split.Loading, d.split.Refetch),
 		core.Show{When: loaded, Then: func(cx *core.Scope) core.Node {
 			return core.HStack(core.Style{Gap: 8},
-				kit.More(menu, locales.MoreFor(cx, locales.SplitTunnels(cx)), ui.MenuItem{TextFunc: func() string { return d.turnText(cx) }, Icon: lucide.ArrowLeftRight, TestID: "turn", OnSelect: func() { d.add(true) }}),
+				kit.More(menu, locales.MoreFor(cx, locales.SplitTunnels(cx)), kit.InDashboard(cx, kit.DashProfiles.In(d.AccountID)), ui.MenuItem{TextFunc: func() string { return d.turnText(cx) }, Icon: lucide.ArrowLeftRight, TestID: "turn", OnSelect: func() { d.add(true) }}),
 				kit.New(ui.Button{Text: locales.Add(cx), Label: locales.AddDestinations(cx), Icon: lucide.Plus, TestID: "add-routes", OnPress: func() { d.add(false) }}))
 		}},
 	}
@@ -174,7 +174,7 @@ func (d *localsPage) edit(l Local) {
 
 func (d *localsPage) screen(cx *core.Scope) base.NavPage {
 	actions := []core.Node{
-		kit.Refresh(cx, d.locals.Loading, d.locals.Refetch),
+		kit.Refresh(cx, d.locals.Loading, d.locals.Refetch), kit.DashboardMenu(cx, kit.DashProfiles.In(d.AccountID)),
 		core.Show{When: func() bool { _, ok := d.locals.Get(); return ok }, Then: func(cx *core.Scope) core.Node {
 			return kit.New(ui.Button{Text: locales.AddDomain(cx), Icon: lucide.Plus, TestID: "add-local", OnPress: func() { d.edit(Local{}) }})
 		}},

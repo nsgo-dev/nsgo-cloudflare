@@ -111,7 +111,13 @@ func (p *page) first(cx *core.Scope) base.NavPage {
 			// A rule is made for one of the lists.
 			Disabled: func() bool { _, known := p.lists.Get(); return !known && p.lists.Err() == nil }})
 	}}
-	return kit.Page{Title: locales.Title(cx), TestID: "lists", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+	menu := core.Dynamic(func(cx *core.Scope) core.Node {
+		if listed() {
+			return kit.DashboardMenu(cx, kit.DashConfigurations.In(p.AccountID))
+		}
+		return kit.DashboardMenu(cx, kit.DashRedirects.In(p.AccountID))
+	})
+	return kit.Page{Title: locales.Title(cx), TestID: "lists", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 
 // table is the account's lists.

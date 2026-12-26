@@ -84,7 +84,7 @@ func (f *finder) screen(cx *core.Scope) base.NavPage {
 					}}
 			}}
 		}})
-	return kit.Page{Title: locales.Find(cx), Body: body, Back: f.back, TestID: "find-page"}.Screen(cx)
+	return kit.Page{Title: locales.Find(cx), Body: body, Back: f.back, TestID: "find-page", Actions: []core.Node{kit.DashboardMenu(cx, kit.DashRegister.In(f.AccountID))}}.Screen(cx)
 }
 
 // open shows o, or the domain itself when it is the account's own.
