@@ -103,7 +103,7 @@ func TestFormGivenUp(t *testing.T) {
 	}
 }
 
-// TestFormUnsaved keeps what a form of many fields holds: Escape leaves it open, and Cancel asks first.
+// TestFormUnsaved keeps what a form of many fields holds: Escape and Cancel ask first.
 func TestFormUnsaved(t *testing.T) {
 	var open, unsaved *core.Signal[bool]
 	app := start(t, func(cx *core.Scope) core.Node {
@@ -111,13 +111,14 @@ func TestFormUnsaved(t *testing.T) {
 		return kit.Form{Open: open, Title: "Row", TestID: "form", Unsaved: unsaved.Get, Submit: func() func(context.Context) error { return func(context.Context) error { return nil } }}
 	})
 	app.WaitFor("id:form", wait)
-	app.Key("Escape")
-	app.Press("id:form-cancel")
-	app.WaitFor("id:confirm", wait)
-	app.Press("id:confirm-cancel")
-	app.WaitForGone("id:confirm", wait)
-	if !app.Exists("id:form") {
-		t.Fatal("the form closed although the user stayed")
+	for _, leave := range []func(){func() { app.Key("Escape") }, func() { app.Press("id:form-cancel") }} {
+		leave()
+		app.WaitFor("id:confirm", wait)
+		app.Press("id:confirm-cancel")
+		app.WaitForGone("id:confirm", wait)
+		if !app.Exists("id:form") {
+			t.Fatal("the form closed although the user stayed")
+		}
 	}
 	app.Press("id:form-cancel")
 	app.Press("id:confirm-action")

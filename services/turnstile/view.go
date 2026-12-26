@@ -45,10 +45,12 @@ type page struct {
 	confirm *kit.Confirm
 
 	// The dialog edits a copy of editing, which has no sitekey for a new widget. saved receives it as Cloudflare then keeps it.
-	open            *core.Signal[bool]
-	editing         *core.Signal[Widget]
-	name            *core.Signal[string]
-	domains         *core.Signal[[]string]
+	open    *core.Signal[bool]
+	editing *core.Signal[Widget]
+	name    *core.Signal[string]
+	domains *core.Signal[[]string]
+	// typed is the domain being typed, which is not among domains yet.
+	typed           *core.Signal[string]
 	mode, clearance *core.Signal[string]
 	saved           func(Widget)
 }
@@ -56,7 +58,7 @@ type page struct {
 func (v View) build(cx *core.Scope) core.Node {
 	client := NewClient(v.Session)
 	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, route{}), query: core.NewSignal(cx, ""), confirm: kit.NewConfirm(cx), open: core.NewSignal(cx, false),
-		editing: core.NewSignalFunc(cx, Widget{}, nil), name: core.NewSignal(cx, ""), domains: core.NewSignalFunc(cx, []string{}, nil), mode: core.NewSignal(cx, ""), clearance: core.NewSignal(cx, "")}
+		editing: core.NewSignalFunc(cx, Widget{}, nil), name: core.NewSignal(cx, ""), domains: core.NewSignalFunc(cx, []string{}, nil), typed: core.NewSignal(cx, ""), mode: core.NewSignal(cx, ""), clearance: core.NewSignal(cx, "")}
 	p.widgets = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Widget, error) {
 		return client.List(ctx, v.AccountID)
 	})
@@ -142,6 +144,7 @@ func (p *page) edit(w Widget, saved func(Widget)) {
 	p.editing.Set(w)
 	p.name.Set(w.Name)
 	p.domains.Set(slices.Clone(w.Domains))
+	p.typed.Set("")
 	p.mode.Set(string(w.Mode))
 	p.clearance.Set(string(w.Clearance))
 	p.open.Set(true)
@@ -163,24 +166,36 @@ func (p *page) form(cx *core.Scope) core.Node {
 			clearances = append(clearances, ui.Option[string]{Value: string(c), Label: clearanceText(cx, c)})
 		}
 		full := core.Style{Width: core.Pct(100)}
-		// bad is the first domain Turnstile would refuse, but for those the widget already has.
+		// refused reports a domain Turnstile would refuse, but for those the widget already has.
+		refused := func(d string) bool { return !ValidDomain(d) && !slices.Contains(old.Domains, d) }
 		bad := func() string {
 			list := p.domains.Get()
-			if i := slices.IndexFunc(list, func(d string) bool { return !ValidDomain(d) && !slices.Contains(old.Domains, d) }); i >= 0 {
+			if i := slices.IndexFunc(list, refused); i >= 0 {
 				return list[i]
 			}
 			return ""
+		}
+		// all are the domains with the one still being typed, which saving takes along.
+		all := func() []string {
+			list := slices.Clone(p.domains.Get())
+			for _, d := range domainsIn(p.typed.Get(), list) {
+				if !slices.Contains(list, d) {
+					list = append(list, d)
+				}
+			}
+			return list
 		}
 		return kit.Form{Open: p.open, Title: title, Action: action, TestID: "widget-form",
 			Reload: p.widgets.Refetch,
 			// A widget for any domain, which Cloudflare gives some customers, may stay one.
 			Valid: func() bool {
-				return strings.TrimSpace(p.name.Get()) != "" && bad() == "" && (len(p.domains.Get()) > 0 || old.Sitekey != "" && len(old.Domains) == 0)
+				return strings.TrimSpace(p.name.Get()) != "" && !slices.ContainsFunc(all(), refused) && (len(all()) > 0 || old.Sitekey != "" && len(old.Domains) == 0)
 			},
 			Fields: []core.Node{
 				kit.TextField(locales.Name(cx), p.name, ui.Input{AutoFocus: old.Sitekey == "", TestID: "widget-name"}),
 				kit.Field{Label: locales.Domains(cx), Control: core.VStack(core.Style{Gap: 6}, ui.TagInput{Tags: p.domains.Get, Placeholder: locales.DomainsHint(cx), Label: locales.Domains(cx), TestID: "widget-domains", Style: full,
-					RemoveLabel: func(d string) string { return locales.RemoveDomain(cx, d) },
+					RemoveLabel:   func(d string) string { return locales.RemoveDomain(cx, d) },
+					OnDraftChange: p.typed.Set,
 					OnChange: func(tags []string) {
 						list := make([]string, 0, len(tags))
 						for _, tag := range tags {
@@ -199,7 +214,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 			},
 			Submit: func() func(ctx context.Context) error {
 				w := old
-				w.Name, w.Domains, w.Mode, w.Clearance = strings.TrimSpace(p.name.GetUntracked()), slices.Clone(p.domains.GetUntracked()), Mode(p.mode.GetUntracked()), Clearance(p.clearance.GetUntracked())
+				w.Name, w.Domains, w.Mode, w.Clearance = strings.TrimSpace(p.name.GetUntracked()), core.Untracked(p.cx, all), Mode(p.mode.GetUntracked()), Clearance(p.clearance.GetUntracked())
 				changed := locales.Changed(p.cx)
 				return func(ctx context.Context) (err error) {
 					if w.Sitekey == "" {
