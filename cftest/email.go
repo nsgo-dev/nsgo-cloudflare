@@ -158,6 +158,7 @@ func emailData(s *Server) {
 		rule("Old newsletter", "news@example.com", "drop", "", true),
 	}
 	emailActivity(s, main.rules)
+	emailSending(s, nameOf)
 
 	s.Handle("GET /zones/{zone}/email/routing", func(r *Request) Response { return Result(settings(r.PathValue("zone"))) })
 	s.Handle("GET /zones/{zone}/email/routing/dns", func(r *Request) Response {
@@ -352,7 +353,7 @@ func emailData(s *Server) {
 	})
 }
 
-// emailAsk has another of s's handlers answer, as Email Routing itself changes a zone's DNS records, and decodes the result into out unless nil. The caller holds the server's lock, or is still filling it.
+// emailAsk has another of s's handlers answer, as Email Routing and Email Sending change a zone's DNS records themselves, and decodes the result into out unless nil. The caller holds the server's lock, or is still filling it.
 func emailAsk(s *Server, method, path string, in, out any) {
 	body := []byte{}
 	if in != nil {

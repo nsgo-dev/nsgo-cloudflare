@@ -67,6 +67,17 @@ var Parameters = map[string][]string{
 	"Merge":              {"include"},
 	"Priority":           {"n"},
 	"ToAddress":          {"address"},
+	"OutsideZone":        {"domain"},
+	"RemoveSendingTitle": {"domain"},
+	"RemoveSendingText":  {"domain"},
+	"TestSubject":        {"domain"},
+	"TestText":           {"domain"},
+	"SendText":           {"from", "to"},
+	"NotConfigured":      {"domain"},
+	"IsSuppressed":       {"address"},
+	"NotReady":           {"domain"},
+	"Expires":            {"when"},
+	"UnsuppressTitle":    {"email"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -88,6 +99,17 @@ type Translation struct {
 	Merge              func(include string) string
 	Priority           func(n string) string
 	ToAddress          func(address string) string
+	OutsideZone        func(domain string) string
+	RemoveSendingTitle func(domain string) string
+	RemoveSendingText  func(domain string) string
+	TestSubject        func(domain string) string
+	TestText           func(domain string) string
+	SendText           func(from string, to string) string
+	NotConfigured      func(domain string) string
+	IsSuppressed       func(address string) string
+	NotReady           func(domain string) string
+	Expires            func(when string) string
+	UnsuppressTitle    func(email string) string
 }
 
 var supplyMu sync.Mutex
@@ -198,6 +220,50 @@ const (
 	textChecks
 	textSpam
 	textYes
+	textSending
+	textSendingDomains
+	textNoSendingDomains
+	textAddSending
+	textDomainName
+	textSendingRecords
+	textSendingAdded
+	textTurnSendingOn
+	textRemoveAction
+	textSendingRemoved
+	textWriteTest
+	textTestMessage
+	textSubject
+	textMessageText
+	textContinue
+	textSendTitle
+	textSend
+	textAccepted
+	textQueued
+	textBounced
+	textSuppressed
+	textNotEntitled
+	textSendingDisabled
+	textSuspended
+	textOnlyVerified
+	textSuppressions
+	textFindAddress
+	textNoSuppressions
+	textNoAddressMatch
+	textReasonManual
+	textReasonComplaint
+	textReasonHard
+	textReasonSoft
+	textReasonPolicy
+	textEveryDomain
+	textAppliesTo
+	textExpiresAt
+	textNever
+	textNote
+	textSuppressionKept
+	textUnsuppressText
+	textUnsuppressBounce
+	textUnsuppressComplaint
+	textUnsuppressed
 	numTexts
 )
 
@@ -306,30 +372,80 @@ var keyOfText = [numTexts]string{
 	"checks",
 	"spam",
 	"yes",
+	"sending",
+	"sendingDomains",
+	"noSendingDomains",
+	"addSending",
+	"domainName",
+	"sendingRecords",
+	"sendingAdded",
+	"turnSendingOn",
+	"removeAction",
+	"sendingRemoved",
+	"writeTest",
+	"testMessage",
+	"subject",
+	"messageText",
+	"continue",
+	"sendTitle",
+	"send",
+	"accepted",
+	"queued",
+	"bounced",
+	"suppressed",
+	"notEntitled",
+	"sendingDisabled",
+	"suspended",
+	"onlyVerified",
+	"suppressions",
+	"findAddress",
+	"noSuppressions",
+	"noAddressMatch",
+	"reasonManual",
+	"reasonComplaint",
+	"reasonHard",
+	"reasonSoft",
+	"reasonPolicy",
+	"everyDomain",
+	"appliesTo",
+	"expiresAt",
+	"never",
+	"note",
+	"suppressionKept",
+	"unsuppressText",
+	"unsuppressBounce",
+	"unsuppressComplaint",
+	"unsuppressed",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Email RoutingRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksSpamYes",
+var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksSpamYesSendingSending domainsNo sending domainsAdd domainDomainCloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass.Domain addedTurn on sending…RemoveDomain removedSend a test message…Test messageSubjectTextContinueSend this message?SendAcceptedQueuedBouncedSuppressedThis account's plan has no Email Sending. Nothing was sent.Sending is off for this website or account. Nothing was sent.Cloudflare has paused Email Sending for this account. Nothing was sent.This account's plan sends only to its verified destination addresses. Nothing was sent.Suppressed addressesFind an addressNo suppressed addressesNo address matchesAdded by handReported as spamHard bounceSoft bounceCloudflare's policyAll domainsApplies toExpiresNeverNoteOnly Cloudflare Support can remove this entry.Mail can then be sent to it again.Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now.Its owner reported your mail as spam. Send to it again only if they asked for it.Address removed",
 	[]uint16{
-		13, 5, 12, 8, 12, 14, 7, 6, 4, 7, 19, 13, 4, 8, 9, 14,
+		5, 5, 12, 8, 12, 14, 7, 6, 4, 7, 19, 13, 4, 8, 9, 14,
 		7, 6, 11, 19, 17, 20, 6, 23, 15, 30, 7, 5, 2, 3, 72, 48,
 		10, 12, 17, 38, 57, 24, 11, 13, 8, 7, 5, 68, 71, 15, 13, 6,
 		13, 10, 20, 30, 7, 19, 8, 20, 23, 4, 11, 6, 8, 4, 6, 14,
 		16, 23, 11, 5, 7, 7, 19, 13, 61, 68, 18, 93, 8, 20, 9, 7,
 		9, 7, 8, 6, 15, 5, 7, 15, 11, 9, 7, 12, 6, 4, 2, 9,
-		10, 4, 4, 6, 4, 3,
+		10, 4, 4, 6, 4, 3, 7, 15, 18, 10, 6, 175, 12, 18, 6, 14,
+		22, 12, 7, 4, 8, 18, 4, 8, 6, 7, 10, 59, 61, 71, 87, 20,
+		15, 23, 18, 13, 16, 11, 11, 19, 11, 10, 7, 5, 4, 46, 34, 105,
+		81, 15,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("电子邮件路由规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证垃圾邮件是",
+var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证垃圾邮件是发送发送域名没有发送域名添加域名域名Cloudflare 会为它添加 MX、SPF 和 DKIM 记录。如果没有 DMARC 记录，还会添加一条策略为拒绝的记录，其他以此域名发信的服务也必须通过它。域名已添加开启发送…移除域名已移除发送测试邮件…测试邮件主题正文继续发送这封邮件？发送已接受排队中已退回已禁止发送此账户的套餐不包含 Email Sending。邮件未发送。此网站或账户已关闭发送。邮件未发送。Cloudflare 已暂停此账户的 Email Sending。邮件未发送。此账户的套餐只能发送到已验证的目标地址。邮件未发送。禁止发送的地址查找地址没有禁止发送的地址没有匹配的地址手动添加被举报为垃圾邮件硬退信软退信Cloudflare 策略所有域名适用于到期时间永不备注只有 Cloudflare 支持团队能移除此条目。之后可以再次向它发送邮件。它的服务器曾永久拒收邮件。除非地址现在可用，否则再次发送会损害域名信誉。它的主人曾把你的邮件举报为垃圾邮件。只有在对方要求时才应再次发送。地址已移除",
 	[]uint16{
-		18, 6, 12, 6, 12, 21, 6, 6, 6, 6, 18, 12, 6, 12, 12, 16,
+		12, 6, 12, 6, 12, 21, 6, 6, 6, 6, 18, 12, 6, 12, 12, 16,
 		6, 6, 12, 24, 12, 21, 6, 28, 13, 30, 6, 6, 6, 6, 72, 51,
 		15, 15, 21, 42, 51, 18, 12, 12, 9, 9, 12, 62, 69, 15, 18, 6,
 		12, 9, 27, 22, 6, 27, 6, 27, 27, 6, 12, 9, 9, 6, 6, 15,
 		15, 20, 10, 9, 6, 9, 21, 15, 65, 62, 21, 96, 6, 18, 9, 9,
 		9, 9, 9, 6, 12, 6, 6, 15, 12, 12, 6, 12, 6, 9, 9, 12,
-		9, 6, 6, 6, 12, 3,
+		9, 6, 6, 6, 12, 3, 6, 12, 18, 12, 6, 181, 15, 15, 6, 15,
+		21, 12, 6, 6, 6, 21, 6, 9, 9, 9, 15, 62, 54, 67, 78, 21,
+		12, 27, 21, 12, 24, 9, 9, 17, 12, 9, 12, 6, 6, 51, 39, 108,
+		99, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -415,6 +531,17 @@ func init() {
 		i18n.MessageSpec{Key: "merge", Params: []i18n.Param{{Name: "include", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "priority", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "toAddress", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "outsideZone", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeSendingTitle", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "removeSendingText", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "testSubject", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "testText", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "sendText", Params: []i18n.Param{{Name: "from", Kind: i18n.ParamString}, {Name: "to", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "notConfigured", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "isSuppressed", Params: []i18n.Param{{Name: "address", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "notReady", Params: []i18n.Param{{Name: "domain", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "expires", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "unsuppressTitle", Params: []i18n.Param{{Name: "email", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -487,6 +614,39 @@ func Supply(lang string, t Translation) {
 	if t.ToAddress != nil {
 		s.ToAddress = t.ToAddress
 	}
+	if t.OutsideZone != nil {
+		s.OutsideZone = t.OutsideZone
+	}
+	if t.RemoveSendingTitle != nil {
+		s.RemoveSendingTitle = t.RemoveSendingTitle
+	}
+	if t.RemoveSendingText != nil {
+		s.RemoveSendingText = t.RemoveSendingText
+	}
+	if t.TestSubject != nil {
+		s.TestSubject = t.TestSubject
+	}
+	if t.TestText != nil {
+		s.TestText = t.TestText
+	}
+	if t.SendText != nil {
+		s.SendText = t.SendText
+	}
+	if t.NotConfigured != nil {
+		s.NotConfigured = t.NotConfigured
+	}
+	if t.IsSuppressed != nil {
+		s.IsSuppressed = t.IsSuppressed
+	}
+	if t.NotReady != nil {
+		s.NotReady = t.NotReady
+	}
+	if t.Expires != nil {
+		s.Expires = t.Expires
+	}
+	if t.UnsuppressTitle != nil {
+		s.UnsuppressTitle = t.UnsuppressTitle
+	}
 	next[lang] = s
 	supplied.Store(&next)
 	Catalog.Add(lang)
@@ -501,7 +661,7 @@ func (msgs Messages) arg(s string) string {
 	return s
 }
 
-// Title says "Email Routing"
+// Title says "Email"
 // in the language the app shows under cx.
 func Title(cx *core.Scope) string { return textFor(cx, textTitle) }
 
@@ -1777,3 +1937,788 @@ func Yes(cx *core.Scope) string { return textFor(cx, textYes) }
 
 // Yes is the package's Yes in the language of msgs.
 func (msgs Messages) Yes() string { return msgs.text(textYes) }
+
+// Sending says "Sending"
+// in the language the app shows under cx.
+func Sending(cx *core.Scope) string { return textFor(cx, textSending) }
+
+// Sending is the package's Sending in the language of msgs.
+func (msgs Messages) Sending() string { return msgs.text(textSending) }
+
+// SendingDomains says "Sending domains"
+// in the language the app shows under cx.
+func SendingDomains(cx *core.Scope) string { return textFor(cx, textSendingDomains) }
+
+// SendingDomains is the package's SendingDomains in the language of msgs.
+func (msgs Messages) SendingDomains() string { return msgs.text(textSendingDomains) }
+
+// NoSendingDomains says "No sending domains"
+// in the language the app shows under cx.
+func NoSendingDomains(cx *core.Scope) string { return textFor(cx, textNoSendingDomains) }
+
+// NoSendingDomains is the package's NoSendingDomains in the language of msgs.
+func (msgs Messages) NoSendingDomains() string { return msgs.text(textNoSendingDomains) }
+
+// AddSending says "Add domain"
+// in the language the app shows under cx.
+func AddSending(cx *core.Scope) string { return textFor(cx, textAddSending) }
+
+// AddSending is the package's AddSending in the language of msgs.
+func (msgs Messages) AddSending() string { return msgs.text(textAddSending) }
+
+// DomainName says "Domain"
+// in the language the app shows under cx.
+func DomainName(cx *core.Scope) string { return textFor(cx, textDomainName) }
+
+// DomainName is the package's DomainName in the language of msgs.
+func (msgs Messages) DomainName() string { return msgs.text(textDomainName) }
+
+// OutsideZone says "The domain has to be {domain} or end in .{domain}."
+// in the language the app shows under cx.
+func OutsideZone(cx *core.Scope, domain string) string { return For(cx).OutsideZone(domain) }
+
+// OutsideZone is the package's OutsideZone in the language of msgs.
+func (msgs Messages) OutsideZone(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OutsideZone(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "outsideZone", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].OutsideZone; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "outsideZone", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].OutsideZone; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The domain has to be " + msgs.arg(domain) + " or end in ." + msgs.arg(domain) + "."
+		case "zh-Hans":
+			return "域名必须是 " + domain + "，或以 ." + domain + " 结尾。"
+		}
+	}
+}
+
+// SendingRecords says "Cloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass."
+// in the language the app shows under cx.
+func SendingRecords(cx *core.Scope) string { return textFor(cx, textSendingRecords) }
+
+// SendingRecords is the package's SendingRecords in the language of msgs.
+func (msgs Messages) SendingRecords() string { return msgs.text(textSendingRecords) }
+
+// SendingAdded says "Domain added"
+// in the language the app shows under cx.
+func SendingAdded(cx *core.Scope) string { return textFor(cx, textSendingAdded) }
+
+// SendingAdded is the package's SendingAdded in the language of msgs.
+func (msgs Messages) SendingAdded() string { return msgs.text(textSendingAdded) }
+
+// TurnSendingOn says "Turn on sending…"
+// in the language the app shows under cx.
+func TurnSendingOn(cx *core.Scope) string { return textFor(cx, textTurnSendingOn) }
+
+// TurnSendingOn is the package's TurnSendingOn in the language of msgs.
+func (msgs Messages) TurnSendingOn() string { return msgs.text(textTurnSendingOn) }
+
+// RemoveAction says "Remove"
+// in the language the app shows under cx.
+func RemoveAction(cx *core.Scope) string { return textFor(cx, textRemoveAction) }
+
+// RemoveAction is the package's RemoveAction in the language of msgs.
+func (msgs Messages) RemoveAction() string { return msgs.text(textRemoveAction) }
+
+// RemoveSendingTitle says "Stop sending from {domain}?"
+// in the language the app shows under cx.
+func RemoveSendingTitle(cx *core.Scope, domain string) string {
+	return For(cx).RemoveSendingTitle(domain)
+}
+
+// RemoveSendingTitle is the package's RemoveSendingTitle in the language of msgs.
+func (msgs Messages) RemoveSendingTitle(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveSendingTitle(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeSendingTitle", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveSendingTitle; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeSendingTitle", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveSendingTitle; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Stop sending from " + msgs.arg(domain) + "?"
+		case "zh-Hans":
+			return "停止从 " + domain + " 发送？"
+		}
+	}
+}
+
+// RemoveSendingText says "Cloudflare deletes the MX, SPF and DKIM records it added, and apps can no longer send mail as {domain}. The DMARC record stays."
+// in the language the app shows under cx.
+func RemoveSendingText(cx *core.Scope, domain string) string {
+	return For(cx).RemoveSendingText(domain)
+}
+
+// RemoveSendingText is the package's RemoveSendingText in the language of msgs.
+func (msgs Messages) RemoveSendingText(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveSendingText(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeSendingText", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveSendingText; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeSendingText", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveSendingText; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare deletes the MX, SPF and DKIM records it added, and apps can no longer send mail as " + msgs.arg(domain) + ". The DMARC record stays."
+		case "zh-Hans":
+			return "Cloudflare 会删除它添加的 MX、SPF 和 DKIM 记录，应用将无法再以 " + domain + " 发送邮件。DMARC 记录会保留。"
+		}
+	}
+}
+
+// SendingRemoved says "Domain removed"
+// in the language the app shows under cx.
+func SendingRemoved(cx *core.Scope) string { return textFor(cx, textSendingRemoved) }
+
+// SendingRemoved is the package's SendingRemoved in the language of msgs.
+func (msgs Messages) SendingRemoved() string { return msgs.text(textSendingRemoved) }
+
+// WriteTest says "Send a test message…"
+// in the language the app shows under cx.
+func WriteTest(cx *core.Scope) string { return textFor(cx, textWriteTest) }
+
+// WriteTest is the package's WriteTest in the language of msgs.
+func (msgs Messages) WriteTest() string { return msgs.text(textWriteTest) }
+
+// TestMessage says "Test message"
+// in the language the app shows under cx.
+func TestMessage(cx *core.Scope) string { return textFor(cx, textTestMessage) }
+
+// TestMessage is the package's TestMessage in the language of msgs.
+func (msgs Messages) TestMessage() string { return msgs.text(textTestMessage) }
+
+// Subject says "Subject"
+// in the language the app shows under cx.
+func Subject(cx *core.Scope) string { return textFor(cx, textSubject) }
+
+// Subject is the package's Subject in the language of msgs.
+func (msgs Messages) Subject() string { return msgs.text(textSubject) }
+
+// MessageText says "Text"
+// in the language the app shows under cx.
+func MessageText(cx *core.Scope) string { return textFor(cx, textMessageText) }
+
+// MessageText is the package's MessageText in the language of msgs.
+func (msgs Messages) MessageText() string { return msgs.text(textMessageText) }
+
+// Continue says "Continue"
+// in the language the app shows under cx.
+func Continue(cx *core.Scope) string { return textFor(cx, textContinue) }
+
+// Continue is the package's Continue in the language of msgs.
+func (msgs Messages) Continue() string { return msgs.text(textContinue) }
+
+// TestSubject says "Test message from {domain}"
+// in the language the app shows under cx.
+func TestSubject(cx *core.Scope, domain string) string { return For(cx).TestSubject(domain) }
+
+// TestSubject is the package's TestSubject in the language of msgs.
+func (msgs Messages) TestSubject(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TestSubject(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "testSubject", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TestSubject; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "testSubject", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TestSubject; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Test message from " + msgs.arg(domain)
+		case "zh-Hans":
+			return "来自 " + domain + " 的测试邮件"
+		}
+	}
+}
+
+// TestText says "This is a test message, sent from {domain} with Cloudflare Email Sending."
+// in the language the app shows under cx.
+func TestText(cx *core.Scope, domain string) string { return For(cx).TestText(domain) }
+
+// TestText is the package's TestText in the language of msgs.
+func (msgs Messages) TestText(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TestText(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "testText", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TestText; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "testText", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TestText; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "This is a test message, sent from " + msgs.arg(domain) + " with Cloudflare Email Sending."
+		case "zh-Hans":
+			return "这是一封测试邮件，由 " + domain + " 通过 Cloudflare Email Sending 发送。"
+		}
+	}
+}
+
+// SendTitle says "Send this message?"
+// in the language the app shows under cx.
+func SendTitle(cx *core.Scope) string { return textFor(cx, textSendTitle) }
+
+// SendTitle is the package's SendTitle in the language of msgs.
+func (msgs Messages) SendTitle() string { return msgs.text(textSendTitle) }
+
+// SendText says "It is a real message, from {from} to {to}."
+// in the language the app shows under cx.
+func SendText(cx *core.Scope, from string, to string) string { return For(cx).SendText(from, to) }
+
+// SendText is the package's SendText in the language of msgs.
+func (msgs Messages) SendText(from string, to string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SendText(from, to))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "sendText", from, to); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SendText; f != nil {
+					return f(from, to)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "sendText", from, to); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SendText; f != nil {
+					return f(from, to)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "It is a real message, from " + msgs.arg(from) + " to " + msgs.arg(to) + "."
+		case "zh-Hans":
+			return "这是一封真实的邮件，从 " + from + " 发往 " + to + "。"
+		}
+	}
+}
+
+// Send says "Send"
+// in the language the app shows under cx.
+func Send(cx *core.Scope) string { return textFor(cx, textSend) }
+
+// Send is the package's Send in the language of msgs.
+func (msgs Messages) Send() string { return msgs.text(textSend) }
+
+// Accepted says "Accepted"
+// in the language the app shows under cx.
+func Accepted(cx *core.Scope) string { return textFor(cx, textAccepted) }
+
+// Accepted is the package's Accepted in the language of msgs.
+func (msgs Messages) Accepted() string { return msgs.text(textAccepted) }
+
+// Queued says "Queued"
+// in the language the app shows under cx.
+func Queued(cx *core.Scope) string { return textFor(cx, textQueued) }
+
+// Queued is the package's Queued in the language of msgs.
+func (msgs Messages) Queued() string { return msgs.text(textQueued) }
+
+// Bounced says "Bounced"
+// in the language the app shows under cx.
+func Bounced(cx *core.Scope) string { return textFor(cx, textBounced) }
+
+// Bounced is the package's Bounced in the language of msgs.
+func (msgs Messages) Bounced() string { return msgs.text(textBounced) }
+
+// Suppressed says "Suppressed"
+// in the language the app shows under cx.
+func Suppressed(cx *core.Scope) string { return textFor(cx, textSuppressed) }
+
+// Suppressed is the package's Suppressed in the language of msgs.
+func (msgs Messages) Suppressed() string { return msgs.text(textSuppressed) }
+
+// NotEntitled says "This account's plan has no Email Sending. Nothing was sent."
+// in the language the app shows under cx.
+func NotEntitled(cx *core.Scope) string { return textFor(cx, textNotEntitled) }
+
+// NotEntitled is the package's NotEntitled in the language of msgs.
+func (msgs Messages) NotEntitled() string { return msgs.text(textNotEntitled) }
+
+// SendingDisabled says "Sending is off for this website or account. Nothing was sent."
+// in the language the app shows under cx.
+func SendingDisabled(cx *core.Scope) string { return textFor(cx, textSendingDisabled) }
+
+// SendingDisabled is the package's SendingDisabled in the language of msgs.
+func (msgs Messages) SendingDisabled() string { return msgs.text(textSendingDisabled) }
+
+// NotConfigured says "{domain} is not set up for sending. Nothing was sent."
+// in the language the app shows under cx.
+func NotConfigured(cx *core.Scope, domain string) string { return For(cx).NotConfigured(domain) }
+
+// NotConfigured is the package's NotConfigured in the language of msgs.
+func (msgs Messages) NotConfigured(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotConfigured(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notConfigured", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotConfigured; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notConfigured", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotConfigured; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(domain) + " is not set up for sending. Nothing was sent."
+		case "zh-Hans":
+			return domain + " 尚未设置发送。邮件未发送。"
+		}
+	}
+}
+
+// IsSuppressed says "{address} is suppressed. Nothing was sent."
+// in the language the app shows under cx.
+func IsSuppressed(cx *core.Scope, address string) string { return For(cx).IsSuppressed(address) }
+
+// IsSuppressed is the package's IsSuppressed in the language of msgs.
+func (msgs Messages) IsSuppressed(address string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.IsSuppressed(address))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "isSuppressed", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].IsSuppressed; f != nil {
+					return f(address)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "isSuppressed", address); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].IsSuppressed; f != nil {
+					return f(address)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(address) + " is suppressed. Nothing was sent."
+		case "zh-Hans":
+			return address + " 在禁止发送列表中。邮件未发送。"
+		}
+	}
+}
+
+// NotReady says "Cloudflare is still setting up {domain}. Nothing was sent. Try again in some minutes."
+// in the language the app shows under cx.
+func NotReady(cx *core.Scope, domain string) string { return For(cx).NotReady(domain) }
+
+// NotReady is the package's NotReady in the language of msgs.
+func (msgs Messages) NotReady(domain string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.NotReady(domain))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "notReady", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].NotReady; f != nil {
+					return f(domain)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "notReady", domain); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].NotReady; f != nil {
+					return f(domain)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare is still setting up " + msgs.arg(domain) + ". Nothing was sent. Try again in some minutes."
+		case "zh-Hans":
+			return "Cloudflare 仍在设置 " + domain + "。邮件未发送，请过几分钟再试。"
+		}
+	}
+}
+
+// Suspended says "Cloudflare has paused Email Sending for this account. Nothing was sent."
+// in the language the app shows under cx.
+func Suspended(cx *core.Scope) string { return textFor(cx, textSuspended) }
+
+// Suspended is the package's Suspended in the language of msgs.
+func (msgs Messages) Suspended() string { return msgs.text(textSuspended) }
+
+// OnlyVerified says "This account's plan sends only to its verified destination addresses. Nothing was sent."
+// in the language the app shows under cx.
+func OnlyVerified(cx *core.Scope) string { return textFor(cx, textOnlyVerified) }
+
+// OnlyVerified is the package's OnlyVerified in the language of msgs.
+func (msgs Messages) OnlyVerified() string { return msgs.text(textOnlyVerified) }
+
+// Suppressions says "Suppressed addresses"
+// in the language the app shows under cx.
+func Suppressions(cx *core.Scope) string { return textFor(cx, textSuppressions) }
+
+// Suppressions is the package's Suppressions in the language of msgs.
+func (msgs Messages) Suppressions() string { return msgs.text(textSuppressions) }
+
+// FindAddress says "Find an address"
+// in the language the app shows under cx.
+func FindAddress(cx *core.Scope) string { return textFor(cx, textFindAddress) }
+
+// FindAddress is the package's FindAddress in the language of msgs.
+func (msgs Messages) FindAddress() string { return msgs.text(textFindAddress) }
+
+// NoSuppressions says "No suppressed addresses"
+// in the language the app shows under cx.
+func NoSuppressions(cx *core.Scope) string { return textFor(cx, textNoSuppressions) }
+
+// NoSuppressions is the package's NoSuppressions in the language of msgs.
+func (msgs Messages) NoSuppressions() string { return msgs.text(textNoSuppressions) }
+
+// NoAddressMatch says "No address matches"
+// in the language the app shows under cx.
+func NoAddressMatch(cx *core.Scope) string { return textFor(cx, textNoAddressMatch) }
+
+// NoAddressMatch is the package's NoAddressMatch in the language of msgs.
+func (msgs Messages) NoAddressMatch() string { return msgs.text(textNoAddressMatch) }
+
+// ReasonManual says "Added by hand"
+// in the language the app shows under cx.
+func ReasonManual(cx *core.Scope) string { return textFor(cx, textReasonManual) }
+
+// ReasonManual is the package's ReasonManual in the language of msgs.
+func (msgs Messages) ReasonManual() string { return msgs.text(textReasonManual) }
+
+// ReasonComplaint says "Reported as spam"
+// in the language the app shows under cx.
+func ReasonComplaint(cx *core.Scope) string { return textFor(cx, textReasonComplaint) }
+
+// ReasonComplaint is the package's ReasonComplaint in the language of msgs.
+func (msgs Messages) ReasonComplaint() string { return msgs.text(textReasonComplaint) }
+
+// ReasonHard says "Hard bounce"
+// in the language the app shows under cx.
+func ReasonHard(cx *core.Scope) string { return textFor(cx, textReasonHard) }
+
+// ReasonHard is the package's ReasonHard in the language of msgs.
+func (msgs Messages) ReasonHard() string { return msgs.text(textReasonHard) }
+
+// ReasonSoft says "Soft bounce"
+// in the language the app shows under cx.
+func ReasonSoft(cx *core.Scope) string { return textFor(cx, textReasonSoft) }
+
+// ReasonSoft is the package's ReasonSoft in the language of msgs.
+func (msgs Messages) ReasonSoft() string { return msgs.text(textReasonSoft) }
+
+// ReasonPolicy says "Cloudflare's policy"
+// in the language the app shows under cx.
+func ReasonPolicy(cx *core.Scope) string { return textFor(cx, textReasonPolicy) }
+
+// ReasonPolicy is the package's ReasonPolicy in the language of msgs.
+func (msgs Messages) ReasonPolicy() string { return msgs.text(textReasonPolicy) }
+
+// EveryDomain says "All domains"
+// in the language the app shows under cx.
+func EveryDomain(cx *core.Scope) string { return textFor(cx, textEveryDomain) }
+
+// EveryDomain is the package's EveryDomain in the language of msgs.
+func (msgs Messages) EveryDomain() string { return msgs.text(textEveryDomain) }
+
+// AppliesTo says "Applies to"
+// in the language the app shows under cx.
+func AppliesTo(cx *core.Scope) string { return textFor(cx, textAppliesTo) }
+
+// AppliesTo is the package's AppliesTo in the language of msgs.
+func (msgs Messages) AppliesTo() string { return msgs.text(textAppliesTo) }
+
+// Expires says "expires {when}"
+// in the language the app shows under cx.
+func Expires(cx *core.Scope, when string) string { return For(cx).Expires(when) }
+
+// Expires is the package's Expires in the language of msgs.
+func (msgs Messages) Expires(when string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Expires(when))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "expires", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Expires; f != nil {
+					return f(when)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "expires", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Expires; f != nil {
+					return f(when)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "expires " + msgs.arg(when)
+		case "zh-Hans":
+			return when + "到期"
+		}
+	}
+}
+
+// ExpiresAt says "Expires"
+// in the language the app shows under cx.
+func ExpiresAt(cx *core.Scope) string { return textFor(cx, textExpiresAt) }
+
+// ExpiresAt is the package's ExpiresAt in the language of msgs.
+func (msgs Messages) ExpiresAt() string { return msgs.text(textExpiresAt) }
+
+// Never says "Never"
+// in the language the app shows under cx.
+func Never(cx *core.Scope) string { return textFor(cx, textNever) }
+
+// Never is the package's Never in the language of msgs.
+func (msgs Messages) Never() string { return msgs.text(textNever) }
+
+// Note says "Note"
+// in the language the app shows under cx.
+func Note(cx *core.Scope) string { return textFor(cx, textNote) }
+
+// Note is the package's Note in the language of msgs.
+func (msgs Messages) Note() string { return msgs.text(textNote) }
+
+// SuppressionKept says "Only Cloudflare Support can remove this entry."
+// in the language the app shows under cx.
+func SuppressionKept(cx *core.Scope) string { return textFor(cx, textSuppressionKept) }
+
+// SuppressionKept is the package's SuppressionKept in the language of msgs.
+func (msgs Messages) SuppressionKept() string { return msgs.text(textSuppressionKept) }
+
+// UnsuppressTitle says "Remove {email}?"
+// in the language the app shows under cx.
+func UnsuppressTitle(cx *core.Scope, email string) string { return For(cx).UnsuppressTitle(email) }
+
+// UnsuppressTitle is the package's UnsuppressTitle in the language of msgs.
+func (msgs Messages) UnsuppressTitle(email string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.UnsuppressTitle(email))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "unsuppressTitle", email); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].UnsuppressTitle; f != nil {
+					return f(email)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "unsuppressTitle", email); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].UnsuppressTitle; f != nil {
+					return f(email)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(email) + "?"
+		case "zh-Hans":
+			return "移除 " + email + "？"
+		}
+	}
+}
+
+// UnsuppressText says "Mail can then be sent to it again."
+// in the language the app shows under cx.
+func UnsuppressText(cx *core.Scope) string { return textFor(cx, textUnsuppressText) }
+
+// UnsuppressText is the package's UnsuppressText in the language of msgs.
+func (msgs Messages) UnsuppressText() string { return msgs.text(textUnsuppressText) }
+
+// UnsuppressBounce says "Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now."
+// in the language the app shows under cx.
+func UnsuppressBounce(cx *core.Scope) string { return textFor(cx, textUnsuppressBounce) }
+
+// UnsuppressBounce is the package's UnsuppressBounce in the language of msgs.
+func (msgs Messages) UnsuppressBounce() string { return msgs.text(textUnsuppressBounce) }
+
+// UnsuppressComplaint says "Its owner reported your mail as spam. Send to it again only if they asked for it."
+// in the language the app shows under cx.
+func UnsuppressComplaint(cx *core.Scope) string { return textFor(cx, textUnsuppressComplaint) }
+
+// UnsuppressComplaint is the package's UnsuppressComplaint in the language of msgs.
+func (msgs Messages) UnsuppressComplaint() string { return msgs.text(textUnsuppressComplaint) }
+
+// Unsuppressed says "Address removed"
+// in the language the app shows under cx.
+func Unsuppressed(cx *core.Scope) string { return textFor(cx, textUnsuppressed) }
+
+// Unsuppressed is the package's Unsuppressed in the language of msgs.
+func (msgs Messages) Unsuppressed() string { return msgs.text(textUnsuppressed) }
