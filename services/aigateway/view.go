@@ -31,11 +31,20 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the stack: the list of gateways, one of them, one of its logs, or its settings, with whether its logs are in Workers Logs.
+// route is a page of the stack: the list of gateways, one of them, one of its logs, or its settings, with whether its logs are in Workers Logs; a dynamic route within a gateway, a version of one, or what writes one; or the account's own providers.
 type route struct {
 	gateway             Gateway
 	log                 Log
 	settings, elsewhere bool
+	dynamic             *DynamicRoute
+	version             *versionOf
+	writing             *draftOf
+	customs             bool
+}
+
+// of reports whether r is a page of the dynamic route with that ID.
+func (r route) of(id string) bool {
+	return r.dynamic != nil && r.dynamic.ID == id || r.version != nil && r.version.route.ID == id || r.writing != nil && r.writing.id == id
 }
 
 // overview is the list of gateways, which the other pages keep up to date.
@@ -44,14 +53,22 @@ type overview struct {
 	client   *Client
 	gateways *core.Resource[[]Gateway]
 	nav      *base.Nav[route]
+	// customs are the account's own providers, read once a page wants them.
+	customs     *core.Resource[[]CustomProvider]
+	wantCustoms *core.Signal[bool]
+	// routed counts the changes of dynamic routes, each of which loads them again.
+	routed *core.Signal[int]
 }
 
 func (v View) build(cx *core.Scope) core.Node {
-	o := &overview{cx: cx, client: NewClient(v.Session, v.AccountID), nav: base.NewNav(cx, route{})}
+	o := &overview{cx: cx, client: NewClient(v.Session, v.AccountID), nav: base.NewNav(cx, route{}), wantCustoms: core.NewSignal(cx, false), routed: core.NewSignal(cx, 0)}
 	o.gateways = kit.NewResource(cx, v.Session, v.AccountID, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Gateway, error) {
 		return o.client.Gateways(ctx)
 	})
 	kit.Follow(cx, kit.Arrive(cx, v.Item), o.nav, kit.Listed(o.gateways, func(g Gateway) route { return route{gateway: g} }), func(r route) kit.Item { return kit.Item{ID: r.gateway.ID, Name: r.gateway.ID} })
+	o.customs = kit.NewResource(cx, v.Session, v.AccountID, func() (struct{}, bool) { return struct{}{}, o.wantCustoms.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]CustomProvider, error) {
+		return o.client.CustomProviders(ctx)
+	})
 	return o.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		back := func() { o.nav.Pop(1) }
 		switch {
@@ -59,6 +76,14 @@ func (v View) build(cx *core.Scope) core.Node {
 			return newLogPage(cx, o.client, r.gateway.ID, r.log).page(cx, back)
 		case r.settings:
 			return newSettingsPage(cx, o, r.gateway, r.elsewhere).page(cx)
+		case r.writing != nil:
+			return newFlowForm(cx, o, r.writing).page(cx)
+		case r.version != nil:
+			return o.versionPage(cx, r.version, back)
+		case r.dynamic != nil:
+			return newFlowPage(cx, o, r.gateway.ID, *r.dynamic).page(cx, back)
+		case r.customs:
+			return newCustomsPage(cx, o).page(cx, back)
 		case r.gateway.ID != "":
 			return newGatewayPage(cx, o, r.gateway).page(cx, back)
 		}
@@ -78,7 +103,7 @@ func (o *overview) page(cx *core.Scope) base.NavPage {
 	add := func(id string) core.Node {
 		return kit.New(ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: form.create, TestID: id})
 	}
-	return kit.Page{Title: locales.Title(cx), TestID: "aigateway", Actions: []core.Node{kit.Refresh(cx, o.gateways.Loading, o.gateways.Refetch), kit.DashboardMenu(cx, kit.DashAIGateway.In(o.client.accountID)), add("add")},
+	return kit.Page{Title: locales.Title(cx), TestID: "aigateway", Actions: []core.Node{kit.Refresh(cx, o.gateways.Loading, o.gateways.Refetch), kit.More(core.NewSignal(cx, false), locales.More(cx), ui.MenuItem{Text: locales.CustomProviders(cx), Icon: lucide.Plug, TestID: "custom-providers", OnSelect: func() { o.nav.Push(route{customs: true}) }}, kit.InDashboard(cx, kit.DashAIGateway.In(o.client.accountID))), add("add")},
 		Body: core.Group{kit.Async[[]Gateway]{Resource: o.gateways, IsEmpty: func(l []Gateway) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.Waypoints, Title: locales.None(cx), TestID: "empty"}, Then: o.table}, form},
 	}.Screen(cx)

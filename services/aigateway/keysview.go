@@ -119,7 +119,7 @@ func (k *keyring) form() core.Node {
 			title, action, done = locales.ReplaceKeyOf(cx, keyName(cx, old)), locales.Replace(cx), locales.KeyReplaced(cx)
 		} else {
 			var options []ui.Option[string]
-			for _, p := range sortedProviders(nil) {
+			for _, p := range sortedProviders(nil, nil) {
 				if OneKey(p.Slug) {
 					options = append(options, ui.Option[string]{Value: p.Slug, Label: p.Name})
 				}

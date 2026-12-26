@@ -162,6 +162,8 @@ func aiGatewayData(s *Server) {
 	find := func(id string) int {
 		return slices.IndexFunc(list, func(g map[string]any) bool { return g["id"] == id })
 	}
+	aiGatewayRoutes(s, func(gateway string) bool { return find(gateway) >= 0 })
+	aiGatewayProviders(s)
 	missing := Refuse(http.StatusNotFound, 7002, "Not Found")
 	// Both writes need these, and new gateways always have authentication. What else a write has is within what the API's reference allows.
 	invalid := func(body map[string]any) bool {

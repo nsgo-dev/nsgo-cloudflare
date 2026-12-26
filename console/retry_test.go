@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aisearch"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
@@ -191,6 +192,14 @@ func TestOnce(t *testing.T) {
 			_, err := webanalytics.NewClient(s).CreateRule(ctx, "a", "r", webanalytics.Rule{Host: "example.com"})
 			return err
 		},
+		"dynamic route": func() error {
+			_, err := aigateway.NewClient(s, "a").CreateRoute(ctx, "g", "night", []byte("[]"))
+			return err
+		},
+		"custom provider": func() error {
+			_, err := aigateway.NewClient(s, "a").AddCustomProvider(ctx, "Office", "office", "https://ai.example.net")
+			return err
+		},
 		"search instance": func() error {
 			_, err := aisearch.NewClient(s).Create(ctx, "a", aisearch.Instance{Ref: aisearch.Ref{Namespace: "default", ID: "docs"}})
 			return err
@@ -278,6 +287,8 @@ func TestGone(t *testing.T) {
 			return tunnels.NewClient(s).DeletePrivateRoute(ctx, "a", tunnels.PrivateRoute{ID: "r", Network: "10.0.0.0/8"})
 		},
 		"virtual network": func() error { return tunnels.NewClient(s).DeleteVirtualNetwork(ctx, "a", "n") },
+		"dynamic route":   func() error { return aigateway.NewClient(s, "a").DeleteRoute(ctx, "g", "r") },
+		"custom provider": func() error { return aigateway.NewClient(s, "a").DeleteCustomProvider(ctx, "p") },
 	} {
 		if err := remove(); err != nil {
 			t.Errorf("%s: %v", name, err)
