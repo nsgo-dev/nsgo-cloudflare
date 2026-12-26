@@ -71,7 +71,7 @@ func Value(cx *core.Scope, title string, text func() string) core.Node {
 	return ui.FormRow{Title: title, Value: text, Control: CopyButton(cx, title, text)}
 }
 
-// Aside is a FormRow's Control that says a word or a number, such as a share: beside a long Detail the row's own Value is cut to nothing.
+// Aside is a word or a number, such as a share, for a FormRow's Control that has more in it or a width of its own.
 func Aside(text func() string) core.Node {
 	return core.Text{ContentFunc: text, MaxLines: 1, Style: core.Style{FontSize: 13, Color: core.ColorTextMuted}}
 }

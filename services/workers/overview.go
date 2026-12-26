@@ -151,7 +151,7 @@ func (s *scriptPage) active(cx *core.Scope, get func() chunk[Deployment]) core.N
 		rows := core.Group{}
 		for _, share := range d.Shares {
 			rows = append(rows, ui.FormRow{TitleFunc: func() string { return s.versionName(share.VersionID) }, DetailFunc: func() string { return s.versionMessage(share.VersionID) },
-				Control: kit.Aside(func() string { return percent(cx, share.Percentage) })})
+				Value: func() string { return percent(cx, share.Percentage) }})
 		}
 		rows = append(rows, ui.FormRow{Title: locales.Deployed(cx), Value: func() string { return kit.Time(cx, d.Created) }})
 		if d.Author != "" {
