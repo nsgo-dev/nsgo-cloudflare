@@ -69,6 +69,12 @@ var Parameters = map[string][]string{
 	"DeleteManyTitle": {"n"},
 	"AndMore":         {"n"},
 	"DeletedMany":     {"n"},
+	"ShowAll":         {"what"},
+	"Answered":        {"code"},
+	"AnswerMissing":   {"code"},
+	"AnswerFailed":    {"code"},
+	"AnswerRefused":   {"code"},
+	"ServersSet":      {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -91,6 +97,12 @@ type Translation struct {
 	DeleteManyTitle func(n int) string
 	AndMore         func(n int) string
 	DeletedMany     func(n int) string
+	ShowAll         func(what string) string
+	Answered        func(code string) string
+	AnswerMissing   func(code string) string
+	AnswerFailed    func(code string) string
+	AnswerRefused   func(code string) string
+	ServersSet      func(n string) string
 }
 
 var supplyMu sync.Mutex
@@ -208,6 +220,37 @@ const (
 	textFile
 	textImportProxy
 	textImportProxyDetail
+	textQueries
+	textQueriesMissing
+	textQueriesFailed
+	textNoQueries
+	textCountBy
+	textAnswer
+	textSettings
+	textFlattenAll
+	textFlattenAllDetail
+	textPaidPlan
+	textMultiProvider
+	textMultiProviderDetail
+	textMultiProviderTitle
+	textMultiProviderText
+	textServers
+	textServersStandard
+	textServersAdvanced
+	textServersAccount
+	textServersTenant
+	textServersZone
+	textZoneMode
+	textModeStandard
+	textModeCdnOnly
+	textModeDnsOnly
+	textSoaRecord
+	textSoaPrimary
+	textSoaAdmin
+	textSoaRefresh
+	textSoaRetry
+	textSoaExpire
+	textSoaMissing
 	numTexts
 )
 
@@ -323,6 +366,37 @@ var keyOfText = [numTexts]string{
 	"file",
 	"importProxy",
 	"importProxyDetail",
+	"queries",
+	"queriesMissing",
+	"queriesFailed",
+	"noQueries",
+	"countBy",
+	"answer",
+	"settings",
+	"flattenAll",
+	"flattenAllDetail",
+	"paidPlan",
+	"multiProvider",
+	"multiProviderDetail",
+	"multiProviderTitle",
+	"multiProviderText",
+	"servers",
+	"serversStandard",
+	"serversAdvanced",
+	"serversAccount",
+	"serversTenant",
+	"serversZone",
+	"zoneMode",
+	"modeStandard",
+	"modeCdnOnly",
+	"modeDnsOnly",
+	"soaRecord",
+	"soaPrimary",
+	"soaAdmin",
+	"soaRefresh",
+	"soaRetry",
+	"soaExpire",
+	"soaMissing",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -436,6 +510,37 @@ Import
 File
 Proxy imported records
 A, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record.
+DNS queries
+No such name
+Errors
+No queries
+Count by
+Answer
+DNS settings
+Flatten all CNAME records
+Answers have addresses in place of the CNAME. A service that checks a CNAME record to verify the domain no longer finds it.
+Needs a paid plan
+Other DNS providers
+Keeps their NS records beside Cloudflare's name servers. With DNSSEC on, set up multi-signer DNSSEC first.
+Leave out other DNS providers?
+Answers no longer name their name servers, and the domain has to use only Cloudflare's.
+Name servers
+Cloudflare, standard
+Cloudflare, advanced
+The account's own
+The tenant's own
+This domain's own
+Mode
+Standard
+Proxy only
+DNS only
+SOA record
+Primary name server
+Administrator
+Refresh
+Retry
+Expire
+Negative caching
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -549,6 +654,37 @@ IPv4 和 IPv6
 文件
 代理导入的记录
 适用于 A、AAAA 和 CNAME 记录。文件中带有 cf-proxied 标签的记录以该标签为准。
+DNS 查询
+名称不存在
+错误
+没有查询
+统计方式
+应答
+DNS 设置
+展平所有 CNAME 记录
+应答中用地址代替 CNAME。通过检查 CNAME 记录来验证域名的服务将找不到它。
+需要付费计划
+其他 DNS 提供商
+在 Cloudflare 的名称服务器之外保留它们的 NS 记录。如果已开启 DNSSEC，请先设置多签名者 DNSSEC。
+不再包含其他 DNS 提供商？
+应答中将不再有它们的名称服务器，域名只能使用 Cloudflare 的名称服务器。
+名称服务器
+Cloudflare 标准
+Cloudflare 高级
+账户自定义
+租户自定义
+此域名自定义
+模式
+标准
+仅代理
+仅 DNS
+SOA 记录
+主名称服务器
+管理员
+刷新
+重试
+过期
+否定缓存
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -635,6 +771,12 @@ func init() {
 		i18n.MessageSpec{Key: "deleteManyTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "andMore", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "deletedMany", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "showAll", Params: []i18n.Param{{Name: "what", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answered", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answerMissing", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answerFailed", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "answerRefused", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "serversSet", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -709,6 +851,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeletedMany != nil {
 		s.DeletedMany = t.DeletedMany
+	}
+	if t.ShowAll != nil {
+		s.ShowAll = t.ShowAll
+	}
+	if t.Answered != nil {
+		s.Answered = t.Answered
+	}
+	if t.AnswerMissing != nil {
+		s.AnswerMissing = t.AnswerMissing
+	}
+	if t.AnswerFailed != nil {
+		s.AnswerFailed = t.AnswerFailed
+	}
+	if t.AnswerRefused != nil {
+		s.AnswerRefused = t.AnswerRefused
+	}
+	if t.ServersSet != nil {
+		s.ServersSet = t.ServersSet
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2234,3 +2394,478 @@ func ImportProxyDetail(cx *core.Scope) string { return textFor(cx, textImportPro
 
 // ImportProxyDetail is the package's ImportProxyDetail in the language of msgs.
 func (msgs Messages) ImportProxyDetail() string { return msgs.text(textImportProxyDetail) }
+
+// Queries says "DNS queries"
+// in the language the app shows under cx.
+func Queries(cx *core.Scope) string { return textFor(cx, textQueries) }
+
+// Queries is the package's Queries in the language of msgs.
+func (msgs Messages) Queries() string { return msgs.text(textQueries) }
+
+// QueriesMissing says "No such name"
+// in the language the app shows under cx.
+func QueriesMissing(cx *core.Scope) string { return textFor(cx, textQueriesMissing) }
+
+// QueriesMissing is the package's QueriesMissing in the language of msgs.
+func (msgs Messages) QueriesMissing() string { return msgs.text(textQueriesMissing) }
+
+// QueriesFailed says "Errors"
+// in the language the app shows under cx.
+func QueriesFailed(cx *core.Scope) string { return textFor(cx, textQueriesFailed) }
+
+// QueriesFailed is the package's QueriesFailed in the language of msgs.
+func (msgs Messages) QueriesFailed() string { return msgs.text(textQueriesFailed) }
+
+// NoQueries says "No queries"
+// in the language the app shows under cx.
+func NoQueries(cx *core.Scope) string { return textFor(cx, textNoQueries) }
+
+// NoQueries is the package's NoQueries in the language of msgs.
+func (msgs Messages) NoQueries() string { return msgs.text(textNoQueries) }
+
+// CountBy says "Count by"
+// in the language the app shows under cx.
+func CountBy(cx *core.Scope) string { return textFor(cx, textCountBy) }
+
+// CountBy is the package's CountBy in the language of msgs.
+func (msgs Messages) CountBy() string { return msgs.text(textCountBy) }
+
+// Answer says "Answer"
+// in the language the app shows under cx.
+func Answer(cx *core.Scope) string { return textFor(cx, textAnswer) }
+
+// Answer is the package's Answer in the language of msgs.
+func (msgs Messages) Answer() string { return msgs.text(textAnswer) }
+
+// ShowAll says "Stop showing only {what}"
+// in the language the app shows under cx.
+func ShowAll(cx *core.Scope, what string) string { return For(cx).ShowAll(what) }
+
+// ShowAll is the package's ShowAll in the language of msgs.
+func (msgs Messages) ShowAll(what string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ShowAll(what))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "showAll", what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ShowAll; f != nil {
+					return f(what)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "showAll", what); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ShowAll; f != nil {
+					return f(what)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Stop showing only " + msgs.arg(what)
+		case "zh-Hans":
+			return "不再只显示 " + what
+		}
+	}
+}
+
+// Answered says "Answered ({code})"
+// in the language the app shows under cx.
+func Answered(cx *core.Scope, code string) string { return For(cx).Answered(code) }
+
+// Answered is the package's Answered in the language of msgs.
+func (msgs Messages) Answered(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Answered(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answered", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Answered; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answered", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Answered; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Answered (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "已应答（" + code + "）"
+		}
+	}
+}
+
+// AnswerMissing says "No such name ({code})"
+// in the language the app shows under cx.
+func AnswerMissing(cx *core.Scope, code string) string { return For(cx).AnswerMissing(code) }
+
+// AnswerMissing is the package's AnswerMissing in the language of msgs.
+func (msgs Messages) AnswerMissing(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AnswerMissing(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answerMissing", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AnswerMissing; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answerMissing", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AnswerMissing; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "No such name (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "名称不存在（" + code + "）"
+		}
+	}
+}
+
+// AnswerFailed says "Server failure ({code})"
+// in the language the app shows under cx.
+func AnswerFailed(cx *core.Scope, code string) string { return For(cx).AnswerFailed(code) }
+
+// AnswerFailed is the package's AnswerFailed in the language of msgs.
+func (msgs Messages) AnswerFailed(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AnswerFailed(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answerFailed", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AnswerFailed; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answerFailed", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AnswerFailed; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Server failure (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "服务器故障（" + code + "）"
+		}
+	}
+}
+
+// AnswerRefused says "Refused ({code})"
+// in the language the app shows under cx.
+func AnswerRefused(cx *core.Scope, code string) string { return For(cx).AnswerRefused(code) }
+
+// AnswerRefused is the package's AnswerRefused in the language of msgs.
+func (msgs Messages) AnswerRefused(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AnswerRefused(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "answerRefused", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AnswerRefused; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "answerRefused", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AnswerRefused; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Refused (" + msgs.arg(code) + ")"
+		case "zh-Hans":
+			return "已拒绝（" + code + "）"
+		}
+	}
+}
+
+// Settings says "DNS settings"
+// in the language the app shows under cx.
+func Settings(cx *core.Scope) string { return textFor(cx, textSettings) }
+
+// Settings is the package's Settings in the language of msgs.
+func (msgs Messages) Settings() string { return msgs.text(textSettings) }
+
+// FlattenAll says "Flatten all CNAME records"
+// in the language the app shows under cx.
+func FlattenAll(cx *core.Scope) string { return textFor(cx, textFlattenAll) }
+
+// FlattenAll is the package's FlattenAll in the language of msgs.
+func (msgs Messages) FlattenAll() string { return msgs.text(textFlattenAll) }
+
+// FlattenAllDetail says "Answers have addresses in place of the CNAME. A service that checks a CNAME record to verify the domain no longer finds it."
+// in the language the app shows under cx.
+func FlattenAllDetail(cx *core.Scope) string { return textFor(cx, textFlattenAllDetail) }
+
+// FlattenAllDetail is the package's FlattenAllDetail in the language of msgs.
+func (msgs Messages) FlattenAllDetail() string { return msgs.text(textFlattenAllDetail) }
+
+// PaidPlan says "Needs a paid plan"
+// in the language the app shows under cx.
+func PaidPlan(cx *core.Scope) string { return textFor(cx, textPaidPlan) }
+
+// PaidPlan is the package's PaidPlan in the language of msgs.
+func (msgs Messages) PaidPlan() string { return msgs.text(textPaidPlan) }
+
+// MultiProvider says "Other DNS providers"
+// in the language the app shows under cx.
+func MultiProvider(cx *core.Scope) string { return textFor(cx, textMultiProvider) }
+
+// MultiProvider is the package's MultiProvider in the language of msgs.
+func (msgs Messages) MultiProvider() string { return msgs.text(textMultiProvider) }
+
+// MultiProviderDetail says "Keeps their NS records beside Cloudflare's name servers. With DNSSEC on, set up multi-signer DNSSEC first."
+// in the language the app shows under cx.
+func MultiProviderDetail(cx *core.Scope) string { return textFor(cx, textMultiProviderDetail) }
+
+// MultiProviderDetail is the package's MultiProviderDetail in the language of msgs.
+func (msgs Messages) MultiProviderDetail() string { return msgs.text(textMultiProviderDetail) }
+
+// MultiProviderTitle says "Leave out other DNS providers?"
+// in the language the app shows under cx.
+func MultiProviderTitle(cx *core.Scope) string { return textFor(cx, textMultiProviderTitle) }
+
+// MultiProviderTitle is the package's MultiProviderTitle in the language of msgs.
+func (msgs Messages) MultiProviderTitle() string { return msgs.text(textMultiProviderTitle) }
+
+// MultiProviderText says "Answers no longer name their name servers, and the domain has to use only Cloudflare's."
+// in the language the app shows under cx.
+func MultiProviderText(cx *core.Scope) string { return textFor(cx, textMultiProviderText) }
+
+// MultiProviderText is the package's MultiProviderText in the language of msgs.
+func (msgs Messages) MultiProviderText() string { return msgs.text(textMultiProviderText) }
+
+// Servers says "Name servers"
+// in the language the app shows under cx.
+func Servers(cx *core.Scope) string { return textFor(cx, textServers) }
+
+// Servers is the package's Servers in the language of msgs.
+func (msgs Messages) Servers() string { return msgs.text(textServers) }
+
+// ServersStandard says "Cloudflare, standard"
+// in the language the app shows under cx.
+func ServersStandard(cx *core.Scope) string { return textFor(cx, textServersStandard) }
+
+// ServersStandard is the package's ServersStandard in the language of msgs.
+func (msgs Messages) ServersStandard() string { return msgs.text(textServersStandard) }
+
+// ServersAdvanced says "Cloudflare, advanced"
+// in the language the app shows under cx.
+func ServersAdvanced(cx *core.Scope) string { return textFor(cx, textServersAdvanced) }
+
+// ServersAdvanced is the package's ServersAdvanced in the language of msgs.
+func (msgs Messages) ServersAdvanced() string { return msgs.text(textServersAdvanced) }
+
+// ServersAccount says "The account's own"
+// in the language the app shows under cx.
+func ServersAccount(cx *core.Scope) string { return textFor(cx, textServersAccount) }
+
+// ServersAccount is the package's ServersAccount in the language of msgs.
+func (msgs Messages) ServersAccount() string { return msgs.text(textServersAccount) }
+
+// ServersTenant says "The tenant's own"
+// in the language the app shows under cx.
+func ServersTenant(cx *core.Scope) string { return textFor(cx, textServersTenant) }
+
+// ServersTenant is the package's ServersTenant in the language of msgs.
+func (msgs Messages) ServersTenant() string { return msgs.text(textServersTenant) }
+
+// ServersZone says "This domain's own"
+// in the language the app shows under cx.
+func ServersZone(cx *core.Scope) string { return textFor(cx, textServersZone) }
+
+// ServersZone is the package's ServersZone in the language of msgs.
+func (msgs Messages) ServersZone() string { return msgs.text(textServersZone) }
+
+// ServersSet says "Set {n}"
+// in the language the app shows under cx.
+func ServersSet(cx *core.Scope, n string) string { return For(cx).ServersSet(n) }
+
+// ServersSet is the package's ServersSet in the language of msgs.
+func (msgs Messages) ServersSet(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ServersSet(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "serversSet", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ServersSet; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "serversSet", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ServersSet; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Set " + msgs.arg(n)
+		case "zh-Hans":
+			return "第 " + n + " 组"
+		}
+	}
+}
+
+// ZoneMode says "Mode"
+// in the language the app shows under cx.
+func ZoneMode(cx *core.Scope) string { return textFor(cx, textZoneMode) }
+
+// ZoneMode is the package's ZoneMode in the language of msgs.
+func (msgs Messages) ZoneMode() string { return msgs.text(textZoneMode) }
+
+// ModeStandard says "Standard"
+// in the language the app shows under cx.
+func ModeStandard(cx *core.Scope) string { return textFor(cx, textModeStandard) }
+
+// ModeStandard is the package's ModeStandard in the language of msgs.
+func (msgs Messages) ModeStandard() string { return msgs.text(textModeStandard) }
+
+// ModeCdnOnly says "Proxy only"
+// in the language the app shows under cx.
+func ModeCdnOnly(cx *core.Scope) string { return textFor(cx, textModeCdnOnly) }
+
+// ModeCdnOnly is the package's ModeCdnOnly in the language of msgs.
+func (msgs Messages) ModeCdnOnly() string { return msgs.text(textModeCdnOnly) }
+
+// ModeDnsOnly says "DNS only"
+// in the language the app shows under cx.
+func ModeDnsOnly(cx *core.Scope) string { return textFor(cx, textModeDnsOnly) }
+
+// ModeDnsOnly is the package's ModeDnsOnly in the language of msgs.
+func (msgs Messages) ModeDnsOnly() string { return msgs.text(textModeDnsOnly) }
+
+// SoaRecord says "SOA record"
+// in the language the app shows under cx.
+func SoaRecord(cx *core.Scope) string { return textFor(cx, textSoaRecord) }
+
+// SoaRecord is the package's SoaRecord in the language of msgs.
+func (msgs Messages) SoaRecord() string { return msgs.text(textSoaRecord) }
+
+// SoaPrimary says "Primary name server"
+// in the language the app shows under cx.
+func SoaPrimary(cx *core.Scope) string { return textFor(cx, textSoaPrimary) }
+
+// SoaPrimary is the package's SoaPrimary in the language of msgs.
+func (msgs Messages) SoaPrimary() string { return msgs.text(textSoaPrimary) }
+
+// SoaAdmin says "Administrator"
+// in the language the app shows under cx.
+func SoaAdmin(cx *core.Scope) string { return textFor(cx, textSoaAdmin) }
+
+// SoaAdmin is the package's SoaAdmin in the language of msgs.
+func (msgs Messages) SoaAdmin() string { return msgs.text(textSoaAdmin) }
+
+// SoaRefresh says "Refresh"
+// in the language the app shows under cx.
+func SoaRefresh(cx *core.Scope) string { return textFor(cx, textSoaRefresh) }
+
+// SoaRefresh is the package's SoaRefresh in the language of msgs.
+func (msgs Messages) SoaRefresh() string { return msgs.text(textSoaRefresh) }
+
+// SoaRetry says "Retry"
+// in the language the app shows under cx.
+func SoaRetry(cx *core.Scope) string { return textFor(cx, textSoaRetry) }
+
+// SoaRetry is the package's SoaRetry in the language of msgs.
+func (msgs Messages) SoaRetry() string { return msgs.text(textSoaRetry) }
+
+// SoaExpire says "Expire"
+// in the language the app shows under cx.
+func SoaExpire(cx *core.Scope) string { return textFor(cx, textSoaExpire) }
+
+// SoaExpire is the package's SoaExpire in the language of msgs.
+func (msgs Messages) SoaExpire() string { return msgs.text(textSoaExpire) }
+
+// SoaMissing says "Negative caching"
+// in the language the app shows under cx.
+func SoaMissing(cx *core.Scope) string { return textFor(cx, textSoaMissing) }
+
+// SoaMissing is the package's SoaMissing in the language of msgs.
+func (msgs Messages) SoaMissing() string { return msgs.text(textSoaMissing) }
