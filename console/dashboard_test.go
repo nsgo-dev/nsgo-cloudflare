@@ -75,6 +75,7 @@ func TestParseDashboardURL(t *testing.T) {
 		"/example.com/security/security-rules":                {Service: "zones", Item: "example.com", Page: "firewall"},
 		"/example.com/security/settings":                      {Service: "zones", Item: "example.com", Page: "security"},
 		"/example.com/ssl-tls/custom-hostnames":               {Service: "zones", Item: "example.com", Page: "customhostnames"},
+		"/example.com/traffic/load-balancing":                 {Service: "zones", Item: "example.com", Page: "loadbalancing"},
 		"/example.com/web3":                                   {Service: "zones", Item: "example.com"},
 		"/workers/services/view/acme-api/production/settings": {Service: "workers", Item: "acme-api"},
 		"/workers/workflows/onboarding/instance/42":           {Service: "workflows", Item: "onboarding"},
@@ -186,7 +187,7 @@ func TestDashboardZonePages(t *testing.T) {
 	app.Press("id:service-zones")
 	app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 	app.Press("id:zone-" + cftest.ZoneID)
-	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "health": "traffic/health-checks", "rules": "rules/overview", "firewall": "security/security-rules", "customhostnames": "ssl-tls/custom-hostnames"} {
+	for page, want := range map[string]string{"dns": "dns/records", "email": "email/routing", "caching": "caching/configuration", "ssl": "ssl-tls", "speed": "speed/optimization", "health": "traffic/health-checks", "rules": "rules/overview", "firewall": "security/security-rules", "loadbalancing": "load-balancing", "customhostnames": "ssl-tls/custom-hostnames"} {
 		app.WaitFor("id:page-"+page, 5*time.Second)
 		app.ScrollIntoView("id:page-" + page)
 		app.Press("id:page-" + page)
@@ -196,7 +197,12 @@ func TestDashboardZonePages(t *testing.T) {
 		if page == "dns" {
 			menu = "id:dns >> label:More"
 		}
-		opens(t, app, menu, dash+`example\.com/`+want)
+		at := dash + `example\.com/` + want
+		if page == "loadbalancing" {
+			// The account has its pools, and the dashboard one page for them all.
+			at = dash + want
+		}
+		opens(t, app, menu, at)
 		app.Back()
 	}
 }

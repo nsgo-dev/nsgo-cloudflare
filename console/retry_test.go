@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/lists"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
@@ -69,6 +70,18 @@ func TestOnce(t *testing.T) {
 		},
 		"client certificate": func() error {
 			_, _, err := zones.NewClient(s).CreateClientCertificate(ctx, "z", "kiosk", zones.KeyECDSA, 90)
+			return err
+		},
+		"monitor": func() error {
+			_, err := loadbalancing.NewClient(s).CreateMonitor(ctx, "a", loadbalancing.Monitor{Type: loadbalancing.CheckTCP, Port: 22})
+			return err
+		},
+		"pool": func() error {
+			_, err := loadbalancing.NewClient(s).CreatePool(ctx, "a", loadbalancing.Pool{Name: "shop"})
+			return err
+		},
+		"load balancer": func() error {
+			_, err := loadbalancing.NewClient(s).CreateBalancer(ctx, "z", loadbalancing.Balancer{Name: "shop.example.com"})
 			return err
 		},
 		"custom hostname": func() error {
@@ -208,6 +221,9 @@ func TestGone(t *testing.T) {
 		"health":        func() error { return zones.NewClient(s).DeleteHealthCheck(ctx, "z", "h") },
 		"certificate":   func() error { return zones.NewClient(s).RevokeOriginCertificate(ctx, "c") },
 		"own cert":      func() error { return zones.NewClient(s).DeleteCustomCertificate(ctx, "z", "c") },
+		"balancer":      func() error { return loadbalancing.NewClient(s).DeleteBalancer(ctx, "z", "b") },
+		"pool":          func() error { return loadbalancing.NewClient(s).DeletePool(ctx, "a", "p") },
+		"monitor":       func() error { return loadbalancing.NewClient(s).DeleteMonitor(ctx, "a", "m") },
 		"hostname":      func() error { return customhostnames.NewClient(s).Delete(ctx, "z", "h") },
 		"fallback":      func() error { return customhostnames.NewClient(s).DeleteFallback(ctx, "z") },
 		"record":        func() error { return dns.NewClient(s).Delete(ctx, "z", "r") },

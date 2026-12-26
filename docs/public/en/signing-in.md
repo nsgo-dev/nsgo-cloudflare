@@ -62,6 +62,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | For | Permission |
 | --- | --- |
 | Stored logs of Workers | **Workers Observability: Read** |
+| Load balancing of a website | **Load Balancers: Edit**, and **Load Balancing: Monitors and Pools: Edit** among the account's |
 | Bot settings of Firewall | **Bot Management: Edit** |
 | URL normalization of Rules | **Sanitize: Edit** |
 | Custom errors and error pages of Rules | **Custom Error Rules: Edit**, **Custom Pages: Edit** |

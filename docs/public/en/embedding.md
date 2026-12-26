@@ -45,7 +45,7 @@ Until there is a release, this also moves NSGo in your `go.mod` to the nightly t
 
 ## Show one service
 
-Views of an account take `Session` and `AccountID`. Those of a website take `Session`, `ZoneID` and `ZoneName`, and `email.View` takes `AccountID` too. [Services](services.md) lists the packages of each kind, and [Find the IDs](clients.md#find-the-ids) says where the IDs come from.
+Views of an account take `Session` and `AccountID`. Those of a website take `Session`, `ZoneID` and `ZoneName`, and `email.View` and `loadbalancing.View` take `AccountID` too. [Services](services.md) lists the packages of each kind, and [Find the IDs](clients.md#find-the-ids) says where the IDs come from.
 
 Some take more:
 
@@ -60,7 +60,7 @@ Some take more:
 | `Page` | `zones` | Opens the page with this ID over the overview of the website `Item` |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
 
-`zones.Pages()` has DNS, caching, SSL/TLS, security, speed and health checks. Append a `zones.Page` for others, such as `email`, `rules`, `firewall`, `customhostnames` or your own; the console already shows those, and [takes yours](#add-a-page-to-each-website).
+`zones.Pages()` has DNS, caching, SSL/TLS, security, speed and health checks. Append a `zones.Page` for others, such as `email`, `rules`, `firewall`, `loadbalancing`, `customhostnames` or your own; the console already shows those, and [takes yours](#add-a-page-to-each-website).
 
 ## Show the console
 

@@ -62,6 +62,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 用于 | 权限 |
 | --- | --- |
 | Workers 保存的日志 | **Workers Observability: Read** |
+| 网站的负载均衡 | **Load Balancers: Edit**，以及账户权限里的 **Load Balancing: Monitors and Pools: Edit** |
 | 防火墙的自动程序设置 | **Bot Management: Edit** |
 | 规则里的 URL 规范化 | **Sanitize: Edit** |
 | 规则里的自定义错误和错误页面 | **Custom Error Rules: Edit**、**Custom Pages: Edit** |
