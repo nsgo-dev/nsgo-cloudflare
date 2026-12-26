@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
-	"github.com/nsgo-dev/nsgo/desktop"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/apps/flaredeck/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
@@ -67,6 +66,10 @@ func (s *state) openLinks(links []string) {
 	if len(links) == 0 {
 		return
 	}
+	if len(s.windows) == 0 {
+		// The lock, the sign-in page and the notice about a link that leads nowhere need one to show in.
+		s.openFirst(func(*window) {})
+	}
 	l, ok := parseLink(links[len(links)-1])
 	if !ok || !slices.ContainsFunc(s.all, func(v console.Service) bool { return v.ID == l.place.Service }) {
 		s.notice.Set(locales.LinkUnknown(s.app))
@@ -81,40 +84,35 @@ func (s *state) followLinks() {
 	followed := 0
 	s.app.Effect(func() {
 		l, ses := s.link.Get(), s.session.Get()
-		if l == nil || ses == nil || s.lock.locked.Get() || len(s.windows) == 0 {
+		if l == nil || ses == nil || s.lock.locked.Get() {
 			return
 		}
 		s.link.Set(nil)
 		followed++
 		this := followed
-		w := s.windows[0]
-		if m := desktop.MainWindow(s.app); m != nil {
-			w = s.windows[max(slices.IndexFunc(s.windows, func(o *window) bool { return o.self == m }), 0)]
-		}
-		if w.self != nil {
-			w.self.Focus()
-		}
-		if l.account == "" || l.account == w.account.GetUntracked() {
-			w.lead(*l)
-			return
-		}
-		// The console shows its first account for one that it does not know.
-		var ctx context.Context
-		s.app.Run(func() { ctx = s.app.Context() })
-		go func() {
-			accounts, err := ses.Accounts(ctx)
-			s.app.Post(func() {
-				switch {
-				case s.session.GetUntracked() != ses || ctx.Err() != nil || followed != this:
-				case err != nil:
-					s.notice.Set(session.Message(err))
-				case !slices.ContainsFunc(accounts, func(a session.Account) bool { return a.ID == l.account }):
-					s.notice.Set(locales.LinkElsewhere(s.app))
-				default:
-					w.lead(*l)
-				}
-			})
-		}()
+		s.present(func(w *window) {
+			if l.account == "" || l.account == w.account.GetUntracked() {
+				w.lead(*l)
+				return
+			}
+			// The console shows its first account for one that it does not know.
+			var ctx context.Context
+			s.app.Run(func() { ctx = s.app.Context() })
+			go func() {
+				accounts, err := ses.Accounts(ctx)
+				s.app.Post(func() {
+					switch {
+					case s.session.GetUntracked() != ses || ctx.Err() != nil || followed != this:
+					case err != nil:
+						s.notice.Set(session.Message(err))
+					case !slices.ContainsFunc(accounts, func(a session.Account) bool { return a.ID == l.account }):
+						s.notice.Set(locales.LinkElsewhere(s.app))
+					default:
+						w.lead(*l)
+					}
+				})
+			}()
+		})
 	})
 }
 

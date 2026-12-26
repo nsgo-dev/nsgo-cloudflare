@@ -60,18 +60,23 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"KeptOnlyNow":  {"detail"},
-	"NotRead":      {"detail"},
-	"StillKept":    {"detail"},
-	"MoveUp":       {"name"},
-	"MoveDown":     {"name"},
-	"AfterMinutes": {"n"},
-	"ProxyFailed":  {"detail"},
-	"ProxyNotKept": {"detail"},
-	"Incident":     {"name"},
-	"Incidents":    {"name", "n"},
-	"CrashReports": {"n"},
-	"NotSaved":     {"detail"},
+	"KeptOnlyNow":       {"detail"},
+	"NotRead":           {"detail"},
+	"StillKept":         {"detail"},
+	"MoveUp":            {"name"},
+	"MoveDown":          {"name"},
+	"AfterMinutes":      {"n"},
+	"ProxyFailed":       {"detail"},
+	"ProxyNotKept":      {"detail"},
+	"Incident":          {"name"},
+	"Incidents":         {"name", "n"},
+	"CrashReports":      {"n"},
+	"NotSaved":          {"detail"},
+	"TunnelsDown":       {"n"},
+	"WebsitesInactive":  {"n"},
+	"DeploymentsFailed": {"n"},
+	"PurgeTitle":        {"name"},
+	"Purged":            {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -79,19 +84,24 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts        map[string]string
-	KeptOnlyNow  func(detail string) string
-	NotRead      func(detail string) string
-	StillKept    func(detail string) string
-	MoveUp       func(name string) string
-	MoveDown     func(name string) string
-	AfterMinutes func(n int) string
-	ProxyFailed  func(detail string) string
-	ProxyNotKept func(detail string) string
-	Incident     func(name string) string
-	Incidents    func(name string, n int) string
-	CrashReports func(n int) string
-	NotSaved     func(detail string) string
+	Texts             map[string]string
+	KeptOnlyNow       func(detail string) string
+	NotRead           func(detail string) string
+	StillKept         func(detail string) string
+	MoveUp            func(name string) string
+	MoveDown          func(name string) string
+	AfterMinutes      func(n int) string
+	ProxyFailed       func(detail string) string
+	ProxyNotKept      func(detail string) string
+	Incident          func(name string) string
+	Incidents         func(name string, n int) string
+	CrashReports      func(n int) string
+	NotSaved          func(detail string) string
+	TunnelsDown       func(n int) string
+	WebsitesInactive  func(n int) string
+	DeploymentsFailed func(n int) string
+	PurgeTitle        func(name string) string
+	Purged            func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -180,6 +190,21 @@ const (
 	textSaveLog
 	textSaveCrashes
 	textCrashed
+	textTrayMenuBar
+	textTraySystem
+	textTrayStays
+	textTrayMissing
+	textSignedOut
+	textChecking
+	textAllWell
+	textNotAll
+	textNotAsked
+	textNothingToCheck
+	textOpenApp
+	textQuitApp
+	textPurgeCache
+	textPurgeText
+	textPurgeEverything
 	numTexts
 )
 
@@ -266,6 +291,21 @@ var keyOfText = [numTexts]string{
 	"saveLog",
 	"saveCrashes",
 	"crashed",
+	"trayMenuBar",
+	"traySystem",
+	"trayStays",
+	"trayMissing",
+	"signedOut",
+	"checking",
+	"allWell",
+	"notAll",
+	"notAsked",
+	"nothingToCheck",
+	"openApp",
+	"quitApp",
+	"purgeCache",
+	"purgeText",
+	"purgeEverything",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -350,6 +390,21 @@ Log so far
 Save the diagnostic log
 Save the crash reports
 Flaredeck closed unexpectedly the last time. You can save the report, to pass on with a description of the problem.
+Show in the menu bar
+Show in the system tray
+Keeps Flaredeck running without a window
+This desktop has no place for the icon now, so Flaredeck still quits with its last window.
+Signed out
+Checking…
+All well
+Not everything could be checked
+Cloudflare could not be asked
+Nothing to check
+Open Flaredeck
+Quit Flaredeck
+Purge cache
+Your server answers every request until the cache fills again.
+Purge everything
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -434,6 +489,21 @@ https://nsgo.dev/zh/cloudflare/docs/
 保存诊断日志
 保存崩溃报告
 Flaredeck 上次意外退出。你可以保存报告，反馈问题时一并提供。
+在菜单栏中显示
+在系统托盘中显示
+没有窗口时 Flaredeck 也会继续运行
+当前桌面没有地方显示图标，关闭最后一个窗口时 Flaredeck 仍会退出。
+未登录
+正在检查…
+一切正常
+部分内容未能检查
+未能向 Cloudflare 查询
+没有要检查的内容
+打开 Flaredeck
+退出 Flaredeck
+清除缓存
+缓存重新填满之前，所有请求都由你的服务器响应。
+清除全部
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -518,6 +588,11 @@ func init() {
 		i18n.MessageSpec{Key: "incidents", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "crashReports", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "notSaved", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "tunnelsDown", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "websitesInactive", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "deploymentsFailed", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "purgeTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "purged", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -586,6 +661,21 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NotSaved != nil {
 		s.NotSaved = t.NotSaved
+	}
+	if t.TunnelsDown != nil {
+		s.TunnelsDown = t.TunnelsDown
+	}
+	if t.WebsitesInactive != nil {
+		s.WebsitesInactive = t.WebsitesInactive
+	}
+	if t.DeploymentsFailed != nil {
+		s.DeploymentsFailed = t.DeploymentsFailed
+	}
+	if t.PurgeTitle != nil {
+		s.PurgeTitle = t.PurgeTitle
+	}
+	if t.Purged != nil {
+		s.Purged = t.Purged
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1748,6 +1838,379 @@ func (msgs Messages) NotSaved(detail string) string {
 			return "The file could not be saved. " + msgs.arg(detail)
 		case "zh-Hans":
 			return "无法保存文件。" + detail
+		}
+	}
+}
+
+// TrayMenuBar says "Show in the menu bar"
+// in the language the app shows under cx.
+func TrayMenuBar(cx *core.Scope) string { return textFor(cx, textTrayMenuBar) }
+
+// TrayMenuBar is the package's TrayMenuBar in the language of msgs.
+func (msgs Messages) TrayMenuBar() string { return msgs.text(textTrayMenuBar) }
+
+// TraySystem says "Show in the system tray"
+// in the language the app shows under cx.
+func TraySystem(cx *core.Scope) string { return textFor(cx, textTraySystem) }
+
+// TraySystem is the package's TraySystem in the language of msgs.
+func (msgs Messages) TraySystem() string { return msgs.text(textTraySystem) }
+
+// TrayStays says "Keeps Flaredeck running without a window"
+// in the language the app shows under cx.
+func TrayStays(cx *core.Scope) string { return textFor(cx, textTrayStays) }
+
+// TrayStays is the package's TrayStays in the language of msgs.
+func (msgs Messages) TrayStays() string { return msgs.text(textTrayStays) }
+
+// TrayMissing says "This desktop has no place for the icon now, so Flaredeck still quits with its last window."
+// in the language the app shows under cx.
+func TrayMissing(cx *core.Scope) string { return textFor(cx, textTrayMissing) }
+
+// TrayMissing is the package's TrayMissing in the language of msgs.
+func (msgs Messages) TrayMissing() string { return msgs.text(textTrayMissing) }
+
+// SignedOut says "Signed out"
+// in the language the app shows under cx.
+func SignedOut(cx *core.Scope) string { return textFor(cx, textSignedOut) }
+
+// SignedOut is the package's SignedOut in the language of msgs.
+func (msgs Messages) SignedOut() string { return msgs.text(textSignedOut) }
+
+// Checking says "Checking…"
+// in the language the app shows under cx.
+func Checking(cx *core.Scope) string { return textFor(cx, textChecking) }
+
+// Checking is the package's Checking in the language of msgs.
+func (msgs Messages) Checking() string { return msgs.text(textChecking) }
+
+// AllWell says "All well"
+// in the language the app shows under cx.
+func AllWell(cx *core.Scope) string { return textFor(cx, textAllWell) }
+
+// AllWell is the package's AllWell in the language of msgs.
+func (msgs Messages) AllWell() string { return msgs.text(textAllWell) }
+
+// TunnelsDown says "{n, plural, one {# tunnel lost connections} other {# tunnels lost connections}}"
+// in the language the app shows under cx.
+func TunnelsDown(cx *core.Scope, n int) string { return For(cx).TunnelsDown(n) }
+
+// TunnelsDown is the package's TunnelsDown in the language of msgs.
+func (msgs Messages) TunnelsDown(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TunnelsDown(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "tunnelsDown", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TunnelsDown; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "tunnelsDown", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TunnelsDown; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" tunnel lost connections")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" tunnels lost connections")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条隧道失去连接")
+			}
+			return b.String()
+		}
+	}
+}
+
+// WebsitesInactive says "{n, plural, one {# website not active} other {# websites not active}}"
+// in the language the app shows under cx.
+func WebsitesInactive(cx *core.Scope, n int) string { return For(cx).WebsitesInactive(n) }
+
+// WebsitesInactive is the package's WebsitesInactive in the language of msgs.
+func (msgs Messages) WebsitesInactive(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WebsitesInactive(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "websitesInactive", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WebsitesInactive; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "websitesInactive", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WebsitesInactive; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" website not active")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" websites not active")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个网站未生效")
+			}
+			return b.String()
+		}
+	}
+}
+
+// DeploymentsFailed says "{n, plural, one {# deployment failed} other {# deployments failed}}"
+// in the language the app shows under cx.
+func DeploymentsFailed(cx *core.Scope, n int) string { return For(cx).DeploymentsFailed(n) }
+
+// DeploymentsFailed is the package's DeploymentsFailed in the language of msgs.
+func (msgs Messages) DeploymentsFailed(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeploymentsFailed(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deploymentsFailed", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeploymentsFailed; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deploymentsFailed", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeploymentsFailed; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" deployment failed")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" deployments failed")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个部署失败")
+			}
+			return b.String()
+		}
+	}
+}
+
+// NotAll says "Not everything could be checked"
+// in the language the app shows under cx.
+//
+// Follows what was found, or stands alone when nothing was.
+func NotAll(cx *core.Scope) string { return textFor(cx, textNotAll) }
+
+// NotAll is the package's NotAll in the language of msgs.
+func (msgs Messages) NotAll() string { return msgs.text(textNotAll) }
+
+// NotAsked says "Cloudflare could not be asked"
+// in the language the app shows under cx.
+func NotAsked(cx *core.Scope) string { return textFor(cx, textNotAsked) }
+
+// NotAsked is the package's NotAsked in the language of msgs.
+func (msgs Messages) NotAsked() string { return msgs.text(textNotAsked) }
+
+// NothingToCheck says "Nothing to check"
+// in the language the app shows under cx.
+//
+// The user has taken all that is checked out of the sidebar.
+func NothingToCheck(cx *core.Scope) string { return textFor(cx, textNothingToCheck) }
+
+// NothingToCheck is the package's NothingToCheck in the language of msgs.
+func (msgs Messages) NothingToCheck() string { return msgs.text(textNothingToCheck) }
+
+// OpenApp says "Open Flaredeck"
+// in the language the app shows under cx.
+func OpenApp(cx *core.Scope) string { return textFor(cx, textOpenApp) }
+
+// OpenApp is the package's OpenApp in the language of msgs.
+func (msgs Messages) OpenApp() string { return msgs.text(textOpenApp) }
+
+// QuitApp says "Quit Flaredeck"
+// in the language the app shows under cx.
+func QuitApp(cx *core.Scope) string { return textFor(cx, textQuitApp) }
+
+// QuitApp is the package's QuitApp in the language of msgs.
+func (msgs Messages) QuitApp() string { return msgs.text(textQuitApp) }
+
+// PurgeCache says "Purge cache"
+// in the language the app shows under cx.
+func PurgeCache(cx *core.Scope) string { return textFor(cx, textPurgeCache) }
+
+// PurgeCache is the package's PurgeCache in the language of msgs.
+func (msgs Messages) PurgeCache() string { return msgs.text(textPurgeCache) }
+
+// PurgeTitle says "Purge everything cached for {name}?"
+// in the language the app shows under cx.
+//
+// name is a website.
+func PurgeTitle(cx *core.Scope, name string) string { return For(cx).PurgeTitle(name) }
+
+// PurgeTitle is the package's PurgeTitle in the language of msgs.
+func (msgs Messages) PurgeTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.PurgeTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "purgeTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].PurgeTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "purgeTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].PurgeTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Purge everything cached for " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "清除 " + name + " 的全部缓存？"
+		}
+	}
+}
+
+// PurgeText says "Your server answers every request until the cache fills again."
+// in the language the app shows under cx.
+func PurgeText(cx *core.Scope) string { return textFor(cx, textPurgeText) }
+
+// PurgeText is the package's PurgeText in the language of msgs.
+func (msgs Messages) PurgeText() string { return msgs.text(textPurgeText) }
+
+// PurgeEverything says "Purge everything"
+// in the language the app shows under cx.
+func PurgeEverything(cx *core.Scope) string { return textFor(cx, textPurgeEverything) }
+
+// PurgeEverything is the package's PurgeEverything in the language of msgs.
+func (msgs Messages) PurgeEverything() string { return msgs.text(textPurgeEverything) }
+
+// Purged says "The cache of {name} is purged."
+// in the language the app shows under cx.
+//
+// name is a website.
+func Purged(cx *core.Scope, name string) string { return For(cx).Purged(name) }
+
+// Purged is the package's Purged in the language of msgs.
+func (msgs Messages) Purged(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Purged(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "purged", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Purged; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "purged", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Purged; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The cache of " + msgs.arg(name) + " is purged."
+		case "zh-Hans":
+			return name + " 的缓存已清除。"
 		}
 	}
 }

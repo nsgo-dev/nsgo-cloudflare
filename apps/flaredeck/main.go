@@ -36,6 +36,8 @@ type state struct {
 	// session is who is signed in, nil at the sign-in page; demo says it is the sample account's.
 	session *core.Signal[*session.Session]
 	demo    *core.Signal[bool]
+	// reach are the accounts that the session gets at, none while Cloudflare has not told.
+	reach *core.Signal[[]session.Account]
 	// loading holds the first view back until the keychain answered.
 	loading *core.Signal[bool]
 	// link is the one to follow once it can be.
@@ -65,6 +67,7 @@ type state struct {
 	toldCrash preference[int64]
 	// numbered is how many windows there were, each of which has its number.
 	numbered int
+	tray     tray
 }
 
 // App runs once as the app starts.
@@ -87,7 +90,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), all: console.Services(), link: core.NewSignal[*link](app, nil), storedPlace: core.NewPersisted(app, "console.place", console.Place{}, core.PersistOptions{}), storedAccount: core.NewPersisted(app, "console.account", "", core.PersistOptions{}),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		category:   core.NewSignal(app, ""),
-		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash")}
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app), notices: newNotices(app), journal: newJournal(app), crashes: core.NewSignalFunc[[]core.CrashReport](app, nil, nil), toldCrash: newPreference[int64](app, "crash"), reach: core.NewSignalFunc[[]session.Account](app, nil, nil), tray: newTray(app)}
 	s.marks = newMarks(app, s)
 	if s.config.HTTPClient == nil {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
@@ -97,13 +100,6 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	}
 	s.findCrashes()
 	app.SetLocale(s.language.GetUntracked())
-	place := s.storedPlace.GetUntracked()
-	if place.Service == "" {
-		// Versions before links kept no more than the service.
-		place.Service = core.NewPersisted(app, "console.service", "", core.PersistOptions{}).GetUntracked()
-	}
-	first := s.newWindow(app, place, s.storedAccount.GetUntracked())
-	first.choosePage()
 	app.Effect(func() { app.SetAppearance(appearances[s.appearance.Get()]) })
 	desktop.OnQuitRequest(app, s.quit)
 	if s.lock.after.GetUntracked() > 0 {
@@ -114,7 +110,10 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	s.watch()
 	s.followLinks()
 	app.OnNotificationPress(s.pressed)
-	nsgo.SetMainView(app, first.root)
+	s.followHealth()
+	s.followTray()
+	s.followDock()
+	s.openFirst(func(*window) {})
 	return s
 }
 
@@ -125,7 +124,9 @@ var appearances = map[string]core.Appearance{"": core.AppearanceSystem, "light":
 const tokenVariable = "CLOUDFLARE_API_TOKEN"
 
 func (s *state) showDemo() {
-	s.show(cftest.Demo().Session(), true)
+	ses := cftest.Demo().Session()
+	s.show(ses, true)
+	s.learn("", ses)
 }
 
 // leave signs out, once the user agrees to lose what is not saved.

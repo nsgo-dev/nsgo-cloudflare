@@ -66,24 +66,24 @@ func orderOf(sections []section) []string {
 	return order
 }
 
-// choosePage has the console open with the service that the user chose for it, else with the last one, else with the first of the sidebar.
-func (w *window) choosePage() {
-	shown := core.Untracked(w.app, func() []string {
-		return slices.DeleteFunc(orderOf(w.sidebar.Get().sections(w.app, w.all)), func(id string) bool { return !w.has(id) })
+// firstPage is where the console opens: at the service that the user chose for it, which chosen says, else at the last place, else at the first service of the sidebar.
+func (s *state) firstPage(last console.Place) (first console.Place, chosen bool) {
+	shown := core.Untracked(s.app, func() []string {
+		return slices.DeleteFunc(orderOf(s.sidebar.Get().sections(s.app, s.all)), func(id string) bool { return !s.has(id) })
 	})
 	if len(shown) == 0 {
 		// The only ones shown are gone from this version.
-		w.sidebar.Set(arrangement{})
-		shown = orderOf(core.Untracked(w.app, func() []section { return arrangement{}.sections(w.app, w.all) }))
+		s.sidebar.Set(arrangement{})
+		shown = orderOf(core.Untracked(s.app, func() []section { return arrangement{}.sections(s.app, s.all) }))
 	}
-	start := w.start.GetUntracked()
-	w.opening = slices.Contains(shown, start)
+	start := s.start.GetUntracked()
 	switch {
-	case w.opening:
-		w.place.Set(console.Place{Service: start})
-	case !slices.Contains(shown, w.place.GetUntracked().Service):
-		w.place.Set(console.Place{Service: shown[0]})
+	case slices.Contains(shown, start):
+		return console.Place{Service: start}, true
+	case !slices.Contains(shown, last.Service):
+		return console.Place{Service: shown[0]}, false
 	}
+	return last, false
 }
 
 // services are those of the sidebar. One that the user leaves out stays while it is in front, with what its pages hold, and goes once another is.
@@ -101,7 +101,9 @@ func (w *window) services() []console.Service {
 }
 
 // has reports whether the user has the service id in the sidebar.
-func (s *state) has(id string) bool { return !slices.Contains(s.sidebar.Get().Hidden, id) }
+func (s *state) has(id string) bool { return s.sidebar.Get().has(id) }
+
+func (a arrangement) has(id string) bool { return !slices.Contains(a.Hidden, id) }
 
 // include has the service id in the sidebar or leaves it out.
 func (s *state) include(id string, on bool) {

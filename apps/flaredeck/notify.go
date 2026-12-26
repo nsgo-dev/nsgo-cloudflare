@@ -63,12 +63,17 @@ func (w *window) ended(cx *core.Scope, e console.Ended) {
 
 // pressed goes to the place of the notification called id: in the window it is of, or in the first when that one is gone or the notification is from an earlier launch. Behind the lock it waits for the user to open that.
 func (s *state) pressed(id string) {
+	if len(s.windows) == 0 {
+		// The tray has kept the app without one, which the lock needs as much as the place does.
+		s.openFirst(func(*window) { s.pressed(id) })
+		return
+	}
 	if s.notices.waiting = ""; s.lock.locked.GetUntracked() {
 		s.notices.waiting = id
 		return
 	}
 	parts := strings.SplitN(id, "/", 4)
-	if len(parts) < 4 || len(s.windows) == 0 {
+	if len(parts) < 4 {
 		return
 	}
 	w := s.windows[0]

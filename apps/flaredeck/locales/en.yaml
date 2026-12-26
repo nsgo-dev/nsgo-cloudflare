@@ -113,3 +113,34 @@ crashed: "Flaredeck closed unexpectedly the last time. You can save the report, 
 notSaved:
   message: "The file could not be saved. {detail}"
   description: "detail is the system's error."
+trayMenuBar: "Show in the menu bar"
+traySystem: "Show in the system tray"
+trayStays: "Keeps Flaredeck running without a window"
+trayMissing: "This desktop has no place for the icon now, so Flaredeck still quits with its last window."
+signedOut: "Signed out"
+checking: "Checking…"
+allWell: "All well"
+tunnelsDown:
+  message: "{n, plural, one {# tunnel lost connections} other {# tunnels lost connections}}"
+websitesInactive:
+  message: "{n, plural, one {# website not active} other {# websites not active}}"
+deploymentsFailed:
+  message: "{n, plural, one {# deployment failed} other {# deployments failed}}"
+notAll:
+  message: "Not everything could be checked"
+  description: "Follows what was found, or stands alone when nothing was."
+notAsked: "Cloudflare could not be asked"
+nothingToCheck:
+  message: "Nothing to check"
+  description: "The user has taken all that is checked out of the sidebar."
+openApp: "Open Flaredeck"
+quitApp: "Quit Flaredeck"
+purgeCache: "Purge cache"
+purgeTitle:
+  message: "Purge everything cached for {name}?"
+  description: "name is a website."
+purgeText: "Your server answers every request until the cache fills again."
+purgeEverything: "Purge everything"
+purged:
+  message: "The cache of {name} is purged."
+  description: "name is a website."

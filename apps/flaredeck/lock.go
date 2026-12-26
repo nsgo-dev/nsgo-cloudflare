@@ -169,6 +169,7 @@ func (s *state) abandon() {
 		s.leaveAccount()
 		s.lock.begun = true
 		s.show(nil, false)
+		s.dropHealth()
 		s.readProxy(func() { s.loading.Set(false) })
 		s.lock.after.Set(0)
 		s.lock.locked.Set(false)

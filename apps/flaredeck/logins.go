@@ -164,6 +164,7 @@ func (s *state) show(ses *session.Session, demo bool) {
 		}
 	}
 	s.demo.Set(demo)
+	s.reach.Set(nil)
 	s.session.Set(ses)
 }
 
@@ -256,6 +257,7 @@ func (s *state) forget(key string) {
 	}
 	gone := l.All[i]
 	delete(s.opened, key)
+	s.dropHealth()
 	s.change(func(l *logins) { l.remove(key) })
 	if gone.passing {
 		return
@@ -270,13 +272,22 @@ func (s *state) forget(key string) {
 	})
 }
 
-// learn asks Cloudflare what the login key is, for its name. What Cloudflare does not tell stays as it was.
+// learn asks Cloudflare which accounts ses reaches, and what the login key is, for its name, if it is one. What Cloudflare does not tell stays as it was.
 func (s *state) learn(key string, ses *session.Session) {
+	of := checkup{session: ses}
+	s.tray.checked[of] = s.app.Now()
 	var ctx context.Context
 	s.app.Run(func() { ctx = s.app.Context() })
 	go func() {
 		accounts, err := ses.Accounts(ctx)
-		if err != nil || len(accounts) == 0 {
+		s.app.Post(func() {
+			if err != nil || len(accounts) == 0 {
+				s.judge(of, unasked)
+			} else if s.session.GetUntracked() == ses {
+				s.reach.Set(accounts)
+			}
+		})
+		if err != nil || len(accounts) == 0 || key == "" {
 			return
 		}
 		var names []string

@@ -151,6 +151,17 @@ func known(services []Service, marks []Mark) []marked {
 	return all
 }
 
+// Titled are the marks whose service is among services, each under the title that the sidebar has for it: for an app that shows them outside the console.
+func Titled(cx *core.Scope, services []Service, marks []Mark) []Mark {
+	found := known(services, marks)
+	called := titles(cx, found)
+	var all []Mark
+	for _, m := range found {
+		all = append(all, Mark{Place: m.Place, Name: called(m)})
+	}
+	return all
+}
+
 // visit keeps what is open among the recent ones, and lose forgets what is gone.
 func (m *marker) visit(one Mark) {
 	m.name = one.Name
