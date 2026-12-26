@@ -28,6 +28,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | DNS | Tags and settings of a record, such as CNAME flattening. Editing a record here keeps them. DNSSEC with several signers, NSEC3 or another provider's signatures. |
 | Email Sending | Numbers, activity and previews of sent mail, adding suppressed addresses, and a domain's settings for previews and suppressed recipients. |
 | Email Routing | Editing rules with matches or actions the form has no fields for, and activity older than 30 days. Rules from a Worker's Wrangler configuration change there. |
+| Email authentication | What the DMARC reports say, by sending service, and DKIM and BIMI records, which are edited as DNS records. |
 | Firewall | The page that a blocking rule answers with, which stays as it is, and adding rate limiting rules based on a score, which can be edited. Bot settings for single AI agents, those of Enterprise Bot Management, and what Super Bot Fight Mode left on after a downgrade. |
 | Lists | Changing the order of bulk redirect rules. |
 | Notifications | Connecting PagerDuty, which asks for consent there, though it can be disconnected here; silencing notifications for a time; headers of a webhook's own. What was sent is kept for 30 days, or 90 on an Enterprise plan. |
