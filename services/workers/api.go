@@ -26,6 +26,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -95,12 +96,13 @@ type Client struct {
 	routes    *cfworkers.RouteService
 	subdomain *cfworkers.SubdomainService
 	zones     *cfzones.ZoneService
+	access    *access.Client
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
 	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, tags: map[string]map[string]string{}, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
-		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...)}
+		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...), access: access.NewClient(s)}
 }
 
 // scriptPath is the API's path of script, and of what rest names under it.
