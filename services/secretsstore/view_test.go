@@ -221,8 +221,13 @@ func TestDuplicate(t *testing.T) {
 	app := open(t, s.Session(), 900)
 	choose(app, "duplicate")
 	app.WaitFor("text:Duplicate STRIPE_API_KEY", wait)
-	if app.Exists("id:secret-value") || app.Enabled("id:secret-form-submit") {
-		t.Fatal("a copy asks for a value, or can have the same name")
+	if app.Exists("id:secret-value") || app.Find("id:secret-name").Text != "STRIPE_API_KEY_COPY" || !app.Enabled("id:secret-form-submit") {
+		t.Fatal("a copy asks for a value, or for a name of its own")
+	}
+	app.Clear("id:secret-name")
+	app.Type("id:secret-name", "STRIPE_API_KEY")
+	if app.Enabled("id:secret-form-submit") {
+		t.Fatal("a copy can have the same name")
 	}
 	app.Type("id:secret-name", "_NEXT")
 	app.Press("id:secret-form-submit")
@@ -278,7 +283,7 @@ func TestStore(t *testing.T) {
 	app.Type("id:confirm-name", "default_secrets_store")
 	app.Press("id:confirm-action")
 	app.WaitFor("id:no-store", wait)
-	if app.Enabled("id:add") || app.Exists("id:more") {
+	if app.Exists("id:add") || app.Exists("id:more") {
 		t.Fatal("a secret can be made, or a store deleted, without a store")
 	}
 	app.Press("id:create-store")
@@ -287,7 +292,7 @@ func TestStore(t *testing.T) {
 	})
 	app.Press("id:store-form-submit")
 	app.WaitFor("id:empty", wait)
-	app.WaitUntil(wait, func() bool { return app.Enabled("id:add") })
+	app.WaitFor("id:add", wait)
 }
 
 // TestSearch finds a secret by its comment and by its services.
@@ -347,7 +352,7 @@ func TestPhone(t *testing.T) {
 	app.WaitFor(stripe, wait)
 	within("list", "id:search", "id:add", "id:more", "id:quota")
 	app.Press(stripe)
-	within("detail", "id:rotate", "label:复制 密钥 ID", "text:用于配置文件")
+	within("detail", "label:更换值", "label:复制 密钥 ID", "text:用于配置文件")
 	choose(app, "edit")
 	within("edit", "id:secret-comment", "id:scope-inherit", "id:scope-websearch", "id:secret-form-submit")
 	for id, name := range map[string]string{"id:scope-dex": "Digital Experience", "id:secret-comment": "备注"} {

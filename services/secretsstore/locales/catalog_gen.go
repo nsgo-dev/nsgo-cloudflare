@@ -102,6 +102,7 @@ const (
 	textSaved
 	textChanged
 	textRotate
+	textRotateShort
 	textRotateNote
 	textRotated
 	textDuplicate
@@ -158,6 +159,7 @@ var keyOfText = [numTexts]string{
 	"saved",
 	"changed",
 	"rotate",
+	"rotateShort",
 	"rotateNote",
 	"rotated",
 	"duplicate",
@@ -191,21 +193,21 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Secrets StoreSearch secretsNo secretsNo secrets matchThis account has no store yetStoreCreate storeThis account already has a store. Refresh to see it.Store createdDelete storeAll its secrets are deleted, and what uses them starts to fail. This cannot be undone.Store deletedCreate secretCreateSecret createdMoreEditSecret savedThis secret was changed elsewhere. Refresh, then try again.Replace valueEverything that uses this secret gets the new value.Value replacedDuplicateDeleteWorkers and other services that use it start to fail. This cannot be undone.Secret deletedNameWithout spacesValueSeveral linesCommentAvailable toWhat the store allowsNo serviceWorkersAI GatewayContainersAgentsAccessDigital ExperienceWeb SearchStatusPendingActiveDeletedCreatedModifiedFor a configuration fileSecret IDStore ID",
+var textsEn = i18n.NewTexts("Secrets StoreSearch secretsNo secretsNo secrets matchThis account has no store yetStoreCreate storeThis account already has a store. Refresh to see it.Store createdDelete storeAll its secrets are deleted, and what uses them starts to fail. This cannot be undone.Store deletedCreate secretCreateSecret createdMoreEditSecret savedThis secret was changed elsewhere. Refresh, then try again.Replace valueReplaceEverything that uses this secret gets the new value.Value replacedDuplicateDeleteWorkers and other services that use it start to fail. This cannot be undone.Secret deletedNameWithout spacesValueSeveral linesCommentAvailable toWhat the store allowsNo serviceWorkersAI GatewayContainersAgentsAccessDigital ExperienceWeb SearchStatusPendingActiveDeletedCreatedModifiedFor a configuration fileSecret IDStore ID",
 	[]uint16{
 		13, 14, 10, 16, 29, 5, 12, 52, 13, 12, 86, 13, 13, 6, 14, 4,
-		4, 12, 59, 13, 52, 14, 9, 6, 76, 14, 4, 14, 5, 13, 7, 12,
-		21, 10, 7, 10, 10, 6, 6, 18, 10, 6, 7, 6, 7, 7, 8, 24,
-		9, 8,
+		4, 12, 59, 13, 7, 52, 14, 9, 6, 76, 14, 4, 14, 5, 13, 7,
+		12, 21, 10, 7, 10, 10, 6, 6, 18, 10, 6, 7, 6, 7, 7, 8,
+		24, 9, 8,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Secrets Store搜索密钥没有密钥没有匹配的密钥此账户还没有存储库存储库创建存储库此账户已有存储库，请刷新查看。存储库已创建删除存储库其中的所有密钥都会被删除，使用它们的服务会开始出错。此操作无法撤销。存储库已删除创建密钥创建密钥已创建更多编辑密钥已保存此密钥已在别处更改。请刷新后重试。更换值所有使用此密钥的服务都会得到新值。值已更换复制删除使用它的 Workers 和其他服务会开始出错。此操作无法撤销。密钥已删除名称不能有空格值多行备注可供使用的服务与存储库的设置相同无WorkersAI GatewayContainersAgentsAccessDigital ExperienceWeb Search状态等待中已生效已删除创建时间修改时间用于配置文件密钥 ID存储库 ID",
+var textsZhHans = i18n.NewTexts("Secrets Store搜索密钥没有密钥没有匹配的密钥此账户还没有存储库存储库创建存储库此账户已有存储库，请刷新查看。存储库已创建删除存储库其中的所有密钥都会被删除，使用它们的服务会开始出错。此操作无法撤销。存储库已删除创建密钥创建密钥已创建更多编辑密钥已保存此密钥已在别处更改。请刷新后重试。更换值更换所有使用此密钥的服务都会得到新值。值已更换复制删除使用它的 Workers 和其他服务会开始出错。此操作无法撤销。密钥已删除名称不能有空格值多行备注可供使用的服务与存储库的设置相同无WorkersAI GatewayContainersAgentsAccessDigital ExperienceWeb Search状态等待中已生效已删除创建时间修改时间用于配置文件密钥 ID存储库 ID",
 	[]uint16{
 		13, 12, 12, 21, 27, 9, 15, 45, 18, 15, 102, 18, 12, 6, 15, 6,
-		6, 15, 51, 9, 51, 12, 6, 6, 78, 15, 6, 15, 3, 6, 6, 21,
-		27, 3, 7, 10, 10, 6, 6, 18, 10, 6, 9, 9, 9, 12, 12, 18,
-		9, 12,
+		6, 15, 51, 9, 6, 51, 12, 6, 6, 78, 15, 6, 15, 3, 6, 6,
+		21, 27, 3, 7, 10, 10, 6, 6, 18, 10, 6, 9, 9, 9, 12, 12,
+		18, 9, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -488,6 +490,13 @@ func Rotate(cx *core.Scope) string { return textFor(cx, textRotate) }
 
 // Rotate is the package's Rotate in the language of msgs.
 func (msgs Messages) Rotate() string { return msgs.text(textRotate) }
+
+// RotateShort says "Replace"
+// in the language the app shows under cx.
+func RotateShort(cx *core.Scope) string { return textFor(cx, textRotateShort) }
+
+// RotateShort is the package's RotateShort in the language of msgs.
+func (msgs Messages) RotateShort() string { return msgs.text(textRotateShort) }
 
 // RotateOf says "Replace the value of {name}"
 // in the language the app shows under cx.
