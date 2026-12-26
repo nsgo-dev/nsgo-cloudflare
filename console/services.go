@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/account"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/durableobjects"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/email"
@@ -99,6 +100,9 @@ func Services() []Service {
 		}},
 		{ID: "notifications", Section: locales.Manage, Title: locales.Notifications, Icon: lucide.Bell, View: func(s *session.Session, a session.Account) core.Node {
 			return notifications.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "billing", Section: locales.Manage, Title: locales.Billing, Icon: lucide.CreditCard, View: func(s *session.Session, a session.Account) core.Node {
+			return billing.View{Session: s, AccountID: a.ID}
 		}},
 	}
 }

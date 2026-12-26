@@ -20,6 +20,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/billing"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
@@ -163,7 +164,7 @@ func first[E any](list []E) []E { return list[:min(len(list), few)] }
 
 // reads are the checks by service, for the account they are given.
 var reads = map[string]func(*testing.T, context.Context, *session.Session, string){
-	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "ai": readAI,
+	"zones": readZones, "workers": readWorkers, "pages": readPages, "storage": readStorage, "queues": readQueues, "tunnels": readTunnels, "turnstile": readTurnstile, "ai": readAI, "billing": readBilling,
 }
 
 func TestRead(t *testing.T) {
@@ -308,6 +309,15 @@ func readTurnstile(t *testing.T, ctx context.Context, s *session.Session, accoun
 	for _, w := range first(report(t, "widgets", many[turnstile.Widget])(c.List(ctx, account))) {
 		report[turnstile.Widget](t, "widget", nil)(c.Get(ctx, account, w.Sitekey))
 	}
+}
+
+func readBilling(t *testing.T, ctx context.Context, s *session.Session, account string) {
+	c := billing.NewClient(s)
+	for _, p := range first(report(t, "billing periods", many[billing.Period])(c.Periods(ctx, account))) {
+		report(t, "usage", func(u billing.Usage) int { return len(u.Products) })(c.Usage(ctx, account, p))
+	}
+	report(t, "subscriptions", many[billing.Subscription])(c.Subscriptions(ctx, account))
+	report(t, "billing history", many[billing.Entry])(c.History(ctx, account))
 }
 
 func readAI(t *testing.T, ctx context.Context, s *session.Session, account string) {

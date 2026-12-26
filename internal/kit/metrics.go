@@ -130,6 +130,12 @@ func (m *Metrics) Render(cx *core.Scope) core.Node {
 		}})
 }
 
+// Chart draws one metric alone, for a page with periods of its own. Of one it uses all but ID, Total and Body.
+func Chart(cx *core.Scope, one Metric, get func() Series) core.Node {
+	m := NewMetrics(cx)
+	return core.View{Style: core.Style{MinHeight: core.Pt(bodyHeight)}, OnLayout: func(b core.Bounds) { m.width.Set(b.Size.Width) }, Children: []core.Node{m.chart(cx, one, get)}}
+}
+
 // totals are the metrics' numbers, which choose what the chart shows.
 func (m *Metrics) totals(cx *core.Scope) core.Node {
 	var tabs []core.Node
