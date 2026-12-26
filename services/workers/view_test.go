@@ -476,9 +476,9 @@ func TestVersionsDuringRefresh(t *testing.T) {
 // TestRegister offers a subdomain to an account that has none.
 func TestRegister(t *testing.T) {
 	s := cftest.Demo()
-	s.Handle("GET /accounts/{account}/workers/subdomain", func(*cftest.Request) cftest.Response {
-		return cftest.Refuse(http.StatusNotFound, 10007, "none")
-	})
+	if err := s.Session().JSON(t.Context(), http.MethodDelete, "accounts/"+account+"/workers/subdomain", nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	app := start(t, s, 900)
 	open(t, app, "acme-api", "triggers")
 	app.WaitFor("id:register", wait)

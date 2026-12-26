@@ -17,7 +17,7 @@ import (
 func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 	line := core.Style{MinHeight: core.Pt(56)}
 	registering, attaching, routing, scheduling := core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, false), core.NewSignal(cx, false)
-	looking := core.NewSignal(cx, false)
+	looking, renaming := core.NewSignal(cx, false), core.NewSignal(cx, false)
 	old := core.NewSignal(cx, "")
 	text := core.NewSignal(cx, "")
 	// ask opens a dialog of one field, which starts as value.
@@ -35,7 +35,7 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 			ui.FormSection{Title: "workers.dev", TestID: "workers-dev", Children: []core.Node{
 				kit.Async[WorkersDev]{Resource: s.dev, Style: line, Then: func(cx *core.Scope, get func() WorkersDev) core.Node {
 					return core.Show{When: func() bool { return get().Subdomain != "" },
-						Then: func(cx *core.Scope) core.Node { return s.devRows(cx, get) },
+						Then: func(cx *core.Scope) core.Node { return s.devRows(cx, get, renaming) },
 						Else: func(cx *core.Scope) core.Node {
 							return add("register", locales.Register(cx), func() { ask(registering, "") })
 						}}
@@ -87,6 +87,7 @@ func (s *scriptPage) triggers(cx *core.Scope) core.Node {
 		s.ask(cx, "register-form", registering, text, locales.Register(cx), locales.Subdomain(cx), "acme", locales.RegisterText(cx), nil, func(ctx context.Context, name string) error {
 			return s.client.RegisterSubdomain(ctx, s.AccountID, name)
 		}, s.dev.Refetch),
+		s.renameSubdomain(cx, renaming),
 		s.ask(cx, "domain-form", attaching, text, locales.AddDomain(cx), locales.Hostname(cx), "app.example.com", "", nil, func(ctx context.Context, hostname string) error {
 			_, err := s.client.AttachDomain(ctx, s.AccountID, s.name, hostname)
 			return zoneError(err, notZone)
@@ -156,8 +157,8 @@ func visit(cx *core.Scope, host func() string) core.Node {
 	return ui.IconButton{Icon: lucide.ExternalLink, LabelFunc: func() string { return locales.OpenNamed(cx, host()) }, TestID: "visit", OnPress: func() { cx.OpenURL("https://"+host(), nil) }}
 }
 
-// devRows are the switches of the script's workers.dev address and its previews'.
-func (s *scriptPage) devRows(cx *core.Scope, get func() WorkersDev) core.Node {
+// devRows are the switches of the script's workers.dev address and its previews', and the account's name in them, which renaming asks to change.
+func (s *scriptPage) devRows(cx *core.Scope, get func() WorkersDev, renaming *core.Signal[bool]) core.Node {
 	set := func(enabled, previews *bool) {
 		var now WorkersDev
 		s.task.Run(func(ctx context.Context) (err error) {
@@ -171,5 +172,54 @@ func (s *scriptPage) devRows(cx *core.Scope, get func() WorkersDev) core.Node {
 			core.Show{When: func() bool { return get().Enabled }, Then: func(cx *core.Scope) core.Node { return visit(cx, host) }},
 			ui.Switch{Label: "workers.dev", Checked: func() bool { return get().Enabled }, Disabled: s.task.Busy, OnChange: func(on bool) { set(&on, nil) }, TestID: "dev-enabled"})},
 		ui.FormRow{Title: locales.PreviewAddresses(cx), Control: ui.Switch{Label: locales.PreviewAddresses(cx), Checked: func() bool { return get().Previews }, Disabled: s.task.Busy, OnChange: func(on bool) { set(nil, &on) }, TestID: "dev-previews"}},
+		ui.FormRow{Title: locales.Subdomain(cx), DetailFunc: func() string { return get().Subdomain + ".workers.dev" }, TestID: "subdomain",
+			Control: ui.Button{Text: locales.ChangeSubdomain(cx), Variant: ui.ButtonSecondary, Size: ui.SizeSmall, OnPress: func() { renaming.Set(true) }, TestID: "change-subdomain"}},
 	}
+}
+
+// renameSubdomain asks for the account's new name before ".workers.dev".
+func (s *scriptPage) renameSubdomain(cx *core.Scope, open *core.Signal[bool]) core.Node {
+	name := core.NewSignal(cx, "")
+	cx.Effect(func() {
+		if open.Get() {
+			name.Set("")
+		}
+	})
+	now := func() string { dev, _ := s.dev.Get(); return dev.Subdomain }
+	typed := func() string { return strings.ToLower(strings.TrimSpace(name.Get())) }
+	return kit.Form{Open: open, Title: locales.ChangeSubdomainTitle(cx), Action: locales.ChangeSubdomain(cx), TestID: "subdomain-form", Reload: s.dev.Refetch,
+		Fields: []core.Node{
+			core.Text{ContentFunc: func() string { return locales.ChangeSubdomainText(cx, now()+".workers.dev") }, Style: ui.TypeBody},
+			kit.TextField(locales.NewSubdomain(cx), name, ui.Input{Placeholder: "acme", AutoFocus: true, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "subdomain-name",
+				Invalid: func() bool { return typed() != "" && !ValidSubdomain(typed()) }, Style: core.Style{FontFamily: ui.Mono, FontSize: 12}}),
+			core.Text{ContentFunc: func() string {
+				if !ValidSubdomain(typed()) {
+					return locales.SubdomainRule(cx)
+				}
+				return WorkersDev{Subdomain: typed()}.Host(s.name)
+			}, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})},
+		},
+		Valid: func() bool { return ValidSubdomain(typed()) && typed() != now() },
+		Submit: func() func(ctx context.Context) error {
+			was, next := core.Untracked(cx, now), core.Untracked(cx, typed)
+			changed, taken, lost := locales.SubdomainChanged(cx), locales.SubdomainTaken(cx), locales.SubdomainLost(cx)
+			return func(ctx context.Context) error {
+				err := s.client.ChangeSubdomain(ctx, s.AccountID, was, next)
+				switch {
+				case errors.Is(err, ErrSubdomainChanged):
+					return errors.New(changed)
+				case errors.Is(err, ErrSubdomainTaken):
+					return errors.New(taken)
+				case errors.Is(err, ErrSubdomainLost):
+					return errors.New(lost)
+				}
+				return err
+			}
+		},
+		Done: func() {
+			kit.Notify(s.page.cx, locales.TriggersSaved(s.cx))
+			s.dev.Refetch()
+			// Their addresses have the name too.
+			s.previews.Refetch()
+		}}
 }

@@ -72,6 +72,7 @@ var Parameters = map[string][]string{
 	"RanQueue":              {"name"},
 	"RanEmail":              {"recipient"},
 	"RanRpc":                {"method"},
+	"ChangeSubdomainText":   {"name"},
 	"DetachTitle":           {"hostname"},
 	"DeleteRouteText":       {"pattern"},
 	"DeleteCronText":        {"expression"},
@@ -131,6 +132,7 @@ type Translation struct {
 	RanQueue              func(name string) string
 	RanEmail              func(recipient string) string
 	RanRpc                func(method string) string
+	ChangeSubdomainText   func(name string) string
 	DetachTitle           func(hostname string) string
 	DeleteRouteText       func(pattern string) string
 	DeleteCronText        func(expression string) string
@@ -345,6 +347,13 @@ const (
 	textPreviewAddresses
 	textRegister
 	textSubdomain
+	textChangeSubdomain
+	textChangeSubdomainTitle
+	textNewSubdomain
+	textSubdomainRule
+	textSubdomainChanged
+	textSubdomainTaken
+	textSubdomainLost
 	textRegisterText
 	textCustomDomains
 	textHostname
@@ -723,6 +732,13 @@ var keyOfText = [numTexts]string{
 	"previewAddresses",
 	"register",
 	"subdomain",
+	"changeSubdomain",
+	"changeSubdomainTitle",
+	"newSubdomain",
+	"subdomainRule",
+	"subdomainChanged",
+	"subdomainTaken",
+	"subdomainLost",
 	"registerText",
 	"customDomains",
 	"hostname",
@@ -1099,6 +1115,13 @@ Unknown event
 Preview URLs
 Register a workers.dev subdomain
 Subdomain
+Change
+Change the workers.dev subdomain?
+New subdomain
+Up to 63 lowercase letters, digits and dashes, with no dash at either end.
+The subdomain was changed elsewhere. Look at it again before you change it.
+This subdomain is taken.
+Cloudflare refused the new subdomain and did not give the old one back. If the account has none now, register one.
 Every Worker of the account shares it, as in api.acme.workers.dev.
 Custom domains
 Hostname
@@ -1475,6 +1498,13 @@ Tail Worker
 预览网址
 注册 workers.dev 子域名
 子域名
+更改
+更改 workers.dev 子域名？
+新子域名
+最多 63 个小写字母、数字和连字符，首尾不能是连字符。
+子域名已在别处更改，请重新查看后再更改。
+这个子域名已被占用。
+Cloudflare 拒绝了新子域名，也没有恢复旧的。如果账户现在没有子域名，请重新注册。
 账户的所有 Worker 共用它，例如 api.acme.workers.dev。
 自定义域名
 主机名
@@ -1764,6 +1794,7 @@ func init() {
 		i18n.MessageSpec{Key: "ranQueue", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ranEmail", Params: []i18n.Param{{Name: "recipient", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ranRpc", Params: []i18n.Param{{Name: "method", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "changeSubdomainText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "detachTitle", Params: []i18n.Param{{Name: "hostname", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteRouteText", Params: []i18n.Param{{Name: "pattern", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteCronText", Params: []i18n.Param{{Name: "expression", Kind: i18n.ParamString}}},
@@ -1881,6 +1912,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RanRpc != nil {
 		s.RanRpc = t.RanRpc
+	}
+	if t.ChangeSubdomainText != nil {
+		s.ChangeSubdomainText = t.ChangeSubdomainText
 	}
 	if t.DetachTitle != nil {
 		s.DetachTitle = t.DetachTitle
@@ -3986,6 +4020,100 @@ func Subdomain(cx *core.Scope) string { return textFor(cx, textSubdomain) }
 
 // Subdomain is the package's Subdomain in the language of msgs.
 func (msgs Messages) Subdomain() string { return msgs.text(textSubdomain) }
+
+// ChangeSubdomain says "Change"
+// in the language the app shows under cx.
+func ChangeSubdomain(cx *core.Scope) string { return textFor(cx, textChangeSubdomain) }
+
+// ChangeSubdomain is the package's ChangeSubdomain in the language of msgs.
+func (msgs Messages) ChangeSubdomain() string { return msgs.text(textChangeSubdomain) }
+
+// ChangeSubdomainTitle says "Change the workers.dev subdomain?"
+// in the language the app shows under cx.
+func ChangeSubdomainTitle(cx *core.Scope) string { return textFor(cx, textChangeSubdomainTitle) }
+
+// ChangeSubdomainTitle is the package's ChangeSubdomainTitle in the language of msgs.
+func (msgs Messages) ChangeSubdomainTitle() string { return msgs.text(textChangeSubdomainTitle) }
+
+// ChangeSubdomainText says "The workers.dev addresses of every Worker in the account change, with their preview URLs. Those on {name} stop working, and another account can take the name."
+// in the language the app shows under cx.
+func ChangeSubdomainText(cx *core.Scope, name string) string {
+	return For(cx).ChangeSubdomainText(name)
+}
+
+// ChangeSubdomainText is the package's ChangeSubdomainText in the language of msgs.
+func (msgs Messages) ChangeSubdomainText(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ChangeSubdomainText(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "changeSubdomainText", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ChangeSubdomainText; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "changeSubdomainText", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ChangeSubdomainText; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The workers.dev addresses of every Worker in the account change, with their preview URLs. Those on " + msgs.arg(name) + " stop working, and another account can take the name."
+		case "zh-Hans":
+			return "账户中所有 Worker 的 workers.dev 地址和预览网址都会改变。" + name + " 下的地址将失效，这个名称也可能被其他账户注册。"
+		}
+	}
+}
+
+// NewSubdomain says "New subdomain"
+// in the language the app shows under cx.
+func NewSubdomain(cx *core.Scope) string { return textFor(cx, textNewSubdomain) }
+
+// NewSubdomain is the package's NewSubdomain in the language of msgs.
+func (msgs Messages) NewSubdomain() string { return msgs.text(textNewSubdomain) }
+
+// SubdomainRule says "Up to 63 lowercase letters, digits and dashes, with no dash at either end."
+// in the language the app shows under cx.
+func SubdomainRule(cx *core.Scope) string { return textFor(cx, textSubdomainRule) }
+
+// SubdomainRule is the package's SubdomainRule in the language of msgs.
+func (msgs Messages) SubdomainRule() string { return msgs.text(textSubdomainRule) }
+
+// SubdomainChanged says "The subdomain was changed elsewhere. Look at it again before you change it."
+// in the language the app shows under cx.
+func SubdomainChanged(cx *core.Scope) string { return textFor(cx, textSubdomainChanged) }
+
+// SubdomainChanged is the package's SubdomainChanged in the language of msgs.
+func (msgs Messages) SubdomainChanged() string { return msgs.text(textSubdomainChanged) }
+
+// SubdomainTaken says "This subdomain is taken."
+// in the language the app shows under cx.
+func SubdomainTaken(cx *core.Scope) string { return textFor(cx, textSubdomainTaken) }
+
+// SubdomainTaken is the package's SubdomainTaken in the language of msgs.
+func (msgs Messages) SubdomainTaken() string { return msgs.text(textSubdomainTaken) }
+
+// SubdomainLost says "Cloudflare refused the new subdomain and did not give the old one back. If the account has none now, register one."
+// in the language the app shows under cx.
+func SubdomainLost(cx *core.Scope) string { return textFor(cx, textSubdomainLost) }
+
+// SubdomainLost is the package's SubdomainLost in the language of msgs.
+func (msgs Messages) SubdomainLost() string { return msgs.text(textSubdomainLost) }
 
 // RegisterText says "Every Worker of the account shares it, as in api.acme.workers.dev."
 // in the language the app shows under cx.
