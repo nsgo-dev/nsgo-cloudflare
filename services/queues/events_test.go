@@ -221,13 +221,13 @@ func change(t *testing.T, c *queues.Client, was queues.Subscription, how func(*q
 	}
 }
 
-// TestSubscriptionElsewhere edits a source this package does not know, says when somebody else changed the same, and saves over that alone when asked again.
+// TestSubscriptionElsewhere edits a source the form does not offer, says when somebody else changed the same, and saves over that alone when asked again.
 func TestSubscriptionElsewhere(t *testing.T) {
 	s := cftest.Demo()
 	c := queues.NewClient(s.Session())
 	app := start(t, s, 900)
 	open(t, app, "newsletter")
-	app.WaitFor("id:subscription >> text:/stream/", 5*time.Second)
+	app.WaitFor("id:subscription >> text:/^Stream · /", 5*time.Second)
 	app.Press("id:subscription >> nth=1")
 	app.WaitFor("id:event-video_state.ready", 5*time.Second)
 	app.Press("id:event-video_state.ready")
