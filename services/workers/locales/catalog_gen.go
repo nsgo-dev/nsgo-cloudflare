@@ -451,6 +451,15 @@ const (
 	textVariableNameRule
 	textBuildTimeOnly
 	textDeleteBuildVariableText
+	textPublish
+	textPublishTitle
+	textPublishText
+	textCodePublished
+	textDiscardCode
+	textDiscard
+	textOneModuleOnly
+	textNotServing
+	textVersionChanged
 	numTexts
 )
 
@@ -753,6 +762,15 @@ var keyOfText = [numTexts]string{
 	"variableNameRule",
 	"buildTimeOnly",
 	"deleteBuildVariableText",
+	"publish",
+	"publishTitle",
+	"publishText",
+	"codePublished",
+	"discardCode",
+	"discard",
+	"oneModuleOnly",
+	"notServing",
+	"versionChanged",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -1053,6 +1071,15 @@ Add variable
 Letters, digits and _, not starting with a digit.
 Only builds have it, not the running Worker.
 The next build runs without it.
+Publish
+Publish this code?
+It becomes a new version that takes all traffic at once. Bindings and settings stay. The next deployment from your project replaces it.
+Code published
+Discard your changes to the code?
+Discard
+Only a Worker of a single JavaScript module can be edited here.
+The newest version does not take all traffic. Deploy it to all traffic first, then edit its code.
+Another version was uploaded or deployed since you opened the code, so this one was not published. Copy your changes, cancel and edit the newest code.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -1353,6 +1380,15 @@ Cloudflare 省略了其中一部分
 只能用字母、数字和 _，且不能以数字开头。
 只在构建时可用，运行中的 Worker 读不到。
 下次构建时不再有这个变量。
+发布
+发布这段代码？
+它会成为一个新版本，并立即接收全部流量。绑定和设置保持不变。下次从你的项目部署时会替换它。
+代码已发布
+放弃对代码的更改？
+放弃
+这里只能编辑由单个 JavaScript 模块组成的 Worker。
+最新版本没有接收全部流量。请先将它部署到全部流量，再编辑代码。
+你打开代码之后有其他版本上传或部署，所以这次没有发布。请复制你的更改，取消后编辑最新的代码。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -5609,3 +5645,66 @@ func DeleteBuildVariableText(cx *core.Scope) string { return textFor(cx, textDel
 
 // DeleteBuildVariableText is the package's DeleteBuildVariableText in the language of msgs.
 func (msgs Messages) DeleteBuildVariableText() string { return msgs.text(textDeleteBuildVariableText) }
+
+// Publish says "Publish"
+// in the language the app shows under cx.
+func Publish(cx *core.Scope) string { return textFor(cx, textPublish) }
+
+// Publish is the package's Publish in the language of msgs.
+func (msgs Messages) Publish() string { return msgs.text(textPublish) }
+
+// PublishTitle says "Publish this code?"
+// in the language the app shows under cx.
+func PublishTitle(cx *core.Scope) string { return textFor(cx, textPublishTitle) }
+
+// PublishTitle is the package's PublishTitle in the language of msgs.
+func (msgs Messages) PublishTitle() string { return msgs.text(textPublishTitle) }
+
+// PublishText says "It becomes a new version that takes all traffic at once. Bindings and settings stay. The next deployment from your project replaces it."
+// in the language the app shows under cx.
+func PublishText(cx *core.Scope) string { return textFor(cx, textPublishText) }
+
+// PublishText is the package's PublishText in the language of msgs.
+func (msgs Messages) PublishText() string { return msgs.text(textPublishText) }
+
+// CodePublished says "Code published"
+// in the language the app shows under cx.
+func CodePublished(cx *core.Scope) string { return textFor(cx, textCodePublished) }
+
+// CodePublished is the package's CodePublished in the language of msgs.
+func (msgs Messages) CodePublished() string { return msgs.text(textCodePublished) }
+
+// DiscardCode says "Discard your changes to the code?"
+// in the language the app shows under cx.
+func DiscardCode(cx *core.Scope) string { return textFor(cx, textDiscardCode) }
+
+// DiscardCode is the package's DiscardCode in the language of msgs.
+func (msgs Messages) DiscardCode() string { return msgs.text(textDiscardCode) }
+
+// Discard says "Discard"
+// in the language the app shows under cx.
+func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
+
+// Discard is the package's Discard in the language of msgs.
+func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// OneModuleOnly says "Only a Worker of a single JavaScript module can be edited here."
+// in the language the app shows under cx.
+func OneModuleOnly(cx *core.Scope) string { return textFor(cx, textOneModuleOnly) }
+
+// OneModuleOnly is the package's OneModuleOnly in the language of msgs.
+func (msgs Messages) OneModuleOnly() string { return msgs.text(textOneModuleOnly) }
+
+// NotServing says "The newest version does not take all traffic. Deploy it to all traffic first, then edit its code."
+// in the language the app shows under cx.
+func NotServing(cx *core.Scope) string { return textFor(cx, textNotServing) }
+
+// NotServing is the package's NotServing in the language of msgs.
+func (msgs Messages) NotServing() string { return msgs.text(textNotServing) }
+
+// VersionChanged says "Another version was uploaded or deployed since you opened the code, so this one was not published. Copy your changes, cancel and edit the newest code."
+// in the language the app shows under cx.
+func VersionChanged(cx *core.Scope) string { return textFor(cx, textVersionChanged) }
+
+// VersionChanged is the package's VersionChanged in the language of msgs.
+func (msgs Messages) VersionChanged() string { return msgs.text(textVersionChanged) }
