@@ -43,7 +43,7 @@ func tokensData(s *Server) {
 	both(account, "ai_and_machine_learning", "Workers AI", "AI Gateway")
 	both(account, "account_and_billing", "Account Settings", "Billing", "Account API Tokens")
 	both(account, "cloudflare_one_and_zero_trust", "Cloudflare Tunnel", "Access: Apps and Policies")
-	both(account, "app_security", "Turnstile Sites", "Account Firewall Access Rules")
+	both(account, "app_security", "Turnstile Sites", "Account Firewall Access Rules", "Account Rule Lists", "Mass URL Redirects")
 	group(account, "analytics_and_logs", "Account Analytics Read", "Audit Logs Read", "Workers Tail Read")
 	both(zone, "dns_and_zones", "Zone", "Zone Settings", "DNS")
 	both(zone, "app_security", "Firewall Services", "Page Shield", "SSL and Certificates", "Zone WAF")
