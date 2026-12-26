@@ -146,6 +146,20 @@ const (
 	textSize
 	textPrecisionHorz
 	textPrecisionVert
+	textTurnOn
+	textTurnOff
+	textTurnOffTitle
+	textTurnOffText
+	textDnssecOn
+	textDnssecOff
+	textDnssecWaiting
+	textDnssecEnding
+	textDnssecError
+	textDnssecPending
+	textDnssecLeaving
+	textDsRecord
+	textWholeRecord
+	textSigningKey
 	numTexts
 )
 
@@ -217,26 +231,40 @@ var keyOfText = [numTexts]string{
 	"size",
 	"precisionHorz",
 	"precisionVert",
+	"turnOn",
+	"turnOff",
+	"turnOffTitle",
+	"turnOffText",
+	"dnssecOn",
+	"dnssecOff",
+	"dnssecWaiting",
+	"dnssecEnding",
+	"dnssecError",
+	"dnssecPending",
+	"dnssecLeaving",
+	"dsRecord",
+	"wholeRecord",
+	"signingKey",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)",
+var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning key",
 	[]uint16{
 		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
 		6, 9, 19, 4, 19, 19, 43, 12, 14, 59, 3, 5, 5, 6, 4, 6,
 		10, 17, 8, 13, 11, 7, 9, 11, 6, 8, 10, 16, 11, 5, 10, 7,
 		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 24,
-		22,
+		22, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）",
+var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥",
 	[]uint16{
 		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
 		6, 12, 21, 6, 21, 21, 42, 15, 15, 51, 6, 6, 3, 6, 6, 6,
 		6, 12, 9, 12, 6, 12, 6, 12, 6, 6, 6, 12, 6, 6, 12, 6,
 		15, 6, 12, 6, 12, 12, 12, 18, 6, 12, 12, 12, 18, 15, 15, 21,
-		21,
+		21, 6, 6, 16, 200, 9, 9, 9, 12, 6, 141, 118, 9, 12, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1078,3 +1106,101 @@ func (msgs Messages) Range(low string, high string) string {
 		}
 	}
 }
+
+// TurnOn says "Turn on"
+// in the language the app shows under cx.
+func TurnOn(cx *core.Scope) string { return textFor(cx, textTurnOn) }
+
+// TurnOn is the package's TurnOn in the language of msgs.
+func (msgs Messages) TurnOn() string { return msgs.text(textTurnOn) }
+
+// TurnOff says "Turn off"
+// in the language the app shows under cx.
+func TurnOff(cx *core.Scope) string { return textFor(cx, textTurnOff) }
+
+// TurnOff is the package's TurnOff in the language of msgs.
+func (msgs Messages) TurnOff() string { return msgs.text(textTurnOff) }
+
+// TurnOffTitle says "Turn off DNSSEC?"
+// in the language the app shows under cx.
+func TurnOffTitle(cx *core.Scope) string { return textFor(cx, textTurnOffTitle) }
+
+// TurnOffTitle is the package's TurnOffTitle in the language of msgs.
+func (msgs Messages) TurnOffTitle() string { return msgs.text(textTurnOffTitle) }
+
+// TurnOffText says "First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away."
+// in the language the app shows under cx.
+func TurnOffText(cx *core.Scope) string { return textFor(cx, textTurnOffText) }
+
+// TurnOffText is the package's TurnOffText in the language of msgs.
+func (msgs Messages) TurnOffText() string { return msgs.text(textTurnOffText) }
+
+// DnssecOn says "On"
+// in the language the app shows under cx.
+func DnssecOn(cx *core.Scope) string { return textFor(cx, textDnssecOn) }
+
+// DnssecOn is the package's DnssecOn in the language of msgs.
+func (msgs Messages) DnssecOn() string { return msgs.text(textDnssecOn) }
+
+// DnssecOff says "Off"
+// in the language the app shows under cx.
+func DnssecOff(cx *core.Scope) string { return textFor(cx, textDnssecOff) }
+
+// DnssecOff is the package's DnssecOff in the language of msgs.
+func (msgs Messages) DnssecOff() string { return msgs.text(textDnssecOff) }
+
+// DnssecWaiting says "Pending"
+// in the language the app shows under cx.
+func DnssecWaiting(cx *core.Scope) string { return textFor(cx, textDnssecWaiting) }
+
+// DnssecWaiting is the package's DnssecWaiting in the language of msgs.
+func (msgs Messages) DnssecWaiting() string { return msgs.text(textDnssecWaiting) }
+
+// DnssecEnding says "Turning off"
+// in the language the app shows under cx.
+func DnssecEnding(cx *core.Scope) string { return textFor(cx, textDnssecEnding) }
+
+// DnssecEnding is the package's DnssecEnding in the language of msgs.
+func (msgs Messages) DnssecEnding() string { return msgs.text(textDnssecEnding) }
+
+// DnssecError says "Error"
+// in the language the app shows under cx.
+func DnssecError(cx *core.Scope) string { return textFor(cx, textDnssecError) }
+
+// DnssecError is the package's DnssecError in the language of msgs.
+func (msgs Messages) DnssecError() string { return msgs.text(textDnssecError) }
+
+// DnssecPending says "Add the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves."
+// in the language the app shows under cx.
+func DnssecPending(cx *core.Scope) string { return textFor(cx, textDnssecPending) }
+
+// DnssecPending is the package's DnssecPending in the language of msgs.
+func (msgs Messages) DnssecPending() string { return msgs.text(textDnssecPending) }
+
+// DnssecLeaving says "The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired."
+// in the language the app shows under cx.
+func DnssecLeaving(cx *core.Scope) string { return textFor(cx, textDnssecLeaving) }
+
+// DnssecLeaving is the package's DnssecLeaving in the language of msgs.
+func (msgs Messages) DnssecLeaving() string { return msgs.text(textDnssecLeaving) }
+
+// DsRecord says "DS record"
+// in the language the app shows under cx.
+func DsRecord(cx *core.Scope) string { return textFor(cx, textDsRecord) }
+
+// DsRecord is the package's DsRecord in the language of msgs.
+func (msgs Messages) DsRecord() string { return msgs.text(textDsRecord) }
+
+// WholeRecord says "Whole record"
+// in the language the app shows under cx.
+func WholeRecord(cx *core.Scope) string { return textFor(cx, textWholeRecord) }
+
+// WholeRecord is the package's WholeRecord in the language of msgs.
+func (msgs Messages) WholeRecord() string { return msgs.text(textWholeRecord) }
+
+// SigningKey says "Signing key"
+// in the language the app shows under cx.
+func SigningKey(cx *core.Scope) string { return textFor(cx, textSigningKey) }
+
+// SigningKey is the package's SigningKey in the language of msgs.
+func (msgs Messages) SigningKey() string { return msgs.text(textSigningKey) }
