@@ -77,7 +77,8 @@ func pagesData(s *Server) {
 			"build_config":       object{"build_command": command, "destination_dir": output, "root_dir": "", "build_caching": command != "", "web_analytics_tag": nil, "web_analytics_token": nil},
 			"deployment_configs": object{"production": object{"env_vars": object{}, "compatibility_date": "2026-06-01"}, "preview": object{"env_vars": object{}, "compatibility_date": "2026-06-01"}}}
 		if owner != "" {
-			p["source"] = object{"type": "github", "config": object{"owner": owner, "repo_name": name, "production_branch": "main", "production_deployments_enabled": true, "preview_deployment_setting": "all"}}
+			p["source"] = object{"type": "github", "config": object{"owner": owner, "repo_name": name, "owner_id": "48213907", "repo_id": "731904526", "production_branch": "main", "deployments_enabled": true, "production_deployments_enabled": true, "preview_deployment_setting": "all",
+				"preview_branch_includes": []string{"*"}, "preview_branch_excludes": []string{}, "path_includes": []string{"*"}, "path_excludes": []string{}, "pr_comments_enabled": true}}
 		}
 		return p
 	}
@@ -90,6 +91,9 @@ func pagesData(s *Server) {
 	docs["build_config"].(object)["web_analytics_token"] = "demo-analytics-token"
 	docs["deployment_configs"].(object)["production"].(object)["env_vars"] = object{"NODE_VERSION": plain("24"), "PUBLIC_API_URL": plain("https://api.example.com/v2"), "SEARCH_API_KEY": secret}
 	docs["deployment_configs"].(object)["preview"].(object)["env_vars"] = object{"NODE_VERSION": plain("24"), "PUBLIC_API_URL": plain("https://staging.example.com/v2")}
+	git := docs["source"].(object)["config"].(object)
+	git["preview_deployment_setting"], git["preview_branch_excludes"] = "custom", []string{"dependabot/*"}
+	git["path_includes"], git["path_excludes"] = []string{"docs/*", "package.json"}, []string{"*.test.ts"}
 	shop := project("acme-storefront", "acme-labs", "pnpm build", "build/client", "shop.example.com")
 	shop["deployment_configs"].(object)["production"].(object)["env_vars"] = object{"PUBLIC_CURRENCY": plain("EUR"), "PAYMENTS_KEY": secret}
 	shop["deployment_configs"].(object)["production"].(object)["wrangler_config_hash"] = "5f0c1d7be2a94c36"
@@ -215,6 +219,8 @@ func pagesData(s *Server) {
 	on("PATCH ", func(r *Request, p object) Response {
 		var in struct {
 			Build   object `json:"build_config"`
+			Source  object `json:"source"`
+			Branch  string `json:"production_branch"`
 			Configs map[string]struct {
 				Variables map[string]object `json:"env_vars"`
 			} `json:"deployment_configs"`
@@ -222,6 +228,12 @@ func pagesData(s *Server) {
 		r.Decode(&in)
 		if in.Build != nil {
 			p["build_config"] = in.Build
+		}
+		if in.Source != nil {
+			p["source"] = in.Source
+		}
+		if in.Branch != "" {
+			p["production_branch"] = in.Branch
 		}
 		for env, c := range in.Configs {
 			vars := p["deployment_configs"].(object)[env].(object)["env_vars"].(object)
