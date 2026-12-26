@@ -3,6 +3,7 @@ package r2_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -113,6 +114,32 @@ func TestBuckets(t *testing.T) {
 	}
 	if u, err := c.Usage(ctx, account, records); err != nil || u.Objects != 1 {
 		t.Fatalf("Usage = %+v, %v", u, err)
+	}
+	// Its objects are in two storage classes.
+	if u, err := c.Usage(ctx, account, assets); err != nil || u.Objects != 48_213 || u.Size != 91_268_055_040+48_213*180 {
+		t.Fatalf("Usage = %+v, %v", u, err)
+	}
+}
+
+// TestUsageClasses adds up the newest measure of each storage class, without a class that is no longer measured.
+func TestUsageClasses(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	s := cftest.New()
+	group := func(class string, ago time.Duration, objects int) map[string]any {
+		return map[string]any{"max": map[string]any{"objectCount": objects, "payloadSize": objects * 10, "metadataSize": objects}, "dimensions": map[string]any{"datetime": now.Add(-ago).Format(time.RFC3339), "storageClass": class}}
+	}
+	groups := []any{group("InfrequentAccess", 5*time.Minute, 3), group("Standard", 50*time.Minute, 20), group("InfrequentAccess", time.Hour, 100), group("Archive", 20*time.Hour, 1000)}
+	s.HandleGraphQL("r2StorageAdaptiveGroups", func(*cftest.Request) cftest.Response {
+		body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"accounts": []any{map[string]any{"r2StorageAdaptiveGroups": groups}}}}})
+		return cftest.Raw("application/json", body)
+	})
+	c := r2.NewClient(s.Session())
+	if u, err := c.Usage(t.Context(), account, assets); err != nil || u.Objects != 23 || u.Size != 253 || !u.Measured.Equal(now.Add(-5*time.Minute)) {
+		t.Errorf("Usage = %+v, %v", u, err)
+	}
+	groups = nil
+	if u, err := c.Usage(t.Context(), account, assets); err != nil || u != (r2.Usage{}) {
+		t.Errorf("Usage of a bucket without a measure = %+v, %v", u, err)
 	}
 }
 
