@@ -25,7 +25,7 @@ type appPage struct {
 
 func newAppPage(p *page, cx *core.Scope, a App) *appPage {
 	d := &appPage{page: p, cx: cx, id: a.ID}
-	p.want(tabPolicies, tabGroups, tabTokens, methods)
+	p.want(tabPolicies, tabGroups, tabTokens, tabMethods)
 	d.app = core.NewResourceWithValue(cx, a, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (App, error) {
 		return p.client.App(ctx, p.AccountID, a.ID)
 	})
