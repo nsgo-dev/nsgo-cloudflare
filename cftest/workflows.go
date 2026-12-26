@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"regexp"
 	"slices"
@@ -373,6 +374,36 @@ func workflowsData(s *Server) {
 		}
 		return out
 	}
+	s.HandleGraphQL("workflowsAdaptiveGroups", func(r *Request) Response {
+		var in struct {
+			Query     string
+			Variables struct{ Account, Workflow, From, To string }
+		}
+		r.Decode(&in)
+		// How many start in a busy hour, and how long one takes in seconds.
+		load := map[string][2]float64{"order-fulfilment": {6, 5200}, "image-pipeline": {4.4, 3.1}, "weekly-digest": {1.6, 4}}[in.Variables.Workflow]
+		if !slices.ContainsFunc(accounts[in.Variables.Account], func(f *flow) bool { return f.name == in.Variables.Workflow }) {
+			load = [2]float64{}
+		}
+		return overTime(in.Query, in.Variables.From, in.Variables.To, func(_ time.Time, i int, busy, hours float64) []map[string]any {
+			started := math.Round(load[0] * busy * hours)
+			if started == 0 {
+				return nil
+			}
+			errored, terminated := math.Floor(started/24), 0.0
+			if i%24 == 15 {
+				errored = math.Ceil(started / 3)
+			}
+			if i%9 == 4 && load[1] > 60 {
+				terminated = 1
+			}
+			group := func(event string, count, wall float64) map[string]any {
+				return map[string]any{"count": count, "dimensions": map[string]any{"eventType": event}, "sum": map[string]any{"wallTime": math.Round(wall*100) / 100}}
+			}
+			complete := max(started-errored-terminated, 0)
+			return []map[string]any{group("WORKFLOW_START", started, 0), group("STEP_SUCCESS", complete*3, 0), group("WORKFLOW_SUCCESS", complete, complete*load[1]*(0.7+busy/2)), group("WORKFLOW_FAILURE", errored, errored*load[1]*0.2), group("WORKFLOW_TERMINATED", terminated, terminated*load[1]*0.4)}
+		})
+	})
 	noFlow := Refuse(http.StatusNotFound, 10200, "workflows.api.error.workflow.not_found")
 	noInstance := Refuse(http.StatusNotFound, 10400, "workflows.api.error.instance.not_found")
 	bad := Refuse(http.StatusBadRequest, 10001, "workflows.api.error.body")
