@@ -288,7 +288,23 @@ const logsPage = 50
 // Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. It has none for an account whose logs are in Workers Logs: see LogsInWorkers.
 func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, error) {
 	page := max(q.Page, 1)
-	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(page)), PerPage: cloudflare.F(int64(logsPage)),
+	answer, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q))
+	if err != nil {
+		return LogPage{}, err
+	}
+	out := LogPage{Logs: make([]Log, len(answer.Result))}
+	for i, l := range answer.Result {
+		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, l.CollectLogPayload, isSet(l.JSON.RawJSON(), "collect_log_payload"))
+	}
+	if len(out.Logs) == logsPage {
+		out.Next = page + 1
+	}
+	return out, nil
+}
+
+// logParams ask Cloudflare for q.
+func (c *Client) logParams(q LogQuery) ai_gateway.LogListParams {
+	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(max(q.Page, 1))), PerPage: cloudflare.F(int64(logsPage)),
 		OrderBy: cloudflare.F(ai_gateway.LogListParamsOrderByCreatedAt), OrderByDirection: cloudflare.F(ai_gateway.LogListParamsOrderByDirectionDesc)}
 	if q.Provider != "" {
 		params.Provider = cloudflare.F(q.Provider)
@@ -311,18 +327,7 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 	if !q.Until.IsZero() {
 		params.EndDate = cloudflare.F(q.Until)
 	}
-	answer, err := c.logs.List(ctx, url.PathEscape(id), params)
-	if err != nil {
-		return LogPage{}, err
-	}
-	out := LogPage{Logs: make([]Log, len(answer.Result))}
-	for i, l := range answer.Result {
-		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, l.CollectLogPayload, isSet(l.JSON.RawJSON(), "collect_log_payload"))
-	}
-	if len(out.Logs) == logsPage {
-		out.Next = page + 1
-	}
-	return out, nil
+	return params
 }
 
 // isSet reports whether raw has a value for name other than null, which the SDK reads as false.
