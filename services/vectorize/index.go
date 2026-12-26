@@ -72,6 +72,7 @@ func (p *page) indexPage(cx *core.Scope, index Index) base.NavPage {
 		all, err := x.read(ctx, Page{}, int(x.wanted.Load()))
 		return all, known(err)
 	})
+	kit.Steady(cx, func() bool { return len(x.selected.Get()) > 0 })
 	x.query = newQueryForm(cx, x)
 	x.importing = newImporting(cx, x)
 	core.Watch(cx, x.writing.Get, func(w *write) {

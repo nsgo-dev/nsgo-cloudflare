@@ -358,3 +358,30 @@ func TestImportProxied(t *testing.T) {
 	app.Press("id:import-form-submit")
 	app.WaitFor("text:Error parsing the zone file.", 5*time.Second)
 }
+
+// TestReturnToSelection comes back to selected records after a while: they are read again once nothing is selected any more.
+func TestReturnToSelection(t *testing.T) {
+	s := cftest.Demo()
+	app := start(t, s, 1000)
+	app.WaitFor("label:Select "+stagingRow, 5*time.Second)
+	check(app, stagingRow)
+	app.WaitFor("text:1 selected", 5*time.Second)
+	reads := func() (n int) {
+		for _, r := range s.Requests() {
+			if strings.HasPrefix(r, "GET ") && strings.Contains(r, "/dns_records") {
+				n++
+			}
+		}
+		return n
+	}
+	before := reads()
+	for _, l := range []core.Lifecycle{core.LifecycleBackground, core.LifecycleActive} {
+		app.SetEnvironment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US", Lifecycle: l})
+		app.Advance(10 * time.Minute)
+	}
+	if n := reads(); n != before || !app.Exists("text:1 selected") {
+		t.Errorf("%d requests under a selection", n-before)
+	}
+	app.Press("id:clear-selection")
+	app.WaitUntil(5*time.Second, func() bool { return reads() > before })
+}

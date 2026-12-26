@@ -35,6 +35,8 @@ func (p *page) testScreen(cx *core.Scope, o Policy) base.NavPage {
 	}
 	resultText := func(t Tested) string { text, _ := result(t); return text }
 	who := func(t Tested) string { return cmp.Or(t.Email, t.Name, t.ID) }
+	// A test starts when the user asks for it.
+	kit.Steady(cx, func() bool { return true })
 	query := core.NewSignal(cx, "")
 	body := core.VStack(ui.FillRest,
 		core.Show{When: test.Loading, Then: func(cx *core.Scope) core.Node {

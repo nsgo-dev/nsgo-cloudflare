@@ -76,6 +76,7 @@ func (v *view) objectsPage(cx *core.Scope, r route) base.NavPage {
 	p := &folder{view: v, cx: cx, bucket: r.Bucket, prefix: r.Prefix, filter: core.NewSignal(cx, ""), asked: core.NewSignal(cx, ""), more: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), opened: core.NewSignal(cx, Object{}), charts: core.NewSignal(cx, false)}
 	p.load()
+	kit.Steady(cx, func() bool { return len(p.selected.Get()) > 0 })
 	if r.Prefix == "" {
 		wanted := false
 		p.metrics = v.newMetrics(cx, r.Bucket.Ref, func() bool {

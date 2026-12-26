@@ -46,6 +46,13 @@ type Commands struct {
 	offers  []*offer
 	dialogs int
 	console *Switcher
+	// steady are what keeps a page from being read again by itself: Steady.
+	steady []*steady
+}
+
+type steady struct {
+	cx   *core.Scope
+	held func() bool
 }
 
 // Switcher is what the console adds to the commands of its pages.
@@ -68,7 +75,7 @@ type offer struct {
 	run     func()
 }
 
-// CommandsKey is provided by an app whose menu has the commands.
+// CommandsKey is provided by an app whose menu has the commands, and by Root where none does: the pages find their own Refresh by them.
 var CommandsKey = core.NewKey[*Commands]("nsgo-cloudflare commands", nil)
 
 // pageKey is the number of the page a view is in: later ones are over earlier ones.
@@ -166,6 +173,7 @@ func openPage(cx *core.Scope) {
 	pageKey.Provide(cx, page)
 	c.pages = append(c.pages, page)
 	c.touch()
+	c.keepFresh(cx, page)
 	cx.Cleanup(func() {
 		c.pages = slices.DeleteFunc(c.pages, func(p int) bool { return p == page })
 		c.touch()

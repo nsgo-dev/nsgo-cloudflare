@@ -85,6 +85,7 @@ func (p *page) workflow(cx *core.Scope, name string, top func() bool) base.NavPa
 		return w.fetch(ctx, f, 1)
 	})
 	core.Watch(cx, w.filter, func(Filter) { w.unpick() })
+	kit.Steady(cx, func() bool { return len(w.selected.Get()) > 0 })
 	w.poll = newPoll(cx, func() time.Duration {
 		if !top() || w.tab.Get() != tabInstances || w.next.Busy() {
 			return 0

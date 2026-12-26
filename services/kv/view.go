@@ -184,6 +184,7 @@ const typingRest = 350 * time.Millisecond
 func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 	k := &keysPage{page: p, cx: cx, ns: ns, title: core.NewSignal(cx, ns.Title), typed: core.NewSignal(cx, ""), prefix: core.NewSignal(cx, ""),
 		more: kit.NewTask(cx), selected: core.NewSignalFunc(cx, map[string]bool{}, nil), tab: core.NewSignal(cx, tabKeys)}
+	kit.Steady(cx, func() bool { return len(k.selected.Get()) > 0 })
 	shows := func(tab string) func() bool { return func() bool { return k.tab.Get() == tab } }
 	k.metrics = newMetrics(cx, k, shows(tabMetrics))
 	k.first = core.NewResource(cx, func() (string, bool) { return k.prefix.Get(), true }, func(ctx context.Context, prefix string, _ core.ResourceInfo) (Page, error) {
@@ -286,7 +287,7 @@ func (k *keysPage) table(cx *core.Scope, get func() Page, narrow bool) core.Node
 	} else {
 		columns = append([]kit.Column[Key]{check}, columns...)
 	}
-	return kit.Table[Key]{TestID: "key", Label: locales.Keys(cx), Rows: func() []Key { return get().Keys }, Key: func(k Key) string { return k.Name },
+	return kit.Table[Key]{TestID: "key", Label: locales.Keys(cx), Paged: true, Rows: func() []Key { return get().Keys }, Key: func(k Key) string { return k.Name },
 		Name: func(k Key) string { return k.Name },
 		Acts: func(key Key) []kit.Act {
 			return []kit.Act{kit.Picking(cx, k.selected.Get()[key.Name], func(on bool) { k.choose(on, key.Name) })}

@@ -17,8 +17,9 @@ func (h *Holds) Any() bool {
 	return slices.ContainsFunc(h.held, func(lost *func() bool) bool { return (*lost)() })
 }
 
-// Hold says that cx's view loses something by going away while lost holds. Where nothing asks, it does nothing.
+// Hold says that cx's view loses something by going away while lost holds. Where nothing asks, it only keeps the view as Steady does.
 func Hold(cx *core.Scope, lost func() bool) {
+	Steady(cx, lost)
 	h := HoldsKey.Use(cx)
 	if h == nil {
 		return

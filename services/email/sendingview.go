@@ -95,6 +95,7 @@ func (s *sending) refetch() {
 }
 
 func (s *sending) view(cx *core.Scope) core.Node {
+	kit.Steady(cx, func() bool { l, _ := s.suppressed.Get(); return len(l.List) > 100 })
 	inline := core.Style{Padding: core.Symmetric(core.Zero, core.Zero)}
 	heading := func(text string) core.Node {
 		return core.Text{Content: text, Role: core.RoleHeader, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium, FlexShrink: core.NoShrink})}
