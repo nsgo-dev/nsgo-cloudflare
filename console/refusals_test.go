@@ -31,6 +31,7 @@ func startRefused(t *testing.T, width core.Points, locale string, services []con
 // unlisted are the permissions of the services whose token has to be given them by hand, since the form has no key for them.
 var unlisted = map[string]string{
 	"containers": "Containers",
+	"vpc":        "Connectivity Directory",
 }
 
 // TestRefusedServices marks every service that Cloudflare refuses, with what it needs on its page, and none that was not opened. The mark goes once the service loads.

@@ -62,6 +62,7 @@ const (
 	DashGateway        Place = "ai/ai-gateway/gateways/{}"
 	DashTunnels        Place = "tunnels"
 	DashTunnel         Place = "tunnels/{}"
+	DashVPC            Place = "workers/vpc"
 	DashTurnstile      Place = "turnstile"
 	DashWidget         Place = "turnstile/widget/{}"
 	DashTokens         Place = "api-tokens"

@@ -36,6 +36,7 @@ order: 2
 | | `gateway` | DNS 策略及其顺序、网络和 HTTP 策略的开关、DNS 位置、列表、随时间变化以及按域名、决定和策略统计的 DNS 查询 |
 | | `devices` | 装有客户端的设备及其使用者、撤销设备、客户端配置文件及其拆分隧道和本地域名 |
 | | `tunnels` | Cloudflare Tunnel：状态、主机名及其 DNS 记录和源站设置、私有路由与虚拟网络、连接器及其实时日志、令牌 |
+| | `vpc` | Workers VPC：Worker 和 Hyperdrive 通过隧道访问的私有主机，及其端口、DNS 服务器和 TLS |
 | | `turnstile` | 小组件、它们的密钥和质询的通过率 |
 | | `lists` | IP 地址、主机名、AS 号和重定向的列表，CSV 导入，批量重定向 |
 | | `securitycenter` | 按严重程度查看安全洞察、涉及对象和处理方法，归档和恢复 |

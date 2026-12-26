@@ -42,6 +42,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/vpc"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
@@ -122,6 +123,9 @@ var alone = map[string]func(s *session.Session, item string, back func()) core.N
 	},
 	"tunnels": func(s *session.Session, item string, back func()) core.Node {
 		return tunnels.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
+	},
+	"vpc": func(s *session.Session, item string, back func()) core.Node {
+		return vpc.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}
 	},
 	"turnstile": func(s *session.Session, item string, back func()) core.Node {
 		return turnstile.View{Session: s, AccountID: cftest.AccountID, Item: item, Back: back}

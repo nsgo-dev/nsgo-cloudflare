@@ -37,6 +37,9 @@ hostname:
 accessId: "Access client ID"
 accessSecret: "Access client secret"
 service: "VPC service ID"
+vpcService: "VPC service"
+chooseService: "Choose a service"
+noServices: "No TCP services"
 stays:
   message: "Unchanged"
   description: "Placeholder of a password or secret field: Cloudflare never shows the secret, and it stays as it is while the field is empty."

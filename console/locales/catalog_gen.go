@@ -99,6 +99,7 @@ const (
 	textAiGateway
 	textAiSearch
 	textTunnels
+	textVpc
 	textTurnstile
 	textLists
 	textSecurityInsights
@@ -187,6 +188,7 @@ var keyOfText = [numTexts]string{
 	"aiGateway",
 	"aiSearch",
 	"tunnels",
+	"vpc",
 	"turnstile",
 	"lists",
 	"securityInsights",
@@ -273,6 +275,7 @@ Workers AI
 AI Gateway
 AI Search
 Tunnels
+Workers VPC
 Turnstile
 Lists
 Security insights
@@ -359,6 +362,7 @@ Workers AI
 AI Gateway
 AI Search
 隧道
+Workers VPC
 Turnstile
 列表
 安全洞察
@@ -701,6 +705,13 @@ func Tunnels(cx *core.Scope) string { return textFor(cx, textTunnels) }
 
 // Tunnels is the package's Tunnels in the language of msgs.
 func (msgs Messages) Tunnels() string { return msgs.text(textTunnels) }
+
+// Vpc says "Workers VPC"
+// in the language the app shows under cx.
+func Vpc(cx *core.Scope) string { return textFor(cx, textVpc) }
+
+// Vpc is the package's Vpc in the language of msgs.
+func (msgs Messages) Vpc() string { return msgs.text(textVpc) }
 
 // Turnstile says "Turnstile"
 // in the language the app shows under cx.

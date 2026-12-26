@@ -18,6 +18,9 @@ import (
 
 func init() { services = append(services, tunnelsData) }
 
+// TunnelID is the demo's tunnel into the office, which its Workers VPC services go through.
+const TunnelID = "5f0b6a1e-2c74-4d8f-a3b1-9e6d7c8b5a42"
+
 // tunnelServices are what a service starts with: the protocols the API's reference names, and cloudflared's own services.
 var tunnelServices = []string{"http://", "https://", "unix:", "tcp://", "ssh://", "rdp://", "unix+tls:", "smb://", "http_status:", "hello_world", "hello-world", "bastion", "socks-proxy"}
 
@@ -61,6 +64,7 @@ func tunnelsData(s *Server) {
 		{"hostname":"git.example.com","service":"ssh://localhost:22","originRequest":{}},
 		{"hostname":"*.preview.example.com","service":"http://preview-router.internal.example.net:9000","originRequest":{}},
 		{"service":"http_status:404"}],"warp-routing":{"enabled":false},"originRequest":{"keepAliveTimeout":90}}`)
+	office.fields["id"] = TunnelID
 	run(office, "2026.11.1", "linux_amd64", "203.0.113.20", 12*day, "fra08", "fra13", "ams01", "ams04")
 	run(office, "2026.11.1", "linux_amd64", "203.0.113.21", 3*day, "fra08", "fra10", "ams01", "ams07")
 	lab := add("home-lab", "degraded", "cloudflare", 96*day, `{"ingress":[{"hostname":"photos.example.com","service":"http://localhost:2283","originRequest":{}},{"service":"http_status:404"}]}`)

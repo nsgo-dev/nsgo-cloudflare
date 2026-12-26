@@ -107,6 +107,9 @@ const (
 	textAccessId
 	textAccessSecret
 	textService
+	textVpcService
+	textChooseService
+	textNoServices
 	textStays
 	textSecretAgain
 	textCaching
@@ -185,6 +188,9 @@ var keyOfText = [numTexts]string{
 	"accessId",
 	"accessSecret",
 	"service",
+	"vpcService",
+	"chooseService",
+	"noServices",
 	"stays",
 	"secretAgain",
 	"caching",
@@ -261,6 +267,9 @@ Tunnel hostname
 Access client ID
 Access client secret
 VPC service ID
+VPC service
+Choose a service
+No TCP services
 Unchanged
 Needed again for this change
 Caching
@@ -337,6 +346,9 @@ Workers VPC
 Access 客户端 ID
 Access 客户端密钥
 VPC 服务 ID
+VPC 服务
+选择服务
+没有 TCP 服务
 保持不变
 此更改需要重新输入
 缓存
@@ -727,6 +739,27 @@ func Service(cx *core.Scope) string { return textFor(cx, textService) }
 
 // Service is the package's Service in the language of msgs.
 func (msgs Messages) Service() string { return msgs.text(textService) }
+
+// VpcService says "VPC service"
+// in the language the app shows under cx.
+func VpcService(cx *core.Scope) string { return textFor(cx, textVpcService) }
+
+// VpcService is the package's VpcService in the language of msgs.
+func (msgs Messages) VpcService() string { return msgs.text(textVpcService) }
+
+// ChooseService says "Choose a service"
+// in the language the app shows under cx.
+func ChooseService(cx *core.Scope) string { return textFor(cx, textChooseService) }
+
+// ChooseService is the package's ChooseService in the language of msgs.
+func (msgs Messages) ChooseService() string { return msgs.text(textChooseService) }
+
+// NoServices says "No TCP services"
+// in the language the app shows under cx.
+func NoServices(cx *core.Scope) string { return textFor(cx, textNoServices) }
+
+// NoServices is the package's NoServices in the language of msgs.
+func (msgs Messages) NoServices() string { return msgs.text(textNoServices) }
 
 // Stays says "Unchanged"
 // in the language the app shows under cx.
