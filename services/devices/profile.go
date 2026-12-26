@@ -330,7 +330,7 @@ func (d *profilePage) sections(cx *core.Scope) core.Node {
 		if o.SupportURL != "" {
 			rows = append(rows, ui.FormRow{Title: locales.SupportUrl(cx), Detail: o.SupportURL})
 		}
-		children := []core.Node{ui.FormSection{Title: locales.Users(cx), Children: rows}}
+		children := []core.Node{kit.Field{Label: locales.Users(cx), Control: ui.FormSection{Children: rows}}}
 		if list := o.Settings(); len(list) > 0 {
 			lines := make([]string, len(list))
 			for i, s := range list {
