@@ -221,12 +221,8 @@ func (c *Client) UploadVersion(ctx context.Context, accountID string, u Upload, 
 	if err != nil {
 		return Version{}, err
 	}
-	exports, err := c.exports(ctx, accountID, u.Name)
-	if err != nil {
+	if err := c.keepExports(ctx, accountID, u.Name, metadata); err != nil {
 		return Version{}, err
-	}
-	if len(exports) > 0 && string(exports) != "null" {
-		metadata["exports"] = exports
 	}
 	if message != "" {
 		metadata["annotations"] = map[string]string{"workers/message": message}
@@ -245,6 +241,11 @@ func (c *Client) upload(ctx context.Context, accountID string, u Upload, now map
 	metadata, err := u.metadata(now, kept)
 	if err != nil {
 		return err
+	}
+	if now != nil {
+		if err := c.keepExports(ctx, accountID, u.Name, metadata); err != nil {
+			return err
+		}
 	}
 	return c.send(ctx, http.MethodPut, scriptPath(accountID, u.Name), nil, accountID, u, metadata, nil)
 }
