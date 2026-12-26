@@ -124,6 +124,10 @@ func TestActivity(t *testing.T) {
 		t.Errorf("the chart is %q", label)
 	}
 	app.WaitUntil(wait, func() bool { return first(app, "app.example.com") })
+	app.Press("id:by-decision")
+	app.WaitFor("text:/^[0-9,]+ · <0\\.1%$/", wait)
+	app.Press("id:by-domain")
+	app.WaitUntil(wait, func() bool { return first(app, "app.example.com") })
 	app.Press("id:metric-blocked")
 	app.WaitUntil(wait, func() bool { return strings.HasPrefix(app.Find("id:chart").Props.Label, "Blocked, highest ") })
 

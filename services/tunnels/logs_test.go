@@ -299,6 +299,9 @@ func TestLiveLog(t *testing.T) {
 	}
 	app.Press("text:dial tcp 127.0.0.1:8443: connection refused")
 	app.WaitFor("id:log-details >> text:https://localhost:8443", wait)
+	if app.Exists("id:log-details >> text:dial tcp 127.0.0.1:8443: connection refused") {
+		t.Error("the error stands in the details too")
+	}
 	app.Press("id:log-line-close")
 	app.WaitForGone("id:log-line", wait)
 
@@ -384,10 +387,10 @@ func TestLookLog(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
 	openLog(app, "office-gateway")
 	app.WaitFor("text:/Unable to reach the origin service/", 5*time.Second)
-	app.Press("id:log-level")
-	app.Press("role:option >> text:All levels")
 	// The new connection sends the lines from just before once more, which would stand under those that came.
 	app.Press("id:log-clear")
+	app.Press("id:log-level")
+	app.Press("role:option >> text:All levels")
 	app.WaitFor("text:/GET https:/", 5*time.Second)
 	app.WaitFor("text:/Unable to reach the origin service/", 5*time.Second)
 	app.Advance(time.Second)
