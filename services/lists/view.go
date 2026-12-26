@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -141,11 +142,11 @@ func (p *page) table(cx *core.Scope) core.Node {
 				kit.Table[List]{TestID: "list", Label: locales.Title(cx), Rows: shown, Key: func(l List) string { return l.ID }, OnOpen: p.nav.Push,
 					Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[List]{
-						{Title: locales.Name(cx), Flex: 2, Text: func(l List) string { return l.Name }},
+						{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(l List) string { return l.Name }), Text: func(l List) string { return l.Name }},
 						{Title: locales.Content(cx), Width: 130, Text: func(l List) string { return countText(cx, l.Kind, l.Items) }},
 						{Title: locales.Description(cx), Flex: 3, Text: func(l List) string { return l.Description }},
 						{Title: locales.Rules(cx), Width: 60, End: true, Wide: true, Text: func(l List) string { return kit.Count(cx, float64(l.Rules)) }},
-						{Title: locales.Modified(cx), Width: 110, Wide: true, Text: func(l List) string { return kit.Ago(cx, l.Modified) }},
+						{Title: locales.Modified(cx), Width: 110, Wide: true, Compare: kit.ByTime(func(l List) time.Time { return l.Modified }), Text: func(l List) string { return kit.Ago(cx, l.Modified) }},
 					}})
 		}}
 }

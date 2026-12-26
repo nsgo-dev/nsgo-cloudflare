@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -221,10 +222,26 @@ func (p *page) lists(cx *core.Scope) base.NavPage {
 		p.nav.Push(route{owner: core.Untracked(cx, func() Owner { _, o := p.shown(); return o }), edit: true})
 	}})
 	menu := core.Dynamic(func(cx *core.Scope) core.Node {
-		_, owner := p.shown()
-		return kit.DashboardMenu(cx, dashboard(owner))
+		resource, owner := p.shown()
+		return kit.DashboardMenu(cx, dashboard(owner), kit.ExportItem(cx, "api-tokens", resource, []string{"name", "status", "expires", "last_used", "created", "modified", "creator", "id"}, func() []Token { return p.matching(resource) }, func(t Token) []string {
+			return []string{t.Name, string(t.State(time.Now())), sheet.Time(t.Expires), sheet.Time(t.LastUsed), sheet.Time(t.Created), sheet.Time(t.Modified), t.Creator, t.ID}
+		}))
 	})
 	return kit.Page{Title: locales.Title(cx), TestID: "tokens", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
+}
+
+// matching are the tokens of resource that match the filter.
+func (p *page) matching(resource *core.Resource[listing]) []Token {
+	l, _ := resource.Get()
+	return kit.Filter(l.tokens, p.query.Get(), func(m kit.Matcher, t Token) bool { return m.Match(t.Name, t.ID, t.Suffix, t.Creator) })
+}
+
+// expiry puts a token that never expires after those that do.
+func expiry(t Token) time.Time {
+	if t.Expires.IsZero() {
+		return time.Unix(1<<40, 0)
+	}
+	return t.Expires
 }
 
 func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owner) core.Node {
@@ -234,11 +251,8 @@ func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owne
 		Empty: kit.Blank{Icon: lucide.KeyRound, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() listing) core.Node {
 			table := func(cx *core.Scope) core.Node {
-				shown := func() []Token {
-					return kit.Filter(get().tokens, p.query.Get(), func(m kit.Matcher, t Token) bool { return m.Match(t.Name, t.ID, t.Suffix, t.Creator) })
-				}
 				return core.VStack(ui.FillRest, kit.Bar(kit.Search(cx, p.query, locales.Filter(cx))),
-					kit.Table[Token]{TestID: "token", Label: locales.Title(cx), Rows: shown, Key: func(t Token) string { return t.ID }, Name: func(t Token) string {
+					kit.Table[Token]{TestID: "token", Label: locales.Title(cx), Rows: func() []Token { return p.matching(resource) }, Key: func(t Token) string { return t.ID }, Name: func(t Token) string {
 						if own, _ := p.own.Get(); own != "" && own == t.ID {
 							return t.Name + ", " + locales.ThisApp(cx)
 						}
@@ -247,12 +261,12 @@ func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owne
 						OnOpen: func(t Token) { p.nav.Push(route{owner: owner, token: t}) },
 						Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 						Columns: []kit.Column[Token]{
-							{Title: locales.Name(cx), Flex: 3, Text: func(t Token) string { return t.Name }, Cell: func(cx *core.Scope, row func() Token) core.Node {
+							{Title: locales.Name(cx), Flex: 3, Compare: kit.ByText(func(t Token) string { return t.Name }), Text: func(t Token) string { return t.Name }, Cell: func(cx *core.Scope, row func() Token) core.Node {
 								return core.HStack(core.Style{Gap: 8, MinWidth: core.Pt(0)},
 									core.Text{ContentFunc: func() string { return row().Name }, MaxLines: 1, Style: ui.TypeLabel.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 									p.ownBadge(func() string { return row().ID }))
 							}},
-							{Title: locales.LastUsed(cx), Flex: 2, Text: func(t Token) string {
+							{Title: locales.LastUsed(cx), Flex: 2, Compare: kit.ByTime(func(t Token) time.Time { return t.LastUsed }), Text: func(t Token) string {
 								switch {
 								case t.LastUsed.IsZero() && narrow():
 									return locales.NeverUsed(cx)
@@ -263,7 +277,7 @@ func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owne
 								}
 								return kit.Ago(cx, t.LastUsed)
 							}},
-							{Title: locales.Expires(cx), Flex: 2, Text: func(t Token) string {
+							{Title: locales.Expires(cx), Flex: 2, Compare: kit.ByTime(expiry), Text: func(t Token) string {
 								switch day := date(cx, t.Expires); {
 								case !narrow() && day == "":
 									return locales.NoExpiry(cx)

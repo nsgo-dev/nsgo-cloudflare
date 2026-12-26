@@ -93,8 +93,8 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(c Config) { p.nav.Push(route{config: c}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Config]{
-						{Title: locales.Name(cx), Flex: 2, Text: func(c Config) string { return c.Name }},
-						{Title: locales.Host(cx), Flex: 3, Mono: true, Text: func(c Config) string { return c.Origin.Address() }},
+						{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(c Config) string { return c.Name }), Text: func(c Config) string { return c.Name }},
+						{Title: locales.Host(cx), Flex: 3, Mono: true, Compare: kit.ByText(func(c Config) string { return c.Origin.Address() }), Text: func(c Config) string { return c.Origin.Address() }},
 						{Title: locales.Database(cx), Flex: 2, Wide: true, Text: func(c Config) string { return c.Database }},
 						{Title: locales.Kind(cx), Width: 88, Trailing: true, Text: func(c Config) string { return c.Kind.Name() }, Cell: func(_ *core.Scope, row func() Config) core.Node {
 							// It keeps its width beside a long host on a phone.

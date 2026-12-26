@@ -226,6 +226,18 @@ func CopyCell(cx *core.Scope, name, text func() string) core.Node {
 	return ui.IconButton{Icon: copyIcon, LabelFunc: func() string { return locales.Copy(cx, name()) }, OnPress: func() { copyText(cx, core.Untracked(cx, text)) }}
 }
 
+// Shared is what copies something meant for others, such as a link or a host's address, with a button on phones and tablets that hands it to another app. It is not for a secret, nor for what means something to Cloudflare alone, such as an ID.
+func Shared(cx *core.Scope, name string, text func() string) core.Node {
+	if os := core.Untracked(cx, func() core.OS { return cx.Env().OS() }); os != core.OSIOS && os != core.OSAndroid {
+		return CopyButton(cx, name, text)
+	}
+	button := new(core.Ref)
+	return core.HStack(core.Style{Gap: 2, FlexShrink: core.NoShrink}, CopyButton(cx, name, text), core.View{Ref: button, Children: []core.Node{
+		ui.IconButton{Icon: shareIcon, Label: locales.Share(cx, name), TestID: "share", OnPress: func() {
+			cx.Share(core.ShareOptions{Text: core.Untracked(cx, text), Anchor: button}, func(_ bool, err error) { Fail(cx, err) })
+		}}}})
+}
+
 func copyText(cx *core.Scope, text string) {
 	cx.SetClipboard(text)
 	Notify(cx, locales.Copied(cx))

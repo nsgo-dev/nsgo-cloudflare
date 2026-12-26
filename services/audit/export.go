@@ -6,8 +6,9 @@ import (
 	"encoding/csv"
 	"io"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 )
 
 // Format is what Export writes.
@@ -38,24 +39,9 @@ func cells(e Entry) []string {
 	}
 	row := []string{when, e.Action, e.Description, result, e.Actor.Name(), e.Actor.Type, e.Actor.IP, e.Actor.Context, e.Actor.TokenName, e.Resource.Product, e.Resource.Type, e.Resource.ID, e.ZoneName, e.ZoneID, e.Request.Method, e.Request.URI, status, e.Request.Ray, e.ID}
 	for i, cell := range row {
-		row[i] = harmless(cell)
+		row[i] = sheet.Harmless(cell)
 	}
 	return row
-}
-
-// harmless keeps a spreadsheet from running a cell: names in the log are other people's choice, and one that begins like a formula would run as the file opens.
-func harmless(cell string) string {
-	if strings.HasPrefix(cell, "\t") || strings.HasPrefix(cell, "\r") || strings.HasPrefix(cell, "\n") || strings.ContainsAny(firstRune(strings.TrimSpace(cell)), "=+-@＝＋－＠") {
-		return "'" + cell
-	}
-	return cell
-}
-
-func firstRune(s string) string {
-	for _, r := range s {
-		return string(r)
-	}
-	return ""
 }
 
 // Export writes every entry that f finds to w, the newest first, page after page. progress, unless nil, hears after each page how many there are so far. When Export fails, what it wrote is only a part.

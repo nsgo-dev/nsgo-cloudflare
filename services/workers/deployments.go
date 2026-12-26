@@ -264,7 +264,7 @@ func (h *history) address(cx *core.Scope, v Version) core.Node {
 	}
 	return core.Show{When: func() bool { return host() != "" }, Then: func(cx *core.Scope) core.Node {
 		return ui.FormRow{Title: locales.Url(cx), DetailFunc: host, TestID: "version-url",
-			Control: core.HStack(core.Style{Gap: 2}, kit.CopyButton(cx, locales.Url(cx), func() string { return "https://" + host() }), visit(cx, host))}
+			Control: core.HStack(core.Style{Gap: 2}, kit.Shared(cx, locales.Url(cx), func() string { return "https://" + host() }), visit(cx, host))}
 	}}
 }
 

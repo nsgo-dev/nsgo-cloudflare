@@ -161,12 +161,12 @@ func DashboardButton(cx *core.Scope, address string) core.Node {
 	return ui.Button{Text: locales.OpenInDashboard(cx), Icon: externalIcon, Variant: ui.ButtonSecondary, TestID: "open-dashboard", Style: core.Style{AlignSelf: core.AlignStart}, OnPress: func() { cx.OpenURL(address, nil) }}
 }
 
-// DashboardMenu is More for a page that has nothing else to put in it.
-func DashboardMenu(cx *core.Scope, address string) core.Node {
-	if address == "" {
+// DashboardMenu is More for a page that has nothing else to put in it, or only items, which come first.
+func DashboardMenu(cx *core.Scope, address string, items ...core.Node) core.Node {
+	if address == "" && len(items) == 0 {
 		return core.Group{}
 	}
-	menu := More(core.NewSignal(cx, false), locales.More(cx), InDashboard(cx, address))
+	menu := More(core.NewSignal(cx, false), locales.More(cx), append(items, InDashboard(cx, address))...)
 	// A page under this one in the stack may have it while this one has another.
 	menu.TestID = "menu"
 	return menu

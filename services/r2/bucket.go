@@ -231,7 +231,7 @@ func (p *settings) devRow(cx *core.Scope, get func() DevDomain) core.Node {
 		return ""
 	}, Control: core.HStack(core.Style{Gap: 8, FlexShrink: core.NoShrink},
 		core.Show{When: func() bool { return get().Enabled }, Then: func(cx *core.Scope) core.Node {
-			return kit.CopyButton(cx, locales.DevAddress(cx), func() string { return "https://" + get().Domain })
+			return kit.Shared(cx, locales.DevAddress(cx), func() string { return "https://" + get().Domain })
 		}},
 		ui.Switch{Label: locales.DevAddress(cx), Checked: func() bool { return get().Enabled }, Disabled: p.task.Busy, TestID: "dev-switch", OnChange: func(on bool) {
 			if !on {

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -203,4 +204,24 @@ func TestLinkPhone(t *testing.T) {
 	app.Press("id:link-form-submit")
 	app.WaitFor("id:link-url", 5*time.Second)
 	within("link-until", "link-url", "link-made-close")
+}
+
+// TestLookShare hands the public link of an object to another app on a phone, and saves how the button looks, as TestLook does.
+func TestLookShare(t *testing.T) {
+	app := start(t, cftest.Demo(), 360, func(e *core.Environment) { e.OS, e.Idiom = core.OSIOS, core.IdiomPhone })
+	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
+	app.Press("id:bucket-acme-assets")
+	app.WaitFor("id:object-sunrise.png", 5*time.Second)
+	app.Press("id:object-sunrise.png")
+	app.WaitFor("id:public-url", 5*time.Second)
+	app.Advance(time.Second)
+	if b := app.Find("id:share").Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > 360 {
+		t.Errorf("the button stands at %+v, past a window 360 points wide", b)
+	}
+	app.Screenshot("share-360")
+	app.Press("id:share")
+	app.Settle()
+	if len(app.Shares) != 1 || app.Shares[0].Text != "https://cdn.example.com/sunrise.png" {
+		t.Errorf("the shares are %+v", app.Shares)
+	}
 }

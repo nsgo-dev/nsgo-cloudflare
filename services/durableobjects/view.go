@@ -98,9 +98,9 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(n Namespace) { p.nav.Push(route{ns: &n}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Namespace]{
-						{Title: locales.Name(cx), Flex: 3, Text: title},
+						{Title: locales.Name(cx), Flex: 3, Compare: kit.ByText(title), Text: title},
 						{Title: locales.Class(cx), Flex: 2, Wide: true, Text: func(n Namespace) string { return n.Class }},
-						{Title: locales.Worker(cx), Flex: 2, Text: func(n Namespace) string { return n.Script }},
+						{Title: locales.Worker(cx), Flex: 2, Compare: kit.ByText(func(n Namespace) string { return n.Script }), Text: func(n Namespace) string { return n.Script }},
 						{Title: locales.Storage(cx), Width: 88, Trailing: true, Text: func(n Namespace) string { return backend(cx, n) }, Cell: func(cx *core.Scope, row func() Namespace) core.Node {
 							return ui.Badge{TextFunc: func() string { return backend(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
 								if row().SQLite {

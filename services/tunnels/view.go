@@ -116,12 +116,12 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 				kit.Table[Tunnel]{TestID: "tunnel", Label: locales.Title(cx), Rows: shown(get), Key: func(t Tunnel) string { return t.ID }, OnOpen: func(t Tunnel) { p.nav.Push(route{tunnel: t}) },
 					Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Tunnel]{
-						{Title: locales.Name(cx), Flex: 3, Text: func(t Tunnel) string { return t.Name }},
+						{Title: locales.Name(cx), Flex: 3, Compare: kit.ByText(func(t Tunnel) string { return t.Name }), Text: func(t Tunnel) string { return t.Name }},
 						{Title: locales.Status(cx), Width: 96, Trailing: true, Text: func(t Tunnel) string { return statusText(cx, t.Status) }, Cell: func(cx *core.Scope, row func() Tunnel) core.Node {
 							return badge(cx, func() Status { return row().Status })
 						}},
 						{Title: locales.Connectors(cx), Width: 88, End: true, Wide: true, Text: func(t Tunnel) string { return p.counts.text(cx, t) }, Cell: p.counts.cell},
-						{Title: locales.Created(cx), Width: 120, Text: func(t Tunnel) string { return kit.Ago(cx, t.Created) }},
+						{Title: locales.Created(cx), Width: 120, Compare: kit.ByTime(func(t Tunnel) time.Time { return t.Created }), Text: func(t Tunnel) string { return kit.Ago(cx, t.Created) }},
 					}})
 		}}
 	return kit.Page{Title: locales.Title(cx), TestID: "tunnels", Body: body, Actions: []core.Node{kit.Refresh(cx, p.tunnels.Loading, p.reload),

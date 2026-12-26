@@ -17,6 +17,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -142,28 +143,30 @@ func (p *page) list(cx *core.Scope) kit.Page {
 		Actions: []core.Node{kit.Refresh(cx, p.records.Loading, p.records.Refetch), p.menu(cx), add()}}
 }
 
-// table is the records that match the filters.
-func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
-	shown := func() []Record {
-		q, kind := p.query.Get(), p.kind.Get()
-		all := get()
-		m := kit.NewMatcher(q)
-		if m.Empty() && kind == "" {
-			return all
-		}
-		// Cloudflare gives the names in Punycode.
-		mASCII := kit.NewMatcher(input.ASCII(q))
-		sameASCII := mASCII == m
-		return kit.FilterFunc(all, func(r Record) bool {
-			if kind != "" && r.Type != kind {
-				return false
-			}
-			if m.Empty() {
-				return true
-			}
-			return m.MatchOne(r.Name) || m.MatchOne(r.Content) || m.MatchOne(r.Comment) || m.MatchSlice(r.Tags) || (!sameASCII && (mASCII.MatchOne(r.Name) || mASCII.MatchOne(r.Content)))
-		})
+// shown are the records that match the filters.
+func (p *page) shown() []Record {
+	q, kind := p.query.Get(), p.kind.Get()
+	records, _ := p.records.Get()
+	m := kit.NewMatcher(q)
+	if m.Empty() && kind == "" {
+		return records
 	}
+	// Cloudflare gives the names in Punycode.
+	mASCII := kit.NewMatcher(input.ASCII(q))
+	sameASCII := mASCII == m
+	return kit.FilterFunc(records, func(r Record) bool {
+		if kind != "" && r.Type != kind {
+			return false
+		}
+		if m.Empty() {
+			return true
+		}
+		return m.MatchOne(r.Name) || m.MatchOne(r.Content) || m.MatchOne(r.Comment) || m.MatchSlice(r.Tags) || (!sameASCII && (mASCII.MatchOne(r.Name) || mASCII.MatchOne(r.Content)))
+	})
+}
+
+// table is a list of them.
+func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 	types := core.NewMemoFunc(cx, func() []ui.Option[string] {
 		all := get()
 		seen := make(map[string]struct{}, 8)
@@ -187,8 +190,8 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 			ui.Select[string]{OptionsFunc: types, Value: p.kind.Get, OnChange: p.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pt(120)}, TestID: "type-filter"})
 	}
 	return core.VStack(ui.FillRest,
-		core.Show{When: func() bool { return len(p.chosen()) > 0 }, Then: func(cx *core.Scope) core.Node { return p.selection(cx, shown) }, Else: filters},
-		checked{table: kit.Table[Record]{TestID: "record", Label: locales.Title(cx), Rows: shown, Key: func(r Record) string { return r.ID }, OnOpen: p.edit,
+		core.Show{When: func() bool { return len(p.chosen()) > 0 }, Then: func(cx *core.Scope) core.Node { return p.selection(cx, p.shown) }, Else: filters},
+		checked{table: kit.Table[Record]{TestID: "record", Label: locales.Title(cx), Rows: p.shown, Key: func(r Record) string { return r.ID }, OnOpen: p.edit,
 			Name: func(r Record) string { return r.Name },
 			Acts: func(r Record) []kit.Act {
 				return []kit.Act{kit.Picking(cx, p.picked.Get()[r.ID], func(on bool) { p.pick(on, r) })}
@@ -201,9 +204,9 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 // columns are what a table of records shows.
 func (p *page) columns(cx *core.Scope) []kit.Column[Record] {
 	return []kit.Column[Record]{
-		{Title: locales.Name(cx), Flex: 2, Text: p.short},
-		{Title: locales.Type(cx), Width: 64, Text: func(r Record) string { return r.Type }},
-		{Title: locales.Content(cx), Flex: 3, Mono: true, Text: func(r Record) string { return r.Content }},
+		{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(p.short), Text: p.short},
+		{Title: locales.Type(cx), Width: 64, Compare: kit.ByText(func(r Record) string { return r.Type }), Text: func(r Record) string { return r.Type }},
+		{Title: locales.Content(cx), Flex: 3, Mono: true, Compare: kit.ByText(func(r Record) string { return r.Content }), Text: func(r Record) string { return r.Content }},
 		{Title: locales.Ttl(cx), Width: 90, Wide: true, Text: func(r Record) string { return p.ttlText(r.TTL) }},
 		{Title: locales.Status(cx), Width: 96, Trailing: true, Text: func(r Record) string { return proxyText(cx, r) }, Cell: func(cx *core.Scope, row func() Record) core.Node {
 			return ui.Badge{TextFunc: func() string { return proxyText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
@@ -540,6 +543,16 @@ func (p *page) menu(cx *core.Scope) core.Node {
 				p.cx.SaveFile(core.SaveOptions{Name: cmp.Or(p.ZoneName, p.ZoneID) + ".txt", Data: []byte(text)}, func(_ bool, _ string, err error) { kit.Fail(p.cx, err) })
 			})
 		}},
+		kit.ExportItem(cx, "dns-"+cmp.Or(p.ZoneName, p.ZoneID), p.records, []string{"name", "type", "content", "priority", "ttl", "proxied", "comment", "tags", "modified", "id"}, p.shown, func(r Record) []string {
+			ttl, priority := "auto", ""
+			if r.TTL != Automatic {
+				ttl = strconv.Itoa(r.TTL)
+			}
+			if prioritized(r.Type) {
+				priority = strconv.Itoa(r.Priority)
+			}
+			return []string{r.Name, r.Type, r.Content, priority, ttl, strconv.FormatBool(r.Proxied), r.Comment, strings.Join(r.Tags, " "), sheet.Time(r.Modified), r.ID}
+		}),
 		kit.InDashboard(cx, p.dashboard()),
 	)
 }

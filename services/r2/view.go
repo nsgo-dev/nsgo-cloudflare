@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -12,6 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -121,20 +123,24 @@ func (v *view) bucketsPage(cx *core.Scope) base.NavPage {
 	add := func() core.Node {
 		return kit.New(ui.Button{Text: locales.Create(cx), Icon: lucide.Plus, OnPress: func() { open.Set(true) }, TestID: "add"})
 	}
-	list := kit.Async[[]Bucket]{Resource: v.buckets, IsEmpty: func(l []Bucket) bool { return len(l) == 0 },
-		Empty: kit.Blank{Icon: lucide.Cylinder, Title: locales.NoBuckets(cx), TestID: "empty"},
-		Then:  v.bucketsTable}
-	return kit.Page{Title: locales.Title(cx), TestID: "r2", Body: core.Group{list, v.createForm(cx, open)},
-		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }}, kit.InDashboard(cx, kit.DashR2.In(v.AccountID))), add()}}.Screen(cx)
-}
-
-func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {
 	query := core.NewSignal(cx, "")
 	shown := func() []Bucket {
-		return kit.Filter(get(), query.Get(), func(m kit.Matcher, b Bucket) bool {
+		buckets, _ := v.buckets.Get()
+		return kit.Filter(buckets, query.Get(), func(m kit.Matcher, b Bucket) bool {
 			return m.Match(b.Name, jurisdictionName(cx, b.Jurisdiction))
 		})
 	}
+	export := kit.ExportItem(cx, "r2-buckets", v.buckets, []string{"name", "jurisdiction", "created"}, shown, func(b Bucket) []string {
+		return []string{b.Name, cmp.Or(b.Jurisdiction, "default"), sheet.Time(b.Created)}
+	})
+	list := kit.Async[[]Bucket]{Resource: v.buckets, IsEmpty: func(l []Bucket) bool { return len(l) == 0 },
+		Empty: kit.Blank{Icon: lucide.Cylinder, Title: locales.NoBuckets(cx), TestID: "empty"},
+		Then:  func(cx *core.Scope, _ func() []Bucket) core.Node { return v.bucketsTable(cx, query, shown) }}
+	return kit.Page{Title: locales.Title(cx), TestID: "r2", Body: core.Group{list, v.createForm(cx, open)},
+		Actions: []core.Node{kit.Refresh(cx, v.buckets.Loading, v.buckets.Refetch), kit.More(more, locales.More(cx), ui.MenuItem{Text: locales.AccessKeys(cx), Icon: lucide.KeyRound, TestID: "access-keys", OnSelect: func() { v.nav.Push(route{Page: pageKeys}) }}, export, kit.InDashboard(cx, kit.DashR2.In(v.AccountID))), add()}}.Screen(cx)
+}
+
+func (v *view) bucketsTable(cx *core.Scope, query *core.Signal[string], shown func() []Bucket) core.Node {
 	return core.VStack(ui.FillRest,
 		kit.Bar(kit.Search(cx, query, locales.SearchBuckets(cx))),
 		kit.Table[Bucket]{TestID: "bucket", Label: locales.Title(cx), Rows: shown,
@@ -142,9 +148,9 @@ func (v *view) bucketsTable(cx *core.Scope, get func() []Bucket) core.Node {
 			OnOpen: func(b Bucket) { v.open(b, "") },
 			Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoBucketMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Bucket]{
-				{Title: locales.Name(cx), Flex: 3, Text: func(b Bucket) string { return b.Name }},
+				{Title: locales.Name(cx), Flex: 3, Compare: kit.ByText(func(b Bucket) string { return b.Name }), Text: func(b Bucket) string { return b.Name }},
 				{Title: locales.Jurisdiction(cx), Flex: 2, Text: func(b Bucket) string { return jurisdictionName(cx, b.Jurisdiction) }},
-				{Title: locales.Created(cx), Width: 110, Trailing: true, Text: func(b Bucket) string { return kit.Ago(cx, b.Created) }},
+				{Title: locales.Created(cx), Width: 110, Trailing: true, Compare: kit.ByTime(func(b Bucket) time.Time { return b.Created }), Text: func(b Bucket) string { return kit.Ago(cx, b.Created) }},
 			}},
 	)
 }

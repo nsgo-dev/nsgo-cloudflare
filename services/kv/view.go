@@ -105,7 +105,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(n Namespace) { p.nav.Push(route{ns: &n}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Namespace]{
-						{Title: locales.Name(cx), Text: func(n Namespace) string { return n.Title }},
+						{Title: locales.Name(cx), Compare: kit.ByText(func(n Namespace) string { return n.Title }), Text: func(n Namespace) string { return n.Title }},
 						{Title: locales.Id(cx), Width: 260, Mono: true, Text: func(n Namespace) string { return n.ID }},
 					}},
 			)

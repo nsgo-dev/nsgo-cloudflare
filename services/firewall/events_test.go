@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 )
 
@@ -274,4 +275,176 @@ func TestTopWithoutEvents(t *testing.T) {
 	refuse.Store(false)
 	app.Press("id:refresh")
 	app.WaitFor("id:no-top", wait)
+}
+
+// history answers for the events of a zone with n made up ones, a minute apart, the newest first, as many at once as Cloudflare does. older, unless nil, is asked before each page after the first.
+func history(s *cftest.Server, events []map[string]any, older func(page int) *cftest.Response) {
+	s.HandleGraphQL("firewallEventsAdaptive", func(r *cftest.Request) cftest.Response {
+		var in struct {
+			Variables struct{ Since, Until time.Time }
+		}
+		r.Decode(&in)
+		if strings.Contains(string(r.Body), "AdaptiveGroups") {
+			return cftest.Raw("application/json", []byte(`{"data":{"viewer":{"zones":[{"firewallEventsAdaptiveGroups":[]}]}},"errors":null}`))
+		}
+		found := slices.DeleteFunc(slices.Clone(events), func(e map[string]any) bool { return e["datetime"].(time.Time).After(in.Variables.Until) })
+		if len(found) < len(events) && older != nil {
+			if no := older((len(events) - len(found)) / firewall.EventLimit); no != nil {
+				return *no
+			}
+		}
+		body, _ := json.Marshal(map[string]any{"data": map[string]any{"viewer": map[string]any{"zones": []any{map[string]any{"firewallEventsAdaptive": found[:min(len(found), firewall.EventLimit)]}}}}, "errors": nil})
+		return cftest.Raw("application/json", body)
+	})
+}
+
+// scans are n events, each at its own minute unless crowded, when they are all of one second but for the last ten.
+func scans(n int, crowded bool) []map[string]any {
+	now := time.Now().UTC().Truncate(time.Second)
+	events := make([]map[string]any, n)
+	for i := range events {
+		at := now.Add(-time.Duration(i+1) * time.Minute)
+		if crowded && i < n-10 {
+			at = now.Add(-time.Minute)
+		}
+		events[i] = map[string]any{"action": "block", "clientIP": "192.0.2.1", "datetime": at, "clientRequestPath": fmt.Sprintf("/%d", i), "clientRequestQuery": "?token=letmein", "clientRequestHTTPMethodName": "GET", "userAgent": "=cmd()", "rayName": fmt.Sprintf("8f%014x", i)}
+	}
+	return events
+}
+
+// TestAllEvents reads every page, and goes past a second that has more events than Cloudflare gives.
+func TestAllEvents(t *testing.T) {
+	q := firewall.EventQuery{Since: time.Now().Add(-24 * time.Hour), Until: time.Now()}
+	for _, crowded := range []bool{false, true} {
+		s := cftest.Demo()
+		history(s, scans(250, crowded), nil)
+		var heard []int
+		got, short, err := firewall.NewClient(s.Session()).AllEvents(t.Context(), cftest.ZoneID, q, func(n int) { heard = append(heard, n) })
+		want := 250
+		if crowded {
+			want = firewall.EventLimit + 10
+		}
+		if err != nil || short != crowded || len(got) != want || !slices.IsSorted(heard) || heard[0] != firewall.EventLimit || heard[len(heard)-1] != want {
+			t.Errorf("crowded %v: %d events, heard %v, %v", crowded, len(got), heard, err)
+		}
+	}
+}
+
+// TestExportCrowded says over the list that the file lacks events of a second that had too many.
+func TestExportCrowded(t *testing.T) {
+	s := cftest.Demo()
+	history(s, scans(250, true), nil)
+	app := openEvents(t, s, 1000)
+	if app.Exists("id:crowded") {
+		t.Fatal("the list came to the crowded second before the export")
+	}
+	app.Press("id:menu")
+	app.WaitFor("id:export-csv", wait)
+	app.Press("id:export-csv")
+	app.WaitUntil(wait, func() bool { return len(app.Saves) == 1 })
+	if n := strings.Count(string(app.Saves[0].Data), "\n"); n != firewall.EventLimit+11 {
+		t.Errorf("the file has %d lines", n)
+	}
+	app.WaitFor("id:crowded", wait)
+}
+
+// TestExportHolds has a console ask before an export on its way ends with the view.
+func TestExportHolds(t *testing.T) {
+	s, holds := cftest.Demo(), &kit.Holds{}
+	answer := make(chan *cftest.Response)
+	history(s, scans(250, false), func(int) *cftest.Response { return <-answer })
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		kit.HoldsKey.Provide(cx, holds)
+		return firewall.View{Session: s.Session(), ZoneID: cftest.ZoneID, ZoneName: "example.com"}
+	}, nsgotest.Size(1000, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	held := func() (yes bool) {
+		app.Post(func() { yes = holds.Any() })
+		app.Settle()
+		return yes
+	}
+	app.Press("id:tab-events")
+	app.WaitFor("id:event", wait)
+	if held() {
+		t.Error("the page holds something before the export")
+	}
+	app.Press("id:menu")
+	app.WaitFor("id:export-csv", wait)
+	app.Press("id:export-csv")
+	app.WaitFor("id:exporting", wait)
+	if !held() {
+		t.Error("the export would end without a question")
+	}
+	app.Press("id:export-stop")
+	app.WaitForGone("id:exporting", wait)
+	if held() {
+		t.Error("an export that was stopped still holds the page")
+	}
+	close(answer)
+}
+
+// TestExportEvents saves also the events the list has not come to, says how far it is, and saves nothing when it is stopped or fails.
+func TestExportEvents(t *testing.T) {
+	s := cftest.Demo()
+	reached, answer := make(chan struct{}, 9), make(chan *cftest.Response)
+	history(s, scans(250, false), func(int) *cftest.Response { reached <- struct{}{}; return <-answer })
+	app := openEvents(t, s, 1000)
+	export := func() {
+		app.Press("id:menu")
+		app.WaitFor("id:export-csv", wait)
+		app.Press("id:export-csv")
+		app.WaitFor("id:exporting", wait)
+		<-reached
+	}
+	export()
+	app.WaitFor("text:Exporting: 100 rows", wait)
+	app.Press("id:export-stop")
+	app.WaitForGone("id:exporting", wait)
+	answer <- nil
+
+	export()
+	no := cftest.Refuse(http.StatusBadRequest, 1, "The range is too long")
+	answer <- &no
+	app.WaitFor("text:/The range is too long/", wait)
+	app.WaitForGone("id:exporting", wait)
+	if len(app.Saves) != 0 {
+		t.Fatalf("an export that did not end saves %s", app.Saves[0].Name)
+	}
+
+	export()
+	answer <- nil
+	<-reached
+	answer <- nil
+	app.WaitUntil(wait, func() bool { return len(app.Saves) == 1 && !app.Exists("id:exporting") })
+	save := app.Saves[0]
+	if !strings.HasPrefix(save.Name, "firewall-events-example.com") || strings.Count(string(save.Data), "\n") != 251 {
+		t.Errorf("%s has %d lines", save.Name, strings.Count(string(save.Data), "\n"))
+	}
+	if strings.Contains(string(save.Data), "letmein") || !strings.Contains(string(save.Data), "'=cmd()") {
+		t.Error("the file has the query of an address, or a formula")
+	}
+	app.Press("id:tab-rules")
+	app.Press("id:menu")
+	app.WaitFor("id:dashboard", wait)
+	if app.Exists("id:export-csv") {
+		t.Error("the rules' page exports events")
+	}
+}
+
+// TestLookExport saves how an export of events looks while it goes on.
+func TestLookExport(t *testing.T) {
+	for _, width := range []core.Points{1000, 360} {
+		s := cftest.Demo()
+		answer := make(chan *cftest.Response)
+		history(s, scans(250, false), func(int) *cftest.Response { return <-answer })
+		app := openEvents(t, s, width)
+		app.Press("id:menu")
+		app.WaitFor("id:export-csv", wait)
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("export-menu-%v", width))
+		app.Press("id:export-csv")
+		app.WaitFor("text:Exporting: 100 rows", wait)
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("exporting-%v", width))
+		close(answer)
+	}
 }

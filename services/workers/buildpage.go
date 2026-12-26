@@ -217,7 +217,7 @@ func (b *buildPage) facts(cx *core.Scope, get func() Build) core.Node {
 			}
 			return strings.TrimPrefix(v.PreviewURL, "https://")
 		}, true, func(cx *core.Scope, host func() string) core.Node {
-			return core.HStack(core.Style{Gap: 2}, kit.CopyButton(cx, locales.Url(cx), func() string { return "https://" + host() }), visit(cx, host))
+			return core.HStack(core.Style{Gap: 2}, kit.Shared(cx, locales.Url(cx), func() string { return "https://" + host() }), visit(cx, host))
 		}),
 		fact(locales.Branch(cx), func(v Build) string { return v.Branch }, false, nil),
 		fact(locales.Commit(cx), func(v Build) string { return v.Commit }, false, func(cx *core.Scope, hash func() string) core.Node {

@@ -129,7 +129,7 @@ func (d *detail) refreshNow() {
 
 // line is a part of a record to copy. It stands under its title, since a phone has no room for a token beside it.
 func line(cx *core.Scope, title, value string) core.Node {
-	return ui.FormRow{Title: title, Control: kit.CopyButton(cx, title, func() string { return value }), Below: core.Text{Content: value, Selectable: core.SelectableOn, Style: ui.TypeBody.Merge(core.Style{FontFamily: ui.Mono, FontSize: 12, Color: core.ColorTextMuted})}}
+	return ui.FormRow{Title: title, Control: kit.Shared(cx, title, func() string { return value }), Below: core.Text{Content: value, Selectable: core.SelectableOn, Style: ui.TypeBody.Merge(core.Style{FontFamily: ui.Mono, FontSize: 12, Color: core.ColorTextMuted})}}
 }
 
 func recordLines(cx *core.Scope, records []Record) []core.Node {

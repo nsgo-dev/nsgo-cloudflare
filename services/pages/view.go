@@ -95,7 +95,7 @@ func (s *service) list(cx *core.Scope) base.NavPage {
 					OnOpen: func(p Project) { s.nav.Push(route{Project: p.Name}) },
 					Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoProjectMatch(cx), TestID: "no-match"},
 					Columns: []kit.Column[Project]{
-						{Title: locales.Name(cx), Flex: 2, Text: func(p Project) string { return p.Name }},
+						{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(p Project) string { return p.Name }), Text: func(p Project) string { return p.Name }},
 						{Title: locales.Domain(cx), Flex: 3, Text: Project.host},
 						{Title: locales.From(cx), Flex: 3, Wide: true, Text: func(p Project) string { return sourceText(cx, p) }},
 						{Title: locales.Deployed(cx), Width: 96, Wide: true, Text: func(p Project) string {

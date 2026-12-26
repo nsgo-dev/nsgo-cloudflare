@@ -31,6 +31,8 @@ type Column[T any] struct {
 	Trailing bool
 	// Wide leaves the column out when the row stacks.
 	Wide bool
+	// Compare, when set, lets the user sort the rows by the column, and is negative where a comes before b: ByText, ByNumber and ByTime make one. It is for a table whose rows are all there, and whose own order means nothing.
+	Compare func(a, b T) int
 }
 
 // Table is rows of a resource under their columns' titles, built as they scroll into view. It fills what holds it, and stacks each row's columns where it is narrow. A finger that pulls it down loads the page's data again.
@@ -107,7 +109,21 @@ func OnOff(cx *core.Scope, on bool) string {
 func (t Table[T]) Render(cx *core.Scope) core.Node {
 	// The list asks for the key of every row, and each cell for its own row: a filter that ran each time would go over all rows as often as there are rows.
 	// It holds them as any, since a memo is generic too and would be compiled for each type of row.
-	memo := core.NewMemoFunc(cx, func() any { return t.Rows() }, nil)
+	order := core.NewSignal(cx, 0)
+	memo := core.NewMemoFunc(cx, func() any {
+		all, by := t.Rows(), order.Get()
+		if by == 0 {
+			return all
+		}
+		all, compare := slices.Clone(all), t.Columns[max(by, -by)-1].Compare
+		slices.SortStableFunc(all, func(a, b T) int {
+			if by < 0 {
+				a, b = b, a
+			}
+			return compare(a, b)
+		})
+		return all
+	}, nil)
 	// The memo gives nil, which has no type, when the table is gone before anything read it.
 	rows := func() []T { all, _ := memo.Get().([]T); return all }
 	// The list may ask for a row that a shorter reload just took away, before it drops the cell.
@@ -118,7 +134,7 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 		var zero T
 		return zero
 	}
-	out := table{count: func() int { return len(rows()) }, key: func(i int) string { return t.Key(at(i)) }, empty: t.Empty, onLoadMore: t.OnLoadMore, paged: t.Paged || t.OnLoadMore != nil, label: t.Label, testID: t.TestID}
+	out := table{count: func() int { return len(rows()) }, key: func(i int) string { return t.Key(at(i)) }, empty: t.Empty, onLoadMore: t.OnLoadMore, paged: t.Paged || t.OnLoadMore != nil, label: t.Label, testID: t.TestID, order: order}
 	if t.OnOpen != nil {
 		out.open = func(i int) { t.OnOpen(at(i)) }
 	}
@@ -129,7 +145,7 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 		out.acts = func(i int) []Act { return t.Acts(at(i)) }
 	}
 	for _, c := range t.Columns {
-		to := column{title: c.Title, lines: max(c.Lines, 1), width: c.Width, flex: c.Flex, mono: c.Mono, end: c.End, trailing: c.Trailing, wide: c.Wide}
+		to := column{title: c.Title, lines: max(c.Lines, 1), width: c.Width, flex: c.Flex, mono: c.Mono, end: c.End, trailing: c.Trailing, wide: c.Wide, sorts: c.Compare != nil}
 		if c.Text != nil {
 			to.text = func(i int) string { return c.Text(at(i)) }
 		}
@@ -154,6 +170,8 @@ type table struct {
 	onLoadMore    func()
 	paged         bool
 	label, testID string
+	// order is the column the user sorts by, counted from 1, negative for the last first, and 0 for the order the rows come in.
+	order *core.Signal[int]
 }
 
 type column struct {
@@ -164,6 +182,7 @@ type column struct {
 	flex                      float32
 	lines                     int
 	mono, end, trailing, wide bool
+	sorts                     bool
 }
 
 func (t table) render(cx *core.Scope) core.Node {
@@ -178,7 +197,10 @@ func (t table) render(cx *core.Scope) core.Node {
 	f := &focus{cx: cx, table: t, cells: map[*core.Ref]func() int{}}
 	cx.Effect(f.follow)
 	return core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
-		core.Show{When: func() bool { return !compact.Get() }, Then: func(*core.Scope) core.Node { return t.header() }},
+		core.Show{When: func() bool { return !compact.Get() }, Then: func(cx *core.Scope) core.Node { return t.header(cx) }},
+		core.Show{When: func() bool {
+			return compact.Get() && t.count() > 1 && slices.ContainsFunc(t.columns, func(c column) bool { return c.sorts })
+		}, Then: t.sortMenu},
 		core.Dynamic(func(cx *core.Scope) core.Node { return t.list(cx, compact.Get(), f) }),
 	}}
 }
@@ -199,12 +221,15 @@ func (c column) box() core.Style {
 	return s
 }
 
-func (t table) header() core.Node {
+func (t table) header(cx *core.Scope) core.Node {
 	cells := make([]core.Node, len(t.columns))
 	for i, c := range t.columns {
-		cells[i] = core.View{Style: c.box(), Children: []core.Node{
-			core.Text{Content: c.title, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
-		}}
+		title := core.Text{Content: c.title, MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}
+		if c.sorts {
+			cells[i] = t.sortHeader(cx, i+1, title)
+			continue
+		}
+		cells[i] = core.View{Style: c.box(), Children: []core.Node{title}}
 	}
 	return core.HStack(core.Style{Gap: 16, Padding: core.Symmetric(8, Gutter), Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, cells...)
 }

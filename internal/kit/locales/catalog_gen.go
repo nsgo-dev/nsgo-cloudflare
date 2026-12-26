@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -56,6 +57,11 @@ func For(cx *core.Scope) Messages {
 var Parameters = map[string][]string{
 	"Copy":               {"name"},
 	"ShownFrom":          {"ago"},
+	"SortBy":             {"column"},
+	"SortedUp":           {"column"},
+	"SortedDown":         {"column"},
+	"Exported":           {"n"},
+	"Share":              {"name"},
 	"TypeName":           {"name"},
 	"Refused":            {"detail"},
 	"Forbidden":          {"detail"},
@@ -74,6 +80,11 @@ type Translation struct {
 	Texts              map[string]string
 	Copy               func(name string) string
 	ShownFrom          func(ago string) string
+	SortBy             func(column string) string
+	SortedUp           func(column string) string
+	SortedDown         func(column string) string
+	Exported           func(n int) string
+	Share              func(name string) string
 	TypeName           func(name string) string
 	Refused            func(detail string) string
 	Forbidden          func(detail string) string
@@ -101,6 +112,10 @@ const (
 	textLoading
 	textLoadMore
 	textSearch
+	textSort
+	textNotSorted
+	textExportCsv
+	textStop
 	textSignedOut
 	textRateLimited
 	textReadOnly
@@ -144,6 +159,10 @@ var keyOfText = [numTexts]string{
 	"loading",
 	"loadMore",
 	"search",
+	"sort",
+	"notSorted",
+	"exportCsv",
+	"stop",
 	"signedOut",
 	"rateLimited",
 	"readOnly",
@@ -185,6 +204,10 @@ Copied
 Loading
 Load more
 Search
+Sort
+Default order
+Export as CSV
+Stop
 Cloudflare did not accept these credentials. Sign in again.
 Too many requests. Wait a moment, then try again.
 Read-only: nothing can be changed here.
@@ -226,6 +249,10 @@ var textsZhHans = i18n.NewTextLines(`
 正在加载
 加载更多
 搜索
+排序
+默认顺序
+导出为 CSV
+停止
 Cloudflare 不接受当前凭据，请重新登录。
 请求过于频繁，请稍后再试。
 当前为只读，不能更改任何内容。
@@ -326,6 +353,11 @@ func init() {
 	Catalog.Define(keyOfText[:],
 		i18n.MessageSpec{Key: "copy", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "shownFrom", Params: []i18n.Param{{Name: "ago", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "sortBy", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "sortedUp", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "sortedDown", Params: []i18n.Param{{Name: "column", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "exported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "share", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeName", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "refused", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forbidden", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
@@ -372,6 +404,21 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ShownFrom != nil {
 		s.ShownFrom = t.ShownFrom
+	}
+	if t.SortBy != nil {
+		s.SortBy = t.SortBy
+	}
+	if t.SortedUp != nil {
+		s.SortedUp = t.SortedUp
+	}
+	if t.SortedDown != nil {
+		s.SortedDown = t.SortedDown
+	}
+	if t.Exported != nil {
+		s.Exported = t.Exported
+	}
+	if t.Share != nil {
+		s.Share = t.Share
 	}
 	if t.TypeName != nil {
 		s.TypeName = t.TypeName
@@ -577,6 +624,277 @@ func Search(cx *core.Scope) string { return textFor(cx, textSearch) }
 
 // Search is the package's Search in the language of msgs.
 func (msgs Messages) Search() string { return msgs.text(textSearch) }
+
+// Sort says "Sort"
+// in the language the app shows under cx.
+func Sort(cx *core.Scope) string { return textFor(cx, textSort) }
+
+// Sort is the package's Sort in the language of msgs.
+func (msgs Messages) Sort() string { return msgs.text(textSort) }
+
+// SortBy says "Sort by {column}"
+// in the language the app shows under cx.
+//
+// Names the title of a table's column, which sorts the rows by it; column is the title, such as Name.
+func SortBy(cx *core.Scope, column string) string { return For(cx).SortBy(column) }
+
+// SortBy is the package's SortBy in the language of msgs.
+func (msgs Messages) SortBy(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SortBy(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "sortBy", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SortBy; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "sortBy", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SortBy; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Sort by " + msgs.arg(column)
+		case "zh-Hans":
+			return "按" + column + "排序"
+		}
+	}
+}
+
+// SortedUp says "Sorted by {column}, ascending"
+// in the language the app shows under cx.
+//
+// Says how a table is sorted; column is a column's title, such as Name.
+func SortedUp(cx *core.Scope, column string) string { return For(cx).SortedUp(column) }
+
+// SortedUp is the package's SortedUp in the language of msgs.
+func (msgs Messages) SortedUp(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SortedUp(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "sortedUp", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SortedUp; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "sortedUp", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SortedUp; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Sorted by " + msgs.arg(column) + ", ascending"
+		case "zh-Hans":
+			return "已按" + column + "升序排列"
+		}
+	}
+}
+
+// SortedDown says "Sorted by {column}, descending"
+// in the language the app shows under cx.
+//
+// Says how a table is sorted; column is a column's title, such as Name.
+func SortedDown(cx *core.Scope, column string) string { return For(cx).SortedDown(column) }
+
+// SortedDown is the package's SortedDown in the language of msgs.
+func (msgs Messages) SortedDown(column string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SortedDown(column))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "sortedDown", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SortedDown; f != nil {
+					return f(column)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "sortedDown", column); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SortedDown; f != nil {
+					return f(column)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Sorted by " + msgs.arg(column) + ", descending"
+		case "zh-Hans":
+			return "已按" + column + "降序排列"
+		}
+	}
+}
+
+// NotSorted says "Default order"
+// in the language the app shows under cx.
+func NotSorted(cx *core.Scope) string { return textFor(cx, textNotSorted) }
+
+// NotSorted is the package's NotSorted in the language of msgs.
+func (msgs Messages) NotSorted() string { return msgs.text(textNotSorted) }
+
+// ExportCsv says "Export as CSV"
+// in the language the app shows under cx.
+func ExportCsv(cx *core.Scope) string { return textFor(cx, textExportCsv) }
+
+// ExportCsv is the package's ExportCsv in the language of msgs.
+func (msgs Messages) ExportCsv() string { return msgs.text(textExportCsv) }
+
+// Exported says "{n, plural, one {Exporting: # row} other {Exporting: # rows}}"
+// in the language the app shows under cx.
+//
+// How far an export is.
+func Exported(cx *core.Scope, n int) string { return For(cx).Exported(n) }
+
+// Exported is the package's Exported in the language of msgs.
+func (msgs Messages) Exported(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Exported(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "exported", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Exported; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "exported", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Exported; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Exporting: ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" row")
+			default:
+				b.WriteString("Exporting: ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" rows")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			b.WriteString("正在导出：")
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 行")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Stop says "Stop"
+// in the language the app shows under cx.
+func Stop(cx *core.Scope) string { return textFor(cx, textStop) }
+
+// Stop is the package's Stop in the language of msgs.
+func (msgs Messages) Stop() string { return msgs.text(textStop) }
+
+// Share says "Share {name}"
+// in the language the app shows under cx.
+//
+// Names a button that opens the system's share sheet; name is what it shares, such as URL.
+func Share(cx *core.Scope, name string) string { return For(cx).Share(name) }
+
+// Share is the package's Share in the language of msgs.
+func (msgs Messages) Share(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Share(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "share", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Share; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "share", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Share; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Share " + msgs.arg(name)
+		case "zh-Hans":
+			return "分享" + name
+		}
+	}
+}
 
 // TypeName says "Type {name} to confirm."
 // in the language the app shows under cx.

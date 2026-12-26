@@ -121,10 +121,10 @@ func (p *speedPages) screen(cx *core.Scope) base.NavPage {
 		}},
 		kit.Async[[]TestedPage]{Resource: p.list, IsEmpty: func(l []TestedPage) bool { return len(l) == 0 }, Empty: kit.Blank{Icon: lucide.Gauge, Title: locales.NoTests(cx), TestID: "empty"}, Then: func(cx *core.Scope, get func() []TestedPage) core.Node {
 			return kit.Table[TestedPage]{TestID: "tested", Label: locales.SpeedTests(cx), Rows: get, Key: TestedPage.key, OnOpen: func(t TestedPage) { p.nav.Push(t) }, Columns: []kit.Column[TestedPage]{
-				{Title: locales.TestedPage(cx), Flex: 3, Text: func(t TestedPage) string { return t.URL }},
-				{Title: locales.TestRegion(cx), Flex: 2, Text: func(t TestedPage) string { return t.Region.Name }},
+				{Title: locales.TestedPage(cx), Flex: 3, Compare: kit.ByText(func(t TestedPage) string { return t.URL }), Text: func(t TestedPage) string { return t.URL }},
+				{Title: locales.TestRegion(cx), Flex: 2, Compare: kit.ByText(func(t TestedPage) string { return t.Region.Name }), Text: func(t TestedPage) string { return t.Region.Name }},
 				{Title: locales.TestRepeat(cx), Width: 100, Wide: true, Text: func(t TestedPage) string { return repeatText(cx, t.Every) }},
-				{Title: locales.TestTime(cx), Width: 130, Wide: true, Text: func(t TestedPage) string {
+				{Title: locales.TestTime(cx), Width: 130, Wide: true, Compare: kit.ByTime(TestedPage.tested), Text: func(t TestedPage) string {
 					if len(t.Tests) == 0 {
 						return ""
 					}
@@ -145,6 +145,14 @@ func (p *speedPages) screen(cx *core.Scope) base.NavPage {
 			}
 			p.open.Set(true)
 		}})}}.Screen(cx)
+}
+
+// tested is when the page was tested last, zero for never.
+func (t TestedPage) tested() time.Time {
+	if len(t.Tests) == 0 {
+		return time.Time{}
+	}
+	return t.Tests[0].Time
 }
 
 // key tells a page from the same one tested elsewhere.

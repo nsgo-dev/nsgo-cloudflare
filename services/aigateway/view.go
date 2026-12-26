@@ -87,11 +87,11 @@ func (o *overview) page(cx *core.Scope) base.NavPage {
 func (o *overview) table(cx *core.Scope, get func() []Gateway) core.Node {
 	return kit.Table[Gateway]{TestID: "gateway", Label: locales.Title(cx), Rows: get, Key: func(g Gateway) string { return g.ID }, OnOpen: func(g Gateway) { o.nav.Push(route{gateway: g}) },
 		Columns: []kit.Column[Gateway]{
-			{Title: locales.Name(cx), Flex: 2, Text: func(g Gateway) string { return g.ID }},
+			{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(g Gateway) string { return g.ID }), Text: func(g Gateway) string { return g.ID }},
 			{Title: locales.Logs(cx), Width: 72, Wide: true, Text: func(g Gateway) string { return onOff(cx, g.CollectLogs) }},
 			{Title: locales.Cache(cx), Width: 88, Wide: true, Text: func(g Gateway) string { return cacheText(cx, g.CacheTTL) }},
 			{Title: locales.RateLimit(cx), Width: 180, Wide: true, Text: func(g Gateway) string { return rateText(cx, g.Settings) }},
-			{Title: locales.Changed(cx), Width: 96, Text: func(g Gateway) string { return kit.Ago(cx, g.Modified) }},
+			{Title: locales.Changed(cx), Width: 96, Compare: kit.ByTime(func(g Gateway) time.Time { return g.Modified }), Text: func(g Gateway) string { return kit.Ago(cx, g.Modified) }},
 			{Title: locales.Access(cx), Width: 130, Trailing: true, Text: func(g Gateway) string { return accessText(cx, g) }, Cell: func(cx *core.Scope, row func() Gateway) core.Node {
 				return ui.Badge{TextFunc: func() string { return accessText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
 					if row().Authentication {

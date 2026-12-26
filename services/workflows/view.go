@@ -118,8 +118,8 @@ func (p *page) table(cx *core.Scope, rows func() []Workflow) core.Node {
 		OnOpen: func(w Workflow) { p.nav.Push(route{workflow: w.Name}) },
 		Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 		Columns: []kit.Column[Workflow]{
-			{Title: locales.Name(cx), Flex: 1.4, Text: func(w Workflow) string { return w.Name }},
-			{Title: locales.Worker(cx), Wide: true, Text: func(w Workflow) string { return w.Script }},
+			{Title: locales.Name(cx), Flex: 1.4, Compare: kit.ByText(func(w Workflow) string { return w.Name }), Text: func(w Workflow) string { return w.Name }},
+			{Title: locales.Worker(cx), Wide: true, Compare: kit.ByText(func(w Workflow) string { return w.Script }), Text: func(w Workflow) string { return w.Script }},
 			{Title: locales.Class(cx), Wide: true, Text: func(w Workflow) string { return w.Class }},
 			{Title: locales.Instances(cx), Flex: 2.6, Text: func(w Workflow) string { return runs(cx, w) }, Cell: func(cx *core.Scope, row func() Workflow) core.Node {
 				// It wraps, as a count cut off would be missed.

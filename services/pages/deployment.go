@@ -243,7 +243,7 @@ func (p *deploymentPage) copyLog(cx *core.Scope) core.Node {
 // facts are the deployment's addresses and where it comes from.
 func (p *deploymentPage) facts(cx *core.Scope, get func() Deployment) core.Node {
 	address := func(label, name string, u func() string) core.Node {
-		return detail(label, detailText(func() string { return host(u()) }), kit.CopyButton(cx, name, u))
+		return detail(label, detailText(func() string { return host(u()) }), kit.Shared(cx, name, u))
 	}
 	return ui.FormSection{Children: []core.Node{
 		core.Show{When: func() bool { return get().State == Skipped }, Then: func(cx *core.Scope) core.Node {

@@ -133,7 +133,7 @@ func (d *databasePage) tableList(cx *core.Scope, query *core.Signal[string]) cor
 				OnOpen: func(t Table) { d.nav.Push(route{table: &tableRoute{table: t, from: d}}) },
 				Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoTableMatch(cx), TestID: "no-table-match"},
 				Columns: []kit.Column[Table]{
-					{Title: locales.Name(cx), Flex: 1, Text: func(t Table) string { return t.Name }},
+					{Title: locales.Name(cx), Flex: 1, Compare: kit.ByText(func(t Table) string { return t.Name }), Text: func(t Table) string { return t.Name }},
 					{Title: locales.Type(cx), Width: 120, Text: func(t Table) string { return kindName(cx, t.Kind) }},
 					{Title: locales.Columns(cx), Width: 80, End: true, Wide: true, Text: func(t Table) string { return kit.Count(cx, float64(t.ColumnCount)) }},
 				}}

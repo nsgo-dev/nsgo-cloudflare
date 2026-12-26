@@ -2,6 +2,7 @@ package zones
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sheet"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -197,21 +199,31 @@ func (l *list) root(cx *core.Scope) base.NavPage {
 	table := kit.Async[[]Zone]{Resource: l.zones, IsEmpty: func(z []Zone) bool { return len(z) == 0 },
 		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty"}, Then: l.table}
 	return kit.Page{Title: locales.Title(cx), TestID: "zones", Body: core.Group{table, l.form(cx)},
-		Actions: []core.Node{kit.Refresh(cx, l.zones.Loading, l.zones.Refetch), kit.DashboardMenu(cx, kit.DashZones.In(l.accountID)), add}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, l.zones.Loading, l.zones.Refetch), kit.DashboardMenu(cx, kit.DashZones.In(l.accountID), l.export(cx)), add}}.Screen(cx)
 }
 
-func (l *list) table(cx *core.Scope, get func() []Zone) core.Node {
-	shown := func() []Zone {
-		return kit.Filter(get(), l.query.Get(), func(m kit.Matcher, z Zone) bool { return m.MatchOne(z.Name) })
-	}
+// shown are the websites that match the filter.
+func (l *list) shown() []Zone {
+	zones, _ := l.zones.Get()
+	return kit.Filter(zones, l.query.Get(), func(m kit.Matcher, z Zone) bool { return m.MatchOne(z.Name) })
+}
+
+// export saves them.
+func (l *list) export(cx *core.Scope) core.Node {
+	return kit.ExportItem(cx, "websites", l.zones, []string{"name", "status", "paused", "plan", "type", "name_servers", "created", "activated", "id"}, l.shown, func(z Zone) []string {
+		return []string{z.Name, z.Status, strconv.FormatBool(z.Paused), z.Plan, z.Type, strings.Join(z.NameServers, " "), sheet.Time(z.Created), sheet.Time(z.Activated), z.ID}
+	})
+}
+
+func (l *list) table(cx *core.Scope, _ func() []Zone) core.Node {
 	return core.VStack(ui.FillRest,
 		kit.Bar(kit.Search(cx, l.query, locales.Filter(cx))),
-		kit.Table[Zone]{TestID: "zone", Label: locales.Title(cx), Rows: shown, Key: func(z Zone) string { return z.ID },
+		kit.Table[Zone]{TestID: "zone", Label: locales.Title(cx), Rows: l.shown, Key: func(z Zone) string { return z.ID },
 			OnOpen: func(z Zone) { l.nav.Push(route{zone: z}) },
 			Empty:  kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
 			Columns: []kit.Column[Zone]{
-				{Title: locales.Domain(cx), Flex: 3, Text: func(z Zone) string { return z.Name }},
-				{Title: locales.Plan(cx), Flex: 1, Text: plan},
+				{Title: locales.Domain(cx), Flex: 3, Compare: kit.ByText(func(z Zone) string { return z.Name }), Text: func(z Zone) string { return z.Name }},
+				{Title: locales.Plan(cx), Flex: 1, Compare: kit.ByText(plan), Text: plan},
 				{Title: locales.Status(cx), Width: 110, Trailing: true, Text: func(z Zone) string { text, _ := status(cx, z); return text }, Cell: zoneBadge},
 			}},
 	)
