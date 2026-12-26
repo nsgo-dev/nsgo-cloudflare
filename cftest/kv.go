@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -225,5 +226,46 @@ func kvData(s *Server) {
 			delete(ns.items, name)
 		}
 		return Result(map[string]any{"successful_key_count": len(names), "unsuccessful_keys": []string{}})
+	}))
+
+	// loads are how busy the namespaces are, which the others are not at all.
+	loads := map[string]float64{"sessions": 1, "acme-api-cache": 0.6, "feature-flags": 0.2}
+	numbers := func(value func(ns *kvNamespace, i int, load float64) []map[string]any) Handler {
+		return func(r *Request) Response {
+			var in struct {
+				Variables struct{ Account, Namespace string }
+			}
+			r.Decode(&in)
+			for _, ns := range accounts[in.Variables.Account] {
+				if busy := loads[ns.title]; busy > 0 && ns.id == in.Variables.Namespace {
+					return metricGroups(r, func(i int, load float64) []map[string]any { return value(ns, i, load*busy) })
+				}
+			}
+			return metricGroups(r, func(int, float64) []map[string]any { return nil })
+		}
+	}
+	s.HandleGraphQL("kvOperationsAdaptiveGroups", numbers(func(_ *kvNamespace, i int, load float64) []map[string]any {
+		var groups []map[string]any
+		for _, o := range []struct {
+			action string
+			each   float64
+		}{{"read", 8400}, {"write", 620}, {"delete", 45}, {"list", 6}} {
+			if n := math.Round(o.each * load); n > 0 {
+				groups = append(groups, map[string]any{"dimensions": map[string]any{"action": o.action}, "sum": map[string]any{"requests": n}})
+			}
+		}
+		return groups
+	}))
+	s.HandleGraphQL("kvStorageAdaptiveGroups", numbers(func(ns *kvNamespace, i int, _ float64) []map[string]any {
+		if i%5 == 2 {
+			// Not every hour has a reading.
+			return nil
+		}
+		size := 0
+		for name, item := range ns.items {
+			size += len(name) + len(item.value) + len(item.metadata)
+		}
+		grown := 0.85 + float64(i)*0.003
+		return []map[string]any{{"max": map[string]any{"keyCount": math.Round(float64(len(ns.items)) * grown), "byteCount": math.Round(float64(size) * grown)}}}
 	}))
 }

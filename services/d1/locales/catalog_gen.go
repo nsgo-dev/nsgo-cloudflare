@@ -149,6 +149,7 @@ const (
 	textCreatedNotice
 	textTables
 	textConsole
+	textMetrics
 	textSettings
 	textSection
 	textFilterTables
@@ -178,6 +179,11 @@ const (
 	textHistory
 	textResult
 	textNoResults
+	textRowsRead
+	textRowsWritten
+	textReadQueries
+	textWriteQueries
+	textLatency
 	textCopyCsv
 	textSaveCsv
 	textCopied
@@ -268,6 +274,7 @@ var keyOfText = [numTexts]string{
 	"createdNotice",
 	"tables",
 	"console",
+	"metrics",
 	"settings",
 	"section",
 	"filterTables",
@@ -297,6 +304,11 @@ var keyOfText = [numTexts]string{
 	"history",
 	"result",
 	"noResults",
+	"rowsRead",
+	"rowsWritten",
+	"readQueries",
+	"writeQueries",
+	"latency",
 	"copyCsv",
 	"saveCsv",
 	"copied",
@@ -356,29 +368,29 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetCopy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
+var textsEn = i18n.NewTexts("D1 databasesSearch databasesNo databasesNo databases matchCreate databaseNameSizeCreatedVersionProductionBetaAlphaLocationAutomaticWestern North AmericaEastern North AmericaWestern EuropeEastern EuropeAsia-PacificOceaniaRuns nearData stays inEuropean UnionUnited StatesFedRAMP data centersDatabase createdTablesConsoleMetricsSettingsSectionSearch tablesNo tablesNo tables matchTypeColumnsTableViewVirtual tableShadow tableRead-onlyLoad moreNo rowsMoreDefinitionQuery in consolecomputedToo long to edit hereRow savedRow deletedThe row was changed or deleted since it was read. Refresh to see it.Delete this row?SQL statementsRunRun selectionRecent statementsResultNo results yetRows readRows writtenRead queriesWrite queriesLatency, P90Copy as CSVSave as CSVCopiedroundedIDJurisdictionExportSQL fileThe database answers no other queries until the export is ready.Cloudflare stopped the export before it was complete.The export could not be downloaded.Schema and dataSchema onlyData onlyExport…ImportImport SQL fileImport…ImportThe database answers no other queries until the import is done. If a statement fails, nothing is changed.Reading the fileRunning the statementsThis file holds no SQL. A database file has to be exported as SQL first.The file could not be uploaded.Cloudflare stopped the import before it was complete.The import is over, but Cloudflare did not say how it ended. Look at the tables to see whether it ran.MigrationsAppliedNo migrations appliedApply…Choose the folder of migrationsChooseApplyThe database may not answer other queries meanwhile. A migration that fails changes nothing, and those before it stay applied.AppliedFailedApplyingNot appliedBefore the last importBefore the last migrationsTime travelCurrent bookmarkTo a timeTo a bookmarkTimeRestore…RestoreThe database goes back to this bookmark. What was written since is lost.Database restoredBefore the last restoreUndo…Danger zoneDelete databaseIts tables and rows are deleted for good, and Workers bound to it stop working.Database deletedSave as file",
 	[]uint16{
 		12, 16, 12, 18, 15, 4, 4, 7, 7, 10, 4, 5, 8, 9, 21, 21,
-		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 8, 7, 13, 9,
-		15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 4, 10, 16, 8, 21, 9,
-		11, 68, 16, 14, 3, 13, 17, 6, 14, 11, 11, 6, 7, 2, 12, 6,
-		8, 64, 53, 35, 15, 11, 9, 9, 6, 15, 9, 6, 105, 16, 22, 72,
-		31, 53, 102, 10, 7, 21, 8, 31, 6, 5, 126, 7, 6, 8, 11, 22,
-		26, 11, 16, 9, 13, 4, 10, 7, 72, 17, 23, 7, 11, 15, 79, 16,
-		12,
+		14, 14, 12, 7, 9, 13, 14, 13, 20, 16, 6, 7, 7, 8, 7, 13,
+		9, 15, 4, 7, 5, 4, 13, 12, 9, 9, 7, 4, 10, 16, 8, 21,
+		9, 11, 68, 16, 14, 3, 13, 17, 6, 14, 9, 12, 12, 13, 12, 11,
+		11, 6, 7, 2, 12, 6, 8, 64, 53, 35, 15, 11, 9, 9, 6, 15,
+		9, 6, 105, 16, 22, 72, 31, 53, 102, 10, 7, 21, 8, 31, 6, 5,
+		126, 7, 6, 8, 11, 22, 26, 11, 16, 9, 13, 4, 10, 7, 72, 17,
+		23, 7, 11, 15, 79, 16, 12,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
+var textsZhHans = i18n.NewTexts("D1 数据库搜索数据库没有数据库没有匹配的数据库创建数据库名称大小创建时间版本正式版Beta 版Alpha 版位置自动北美西部北美东部西欧东欧亚太大洋洲就近运行数据留在欧盟美国FedRAMP 数据中心数据库已创建表控制台指标设置栏目搜索表没有表没有匹配的表类型列表视图虚拟表影子表只读加载更多没有数据更多定义在控制台中查询自动计算内容过长，无法在此编辑行已保存行已删除这一行在读取之后已被修改或删除。请刷新查看。删除这一行？SQL 语句运行运行所选最近的语句结果还没有结果读取行数写入行数读查询写查询延迟，P90复制为 CSV保存为 CSV已复制已舍入ID管辖区导出SQL 文件导出完成之前，数据库不会响应其他查询。Cloudflare 在导出完成之前停止了导出。无法下载导出的文件。结构和数据仅结构仅数据导出…导入导入 SQL 文件导入…导入导入完成之前，数据库不会响应其他查询。如果有语句失败，数据库保持原样。正在读取文件正在运行语句这个文件中没有 SQL。数据库文件需要先导出为 SQL。无法上传文件。Cloudflare 在导入完成之前停止了导入。导入已经结束，但 Cloudflare 没有给出结果。请查看表，确认是否已导入。迁移应用时间没有已应用的迁移应用…选择迁移所在的文件夹选择应用应用期间，数据库可能不会响应其他查询。失败的迁移不会更改数据库，它之前的迁移保持已应用。已应用失败正在应用未应用上次导入之前上次迁移之前时间回溯当前书签回到某个时间回到某个书签时间恢复…恢复数据库将回到这个书签，此后写入的数据会丢失。数据库已恢复上次恢复之前撤销…危险操作删除数据库它的表和数据将被永久删除，绑定它的 Worker 会停止工作。数据库已删除保存为文件",
 	[]uint16{
 		12, 15, 15, 24, 15, 6, 6, 12, 6, 9, 8, 9, 6, 6, 12, 12,
-		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 9, 9,
-		18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 6, 6, 21, 12, 33, 12,
-		12, 66, 18, 10, 6, 12, 15, 6, 15, 13, 13, 9, 9, 2, 9, 6,
-		10, 57, 50, 30, 15, 9, 9, 9, 6, 17, 9, 6, 105, 18, 18, 68,
-		21, 50, 96, 6, 12, 24, 9, 30, 6, 6, 132, 9, 6, 12, 9, 18,
-		18, 12, 12, 18, 18, 6, 9, 6, 66, 18, 18, 9, 12, 15, 77, 18,
-		15,
+		6, 6, 6, 9, 12, 12, 6, 6, 20, 18, 3, 9, 6, 6, 6, 9,
+		9, 18, 6, 3, 3, 6, 9, 9, 6, 12, 12, 6, 6, 21, 12, 33,
+		12, 12, 66, 18, 10, 6, 12, 15, 6, 15, 12, 12, 9, 9, 12, 13,
+		13, 9, 9, 2, 9, 6, 10, 57, 50, 30, 15, 9, 9, 9, 6, 17,
+		9, 6, 105, 18, 18, 68, 21, 50, 96, 6, 12, 24, 9, 30, 6, 6,
+		132, 9, 6, 12, 9, 18, 18, 12, 12, 18, 18, 6, 9, 6, 66, 18,
+		18, 9, 12, 15, 77, 18, 15,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -793,6 +805,13 @@ func Console(cx *core.Scope) string { return textFor(cx, textConsole) }
 
 // Console is the package's Console in the language of msgs.
 func (msgs Messages) Console() string { return msgs.text(textConsole) }
+
+// Metrics says "Metrics"
+// in the language the app shows under cx.
+func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
+
+// Metrics is the package's Metrics in the language of msgs.
+func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
 
 // Settings says "Settings"
 // in the language the app shows under cx.
@@ -1444,6 +1463,41 @@ func (msgs Messages) Usage(read string, written string, time_ string) string {
 		}
 	}
 }
+
+// RowsRead says "Rows read"
+// in the language the app shows under cx.
+func RowsRead(cx *core.Scope) string { return textFor(cx, textRowsRead) }
+
+// RowsRead is the package's RowsRead in the language of msgs.
+func (msgs Messages) RowsRead() string { return msgs.text(textRowsRead) }
+
+// RowsWritten says "Rows written"
+// in the language the app shows under cx.
+func RowsWritten(cx *core.Scope) string { return textFor(cx, textRowsWritten) }
+
+// RowsWritten is the package's RowsWritten in the language of msgs.
+func (msgs Messages) RowsWritten() string { return msgs.text(textRowsWritten) }
+
+// ReadQueries says "Read queries"
+// in the language the app shows under cx.
+func ReadQueries(cx *core.Scope) string { return textFor(cx, textReadQueries) }
+
+// ReadQueries is the package's ReadQueries in the language of msgs.
+func (msgs Messages) ReadQueries() string { return msgs.text(textReadQueries) }
+
+// WriteQueries says "Write queries"
+// in the language the app shows under cx.
+func WriteQueries(cx *core.Scope) string { return textFor(cx, textWriteQueries) }
+
+// WriteQueries is the package's WriteQueries in the language of msgs.
+func (msgs Messages) WriteQueries() string { return msgs.text(textWriteQueries) }
+
+// Latency says "Latency, P90"
+// in the language the app shows under cx.
+func Latency(cx *core.Scope) string { return textFor(cx, textLatency) }
+
+// Latency is the package's Latency in the language of msgs.
+func (msgs Messages) Latency() string { return msgs.text(textLatency) }
 
 // CopyCsv says "Copy as CSV"
 // in the language the app shows under cx.

@@ -315,12 +315,16 @@ func resultColumns(names []string) []gridColumn {
 
 // usage is what a statement read and wrote, and how long it took inside the database.
 func usage(cx *core.Scope, m Meta) string {
-	ms := float64(m.Duration) / float64(time.Millisecond)
+	return locales.Usage(cx, kit.Count(cx, float64(m.RowsRead)), kit.Count(cx, float64(m.RowsWritten)), milliseconds(cx, float64(m.Duration)/float64(time.Millisecond)))
+}
+
+// milliseconds writes a time inside the database, whose parts of a millisecond count while it is short.
+func milliseconds(cx *core.Scope, ms float64) string {
 	scale := 100.0
 	if ms >= 10 {
 		scale = 1
 	}
-	return locales.Usage(cx, kit.Count(cx, float64(m.RowsRead)), kit.Count(cx, float64(m.RowsWritten)), i18n.FormatUnit(cx.Env().Language(), math.Round(ms*scale)/scale, "millisecond", i18n.ShortWidth))
+	return i18n.FormatUnit(cx.Env().Language(), math.Round(ms*scale)/scale, "millisecond", i18n.ShortWidth)
 }
 
 // rounded is the place of the first column with an integer whose digits D1 may have lost, -1 without one.

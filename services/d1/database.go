@@ -30,6 +30,7 @@ type databasePage struct {
 	// migrations are those applied.
 	migrations *core.Resource[[]Migration]
 	importing  *importing
+	metrics    *metrics
 	// exporting writes what exportWhat says to a file, and progress is how far Cloudflare says it is.
 	exporting            *kit.Task
 	exportWhat, progress *core.Signal[string]
@@ -47,6 +48,7 @@ const (
 const (
 	tabTables   = "tables"
 	tabConsole  = "console"
+	tabMetrics  = "metrics"
 	tabSettings = "settings"
 )
 
@@ -67,22 +69,25 @@ func (p *page) databasePage(cx *core.Scope, db Database) base.NavPage {
 	})
 	d.console = newConsole(cx, d)
 	d.importing = newImporting(cx, d)
+	d.metrics = newMetrics(cx, d)
 
 	query := core.NewSignal(cx, "")
 	tabs := ui.Tabs[string]{Value: d.tab.Get, OnChange: d.tab.Set, Label: locales.Section(cx), TestID: "tabs", Options: []ui.Option[string]{
 		{Value: tabTables, Label: locales.Tables(cx), TestID: "tab-tables"},
 		{Value: tabConsole, Label: locales.Console(cx), TestID: "tab-console"},
+		{Value: tabMetrics, Label: locales.Metrics(cx), TestID: "tab-metrics"},
 		{Value: tabSettings, Label: locales.Settings(cx), TestID: "tab-settings"},
 	}}
 	shows := func(tab string) func() bool { return func() bool { return d.tab.Get() == tab } }
 	body := core.VStack(ui.FillRest,
-		kit.Bar(tabs, core.Show{When: shows(tabTables), Then: func(cx *core.Scope) core.Node { return kit.Search(cx, query, locales.FilterTables(cx)) }}),
+		kit.TabBar(tabs, shows(tabTables), func(cx *core.Scope) core.Node { return kit.Search(cx, query, locales.FilterTables(cx)) }),
 		core.Show{When: shows(tabTables), Then: func(cx *core.Scope) core.Node { return d.tableList(cx, query) }},
 		core.Show{When: shows(tabConsole), Then: d.console.render},
+		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(d.metrics) }},
 		core.Show{When: shows(tabSettings), Then: d.settings},
 	)
 	return kit.Page{Title: db.Name, Back: p.pop, TestID: "database", Body: core.Group{body, d.importing.dialog(cx), d.confirm},
-		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.tables.Loading() || d.info.Loading() }, d.reload)}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, func() bool { return d.tables.Loading() || d.info.Loading() || d.metrics.loading() }, d.reload)}}.Screen(cx)
 }
 
 // on is a resource's source that has something to load once tab shows, and from then on.
@@ -100,6 +105,7 @@ func (d *databasePage) reload() {
 	d.info.Refetch()
 	d.bookmark.Refetch()
 	d.migrations.Refetch()
+	d.metrics.refetch()
 }
 
 // changed reads the page again after a change of the whole database, which the bookmark before it undoes.

@@ -114,6 +114,13 @@ const (
 	textNamespaceDeleted
 	textMore
 	textPrefix
+	textReads
+	textWrites
+	textDeletes
+	textLists
+	textStorage
+	textMetrics
+	textSection
 	textKey
 	textKeys
 	textExpires
@@ -170,6 +177,13 @@ var keyOfText = [numTexts]string{
 	"namespaceDeleted",
 	"more",
 	"prefix",
+	"reads",
+	"writes",
+	"deletes",
+	"lists",
+	"storage",
+	"metrics",
+	"section",
 	"key",
 	"keys",
 	"expires",
@@ -208,21 +222,21 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("Workers KVSearch namespacesNameIDNo namespacesNo namespaces matchCreate namespaceNamespace createdRenameNamespace renamedDelete namespaceDelete this namespace?Namespace deletedMoreKey prefixKeyKeysExpiresNeverNever expiresMetadataNo keysAdd keyLoad moreSelect allClear selectionDelete this key?Key deletedValueTextJSONInvalid JSONBinary dataToo large to edit hereDownloadReplace with a file…Open a file…A value holds at most 25 MB.On a dateExpiry dateAt least a minute from nowNot valid JSONLonger than 1,024 bytesA key has 1 to 512 bytes and is not “.” or “..”A key with this name already exists.Key savedOverwrite newer changes?OverwriteDiscard your changes?Discard",
+var textsEn = i18n.NewTexts("Workers KVSearch namespacesNameIDNo namespacesNo namespaces matchCreate namespaceNamespace createdRenameNamespace renamedDelete namespaceDelete this namespace?Namespace deletedMoreKey prefixReadsWritesDeletesListsStorageMetricsSectionKeyKeysExpiresNeverNever expiresMetadataNo keysAdd keyLoad moreSelect allClear selectionDelete this key?Key deletedValueTextJSONInvalid JSONBinary dataToo large to edit hereDownloadReplace with a file…Open a file…A value holds at most 25 MB.On a dateExpiry dateAt least a minute from nowNot valid JSONLonger than 1,024 bytesA key has 1 to 512 bytes and is not “.” or “..”A key with this name already exists.Key savedOverwrite newer changes?OverwriteDiscard your changes?Discard",
 	[]uint16{
-		10, 17, 4, 2, 13, 19, 16, 17, 6, 17, 16, 22, 17, 4, 10, 3,
-		4, 7, 5, 13, 8, 7, 7, 9, 10, 15, 16, 11, 5, 4, 4, 12,
-		11, 22, 8, 22, 14, 28, 9, 11, 26, 14, 23, 55, 36, 9, 24, 9,
-		21, 7,
+		10, 17, 4, 2, 13, 19, 16, 17, 6, 17, 16, 22, 17, 4, 10, 5,
+		6, 7, 5, 7, 7, 7, 3, 4, 7, 5, 13, 8, 7, 7, 9, 10,
+		15, 16, 11, 5, 4, 4, 12, 11, 22, 8, 22, 14, 28, 9, 11, 26,
+		14, 23, 55, 36, 9, 24, 9, 21, 7,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers KV搜索命名空间名称ID没有命名空间没有匹配的命名空间创建命名空间命名空间已创建重命名命名空间已重命名删除命名空间删除这个命名空间？命名空间已删除更多键前缀键键过期时间永不永不过期元数据没有键添加键加载更多全选取消选择删除这个键？键已删除值文本JSONJSON 无效二进制数据内容过大，无法在此编辑下载用文件替换…打开文件…值最大为 25 MB。指定日期过期日期至少在一分钟之后不是有效的 JSON超过 1,024 字节键长 1 至 512 字节，且不能是“.”或“..”已有同名的键。键已保存覆盖较新的更改？覆盖放弃更改？放弃",
+var textsZhHans = i18n.NewTexts("Workers KV搜索命名空间名称ID没有命名空间没有匹配的命名空间创建命名空间命名空间已创建重命名命名空间已重命名删除命名空间删除这个命名空间？命名空间已删除更多键前缀读取写入删除列出存储指标栏目键键过期时间永不永不过期元数据没有键添加键加载更多全选取消选择删除这个键？键已删除值文本JSONJSON 无效二进制数据内容过大，无法在此编辑下载用文件替换…打开文件…值最大为 25 MB。指定日期过期日期至少在一分钟之后不是有效的 JSON超过 1,024 字节键长 1 至 512 字节，且不能是“.”或“..”已有同名的键。键已保存覆盖较新的更改？覆盖放弃更改？放弃",
 	[]uint16{
-		10, 18, 6, 2, 18, 27, 18, 21, 9, 24, 18, 27, 21, 6, 9, 3,
-		3, 12, 6, 12, 9, 9, 9, 12, 6, 12, 18, 12, 3, 6, 4, 11,
-		15, 33, 6, 18, 15, 21, 12, 12, 24, 20, 19, 56, 21, 12, 24, 6,
-		15, 6,
+		10, 18, 6, 2, 18, 27, 18, 21, 9, 24, 18, 27, 21, 6, 9, 6,
+		6, 6, 6, 6, 6, 6, 3, 3, 12, 6, 12, 9, 9, 9, 12, 6,
+		12, 18, 12, 3, 6, 4, 11, 15, 33, 6, 18, 15, 21, 12, 12, 24,
+		20, 19, 56, 21, 12, 24, 6, 15, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -547,6 +561,55 @@ func Prefix(cx *core.Scope) string { return textFor(cx, textPrefix) }
 
 // Prefix is the package's Prefix in the language of msgs.
 func (msgs Messages) Prefix() string { return msgs.text(textPrefix) }
+
+// Reads says "Reads"
+// in the language the app shows under cx.
+func Reads(cx *core.Scope) string { return textFor(cx, textReads) }
+
+// Reads is the package's Reads in the language of msgs.
+func (msgs Messages) Reads() string { return msgs.text(textReads) }
+
+// Writes says "Writes"
+// in the language the app shows under cx.
+func Writes(cx *core.Scope) string { return textFor(cx, textWrites) }
+
+// Writes is the package's Writes in the language of msgs.
+func (msgs Messages) Writes() string { return msgs.text(textWrites) }
+
+// Deletes says "Deletes"
+// in the language the app shows under cx.
+func Deletes(cx *core.Scope) string { return textFor(cx, textDeletes) }
+
+// Deletes is the package's Deletes in the language of msgs.
+func (msgs Messages) Deletes() string { return msgs.text(textDeletes) }
+
+// Lists says "Lists"
+// in the language the app shows under cx.
+func Lists(cx *core.Scope) string { return textFor(cx, textLists) }
+
+// Lists is the package's Lists in the language of msgs.
+func (msgs Messages) Lists() string { return msgs.text(textLists) }
+
+// Storage says "Storage"
+// in the language the app shows under cx.
+func Storage(cx *core.Scope) string { return textFor(cx, textStorage) }
+
+// Storage is the package's Storage in the language of msgs.
+func (msgs Messages) Storage() string { return msgs.text(textStorage) }
+
+// Metrics says "Metrics"
+// in the language the app shows under cx.
+func Metrics(cx *core.Scope) string { return textFor(cx, textMetrics) }
+
+// Metrics is the package's Metrics in the language of msgs.
+func (msgs Messages) Metrics() string { return msgs.text(textMetrics) }
+
+// Section says "Section"
+// in the language the app shows under cx.
+func Section(cx *core.Scope) string { return textFor(cx, textSection) }
+
+// Section is the package's Section in the language of msgs.
+func (msgs Messages) Section() string { return msgs.text(textSection) }
 
 // Key says "Key"
 // in the language the app shows under cx.

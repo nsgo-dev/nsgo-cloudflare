@@ -155,14 +155,23 @@ type keysPage struct {
 	first         *core.Resource[Page]
 	more          *kit.Task
 	selected      *core.Signal[map[string]bool]
+	tab           *core.Signal[string]
+	metrics       *metrics
 }
+
+const (
+	tabKeys    = "keys"
+	tabMetrics = "metrics"
+)
 
 // typingRest is how long the prefix stays unchanged before the keys are asked for: each list is a billed operation.
 const typingRest = 350 * time.Millisecond
 
 func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 	k := &keysPage{page: p, cx: cx, ns: ns, title: core.NewSignal(cx, ns.Title), typed: core.NewSignal(cx, ""), prefix: core.NewSignal(cx, ""),
-		more: kit.NewTask(cx), selected: core.NewSignalFunc(cx, map[string]bool{}, nil)}
+		more: kit.NewTask(cx), selected: core.NewSignalFunc(cx, map[string]bool{}, nil), tab: core.NewSignal(cx, tabKeys)}
+	shows := func(tab string) func() bool { return func() bool { return k.tab.Get() == tab } }
+	k.metrics = newMetrics(cx, k, shows(tabMetrics))
 	k.first = core.NewResource(cx, func() (string, bool) { return k.prefix.Get(), true }, func(ctx context.Context, prefix string, _ core.ResourceInfo) (Page, error) {
 		return p.client.List(ctx, p.AccountID, ns.ID, Query{Prefix: prefix})
 	})
@@ -176,17 +185,35 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 	})
 	width := core.NewSignal(cx, core.Points(0))
 	narrow := core.NewMemo(cx, func() bool { return width.Get() < kit.CompactWidth })
+	tabs := ui.Tabs[string]{Value: k.tab.Get, OnChange: k.tab.Set, Label: locales.Section(cx), TestID: "tabs", Options: []ui.Option[string]{
+		{Value: tabKeys, Label: locales.Keys(cx), TestID: "tab-keys"},
+		{Value: tabMetrics, Label: locales.Metrics(cx), TestID: "tab-metrics"},
+	}}
 	body := core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{
 		core.Show{When: func() bool { return len(k.selected.Get()) > 0 }, Then: k.selection,
-			Else: func(cx *core.Scope) core.Node { return kit.Bar(kit.Search(cx, k.typed, locales.Prefix(cx))) }},
-		kit.Async[Page]{Resource: k.first, IsEmpty: func(p Page) bool { return len(p.Keys) == 0 }, Empty: core.Dynamic(k.empty),
-			Then: func(cx *core.Scope, get func() Page) core.Node {
-				return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return k.table(cx, get, narrow.Get()) }), k.foot(cx, get))
+			Else: func(cx *core.Scope) core.Node {
+				return kit.TabBar(tabs, shows(tabKeys), func(cx *core.Scope) core.Node { return kit.Search(cx, k.typed, locales.Prefix(cx)) })
 			}},
+		core.Show{When: shows(tabKeys), Then: func(cx *core.Scope) core.Node {
+			return kit.Async[Page]{Resource: k.first, IsEmpty: func(p Page) bool { return len(p.Keys) == 0 }, Empty: core.Dynamic(k.empty),
+				Then: func(cx *core.Scope, get func() Page) core.Node {
+					return core.VStack(ui.FillRest, core.Dynamic(func(cx *core.Scope) core.Node { return k.table(cx, get, narrow.Get()) }), k.foot(cx, get))
+				}}
+		}},
+		core.Show{When: shows(tabMetrics), Then: func(*core.Scope) core.Node { return kit.Scroll(k.metrics) }},
 	}}
 	menu := core.NewSignal(cx, false)
 	return kit.Page{TitleFunc: k.title.Get, Back: p.back, TestID: "keys", Body: body, Actions: []core.Node{
-		kit.Refresh(cx, k.first.Loading, func() {
+		kit.Refresh(cx, func() bool {
+			if k.tab.Get() == tabMetrics {
+				return k.metrics.loading()
+			}
+			return k.first.Loading()
+		}, func() {
+			if k.tab.GetUntracked() == tabMetrics {
+				k.metrics.refetch()
+				return
+			}
 			k.selected.Set(map[string]bool{})
 			k.first.Refetch()
 		}),
