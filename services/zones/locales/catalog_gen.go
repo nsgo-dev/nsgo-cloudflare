@@ -59,6 +59,7 @@ var Parameters = map[string][]string{
 	"Until":         {"time_"},
 	"OfWhichCached": {"value", "cached"},
 	"ChartLabel":    {"metric", "total", "peakTime", "peak"},
+	"HstsOn":        {"time_"},
 	"TypeUntil":     {"type_", "date"},
 }
 
@@ -73,6 +74,7 @@ type Translation struct {
 	Until         func(time_ string) string
 	OfWhichCached func(value string, cached string) string
 	ChartLabel    func(metric string, total string, peakTime string, peak string) string
+	HstsOn        func(time_ string) string
 	TypeUntil     func(type_ string, date string) string
 }
 
@@ -190,10 +192,29 @@ const (
 	textConnections
 	textAlwaysHttps
 	textRewrites
+	textOpportunistic
+	textChange
+	textChangeHsts
+	textHstsHeader
+	textMaxAge
+	textMaxAgeNone
+	textIncludeSubdomains
+	textIncludeSubdomainsDetail
+	textPreload
+	textPreloadDetail
+	textNoSniff
+	textHstsWarning
+	textHstsLater
+	textUnderstood
 	textTls13
 	textMinTls
 	textCertificates
 	textNoCertificates
+	textUniversalTitle
+	textUniversalText
+	textTurnOff
+	textValidateAgain
+	textValidating
 	textCertificate
 	textKind
 	textAuthority
@@ -207,6 +228,7 @@ const (
 	textCertActive
 	textCertPending
 	textCertExpired
+	textCertTimedOut
 	textCertInactive
 	textCertBackup
 	textSpeed
@@ -333,10 +355,29 @@ var keyOfText = [numTexts]string{
 	"connections",
 	"alwaysHttps",
 	"rewrites",
+	"opportunistic",
+	"change",
+	"changeHsts",
+	"hstsHeader",
+	"maxAge",
+	"maxAgeNone",
+	"includeSubdomains",
+	"includeSubdomainsDetail",
+	"preload",
+	"preloadDetail",
+	"noSniff",
+	"hstsWarning",
+	"hstsLater",
+	"understood",
 	"tls13",
 	"minTls",
 	"certificates",
 	"noCertificates",
+	"universalTitle",
+	"universalText",
+	"turnOff",
+	"validateAgain",
+	"validating",
 	"certificate",
 	"kind",
 	"authority",
@@ -350,6 +391,7 @@ var keyOfText = [numTexts]string{
 	"certActive",
 	"certPending",
 	"certExpired",
+	"certTimedOut",
 	"certInactive",
 	"certBackup",
 	"speed",
@@ -365,7 +407,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedBring over the current DNS records firstWithout them the site and its mail go offline once the name servers change.Find recordsName servers to set at your registrarNo others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originTraffic byCountriesStatus codesPathsBrowsersContent typesCounted in page viewsShow moreUnknownCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered cacheTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesCertificateTypeAuthorityValidationExpiresHostsUniversalAdvancedCustomCustom hostnameActivePendingExpiredInactiveBackupSpeed & networkCompressionBrotliProtocolsNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibility",
+var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo websites matchDomainPlanStatusActivePendingPausedMovedMoreDelete website…Its DNS records and settings go with it, and the site stops resolving while its registrar names Cloudflare.Its settings go with it, and the host names that point at Cloudflare stop working.Website deletedBring over the current DNS records firstWithout them the site and its mail go offline once the name servers change.Find recordsName servers to set at your registrarNo others may stayThose of your other DNS provider may stayCheck nowCloudflare is checking the name serversTXT record to add at your DNS providerNameContentIt has to stay thereCloudflare is checking the recordName serversDetailsZone IDAddedQuick actionsDevelopment modeUnder Attack modePause CloudflarePause Cloudflare on this website?Visitors go straight to your server: no cache, no protection, and its address is visible.PauseFixed by the planTrafficPeriod24 hours7 days30 daysNo traffic in this periodRequestsBandwidthUnique visitorsThreatsCachedFrom originTraffic byCountriesStatus codesPathsBrowsersContent typesCounted in page viewsShow moreUnknownCachingPurge cachePurgeChoose…EverythingPurge everythingURLs, prefixes, hosts or tagsPurge everything?Your server answers every request until the cache fills again.Cache purgedPurge byPrefixHostTagURLs, one per linePrefixes, one per lineHosts, one per lineCache tags, one per lineBehaviorCaching levelStandardIgnore query stringNo query stringBrowser cache TTLRespect origin headersAlways OnlineTiered cacheTiered CacheSmart topologySSL/TLSEncryption modeOffVisitors connect over HTTPFlexibleEncrypted to Cloudflare, HTTP to your serverFullEncrypted throughout, any certificate on your serverFull (strict)Encrypted throughout, a trusted certificate on your serverStrict (SSL-only origin pull)HTTPS to your server even for HTTP visitsConnectionsAlways use HTTPSAutomatic HTTPS rewritesOpportunistic encryptionChange…Change HSTSSend the HSTS headerMax age0, browsers forget itInclude subdomainsThose without HTTPS become unreachablePreloadBrowsers' lists ask for a max age of 12 monthsNo-sniff headerUntil the max age has passed, a browser that saw this opens the site over HTTPS or not at all. If the certificate fails, Cloudflare is paused or a record becomes DNS only, those visitors are locked out.Browsers that saw the header keep to HTTPS until its max age has passed. To release them, leave it on with a max age of 0 first.I understandTLS 1.3Minimum TLS versionEdge certificatesNo edge certificatesTurn off Universal SSL?Its certificate goes at once. Hosts that no other certificate covers stop answering over HTTPS, and with HSTS or Always use HTTPS nobody can visit them.Turn offValidate againCloudflare is validating the domain againCertificateTypeAuthorityValidationExpiresHostsUniversalAdvancedCustomCustom hostnameActivePendingExpiredTimed outInactiveBackupSpeed & networkCompressionBrotliProtocolsNetworkHTTP/3 (QUIC)0-RTT resumptionEarly HintsWebSocketsIPv6 compatibility",
 	[]uint16{
 		8, 15, 11, 3, 11, 17, 6, 4, 6, 6, 7, 6, 5, 4, 17, 107,
 		82, 15, 40, 75, 12, 37, 18, 41, 9, 39, 38, 4, 7, 20, 33, 12,
@@ -373,13 +415,14 @@ var textsEn = i18n.NewTexts("WebsitesSearch websitesAdd websiteAddNo websitesNo 
 		25, 8, 9, 15, 7, 6, 11, 10, 9, 12, 5, 8, 13, 21, 9, 7,
 		7, 11, 5, 9, 10, 16, 29, 17, 62, 12, 8, 6, 4, 3, 18, 22,
 		19, 24, 8, 13, 8, 19, 15, 17, 22, 13, 12, 12, 14, 7, 15, 3,
-		26, 8, 44, 4, 52, 13, 58, 29, 41, 11, 16, 24, 7, 19, 17, 20,
-		11, 4, 9, 10, 7, 5, 9, 8, 6, 15, 6, 7, 7, 8, 6, 15,
-		11, 6, 9, 7, 13, 16, 11, 10, 18,
+		26, 8, 44, 4, 52, 13, 58, 29, 41, 11, 16, 24, 24, 9, 11, 20,
+		7, 21, 18, 38, 7, 46, 15, 202, 128, 12, 7, 19, 17, 20, 23, 152,
+		8, 14, 41, 11, 4, 9, 10, 7, 5, 9, 8, 6, 15, 6, 7, 7,
+		9, 8, 6, 15, 11, 6, 9, 7, 13, 16, 11, 10, 18,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除先导入现有的 DNS 记录缺少这些记录时，更换名称服务器会让网站和邮件中断。查找记录在注册商处设置这些名称服务器不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站流量分布国家和地区状态码路径浏览器内容类型按页面浏览量统计显示更多未知缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存启用分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写TLS 1.3最低 TLS 版本边缘证书没有边缘证书证书类型颁发机构验证方式到期主机名通用高级自定义自定义主机名有效待处理已过期未启用备用速度与网络压缩Brotli协议网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容",
+var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网站没有匹配的网站域名套餐状态已激活待激活已暂停已移走更多删除网站…DNS 记录和设置会一并删除。只要注册商处仍是 Cloudflare 的名称服务器，网站就无法解析。设置会一并删除，指向 Cloudflare 的主机名将无法访问。网站已删除先导入现有的 DNS 记录缺少这些记录时，更换名称服务器会让网站和邮件中断。查找记录在注册商处设置这些名称服务器不要保留其他名称服务器可以保留另一家 DNS 服务商的名称服务器立即检查Cloudflare 正在检查名称服务器在 DNS 服务商处添加这条 TXT 记录名称内容添加后请一直保留Cloudflare 正在检查这条记录名称服务器详情区域 ID添加时间快捷操作开发模式Under Attack 模式暂停 Cloudflare在这个网站上暂停 Cloudflare？访问会直接到达你的服务器：没有缓存和防护，服务器地址也会暴露。暂停由套餐固定流量时间范围24 小时7 天30 天这段时间没有流量请求带宽独立访客威胁缓存源站流量分布国家和地区状态码路径浏览器内容类型按页面浏览量统计显示更多未知缓存清除缓存清除选择…全部内容清除全部按 URL、前缀、主机或标签清除全部缓存？缓存重新填满之前，所有请求都由你的服务器响应。缓存已清除清除方式前缀主机标签URL，每行一个前缀，每行一个主机名，每行一个缓存标签，每行一个行为缓存级别标准忽略查询字符串仅无查询字符串浏览器缓存 TTL遵循源站标头Always Online分层缓存启用分层缓存智能拓扑SSL/TLS加密模式关闭访客通过 HTTP 连接灵活访客到 Cloudflare 加密，到你的服务器用 HTTP完全全程加密，服务器可用任意证书完全（严格）全程加密，服务器须有受信任的证书严格（仅 SSL 回源）HTTP 访问也用 HTTPS 回源连接始终使用 HTTPS自动 HTTPS 重写随机加密更改…更改 HSTS发送 HSTS 标头最长期限0，让浏览器忘记包括子域没有 HTTPS 的子域将无法访问预加载浏览器的预加载列表要求期限达到 12 个月No-Sniff 标头在期限结束之前，见过这个标头的浏览器只会用 HTTPS 打开网站。如果证书失效、暂停了 Cloudflare 或把记录改为仅 DNS，这些访客将无法访问。见过这个标头的浏览器在期限结束之前仍然只用 HTTPS。要提前解除，请先保持开启并把期限设为 0。我了解TLS 1.3最低 TLS 版本边缘证书没有边缘证书关闭 Universal SSL？它的证书会立即移除。没有其他证书覆盖的主机将无法通过 HTTPS 访问；如果还开着 HSTS 或“始终使用 HTTPS”，访客就完全打不开。关闭重新验证Cloudflare 正在重新验证域名证书类型颁发机构验证方式到期主机名通用高级自定义自定义主机名有效待处理已过期已超时未启用备用速度与网络压缩Brotli协议网络HTTP/3 (QUIC)0-RTT 恢复Early HintsWebSocketsIPv6 兼容",
 	[]uint16{
 		6, 12, 12, 6, 12, 21, 6, 6, 6, 9, 9, 9, 9, 6, 15, 118,
 		72, 15, 29, 75, 12, 42, 33, 53, 12, 38, 43, 6, 6, 24, 35, 15,
@@ -387,9 +430,10 @@ var textsZhHans = i18n.NewTexts("网站搜索网站添加网站添加没有网�
 		24, 6, 6, 12, 6, 6, 6, 12, 15, 9, 6, 9, 12, 24, 12, 6,
 		6, 12, 6, 9, 12, 12, 34, 21, 69, 15, 12, 6, 6, 6, 18, 21,
 		24, 27, 6, 12, 6, 21, 21, 19, 18, 13, 12, 18, 12, 7, 12, 6,
-		24, 6, 56, 6, 42, 18, 48, 26, 30, 6, 18, 19, 7, 17, 12, 18,
-		6, 6, 12, 12, 6, 9, 6, 6, 9, 18, 6, 9, 9, 9, 6, 15,
-		6, 6, 6, 6, 13, 12, 11, 10, 11,
+		24, 6, 56, 6, 42, 18, 48, 26, 30, 6, 18, 19, 12, 9, 11, 18,
+		12, 22, 12, 37, 9, 55, 15, 185, 131, 9, 7, 17, 12, 18, 23, 172,
+		6, 12, 35, 6, 6, 12, 12, 6, 9, 6, 6, 9, 18, 6, 9, 9,
+		9, 9, 6, 15, 6, 6, 6, 6, 13, 12, 11, 10, 11,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -467,6 +511,7 @@ func init() {
 		i18n.MessageSpec{Key: "until", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "ofWhichCached", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}, {Name: "cached", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}, {Name: "peakTime", Kind: i18n.ParamString}, {Name: "peak", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "hstsOn", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeUntil", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
 	)
 }
@@ -515,6 +560,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ChartLabel != nil {
 		s.ChartLabel = t.ChartLabel
+	}
+	if t.HstsOn != nil {
+		s.HstsOn = t.HstsOn
 	}
 	if t.TypeUntil != nil {
 		s.TypeUntil = t.TypeUntil
@@ -1512,6 +1560,149 @@ func Rewrites(cx *core.Scope) string { return textFor(cx, textRewrites) }
 // Rewrites is the package's Rewrites in the language of msgs.
 func (msgs Messages) Rewrites() string { return msgs.text(textRewrites) }
 
+// Opportunistic says "Opportunistic encryption"
+// in the language the app shows under cx.
+func Opportunistic(cx *core.Scope) string { return textFor(cx, textOpportunistic) }
+
+// Opportunistic is the package's Opportunistic in the language of msgs.
+func (msgs Messages) Opportunistic() string { return msgs.text(textOpportunistic) }
+
+// Change says "Change…"
+// in the language the app shows under cx.
+func Change(cx *core.Scope) string { return textFor(cx, textChange) }
+
+// Change is the package's Change in the language of msgs.
+func (msgs Messages) Change() string { return msgs.text(textChange) }
+
+// ChangeHsts says "Change HSTS"
+// in the language the app shows under cx.
+func ChangeHsts(cx *core.Scope) string { return textFor(cx, textChangeHsts) }
+
+// ChangeHsts is the package's ChangeHsts in the language of msgs.
+func (msgs Messages) ChangeHsts() string { return msgs.text(textChangeHsts) }
+
+// HstsOn says "On for {time}"
+// in the language the app shows under cx.
+//
+// time is a length, such as 180 days: how long browsers keep to it.
+func HstsOn(cx *core.Scope, time_ string) string { return For(cx).HstsOn(time_) }
+
+// HstsOn is the package's HstsOn in the language of msgs.
+func (msgs Messages) HstsOn(time_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HstsOn(time_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "hstsOn", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].HstsOn; f != nil {
+					return f(time_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "hstsOn", time_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].HstsOn; f != nil {
+					return f(time_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "On for " + msgs.arg(time_)
+		case "zh-Hans":
+			return "已开启，时长 " + time_
+		}
+	}
+}
+
+// HstsHeader says "Send the HSTS header"
+// in the language the app shows under cx.
+func HstsHeader(cx *core.Scope) string { return textFor(cx, textHstsHeader) }
+
+// HstsHeader is the package's HstsHeader in the language of msgs.
+func (msgs Messages) HstsHeader() string { return msgs.text(textHstsHeader) }
+
+// MaxAge says "Max age"
+// in the language the app shows under cx.
+func MaxAge(cx *core.Scope) string { return textFor(cx, textMaxAge) }
+
+// MaxAge is the package's MaxAge in the language of msgs.
+func (msgs Messages) MaxAge() string { return msgs.text(textMaxAge) }
+
+// MaxAgeNone says "0, browsers forget it"
+// in the language the app shows under cx.
+func MaxAgeNone(cx *core.Scope) string { return textFor(cx, textMaxAgeNone) }
+
+// MaxAgeNone is the package's MaxAgeNone in the language of msgs.
+func (msgs Messages) MaxAgeNone() string { return msgs.text(textMaxAgeNone) }
+
+// IncludeSubdomains says "Include subdomains"
+// in the language the app shows under cx.
+func IncludeSubdomains(cx *core.Scope) string { return textFor(cx, textIncludeSubdomains) }
+
+// IncludeSubdomains is the package's IncludeSubdomains in the language of msgs.
+func (msgs Messages) IncludeSubdomains() string { return msgs.text(textIncludeSubdomains) }
+
+// IncludeSubdomainsDetail says "Those without HTTPS become unreachable"
+// in the language the app shows under cx.
+func IncludeSubdomainsDetail(cx *core.Scope) string { return textFor(cx, textIncludeSubdomainsDetail) }
+
+// IncludeSubdomainsDetail is the package's IncludeSubdomainsDetail in the language of msgs.
+func (msgs Messages) IncludeSubdomainsDetail() string { return msgs.text(textIncludeSubdomainsDetail) }
+
+// Preload says "Preload"
+// in the language the app shows under cx.
+func Preload(cx *core.Scope) string { return textFor(cx, textPreload) }
+
+// Preload is the package's Preload in the language of msgs.
+func (msgs Messages) Preload() string { return msgs.text(textPreload) }
+
+// PreloadDetail says "Browsers' lists ask for a max age of 12 months"
+// in the language the app shows under cx.
+func PreloadDetail(cx *core.Scope) string { return textFor(cx, textPreloadDetail) }
+
+// PreloadDetail is the package's PreloadDetail in the language of msgs.
+func (msgs Messages) PreloadDetail() string { return msgs.text(textPreloadDetail) }
+
+// NoSniff says "No-sniff header"
+// in the language the app shows under cx.
+func NoSniff(cx *core.Scope) string { return textFor(cx, textNoSniff) }
+
+// NoSniff is the package's NoSniff in the language of msgs.
+func (msgs Messages) NoSniff() string { return msgs.text(textNoSniff) }
+
+// HstsWarning says "Until the max age has passed, a browser that saw this opens the site over HTTPS or not at all. If the certificate fails, Cloudflare is paused or a record becomes DNS only, those visitors are locked out."
+// in the language the app shows under cx.
+func HstsWarning(cx *core.Scope) string { return textFor(cx, textHstsWarning) }
+
+// HstsWarning is the package's HstsWarning in the language of msgs.
+func (msgs Messages) HstsWarning() string { return msgs.text(textHstsWarning) }
+
+// HstsLater says "Browsers that saw the header keep to HTTPS until its max age has passed. To release them, leave it on with a max age of 0 first."
+// in the language the app shows under cx.
+func HstsLater(cx *core.Scope) string { return textFor(cx, textHstsLater) }
+
+// HstsLater is the package's HstsLater in the language of msgs.
+func (msgs Messages) HstsLater() string { return msgs.text(textHstsLater) }
+
+// Understood says "I understand"
+// in the language the app shows under cx.
+func Understood(cx *core.Scope) string { return textFor(cx, textUnderstood) }
+
+// Understood is the package's Understood in the language of msgs.
+func (msgs Messages) Understood() string { return msgs.text(textUnderstood) }
+
 // Tls13 says "TLS 1.3"
 // in the language the app shows under cx.
 func Tls13(cx *core.Scope) string { return textFor(cx, textTls13) }
@@ -1539,6 +1730,41 @@ func NoCertificates(cx *core.Scope) string { return textFor(cx, textNoCertificat
 
 // NoCertificates is the package's NoCertificates in the language of msgs.
 func (msgs Messages) NoCertificates() string { return msgs.text(textNoCertificates) }
+
+// UniversalTitle says "Turn off Universal SSL?"
+// in the language the app shows under cx.
+func UniversalTitle(cx *core.Scope) string { return textFor(cx, textUniversalTitle) }
+
+// UniversalTitle is the package's UniversalTitle in the language of msgs.
+func (msgs Messages) UniversalTitle() string { return msgs.text(textUniversalTitle) }
+
+// UniversalText says "Its certificate goes at once. Hosts that no other certificate covers stop answering over HTTPS, and with HSTS or Always use HTTPS nobody can visit them."
+// in the language the app shows under cx.
+func UniversalText(cx *core.Scope) string { return textFor(cx, textUniversalText) }
+
+// UniversalText is the package's UniversalText in the language of msgs.
+func (msgs Messages) UniversalText() string { return msgs.text(textUniversalText) }
+
+// TurnOff says "Turn off"
+// in the language the app shows under cx.
+func TurnOff(cx *core.Scope) string { return textFor(cx, textTurnOff) }
+
+// TurnOff is the package's TurnOff in the language of msgs.
+func (msgs Messages) TurnOff() string { return msgs.text(textTurnOff) }
+
+// ValidateAgain says "Validate again"
+// in the language the app shows under cx.
+func ValidateAgain(cx *core.Scope) string { return textFor(cx, textValidateAgain) }
+
+// ValidateAgain is the package's ValidateAgain in the language of msgs.
+func (msgs Messages) ValidateAgain() string { return msgs.text(textValidateAgain) }
+
+// Validating says "Cloudflare is validating the domain again"
+// in the language the app shows under cx.
+func Validating(cx *core.Scope) string { return textFor(cx, textValidating) }
+
+// Validating is the package's Validating in the language of msgs.
+func (msgs Messages) Validating() string { return msgs.text(textValidating) }
 
 // Certificate says "Certificate"
 // in the language the app shows under cx.
@@ -1675,6 +1901,13 @@ func CertExpired(cx *core.Scope) string { return textFor(cx, textCertExpired) }
 
 // CertExpired is the package's CertExpired in the language of msgs.
 func (msgs Messages) CertExpired() string { return msgs.text(textCertExpired) }
+
+// CertTimedOut says "Timed out"
+// in the language the app shows under cx.
+func CertTimedOut(cx *core.Scope) string { return textFor(cx, textCertTimedOut) }
+
+// CertTimedOut is the package's CertTimedOut in the language of msgs.
+func (msgs Messages) CertTimedOut() string { return msgs.text(textCertTimedOut) }
 
 // CertInactive says "Inactive"
 // in the language the app shows under cx.

@@ -138,6 +138,14 @@ func (s *settings) send(ctx context.Context, id string) {
 	}
 }
 
+// settle shows saved, which a change answered with.
+func (s *settings) settle(saved Setting) {
+	all, _ := s.resource.Get()
+	all = maps.Clone(all)
+	all[saved.ID] = saved
+	kit.Settle(s.cx, s.resource, all)
+}
+
 // answered shows what Cloudflare said to a change: its new value, or why the last one was refused.
 func (s *settings) answered(id string, saved Setting, failed error, last bool) {
 	if s.cx.Disposed() {
@@ -147,10 +155,7 @@ func (s *settings) answered(id string, saved Setting, failed error, last bool) {
 		return
 	}
 	if failed == nil {
-		all, _ := s.resource.Get()
-		all = maps.Clone(all)
-		all[id] = saved
-		kit.Settle(s.cx, s.resource, all)
+		s.settle(saved)
 	}
 	s.mu.Lock()
 	_, going := s.wanted[id]
@@ -209,10 +214,15 @@ func (s *settings) notice() core.Node {
 			}
 			return ""
 		}
-		return core.View{TestID: "refused", Role: core.RoleAlert, Style: core.Style{Direction: core.Row, Gap: 10, Padding: core.Symmetric(10, 12), CornerRadius: ui.RadiusCard, BorderWidth: 1, BorderColor: ui.ColorLine}, Children: []core.Node{
-			core.Icon{SVGFunc: lucide.LockKeyhole, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Margin: core.Edges{Top: 1}, FlexShrink: core.NoShrink, Color: core.ColorWarning}},
-			core.Text{ContentFunc: why, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorText, FlexShrink: core.Shrink(1)})},
-		}}
+		return warning(lucide.LockKeyhole, "refused", why)
+	}}
+}
+
+// warning is what to know before the controls beside it, in a frame.
+func warning(icon func() *core.SVG, testID string, text func() string) core.Node {
+	return core.View{TestID: testID, Role: core.RoleAlert, Style: core.Style{Direction: core.Row, Gap: 10, Padding: core.Symmetric(10, 12), CornerRadius: ui.RadiusCard, BorderWidth: 1, BorderColor: ui.ColorLine}, Children: []core.Node{
+		core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(16), Height: core.Pt(16), Margin: core.Edges{Top: 1}, FlexShrink: core.NoShrink, Color: core.ColorWarning}},
+		core.Text{ContentFunc: text, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorText, FlexShrink: core.Shrink(1)})},
 	}}
 }
 
