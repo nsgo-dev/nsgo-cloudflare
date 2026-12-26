@@ -72,6 +72,8 @@ func printKeys(ctx context.Context, s *session.Session, accountID, namespaceID s
 }
 ```
 
+[可以运行的示例](../../../services/kv/example_test.go)用同样的方法数出示例账户里的键。
+
 ## 修改内容
 
 许多更新方法接收一个函数。客户端会重新读取内容，交给这个函数修改，再保存结果，所以期间在别处做的改动会保留：
@@ -197,6 +199,8 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 	return setting.Value, err
 }
 ```
+
+[可以运行的示例](../../../session/example_test.go)查询一个网站每天的请求数。
 
 ## 改变请求的发送方式
 

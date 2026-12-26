@@ -31,7 +31,7 @@ func App(app *core.Scope) {
 }
 ```
 
-[`examples/embed`](../../../examples/embed/main.go) 是带有控制台的完整应用，没有令牌时显示示例数据。
+[`examples/embed`](../../../examples/embed/main.go) 是带有控制台的完整应用，没有令牌时显示示例数据。[`examples/service`](../../../examples/service/main.go) 在控制台里加入了自己的服务，包括客户端、界面和它们的测试。
 
 ## 添加模块
 
@@ -59,6 +59,8 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 | `Open` | `home` | 打开一行所指的内容，参数是服务的 ID 和该服务的 `Item`。控制台会自己设置它 |
 | `Page` | `zones` | 在网站 `Item` 的概览之上直接打开这个 ID 的页面 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
+
+[可以运行的示例](../../../services/r2/example_test.go)用 `Item` 和 `Back` 把一个存储桶作为应用里的一页。
 
 `zones.Pages()` 有 DNS、缓存、SSL/TLS、安全、速度、速度测试、健康检查和 AI 爬虫。其他页面（例如 `email`、`rules`、`firewall`、`loadbalancing`、`customhostnames`、`zaraz`、`waitingrooms`、`logpush` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这些，也可以[加上你自己的](#给每个网站添加页面)。
 
@@ -146,6 +148,7 @@ func myConsole(s *session.Session) core.Node {
 - 有了 `console.Hold(cx, lost)`，在 `lost` 返回 true 时（例如文字还没保存），控制台会先询问再离开页面。
 - `Permissions` 是你的页面需要的令牌权限，例如 `{Key: "stream", Type: "edit"}`，[登录页](#获取凭据)会为它申请。
 - `Section` 和 `Title` 是函数，因此可以跟随语言变化。同一分组的服务要在切片里相邻，才会排在一起。
+- [`examples/service`](../../../examples/service/view.go) 的页面会加载要显示的内容，失败后可以重试。[两个可以运行的示例](../../../console/example_test.go)分别加入了自己的服务和网站页面。
 
 ## 给每个网站添加页面
 
