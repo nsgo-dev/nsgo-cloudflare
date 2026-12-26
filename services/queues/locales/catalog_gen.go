@@ -55,37 +55,38 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"From":               {"names"},
-	"To":                 {"names"},
-	"Others":             {"names", "n"},
-	"BacklogOf":          {"n", "size"},
-	"QueueDefault":       {"time_"},
-	"DeleteText":         {"name"},
-	"PurgeText":          {"name"},
-	"DeleteConsumerText": {"name", "queue"},
-	"UpTo":               {"n"},
-	"WorkerSummary":      {"n", "time_"},
-	"HiddenFor":          {"time_"},
-	"RetriesOf":          {"n"},
-	"ThenTo":             {"queue"},
-	"RetriesThen":        {"retries", "then"},
-	"Shown":              {"n"},
-	"ShownOf":            {"n", "all"},
-	"Binary":             {"size"},
-	"HiddenUntilTime":    {"time_"},
-	"HideFor":            {"time_"},
-	"PullDeletes":        {"n"},
-	"PullMoves":          {"n", "queue"},
-	"AcknowledgeTitle":   {"n"},
-	"Acknowledged":       {"n"},
-	"ReleaseTitle":       {"n"},
-	"ReleaseDeletes":     {"n"},
-	"ReleaseMoves":       {"n", "queue"},
-	"SpentDeleted":       {"n"},
-	"SpentMoved":         {"n", "queue"},
-	"Released":           {"n"},
-	"ReleaseNamed":       {"name"},
-	"AcknowledgeNamed":   {"name"},
+	"From":                   {"names"},
+	"To":                     {"names"},
+	"Others":                 {"names", "n"},
+	"BacklogOf":              {"n", "size"},
+	"QueueDefault":           {"time_"},
+	"DeleteText":             {"name"},
+	"PurgeText":              {"name"},
+	"DeleteConsumerText":     {"name", "queue"},
+	"DeleteSubscriptionText": {"queue", "name"},
+	"UpTo":                   {"n"},
+	"WorkerSummary":          {"n", "time_"},
+	"HiddenFor":              {"time_"},
+	"RetriesOf":              {"n"},
+	"ThenTo":                 {"queue"},
+	"RetriesThen":            {"retries", "then"},
+	"Shown":                  {"n"},
+	"ShownOf":                {"n", "all"},
+	"Binary":                 {"size"},
+	"HiddenUntilTime":        {"time_"},
+	"HideFor":                {"time_"},
+	"PullDeletes":            {"n"},
+	"PullMoves":              {"n", "queue"},
+	"AcknowledgeTitle":       {"n"},
+	"Acknowledged":           {"n"},
+	"ReleaseTitle":           {"n"},
+	"ReleaseDeletes":         {"n"},
+	"ReleaseMoves":           {"n", "queue"},
+	"SpentDeleted":           {"n"},
+	"SpentMoved":             {"n", "queue"},
+	"Released":               {"n"},
+	"ReleaseNamed":           {"name"},
+	"AcknowledgeNamed":       {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -93,38 +94,39 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts              map[string]string
-	From               func(names string) string
-	To                 func(names string) string
-	Others             func(names string, n string) string
-	BacklogOf          func(n int, size string) string
-	QueueDefault       func(time_ string) string
-	DeleteText         func(name string) string
-	PurgeText          func(name string) string
-	DeleteConsumerText func(name string, queue string) string
-	UpTo               func(n int) string
-	WorkerSummary      func(n int, time_ string) string
-	HiddenFor          func(time_ string) string
-	RetriesOf          func(n int) string
-	ThenTo             func(queue string) string
-	RetriesThen        func(retries string, then string) string
-	Shown              func(n int) string
-	ShownOf            func(n string, all string) string
-	Binary             func(size string) string
-	HiddenUntilTime    func(time_ string) string
-	HideFor            func(time_ string) string
-	PullDeletes        func(n int) string
-	PullMoves          func(n int, queue string) string
-	AcknowledgeTitle   func(n int) string
-	Acknowledged       func(n int) string
-	ReleaseTitle       func(n int) string
-	ReleaseDeletes     func(n int) string
-	ReleaseMoves       func(n int, queue string) string
-	SpentDeleted       func(n int) string
-	SpentMoved         func(n int, queue string) string
-	Released           func(n int) string
-	ReleaseNamed       func(name string) string
-	AcknowledgeNamed   func(name string) string
+	Texts                  map[string]string
+	From                   func(names string) string
+	To                     func(names string) string
+	Others                 func(names string, n string) string
+	BacklogOf              func(n int, size string) string
+	QueueDefault           func(time_ string) string
+	DeleteText             func(name string) string
+	PurgeText              func(name string) string
+	DeleteConsumerText     func(name string, queue string) string
+	DeleteSubscriptionText func(queue string, name string) string
+	UpTo                   func(n int) string
+	WorkerSummary          func(n int, time_ string) string
+	HiddenFor              func(time_ string) string
+	RetriesOf              func(n int) string
+	ThenTo                 func(queue string) string
+	RetriesThen            func(retries string, then string) string
+	Shown                  func(n int) string
+	ShownOf                func(n string, all string) string
+	Binary                 func(size string) string
+	HiddenUntilTime        func(time_ string) string
+	HideFor                func(time_ string) string
+	PullDeletes            func(n int) string
+	PullMoves              func(n int, queue string) string
+	AcknowledgeTitle       func(n int) string
+	Acknowledged           func(n int) string
+	ReleaseTitle           func(n int) string
+	ReleaseDeletes         func(n int) string
+	ReleaseMoves           func(n int, queue string) string
+	SpentDeleted           func(n int) string
+	SpentMoved             func(n int, queue string) string
+	Released               func(n int) string
+	ReleaseNamed           func(name string) string
+	AcknowledgeNamed       func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -182,6 +184,25 @@ const (
 	textConsumerSaved
 	textDeleteConsumerTitle
 	textConsumerDeleted
+	textSubscriptions
+	textSubscribe
+	textSubscribeAction
+	textSubscribed
+	textSubscriptionSaved
+	textEventSource
+	textEvents
+	textArtifactsRepository
+	textEmailSending
+	textRepository
+	textSendingDomain
+	textNoWebsite
+	textModel
+	textWorkflow
+	textEnabled
+	textOff
+	textChangedElsewhere
+	textDeleteSubscriptionTitle
+	textSubscriptionDeleted
 	textScript
 	textBatch
 	textWait
@@ -280,6 +301,25 @@ var keyOfText = [numTexts]string{
 	"consumerSaved",
 	"deleteConsumerTitle",
 	"consumerDeleted",
+	"subscriptions",
+	"subscribe",
+	"subscribeAction",
+	"subscribed",
+	"subscriptionSaved",
+	"eventSource",
+	"events",
+	"artifactsRepository",
+	"emailSending",
+	"repository",
+	"sendingDomain",
+	"noWebsite",
+	"model",
+	"workflow",
+	"enabled",
+	"off",
+	"changedElsewhere",
+	"deleteSubscriptionTitle",
+	"subscriptionDeleted",
 	"script",
 	"batch",
 	"wait",
@@ -326,25 +366,27 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("QueuesSearch queuesNameNo queuesNo queues matchCreate queueQueue createdEdit queueQueue savedMoreProducersConsumerNo producersNo consumerPausedActiveDeliveryWorkerR2 bucketHTTP pullMessagesBacklogOldest messageDeliver messagesBrowse messagesRetryAverage backlogDeliveredTo dead letter queueFailedRetries per messageAverage concurrencySettingsDelivery delayMessage retentionNoneDefaultIDCreatedDelete queueDelete this queue?Queue deletedPurge messagesDelete every message?Purge startedAdd consumerConsumer savedDelete this consumer?Consumer deletedWorker nameBatch sizeBatch timeoutRetriesRetry delayConcurrencyAutomaticHide pulled messages forDead letter queueNonethen deletedSend messageSendMessage sentBodyTextJSONBytesNot valid JSONLonger than 128 KBDelayMessageTypeAttemptsSentIn the queuePulledNo messages waitingNo pulled messagesNo messages to pullDelete this message?No consumer gets it.Message deletedPullHidden untilBack in queueOut of attemptsAcknowledgeAcknowledge allThe queue deletes them for good.Return to queueReturn allReturn anyway",
+var textsEn = i18n.NewTexts("QueuesSearch queuesNameNo queuesNo queues matchCreate queueQueue createdEdit queueQueue savedMoreProducersConsumerNo producersNo consumerPausedActiveDeliveryWorkerR2 bucketHTTP pullMessagesBacklogOldest messageDeliver messagesBrowse messagesRetryAverage backlogDeliveredTo dead letter queueFailedRetries per messageAverage concurrencySettingsDelivery delayMessage retentionNoneDefaultIDCreatedDelete queueDelete this queue?Queue deletedPurge messagesDelete every message?Purge startedAdd consumerConsumer savedDelete this consumer?Consumer deletedEvent subscriptionsSubscribe to eventsSubscribeSubscribedSubscription savedSourceEventsArtifacts repositoryEmail sendingNamespace and repositorySending domainNone of the account’s websites has this domain.Model nameWorkflow nameEnabledOffThe subscription was changed elsewhere meanwhile. Save again to replace it.Delete this subscription?Subscription deletedWorker nameBatch sizeBatch timeoutRetriesRetry delayConcurrencyAutomaticHide pulled messages forDead letter queueNonethen deletedSend messageSendMessage sentBodyTextJSONBytesNot valid JSONLonger than 128 KBDelayMessageTypeAttemptsSentIn the queuePulledNo messages waitingNo pulled messagesNo messages to pullDelete this message?No consumer gets it.Message deletedPullHidden untilBack in queueOut of attemptsAcknowledgeAcknowledge allThe queue deletes them for good.Return to queueReturn allReturn anyway",
 	[]uint16{
 		6, 13, 4, 9, 15, 12, 13, 10, 11, 4, 9, 8, 12, 11, 6, 6,
 		8, 6, 9, 9, 8, 7, 14, 16, 15, 5, 15, 9, 20, 6, 19, 19,
 		8, 14, 17, 4, 7, 2, 7, 12, 18, 13, 14, 21, 13, 12, 14, 21,
-		16, 11, 10, 13, 7, 11, 11, 9, 24, 17, 4, 12, 12, 4, 12, 4,
-		4, 4, 5, 14, 18, 5, 7, 4, 8, 4, 12, 6, 19, 18, 19, 20,
-		20, 15, 4, 12, 13, 15, 11, 15, 32, 15, 10, 13,
+		16, 19, 19, 9, 10, 18, 6, 6, 20, 13, 24, 14, 49, 10, 13, 7,
+		3, 75, 25, 20, 11, 10, 13, 7, 11, 11, 9, 24, 17, 4, 12, 12,
+		4, 12, 4, 4, 4, 5, 14, 18, 5, 7, 4, 8, 4, 12, 6, 19,
+		18, 19, 20, 20, 15, 4, 12, 13, 15, 11, 15, 32, 15, 10, 13,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("队列搜索队列名称没有队列没有匹配的队列创建队列队列已创建编辑队列队列已保存更多生产者消费者没有生产者没有消费者已暂停运行中投递WorkerR2 存储桶HTTP 拉取消息积压最早的消息投递消息浏览消息重试平均积压已送达转入死信队列失败每条消息的重试次数平均并发数设置投递延迟消息保留时间无默认ID创建时间删除队列删除这个队列？队列已删除清空消息删除所有消息？已开始清空添加消费者消费者已保存删除这个消费者？消费者已删除Worker 名称批次大小批次等待时间重试次数重试延迟并发数自动拉取后隐藏死信队列无之后删除发送消息发送消息已发送内容文本JSON字节不是有效的 JSON超过 128 KB延迟消息类型投递次数发送时间队列中已拉取没有等待中的消息没有已拉取的消息没有可拉取的消息删除这条消息？消费者将不会收到它。消息已删除拉取隐藏至已回到队列次数已用完确认全部确认队列会将其永久删除。放回队列全部放回仍然放回",
+var textsZhHans = i18n.NewTexts("队列搜索队列名称没有队列没有匹配的队列创建队列队列已创建编辑队列队列已保存更多生产者消费者没有生产者没有消费者已暂停运行中投递WorkerR2 存储桶HTTP 拉取消息积压最早的消息投递消息浏览消息重试平均积压已送达转入死信队列失败每条消息的重试次数平均并发数设置投递延迟消息保留时间无默认ID创建时间删除队列删除这个队列？队列已删除清空消息删除所有消息？已开始清空添加消费者消费者已保存删除这个消费者？消费者已删除事件订阅订阅事件订阅已订阅订阅已保存来源事件Artifacts 存储库邮件发送命名空间与存储库发信域名账户中没有网站使用这个域名。模型名称工作流名称启用已停用这个订阅已在别处修改。再次保存将覆盖。删除这个订阅？订阅已删除Worker 名称批次大小批次等待时间重试次数重试延迟并发数自动拉取后隐藏死信队列无之后删除发送消息发送消息已发送内容文本JSON字节不是有效的 JSON超过 128 KB延迟消息类型投递次数发送时间队列中已拉取没有等待中的消息没有已拉取的消息没有可拉取的消息删除这条消息？消费者将不会收到它。消息已删除拉取隐藏至已回到队列次数已用完确认全部确认队列会将其永久删除。放回队列全部放回仍然放回",
 	[]uint16{
 		6, 12, 6, 12, 21, 12, 15, 12, 15, 6, 9, 9, 15, 15, 9, 9,
 		6, 6, 12, 11, 6, 6, 15, 12, 12, 6, 12, 9, 18, 6, 27, 15,
 		6, 12, 18, 3, 6, 2, 12, 12, 21, 15, 12, 21, 15, 15, 18, 24,
-		18, 13, 12, 18, 12, 12, 9, 6, 15, 12, 3, 12, 12, 6, 15, 6,
-		6, 4, 6, 20, 13, 6, 6, 6, 12, 12, 9, 9, 24, 24, 24, 21,
-		30, 15, 6, 9, 15, 15, 6, 12, 30, 12, 12, 12,
+		18, 12, 12, 6, 9, 15, 6, 6, 19, 12, 24, 12, 42, 12, 15, 6,
+		9, 57, 21, 15, 13, 12, 18, 12, 12, 9, 6, 15, 12, 3, 12, 12,
+		6, 15, 6, 6, 4, 6, 20, 13, 6, 6, 6, 12, 12, 9, 9, 24,
+		24, 24, 21, 30, 15, 6, 9, 15, 15, 6, 12, 30, 12, 12, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -425,6 +467,7 @@ func init() {
 		i18n.MessageSpec{Key: "deleteText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "purgeText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteConsumerText", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "queue", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteSubscriptionText", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}, {Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "upTo", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "workerSummary", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "hiddenFor", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
@@ -504,6 +547,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DeleteConsumerText != nil {
 		s.DeleteConsumerText = t.DeleteConsumerText
+	}
+	if t.DeleteSubscriptionText != nil {
+		s.DeleteSubscriptionText = t.DeleteSubscriptionText
 	}
 	if t.UpTo != nil {
 		s.UpTo = t.UpTo
@@ -1303,6 +1349,184 @@ func ConsumerDeleted(cx *core.Scope) string { return textFor(cx, textConsumerDel
 
 // ConsumerDeleted is the package's ConsumerDeleted in the language of msgs.
 func (msgs Messages) ConsumerDeleted() string { return msgs.text(textConsumerDeleted) }
+
+// Subscriptions says "Event subscriptions"
+// in the language the app shows under cx.
+func Subscriptions(cx *core.Scope) string { return textFor(cx, textSubscriptions) }
+
+// Subscriptions is the package's Subscriptions in the language of msgs.
+func (msgs Messages) Subscriptions() string { return msgs.text(textSubscriptions) }
+
+// Subscribe says "Subscribe to events"
+// in the language the app shows under cx.
+func Subscribe(cx *core.Scope) string { return textFor(cx, textSubscribe) }
+
+// Subscribe is the package's Subscribe in the language of msgs.
+func (msgs Messages) Subscribe() string { return msgs.text(textSubscribe) }
+
+// SubscribeAction says "Subscribe"
+// in the language the app shows under cx.
+func SubscribeAction(cx *core.Scope) string { return textFor(cx, textSubscribeAction) }
+
+// SubscribeAction is the package's SubscribeAction in the language of msgs.
+func (msgs Messages) SubscribeAction() string { return msgs.text(textSubscribeAction) }
+
+// Subscribed says "Subscribed"
+// in the language the app shows under cx.
+func Subscribed(cx *core.Scope) string { return textFor(cx, textSubscribed) }
+
+// Subscribed is the package's Subscribed in the language of msgs.
+func (msgs Messages) Subscribed() string { return msgs.text(textSubscribed) }
+
+// SubscriptionSaved says "Subscription saved"
+// in the language the app shows under cx.
+func SubscriptionSaved(cx *core.Scope) string { return textFor(cx, textSubscriptionSaved) }
+
+// SubscriptionSaved is the package's SubscriptionSaved in the language of msgs.
+func (msgs Messages) SubscriptionSaved() string { return msgs.text(textSubscriptionSaved) }
+
+// EventSource says "Source"
+// in the language the app shows under cx.
+func EventSource(cx *core.Scope) string { return textFor(cx, textEventSource) }
+
+// EventSource is the package's EventSource in the language of msgs.
+func (msgs Messages) EventSource() string { return msgs.text(textEventSource) }
+
+// Events says "Events"
+// in the language the app shows under cx.
+func Events(cx *core.Scope) string { return textFor(cx, textEvents) }
+
+// Events is the package's Events in the language of msgs.
+func (msgs Messages) Events() string { return msgs.text(textEvents) }
+
+// ArtifactsRepository says "Artifacts repository"
+// in the language the app shows under cx.
+func ArtifactsRepository(cx *core.Scope) string { return textFor(cx, textArtifactsRepository) }
+
+// ArtifactsRepository is the package's ArtifactsRepository in the language of msgs.
+func (msgs Messages) ArtifactsRepository() string { return msgs.text(textArtifactsRepository) }
+
+// EmailSending says "Email sending"
+// in the language the app shows under cx.
+func EmailSending(cx *core.Scope) string { return textFor(cx, textEmailSending) }
+
+// EmailSending is the package's EmailSending in the language of msgs.
+func (msgs Messages) EmailSending() string { return msgs.text(textEmailSending) }
+
+// Repository says "Namespace and repository"
+// in the language the app shows under cx.
+func Repository(cx *core.Scope) string { return textFor(cx, textRepository) }
+
+// Repository is the package's Repository in the language of msgs.
+func (msgs Messages) Repository() string { return msgs.text(textRepository) }
+
+// SendingDomain says "Sending domain"
+// in the language the app shows under cx.
+func SendingDomain(cx *core.Scope) string { return textFor(cx, textSendingDomain) }
+
+// SendingDomain is the package's SendingDomain in the language of msgs.
+func (msgs Messages) SendingDomain() string { return msgs.text(textSendingDomain) }
+
+// NoWebsite says "None of the account’s websites has this domain."
+// in the language the app shows under cx.
+func NoWebsite(cx *core.Scope) string { return textFor(cx, textNoWebsite) }
+
+// NoWebsite is the package's NoWebsite in the language of msgs.
+func (msgs Messages) NoWebsite() string { return msgs.text(textNoWebsite) }
+
+// Model says "Model name"
+// in the language the app shows under cx.
+func Model(cx *core.Scope) string { return textFor(cx, textModel) }
+
+// Model is the package's Model in the language of msgs.
+func (msgs Messages) Model() string { return msgs.text(textModel) }
+
+// Workflow says "Workflow name"
+// in the language the app shows under cx.
+func Workflow(cx *core.Scope) string { return textFor(cx, textWorkflow) }
+
+// Workflow is the package's Workflow in the language of msgs.
+func (msgs Messages) Workflow() string { return msgs.text(textWorkflow) }
+
+// Enabled says "Enabled"
+// in the language the app shows under cx.
+func Enabled(cx *core.Scope) string { return textFor(cx, textEnabled) }
+
+// Enabled is the package's Enabled in the language of msgs.
+func (msgs Messages) Enabled() string { return msgs.text(textEnabled) }
+
+// Off says "Off"
+// in the language the app shows under cx.
+func Off(cx *core.Scope) string { return textFor(cx, textOff) }
+
+// Off is the package's Off in the language of msgs.
+func (msgs Messages) Off() string { return msgs.text(textOff) }
+
+// ChangedElsewhere says "The subscription was changed elsewhere meanwhile. Save again to replace it."
+// in the language the app shows under cx.
+func ChangedElsewhere(cx *core.Scope) string { return textFor(cx, textChangedElsewhere) }
+
+// ChangedElsewhere is the package's ChangedElsewhere in the language of msgs.
+func (msgs Messages) ChangedElsewhere() string { return msgs.text(textChangedElsewhere) }
+
+// DeleteSubscriptionTitle says "Delete this subscription?"
+// in the language the app shows under cx.
+func DeleteSubscriptionTitle(cx *core.Scope) string { return textFor(cx, textDeleteSubscriptionTitle) }
+
+// DeleteSubscriptionTitle is the package's DeleteSubscriptionTitle in the language of msgs.
+func (msgs Messages) DeleteSubscriptionTitle() string { return msgs.text(textDeleteSubscriptionTitle) }
+
+// DeleteSubscriptionText says "{queue} gets no more events of {name}. Messages already in it stay."
+// in the language the app shows under cx.
+func DeleteSubscriptionText(cx *core.Scope, queue string, name string) string {
+	return For(cx).DeleteSubscriptionText(queue, name)
+}
+
+// DeleteSubscriptionText is the package's DeleteSubscriptionText in the language of msgs.
+func (msgs Messages) DeleteSubscriptionText(queue string, name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteSubscriptionText(queue, name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteSubscriptionText", queue, name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteSubscriptionText; f != nil {
+					return f(queue, name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteSubscriptionText", queue, name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteSubscriptionText; f != nil {
+					return f(queue, name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(queue) + " gets no more events of " + msgs.arg(name) + ". Messages already in it stay."
+		case "zh-Hans":
+			return queue + " 将不再收到 " + name + " 的事件。队列中已有的消息会保留。"
+		}
+	}
+}
+
+// SubscriptionDeleted says "Subscription deleted"
+// in the language the app shows under cx.
+func SubscriptionDeleted(cx *core.Scope) string { return textFor(cx, textSubscriptionDeleted) }
+
+// SubscriptionDeleted is the package's SubscriptionDeleted in the language of msgs.
+func (msgs Messages) SubscriptionDeleted() string { return msgs.text(textSubscriptionDeleted) }
 
 // Script says "Worker name"
 // in the language the app shows under cx.
