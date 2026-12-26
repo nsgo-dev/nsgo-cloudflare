@@ -133,6 +133,7 @@ CLOUDFLARE_API_TOKEN=your-token go tool nsgo dev
 
 - 保存在系统的钥匙串里：macOS 和 iOS 是钥匙串，Windows 是凭据管理器，Linux 是 Secret Service（GNOME Keyring、KWallet），Android 是 Android Keystore。
 - 登录列表存放在 Flaredeck 自己的设置里，只有账户和令牌的名称，没有凭据。
+- 代理的用户名和密码同样保存在钥匙串里。
 - Flaredeck 只把凭据发往 `api.cloudflare.com`。
 - 没有钥匙串时（例如没有运行相应服务的 Linux 桌面），Flaredeck 会给出提示，登录状态保持到退出应用为止。
 - **设置 > 退出登录**会从钥匙串里删除正在使用的凭据。令牌本身仍然有效，直到你在 Cloudflare 删除它。

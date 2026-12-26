@@ -65,5 +65,16 @@ The menu greys out what the page in front does not have. **Go** lists all servic
 - **Lock when away**: Flaredeck asks for [who you are](signing-in.md#lock-flaredeck) at launch and after that long away.
 - **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
 - **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
+- **Network**: a [proxy](#use-a-proxy).
+
+### Use a proxy
+
+**Settings > Network > Proxy** is there before you sign in too.
+
+- **Environment variables**, the default, takes the proxy that `HTTPS_PROXY` and `NO_PROXY` name. An app opened from the Dock or the Start menu usually has neither.
+- **Address** takes the one you enter, starting with `http://`, `https://` or `socks5://`, and a user name and a password where it needs them. **Check and save** asks Cloudflare for its public IP ranges through it, without your credentials, and keeps the address when that works. The user name and the password go to the system's keychain.
+- **None** goes straight to Cloudflare, whatever the environment says.
+
+Flaredeck does not read the proxy of the system's network settings.
 
 Next: [sign in](signing-in.md) to your own account.

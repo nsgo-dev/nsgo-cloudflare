@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
@@ -56,6 +57,7 @@ type state struct {
 	appearance, language, start preference[string]
 	sidebar                     preference[arrangement]
 	lock                        lock
+	proxy                       *proxy
 }
 
 // App runs once as the app starts.
@@ -79,7 +81,10 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
 		settingsOpen: core.NewSignal(app, false), category: core.NewSignal(app, ""),
-		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app)}
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app)}
+	if s.config.HTTPClient == nil {
+		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
+	}
 	app.SetLocale(s.language.GetUntracked())
 	s.choosePage()
 	// Losing a preference to a full disk costs the user a click at the next launch, so a failed save stays quiet.

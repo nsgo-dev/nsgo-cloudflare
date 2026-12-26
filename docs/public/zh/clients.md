@@ -178,7 +178,7 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## 改变请求的发送方式
 
-`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)，`ReadOnly` 用于[只查看的程序](#只读)，`OnRequest` 用来[记录请求](#记录请求)。会话创建之后不会改变，多个 goroutine 可以共用。
+`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式（`session.Transport` 就是平常的那一种，但可以指定代理），`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)，`ReadOnly` 用于[只查看的程序](#只读)，`OnRequest` 用来[记录请求](#记录请求)。会话创建之后不会改变，多个 goroutine 可以共用。
 
 ### 只读
 

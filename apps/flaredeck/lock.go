@@ -91,7 +91,7 @@ func (s *state) begin() {
 		return
 	}
 	s.lock.begun = true
-	s.restore(os.Getenv(tokenVariable))
+	s.readProxy(func() { s.restore(os.Getenv(tokenVariable)) })
 }
 
 // authenticate has the system ask who the user is, for reason. It asks once at a time.
@@ -170,7 +170,7 @@ func (s *state) abandon() {
 		s.account.Set("")
 		s.lock.begun = true
 		s.show(nil, false)
-		s.loading.Set(false)
+		s.readProxy(func() { s.loading.Set(false) })
 		s.lock.after.Set(0)
 		s.lock.locked.Set(false)
 	})
