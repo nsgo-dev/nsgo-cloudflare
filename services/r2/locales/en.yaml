@@ -127,6 +127,14 @@ linkUntil:
 uploadLinkUntil:
   message: "Anyone with this link can upload {name} with a PUT request until {time}."
 
+metrics: "Metrics"
+classA: "Class A operations"
+classB: "Class B operations"
+bytesDown: "Downloaded"
+bytesUp: "Uploaded"
+bandwidthNote:
+  message: "Downloaded and uploaded leave out transfers under {size}."
+
 s3Api: "S3 API"
 endpoint: "Endpoint"
 endpointOf:
