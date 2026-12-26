@@ -187,6 +187,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	compact := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < compactWidth })
 	// In a narrow window the sidebar is the first page, and a service the one after it.
 	detail := v.detail
+	denied := newRefusals(cx, v.Session)
 	kit.ProvideLeave(cx, &kit.Leave{When: func() bool { return compact.Get() && detail.Get() && !base.SplitViewNative(cx) }, Go: func() { detail.Set(false) }})
 	// told is where the view in front is, or was led; the console leads to any other place. led counts those.
 	told := v.Place.GetUntracked()
@@ -268,7 +269,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 			return base.AllColumns
 		},
 		OnVisibilityChange: func(c base.ColumnVisibility) { detail.Set(c == base.DetailOnly) },
-		Sidebar: v.sidebar(find.show, marks, accounts, account.Get, selected.Get, func(id string) {
+		Sidebar: v.sidebar(find.show, marks, accounts, account.Get, selected.Get, func(service string) bool { return denied.has(account.Get().ID, service) }, func(id string) {
 			if place, ok := marks.placeOf(id); ok {
 				lead(account.GetUntracked().ID, place)
 				return
@@ -310,6 +311,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 				}})
 				for _, s := range v.ServicesFunc() {
 					if s.ID == id {
+						kit.ProvideGrant(cx, denied.grant(a.ID, s))
 						return s.View(v.Session, a)
 					}
 				}
@@ -319,7 +321,7 @@ func (v View) split(cx *core.Scope, accounts func() []session.Account, leave fun
 	}}
 }
 
-func (v View) sidebar(find func(), marks *marker, accounts func() []session.Account, account func() session.Account, selected func() string, pick, move func(string)) core.Node {
+func (v View) sidebar(find func(), marks *marker, accounts func() []session.Account, account func() session.Account, selected func() string, refused func(service string) bool, pick, move func(string)) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		sections := func() []ui.SidebarSection {
 			var sections []ui.SidebarSection
@@ -332,7 +334,7 @@ func (v View) sidebar(find func(), marks *marker, accounts func() []session.Acco
 					sections = append(sections, ui.SidebarSection{Title: title})
 				}
 				last := &sections[len(sections)-1]
-				last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID})
+				last.Items = append(last.Items, ui.SidebarItem{ID: s.ID, Text: s.Title(cx), Icon: s.Icon, TestID: "service-" + s.ID, Trailing: refusedMark(cx, s, refused)})
 			}
 			if all := marks.sections(cx, v.ServicesFunc()); len(all) > 0 {
 				at := 0

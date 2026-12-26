@@ -15,6 +15,8 @@ type Async[T any] struct {
 	// IsEmpty and Empty replace Then for a value with nothing to show.
 	IsEmpty func(T) bool
 	Empty   core.Node
+	// Locked, when set, reports a value that stands for Cloudflare's refusal of the page, which Then says itself, as with a way around it.
+	Locked func(T) bool
 	// Then builds the content once; get follows later loads.
 	Then func(cx *core.Scope, get func() T) core.Node
 	// Style is the box's of the placeholder and the failure, which fill the page unless it says otherwise.
@@ -51,7 +53,8 @@ func (a Async[T]) Render(cx *core.Scope) core.Node {
 		then: func(cx *core.Scope) core.Node {
 			return a.Then(cx, func() T { v, _ := a.Resource.Get(); return v })
 		},
-		err: a.Resource.Err, retry: a.Resource.Refetch, since: since, empty: a.Empty, style: a.Style,
+		locked: func() bool { v, ok := a.Resource.Get(); return ok && a.Locked != nil && a.Locked(v) },
+		err:    a.Resource.Err, retry: a.Resource.Refetch, since: since, empty: a.Empty, style: a.Style,
 	}.render(cx)
 }
 
@@ -59,8 +62,10 @@ func (a Async[T]) Render(cx *core.Scope) core.Node {
 type loader struct {
 	state func() asyncState
 	then  func(cx *core.Scope) core.Node
-	err   func() error
-	retry func()
+	// locked is whether what shows says that Cloudflare refused the page.
+	locked func() bool
+	err    func() error
+	retry  func()
 	// since is of when what shows is, where err is why there is nothing newer and says nothing against it. It is nil where nobody knows.
 	since func(err error) time.Time
 	empty core.Node
@@ -69,6 +74,18 @@ type loader struct {
 
 func (l loader) render(cx *core.Scope) core.Node {
 	state := core.NewMemo(cx, l.state)
+	if g := grantKey.Use(cx); g != nil && g.Shown != nil {
+		cx.Effect(func() {
+			switch state.Get() {
+			case asyncFailed:
+				if Denied(l.err()) {
+					g.Shown(true)
+				}
+			case asyncEmpty, asyncReady:
+				g.Shown(l.locked())
+			}
+		})
+	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		switch state.Get() {
 		case asyncFailed:
@@ -125,6 +142,7 @@ func Failure(cx *core.Scope, err func() error, retry func()) core.Node {
 				}
 				return ""
 			}, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(420)}), TestID: "failure-text"},
+			needs(cx, err),
 			ui.Button{Text: locales.Retry(cx), Variant: ui.ButtonSecondary, OnPress: retry, TestID: "retry"},
 		}}
 }

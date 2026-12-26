@@ -247,7 +247,7 @@ func expiry(t Token) time.Time {
 func (p *page) list(cx *core.Scope, resource *core.Resource[listing], owner Owner) core.Node {
 	// Under a name on a phone, a time says what it is, for want of the column's title.
 	narrow := func() bool { return cx.Env().Window().Width < kit.CompactWidth }
-	return kit.Async[listing]{Resource: resource, IsEmpty: func(l listing) bool { return !l.locked && len(l.tokens) == 0 },
+	return kit.Async[listing]{Resource: resource, Locked: func(l listing) bool { return l.locked }, IsEmpty: func(l listing) bool { return !l.locked && len(l.tokens) == 0 },
 		Empty: kit.Blank{Icon: lucide.KeyRound, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() listing) core.Node {
 			table := func(cx *core.Scope) core.Node {
@@ -309,6 +309,7 @@ func lockedNote(cx *core.Scope, owner Owner) core.Node {
 		core.Icon{SVGFunc: lucide.LockKeyhole, Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: ui.ColorFaint}},
 		core.Text{Content: locales.LockedTitle(cx), Style: ui.TypeTitle.Merge(core.Style{TextAlign: core.TextAlignCenter})},
 		core.Text{Content: text, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(420)})},
+		kit.EditToken(cx),
 	}}
 }
 

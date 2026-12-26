@@ -89,3 +89,6 @@ retry: "Retry"
 pinned: "Pinned"
 recent: "Recent"
 home: "Home"
+noPermission:
+  message: "No permission"
+  description: "Names the mark beside a service that Cloudflare refused with these credentials."

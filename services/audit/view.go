@@ -333,7 +333,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 	}
 	body := core.VStack(ui.FillRest,
 		core.Show{When: func() bool { b, _ := p.first.Get(); return !b.locked }, Then: p.bar},
-		kit.Async[batch]{Resource: p.first, Then: func(cx *core.Scope, get func() batch) core.Node {
+		kit.Async[batch]{Resource: p.first, Locked: func(b batch) bool { return b.locked }, Then: func(cx *core.Scope, get func() batch) core.Node {
 			return core.Show{When: func() bool { return get().locked }, Then: lockedNote, Else: func(cx *core.Scope) core.Node { return table(cx, get) }}
 		}}, kit.Trouble(cx, p.more.Err, p.loadMore))
 	return kit.Page{Title: locales.Title(cx), TestID: "audit", Body: body, Actions: []core.Node{p.exportMenu(cx), kit.Refresh(cx, p.first.Loading, p.first.Refetch), kit.DashboardMenu(cx, kit.DashAudit.In(p.AccountID))}}.Screen(cx)
@@ -345,6 +345,7 @@ func lockedNote(cx *core.Scope) core.Node {
 		core.Icon{SVGFunc: lucide.LockKeyhole, Style: core.Style{Width: core.Pt(28), Height: core.Pt(28), Color: ui.ColorFaint}},
 		core.Text{Content: locales.LockedTitle(cx), Style: ui.TypeTitle.Merge(core.Style{TextAlign: core.TextAlignCenter})},
 		core.Text{Content: locales.Locked(cx), Style: ui.TypeBody.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter, MaxWidth: core.Pt(420)})},
+		kit.EditToken(cx),
 	}}
 }
 

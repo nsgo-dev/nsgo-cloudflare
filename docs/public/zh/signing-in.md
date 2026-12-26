@@ -16,7 +16,7 @@ order: 5
 
 ## 权限
 
-表单会申请下面这些权限，另外还有用来列出账户的 `account_settings`（read）。缺少权限的服务会显示 Cloudflare 的拒绝信息，其他服务照常使用。
+表单会申请下面这些权限，另外还有用来列出账户的 `account_settings`（read）。缺少权限的服务会显示 Cloudflare 的拒绝信息、它用到的权限名称，以及修改令牌的按钮；之后侧边栏里会有一个锁形标记，直到该服务能够加载为止。其他服务照常使用。
 
 如果只想查看、不做改动，请点击**创建只读令牌**：表单会把 `edit` 都换成 `read`，并去掉清除缓存的权限。实时日志还需要别的权限：Workers 的要加上 **Workers Tail: Read**，隧道的要加上 **Cloudflare Tunnel: Edit**。要读取 Durable Objects 的数据，请把 **Workers Scripts** 改成 **Edit**。
 
