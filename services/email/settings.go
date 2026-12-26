@@ -58,7 +58,7 @@ func (p *page) turnOff() {
 
 func (p *page) unlock() {
 	var now Settings
-	p.confirm.Ask(locales.UnlockTitle(p.cx), locales.UnlockText(p.cx, core.Untracked(p.cx, p.domain)), locales.UnlockAction(p.cx), p.sending(p.client.Unlock, &now), func() { p.changed(now, locales.RecordsUnlocked(p.cx)) })
+	p.confirm.AskPlain(locales.UnlockTitle(p.cx), locales.UnlockText(p.cx, core.Untracked(p.cx, p.domain)), locales.UnlockAction(p.cx), p.sending(p.client.Unlock, &now), func() { p.changed(now, locales.RecordsUnlocked(p.cx)) })
 }
 
 func (p *page) settingsView(cx *core.Scope) core.Node {
