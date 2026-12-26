@@ -17,10 +17,15 @@ import (
 type link struct {
 	account string
 	place   console.Place
+	// find says that it leads to the finder instead.
+	find bool
 }
 
 // linkScheme is that of the app's own links, which nsgo.yaml registers: flaredeck://ACCOUNT/SERVICE/ITEM/PAGE, of which only the service has to be there after the account.
 const linkScheme = "flaredeck"
+
+// findLink is the link to the finder.
+const findLink = linkScheme + "://find"
 
 // linkTo is the app's link to a place.
 func linkTo(account string, place console.Place) string {
@@ -37,8 +42,11 @@ func linkTo(account string, place console.Place) string {
 // parseLink reads one of the app's own links, or an address of Cloudflare's dashboard that the app has the page of. A link that would lead a request elsewhere is none: see tame.
 func parseLink(address string) (link, bool) {
 	address = strings.TrimSpace(address)
+	if address == findLink {
+		return link{find: true}, true
+	}
 	if account, place, ok := console.ParseDashboardURL(address); ok {
-		return link{account, place}, tame(place.Item)
+		return link{account: account, place: place}, tame(place.Item)
 	}
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme != linkScheme {
@@ -53,7 +61,7 @@ func parseLink(address string) (link, bool) {
 	if parts = append(parts, "", ""); len(parts) > 5 || parts[0] == "" {
 		return link{}, false
 	}
-	return link{u.Host, console.Place{Service: parts[0], Item: parts[1], Page: parts[2]}}, tame(parts[1])
+	return link{account: u.Host, place: console.Place{Service: parts[0], Item: parts[1], Page: parts[2]}}, tame(parts[1])
 }
 
 // tame reports whether item stays the one name it is in the path of a request, into which Cloudflare's SDK puts it as it is.
@@ -71,7 +79,7 @@ func (s *state) openLinks(links []string) {
 		s.openFirst(func(*window) {})
 	}
 	l, ok := parseLink(links[len(links)-1])
-	if !ok || !slices.ContainsFunc(s.all, func(v console.Service) bool { return v.ID == l.place.Service }) {
+	if !ok || !l.find && !slices.ContainsFunc(s.all, func(v console.Service) bool { return v.ID == l.place.Service }) {
 		s.notice.Set(locales.LinkUnknown(s.app))
 		return
 	}
@@ -91,6 +99,11 @@ func (s *state) followLinks() {
 		followed++
 		this := followed
 		s.present(func(w *window) {
+			if l.find {
+				w.settingsOpen.Set(false)
+				w.seeking.Set(true)
+				return
+			}
 			if l.account == "" || l.account == w.account.GetUntracked() {
 				w.lead(*l)
 				return
@@ -134,7 +147,7 @@ func (w *window) lead(l link) {
 			c.Pick(l.place.Service)
 		}
 	}
-	here := l == link{w.account.GetUntracked(), w.place.GetUntracked()} && !w.settingsOpen.GetUntracked()
+	here := l == link{account: w.account.GetUntracked(), place: w.place.GetUntracked()} && !w.settingsOpen.GetUntracked()
 	if here || !w.holding() {
 		open()
 		return

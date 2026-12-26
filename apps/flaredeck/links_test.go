@@ -17,11 +17,11 @@ import (
 
 func TestLinkRoundTrip(t *testing.T) {
 	for _, l := range []link{
-		{cftest.AccountID, console.Place{Service: "workers"}},
-		{cftest.AccountID, console.Place{Service: "r2", Item: "eu/acme-customer-records"}},
-		{cftest.AccountID, console.Place{Service: "workersai", Item: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"}},
-		{cftest.AccountID, console.Place{Service: "zones", Item: cftest.ZoneID, Page: "dns"}},
-		{cftest.AccountID, console.Place{Service: "webanalytics", Item: "ein Name mit % und ?"}},
+		{account: cftest.AccountID, place: console.Place{Service: "workers"}},
+		{account: cftest.AccountID, place: console.Place{Service: "r2", Item: "eu/acme-customer-records"}},
+		{account: cftest.AccountID, place: console.Place{Service: "workersai", Item: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"}},
+		{account: cftest.AccountID, place: console.Place{Service: "zones", Item: cftest.ZoneID, Page: "dns"}},
+		{account: cftest.AccountID, place: console.Place{Service: "webanalytics", Item: "ein Name mit % und ?"}},
 	} {
 		address := linkTo(l.account, l.place)
 		if got, ok := parseLink(address); !ok || got != l {

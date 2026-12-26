@@ -107,6 +107,10 @@ With the icon on, Flaredeck keeps running when you close its last window, and op
 
 The menu of Flaredeck's own icon in the Dock or the taskbar has what you pinned too, and **New window** on Windows and Linux. Windows keeps that menu while Flaredeck does not run, so there the pins are left out while **Lock when away** is on, and of a sign-in that is not saved.
 
+## On a phone's home screen
+
+Hold Flaredeck's icon for **Go to** and the first three things you pinned. Whoever holds the phone can see them, so they are there only while you are signed in with a saved sign-in and **Lock when away** is off.
+
 ## Settings
 
 **Settings** is under the sidebar and on the sign-in page, and on macOS in the Flaredeck menu.
