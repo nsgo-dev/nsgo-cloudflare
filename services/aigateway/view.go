@@ -51,7 +51,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	return o.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		back := func() { o.nav.Pop(1) }
 		switch {
-		case r.log.ID != "":
+		case r.log.ID != "" || r.log.Event != nil:
 			return newLogPage(cx, o.client, r.gateway.ID, r.log).page(cx, back)
 		case r.gateway.ID != "":
 			return newGatewayPage(cx, o, r.gateway).page(cx, back)
@@ -103,20 +103,6 @@ func accessText(cx *core.Scope, g Gateway) string {
 		return locales.TokenRequired(cx)
 	}
 	return locales.OpenToAll(cx)
-}
-
-// logsMoved is the day from which a new account's requests are logged in Workers Logs rather than here.
-var logsMoved = time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC)
-
-// logsElsewhere reports whether the account's requests may be in Workers Logs: its first gateway is as new as that.
-func (o *overview) logsElsewhere() bool {
-	list, _ := o.gateways.Get()
-	for _, g := range list {
-		if g.Created.Before(logsMoved) {
-			return false
-		}
-	}
-	return len(list) > 0
 }
 
 func onOff(cx *core.Scope, on bool) string {
