@@ -19,8 +19,18 @@ const (
 	maxColoredLine = 5000
 )
 
-// code reads the script's modules, one at a time.
-func (s *scriptPage) code(cx *core.Scope) core.Node {
+// code is the script's code, to read or, while it is edited, to change.
+func (s *scriptPage) code(*core.Scope) core.Node {
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		if s.editing.code.Get() != nil {
+			return s.codeEditor(cx)
+		}
+		return s.codeReader(cx)
+	})
+}
+
+// codeReader shows the script's modules, one at a time.
+func (s *scriptPage) codeReader(cx *core.Scope) core.Node {
 	return kit.Async[[]Module]{Resource: s.modules, IsEmpty: func(l []Module) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.FileCode, Title: locales.NoCode(cx), TestID: "no-code"},
 		Then: func(cx *core.Scope, get func() []Module) core.Node {
@@ -55,7 +65,13 @@ func (s *scriptPage) code(cx *core.Scope) core.Node {
 						return kit.CopyButton(cx, locales.Module(cx), func() string { return string(module().Content) })
 					}},
 					ui.IconButton{Icon: lucide.Download, Label: locales.Download(cx), OnPress: save, TestID: "download"},
+					core.Show{When: func() bool { return editable(get()) }, Then: func(cx *core.Scope) core.Node {
+						return ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, Busy: s.task.Busy, OnPress: s.edit, TestID: "edit-code"}
+					}},
 				),
+				core.Show{When: func() bool { return !editable(get()) }, Then: func(cx *core.Scope) core.Node {
+					return core.Text{Content: locales.OneModuleOnly(cx), TestID: "read-only", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}})}
+				}},
 				core.Dynamic(func(cx *core.Scope) core.Node {
 					m := module()
 					if !m.IsText() {
