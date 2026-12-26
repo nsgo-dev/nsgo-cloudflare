@@ -275,6 +275,10 @@ func (v *view) createForm(cx *core.Scope, open *core.Signal[bool]) core.Node {
 
 // explain is kit.Explain with this package's own refusals in the user's language.
 func explain(cx *core.Scope, err error) string {
+	if left, ok := errors.AsType[*FolderError](err); ok {
+		first := left.Failed[0]
+		return kit.Sentences(locales.NotUploaded(cx, len(left.Failed)-1, first.Path), explain(cx, first.Err))
+	}
 	switch {
 	case errors.Is(err, ErrTooLarge):
 		return locales.TooLarge(cx, kit.Bytes(cx, float64(MaxUpload)))

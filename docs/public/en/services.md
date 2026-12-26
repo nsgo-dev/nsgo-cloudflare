@@ -26,7 +26,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `k2` | K2 streams: who may write to them, how long they keep records, their subscriptions and how far behind each is |
 | | `flagship` | Flagship: apps and their feature flags, turning them on and off, variants, targeting rules with percentages, what a flag comes to for someone, its history |
 | | `browser` | Browser Run: the browser sessions of the account and closing one, a page as a screenshot, PDF, Markdown, HTML or list of links, crawls of whole sites with their progress and pages |
-| Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS, lifecycle and lock rules, event notifications to a queue, Basin Catalog with its namespaces and tables, moving objects from other stores with Super Slurper and Sippy, metrics |
+| Storage | `r2` | Buckets, an object browser, uploading files and whole folders, public and temporary links, access keys for the S3 API, public access, CORS, lifecycle and lock rules, event notifications to a queue, Basin Catalog with its namespaces and tables, moving objects from other stores with Super Slurper and Sippy, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, the statements that take the most and recommended indexes, import and export of SQL files, migrations, time travel, read replication, restoring a deleted database for 7 days |
 | | `kv` | Namespaces, keys and values, metrics, import and export in the JSON of `wrangler kv bulk put` |
 | | `hyperdrive` | Database configurations: connection, TLS with certificates to upload, caching |

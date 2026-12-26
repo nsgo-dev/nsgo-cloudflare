@@ -99,6 +99,10 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	if s.config.HTTPClient == nil {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
 	}
+	if s.config.Pace == nil {
+		// A folder of a thousand files is as many requests, and one too many has Cloudflare refuse all of the user's for five minutes.
+		s.config.Pace = &session.Pace{}
+	}
 	if s.config.OnRequest == nil {
 		s.config.OnRequest = s.journal.hear
 	}

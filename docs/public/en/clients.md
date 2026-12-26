@@ -149,6 +149,26 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 - Everything in `Files` becomes public, dotfiles included, unless `Assets.Ignore` leaves it out. With an `.assetsignore` or a `_worker.js` at the top, `Ignore` is required.
 - For a single-page app, set `Assets.NotFoundHandling` to `"single-page-application"`.
 
+## Upload a folder to R2
+
+`UploadFolder` stores the files of a folder in a bucket, each under `Prefix` and its path in the folder:
+
+```go
+func upload(ctx context.Context, s *session.Session, accountID string) error {
+	folder := os.DirFS("dist")
+	found, err := r2.ReadFolder(ctx, folder)
+	if err != nil {
+		return err
+	}
+	return r2.NewClient(s).UploadFolder(ctx, accountID, r2.Ref{Name: "acme-assets"}, r2.FolderUpload{Folder: folder, Files: found.Files, Prefix: "site/"})
+}
+```
+
+- `ReadFolder` finds the files. `TooLarge` has those over the 300 MB that one request takes, and `Links` the symbolic links, which it does not follow. It leaves out `.DS_Store`.
+- `Taken` returns the files whose keys the bucket has already. `UploadFolder` replaces them.
+- After a file that fails it goes on with the others, and returns a `*r2.FolderError` with those that did. Give them to it again as `Files`.
+- Each file is a request, so give the session of a large folder [a `Pace`](#stay-under-the-rate-limit).
+
 ## Follow a live log or an answer
 
 `workers.Client.Tail`, `pages.Client.Tail`, `tunnels.Client.Logs` and the `Chat` and `Stream` methods of `workersai` return sequences to range over. Breaking the loop ends the request:

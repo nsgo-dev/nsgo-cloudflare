@@ -51,7 +51,7 @@ Cloudflare's API sends no CORS headers, so a page in a browser cannot call it. T
 | Pipelines | Changing a stream's HTTP settings, and what a sink writes with. The compression, the folders by date, the size and the interval of a new sink's files, which are Cloudflare's defaults here and shown. A pipeline's SQL cannot be changed once it is made. |
 | Queues | Subscribing to events of Access or Stream. Subscriptions to them made elsewhere show here and can be renamed, turned off and deleted. |
 | Realtime | RealtimeKit, usage and analytics, and what goes on in a call. The secret of an app or key cannot be changed: make a new one. |
-| R2 | Making access keys that belong to a user, or that may change buckets. Those of a user show among the user's API tokens. Setting `Cache-Control` or `Content-Disposition` at an upload, which the reference of Cloudflare's API does not document, and changing the content type of an object that is there. Compaction and snapshot expiration of Basin Catalog, deleting a catalog with its tables, and catalogs of buckets held to FedRAMP, which are in beta. The ciphers of a domain. The log of a Super Slurper migration, and migrating only listed keys. A SAS token for Azure with Sippy, which takes the account's key here. |
+| R2 | Following the symbolic links of a folder that is uploaded, and sending its `.DS_Store` files. Making access keys that belong to a user, or that may change buckets. Those of a user show among the user's API tokens. Setting `Cache-Control` or `Content-Disposition` at an upload, which the reference of Cloudflare's API does not document, and changing the content type of an object that is there. Compaction and snapshot expiration of Basin Catalog, deleting a catalog with its tables, and catalogs of buckets held to FedRAMP, which are in beta. The ciphers of a domain. The log of a Super Slurper migration, and migrating only listed keys. A SAS token for Azure with Sippy, which takes the account's key here. |
 | Registrar | Renewing by hand, restoring and transferring domains, changing contacts, the transfer lock and what WHOIS shows, and registering premium domains or those whose registry asks for more about the registrant, such as .us, .uk and .ca. A domain is registered to the account's default contact, which is set there with the payment method. |
 | Rules | Adding page rules and editing what they do, since newer rules replace them; those there can be turned on and off, moved and deleted. In a cache rule: Cache Reserve, extra ports, the read timeout, range requests, `Vary` and header values in the cache key, which show and stay as they are. Adding files to a snippet, and trying one out before saving it. Custom error assets, which a rule can name; the headers of a custom error, which stay as they are; and previews of Cloudflare's own error pages. |
 | Security insights | Starting a scan and marking an insight as a false positive or an accepted risk. |
@@ -74,7 +74,7 @@ Models of Workers AI that only answer over a WebSocket, or whose input is their 
 
 | What | At most |
 | --- | --- |
-| Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. |
+| Object uploaded to R2 | 300 MB. Larger ones need R2's S3 API. A folder is uploaded without them, one request for each file, and Cloudflare takes 1,200 requests in five minutes. |
 | Image uploaded to Images | 10 MB |
 | Video uploaded to Stream | 200 MB. Cloudflare fetches up to 30 GB from an address. |
 | Value in KV | 25 MiB |
