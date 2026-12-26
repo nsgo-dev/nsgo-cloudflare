@@ -122,6 +122,7 @@ const (
 	textManage
 	textEmail
 	textRules
+	textWaitingRooms
 	textLeaveTitle
 	textLeaveText
 	textLeave
@@ -208,6 +209,7 @@ var keyOfText = [numTexts]string{
 	"manage",
 	"email",
 	"rules",
+	"waitingRooms",
 	"leaveTitle",
 	"leaveText",
 	"leave",
@@ -292,6 +294,7 @@ Billing
 Manage account
 Email
 Rules
+Waiting rooms
 Leave without saving?
 Files on their way stop, and what is not saved is lost.
 Leave
@@ -376,6 +379,7 @@ API 令牌
 管理账户
 电子邮件
 规则
+等候室
 不保存就离开？
 正在传输的文件会停止，没有保存的内容会丢失。
 离开
@@ -854,6 +858,13 @@ func Rules(cx *core.Scope) string { return textFor(cx, textRules) }
 
 // Rules is the package's Rules in the language of msgs.
 func (msgs Messages) Rules() string { return msgs.text(textRules) }
+
+// WaitingRooms says "Waiting rooms"
+// in the language the app shows under cx.
+func WaitingRooms(cx *core.Scope) string { return textFor(cx, textWaitingRooms) }
+
+// WaitingRooms is the package's WaitingRooms in the language of msgs.
+func (msgs Messages) WaitingRooms() string { return msgs.text(textWaitingRooms) }
 
 // LeaveTitle says "Leave without saving?"
 // in the language the app shows under cx.

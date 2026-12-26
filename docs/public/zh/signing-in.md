@@ -66,6 +66,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 网站的 Zaraz | **Zaraz: Edit** |
 | Workers 日志与跟踪的导出目标 | **Workers Observability: Edit** |
 | 防火墙的自动程序设置 | **Bot Management: Edit** |
+| 等候室 | **Waiting Rooms: Edit** |
 | 规则里的 URL 规范化 | **Sanitize: Edit** |
 | 规则里的自定义错误和错误页面 | **Custom Error Rules: Edit**、**Custom Pages: Edit** |
 | 规则里的代码片段 | **Snippets: Edit** |

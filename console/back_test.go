@@ -41,6 +41,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/webanalytics"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workersai"
@@ -190,6 +191,9 @@ var ofZone = map[string]func(s *session.Session, back func()) core.Node{
 	},
 	"zaraz": func(s *session.Session, back func()) core.Node {
 		return zaraz.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
+	},
+	"waitingrooms": func(s *session.Session, back func()) core.Node {
+		return waitingrooms.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}
 	},
 	"customhostnames": func(s *session.Session, back func()) core.Node {
 		return customhostnames.View{Session: s, ZoneID: cftest.ZoneID, ZoneName: "example.com", AccountID: cftest.AccountID, Back: back}

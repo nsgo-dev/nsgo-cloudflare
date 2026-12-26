@@ -60,5 +60,6 @@ order: 2
 | `loadbalancing` | 网站的负载均衡器及其服务器池的顺序；服务器池及其服务器的健康状况，可逐个关闭和启用；监视器 |
 | `customhostnames` | Cloudflare for SaaS 的自定义主机名及其状态、证书和所有者需要添加的记录，备用源站 |
 | `zaraz` | Zaraz 加载的第三方工具，可逐个开关；触发器和变量；发布、已发布的版本并可恢复、导出 |
+| `waitingrooms` | 等候室：访客在哪里排队、放行多少人、启用与停用，以及让所有人排队 |
 
 `zones` 包还把网站自己的页面做成了单独的界面：`ZoneView`、`Caching`、`SSL`、`Security`、`Speed`、`SpeedTests`、`HealthChecks` 和 `Crawlers`。

@@ -60,5 +60,6 @@ In the console, these open from a website's page:
 | `loadbalancing` | Load balancers of a website with their pools in order; pools of servers with their health, switched off and on one by one; monitors |
 | `customhostnames` | Custom hostnames of Cloudflare for SaaS with their state, certificate and the records their owners add, the fallback origin |
 | `zaraz` | Third-party tools that Zaraz loads, with a switch each; triggers and variables; publishing, the published versions with going back to one, export |
+| `waitingrooms` | Waiting rooms: where visitors queue, how many get in, turning one on and off and having everybody wait |
 
 Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL`, `Security`, `Speed`, `SpeedTests`, `HealthChecks` and `Crawlers`.

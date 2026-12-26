@@ -66,6 +66,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Zaraz of a website | **Zaraz: Edit** |
 | Destinations of the logs and traces of Workers | **Workers Observability: Edit** |
 | Bot settings of Firewall | **Bot Management: Edit** |
+| Waiting rooms | **Waiting Rooms: Edit** |
 | URL normalization of Rules | **Sanitize: Edit** |
 | Custom errors and error pages of Rules | **Custom Error Rules: Edit**, **Custom Pages: Edit** |
 | Snippets of Rules | **Snippets: Edit** |
