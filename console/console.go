@@ -23,6 +23,8 @@ type Service struct {
 	Section, Title func(cx *core.Scope) string
 	// Icon stands before the title, nothing when nil.
 	Icon func() *core.SVG
+	// Permissions are those an API token needs for all it does, as far as Cloudflare's token form can be asked for them. TokenURL and SignIn ask for them.
+	Permissions []Permission
 	// View shows it for an account, filling the page; it and Title are required. An app's own starts with a Page, or with a title bar of its own that shows Back's way out: in a narrow window nothing else leads to the sidebar.
 	View func(s *session.Session, account session.Account) core.Node
 }

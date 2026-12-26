@@ -111,6 +111,7 @@ func myConsole(s *session.Session) core.Node {
 
 - `console.Page` 会画出标题栏，窄窗口里它的返回按钮通往侧边栏。如果标题栏由你自己画，用 `console.Back` 取得同样的返回方式。
 - 有了 `console.Hold(cx, lost)`，在 `lost` 返回 true 时（例如文字还没保存），控制台会先询问再离开页面。
+- `Permissions` 是你的页面需要的令牌权限，例如 `{Key: "stream", Type: "edit"}`，[登录页](#获取凭据)会为它申请。
 - `Section` 和 `Title` 是函数，因此可以跟随语言变化。同一分组的服务要在切片里相邻，才会排在一起。
 
 ## 与应用保持一致
@@ -122,7 +123,7 @@ func myConsole(s *session.Session) core.Node {
 
 ## 获取凭据
 
-`console.SignIn` 就是 Flaredeck 的登录页。它打开 Cloudflare 的令牌表单，并填好控制台各服务需要的权限；凭据经过验证、能访问账户后，才交给应用：
+`console.SignIn` 就是 Flaredeck 的登录页。它打开 Cloudflare 的令牌表单，并填好各项服务需要的权限，可以申请改动，也可以只申请读取；凭据经过验证、能访问账户后，才交给应用：
 
 ```go
 console.SignIn{
@@ -134,10 +135,13 @@ console.SignIn{
 | 字段 | 用途 |
 | --- | --- |
 | `Name` | 令牌在 Cloudflare 页面上的名称 |
+| `Services` | 表单为哪些服务申请权限，nil 时是 `console.Services()`。传入与 `console.View` 相同的服务，令牌的权限就不会超出应用的需要 |
 | `Done` | 接收会话和凭据，必填 |
 | `Config` | 会话的配置，用于自己的 HTTP 客户端或地址 |
 | `Demo` | 增加一个用示例数据体验的按钮，数据可以用 `cftest.Demo().Session()` |
 | `TokenOnly` | 不提供 Global API Key |
+
+`console.TokenURL(name, services, readOnly)` 是这个表单的地址，可以用在你自己的登录页上。每项服务申请的权限见[权限](signing-in.md#权限)。Cloudflare 的表单遇到不认识的键会直接忽略，不给提示，所以你自己的服务要从[它的列表](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/#permission-reference)里选键。
 
 ## 保存凭据
 

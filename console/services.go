@@ -46,70 +46,70 @@ import (
 // Services are all this module has, in the sidebar's order. The slice is the caller's to change.
 func Services() []Service {
 	return []Service{
-		{ID: "zones", Section: locales.Domains, Title: locales.Zones, Icon: lucide.Globe, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "zones", Section: locales.Domains, Title: locales.Zones, Icon: lucide.Globe, Permissions: slices.Concat(websitePermissions, dnsPermissions, emailPermissions, rulesPermissions, firewallPermissions), View: func(s *session.Session, a session.Account) core.Node {
 			return zones.View{Session: s, AccountID: a.ID, Pages: zonePages()}
 		}},
 		{ID: "registrar", Section: locales.Domains, Title: locales.Registrar, Icon: lucide.BadgeCheck, View: func(s *session.Session, a session.Account) core.Node {
 			return registrar.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "webanalytics", Section: locales.Domains, Title: locales.WebAnalytics, Icon: lucide.ChartColumn, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "webanalytics", Section: locales.Domains, Title: locales.WebAnalytics, Icon: lucide.ChartColumn, Permissions: []Permission{edit("account_settings"), read("account_analytics"), read("zone")}, View: func(s *session.Session, a session.Account) core.Node {
 			return webanalytics.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "workers", Section: locales.Compute, Title: locales.Workers, Icon: lucide.Zap, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "workers", Section: locales.Compute, Title: locales.Workers, Icon: lucide.Zap, Permissions: []Permission{edit("workers_scripts"), edit("workers_routes"), read("account_analytics"), read("zone")}, View: func(s *session.Session, a session.Account) core.Node {
 			return workers.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "durableobjects", Section: locales.Compute, Title: locales.DurableObjects, Icon: lucide.Boxes, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "durableobjects", Section: locales.Compute, Title: locales.DurableObjects, Icon: lucide.Boxes, Permissions: []Permission{edit("workers_scripts"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return durableobjects.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "workflows", Section: locales.Compute, Title: locales.Workflows, Icon: lucide.Workflow, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "workflows", Section: locales.Compute, Title: locales.Workflows, Icon: lucide.Workflow, Permissions: []Permission{edit("workers_scripts"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return workflows.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "pages", Section: locales.Compute, Title: locales.Pages, Icon: lucide.PanelsTopLeft, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "pages", Section: locales.Compute, Title: locales.Pages, Icon: lucide.PanelsTopLeft, Permissions: []Permission{edit("page")}, View: func(s *session.Session, a session.Account) core.Node {
 			return pages.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "queues", Section: locales.Compute, Title: locales.Queues, Icon: lucide.ListOrdered, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "queues", Section: locales.Compute, Title: locales.Queues, Icon: lucide.ListOrdered, Permissions: []Permission{edit("queues"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return queues.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "r2", Section: locales.Storage, Title: locales.R2, Icon: lucide.Archive, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "r2", Section: locales.Storage, Title: locales.R2, Icon: lucide.Archive, Permissions: []Permission{edit("workers_r2"), read("account_analytics"), read("account_api_tokens"), read("zone")}, View: func(s *session.Session, a session.Account) core.Node {
 			return r2.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "d1", Section: locales.Storage, Title: locales.D1, Icon: lucide.Database, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "d1", Section: locales.Storage, Title: locales.D1, Icon: lucide.Database, Permissions: []Permission{edit("d1"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return d1.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "kv", Section: locales.Storage, Title: locales.Kv, Icon: lucide.KeyRound, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "kv", Section: locales.Storage, Title: locales.Kv, Icon: lucide.KeyRound, Permissions: []Permission{edit("workers_kv_storage"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return kv.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "hyperdrive", Section: locales.Storage, Title: locales.Hyperdrive, Icon: lucide.DatabaseZap, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "hyperdrive", Section: locales.Storage, Title: locales.Hyperdrive, Icon: lucide.DatabaseZap, Permissions: []Permission{edit("query_cache")}, View: func(s *session.Session, a session.Account) core.Node {
 			return hyperdrive.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "vectorize", Section: locales.Storage, Title: locales.Vectorize, Icon: lucide.Radar, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "vectorize", Section: locales.Storage, Title: locales.Vectorize, Icon: lucide.Radar, Permissions: []Permission{edit("vectorize")}, View: func(s *session.Session, a session.Account) core.Node {
 			return vectorize.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "secretsstore", Section: locales.Storage, Title: locales.SecretsStore, Icon: lucide.Vault, View: func(s *session.Session, a session.Account) core.Node {
 			return secretsstore.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "workersai", Section: locales.Ai, Title: locales.WorkersAI, Icon: lucide.Sparkles, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "workersai", Section: locales.Ai, Title: locales.WorkersAI, Icon: lucide.Sparkles, Permissions: []Permission{edit("ai")}, View: func(s *session.Session, a session.Account) core.Node {
 			return workersai.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "aigateway", Section: locales.Ai, Title: locales.AiGateway, Icon: lucide.Waypoints, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "aigateway", Section: locales.Ai, Title: locales.AiGateway, Icon: lucide.Waypoints, Permissions: []Permission{edit("aig")}, View: func(s *session.Session, a session.Account) core.Node {
 			return aigateway.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "aisearch", Section: locales.Ai, Title: locales.AiSearch, Icon: lucide.TextSearch, View: func(s *session.Session, a session.Account) core.Node {
 			return aisearch.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "access", Section: locales.Security, Title: locales.Access, Icon: lucide.UserLock, Permissions: []Permission{edit("access"), edit("access_acct"), edit("access_service_token"), read("access_audit_log"), read("teams")}, View: func(s *session.Session, a session.Account) core.Node {
 			return access.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "gateway", Section: locales.Security, Title: locales.Gateway, Icon: lucide.Funnel, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "gateway", Section: locales.Security, Title: locales.Gateway, Icon: lucide.Funnel, Permissions: []Permission{edit("teams"), read("account_analytics")}, View: func(s *session.Session, a session.Account) core.Node {
 			return gateway.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "devices", Section: locales.Security, Title: locales.Devices, Icon: lucide.MonitorSmartphone, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "devices", Section: locales.Security, Title: locales.Devices, Icon: lucide.MonitorSmartphone, Permissions: []Permission{edit("teams")}, View: func(s *session.Session, a session.Account) core.Node {
 			return devices.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "tunnels", Section: locales.Security, Title: locales.Tunnels, Icon: lucide.Cable, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "tunnels", Section: locales.Security, Title: locales.Tunnels, Icon: lucide.Cable, Permissions: []Permission{edit("argotunnel"), edit("dns"), read("zone")}, View: func(s *session.Session, a session.Account) core.Node {
 			return tunnels.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "turnstile", Section: locales.Security, Title: locales.Turnstile, Icon: lucide.ShieldCheck, Permissions: []Permission{edit("challenge_widgets")}, View: func(s *session.Session, a session.Account) core.Node {
 			return turnstile.View{Session: s, AccountID: a.ID}
 		}},
 		{ID: "lists", Section: locales.Security, Title: locales.Lists, Icon: lucide.ListChecks, View: func(s *session.Session, a session.Account) core.Node {
@@ -118,22 +118,22 @@ func Services() []Service {
 		{ID: "securitycenter", Section: locales.Security, Title: locales.SecurityInsights, Icon: lucide.Siren, View: func(s *session.Session, a session.Account) core.Node {
 			return securitycenter.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "account", Section: locales.Manage, Title: locales.AccountProfile, Icon: lucide.Settings, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "account", Section: locales.Manage, Title: locales.AccountProfile, Icon: lucide.Settings, Permissions: []Permission{edit("account_settings")}, View: func(s *session.Session, a session.Account) core.Node {
 			return account.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "members", Section: locales.Manage, Title: locales.Members, Icon: lucide.Users, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "members", Section: locales.Manage, Title: locales.Members, Icon: lucide.Users, Permissions: []Permission{edit("account_settings"), read("zone")}, View: func(s *session.Session, a session.Account) core.Node {
 			return members.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "tokens", Section: locales.Manage, Title: locales.Tokens, Icon: lucide.KeySquare, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "tokens", Section: locales.Manage, Title: locales.Tokens, Icon: lucide.KeySquare, Permissions: []Permission{read("account_api_tokens"), read("zone")}, View: func(s *session.Session, a session.Account) core.Node {
 			return tokens.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "audit", Section: locales.Manage, Title: locales.Audit, Icon: lucide.ScrollText, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "audit", Section: locales.Manage, Title: locales.Audit, Icon: lucide.ScrollText, Permissions: []Permission{read("account_settings")}, View: func(s *session.Session, a session.Account) core.Node {
 			return audit.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "notifications", Section: locales.Manage, Title: locales.Notifications, Icon: lucide.Bell, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "notifications", Section: locales.Manage, Title: locales.Notifications, Icon: lucide.Bell, Permissions: []Permission{edit("account_settings"), read("zone"), read("page"), read("argotunnel"), read("access_service_token")}, View: func(s *session.Session, a session.Account) core.Node {
 			return notifications.View{Session: s, AccountID: a.ID}
 		}},
-		{ID: "billing", Section: locales.Manage, Title: locales.Billing, Icon: lucide.CreditCard, View: func(s *session.Session, a session.Account) core.Node {
+		{ID: "billing", Section: locales.Manage, Title: locales.Billing, Icon: lucide.CreditCard, Permissions: []Permission{read("billing")}, View: func(s *session.Session, a session.Account) core.Node {
 			return billing.View{Session: s, AccountID: a.ID}
 		}},
 	}

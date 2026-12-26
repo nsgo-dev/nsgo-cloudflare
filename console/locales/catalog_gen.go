@@ -122,6 +122,7 @@ const (
 	textEmailAddress
 	textConnect
 	textCreateToken
+	textCreateReadToken
 	textDemo
 	textReachesNoAccount
 	textAccountDetails
@@ -194,6 +195,7 @@ var keyOfText = [numTexts]string{
 	"emailAddress",
 	"connect",
 	"createToken",
+	"createReadToken",
 	"demo",
 	"reachesNoAccount",
 	"accountDetails",
@@ -213,23 +215,23 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesRegistrarWeb AnalyticsWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayAI SearchTunnelsTurnstileListsSecurity insightsFirewallDurable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccessAccount and profileMembersGatewayDevicesAPI tokensAudit logNotificationsBillingManage accountEmailRulesLeave without saving?Files on their way stop, and what is not saved is lost.LeaveConnect to CloudflareAPI tokenGlobal API keyEmailConnectCreate a tokenLook around with sample dataThese credentials reach no account. Check the permissions of the token.Account detailsAccount IDSigned in withTypeUser API tokenAccount API tokenNameUserStatusActiveDisabledExpiredExpiresNo expiry",
+var textsEn = i18n.NewTexts("AccountThese credentials reach no accountDomainsComputeStorageAINetwork and securityWebsitesRegistrarWeb AnalyticsWorkersPagesQueuesR2 object storageD1 databasesWorkers KVWorkers AIAI GatewayAI SearchTunnelsTurnstileListsSecurity insightsFirewallDurable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccessAccount and profileMembersGatewayDevicesAPI tokensAudit logNotificationsBillingManage accountEmailRulesLeave without saving?Files on their way stop, and what is not saved is lost.LeaveConnect to CloudflareAPI tokenGlobal API keyEmailConnectCreate a tokenCreate a read-only tokenLook around with sample dataThese credentials reach no account. Check the permissions of the token.Account detailsAccount IDSigned in withTypeUser API tokenAccount API tokenNameUserStatusActiveDisabledExpiredExpiresNo expiry",
 	[]uint16{
 		7, 34, 7, 7, 7, 2, 20, 8, 9, 13, 7, 5, 6, 17, 12, 10,
 		10, 10, 9, 7, 9, 5, 17, 8, 15, 9, 10, 9, 13, 6, 19, 7,
 		7, 7, 10, 9, 13, 7, 14, 5, 5, 21, 55, 5, 21, 9, 14, 5,
-		7, 14, 28, 71, 15, 10, 14, 4, 14, 17, 4, 4, 6, 6, 8, 7,
-		7, 9,
+		7, 14, 24, 28, 71, 15, 10, 14, 4, 14, 17, 4, 4, 6, 6, 8,
+		7, 7, 9,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站域名注册Web AnalyticsWorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI GatewayAI Search隧道Turnstile列表安全洞察防火墙Durable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccess账户与个人资料成员Gateway设备API 令牌审计日志通知账单管理账户电子邮件规则不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。离开连接 CloudflareAPI 令牌Global API Key邮箱连接创建令牌用示例数据体验这些凭据没有可访问的账户，请检查令牌的权限。账户详情账户 ID登录凭据类型用户 API 令牌账户 API 令牌名称用户状态有效已停用已过期到期时间永不过期",
+var textsZhHans = i18n.NewTexts("账户当前凭据没有可访问的账户域名计算存储AI网络与安全网站域名注册Web AnalyticsWorkersPages队列R2 对象存储D1 数据库Workers KVWorkers AIAI GatewayAI Search隧道Turnstile列表安全洞察防火墙Durable ObjectsWorkflowsHyperdriveVectorizeSecrets StoreAccess账户与个人资料成员Gateway设备API 令牌审计日志通知账单管理账户电子邮件规则不保存就离开？正在传输的文件会停止，没有保存的内容会丢失。离开连接 CloudflareAPI 令牌Global API Key邮箱连接创建令牌创建只读令牌用示例数据体验这些凭据没有可访问的账户，请检查令牌的权限。账户详情账户 ID登录凭据类型用户 API 令牌账户 API 令牌名称用户状态有效已停用已过期到期时间永不过期",
 	[]uint16{
 		6, 36, 6, 6, 6, 2, 15, 6, 12, 13, 7, 5, 6, 15, 12, 10,
 		10, 10, 9, 6, 9, 6, 12, 9, 15, 9, 10, 9, 13, 6, 21, 6,
 		7, 6, 10, 12, 6, 6, 12, 12, 6, 21, 66, 6, 17, 10, 14, 6,
-		6, 12, 21, 66, 12, 9, 12, 6, 17, 17, 6, 6, 6, 6, 9, 9,
-		12, 12,
+		6, 12, 18, 21, 66, 12, 9, 12, 6, 17, 17, 6, 6, 6, 6, 9,
+		9, 12, 12,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -702,6 +704,13 @@ func CreateToken(cx *core.Scope) string { return textFor(cx, textCreateToken) }
 
 // CreateToken is the package's CreateToken in the language of msgs.
 func (msgs Messages) CreateToken() string { return msgs.text(textCreateToken) }
+
+// CreateReadToken says "Create a read-only token"
+// in the language the app shows under cx.
+func CreateReadToken(cx *core.Scope) string { return textFor(cx, textCreateReadToken) }
+
+// CreateReadToken is the package's CreateReadToken in the language of msgs.
+func (msgs Messages) CreateReadToken() string { return msgs.text(textCreateReadToken) }
 
 // Demo says "Look around with sample data"
 // in the language the app shows under cx.
