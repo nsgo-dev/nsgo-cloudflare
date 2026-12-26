@@ -71,6 +71,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 网站的 Zaraz | **Zaraz: Edit** |
 | Workers 日志与跟踪的导出目标 | **Workers Observability: Edit** |
 | Browser Run | **Browser Rendering: Edit**，控制台中也可能写作 **Browser Run: Edit** |
+| URL 扫描 | **URL Scanner: Edit** |
 | 防火墙的自动程序设置 | **Bot Management: Edit** |
 | 防火墙的 HTTP DDoS 防护 | **HTTP DDoS Managed Ruleset: Edit** |
 | 等候室 | **Waiting Rooms: Edit** |

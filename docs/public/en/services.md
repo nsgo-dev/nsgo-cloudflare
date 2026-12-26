@@ -47,6 +47,7 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `turnstile` | Widgets, their secrets and how many challenges were solved |
 | | `lists` | Lists of IP addresses, hostnames, AS numbers and redirects, CSV import, bulk redirects |
 | | `securitycenter` | Security insights by severity, what each concerns and what to do, archiving and restoring |
+| | `urlscanner` | URL Scanner: scanning a web address, unlisted or public, the scans made with your credentials, and what each found: the verdict, a screenshot, where the address led, certificates and every request of the page |
 | Manage account | `account` | The account's name, abuse contact and two-factor rule; your profile, the accounts you are in, invitations to you |
 | | `members` | People in the account, their roles, invitations |
 | | `tokens` | API tokens of the user and the account, made from scratch or from Cloudflare's templates |

@@ -97,6 +97,7 @@ const (
 	DashBilling        Place = "billing"
 	DashWebAnalytics   Place = "web-analytics"
 	DashInsights       Place = "security-center"
+	DashInvestigate    Place = "security-center/investigate"
 	DashSecretsStore   Place = "secrets-store"
 	DashAISearch       Place = "ai/ai-search"
 	DashImages         Place = "images/hosted"

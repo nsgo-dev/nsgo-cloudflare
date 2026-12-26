@@ -41,6 +41,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/urlscanner"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vpc"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
@@ -261,6 +262,10 @@ func TestOnce(t *testing.T) {
 		},
 		"image's change": func() error { _, err := images.NewClient(s).Edit(ctx, "a", "i", images.Change{}); return err },
 		"variant":        func() error { return images.NewClient(s).CreateVariant(ctx, "a", images.Variant{ID: "small"}) },
+		"scan": func() error {
+			_, err := urlscanner.NewClient(s).Scan(ctx, "a", urlscanner.Request{Address: "https://example.com"})
+			return err
+		},
 		"screenshot": func() error {
 			_, err := browser.NewClient(s).Run(ctx, "a", browser.Screenshot, browser.Request{Address: "https://example.com"})
 			return err

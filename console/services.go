@@ -47,6 +47,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/turnstile"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/urlscanner"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vpc"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/waitingrooms"
@@ -163,6 +164,9 @@ func Services(own ...zones.Page) []Service {
 		}},
 		{ID: "securitycenter", Section: locales.Security, Title: locales.SecurityInsights, Icon: lucide.Siren, View: func(s *session.Session, a session.Account) core.Node {
 			return securitycenter.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "urlscanner", Section: locales.Security, Title: locales.UrlScanner, Icon: lucide.ScanSearch, View: func(s *session.Session, a session.Account) core.Node {
+			return kit.Needing([]string{"URL Scanner"}, urlscanner.View{Session: s, AccountID: a.ID})
 		}},
 		{ID: "account", Section: locales.Manage, Title: locales.AccountProfile, Icon: lucide.Settings, Permissions: []Permission{edit("account_settings")}, View: func(s *session.Session, a session.Account) core.Node {
 			return account.View{Session: s, AccountID: a.ID}

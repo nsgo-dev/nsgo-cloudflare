@@ -166,6 +166,22 @@ func TestCrawlEnds(t *testing.T) {
 	}
 }
 
+// TestScanEnds hears of the end of a scan that was waited for, and of a page that did not open.
+func TestScanEnds(t *testing.T) {
+	for host, title := range map[string]string{"partner.example.net": "Scan of partner.example.net finished", "gone.invalid": "Scan of gone.invalid failed"} {
+		app, told, _ := follow(t, faulty.New(cftest.Demo()), "urlscanner", true)
+		walk(app, "id:scan >> label:/^https:..shop.example.com/")
+		app.WaitFor("id:submitted", wait)
+		app.Back()
+		walk(app, "id:add", "id:scan-address <- https://"+host, "id:scan-form-submit")
+		app.WaitFor("id:scanning", wait)
+		if len(*told) != 0 {
+			t.Errorf("told of %+v, which nobody waited for", *told)
+		}
+		ends(t, app, told, "urlscanner", title, host == "gone.invalid")
+	}
+}
+
 // TestFilesEnd hears of an upload to a bucket, one that fails and one that does not, and of an export.
 func TestFilesEnd(t *testing.T) {
 	s := faulty.New(cftest.Demo())
