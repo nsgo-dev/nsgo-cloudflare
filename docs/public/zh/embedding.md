@@ -52,6 +52,7 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 | 字段 | 界面 | 用途 |
 | --- | --- | --- |
 | `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL` 和 `Speed` | 在标题前放一个返回按钮 |
+| `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
 | `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 

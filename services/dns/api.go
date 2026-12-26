@@ -84,6 +84,10 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 	if err != nil {
 		return nil, err
 	}
+	return sorted(found), nil
+}
+
+func sorted(found []cfdns.RecordResponse) []Record {
 	list := make([]Record, len(found))
 	for i := range found {
 		list[i] = recordOf(&found[i])
@@ -91,7 +95,7 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 	slices.SortStableFunc(list, func(a, b Record) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Type, b.Type), strings.Compare(a.Content, b.Content))
 	})
-	return list, nil
+	return list
 }
 
 // Create adds r, whose ID is ignored, and returns it as Cloudflare keeps it.

@@ -21,12 +21,14 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists a zone's records and edits them, and has a page for its DNSSEC. It fills what holds it.
+// View lists a zone's records and edits them, and has pages for its DNSSEC and for the records it has at another provider. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
 	// ZoneName names an exported file, and shortens the records' names to what comes before it.
 	ZoneName string
+	// Scan opens the page that looks for the records the domain has at its present DNS provider, over the zone's, as right after the zone was added.
+	Scan bool
 	// Back, when set, puts a back button before the title, as in a page of a zone.
 	Back func()
 }
@@ -40,6 +42,7 @@ type route uint8
 const (
 	routeRecords route = iota
 	routeDNSSEC
+	routeScan
 )
 
 // page is the view's state.
@@ -65,16 +68,23 @@ type page struct {
 }
 
 func (v View) build(cx *core.Scope) core.Node {
-	client := NewClient(v.Session)
-	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, routeRecords), query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
+	client, first := NewClient(v.Session), []route{routeRecords}
+	if v.Scan {
+		first = append(first, routeScan)
+	}
+	p := &page{View: v, cx: cx, client: client, nav: base.NewNav(cx, first...), query: core.NewSignal(cx, ""), kind: core.NewSignal(cx, ""), task: kit.NewTask(cx), importing: kit.NewTask(cx), confirm: kit.NewConfirm(cx),
 		open: core.NewSignal(cx, false), editing: core.NewSignal(cx, Record{}), typ: core.NewSignal(cx, "A"), name: core.NewSignal(cx, ""), content: core.NewSignal(cx, ""),
 		ttl: core.NewSignal(cx, ""), priority: core.NewSignal(cx, ""), comment: core.NewSignal(cx, ""), details: newDetails(cx), proxied: core.NewSignal(cx, true)}
 	p.records = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Record, error) {
 		return client.List(ctx, v.ZoneID)
 	})
 	return p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
-		if r == routeDNSSEC {
-			return p.dnssec(cx, func() { p.nav.Pop(1) }).Screen(cx)
+		back := func() { p.nav.Pop(1) }
+		switch r {
+		case routeDNSSEC:
+			return p.dnssec(cx, back).Screen(cx)
+		case routeScan:
+			return p.scan(cx, back).Screen(cx)
 		}
 		if v.Back != nil {
 			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
@@ -89,7 +99,7 @@ func (p *page) list(cx *core.Scope) kit.Page {
 		return ui.Button{Text: locales.Add(cx), Icon: lucide.Plus, OnPress: func() { p.edit(Record{Type: "A", TTL: Automatic, Proxied: true}) }, TestID: "add"}
 	}
 	table := kit.Async[[]Record]{Resource: p.records, IsEmpty: func(l []Record) bool { return len(l) == 0 },
-		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty"},
+		Empty: kit.Blank{Icon: lucide.Globe, Title: locales.None(cx), TestID: "empty", Action: ui.Button{Text: locales.Scan(cx), Variant: ui.ButtonSecondary, TestID: "scan-empty", OnPress: func() { p.nav.Push(routeScan) }}},
 		Then:  func(cx *core.Scope, get func() []Record) core.Node { return p.table(cx, get) }}
 	return kit.Page{Title: locales.Title(cx), TestID: "dns", Body: core.Group{table, p.form(cx), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, p.records.Loading, p.records.Refetch), p.menu(cx), add()}}
@@ -123,23 +133,28 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 		kit.Bar(kit.Search(cx, p.query, locales.Filter(cx)),
 			ui.Select[string]{OptionsFunc: types, Value: p.kind.Get, OnChange: p.kind.Set, Label: locales.Type(cx), Style: core.Style{Width: core.Pt(120)}, TestID: "type-filter"}),
 		kit.Table[Record]{TestID: "record", Label: locales.Title(cx), Rows: shown, Key: func(r Record) string { return r.ID }, OnOpen: p.edit,
-			Name:  func(r Record) string { return r.Name },
-			Empty: kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
-			Columns: []kit.Column[Record]{
-				{Title: locales.Name(cx), Flex: 2, Text: p.short},
-				{Title: locales.Type(cx), Width: 64, Text: func(r Record) string { return r.Type }},
-				{Title: locales.Content(cx), Flex: 3, Mono: true, Text: func(r Record) string { return r.Content }},
-				{Title: locales.Ttl(cx), Width: 90, Wide: true, Text: func(r Record) string { return p.ttlText(r.TTL) }},
-				{Title: locales.Status(cx), Width: 96, Trailing: true, Text: func(r Record) string { return proxyText(cx, r) }, Cell: func(cx *core.Scope, row func() Record) core.Node {
-					return ui.Badge{TextFunc: func() string { return proxyText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
-						if row().Proxied {
-							return ui.BadgeWarn
-						}
-						return ui.BadgeNeutral
-					}}
-				}},
-			}},
+			Name:    func(r Record) string { return r.Name },
+			Empty:   kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"},
+			Columns: p.columns(cx)},
 	)
+}
+
+// columns are what a table of records shows.
+func (p *page) columns(cx *core.Scope) []kit.Column[Record] {
+	return []kit.Column[Record]{
+		{Title: locales.Name(cx), Flex: 2, Text: p.short},
+		{Title: locales.Type(cx), Width: 64, Text: func(r Record) string { return r.Type }},
+		{Title: locales.Content(cx), Flex: 3, Mono: true, Text: func(r Record) string { return r.Content }},
+		{Title: locales.Ttl(cx), Width: 90, Wide: true, Text: func(r Record) string { return p.ttlText(r.TTL) }},
+		{Title: locales.Status(cx), Width: 96, Trailing: true, Text: func(r Record) string { return proxyText(cx, r) }, Cell: func(cx *core.Scope, row func() Record) core.Node {
+			return ui.Badge{TextFunc: func() string { return proxyText(cx, row()) }, VariantFunc: func() ui.BadgeVariant {
+				if row().Proxied {
+					return ui.BadgeWarn
+				}
+				return ui.BadgeNeutral
+			}}
+		}},
+	}
 }
 
 // proxyText is whether requests to r's name pass through Cloudflare.
@@ -373,6 +388,7 @@ const maxZoneFile = 32 << 20
 func (p *page) menu(cx *core.Scope) core.Node {
 	open := core.NewSignal(cx, false)
 	return kit.More(open, locales.More(cx),
+		ui.MenuItem{Text: locales.Scan(cx), Icon: lucide.ScanSearch, TestID: "open-scan", OnSelect: func() { p.nav.Push(routeScan) }},
 		ui.MenuItem{Text: "DNSSEC", Icon: lucide.ShieldCheck, TestID: "open-dnssec", OnSelect: func() { p.nav.Push(routeDNSSEC) }},
 		ui.MenuItem{Text: locales.Import(cx), Icon: lucide.Upload, Disabled: p.importing.Busy, TestID: "import", OnSelect: func() {
 			p.cx.PickFiles(core.PickFilesOptions{}, func(files []core.File, err error) {

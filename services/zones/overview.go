@@ -2,6 +2,7 @@ package zones
 
 import (
 	"context"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -72,9 +73,14 @@ func servers(cx *core.Scope, get func() Zone) core.Node {
 	})
 }
 
-// setup is what is left to do before Cloudflare answers for the zone.
+// setup is what is left to do before Cloudflare answers for the zone: its records first, since the name servers take the domain away from those it has now.
 func (o *overview) setup(cx *core.Scope, get func() Zone) core.Node {
-	return ui.FormSection{Title: locales.SetServers(cx), TestID: "setup", Children: []core.Node{
+	return core.Group{core.Show{When: func() bool {
+		return !get().secondary() && slices.ContainsFunc(o.pages, func(p Page) bool { return p.ID == "dns" })
+	}, Then: func(cx *core.Scope) core.Node {
+		return ui.FormSection{TestID: "bring-records", Children: []core.Node{ui.FormRow{Title: locales.BringRecords(cx), Detail: locales.BringRecordsDetail(cx),
+			Control: ui.Button{Text: locales.FindRecords(cx), Variant: ui.ButtonSecondary, TestID: "find-records", OnPress: func() { o.nav.Push(route{zone: core.Untracked(cx, get), page: scanPage}) }}}}}
+	}}, ui.FormSection{Title: locales.SetServers(cx), TestID: "setup", Children: []core.Node{
 		servers(cx, get),
 		ui.FormRow{TitleFunc: func() string {
 			if get().secondary() {
@@ -86,7 +92,7 @@ func (o *overview) setup(cx *core.Scope, get func() Zone) core.Node {
 			}
 			return locales.AtRegistrar(cx)
 		}, TitleStyle: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), Control: o.check(cx, locales.Checking)},
-	}}
+	}}}
 }
 
 // verify is setup for a zone whose DNS stays with another provider, where changing the name servers would take the domain away from it.

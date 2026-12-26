@@ -71,6 +71,9 @@ type route struct {
 	page string
 }
 
+// scanPage is the page of a route that looks for the zone's DNS records at its present provider.
+const scanPage = "dns/scan"
+
 // site is what the pages of a stack share.
 type site struct {
 	session *session.Session
@@ -83,6 +86,9 @@ type site struct {
 
 // screen is the page of r, a zone's.
 func (s *site) screen(cx *core.Scope, r route, back func()) base.NavPage {
+	if r.page == scanPage {
+		return kit.Embed(dns.View{Session: s.session, ZoneID: r.zone.ID, ZoneName: r.zone.Name, Scan: true, Back: back})
+	}
 	for _, p := range s.pages {
 		if p.ID == r.page {
 			return kit.Embed(p.View(s.session, r.zone, back))

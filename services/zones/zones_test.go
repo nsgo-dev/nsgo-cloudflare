@@ -210,6 +210,18 @@ func TestAdd(t *testing.T) {
 	}
 	app.Press("id:check")
 	app.WaitFor("text:Cloudflare is checking", 5*time.Second)
+	app.Press("id:find-records")
+	// The scan goes on for a while after it found all.
+	for end := time.Now().Add(10 * time.Second); !app.Exists("text:6 selected") || app.Exists("id:scan-again >> role:progressbar"); time.Sleep(time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the scan does not end")
+		}
+		app.Advance(time.Second)
+	}
+	app.Press("id:scan-add")
+	app.WaitFor("id:record >> text:198.51.100.25", 5*time.Second)
+	app.Press("label:Back")
+	app.WaitFor("id:setup", 5*time.Second)
 	app.Press("label:Back")
 	app.WaitFor("text:fresh.example", 5*time.Second)
 }
@@ -335,6 +347,9 @@ func TestSecondary(t *testing.T) {
 	app.WaitFor("id:setup >> text:other DNS provider may stay", 5*time.Second)
 	if !app.Exists("id:setup >> text:ns0100.secondary.cloudflare.com") || app.Exists("text:Replac") {
 		t.Error("the setup would drop the other provider")
+	}
+	if app.Exists("id:bring-records") {
+		t.Error("the setup offers to bring the records that the other provider sends")
 	}
 }
 
@@ -592,6 +607,14 @@ func TestLook(t *testing.T) {
 		app.Press("text:Universal · until")
 		app.Advance(time.Second)
 		app.Screenshot("phone-certificate")
+	})
+	t.Run("phone pending", func(t *testing.T) {
+		app := desktop(t, 360, 780, false)
+		app.WaitFor("text:launch.example.org", 5*time.Second)
+		app.Press("text:launch.example.org")
+		app.WaitFor("id:setup", 5*time.Second)
+		app.Advance(time.Second)
+		app.Screenshot("phone-pending")
 	})
 	t.Run("refused", func(t *testing.T) {
 		s := cftest.Demo()

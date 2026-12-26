@@ -1,0 +1,63 @@
+package dns
+
+import (
+	"cmp"
+	"context"
+
+	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// Scan has Cloudflare look for the records the domain has at the DNS provider that answers for it now, as before its name servers change. It goes on after Scan returns, tries the names that are common only, and adds nothing to the zone: Found has what it found, and Review adds it.
+func (c *Client) Scan(ctx context.Context, zoneID string) error {
+	_, err := c.records.ScanTrigger(ctx, cfdns.RecordScanTriggerParams{ZoneID: cloudflare.F(zoneID)})
+	return err
+}
+
+// Found returns the records a scan has found so far that wait for Review, by name and then type. Cloudflare does not say when a scan is over.
+func (c *Client) Found(ctx context.Context, zoneID string) ([]Record, error) {
+	found, err := session.All(ctx, c.records.ScanListAutoPaging(ctx, cfdns.RecordScanListParams{ZoneID: cloudflare.F(zoneID)}))
+	if err != nil {
+		return nil, err
+	}
+	return sorted(found), nil
+}
+
+// Review adds the records of accept, which Found returned and the caller may have changed, to the zone, and forgets those with the IDs of reject. It returns the added ones as Cloudflare keeps them.
+func (c *Client) Review(ctx context.Context, zoneID string, accept []Record, reject []string) ([]Record, error) {
+	params := cfdns.RecordScanReviewParams{ZoneID: cloudflare.F(zoneID)}
+	if len(accept) > 0 {
+		list := make([]cfdns.RecordScanReviewParamsAcceptUnion, len(accept))
+		for i, r := range accept {
+			body := cfdns.RecordScanReviewParamsAccept{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordScanReviewParamsAcceptsType(r.Type)),
+				TTL: cloudflare.F(cfdns.TTL(cmp.Or(r.TTL, Automatic))), Comment: cloudflare.F(r.Comment)}
+			if structured(r.Type) {
+				body.Data = cloudflare.F(r.Data)
+			} else {
+				body.Content = cloudflare.F(r.Content)
+			}
+			if CanProxy(r.Type) {
+				body.Proxied = cloudflare.F(r.Proxied)
+			}
+			if prioritized(r.Type) {
+				body.Priority = cloudflare.F(float64(r.Priority))
+			}
+			list[i] = body
+		}
+		params.Accepts = cloudflare.F(list)
+	}
+	if len(reject) > 0 {
+		list := make([]cfdns.RecordScanReviewParamsReject, len(reject))
+		for i, id := range reject {
+			list[i] = cfdns.RecordScanReviewParamsReject{ID: cloudflare.F(id)}
+		}
+		params.Rejects = cloudflare.F(list)
+	}
+	done, err := c.records.ScanReview(ctx, params, session.Once())
+	if err != nil {
+		return nil, err
+	}
+	return sorted(done.Accepts), nil
+}

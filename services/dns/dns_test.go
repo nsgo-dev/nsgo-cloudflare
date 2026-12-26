@@ -298,6 +298,11 @@ func TestLook(t *testing.T) {
 		}
 	}
 	for _, width := range []core.Points{900, 360} {
+		app := scanPage(t, cftest.Demo(), width)
+		pass(t, app, shows(app, "text:6 selected"))
+		app.Screenshot(fmt.Sprintf("scan-%v", width))
+	}
+	for _, width := range []core.Points{900, 360} {
 		for _, r := range samples {
 			if !slices.Contains([]string{"SRV", "CAA", "TLSA", "LOC"}, r.Type) {
 				continue

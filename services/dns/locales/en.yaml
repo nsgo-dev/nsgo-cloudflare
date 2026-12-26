@@ -86,3 +86,19 @@ dnssecLeaving: "The registrar still has the DS record. Remove it there, and keep
 dsRecord: "DS record"
 wholeRecord: "Whole record"
 signingKey: "Signing key"
+scan: "Scan for records"
+scanAgain: "Scan again"
+scanning: "Looking for records"
+scanMisses: "The scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers."
+scanNone: "No other records found"
+scanAdd: "Add"
+selectAll: "Select all"
+select:
+  message: "Select {name}, {content}"
+  description: "name is the type and the name of a DNS record, content what it holds."
+selected:
+  message: "{n, plural, one {# selected} other {# selected}}"
+discard: "Discard"
+discardTitle:
+  message: "{n, plural, one {Discard # record?} other {Discard # records?}}"
+discardText: "They are taken off this list and not added to your DNS records."

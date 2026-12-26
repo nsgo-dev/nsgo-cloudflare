@@ -55,11 +55,14 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"Seconds":    {"n"},
-	"DeleteText": {"type_", "name"},
-	"Imported":   {"n"},
-	"ReadOnly":   {"type_"},
-	"Range":      {"low", "high"},
+	"Seconds":      {"n"},
+	"DeleteText":   {"type_", "name"},
+	"Imported":     {"n"},
+	"ReadOnly":     {"type_"},
+	"Range":        {"low", "high"},
+	"Select":       {"name", "content"},
+	"Selected":     {"n"},
+	"DiscardTitle": {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -67,12 +70,15 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts      map[string]string
-	Seconds    func(n int) string
-	DeleteText func(type_ string, name string) string
-	Imported   func(n int) string
-	ReadOnly   func(type_ string) string
-	Range      func(low string, high string) string
+	Texts        map[string]string
+	Seconds      func(n int) string
+	DeleteText   func(type_ string, name string) string
+	Imported     func(n int) string
+	ReadOnly     func(type_ string) string
+	Range        func(low string, high string) string
+	Select       func(name string, content string) string
+	Selected     func(n int) string
+	DiscardTitle func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -160,6 +166,15 @@ const (
 	textDsRecord
 	textWholeRecord
 	textSigningKey
+	textScan
+	textScanAgain
+	textScanning
+	textScanMisses
+	textScanNone
+	textScanAdd
+	textSelectAll
+	textDiscard
+	textDiscardText
 	numTexts
 )
 
@@ -245,26 +260,37 @@ var keyOfText = [numTexts]string{
 	"dsRecord",
 	"wholeRecord",
 	"signingKey",
+	"scan",
+	"scanAgain",
+	"scanning",
+	"scanMisses",
+	"scanNone",
+	"scanAdd",
+	"selectAll",
+	"discard",
+	"discardText",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning key",
+var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)Turn onTurn offTurn off DNSSEC?First remove the DS record at the domain's registrar, then wait until it has expired, usually a day or two. Turned off before that, the domain can stop resolving. A domain at Cloudflare Registrar can be turned off right away.OnOffPendingTurning offErrorAdd the DS record at the domain's registrar. Domains at Cloudflare Registrar and those ending in .ch or .cz get it by themselves.The registrar still has the DS record. Remove it there, and keep Cloudflare's name servers until it has expired.DS recordWhole recordSigning keyScan for recordsScan againLooking for recordsThe scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers.No other records foundAddSelect allDiscardThey are taken off this list and not added to your DNS records.",
 	[]uint16{
 		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
 		6, 9, 19, 4, 19, 19, 43, 12, 14, 59, 3, 5, 5, 6, 4, 6,
 		10, 17, 8, 13, 11, 7, 9, 11, 6, 8, 10, 16, 11, 5, 10, 7,
 		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 24,
-		22, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11,
+		22, 7, 8, 16, 225, 2, 3, 7, 11, 5, 129, 112, 9, 12, 11, 16,
+		10, 19, 120, 22, 3, 10, 7, 63,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥",
+var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）开启关闭关闭 DNSSEC？请先在域名注册商处删除 DS 记录，再等它过期，通常需要一到两天。在那之前关闭，域名可能无法解析。在 Cloudflare Registrar 注册的域名可以直接关闭。已开启已关闭待生效正在关闭错误请在域名注册商处添加 DS 记录。在 Cloudflare Registrar 注册的域名，以及以 .ch 或 .cz 结尾的域名会自动添加。注册商处仍有 DS 记录。请在那里删除，并在它过期之前继续使用 Cloudflare 的名称服务器。DS 记录完整记录签名密钥扫描现有记录重新扫描正在查找记录扫描会在域名当前的 DNS 提供商处查找常见名称。更换名称服务器之前，请补上它漏掉的记录。没有找到其他记录添加全选舍弃它们会从此列表中移除，不会添加到你的 DNS 记录。",
 	[]uint16{
 		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
 		6, 12, 21, 6, 21, 21, 42, 15, 15, 51, 6, 6, 3, 6, 6, 6,
 		6, 12, 9, 12, 6, 12, 6, 12, 6, 6, 6, 12, 6, 6, 12, 6,
 		15, 6, 12, 6, 12, 12, 12, 18, 6, 12, 12, 12, 18, 15, 15, 21,
-		21, 6, 6, 16, 200, 9, 9, 9, 12, 6, 141, 118, 9, 12, 12,
+		21, 6, 6, 16, 200, 9, 9, 9, 12, 6, 141, 118, 9, 12, 12, 18,
+		12, 18, 125, 24, 6, 6, 6, 68,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -342,6 +368,9 @@ func init() {
 		i18n.MessageSpec{Key: "imported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "readOnly", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "range", Params: []i18n.Param{{Name: "low", Kind: i18n.ParamString}, {Name: "high", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "select", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "content", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "selected", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "discardTitle", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -389,6 +418,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Range != nil {
 		s.Range = t.Range
+	}
+	if t.Select != nil {
+		s.Select = t.Select
+	}
+	if t.Selected != nil {
+		s.Selected = t.Selected
+	}
+	if t.DiscardTitle != nil {
+		s.DiscardTitle = t.DiscardTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1204,3 +1242,231 @@ func SigningKey(cx *core.Scope) string { return textFor(cx, textSigningKey) }
 
 // SigningKey is the package's SigningKey in the language of msgs.
 func (msgs Messages) SigningKey() string { return msgs.text(textSigningKey) }
+
+// Scan says "Scan for records"
+// in the language the app shows under cx.
+func Scan(cx *core.Scope) string { return textFor(cx, textScan) }
+
+// Scan is the package's Scan in the language of msgs.
+func (msgs Messages) Scan() string { return msgs.text(textScan) }
+
+// ScanAgain says "Scan again"
+// in the language the app shows under cx.
+func ScanAgain(cx *core.Scope) string { return textFor(cx, textScanAgain) }
+
+// ScanAgain is the package's ScanAgain in the language of msgs.
+func (msgs Messages) ScanAgain() string { return msgs.text(textScanAgain) }
+
+// Scanning says "Looking for records"
+// in the language the app shows under cx.
+func Scanning(cx *core.Scope) string { return textFor(cx, textScanning) }
+
+// Scanning is the package's Scanning in the language of msgs.
+func (msgs Messages) Scanning() string { return msgs.text(textScanning) }
+
+// ScanMisses says "The scan tries common names at the domain's current DNS provider. Add what it misses before you change the name servers."
+// in the language the app shows under cx.
+func ScanMisses(cx *core.Scope) string { return textFor(cx, textScanMisses) }
+
+// ScanMisses is the package's ScanMisses in the language of msgs.
+func (msgs Messages) ScanMisses() string { return msgs.text(textScanMisses) }
+
+// ScanNone says "No other records found"
+// in the language the app shows under cx.
+func ScanNone(cx *core.Scope) string { return textFor(cx, textScanNone) }
+
+// ScanNone is the package's ScanNone in the language of msgs.
+func (msgs Messages) ScanNone() string { return msgs.text(textScanNone) }
+
+// ScanAdd says "Add"
+// in the language the app shows under cx.
+func ScanAdd(cx *core.Scope) string { return textFor(cx, textScanAdd) }
+
+// ScanAdd is the package's ScanAdd in the language of msgs.
+func (msgs Messages) ScanAdd() string { return msgs.text(textScanAdd) }
+
+// SelectAll says "Select all"
+// in the language the app shows under cx.
+func SelectAll(cx *core.Scope) string { return textFor(cx, textSelectAll) }
+
+// SelectAll is the package's SelectAll in the language of msgs.
+func (msgs Messages) SelectAll() string { return msgs.text(textSelectAll) }
+
+// Select says "Select {name}, {content}"
+// in the language the app shows under cx.
+//
+// name is the type and the name of a DNS record, content what it holds.
+func Select(cx *core.Scope, name string, content string) string { return For(cx).Select(name, content) }
+
+// Select is the package's Select in the language of msgs.
+func (msgs Messages) Select(name string, content string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Select(name, content))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "select", name, content); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Select; f != nil {
+					return f(name, content)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "select", name, content); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Select; f != nil {
+					return f(name, content)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Select " + msgs.arg(name) + ", " + msgs.arg(content)
+		case "zh-Hans":
+			return "选择 " + name + "，" + content
+		}
+	}
+}
+
+// Selected says "{n, plural, one {# selected} other {# selected}}"
+// in the language the app shows under cx.
+func Selected(cx *core.Scope, n int) string { return For(cx).Selected(n) }
+
+// Selected is the package's Selected in the language of msgs.
+func (msgs Messages) Selected(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Selected(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "selected", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Selected; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "selected", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Selected; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" selected")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" selected")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("已选 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Discard says "Discard"
+// in the language the app shows under cx.
+func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
+
+// Discard is the package's Discard in the language of msgs.
+func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// DiscardTitle says "{n, plural, one {Discard # record?} other {Discard # records?}}"
+// in the language the app shows under cx.
+func DiscardTitle(cx *core.Scope, n int) string { return For(cx).DiscardTitle(n) }
+
+// DiscardTitle is the package's DiscardTitle in the language of msgs.
+func (msgs Messages) DiscardTitle(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DiscardTitle(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "discardTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DiscardTitle; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "discardTitle", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DiscardTitle; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Discard ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" record?")
+			default:
+				b.WriteString("Discard ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" records?")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("舍弃 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 条记录？")
+			}
+			return b.String()
+		}
+	}
+}
+
+// DiscardText says "They are taken off this list and not added to your DNS records."
+// in the language the app shows under cx.
+func DiscardText(cx *core.Scope) string { return textFor(cx, textDiscardText) }
+
+// DiscardText is the package's DiscardText in the language of msgs.
+func (msgs Messages) DiscardText() string { return msgs.text(textDiscardText) }
