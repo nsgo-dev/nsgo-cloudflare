@@ -38,6 +38,7 @@ func (f Form) Render(cx *core.Scope) core.Node {
 	task := NewTask(cx)
 	opening := 0
 	task.Follow(f.Open)
+	Covers(cx, f.Open.Get)
 	cx.Effect(func() {
 		if f.Open.Get() {
 			opening++
@@ -206,6 +207,7 @@ func (c *Confirm) close() {
 func (c *Confirm) Render(cx *core.Scope) core.Node {
 	task := NewTask(cx)
 	task.Follow(c.open)
+	Covers(cx, c.open.Get)
 	cx.Effect(func() {
 		if c.open.Get() {
 			return
@@ -266,6 +268,7 @@ type Info struct {
 
 // Render implements core.Node.
 func (i Info) Render(cx *core.Scope) core.Node {
+	Covers(cx, i.Open.Get)
 	footer := []core.Node{ui.Button{Text: locales.Close(cx), Variant: ui.ButtonSecondary, OnPress: func() { i.Open.Set(false) }, TestID: i.TestID + "-close"}}
 	if i.Danger != nil {
 		footer = append([]core.Node{i.Danger, core.Spacer()}, footer...)

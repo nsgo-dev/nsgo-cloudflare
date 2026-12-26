@@ -192,7 +192,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	}
 	add := core.Dynamic(func(cx *core.Scope) core.Node {
 		button := func(text string, press func()) core.Node {
-			return ui.Button{Text: text, Icon: lucide.Plus, OnPress: press, TestID: "add"}
+			return kit.New(ui.Button{Text: text, Icon: lucide.Plus, OnPress: press, TestID: "add"})
 		}
 		switch p.tab.Get() {
 		case tabDNS:

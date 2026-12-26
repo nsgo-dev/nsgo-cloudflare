@@ -118,6 +118,7 @@ func myConsole(s *session.Session) core.Node {
 - **主题**：界面的颜色、圆角和字体取自应用的主题。
 - **语言**：界面显示英文；应用有 `zh-Hans` 语言目录且用户的语言与之匹配时，显示简体中文。要支持其他语言，在[自己的语言目录](https://nsgo.dev/zh/docs/localization/)里用包的导入路径作为键加上文案，例如 `github.com/nsgo-dev/nsgo-cloudflare/services/dns/locales`。
 - **手机**：像 Flaredeck 那样在根界面里调用 `ui.SetAdapt(cx, ui.Adapt{Touch: ui.TouchAuto, Compact: ui.CompactAuto})`，控件就会适应手指和小窗口。
+- **键盘**：界面自带刷新、查找、新建和返回的[快捷键](flaredeck.md#键盘快捷键)，控制台还有前九项服务的快捷键。应用菜单里有相同快捷键的菜单项时，按键归菜单项。要在菜单里列出服务，可以用 `console.ServiceShortcut` 取得对应的快捷键。
 
 ## 获取凭据
 

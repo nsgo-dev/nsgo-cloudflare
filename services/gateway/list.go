@@ -219,7 +219,7 @@ func (d *listPage) screen(cx *core.Scope) base.NavPage {
 			ui.MenuItem{Text: locales.DeleteList(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: d.remove}),
 	}
 	if Taker(first.Type) {
-		actions = append(actions, ui.Button{Text: locales.AddEntries(cx), Icon: lucide.Plus, TestID: "add-entries", OnPress: func() { d.listing.add(d.list.GetUntracked(), d.reload) }})
+		actions = append(actions, kit.New(ui.Button{Text: locales.AddEntries(cx), Icon: lucide.Plus, TestID: "add-entries", OnPress: func() { d.listing.add(d.list.GetUntracked(), d.reload) }}))
 	}
 	name := func(i Item) string {
 		if first.Type == "CATEGORY" {

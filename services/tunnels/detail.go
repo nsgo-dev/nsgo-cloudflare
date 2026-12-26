@@ -106,10 +106,10 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 	add := core.Dynamic(func(cx *core.Scope) core.Node {
 		switch {
 		case d.tab.Get() == tabPrivate:
-			return ui.Button{Text: locales.AddRoute(cx), Icon: lucide.Plus, TestID: "add-route", OnPress: func() { d.private.edit(PrivateRoute{}) }}
+			return kit.New(ui.Button{Text: locales.AddRoute(cx), Icon: lucide.Plus, TestID: "add-route", OnPress: func() { d.private.edit(PrivateRoute{}) }})
 		case d.remote:
-			return ui.Button{Text: locales.AddHostname(cx), Icon: lucide.Plus, TestID: "add-hostname", OnPress: func() { d.host.edit(Host{}) },
-				Disabled: func() bool { _, ok := d.config.Get(); return !ok }}
+			return kit.New(ui.Button{Text: locales.AddHostname(cx), Icon: lucide.Plus, TestID: "add-hostname", OnPress: func() { d.host.edit(Host{}) },
+				Disabled: func() bool { _, ok := d.config.Get(); return !ok }})
 		}
 		return core.Group{}
 	})
@@ -280,6 +280,7 @@ func (d *detail) deleteDialog(cx *core.Scope) core.Node {
 		})
 	}
 	label := func() string { return locales.DeleteTyped(cx, d.name()) }
+	kit.Covers(cx, d.deleting.Get)
 	return ui.Dialog{Open: d.deleting.Get, OnOpenChange: func(open bool, _ base.Reason) { d.deleting.Set(open) }, Role: core.RoleAlertDialog, NoCloseOnBackdropPress: true, TestID: "delete-dialog",
 		TitleFunc: func() string { return locales.DeleteTitle(cx, d.name()) }, Description: locales.DeleteText(cx),
 		Children: []core.Node{

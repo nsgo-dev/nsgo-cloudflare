@@ -92,7 +92,7 @@ func (l *listPage) screen(cx *core.Scope) base.NavPage {
 		label, add = locales.AddRedirect(cx), func() { l.item.edit(Item{Redirect: Redirect{Status: Statuses[0], KeepPath: true}}) }
 	}
 	return kit.Page{Title: l.list.Name, Back: func() { l.nav.Pop(1) }, TestID: "items", Body: core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: children},
-		Actions: []core.Node{kit.Refresh(cx, l.first.Loading, l.reload), l.menu(cx), ui.Button{Text: label, Icon: lucide.Plus, TestID: "add-items", OnPress: add}}}.Screen(cx)
+		Actions: []core.Node{kit.Refresh(cx, l.first.Loading, l.reload), l.menu(cx), kit.New(ui.Button{Text: label, Icon: lucide.Plus, TestID: "add-items", OnPress: add})}}.Screen(cx)
 }
 
 // reload loads the items anew, and what counts them.

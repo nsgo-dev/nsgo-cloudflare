@@ -30,7 +30,7 @@ func newRuleList(p *page, phase string, source func() (struct{}, bool)) *ruleLis
 }
 
 func (p *page) addButton(cx *core.Scope, press func(), disabled func() bool) core.Node {
-	return ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: press, Disabled: disabled, TestID: "add"}
+	return kit.New(ui.Button{Text: locales.AddRule(cx), Icon: lucide.Plus, OnPress: press, Disabled: disabled, TestID: "add"})
 }
 
 func ruleName(cx *core.Scope, r Rule) string {

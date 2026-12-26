@@ -72,7 +72,7 @@ func (p *page) list(cx *core.Scope) base.NavPage {
 		p.me.Refetch()
 		p.members.Refetch()
 	}
-	invite := ui.Button{Text: locales.InviteShort(cx), Icon: lucide.UserPlus, TestID: "invite", OnPress: func() { p.nav.Push(route{edit: true}) }}
+	invite := kit.New(ui.Button{Text: locales.InviteShort(cx), Icon: lucide.UserPlus, TestID: "invite", OnPress: func() { p.nav.Push(route{edit: true}) }})
 	body := kit.Async[[]Member]{Resource: p.members, IsEmpty: func(l []Member) bool { return len(l) == 0 },
 		Empty: kit.Blank{Icon: lucide.Users, Title: locales.None(cx), TestID: "empty"},
 		Then: func(cx *core.Scope, get func() []Member) core.Node {
