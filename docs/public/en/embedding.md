@@ -150,6 +150,16 @@ func myConsole(s *session.Session) core.Node {
 - `Section` and `Title` are functions so that they can follow the language. Services of one section stand together when they follow each other in the slice.
 - [`examples/service`](../../../examples/service/view.go) loads what its page shows, with a way to try again after a failure. [Two examples that run](../../../console/example_test.go) have a service and a website's page of an app's own.
 
+### Say why a request failed
+
+`console.Explain(cx, err)` is what the console's pages say of a failure, in the user's language: the token lacks a permission, Cloudflare asks to wait five minutes, no answer came. For anything else it is what Cloudflare said:
+
+```go
+core.Text{ContentFunc: func() string { return console.Explain(cx, records.Err()) }}
+```
+
+It is empty without an error. [`session.KindOf`](clients.md#handle-failures) tells your code what kind of failure it is.
+
 ## Add a page to each website
 
 A website's overview opens the console's pages, such as DNS and rules. Pass yours to `console.Services`, and they stand after those:
