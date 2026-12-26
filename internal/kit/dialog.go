@@ -307,7 +307,9 @@ type Info struct {
 	Title, Text string
 	Children    []core.Node
 	Danger      core.Node
-	TestID      string
+	// Width is for Children that need another than a dialog's own.
+	Width  core.Points
+	TestID string
 }
 
 // Render implements core.Node.
@@ -317,7 +319,11 @@ func (i Info) Render(cx *core.Scope) core.Node {
 	if i.Danger != nil && !ReadOnlyKey.Use(cx) {
 		footer = append([]core.Node{i.Danger, core.Spacer()}, footer...)
 	}
-	return ui.Dialog{Open: i.Open.Get, OnOpenChange: func(open bool, _ base.Reason) { i.Open.Set(open) }, Title: i.Title, Description: i.Text, Children: i.Children, Footer: footer, TestID: i.TestID}
+	var style func() core.Style
+	if i.Width > 0 {
+		style = DialogWidth(cx, i.Width)
+	}
+	return ui.Dialog{Open: i.Open.Get, OnOpenChange: func(open bool, _ base.Reason) { i.Open.Set(open) }, Title: i.Title, Description: i.Text, Children: i.Children, Footer: footer, StyleFunc: style, TestID: i.TestID}
 }
 
 // DialogWidth is the StyleFunc of a dialog that wants another width than its own. A phone keeps the window's: there the dialog is a sheet, which a width would push past the edge.
