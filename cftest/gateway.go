@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"net/netip"
 	"regexp"
@@ -20,7 +21,14 @@ func init() { services = append(services, gatewayData) }
 // gatewayShared is the ID of the pair of IPv4 addresses that locations share.
 const gatewayShared = "0e4a32c6-6fb8-4858-9296-98f51631e8e6"
 
-// gatewayData answers the account's Gateway policies, DNS locations, lists, categories and applications. What Cloudflare says to a request it refuses is not in its reference, so the messages here say what is wrong in words of their own.
+// gatewayAsked is a domain that is asked for about hourly times an hour, with the decision and the name of the policy it gets.
+type gatewayAsked struct {
+	name             string
+	hourly, decision int
+	policy           string
+}
+
+// gatewayData answers the account's Gateway policies, DNS locations, lists, categories, applications and DNS queries. What Cloudflare says to a request it refuses is not in its reference, so the messages here say what is wrong in words of their own.
 func gatewayData(s *Server) {
 	type object = map[string]any
 	const day = 24 * time.Hour
@@ -454,6 +462,73 @@ func gatewayData(s *Server) {
 
 	s.Handle("GET "+base+"categories", func(*Request) Response { return Result(categories) })
 	s.Handle("GET "+base+"app_types", func(*Request) Response { return Result(apps) })
+
+	// The DNS queries, as groups by whichever dimensions are asked for. Each hour has some for every name below.
+	id := func(name string) string {
+		for _, o := range rules {
+			if o["name"] == name {
+				return o["id"].(string)
+			}
+		}
+		return ""
+	}
+	asked := []gatewayAsked{{"app.example.com", 940, 5, ""}, {"www.example.com", 610, 5, ""}, {"api.example.com", 580, 5, ""}, {"telemetry.example.net", 330, 5, ""}, {"wiki.example.com", 210, 8, "Wiki inside"}, {"status.example.org", 190, 10, "Vendors"}, {"billing.example.org", 60, 10, "Vendors"},
+		{"tracker-007.example.net", 240, 9, "Blocked domains"}, {"tracker-031.example.net", 120, 9, "Blocked domains"}, {"free-gifts.example.org", 14, 9, "Blocked domains"}, {"login-acme.example.net", 9, 9, "Blocked domains"}, {"miner.example.net", 22, 9, "Security threats"}, {"beacon.example.org", 7, 9, "Acme Group baseline"}, {"search.example.org", 85, 7, "Safe search for guests"}, {"printer.example.com", 40, 4, ""}, {"never.example.net", 1, 6, ""}}
+	for i := range 60 {
+		asked = append(asked, gatewayAsked{fmt.Sprintf("host-%02d.example.com", i+1), 36 - i/2, 5, ""})
+	}
+	s.HandleGraphQL("gatewayResolverQueriesAdaptiveGroups", func(r *Request) Response {
+		var in struct {
+			Query     string
+			Variables struct{ Account, From, To string }
+		}
+		r.Decode(&in)
+		groups := []object{}
+		from, _ := time.Parse(time.RFC3339, in.Variables.From)
+		to, _ := time.Parse(time.RFC3339, in.Variables.To)
+		_, dimensions, _ := strings.Cut(in.Query, "dimensions {")
+		blocked := func(decision int) bool { return slices.Contains([]int{2, 3, 6, 9}, decision) }
+		at := map[string]object{}
+		for hour := from.Truncate(time.Hour); in.Variables.Account == AccountID && !hour.After(to); hour = hour.Add(time.Hour) {
+			// Busy by day and calm by night, and never twice the same.
+			shape := 0.55 + 0.35*math.Sin(float64(hour.Hour()-9)*math.Pi/12) + 0.1*float64(hour.Hour()*7%10)/10
+			for _, a := range asked {
+				if strings.Contains(in.Query, "resolverDecision_in:") && !blocked(a.decision) || strings.Contains(in.Query, "resolverDecision_notin:") && blocked(a.decision) {
+					continue
+				}
+				d := object{}
+				for _, name := range strings.Fields(dimensions) {
+					switch name {
+					case "datetimeHour":
+						d["time"] = hour.Format(time.RFC3339)
+					case "date":
+						d["time"] = hour.Format(time.DateOnly)
+					case "resolverDecision":
+						d[name] = a.decision
+					case "queryName":
+						d[name] = a.name
+					case "policyId":
+						d[name] = id(a.policy)
+					case "policyName":
+						d[name] = a.policy
+					}
+				}
+				key := fmt.Sprint(d)
+				if at[key] == nil {
+					at[key] = object{"count": 0, "dimensions": d}
+					groups = append(groups, at[key])
+				}
+				at[key]["count"] = at[key]["count"].(int) + int(math.Ceil(float64(a.hourly)*shape))
+			}
+		}
+		slices.SortStableFunc(groups, func(a, b object) int { return b["count"].(int) - a["count"].(int) })
+		if m := regexp.MustCompile(`limit: (\d+)`).FindStringSubmatch(in.Query); m != nil {
+			limit, _ := strconv.Atoi(m[1])
+			groups = groups[:min(len(groups), limit)]
+		}
+		out, _ := json.Marshal(object{"data": object{"viewer": object{"accounts": []any{object{"groups": groups}}}}, "errors": nil})
+		return Raw("application/json", out)
+	})
 }
 
 // gatewayWrong is what is wrong with the form of an expression, empty for nothing: a quote or a bracket that has no other, or words that compare nothing.

@@ -67,6 +67,7 @@ var Parameters = map[string][]string{
 	"BadDomain":      {"value"},
 	"BadNetwork":     {"value"},
 	"BadEntry":       {"value"},
+	"DecidedOther":   {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -87,6 +88,7 @@ type Translation struct {
 	BadDomain      func(value string) string
 	BadNetwork     func(value string) string
 	BadEntry       func(value string) string
+	DecidedOther   func(n string) string
 }
 
 var supplyMu sync.Mutex
@@ -208,6 +210,27 @@ const (
 	textEntries
 	textAddEntries
 	textEntriesField
+	textActivity
+	textDnsQueries
+	textBlockedQueries
+	textNotBlocked
+	textAnyOutcome
+	textOutcome
+	textCountBy
+	textDecisions
+	textNoQueries
+	textNoPolicy
+	textDecidedAllowDomain
+	textDecidedBlockDomain
+	textDecidedBlockCategory
+	textDecidedNoLocation
+	textDecidedNoPolicy
+	textDecidedAlways
+	textDecidedSafeSearch
+	textDecidedOverride
+	textDecidedBlockPolicy
+	textDecidedAllowPolicy
+	textDecidedUnknown
 	numTexts
 )
 
@@ -327,10 +350,31 @@ var keyOfText = [numTexts]string{
 	"entries",
 	"addEntries",
 	"entriesField",
+	"activity",
+	"dnsQueries",
+	"blockedQueries",
+	"notBlocked",
+	"anyOutcome",
+	"outcome",
+	"countBy",
+	"decisions",
+	"noQueries",
+	"noPolicy",
+	"decidedAllowDomain",
+	"decidedBlockDomain",
+	"decidedBlockCategory",
+	"decidedNoLocation",
+	"decidedNoPolicy",
+	"decidedAlways",
+	"decidedSafeSearch",
+	"decidedOverride",
+	"decidedBlockPolicy",
+	"decidedAllowPolicy",
+	"decidedUnknown",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("GatewayNetworkLocationsListsPoliciesPolicyAdd policyEdit policyAdd locationEdit locationDelete locationAdd listEdit listDelete listNo matchesNo policiesNo DNS locationsNo listsNothing in this listSearch policiesSearch locationsSearch listsSearch entriesUnnamed policyNameDescriptionTypeActionMatchesEnabledUpdatedAddedValueEditSavedDeletedAddMove to topMove upMove downMove to bottomRemoveWhat it matched goes on to the next policies.Its addresses stop answering. Devices and networks set to them lose DNS until you change them.No Gateway policy uses it. Access policies may.Discard your changes?DiscardThis was changed elsewhere since you opened it. Go back and open it again.Other settingsSharedShared byExpiresExpiredExpressionIdentityDevice postureAllowBlockOverrideYouTube restrictedInspectDo not inspectScanDo not scanIsolateDo not isolateAudit SSHQuarantineRedirectWhenAll ofAny ofAdd conditionEdit as expressionEdit as conditionsConditionComparisonisis notDomainHostDomain in listHost in listContent categorySecurity categoryApplicationApplication typeLocationChoose a listAdd…Show the block pageMessage on the block pageAnswer withIP addresses, or one hostnameEndpointsSource networksNoneIPv4 needs a source network: it is how Gateway tells this location from others.AddressesIPv4 backupDefaultDefault locationEDNS client subnetDomainsIP addressesEmail addressesSerial numbersDevice IDsCategoriesCountriesEntriesAdd entriesEntries, one per line, with an optional description after a comma",
+var textsEn = i18n.NewTexts("GatewayNetworkLocationsListsPoliciesPolicyAdd policyEdit policyAdd locationEdit locationDelete locationAdd listEdit listDelete listNo matchesNo policiesNo DNS locationsNo listsNothing in this listSearch policiesSearch locationsSearch listsSearch entriesUnnamed policyNameDescriptionTypeActionMatchesEnabledUpdatedAddedValueEditSavedDeletedAddMove to topMove upMove downMove to bottomRemoveWhat it matched goes on to the next policies.Its addresses stop answering. Devices and networks set to them lose DNS until you change them.No Gateway policy uses it. Access policies may.Discard your changes?DiscardThis was changed elsewhere since you opened it. Go back and open it again.Other settingsSharedShared byExpiresExpiredExpressionIdentityDevice postureAllowBlockOverrideYouTube restrictedInspectDo not inspectScanDo not scanIsolateDo not isolateAudit SSHQuarantineRedirectWhenAll ofAny ofAdd conditionEdit as expressionEdit as conditionsConditionComparisonisis notDomainHostDomain in listHost in listContent categorySecurity categoryApplicationApplication typeLocationChoose a listAdd…Show the block pageMessage on the block pageAnswer withIP addresses, or one hostnameEndpointsSource networksNoneIPv4 needs a source network: it is how Gateway tells this location from others.AddressesIPv4 backupDefaultDefault locationEDNS client subnetDomainsIP addressesEmail addressesSerial numbersDevice IDsCategoriesCountriesEntriesAdd entriesEntries, one per line, with an optional description after a commaActivityDNS queriesBlockedNot blockedAll queriesOutcomeCount byDecisionsNo queriesNo policyAllowed by domainBlocked by domainBlocked by categoryAllowed, from no known locationAllowed, no policy matchedBlocked for everyone by CloudflareSent to safe searchOverriddenBlocked by a policyAllowed by a policyUnknown",
 	[]uint16{
 		7, 7, 9, 5, 8, 6, 10, 11, 12, 13, 15, 8, 9, 11, 10, 11,
 		16, 8, 20, 15, 16, 12, 14, 14, 4, 11, 4, 6, 7, 7, 7, 5,
@@ -339,11 +383,12 @@ var textsEn = i18n.NewTexts("GatewayNetworkLocationsListsPoliciesPolicyAdd polic
 		7, 14, 9, 10, 8, 4, 6, 6, 13, 18, 18, 9, 10, 2, 6, 6,
 		4, 14, 12, 16, 17, 11, 16, 8, 13, 6, 19, 25, 11, 29, 9, 15,
 		4, 79, 9, 11, 7, 16, 18, 7, 12, 15, 14, 10, 10, 9, 7, 11,
-		65,
+		65, 8, 11, 7, 11, 11, 7, 8, 9, 10, 9, 17, 17, 19, 31, 26,
+		34, 19, 10, 19, 19, 7,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Gateway网络位置列表策略策略添加策略编辑策略添加位置编辑位置删除位置添加列表编辑列表删除列表没有匹配项没有策略没有 DNS 位置没有列表列表是空的搜索策略搜索位置搜索列表搜索条目未命名策略名称描述类型操作匹配启用更新时间添加时间值编辑已保存已删除添加移到最前上移下移移到最后移除它匹配的查询会交给后面的策略处理。它的地址会停止应答。使用这些地址的设备和网络在改掉设置之前无法解析 DNS。没有 Gateway 策略在用它，但 Access 策略可能在用。放弃更改？放弃打开之后它在别处被改过。请返回并重新打开。其他设置共享共享自到期已到期表达式身份设备状态允许阻止改写YouTube 受限模式检查不检查扫描不扫描隔离不隔离审计 SSH沙盒扫描重定向条件全部满足任一满足添加条件改用表达式改用条件条件类型比较方式是不是域名主机名列表中的域名列表中的主机名内容类别安全类别应用应用类型位置选择列表添加…显示阻止页面阻止页面上的说明应答为填写 IP 地址，或一个主机名接入方式来源网络无IPv4 需要来源网络，Gateway 靠它区分这个位置和其他位置。地址IPv4 备用默认默认位置EDNS 客户端子网域名IP 地址邮箱地址序列号设备 ID类别国家和地区条目添加条目条目，每行一个，逗号后可写描述",
+var textsZhHans = i18n.NewTexts("Gateway网络位置列表策略策略添加策略编辑策略添加位置编辑位置删除位置添加列表编辑列表删除列表没有匹配项没有策略没有 DNS 位置没有列表列表是空的搜索策略搜索位置搜索列表搜索条目未命名策略名称描述类型操作匹配启用更新时间添加时间值编辑已保存已删除添加移到最前上移下移移到最后移除它匹配的查询会交给后面的策略处理。它的地址会停止应答。使用这些地址的设备和网络在改掉设置之前无法解析 DNS。没有 Gateway 策略在用它，但 Access 策略可能在用。放弃更改？放弃打开之后它在别处被改过。请返回并重新打开。其他设置共享共享自到期已到期表达式身份设备状态允许阻止改写YouTube 受限模式检查不检查扫描不扫描隔离不隔离审计 SSH沙盒扫描重定向条件全部满足任一满足添加条件改用表达式改用条件条件类型比较方式是不是域名主机名列表中的域名列表中的主机名内容类别安全类别应用应用类型位置选择列表添加…显示阻止页面阻止页面上的说明应答为填写 IP 地址，或一个主机名接入方式来源网络无IPv4 需要来源网络，Gateway 靠它区分这个位置和其他位置。地址IPv4 备用默认默认位置EDNS 客户端子网域名IP 地址邮箱地址序列号设备 ID类别国家和地区条目添加条目条目，每行一个，逗号后可写描述活动DNS 查询已阻止未阻止所有查询结果统计方式决定没有查询没有策略按域名允许按域名阻止按类别阻止允许，来源位置未知允许，没有匹配的策略由 Cloudflare 一律阻止转到安全搜索已改写被策略阻止被策略允许未知",
 	[]uint16{
 		7, 6, 6, 6, 6, 6, 12, 12, 12, 12, 12, 12, 12, 12, 15, 12,
 		17, 12, 15, 12, 12, 12, 12, 15, 6, 6, 6, 6, 6, 6, 12, 12,
@@ -352,7 +397,8 @@ var textsZhHans = i18n.NewTexts("Gateway网络位置列表策略策略添加策�
 		6, 9, 10, 12, 9, 6, 12, 12, 12, 15, 12, 12, 12, 3, 6, 6,
 		9, 18, 21, 12, 12, 6, 12, 6, 12, 9, 18, 24, 9, 37, 12, 12,
 		3, 76, 6, 11, 6, 12, 20, 6, 9, 12, 9, 9, 6, 15, 6, 12,
-		45,
+		45, 6, 10, 9, 9, 12, 6, 12, 6, 12, 12, 15, 15, 15, 27, 30,
+		27, 18, 9, 15, 15, 6,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -437,6 +483,7 @@ func init() {
 		i18n.MessageSpec{Key: "badDomain", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badNetwork", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badEntry", Params: []i18n.Param{{Name: "value", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "decidedOther", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -505,6 +552,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.BadEntry != nil {
 		s.BadEntry = t.BadEntry
+	}
+	if t.DecidedOther != nil {
+		s.DecidedOther = t.DecidedOther
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1848,3 +1898,195 @@ func EntriesField(cx *core.Scope) string { return textFor(cx, textEntriesField) 
 
 // EntriesField is the package's EntriesField in the language of msgs.
 func (msgs Messages) EntriesField() string { return msgs.text(textEntriesField) }
+
+// Activity says "Activity"
+// in the language the app shows under cx.
+func Activity(cx *core.Scope) string { return textFor(cx, textActivity) }
+
+// Activity is the package's Activity in the language of msgs.
+func (msgs Messages) Activity() string { return msgs.text(textActivity) }
+
+// DnsQueries says "DNS queries"
+// in the language the app shows under cx.
+func DnsQueries(cx *core.Scope) string { return textFor(cx, textDnsQueries) }
+
+// DnsQueries is the package's DnsQueries in the language of msgs.
+func (msgs Messages) DnsQueries() string { return msgs.text(textDnsQueries) }
+
+// BlockedQueries says "Blocked"
+// in the language the app shows under cx.
+func BlockedQueries(cx *core.Scope) string { return textFor(cx, textBlockedQueries) }
+
+// BlockedQueries is the package's BlockedQueries in the language of msgs.
+func (msgs Messages) BlockedQueries() string { return msgs.text(textBlockedQueries) }
+
+// NotBlocked says "Not blocked"
+// in the language the app shows under cx.
+func NotBlocked(cx *core.Scope) string { return textFor(cx, textNotBlocked) }
+
+// NotBlocked is the package's NotBlocked in the language of msgs.
+func (msgs Messages) NotBlocked() string { return msgs.text(textNotBlocked) }
+
+// AnyOutcome says "All queries"
+// in the language the app shows under cx.
+func AnyOutcome(cx *core.Scope) string { return textFor(cx, textAnyOutcome) }
+
+// AnyOutcome is the package's AnyOutcome in the language of msgs.
+func (msgs Messages) AnyOutcome() string { return msgs.text(textAnyOutcome) }
+
+// Outcome says "Outcome"
+// in the language the app shows under cx.
+func Outcome(cx *core.Scope) string { return textFor(cx, textOutcome) }
+
+// Outcome is the package's Outcome in the language of msgs.
+func (msgs Messages) Outcome() string { return msgs.text(textOutcome) }
+
+// CountBy says "Count by"
+// in the language the app shows under cx.
+func CountBy(cx *core.Scope) string { return textFor(cx, textCountBy) }
+
+// CountBy is the package's CountBy in the language of msgs.
+func (msgs Messages) CountBy() string { return msgs.text(textCountBy) }
+
+// Decisions says "Decisions"
+// in the language the app shows under cx.
+func Decisions(cx *core.Scope) string { return textFor(cx, textDecisions) }
+
+// Decisions is the package's Decisions in the language of msgs.
+func (msgs Messages) Decisions() string { return msgs.text(textDecisions) }
+
+// NoQueries says "No queries"
+// in the language the app shows under cx.
+func NoQueries(cx *core.Scope) string { return textFor(cx, textNoQueries) }
+
+// NoQueries is the package's NoQueries in the language of msgs.
+func (msgs Messages) NoQueries() string { return msgs.text(textNoQueries) }
+
+// NoPolicy says "No policy"
+// in the language the app shows under cx.
+func NoPolicy(cx *core.Scope) string { return textFor(cx, textNoPolicy) }
+
+// NoPolicy is the package's NoPolicy in the language of msgs.
+func (msgs Messages) NoPolicy() string { return msgs.text(textNoPolicy) }
+
+// DecidedAllowDomain says "Allowed by domain"
+// in the language the app shows under cx.
+func DecidedAllowDomain(cx *core.Scope) string { return textFor(cx, textDecidedAllowDomain) }
+
+// DecidedAllowDomain is the package's DecidedAllowDomain in the language of msgs.
+func (msgs Messages) DecidedAllowDomain() string { return msgs.text(textDecidedAllowDomain) }
+
+// DecidedBlockDomain says "Blocked by domain"
+// in the language the app shows under cx.
+func DecidedBlockDomain(cx *core.Scope) string { return textFor(cx, textDecidedBlockDomain) }
+
+// DecidedBlockDomain is the package's DecidedBlockDomain in the language of msgs.
+func (msgs Messages) DecidedBlockDomain() string { return msgs.text(textDecidedBlockDomain) }
+
+// DecidedBlockCategory says "Blocked by category"
+// in the language the app shows under cx.
+func DecidedBlockCategory(cx *core.Scope) string { return textFor(cx, textDecidedBlockCategory) }
+
+// DecidedBlockCategory is the package's DecidedBlockCategory in the language of msgs.
+func (msgs Messages) DecidedBlockCategory() string { return msgs.text(textDecidedBlockCategory) }
+
+// DecidedNoLocation says "Allowed, from no known location"
+// in the language the app shows under cx.
+func DecidedNoLocation(cx *core.Scope) string { return textFor(cx, textDecidedNoLocation) }
+
+// DecidedNoLocation is the package's DecidedNoLocation in the language of msgs.
+func (msgs Messages) DecidedNoLocation() string { return msgs.text(textDecidedNoLocation) }
+
+// DecidedNoPolicy says "Allowed, no policy matched"
+// in the language the app shows under cx.
+func DecidedNoPolicy(cx *core.Scope) string { return textFor(cx, textDecidedNoPolicy) }
+
+// DecidedNoPolicy is the package's DecidedNoPolicy in the language of msgs.
+func (msgs Messages) DecidedNoPolicy() string { return msgs.text(textDecidedNoPolicy) }
+
+// DecidedAlways says "Blocked for everyone by Cloudflare"
+// in the language the app shows under cx.
+func DecidedAlways(cx *core.Scope) string { return textFor(cx, textDecidedAlways) }
+
+// DecidedAlways is the package's DecidedAlways in the language of msgs.
+func (msgs Messages) DecidedAlways() string { return msgs.text(textDecidedAlways) }
+
+// DecidedSafeSearch says "Sent to safe search"
+// in the language the app shows under cx.
+func DecidedSafeSearch(cx *core.Scope) string { return textFor(cx, textDecidedSafeSearch) }
+
+// DecidedSafeSearch is the package's DecidedSafeSearch in the language of msgs.
+func (msgs Messages) DecidedSafeSearch() string { return msgs.text(textDecidedSafeSearch) }
+
+// DecidedOverride says "Overridden"
+// in the language the app shows under cx.
+func DecidedOverride(cx *core.Scope) string { return textFor(cx, textDecidedOverride) }
+
+// DecidedOverride is the package's DecidedOverride in the language of msgs.
+func (msgs Messages) DecidedOverride() string { return msgs.text(textDecidedOverride) }
+
+// DecidedBlockPolicy says "Blocked by a policy"
+// in the language the app shows under cx.
+func DecidedBlockPolicy(cx *core.Scope) string { return textFor(cx, textDecidedBlockPolicy) }
+
+// DecidedBlockPolicy is the package's DecidedBlockPolicy in the language of msgs.
+func (msgs Messages) DecidedBlockPolicy() string { return msgs.text(textDecidedBlockPolicy) }
+
+// DecidedAllowPolicy says "Allowed by a policy"
+// in the language the app shows under cx.
+func DecidedAllowPolicy(cx *core.Scope) string { return textFor(cx, textDecidedAllowPolicy) }
+
+// DecidedAllowPolicy is the package's DecidedAllowPolicy in the language of msgs.
+func (msgs Messages) DecidedAllowPolicy() string { return msgs.text(textDecidedAllowPolicy) }
+
+// DecidedUnknown says "Unknown"
+// in the language the app shows under cx.
+func DecidedUnknown(cx *core.Scope) string { return textFor(cx, textDecidedUnknown) }
+
+// DecidedUnknown is the package's DecidedUnknown in the language of msgs.
+func (msgs Messages) DecidedUnknown() string { return msgs.text(textDecidedUnknown) }
+
+// DecidedOther says "Decision {n}"
+// in the language the app shows under cx.
+//
+// A decision of Gateway this version has no words for; n is Cloudflare's number for it.
+func DecidedOther(cx *core.Scope, n string) string { return For(cx).DecidedOther(n) }
+
+// DecidedOther is the package's DecidedOther in the language of msgs.
+func (msgs Messages) DecidedOther(n string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DecidedOther(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "decidedOther", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DecidedOther; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "decidedOther", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DecidedOther; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Decision " + msgs.arg(n)
+		case "zh-Hans":
+			return "决定 " + n
+		}
+	}
+}
