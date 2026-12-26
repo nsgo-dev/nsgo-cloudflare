@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"mime"
 	"mime/multipart"
 	"net"
@@ -432,7 +433,7 @@ func workersData(s *Server) {
 			}
 			shares, total = append(shares, share(d.versions[i], v.Percentage)), total+v.Percentage
 		}
-		if total != 100 {
+		if math.Abs(total-100) > 1e-6 {
 			return Refuse(http.StatusBadRequest, 10021, "The percentages of a deployment must add up to 100.")
 		}
 		return Result(deploy(d, time.Now().UTC(), "api", in.Annotations["workers/message"], shares...))
