@@ -232,6 +232,18 @@ func TestOriginHeld(t *testing.T) {
 	}
 }
 
+// TestOriginWidth gives a certificate's lines of 64 characters their room on a desktop.
+func TestOriginWidth(t *testing.T) {
+	app := origin(t, cftest.Demo(), 900)
+	app.WaitFor("id:origin-certificates >> text:api.example.com", 5*time.Second)
+	app.Press("id:origin-certificates >> text:api.example.com")
+	app.WaitFor("id:origin >> text:ECDSA", 5*time.Second)
+	app.Settle()
+	if got := app.Find("id:origin").Bounds().Size.Width; got != 560 {
+		t.Errorf("the dialog is %v wide", got)
+	}
+}
+
 // TestOriginRevoke asks first, says what Cloudflare said, and takes the certificate off the list.
 func TestOriginRevoke(t *testing.T) {
 	s := cftest.Demo()
