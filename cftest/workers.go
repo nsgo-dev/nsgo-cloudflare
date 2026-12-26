@@ -569,6 +569,7 @@ func workersData(s *Server) {
 
 	s.HandleGraphQL("workersInvocationsAdaptive", func(r *Request) Response {
 		var in struct {
+			Query     string
 			Variables struct{ Script, From, To string }
 		}
 		r.Decode(&in)
@@ -577,11 +578,37 @@ func workersData(s *Server) {
 			d = &workersDemo{}
 		}
 		hours, requests, failed := d.numbers(in.Variables.From, in.Variables.To)
-		total := []map[string]any{}
-		if requests > 0 {
-			total = append(total, map[string]any{"sum": map[string]any{"requests": requests, "errors": failed, "subrequests": requests * 2}, "quantiles": map[string]any{"cpuTimeP50": 2140.0, "cpuTimeP99": 18730.0}})
+		// group is runs that take a little longer the more of them there are.
+		group := func(dimensions map[string]any, requests, failed int, slower float64) map[string]any {
+			return map[string]any{"dimensions": dimensions, "sum": map[string]any{"requests": requests, "errors": failed, "subrequests": requests * 2},
+				"quantiles": map[string]any{"cpuTimeP50": 2140 * slower, "cpuTimeP99": 18730 * slower, "wallTimeP50": 23600 * slower, "wallTimeP99": 412000 * slower}}
 		}
-		return workersGraph(map[string]any{"total": total, "hours": hours})
+		total, parts, outcomes := []map[string]any{}, []map[string]any{}, []map[string]any{}
+		if requests > 0 {
+			total = append(total, group(nil, requests, failed, 1))
+			// Those whose client left count as neither.
+			left := requests / 900
+			for status, n := range map[string]int{"success": requests - failed - left, "clientDisconnected": left, "scriptThrewException": failed - failed/7, "exceededResources": failed / 7} {
+				if n > 0 {
+					outcomes = append(outcomes, map[string]any{"dimensions": map[string]any{"status": status}, "sum": map[string]any{"requests": n}})
+				}
+			}
+		}
+		most := 1
+		for _, h := range hours {
+			sum := h["sum"].(map[string]any)
+			at, n, bad := h["dimensions"].(map[string]any)["datetimeHour"].(time.Time).Format(time.RFC3339), sum["requests"].(int), sum["errors"].(int)
+			if strings.Contains(in.Query, "time: date }") {
+				at = at[:len(time.DateOnly)]
+			}
+			if last := len(parts) - 1; last >= 0 && parts[last]["dimensions"].(map[string]any)["time"] == at {
+				had := parts[last]["sum"].(map[string]any)
+				n, bad, parts = n+had["requests"].(int), bad+had["errors"].(int), parts[:last]
+			}
+			most = max(most, n)
+			parts = append(parts, group(map[string]any{"time": at}, n, bad, 0.8+0.3*float64(n)/float64(most)))
+		}
+		return workersGraph(map[string]any{"total": total, "parts": parts, "outcomes": outcomes})
 	})
 	workersCronRuns(s, find)
 	// The account's usage asks for both kinds of requests at once.

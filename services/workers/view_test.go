@@ -105,12 +105,12 @@ func TestDelete(t *testing.T) {
 func TestOverview(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
 	open(t, app, "acme-api", "overview")
-	for _, want := range []string{"id:requests", "text:v30", "text:v31", "text:90%", "text:10%", "text:ada@example.com", "text:2026-11-02", "text:nodejs_compat", "text:KV namespace", "text:Workers AI", "text:customer-uploads"} {
+	for _, want := range []string{"id:metric-requests", "text:v30", "text:v31", "text:90%", "text:10%", "text:ada@example.com", "text:2026-11-02", "text:nodejs_compat", "text:KV namespace", "text:Workers AI", "text:customer-uploads"} {
 		app.WaitFor(want, wait)
 	}
 	app.WaitFor("id:chart", wait)
 	app.Hover("id:chart")
-	app.WaitFor("text:/ · .* requests, /", wait)
+	app.WaitFor("id:reading", wait)
 	app.Press("id:binding-DB")
 	app.WaitFor("id:binding", wait)
 	if !app.Exists("id:binding >> text:7f3c1a52-0f0b-4a8e-9c57-2c5b7a9d1e42") {
@@ -686,7 +686,7 @@ func TestLook(t *testing.T) {
 		shot("list")
 		app.Press("id:script-acme-api")
 		app.WaitFor("text:/^v30$/", wait)
-		app.WaitFor("id:requests", wait)
+		app.WaitFor("id:chart", wait)
 		shot("overview")
 		for _, tab := range tabs {
 			app.Press("id:tab-" + tab)

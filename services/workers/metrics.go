@@ -1,37 +1,86 @@
 package workers
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 )
 
-// Metrics are a script's numbers over a stretch of time.
+// Period is the time a script's numbers cover, up to now.
+type Period uint8
+
+const (
+	// Last24Hours comes by the hour.
+	Last24Hours Period = iota
+	// Last7Days and Last30Days come by the day, in UTC.
+	Last7Days
+	Last30Days
+)
+
+// Series is a number over a period: one of Values from each of Times on, the oldest first and none left out.
+type Series struct {
+	Period Period
+	Times  []time.Time
+	Values []float64
+	// Total is their sum, or for a time that of the whole period, which its parts do not add up to.
+	Total float64
+}
+
+// Metrics are a script's numbers over a period.
 type Metrics struct {
-	Requests, Errors, Subrequests int
-	// CPUP50 and CPUP99 are the CPU time half and 99% of the requests stay under.
-	CPUP50, CPUP99 time.Duration
-	// Hours splits the requests by hour, the oldest first, with the hours that had none.
-	Hours []Hour
+	Requests, Errors, Subrequests Series
+	// CPUP50 and CPUP99 are the CPU time that half and 99% of the runs stay under, WallP50 and WallP99 the time from their start to their end, all in milliseconds.
+	CPUP50, CPUP99, WallP50, WallP99 Series
+	// Outcomes are the ways the runs ended, the most frequent first.
+	Outcomes []Outcome
 }
 
-// Hour is a script's requests in the hour from Start.
-type Hour struct {
-	Start            time.Time
-	Requests, Errors int
+// Outcome is how many runs of a script ended in one way.
+type Outcome struct {
+	// Status is Cloudflare's word: "success", "clientDisconnected", "scriptThrewException", "exceededResources", "internalError" or one that is newer than this package.
+	Status string
+	Runs   int
 }
 
-// metricsQuery asks for the whole stretch, whose quantiles cannot be made of the hours' own, and for each hour.
+// times are the starts of the period's hours or days, with the dimension that groups by them and how it is written.
+func (p Period) times(now time.Time) (times []time.Time, dimension, layout string) {
+	now = now.UTC()
+	if p == Last24Hours {
+		times = make([]time.Time, 24)
+		for i := range times {
+			times[i] = now.Truncate(time.Hour).Add(time.Duration(i-23) * time.Hour)
+		}
+		return times, "datetimeHour", time.RFC3339
+	}
+	times = make([]time.Time, 7)
+	if p == Last30Days {
+		times = make([]time.Time, 30)
+	}
+	for i := range times {
+		times[i] = time.Date(now.Year(), now.Month(), now.Day()+i+1-len(times), 0, 0, 0, 0, time.UTC)
+	}
+	return times, "date", time.DateOnly
+}
+
+// metricsQuery asks for the whole period, whose percentiles cannot be made of its parts' own, for each part, and for how the runs ended.
 const metricsQuery = `query ($account: string, $script: string, $from: string, $to: string) {
   viewer {
     accounts(filter: {accountTag: $account}) {
       total: workersInvocationsAdaptive(limit: 1, filter: {scriptName: $script, datetime_geq: $from, datetime_leq: $to}) {
         sum { requests errors subrequests }
-        quantiles { cpuTimeP50 cpuTimeP99 }
+        quantiles { cpuTimeP50 cpuTimeP99 wallTimeP50 wallTimeP99 }
       }
-      hours: workersInvocationsAdaptive(limit: 1000, filter: {scriptName: $script, datetime_geq: $from, datetime_leq: $to}) {
-        dimensions { datetimeHour }
-        sum { requests errors }
+      parts: workersInvocationsAdaptive(limit: 1000, filter: {scriptName: $script, datetime_geq: $from, datetime_leq: $to}) {
+        dimensions { time: %s }
+        sum { requests errors subrequests }
+        quantiles { cpuTimeP50 cpuTimeP99 wallTimeP50 wallTimeP99 }
+      }
+      outcomes: workersInvocationsAdaptive(limit: 100, filter: {scriptName: $script, datetime_geq: $from, datetime_leq: $to}) {
+        dimensions { status }
+        sum { requests }
       }
     }
   }
@@ -40,31 +89,28 @@ const metricsQuery = `query ($account: string, $script: string, $from: string, $
 // errNoAnalytics is for an answer without the account, which would be wrong to read as no traffic.
 var errNoAnalytics = errors.New("Cloudflare returned no analytics for this account")
 
-// lastHours is the time of the last n hours up to now, the current one included.
-func lastHours(n int) (from, to time.Time) {
-	to = time.Now().UTC()
-	return to.Truncate(time.Hour).Add(-time.Duration(n-1) * time.Hour), to
+// invocations is a group of a script's runs.
+type invocations struct {
+	Dimensions struct{ Time, Status string }
+	Sum        struct{ Requests, Errors, Subrequests float64 }
+	Quantiles  struct{ CPUTimeP50, CPUTimeP99, WallTimeP50, WallTimeP99 float64 }
 }
 
-// Metrics returns the script's numbers for the hours up to now: 24 for the last day, the current hour included. Cloudflare samples the requests of a busy script, so they are close rather than exact.
-func (c *Client) Metrics(ctx context.Context, accountID, script string, hours int) (Metrics, error) {
-	from, to := lastHours(hours)
-	type sum struct{ Requests, Errors, Subrequests int }
+// numbers are those of g in the order of Metrics' series. Cloudflare counts times in microseconds.
+func (g invocations) numbers() [7]float64 {
+	return [7]float64{g.Sum.Requests, g.Sum.Errors, g.Sum.Subrequests, g.Quantiles.CPUTimeP50 / 1000, g.Quantiles.CPUTimeP99 / 1000, g.Quantiles.WallTimeP50 / 1000, g.Quantiles.WallTimeP99 / 1000}
+}
+
+// Metrics returns the script's numbers. Cloudflare samples the runs of a busy script, so they are close rather than exact.
+func (c *Client) Metrics(ctx context.Context, accountID, script string, p Period) (Metrics, error) {
+	now := time.Now().UTC()
+	times, dimension, layout := p.times(now)
 	var got struct {
 		Viewer struct {
-			Accounts []struct {
-				Total []struct {
-					Sum       sum
-					Quantiles struct{ CPUTimeP50, CPUTimeP99 float64 }
-				}
-				Hours []struct {
-					Dimensions struct{ DatetimeHour time.Time }
-					Sum        sum
-				}
-			}
+			Accounts []struct{ Total, Parts, Outcomes []invocations }
 		}
 	}
-	err := c.session.GraphQL(ctx, metricsQuery, map[string]any{"account": accountID, "script": script, "from": from.Format(time.RFC3339), "to": to.Format(time.RFC3339)}, &got)
+	err := c.session.GraphQL(ctx, fmt.Sprintf(metricsQuery, dimension), map[string]any{"account": accountID, "script": script, "from": times[0].Format(time.RFC3339), "to": now.Format(time.RFC3339)}, &got)
 	if err != nil {
 		return Metrics{}, err
 	}
@@ -72,21 +118,28 @@ func (c *Client) Metrics(ctx context.Context, accountID, script string, hours in
 		return Metrics{}, errNoAnalytics
 	}
 	account := got.Viewer.Accounts[0]
-	m := Metrics{Hours: make([]Hour, hours)}
-	for i := range m.Hours {
-		m.Hours[i].Start = from.Add(time.Duration(i) * time.Hour)
-	}
-	for _, h := range account.Hours {
-		if i := int(h.Dimensions.DatetimeHour.Sub(from) / time.Hour); i >= 0 && i < hours {
-			m.Hours[i].Requests += h.Sum.Requests
-			m.Hours[i].Errors += h.Sum.Errors
+	var m Metrics
+	all := [7]*Series{&m.Requests, &m.Errors, &m.Subrequests, &m.CPUP50, &m.CPUP99, &m.WallP50, &m.WallP99}
+	for i, s := range all {
+		*s = Series{Period: p, Times: times, Values: make([]float64, len(times))}
+		if len(account.Total) > 0 {
+			s.Total = account.Total[0].numbers()[i]
 		}
 	}
-	if len(account.Total) > 0 {
-		t := account.Total[0]
-		m.Requests, m.Errors, m.Subrequests = t.Sum.Requests, t.Sum.Errors, t.Sum.Subrequests
-		// CPU times come in microseconds.
-		m.CPUP50, m.CPUP99 = time.Duration(t.Quantiles.CPUTimeP50*float64(time.Microsecond)), time.Duration(t.Quantiles.CPUTimeP99*float64(time.Microsecond))
+	for _, g := range account.Parts {
+		at, err := time.Parse(layout, g.Dimensions.Time)
+		if err != nil {
+			return Metrics{}, fmt.Errorf("reading Cloudflare's analytics: %w", err)
+		}
+		if j := slices.IndexFunc(times, at.Equal); j >= 0 {
+			for i, n := range g.numbers() {
+				all[i].Values[j] = n
+			}
+		}
 	}
+	for _, g := range account.Outcomes {
+		m.Outcomes = append(m.Outcomes, Outcome{Status: g.Dimensions.Status, Runs: int(g.Sum.Requests)})
+	}
+	slices.SortStableFunc(m.Outcomes, func(a, b Outcome) int { return cmp.Compare(b.Runs, a.Runs) })
 	return m, nil
 }

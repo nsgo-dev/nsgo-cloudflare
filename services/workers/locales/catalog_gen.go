@@ -60,7 +60,6 @@ var Parameters = map[string][]string{
 	"AgainstFree":       {"n", "limit"},
 	"DeleteTitle":       {"name"},
 	"ForceText":         {"reason"},
-	"HourNumbers":       {"requests", "errors"},
 	"OnlyExported":      {"destinations"},
 	"VersionNumber":     {"number"},
 	"RollBackTitle":     {"version"},
@@ -106,7 +105,6 @@ type Translation struct {
 	AgainstFree       func(n string, limit string) string
 	DeleteTitle       func(name string) string
 	ForceText         func(reason string) string
-	HourNumbers       func(requests int, errors int) string
 	OnlyExported      func(destinations string) string
 	VersionNumber     func(number string) string
 	RollBackTitle     func(version string) string
@@ -187,6 +185,11 @@ const (
 	textFailed
 	textCpuMedian
 	textCpuP99
+	textWallMedian
+	textWallP99
+	textErrorRate
+	textSubrequests
+	textOutcomes
 	textActiveDeployment
 	textNotDeployed
 	textRuntime
@@ -430,6 +433,11 @@ var keyOfText = [numTexts]string{
 	"failed",
 	"cpuMedian",
 	"cpuP99",
+	"wallMedian",
+	"wallP99",
+	"errorRate",
+	"subrequests",
+	"outcomes",
 	"activeDeployment",
 	"notDeployed",
 	"runtime",
@@ -671,6 +679,11 @@ Succeeded
 Failed
 CPU, median
 CPU, 99th percentile
+Duration, median
+Duration, 99th percentile
+Error rate
+Subrequests
+Outcomes
 Active deployment
 Not deployed
 Runtime
@@ -912,6 +925,11 @@ Worker 已删除
 失败
 CPU 中位数
 CPU 第 99 百分位
+耗时中位数
+耗时第 99 百分位
+错误率
+子请求
+运行结果
 当前部署
 未部署
 运行时
@@ -1186,7 +1204,6 @@ func init() {
 		i18n.MessageSpec{Key: "againstFree", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "limit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forceText", Params: []i18n.Param{{Name: "reason", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "hourNumbers", Params: []i18n.Param{{Name: "requests", Kind: i18n.ParamInt}, {Name: "errors", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "onlyExported", Params: []i18n.Param{{Name: "destinations", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "versionNumber", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rollBackTitle", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
@@ -1266,9 +1283,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ForceText != nil {
 		s.ForceText = t.ForceText
-	}
-	if t.HourNumbers != nil {
-		s.HourNumbers = t.HourNumbers
 	}
 	if t.OnlyExported != nil {
 		s.OnlyExported = t.OnlyExported
@@ -1909,80 +1923,40 @@ func CpuP99(cx *core.Scope) string { return textFor(cx, textCpuP99) }
 // CpuP99 is the package's CpuP99 in the language of msgs.
 func (msgs Messages) CpuP99() string { return msgs.text(textCpuP99) }
 
-// HourNumbers says "{requests, plural, one {# request} other {# requests}}, {errors, plural, one {# error} other {# errors}}"
+// WallMedian says "Duration, median"
 // in the language the app shows under cx.
-func HourNumbers(cx *core.Scope, requests int, errors int) string {
-	return For(cx).HourNumbers(requests, errors)
-}
+func WallMedian(cx *core.Scope) string { return textFor(cx, textWallMedian) }
 
-// HourNumbers is the package's HourNumbers in the language of msgs.
-func (msgs Messages) HourNumbers(requests int, errors int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HourNumbers(requests, errors))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "hourNumbers", requests, errors); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].HourNumbers; f != nil {
-					return f(requests, errors)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "hourNumbers", requests, errors); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].HourNumbers; f != nil {
-					return f(requests, errors)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(requests)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(requests))))
-				b.WriteString(" request")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(requests))))
-				b.WriteString(" requests")
-			}
-			b.WriteString(", ")
-			switch i18n.Cardinal("en", float64(errors)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(errors))))
-				b.WriteString(" error")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(errors))))
-				b.WriteString(" errors")
-			}
-			return b.String()
-		case "zh-Hans":
-			var b strings.Builder
-			switch i18n.Cardinal("zh-Hans", float64(requests)) {
-			default:
-				b.WriteString(i18n.FormatNumber("zh-Hans", float64(requests)))
-				b.WriteString(" 个请求")
-			}
-			b.WriteString("，")
-			switch i18n.Cardinal("zh-Hans", float64(errors)) {
-			default:
-				b.WriteString(i18n.FormatNumber("zh-Hans", float64(errors)))
-				b.WriteString(" 个错误")
-			}
-			return b.String()
-		}
-	}
-}
+// WallMedian is the package's WallMedian in the language of msgs.
+func (msgs Messages) WallMedian() string { return msgs.text(textWallMedian) }
+
+// WallP99 says "Duration, 99th percentile"
+// in the language the app shows under cx.
+func WallP99(cx *core.Scope) string { return textFor(cx, textWallP99) }
+
+// WallP99 is the package's WallP99 in the language of msgs.
+func (msgs Messages) WallP99() string { return msgs.text(textWallP99) }
+
+// ErrorRate says "Error rate"
+// in the language the app shows under cx.
+func ErrorRate(cx *core.Scope) string { return textFor(cx, textErrorRate) }
+
+// ErrorRate is the package's ErrorRate in the language of msgs.
+func (msgs Messages) ErrorRate() string { return msgs.text(textErrorRate) }
+
+// Subrequests says "Subrequests"
+// in the language the app shows under cx.
+func Subrequests(cx *core.Scope) string { return textFor(cx, textSubrequests) }
+
+// Subrequests is the package's Subrequests in the language of msgs.
+func (msgs Messages) Subrequests() string { return msgs.text(textSubrequests) }
+
+// Outcomes says "Outcomes"
+// in the language the app shows under cx.
+func Outcomes(cx *core.Scope) string { return textFor(cx, textOutcomes) }
+
+// Outcomes is the package's Outcomes in the language of msgs.
+func (msgs Messages) Outcomes() string { return msgs.text(textOutcomes) }
 
 // ActiveDeployment says "Active deployment"
 // in the language the app shows under cx.

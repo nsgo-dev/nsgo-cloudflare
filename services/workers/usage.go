@@ -39,7 +39,8 @@ const usageQuery = `query ($account: string, $midnight: string, $from: string, $
 
 // Usage returns what the account's scripts were asked for today and in the last 24 hours, which are those of Metrics. Cloudflare samples busy scripts, so the numbers are close rather than exact, and it may count what it does not bill.
 func (c *Client) Usage(ctx context.Context, accountID string) (Usage, error) {
-	from, to := lastHours(24)
+	to := time.Now().UTC()
+	hours, _, _ := Last24Hours.times(to)
 	type row struct {
 		Dimensions struct{ ScriptName string }
 		Sum        Traffic
@@ -49,7 +50,7 @@ func (c *Client) Usage(ctx context.Context, accountID string) (Usage, error) {
 			Accounts []struct{ Workers, Pages, Scripts []row }
 		}
 	}
-	err := c.session.GraphQL(ctx, usageQuery, map[string]any{"account": accountID, "midnight": to.Truncate(24 * time.Hour).Format(time.RFC3339), "from": from.Format(time.RFC3339), "to": to.Format(time.RFC3339)}, &got)
+	err := c.session.GraphQL(ctx, usageQuery, map[string]any{"account": accountID, "midnight": to.Truncate(24 * time.Hour).Format(time.RFC3339), "from": hours[0].Format(time.RFC3339), "to": to.Format(time.RFC3339)}, &got)
 	if err != nil {
 		return Usage{}, err
 	}

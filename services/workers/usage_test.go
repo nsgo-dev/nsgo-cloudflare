@@ -33,9 +33,9 @@ func TestUsage(t *testing.T) {
 	if err != nil || u.Today == 0 {
 		t.Fatalf("Usage = %+v, %v", u, err)
 	}
-	m, err := c.Metrics(ctx, account, "acme-api", 24)
-	if err != nil || u.Scripts["acme-api"] != (workers.Traffic{Requests: m.Requests, Errors: m.Errors}) {
-		t.Errorf("the list has %+v for a script with %d requests and %d errors, %v", u.Scripts["acme-api"], m.Requests, m.Errors, err)
+	m, err := c.Metrics(ctx, account, "acme-api", workers.Last24Hours)
+	if err != nil || u.Scripts["acme-api"] != (workers.Traffic{Requests: int(m.Requests.Total), Errors: int(m.Errors.Total)}) {
+		t.Errorf("the list has %+v for a script with %v requests and %v errors, %v", u.Scripts["acme-api"], m.Requests.Total, m.Errors.Total, err)
 	}
 
 	counted(s, 61_200, 1_300, `[{"dimensions":{"scriptName":"auth"},"sum":{"requests":7,"errors":2}}]`)

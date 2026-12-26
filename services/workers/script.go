@@ -40,7 +40,7 @@ type scriptPage struct {
 
 	settings    *core.Resource[Settings]
 	observed    *core.Resource[Observability]
-	metrics     *core.Resource[Metrics]
+	figures     *figures
 	deployments *feed[Deployment]
 	versions    *feed[Version]
 	dev         *core.Resource[WorkersDev]
@@ -67,9 +67,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	}
 	s.settings = load(s, p.client.Settings, tabOverview, tabSecrets)
 	s.observed = load(s, p.client.Observability, tabOverview, tabLogs)
-	s.metrics = load(s, func(ctx context.Context, account, script string) (Metrics, error) {
-		return p.client.Metrics(ctx, account, script, 24)
-	}, tabOverview)
+	s.figures = newFigures(s)
 	s.deployments = newFeed(s, p.client.Deployments, func(d Deployment) string { return d.ID }, tabOverview, tabDeployments)
 	s.versions = newFeed(s, p.client.Versions, func(v Version) string { return v.ID }, tabOverview, tabDeployments)
 	s.dev = load(s, p.client.WorkersDev, tabDeployments, tabTriggers)
@@ -83,7 +81,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.archive = newArchive(s)
 
 	parts := map[tab][]loader{
-		tabOverview:    {s.settings, s.observed, s.metrics, s.deployments.first, s.versions.first},
+		tabOverview:    {s.settings, s.observed, s.figures, s.deployments.first, s.versions.first},
 		tabLogs:        {s.archive.first, s.observed},
 		tabDeployments: {s.deployments.first, s.versions.first, s.dev},
 		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
