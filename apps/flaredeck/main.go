@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"os"
 
 	"github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
@@ -56,6 +55,7 @@ type state struct {
 	// appearance is one of appearances, language one of languages, and start the ID of the service to open with: "" is the system's, and for start the last one.
 	appearance, language, start preference[string]
 	sidebar                     preference[arrangement]
+	lock                        lock
 }
 
 // App runs once as the app starts.
@@ -79,7 +79,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		selected: core.NewSignal(app, selected.GetUntracked()), account: core.NewSignal(app, account.GetUntracked()),
 		settingsOpen: core.NewSignal(app, false), category: core.NewSignal(app, ""),
-		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar")}
+		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app)}
 	app.SetLocale(s.language.GetUntracked())
 	s.choosePage()
 	// Losing a preference to a full disk costs the user a click at the next launch, so a failed save stays quiet.
@@ -93,7 +93,12 @@ func open(app *core.Scope, config session.Config, secrets keychain) {
 	app.Effect(func() { app.SetAppearance(appearances[s.appearance.Get()]) })
 	app.Effect(func() { desktop.SetApplicationMenu(app, s.menu()) })
 	desktop.OnQuitRequest(app, s.quit)
-	s.restore(os.Getenv(tokenVariable))
+	if s.lock.after.GetUntracked() > 0 {
+		s.lock.close()
+	} else {
+		s.begin()
+	}
+	s.watch()
 	nsgo.SetMainView(app, s.root)
 }
 
@@ -127,7 +132,11 @@ func (s *state) quit(q *desktop.QuitRequest) {
 		return
 	}
 	q.Cancel()
-	s.confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), locales.Quit(s.app), func(context.Context) error { return nil }, s.app.Quit)
+	confirm := s.confirm
+	if s.lock.locked.GetUntracked() {
+		confirm = s.lock.confirm
+	}
+	confirm.Ask(locales.LeaveTitle(s.app), locales.LeaveText(s.app), locales.Quit(s.app), func(context.Context) error { return nil }, s.app.Quit)
 }
 
 // root is the main window: the sign-in page or the console.
@@ -137,23 +146,35 @@ func (s *state) root(cx *core.Scope) core.Node {
 	kit.CommandsKey.Provide(cx, s.commands)
 	cx.OnKeyWith(settingsShortcut, core.KeyOptions{YieldsToMenu: true, Title: func() string { return locales.Settings(cx) }}, s.openSettings)
 	return core.View{Style: core.Style{FlexGrow: 1, Background: core.ColorBackground, Color: core.ColorText}, Children: []core.Node{
-		s.confirm,
-		core.Func(s.settings),
-		core.Dynamic(func(cx *core.Scope) core.Node {
-			if s.loading.Get() {
-				return nil
+		core.Func(s.lockScreen),
+		// A dialog that opens behind the lock, for an answer that was on its way, would stand over it: nothing shows until it opens.
+		core.View{Style: ui.FillRest, StyleFunc: func() core.Style {
+			if s.lock.locked.Get() {
+				return core.Style{Display: core.DisplayNone}
 			}
-			notice := core.Show{When: func() bool { return s.notice.Get() != "" }, Then: s.noticeBar}
-			ses := s.session.Get()
-			if ses == nil {
-				return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: core.VStack(core.Style{Gap: 16}, core.Func(s.savedLogins), core.HStack(core.Style{JustifyContent: core.JustifyCenter}, core.Func(s.settingsButton))), Config: s.config})
-			}
-			opened := s.opening
-			s.opening = false
-			return core.VStack(ui.FillRest, notice,
-				console.View{Session: ses, ServicesFunc: s.services, Selected: s.selected, Account: s.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(s.settingsButton)}})
-		}),
+			return core.Style{}
+		}, Children: []core.Node{
+			s.confirm,
+			core.Func(s.settings),
+			core.Dynamic(s.view),
+		}},
 	}}
+}
+
+// view is what the settings and the dialogs stand over: the sign-in page or the console.
+func (s *state) view(cx *core.Scope) core.Node {
+	if s.loading.Get() {
+		return nil
+	}
+	notice := core.Show{When: func() bool { return s.notice.Get() != "" }, Then: s.noticeBar}
+	ses := s.session.Get()
+	if ses == nil {
+		return core.VStack(ui.FillRest, notice, console.SignIn{Name: "Flaredeck", Done: s.signedIn, Demo: s.showDemo, Below: core.VStack(core.Style{Gap: 16}, core.Func(s.savedLogins), core.HStack(core.Style{JustifyContent: core.JustifyCenter}, core.Func(s.settingsButton))), Config: s.config})
+	}
+	opened := s.opening
+	s.opening = false
+	return core.VStack(ui.FillRest, notice,
+		console.View{Session: ses, ServicesFunc: s.services, Selected: s.selected, Account: s.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(s.settingsButton)}})
 }
 
 func (s *state) noticeBar(cx *core.Scope) core.Node {
@@ -186,6 +207,15 @@ func (s *state) leaveLabel(cx *core.Scope) string {
 
 // menu is the application menu, following the language, the appearance, who is signed in and what the page in front offers.
 func (s *state) menu() []desktop.MenuItem {
+	window := desktop.MenuItem{Label: locales.Window(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen}}}
+	if s.lock.locked.Get() {
+		// The sign-ins' names are nobody else's business.
+		return []desktop.MenuItem{
+			{Label: "Flaredeck", Items: []desktop.MenuItem{{Role: desktop.MenuAbout}, {Separator: true}, {Role: desktop.MenuHide}, {Role: desktop.MenuHideOthers}, {Role: desktop.MenuShowAll}, {Separator: true}, {Role: desktop.MenuQuit}}},
+			{Label: locales.File(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuClose}}},
+			window,
+		}
+	}
 	var looks []desktop.MenuItem
 	for _, a := range s.appearanceChoices(s.app) {
 		looks = append(looks, desktop.MenuItem{Label: a.label, Checkable: true, Checked: s.appearance.Get() == a.value, OnSelect: func() { s.appearance.Set(a.value) }})
@@ -221,6 +251,6 @@ func (s *state) menu() []desktop.MenuItem {
 		{Label: locales.Edit(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuUndo}, {Role: desktop.MenuRedo}, {Separator: true}, {Role: desktop.MenuCut}, {Role: desktop.MenuCopy}, {Role: desktop.MenuPaste}, {Role: desktop.MenuSelectAll}, {Separator: true}, command(locales.Find(s.app), kit.CommandFind)}},
 		{Label: locales.View(s.app), Items: []desktop.MenuItem{command(locales.Refresh(s.app), kit.CommandRefresh), {Separator: true}, {Label: locales.Appearance(s.app), Items: looks}}},
 		{Label: locales.Go(s.app), Items: visit},
-		{Label: locales.Window(s.app), Items: []desktop.MenuItem{{Role: desktop.MenuMinimize}, {Role: desktop.MenuZoom}, {Role: desktop.MenuToggleFullScreen}}},
+		window,
 	}
 }

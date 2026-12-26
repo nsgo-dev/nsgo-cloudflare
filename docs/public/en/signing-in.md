@@ -109,6 +109,18 @@ Choose **Global API key** and enter the account's email and the key. It can do w
 - Flaredeck opens with the one used last.
 - Signing in with a token that is saved already, such as after rolling it, replaces the saved one.
 
+## Lock Flaredeck
+
+**Settings > Lock when away** asks for Face ID, Touch ID, a fingerprint, Windows Hello or the device's passcode before Flaredeck shows anything. It is off until you choose a time.
+
+- Flaredeck locks at launch, and signs in only once you have unlocked it.
+- It locks after 1, 5 or 15 minutes behind other apps or out of sight, and on a computer also after that long without a key or the pointer being used, or when the computer wakes from sleep.
+- What you were doing is still there after unlocking.
+- Changing the setting asks for the same.
+- **Sign out** on the lock deletes all saved sign-ins from the keychain, for when you cannot unlock.
+
+The setting shows only where the system can ask: not on Linux, and not on a device without a passcode. The lock covers the window. It does not encrypt anything, and the app switcher of a phone may still show what was in the window.
+
 ## Sign in from the environment
 
 When there is no saved sign-in to open, Flaredeck signs in with the token in `CLOUDFLARE_API_TOKEN`, and does not store it:

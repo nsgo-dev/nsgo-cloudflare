@@ -62,6 +62,7 @@ The menu greys out what the page in front does not have. **Go** lists all servic
 - **Appearance**: **System**, **Light** or **Dark**. On a desktop, **View > Appearance** switches it too.
 - **Language**: the system's, English or Simplified Chinese.
 - **Open with**: the service that Flaredeck starts with, or the one you left. On a phone, it starts with the list of services unless you choose one here.
+- **Lock when away**: Flaredeck asks for [who you are](signing-in.md#lock-flaredeck) at launch and after that long away.
 - **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
 - **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
 

@@ -6,6 +6,13 @@ icon:
   apple: ../../assets/AppIcon.icon
   png: ../../assets/icon.png
 
+apple:
+  info:
+    NSFaceIDUsageDescription: Flaredeck asks for Face ID to unlock, when you turn that on in its settings.
+
+android:
+  permissions: [USE_BIOMETRIC]
+
 dev:
   target: native
 
