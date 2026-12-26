@@ -57,7 +57,7 @@ Some take more:
 | `Project` | `pages` | Opens the project of this name over the list |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
 
-`zones.Pages()` has DNS, caching, SSL/TLS, security and speed. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three.
+`zones.Pages()` has DNS, caching, SSL/TLS, security and speed. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three, and [takes yours](#add-a-page-to-each-website).
 
 ## Show the console
 
@@ -74,7 +74,7 @@ console.View{Session: s}
 | `Footer` | Nodes under the sidebar, such as a settings button |
 | `Back` | Leads out of the console, by a button before the account and the system's back. The console asks first when something is not saved |
 
-`console.Services()` returns a slice of your own: filter it by `ID`, or append to it.
+`console.Services()` returns a slice of your own: filter it by `ID`, or append to it. What you pass to it becomes [a page of each website](#add-a-page-to-each-website).
 
 ## Ask before closing
 
@@ -113,6 +113,29 @@ func myConsole(s *session.Session) core.Node {
 - `console.Hold(cx, lost)` has the console ask before it leaves a page while `lost` returns true, as with text not saved.
 - `Permissions` are those of a token that your page needs, such as `{Key: "stream", Type: "edit"}`, for [the sign-in page](#ask-for-the-credentials) to ask for.
 - `Section` and `Title` are functions so that they can follow the language. Services of one section stand together when they follow each other in the slice.
+
+## Add a page to each website
+
+A website's overview opens the console's pages, such as DNS and rules. Pass yours to `console.Services`, and they stand after those:
+
+```go
+func deploys() zones.Page {
+	return zones.Page{
+		ID: "deploys", Title: func(*core.Scope) string { return "Deploys" }, Icon: lucide.Rocket,
+		View: func(_ *session.Session, zone zones.Zone, back func()) core.Node {
+			return console.Page{Title: "Deploys", Back: back, Body: core.Text{Content: zone.Name}}
+		},
+	}
+}
+
+func myConsole(s *session.Session) core.Node {
+	return console.View{Session: s, Services: console.Services(deploys())}
+}
+```
+
+- `ID` must be none that the console has, such as `dns` or `rules`.
+- `Back` of `console.Page` is what the page was given, and puts a back button before the title. If you draw your own title bar, call it from there.
+- To leave some of the console's own out, show `zones.View` as a service of your own, with the `Pages` you choose.
 
 ## Match your app
 
