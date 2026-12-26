@@ -16,7 +16,7 @@ import (
 
 func init() { services = append(services, accessData) }
 
-// accessData answers the account's Access applications, policies, groups, login methods, service tokens, users and login log.
+// accessData answers the account's Access applications, policies, groups, login methods, service tokens, users, login log and organization.
 func accessData(s *Server) {
 	type object = map[string]any
 	// Its own count, so that the other services' IDs stay as they are.
@@ -250,8 +250,23 @@ func accessData(s *Server) {
 	}
 	same := func(o object) object { return o }
 
-	s.Handle("GET "+base+"organizations", func(*Request) Response {
-		return Result(object{"name": "Acme Labs", "auth_domain": "acme.cloudflareaccess.com", "session_duration": "24h"})
+	// The organization. Its flags come as words now and then.
+	organization := object{"name": "Acme Labs", "auth_domain": "acme.cloudflareaccess.com", "session_duration": "24h", "auto_redirect_to_identity": false, "allow_authenticate_via_warp": "false", "is_ui_read_only": false, "user_seat_expiration_inactive_time": "730h", "warp_auth_session_duration": nil,
+		"login_design": object{"header_text": "Sign in to Acme Labs", "footer_text": "Trouble signing in? Ask it@example.com", "background_color": "#1f2937", "text_color": "#f9fafb", "logo_path": "https://example.com/logo.png"}, "created_at": demoTime.Add(-400 * day), "updated_at": demoTime.Add(-20 * day)}
+	s.Handle("GET "+base+"organizations", func(*Request) Response { return Result(organization) })
+	s.Handle("PUT "+base+"organizations", func(r *Request) Response {
+		in := body(r)
+		if text, given := in["session_duration"].(string); given {
+			if d, err := time.ParseDuration(text); err != nil || d < 15*time.Minute || d > 730*time.Hour {
+				return invalid("session_duration must be between 15m and 730h")
+			}
+		}
+		in["auth_domain"], in["created_at"], in["updated_at"] = organization["auth_domain"], organization["created_at"], time.Now().UTC()
+		clear(organization)
+		for k, v := range in {
+			organization[k] = v
+		}
+		return Result(organization)
 	})
 
 	// Login methods. An answer has a mask in place of the client secret, and a request without one leaves it as it is.
