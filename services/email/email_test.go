@@ -429,6 +429,8 @@ func TestEditRule(t *testing.T) {
 	if r := rule(t, c, "support@example.com"); r.Actions[0].Type != email.Drop || r.Name != "Help desk" || r.Priority != 4 {
 		t.Fatalf("the rule is now %+v", r)
 	}
+	// Saving loads the rules again: that load must not bring the next change, or it is no news to the dialog.
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	elsewhere(func(r *email.Rule) { r.Actions = email.Do(email.Worker, "webhooks") })
 	app.Press("text:support@example.com")
 	app.WaitFor("id:rule-form", wait)
