@@ -368,8 +368,8 @@ func TestAddRule(t *testing.T) {
 	app.WaitFor("id:rule-problem", wait)
 	app.Clear("id:rule-address")
 	app.Type("id:rule-address", "jobs@example.org")
-	if got := app.Find("id:rule-problem").Text; !strings.Contains(got, "@example.com") {
-		t.Fatalf("an address of another domain says %q", got)
+	if got := app.Find("id:rule-problem"); !strings.Contains(got.Text, "@example.com") || got.Props.Role != core.RoleAlert {
+		t.Fatalf("an address of another domain says %q as %v", got.Text, got.Props.Role)
 	}
 	app.Clear("id:rule-address")
 	app.Type("id:rule-address", "jobs＠example．com")

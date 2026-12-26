@@ -228,6 +228,9 @@ const (
 	textTime
 	textRule
 	textChecks
+	textCheckPass
+	textCheckFail
+	textCheckNone
 	textSpam
 	textYes
 	textSending
@@ -427,6 +430,9 @@ var keyOfText = [numTexts]string{
 	"time",
 	"rule",
 	"checks",
+	"checkPass",
+	"checkFail",
+	"checkNone",
 	"spam",
 	"yes",
 	"sending",
@@ -523,7 +529,7 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksSpamYesSendingSending domainsNo sending domainsAdd domainDomainCloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass.Domain addedTurn on sending…RemoveDomain removedSend a test message…Test messageSubjectTextContinueSend this message?SendAcceptedQueuedBouncedSuppressedThis account's plan has no Email Sending. Nothing was sent.Sending is off for this website or account. Nothing was sent.Cloudflare has paused Email Sending for this account. Nothing was sent.This account's plan sends only to its verified destination addresses. Nothing was sent.Suppressed addressesFind an addressNo suppressed addressesNo address matchesAdded by handReported as spamHard bounceSoft bounceCloudflare's policyAll domainsApplies toExpiresNeverNoteOnly Cloudflare Support can remove this entry.Mail can then be sent to it again.Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now.Its owner reported your mail as spam. Send to it again only if they asked for it.Address removedAuthenticationEditAdd SPF recordEdit SPF recordAdd DMARC recordEdit DMARC recordServers that may sendWrite one on each line: a domain whose servers may send, an address or a range, or a term such as mx.Mail from other serversFailsSuspiciousNeutralAllowedNot saidMail that fails the checksDelivered as usualTreated as spamRejectedOn subdomainsThe sameSend reports toWrite one email address on each line.RecordRecord savedThe record was changed elsewhere. Refresh, then try again.Only one DMARC record may stand at a name. Delete the others among the DNS records.The CNAME record takes the DMARC record from another name. Change it there.DNS lookupsCheckingNot checkedA DNS lookup failedAn included domain has no SPF recordAn SPF record is not validA domain is not validThe records include each otherAn entry is not validToo large to checkDMARC reportsSend to CloudflareAdd Cloudflare's addressSend DMARC reports to Cloudflare?DMARC reports are onDMARC reports are offThere is no DMARC record.The CNAME record leads to no DMARC record.The DMARC record does not name Cloudflare's address.A domain that is to get the reports has not allowed them.",
+var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules matchAddressActionNameEnabledAll other addressesEvery addressDropAdd ruleEdit ruleCatch-all ruleForwardWorkerDestinationNo verified addressChoose an addressAdd a destination…WorkerNo Worker handles emailChoose a WorkerAnother rule has this address.MatchesStateOnOffThis rule comes from a Worker's Wrangler configuration. Change it there.This rule is edited in the Cloudflare dashboard.Rule savedRule deletedDelete this rule?Its mail then follows the other rules.This rule was changed elsewhere. Refresh, then try again.No destination addressesAdd addressEmail addressVerifiedPendingAddedWaiting for the link Cloudflare mailed to this address to be opened.Rules that forward to it are disabled, on every website of the account.Address deletedEmail RoutingStatusMisconfiguredNot set upEmail Routing is offThe DNS records need attentionTurn onEmail Routing is onTurn offEmail Routing is offTurn off Email Routing?ShowRecord lockLockedUnlockedLockUnlockRecords lockedRecords unlockedUnlock the DNS records?DNS recordsFoundMissingDiffersAdd missing recordsRecords addedOnly one SPF record may stand at a name. Merge them into one.The website's own DNS records could not be read, so none is checked.Other mail serversEmail Routing does not work beside these MX records. Delete them among the DNS records first.ActivityForwarded or handledForwardedHandledDeliveredDroppedRejectedFailedDelivery failedErrorUnknownRecent messagesNo messagesLoad moreOutcomeAll outcomesReasonFromToNo senderNo subjectTimeRuleChecksPassedFailedNoneSpamYesSendingSending domainsNo sending domainsAdd domainDomainCloudflare adds MX, SPF and DKIM records for it. Without a DMARC record it also adds one with the policy to reject, which other services that send as this domain have to pass.Domain addedTurn on sending…RemoveDomain removedSend a test message…Test messageSubjectTextContinueSend this message?SendAcceptedQueuedBouncedSuppressedThis account's plan has no Email Sending. Nothing was sent.Sending is off for this website or account. Nothing was sent.Cloudflare has paused Email Sending for this account. Nothing was sent.This account's plan sends only to its verified destination addresses. Nothing was sent.Suppressed addressesFind an addressNo suppressed addressesNo address matchesAdded by handReported as spamHard bounceSoft bounceCloudflare's policyAll domainsApplies toExpiresNeverNoteOnly Cloudflare Support can remove this entry.Mail can then be sent to it again.Its server refused mail for good. Sending to it again hurts your domain's reputation unless it works now.Its owner reported your mail as spam. Send to it again only if they asked for it.Address removedAuthenticationEditAdd SPF recordEdit SPF recordAdd DMARC recordEdit DMARC recordServers that may sendWrite one on each line: a domain whose servers may send, an address or a range, or a term such as mx.Mail from other serversFailsSuspiciousNeutralAllowedNot saidMail that fails the checksDelivered as usualTreated as spamRejectedOn subdomainsThe sameSend reports toWrite one email address on each line.RecordRecord savedThe record was changed elsewhere. Refresh, then try again.Only one DMARC record may stand at a name. Delete the others among the DNS records.The CNAME record takes the DMARC record from another name. Change it there.DNS lookupsCheckingNot checkedA DNS lookup failedAn included domain has no SPF recordAn SPF record is not validA domain is not validThe records include each otherAn entry is not validToo large to checkDMARC reportsSend to CloudflareAdd Cloudflare's addressSend DMARC reports to Cloudflare?DMARC reports are onDMARC reports are offThere is no DMARC record.The CNAME record leads to no DMARC record.The DMARC record does not name Cloudflare's address.A domain that is to get the reports has not allowed them.",
 	[]uint16{
 		5, 5, 12, 8, 12, 14, 7, 6, 4, 7, 19, 13, 4, 8, 9, 14,
 		7, 6, 11, 19, 17, 20, 6, 23, 15, 30, 7, 5, 2, 3, 72, 48,
@@ -531,17 +537,17 @@ var textsEn = i18n.NewTexts("EmailRulesDestinationsSettingsSearch rulesNo rules 
 		13, 10, 20, 30, 7, 19, 8, 20, 23, 4, 11, 6, 8, 4, 6, 14,
 		16, 23, 11, 5, 7, 7, 19, 13, 61, 68, 18, 93, 8, 20, 9, 7,
 		9, 7, 8, 6, 15, 5, 7, 15, 11, 9, 7, 12, 6, 4, 2, 9,
-		10, 4, 4, 6, 4, 3, 7, 15, 18, 10, 6, 175, 12, 18, 6, 14,
-		22, 12, 7, 4, 8, 18, 4, 8, 6, 7, 10, 59, 61, 71, 87, 20,
-		15, 23, 18, 13, 16, 11, 11, 19, 11, 10, 7, 5, 4, 46, 34, 105,
-		81, 15, 14, 4, 14, 15, 16, 17, 21, 101, 23, 5, 10, 7, 7, 8,
-		26, 18, 15, 8, 13, 8, 15, 37, 6, 12, 58, 83, 75, 11, 8, 11,
-		19, 36, 26, 21, 30, 21, 18, 13, 18, 24, 33, 20, 21, 25, 42, 52,
-		57,
+		10, 4, 4, 6, 6, 6, 4, 4, 3, 7, 15, 18, 10, 6, 175, 12,
+		18, 6, 14, 22, 12, 7, 4, 8, 18, 4, 8, 6, 7, 10, 59, 61,
+		71, 87, 20, 15, 23, 18, 13, 16, 11, 11, 19, 11, 10, 7, 5, 4,
+		46, 34, 105, 81, 15, 14, 4, 14, 15, 16, 17, 21, 101, 23, 5, 10,
+		7, 7, 8, 26, 18, 15, 8, 13, 8, 15, 37, 6, 12, 58, 83, 75,
+		11, 8, 11, 19, 36, 26, 21, 30, 21, 18, 13, 18, 24, 33, 20, 21,
+		25, 42, 52, 57,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证垃圾邮件是发送发送域名没有发送域名添加域名域名Cloudflare 会为它添加 MX、SPF 和 DKIM 记录。如果没有 DMARC 记录，还会添加一条策略为拒绝的记录，其他以此域名发信的服务也必须通过它。域名已添加开启发送…移除域名已移除发送测试邮件…测试邮件主题正文继续发送这封邮件？发送已接受排队中已退回已禁止发送此账户的套餐不包含 Email Sending。邮件未发送。此网站或账户已关闭发送。邮件未发送。Cloudflare 已暂停此账户的 Email Sending。邮件未发送。此账户的套餐只能发送到已验证的目标地址。邮件未发送。禁止发送的地址查找地址没有禁止发送的地址没有匹配的地址手动添加被举报为垃圾邮件硬退信软退信Cloudflare 策略所有域名适用于到期时间永不备注只有 Cloudflare 支持团队能移除此条目。之后可以再次向它发送邮件。它的服务器曾永久拒收邮件。除非地址现在可用，否则再次发送会损害域名信誉。它的主人曾把你的邮件举报为垃圾邮件。只有在对方要求时才应再次发送。地址已移除身份验证编辑添加 SPF 记录编辑 SPF 记录添加 DMARC 记录编辑 DMARC 记录可以发送的服务器每行一项：允许其服务器发送的域名、IP 地址或地址段，或 mx 这样的条目。来自其他服务器的邮件不通过可疑不作判断允许未说明未通过检查的邮件照常投递视为垃圾邮件拒收子域名相同报告发送到每行写一个邮箱地址。记录记录已保存记录已在别处更改。请刷新后重试。同一名称下只能有一条 DMARC 记录。请在 DNS 记录中删除其余的。CNAME 记录使用另一个名称下的 DMARC 记录。请在那里更改。DNS 查询正在检查未检查一次 DNS 查询失败包含的域名没有 SPF 记录有一条 SPF 记录无效有一个域名无效记录互相包含有一个条目无效记录太大，无法检查DMARC 报告发送给 Cloudflare添加 Cloudflare 的地址将 DMARC 报告发送给 Cloudflare？DMARC 报告已开启DMARC 报告已关闭没有 DMARC 记录。CNAME 记录指向的名称下没有 DMARC 记录。DMARC 记录中没有 Cloudflare 的地址。接收报告的域名尚未允许接收。",
+var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规则没有匹配的规则地址操作名称启用其他所有地址所有地址丢弃添加规则编辑规则Catch-all 规则转发Worker目标地址没有已验证的地址选择地址添加目标地址…Worker没有处理邮件的 Worker选择 Worker已有规则使用此地址。匹配状态开启关闭此规则来自某个 Worker 的 Wrangler 配置，请在那里更改。此规则需要在 Cloudflare 控制台中编辑。规则已保存规则已删除删除这条规则？之后它的邮件由其他规则处理。此规则已在别处更改。请刷新后重试。没有目标地址添加地址邮箱地址已验证待验证添加时间Cloudflare 已向此地址发送确认链接，尚未打开。账户下所有网站中转发到此地址的规则都会被停用。地址已删除电子邮件路由状态配置有误未设置电子邮件路由已关闭DNS 记录需要处理开启电子邮件路由已开启关闭电子邮件路由已关闭关闭电子邮件路由？查看记录锁定已锁定未锁定锁定解锁记录已锁定记录已解锁解锁 DNS 记录？DNS 记录已配置缺失不一致添加缺失的记录记录已添加同一名称下只能有一条 SPF 记录，请合并为一条。无法读取网站自身的 DNS 记录，因此未作检查。其他邮件服务器存在这些 MX 记录时电子邮件路由无法工作。请先在 DNS 记录中删除它们。活动已转发或处理已转发已处理已送达已丢弃已拒收失败投递失败错误未知最近的邮件没有邮件加载更多结果全部结果原因发件人收件人无发件人无主题时间规则验证通过未通过无垃圾邮件是发送发送域名没有发送域名添加域名域名Cloudflare 会为它添加 MX、SPF 和 DKIM 记录。如果没有 DMARC 记录，还会添加一条策略为拒绝的记录，其他以此域名发信的服务也必须通过它。域名已添加开启发送…移除域名已移除发送测试邮件…测试邮件主题正文继续发送这封邮件？发送已接受排队中已退回已禁止发送此账户的套餐不包含 Email Sending。邮件未发送。此网站或账户已关闭发送。邮件未发送。Cloudflare 已暂停此账户的 Email Sending。邮件未发送。此账户的套餐只能发送到已验证的目标地址。邮件未发送。禁止发送的地址查找地址没有禁止发送的地址没有匹配的地址手动添加被举报为垃圾邮件硬退信软退信Cloudflare 策略所有域名适用于到期时间永不备注只有 Cloudflare 支持团队能移除此条目。之后可以再次向它发送邮件。它的服务器曾永久拒收邮件。除非地址现在可用，否则再次发送会损害域名信誉。它的主人曾把你的邮件举报为垃圾邮件。只有在对方要求时才应再次发送。地址已移除身份验证编辑添加 SPF 记录编辑 SPF 记录添加 DMARC 记录编辑 DMARC 记录可以发送的服务器每行一项：允许其服务器发送的域名、IP 地址或地址段，或 mx 这样的条目。来自其他服务器的邮件不通过可疑不作判断允许未说明未通过检查的邮件照常投递视为垃圾邮件拒收子域名相同报告发送到每行写一个邮箱地址。记录记录已保存记录已在别处更改。请刷新后重试。同一名称下只能有一条 DMARC 记录。请在 DNS 记录中删除其余的。CNAME 记录使用另一个名称下的 DMARC 记录。请在那里更改。DNS 查询正在检查未检查一次 DNS 查询失败包含的域名没有 SPF 记录有一条 SPF 记录无效有一个域名无效记录互相包含有一个条目无效记录太大，无法检查DMARC 报告发送给 Cloudflare添加 Cloudflare 的地址将 DMARC 报告发送给 Cloudflare？DMARC 报告已开启DMARC 报告已关闭没有 DMARC 记录。CNAME 记录指向的名称下没有 DMARC 记录。DMARC 记录中没有 Cloudflare 的地址。接收报告的域名尚未允许接收。",
 	[]uint16{
 		12, 6, 12, 6, 12, 21, 6, 6, 6, 6, 18, 12, 6, 12, 12, 16,
 		6, 6, 12, 24, 12, 21, 6, 28, 13, 30, 6, 6, 6, 6, 72, 51,
@@ -549,13 +555,13 @@ var textsZhHans = i18n.NewTexts("电子邮件规则目标地址设置搜索规�
 		12, 9, 27, 22, 6, 27, 6, 27, 27, 6, 12, 9, 9, 6, 6, 15,
 		15, 20, 10, 9, 6, 9, 21, 15, 65, 62, 21, 96, 6, 18, 9, 9,
 		9, 9, 9, 6, 12, 6, 6, 15, 12, 12, 6, 12, 6, 9, 9, 12,
-		9, 6, 6, 6, 12, 3, 6, 12, 18, 12, 6, 181, 15, 15, 6, 15,
-		21, 12, 6, 6, 6, 21, 6, 9, 9, 9, 15, 62, 54, 67, 78, 21,
-		12, 27, 21, 12, 24, 9, 9, 17, 12, 9, 12, 6, 6, 51, 39, 108,
-		99, 15, 12, 6, 17, 17, 19, 19, 24, 100, 30, 9, 6, 12, 6, 9,
-		24, 12, 18, 6, 9, 6, 15, 30, 6, 15, 48, 84, 76, 10, 12, 9,
-		23, 32, 26, 21, 18, 21, 27, 12, 20, 27, 39, 21, 21, 22, 52, 45,
-		42,
+		9, 6, 6, 6, 6, 9, 3, 12, 3, 6, 12, 18, 12, 6, 181, 15,
+		15, 6, 15, 21, 12, 6, 6, 6, 21, 6, 9, 9, 9, 15, 62, 54,
+		67, 78, 21, 12, 27, 21, 12, 24, 9, 9, 17, 12, 9, 12, 6, 6,
+		51, 39, 108, 99, 15, 12, 6, 17, 17, 19, 19, 24, 100, 30, 9, 6,
+		12, 6, 9, 24, 12, 18, 6, 9, 6, 15, 30, 6, 15, 48, 84, 76,
+		10, 12, 9, 23, 32, 26, 21, 18, 21, 27, 12, 20, 27, 39, 21, 21,
+		22, 52, 45, 42,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -2053,6 +2059,31 @@ func Checks(cx *core.Scope) string { return textFor(cx, textChecks) }
 
 // Checks is the package's Checks in the language of msgs.
 func (msgs Messages) Checks() string { return msgs.text(textChecks) }
+
+// CheckPass says "Passed"
+// in the language the app shows under cx.
+//
+// The result of a message's SPF, DKIM or DMARC check, as are the next two.
+func CheckPass(cx *core.Scope) string { return textFor(cx, textCheckPass) }
+
+// CheckPass is the package's CheckPass in the language of msgs.
+func (msgs Messages) CheckPass() string { return msgs.text(textCheckPass) }
+
+// CheckFail says "Failed"
+// in the language the app shows under cx.
+func CheckFail(cx *core.Scope) string { return textFor(cx, textCheckFail) }
+
+// CheckFail is the package's CheckFail in the language of msgs.
+func (msgs Messages) CheckFail() string { return msgs.text(textCheckFail) }
+
+// CheckNone says "None"
+// in the language the app shows under cx.
+//
+// The sender's domain has no such record or signature to check.
+func CheckNone(cx *core.Scope) string { return textFor(cx, textCheckNone) }
+
+// CheckNone is the package's CheckNone in the language of msgs.
+func (msgs Messages) CheckNone() string { return msgs.text(textCheckNone) }
 
 // Spam says "Spam"
 // in the language the app shows under cx.

@@ -248,8 +248,10 @@ func (p *page) ruleDialog(cx *core.Scope) core.Node {
 			example += "@" + d
 		}
 		fields = append(fields, core.VStack(core.Style{Gap: 6},
-			kit.TextField(locales.Address(cx), f.address, ui.Input{Placeholder: example, AutoFocus: old.ID == "", KeyboardType: core.KeyboardEmail, MaxLength: MaxAddress, TestID: "rule-address"}),
-			core.Show{When: func() bool { return problem() != "" }, Then: func(*core.Scope) core.Node { return caption("rule-problem", problem) }}))
+			kit.TextField(locales.Address(cx), f.address, ui.Input{Placeholder: example, AutoFocus: old.ID == "", KeyboardType: core.KeyboardEmail, MaxLength: MaxAddress, Invalid: func() bool { return problem() != "" }, TestID: "rule-address"}),
+			core.Show{When: func() bool { return problem() != "" }, Then: func(*core.Scope) core.Node {
+				return core.Text{ContentFunc: problem, Role: core.RoleAlert, TestID: "rule-problem", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorDanger})}
+			}}))
 	}
 	fields = append(fields,
 		kit.Field{Label: locales.Action(cx), Control: ui.Tabs[string]{Variant: ui.TabsSegmented, Equal: true, Value: f.kind.Get, Label: locales.Action(cx), TestID: "rule-action",

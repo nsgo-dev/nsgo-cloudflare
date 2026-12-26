@@ -273,9 +273,9 @@ func (a *activity) info(cx *core.Scope) core.Node {
 	if m.ID != "" {
 		rows = append(rows, kit.Value(cx, "Message-ID", func() string { return m.ID }))
 	}
-	add(&checks, "SPF", m.SPF)
-	add(&checks, "DKIM", m.DKIM)
-	add(&checks, "DMARC", m.DMARC)
+	add(&checks, "SPF", checkText(cx, m.SPF))
+	add(&checks, "DKIM", checkText(cx, m.DKIM))
+	add(&checks, "DMARC", checkText(cx, m.DMARC))
 	if m.Spam {
 		add(&checks, locales.Spam(cx), locales.Yes(cx))
 	}
@@ -288,6 +288,19 @@ func (a *activity) info(cx *core.Scope) core.Node {
 		children = append(children, ui.FormSection{Title: locales.Checks(cx), Children: checks})
 	}
 	return kit.Info{Open: a.open, Title: title, TestID: "message-info", Children: tall(children...)}
+}
+
+// checkText is what a check found, in Cloudflare's own word where this package has none.
+func checkText(cx *core.Scope, result string) string {
+	switch result {
+	case "pass":
+		return locales.CheckPass(cx)
+	case "fail":
+		return locales.CheckFail(cx)
+	case "none":
+		return locales.CheckNone(cx)
+	}
+	return result
 }
 
 // actionWord is what a rule did with a message, in Cloudflare's own word where it is none of a rule's.
