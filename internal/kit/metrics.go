@@ -4,7 +4,7 @@ import (
 	"math"
 	"strconv"
 	"time"
-	"unicode/utf8"
+	"unicode"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/base/plot"
@@ -52,6 +52,8 @@ type Metric struct {
 type Metrics struct {
 	Period *core.Signal[Period]
 	All    []Metric
+	// Untitled leaves the section's title out of sight, where a tab says it already.
+	Untitled bool
 	// metric is the index of the selected one, and hover the point under the pointer, -1 for none.
 	metric, hover *core.Signal[int]
 	width         *core.Signal[core.Points]
@@ -116,9 +118,13 @@ func (m *Metrics) narrow() bool { return m.width.Get() < CompactWidth }
 
 // Render implements core.Node.
 func (m *Metrics) Render(cx *core.Scope) core.Node {
+	var title core.Node = core.Text{Content: locales.Metrics(cx), Role: core.RoleHeader, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})}
+	if m.Untitled {
+		title = core.Spacer()
+	}
 	return core.VStack(core.Style{Gap: 8},
 		core.HStack(core.Style{Padding: core.Edges{Left: 12}, JustifyContent: core.JustifySpaceBetween},
-			core.Text{Content: locales.Metrics(cx), Role: core.RoleHeader, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium})},
+			title,
 			ui.Tabs[Period]{Size: ui.SizeSmall, Label: locales.PeriodLabel(cx), Value: m.Period.Get, OnChange: m.Period.Set, Options: []ui.Option[Period]{
 				{Value: Last24Hours, Label: locales.Hours24(cx), TestID: "period-day"}, {Value: Last7Days, Label: locales.Days7(cx), TestID: "period-week"}, {Value: Last30Days, Label: locales.Days30(cx), TestID: "period-month"}}}),
 		core.View{Style: core.Style{Gap: 14}, OnLayout: func(b core.Bounds) { m.width.Set(b.Size.Width) }, Children: []core.Node{
@@ -161,7 +167,7 @@ func (m *Metrics) totals(cx *core.Scope) core.Node {
 			return core.Style{GridTemplateColumns: "minmax(0, 4fr) minmax(0, 4fr) minmax(0, 5fr)"}
 		case m.narrow():
 			return core.Style{GridTemplateColumns: columns(min(n, 2))}
-		case n == 5 || n == 6:
+		case n == 6:
 			// Four would leave the second row half empty.
 			return core.Style{GridTemplateColumns: columns(3)}
 		case n == 5:
@@ -171,6 +177,19 @@ func (m *Metrics) totals(cx *core.Scope) core.Node {
 			return core.Style{GridTemplateColumns: columns(min(n, 4))}
 		}
 	}}
+}
+
+// axisWidth is about how wide the axis writes s: a Chinese character takes a whole square, all else a little over half of one.
+func axisWidth(s string) core.Points {
+	w := core.Points(0)
+	for _, r := range s {
+		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
+			w += 10.5
+		} else {
+			w += 6.5
+		}
+	}
+	return w
 }
 
 func (m *Metrics) chart(cx *core.Scope, one Metric, get func() Series) core.Node {
@@ -184,11 +203,11 @@ func (m *Metrics) chart(cx *core.Scope, one Metric, get func() Series) core.Node
 	}
 	ticks := core.NewMemoFunc(cx, func() []float64 { _, most := peak(); return ticksTo(most, one.Bytes, one.Whole) }, nil)
 	gutter := core.NewMemo(cx, func() core.Points {
-		longest := 0
+		longest := core.Points(0)
 		for _, v := range ticks.Get() {
-			longest = max(longest, utf8.RuneCountInString(one.brief(cx, v)))
+			longest = max(longest, axisWidth(one.brief(cx, v)))
 		}
-		return core.Points(longest)*6.5 + 10
+		return longest + 10
 	})
 	// reading is point i in words.
 	reading := func(i int) string {
@@ -250,9 +269,9 @@ func pointTime(cx *core.Scope, hourly bool, t time.Time, long bool) string {
 	skeleton := "MMMd"
 	switch {
 	case hourly && long:
-		t, skeleton = t.Local(), "MMMdj"
+		t, skeleton = t.Local(), "MMMdjmm"
 	case hourly:
-		t, skeleton = t.Local(), "j"
+		t, skeleton = t.Local(), "jmm"
 	case long:
 		return Date(cx, t, "MMMEd") + " UTC"
 	}
