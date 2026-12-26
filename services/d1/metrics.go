@@ -99,6 +99,9 @@ type group struct {
 	} `json:"max"`
 }
 
+// errNoAnalytics is an answer without the account, which would be wrong to read as no traffic.
+var errNoAnalytics = errors.New("Cloudflare returned no analytics for this account")
+
 // groups gives each every group of the answer with its place among times, -1 for one of the time before them, and returns those of the whole period.
 func (c *Client) groups(ctx context.Context, accountID, databaseID string, p Period, before time.Duration, dataset, fields, more string, each func(i int, g group)) (times []time.Time, whole []group, err error) {
 	now := time.Now().UTC()
@@ -116,8 +119,7 @@ func (c *Client) groups(ctx context.Context, accountID, databaseID string, p Per
 		return nil, nil, err
 	}
 	if len(data.Viewer.Accounts) == 0 {
-		// Reading this as no traffic would be wrong.
-		return nil, nil, errors.New("Cloudflare returned no analytics for this account")
+		return nil, nil, errNoAnalytics
 	}
 	index := map[int64]int{}
 	for i, t := range times {
