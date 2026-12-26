@@ -26,7 +26,7 @@ export: "Export zone file…"
 import: "Import zone file…"
 imported:
   message: "{n, plural, one {# record added} other {# records added}}"
-importLong: "The file is over 32 MB. Import it in parts."
+importLong: "The file is over 256 KB. Import it in parts."
 saved: "Record saved"
 deleted: "Record deleted"
 changed: "This record was changed elsewhere. Refresh, then try again."
