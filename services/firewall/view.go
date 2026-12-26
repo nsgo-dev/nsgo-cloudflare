@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View shows a zone's custom rules, IP access rules, rate limiting rules, managed rules, bot settings and security events, and edits all but the events. It fills what holds it.
+// View shows a zone's custom rules, IP access rules, rate limiting rules, managed rules, bot settings, security.txt and security events, and edits all but the events. It fills what holds it.
 type View struct {
 	Session *session.Session
 	ZoneID  string
@@ -42,8 +42,12 @@ const (
 	tabEvents  = "events"
 )
 
-// route is a page of the stack: the tabs, or the form of a rule of phase, which has no ID when it is new. In the phase ManagedRules it is one of Cloudflare's sets, or an exception to them.
+// pageSecurityTxt is a page the first one's menu leads to.
+const pageSecurityTxt = "security-txt"
+
+// route is a page of the stack: the tabs, one the menu leads to, or the form of a rule of phase, which has no ID when it is new. In the phase ManagedRules it is one of Cloudflare's sets, or an exception to them.
 type route struct {
+	page      string
 	phase     string
 	rule      Rule
 	set       *ManagedSet
@@ -83,6 +87,9 @@ func (v View) build(cx *core.Scope) core.Node {
 	p.events = newEventsTab(p)
 	return core.View{Style: ui.FillRest, Children: []core.Node{
 		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
+			if r.page == pageSecurityTxt {
+				return newSecurityTxtPage(p, cx).screen(cx)
+			}
 			switch r.phase {
 			case customPhase:
 				return newRulePage(p.custom, cx, r.rule).screen(cx)
@@ -178,10 +185,10 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}
 		return core.Group{}
 	})
-	address, onEvents := kit.DashFirewall.In(p.AccountID, p.ZoneName), func() bool { return p.tab.Get() == tabEvents }
-	menu := core.Show{When: func() bool { return address != "" || onEvents() }, Then: func(cx *core.Scope) core.Node {
-		return kit.DashboardMenu(cx, address, core.Show{When: onEvents, Then: p.events.exportItem})
-	}}
+	menu := kit.More(core.NewSignal(cx, false), locales.More(cx),
+		core.Show{When: func() bool { return p.tab.Get() == tabEvents }, Then: p.events.exportItem},
+		ui.MenuItem{Text: locales.SecurityTxt(cx), Icon: lucide.FileText, TestID: "open-" + pageSecurityTxt, OnSelect: func() { p.nav.Push(route{page: pageSecurityTxt}) }},
+		kit.InDashboard(cx, kit.DashFirewall.In(p.AccountID, p.ZoneName)))
 	return kit.Page{Title: locales.Title(cx), TestID: "firewall", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), menu, add}}.Screen(cx)
 }
 

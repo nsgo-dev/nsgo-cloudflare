@@ -285,6 +285,28 @@ const (
 	textSensitivityMedium
 	textSensitivityHigh
 	textParanoia
+	textMore
+	textSecurityTxt
+	textNoSecurityTxt
+	textSetUp
+	textSecurityTxtOn
+	textSecurityAddress
+	textSecurityContact
+	textSecurityContactRule
+	textSecurityExpires
+	textExpired
+	textSecurityLanguages
+	textSecurityPolicy
+	textSecurityKeys
+	textAcknowledgments
+	textHiring
+	textCanonical
+	textSecurityLinkRule
+	textSecurityTxtChanged
+	textSecurityTxtSaved
+	textDeleteSecurityTxt
+	textDeleteSecurityTxtTitle
+	textDeleteSecurityTxtText
 	numTexts
 )
 
@@ -477,6 +499,28 @@ var keyOfText = [numTexts]string{
 	"sensitivityMedium",
 	"sensitivityHigh",
 	"paranoia",
+	"more",
+	"securityTxt",
+	"noSecurityTxt",
+	"setUp",
+	"securityTxtOn",
+	"securityAddress",
+	"securityContact",
+	"securityContactRule",
+	"securityExpires",
+	"expired",
+	"securityLanguages",
+	"securityPolicy",
+	"securityKeys",
+	"acknowledgments",
+	"hiring",
+	"canonical",
+	"securityLinkRule",
+	"securityTxtChanged",
+	"securityTxtSaved",
+	"deleteSecurityTxt",
+	"deleteSecurityTxtTitle",
+	"deleteSecurityTxtText",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -667,6 +711,28 @@ Low, score 60 and up
 Medium, score 40 and up
 High, score 25 and up
 Paranoia level
+More
+security.txt
+No security.txt
+Set up
+Answer with this file
+Address
+Contact
+An email address, a phone number with its country code or a page with HTTPS.
+Expires
+Expired
+Languages
+Disclosure policy
+Encryption keys
+Acknowledgments
+Security jobs
+Address of the file
+A link with HTTPS, or another address with its scheme.
+The file was changed elsewhere. Close this and refresh, then try again.
+security.txt saved
+Delete security.txt
+Delete security.txt?
+Requests for it go to the origin. This cannot be undone.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -857,6 +923,28 @@ DDoS 防护
 中，分数达到 40
 高，分数达到 25
 偏执级别
+更多
+security.txt
+没有 security.txt
+设置
+用此文件应答
+地址
+联系方式
+电子邮件地址、带国家代码的电话号码或 HTTPS 页面。
+到期日
+已过期
+语言
+披露政策
+加密密钥
+致谢
+安全职位
+文件地址
+HTTPS 链接，或带协议名的其他地址。
+此文件已在别处更改。请关闭并刷新后重试。
+security.txt 已保存
+删除 security.txt
+删除 security.txt？
+对它的请求将转到源站。此操作无法撤消。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -3074,3 +3162,157 @@ func Paranoia(cx *core.Scope) string { return textFor(cx, textParanoia) }
 
 // Paranoia is the package's Paranoia in the language of msgs.
 func (msgs Messages) Paranoia() string { return msgs.text(textParanoia) }
+
+// More says "More"
+// in the language the app shows under cx.
+func More(cx *core.Scope) string { return textFor(cx, textMore) }
+
+// More is the package's More in the language of msgs.
+func (msgs Messages) More() string { return msgs.text(textMore) }
+
+// SecurityTxt says "security.txt"
+// in the language the app shows under cx.
+func SecurityTxt(cx *core.Scope) string { return textFor(cx, textSecurityTxt) }
+
+// SecurityTxt is the package's SecurityTxt in the language of msgs.
+func (msgs Messages) SecurityTxt() string { return msgs.text(textSecurityTxt) }
+
+// NoSecurityTxt says "No security.txt"
+// in the language the app shows under cx.
+func NoSecurityTxt(cx *core.Scope) string { return textFor(cx, textNoSecurityTxt) }
+
+// NoSecurityTxt is the package's NoSecurityTxt in the language of msgs.
+func (msgs Messages) NoSecurityTxt() string { return msgs.text(textNoSecurityTxt) }
+
+// SetUp says "Set up"
+// in the language the app shows under cx.
+func SetUp(cx *core.Scope) string { return textFor(cx, textSetUp) }
+
+// SetUp is the package's SetUp in the language of msgs.
+func (msgs Messages) SetUp() string { return msgs.text(textSetUp) }
+
+// SecurityTxtOn says "Answer with this file"
+// in the language the app shows under cx.
+func SecurityTxtOn(cx *core.Scope) string { return textFor(cx, textSecurityTxtOn) }
+
+// SecurityTxtOn is the package's SecurityTxtOn in the language of msgs.
+func (msgs Messages) SecurityTxtOn() string { return msgs.text(textSecurityTxtOn) }
+
+// SecurityAddress says "Address"
+// in the language the app shows under cx.
+func SecurityAddress(cx *core.Scope) string { return textFor(cx, textSecurityAddress) }
+
+// SecurityAddress is the package's SecurityAddress in the language of msgs.
+func (msgs Messages) SecurityAddress() string { return msgs.text(textSecurityAddress) }
+
+// SecurityContact says "Contact"
+// in the language the app shows under cx.
+func SecurityContact(cx *core.Scope) string { return textFor(cx, textSecurityContact) }
+
+// SecurityContact is the package's SecurityContact in the language of msgs.
+func (msgs Messages) SecurityContact() string { return msgs.text(textSecurityContact) }
+
+// SecurityContactRule says "An email address, a phone number with its country code or a page with HTTPS."
+// in the language the app shows under cx.
+func SecurityContactRule(cx *core.Scope) string { return textFor(cx, textSecurityContactRule) }
+
+// SecurityContactRule is the package's SecurityContactRule in the language of msgs.
+func (msgs Messages) SecurityContactRule() string { return msgs.text(textSecurityContactRule) }
+
+// SecurityExpires says "Expires"
+// in the language the app shows under cx.
+func SecurityExpires(cx *core.Scope) string { return textFor(cx, textSecurityExpires) }
+
+// SecurityExpires is the package's SecurityExpires in the language of msgs.
+func (msgs Messages) SecurityExpires() string { return msgs.text(textSecurityExpires) }
+
+// Expired says "Expired"
+// in the language the app shows under cx.
+func Expired(cx *core.Scope) string { return textFor(cx, textExpired) }
+
+// Expired is the package's Expired in the language of msgs.
+func (msgs Messages) Expired() string { return msgs.text(textExpired) }
+
+// SecurityLanguages says "Languages"
+// in the language the app shows under cx.
+func SecurityLanguages(cx *core.Scope) string { return textFor(cx, textSecurityLanguages) }
+
+// SecurityLanguages is the package's SecurityLanguages in the language of msgs.
+func (msgs Messages) SecurityLanguages() string { return msgs.text(textSecurityLanguages) }
+
+// SecurityPolicy says "Disclosure policy"
+// in the language the app shows under cx.
+func SecurityPolicy(cx *core.Scope) string { return textFor(cx, textSecurityPolicy) }
+
+// SecurityPolicy is the package's SecurityPolicy in the language of msgs.
+func (msgs Messages) SecurityPolicy() string { return msgs.text(textSecurityPolicy) }
+
+// SecurityKeys says "Encryption keys"
+// in the language the app shows under cx.
+func SecurityKeys(cx *core.Scope) string { return textFor(cx, textSecurityKeys) }
+
+// SecurityKeys is the package's SecurityKeys in the language of msgs.
+func (msgs Messages) SecurityKeys() string { return msgs.text(textSecurityKeys) }
+
+// Acknowledgments says "Acknowledgments"
+// in the language the app shows under cx.
+func Acknowledgments(cx *core.Scope) string { return textFor(cx, textAcknowledgments) }
+
+// Acknowledgments is the package's Acknowledgments in the language of msgs.
+func (msgs Messages) Acknowledgments() string { return msgs.text(textAcknowledgments) }
+
+// Hiring says "Security jobs"
+// in the language the app shows under cx.
+func Hiring(cx *core.Scope) string { return textFor(cx, textHiring) }
+
+// Hiring is the package's Hiring in the language of msgs.
+func (msgs Messages) Hiring() string { return msgs.text(textHiring) }
+
+// Canonical says "Address of the file"
+// in the language the app shows under cx.
+func Canonical(cx *core.Scope) string { return textFor(cx, textCanonical) }
+
+// Canonical is the package's Canonical in the language of msgs.
+func (msgs Messages) Canonical() string { return msgs.text(textCanonical) }
+
+// SecurityLinkRule says "A link with HTTPS, or another address with its scheme."
+// in the language the app shows under cx.
+func SecurityLinkRule(cx *core.Scope) string { return textFor(cx, textSecurityLinkRule) }
+
+// SecurityLinkRule is the package's SecurityLinkRule in the language of msgs.
+func (msgs Messages) SecurityLinkRule() string { return msgs.text(textSecurityLinkRule) }
+
+// SecurityTxtChanged says "The file was changed elsewhere. Close this and refresh, then try again."
+// in the language the app shows under cx.
+func SecurityTxtChanged(cx *core.Scope) string { return textFor(cx, textSecurityTxtChanged) }
+
+// SecurityTxtChanged is the package's SecurityTxtChanged in the language of msgs.
+func (msgs Messages) SecurityTxtChanged() string { return msgs.text(textSecurityTxtChanged) }
+
+// SecurityTxtSaved says "security.txt saved"
+// in the language the app shows under cx.
+func SecurityTxtSaved(cx *core.Scope) string { return textFor(cx, textSecurityTxtSaved) }
+
+// SecurityTxtSaved is the package's SecurityTxtSaved in the language of msgs.
+func (msgs Messages) SecurityTxtSaved() string { return msgs.text(textSecurityTxtSaved) }
+
+// DeleteSecurityTxt says "Delete security.txt"
+// in the language the app shows under cx.
+func DeleteSecurityTxt(cx *core.Scope) string { return textFor(cx, textDeleteSecurityTxt) }
+
+// DeleteSecurityTxt is the package's DeleteSecurityTxt in the language of msgs.
+func (msgs Messages) DeleteSecurityTxt() string { return msgs.text(textDeleteSecurityTxt) }
+
+// DeleteSecurityTxtTitle says "Delete security.txt?"
+// in the language the app shows under cx.
+func DeleteSecurityTxtTitle(cx *core.Scope) string { return textFor(cx, textDeleteSecurityTxtTitle) }
+
+// DeleteSecurityTxtTitle is the package's DeleteSecurityTxtTitle in the language of msgs.
+func (msgs Messages) DeleteSecurityTxtTitle() string { return msgs.text(textDeleteSecurityTxtTitle) }
+
+// DeleteSecurityTxtText says "Requests for it go to the origin. This cannot be undone."
+// in the language the app shows under cx.
+func DeleteSecurityTxtText(cx *core.Scope) string { return textFor(cx, textDeleteSecurityTxtText) }
+
+// DeleteSecurityTxtText is the package's DeleteSecurityTxtText in the language of msgs.
+func (msgs Messages) DeleteSecurityTxtText() string { return msgs.text(textDeleteSecurityTxtText) }
