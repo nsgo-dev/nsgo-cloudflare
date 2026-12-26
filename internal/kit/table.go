@@ -25,6 +25,8 @@ type Column[T any] struct {
 	Flex  float32
 	// Mono sets IDs, addresses and code in the monospaced face, End lines numbers up at the column's end.
 	Mono, End bool
+	// Lines is how many lines its text may take, 1 when 0, for one that a single line cuts before it says anything.
+	Lines int
 	// Trailing keeps the column at the row's end when the row stacks, as for a status; the others go under the first one, on one line.
 	Trailing bool
 	// Wide leaves the column out when the row stacks.
@@ -125,7 +127,7 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 		out.acts = func(i int) []Act { return t.Acts(at(i)) }
 	}
 	for _, c := range t.Columns {
-		to := column{title: c.Title, width: c.Width, flex: c.Flex, mono: c.Mono, end: c.End, trailing: c.Trailing, wide: c.Wide}
+		to := column{title: c.Title, lines: max(c.Lines, 1), width: c.Width, flex: c.Flex, mono: c.Mono, end: c.End, trailing: c.Trailing, wide: c.Wide}
 		if c.Text != nil {
 			to.text = func(i int) string { return c.Text(at(i)) }
 		}
@@ -157,6 +159,7 @@ type column struct {
 	draw                      func(cx *core.Scope, index func() int) core.Node
 	width                     core.Points
 	flex                      float32
+	lines                     int
 	mono, end, trailing, wide bool
 }
 
@@ -347,14 +350,17 @@ func (c column) cell(cx *core.Scope, index func() int, style core.Style) core.No
 	if c.mono {
 		style = style.Merge(core.Style{FontFamily: ui.Mono, FontSize: 12})
 	}
-	return core.Text{ContentFunc: func() string { return c.text(index()) }, MaxLines: 1, Style: style}
+	return core.Text{ContentFunc: func() string { return c.text(index()) }, MaxLines: c.lines, Style: style}
 }
 
 func (t table) wideRow(cx *core.Scope, index func() int) []core.Node {
 	var cells []core.Node
-	for i, c := range t.columns {
+	named := false
+	for _, c := range t.columns {
 		style := ui.TypeBody
-		if i == 0 {
+		// The row's name is the first column's text; one before it without either holds a checkbox.
+		if !named && (c.title != "" || c.text != nil) {
+			named = true
 			style = ui.TypeLabel
 		} else {
 			style = style.Merge(core.Style{Color: core.ColorTextMuted})

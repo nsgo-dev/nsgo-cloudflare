@@ -191,18 +191,12 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 
 // tabs choose what the first page lists. They scroll sideways where they do not fit, as on a phone.
 func (p *page) tabs(cx *core.Scope) core.Node {
-	labels := map[string]*core.Ref{}
 	option := func(tab, label string) ui.Option[string] {
-		labels[tab] = &core.Ref{}
-		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab}
 	}
 	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
 		option(tabPolicies, locales.Policies(cx)), option(tabWebhooks, locales.Webhooks(cx)), option(tabPagerDuty, locales.PagerDuty(cx)), option(tabHistory, locales.History(cx))}}
-	cx.Effect(func() {
-		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
-	})
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
-		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
+	return kit.Strip(cx, list)
 }
 
 // typeOf is the alert type id, false while the types are not known or when the account may no longer use it.
