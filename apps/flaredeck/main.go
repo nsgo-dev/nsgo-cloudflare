@@ -38,14 +38,17 @@ type state struct {
 	demo    *core.Signal[bool]
 	// loading holds the first view back until the keychain answered.
 	loading *core.Signal[bool]
-	// notice is what the app says once about the keychain, such as that it refused the credentials.
+	// link is the one to follow once it can be.
+	link *core.Signal[*link]
+	// notice is what the app says once, such as that the keychain refused the credentials.
 	notice *core.Signal[string]
 	// incidents are those that Cloudflare works on, and known the IDs of those that the user closed.
 	incidents *core.Signal[[]incident]
 	known     *core.Signal[[]string]
 	windows   []*window
-	// storedService and storedAccount are where the next launch opens.
-	storedService, storedAccount *core.Persisted[string]
+	// storedPlace and storedAccount are where the next launch opens.
+	storedPlace   *core.Persisted[console.Place]
+	storedAccount *core.Persisted[string]
 	// all are the services there are, which sidebar arranges, and category is the part of the settings that shows.
 	all      []console.Service
 	category *core.Signal[string]
@@ -73,7 +76,7 @@ type keychain interface {
 func open(app *core.Scope, config session.Config, secrets keychain) *state {
 	app.SetTheme(theme())
 	saved := core.NewPersisted(app, "logins", logins{}, core.PersistOptions{})
-	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), all: console.Services(), storedService: core.NewPersisted(app, "console.service", "", core.PersistOptions{}), storedAccount: core.NewPersisted(app, "console.account", "", core.PersistOptions{}),
+	s := &state{app: app, config: config, secrets: secrets, session: core.NewSignal[*session.Session](app, nil), demo: core.NewSignal(app, false), loading: core.NewSignal(app, true), notice: core.NewSignal(app, ""), incidents: core.NewSignalFunc[[]incident](app, nil, nil), known: core.NewSignalFunc[[]string](app, nil, nil), all: console.Services(), link: core.NewSignal[*link](app, nil), storedPlace: core.NewPersisted(app, "console.place", console.Place{}, core.PersistOptions{}), storedAccount: core.NewPersisted(app, "console.account", "", core.PersistOptions{}),
 		logins: core.NewSignalFunc(app, saved.GetUntracked(), nil), loginsStored: saved, opened: map[string]*session.Session{},
 		category:   core.NewSignal(app, ""),
 		appearance: newPreference[string](app, "appearance"), language: newPreference[string](app, "language"), start: newPreference[string](app, "start"), sidebar: newPreference[arrangement](app, "sidebar"), lock: newLock(app), proxy: newProxy(app)}
@@ -81,7 +84,12 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 		s.config.HTTPClient = &http.Client{Transport: s.proxy.road}
 	}
 	app.SetLocale(s.language.GetUntracked())
-	first := s.newWindow(app, s.storedService.GetUntracked(), s.storedAccount.GetUntracked())
+	place := s.storedPlace.GetUntracked()
+	if place.Service == "" {
+		// Versions before links kept no more than the service.
+		place.Service = core.NewPersisted(app, "console.service", "", core.PersistOptions{}).GetUntracked()
+	}
+	first := s.newWindow(app, place, s.storedAccount.GetUntracked())
 	first.choosePage()
 	app.Effect(func() { app.SetAppearance(appearances[s.appearance.Get()]) })
 	desktop.OnQuitRequest(app, s.quit)
@@ -91,6 +99,7 @@ func open(app *core.Scope, config session.Config, secrets keychain) *state {
 		s.begin()
 	}
 	s.watch()
+	s.followLinks()
 	nsgo.SetMainView(app, first.root)
 	return s
 }
@@ -171,7 +180,7 @@ func (w *window) view(cx *core.Scope) core.Node {
 	opened := w.opening
 	w.opening = false
 	return core.VStack(ui.FillRest, bars,
-		below(under, console.View{Session: ses, ServicesFunc: w.services, Selected: w.selected, Account: w.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(w.settingsButton)}}))
+		below(under, console.View{Session: ses, ServicesFunc: w.services, Place: w.place, Link: linkTo, Account: w.account, Opened: opened, TestID: "console", Footer: []core.Node{core.Func(w.settingsButton)}}))
 }
 
 // below is content under a bar that shows while shown holds, and has the top of the safe area to itself then.
@@ -257,8 +266,10 @@ func (w *window) menu() []desktop.MenuItem {
 			visit = append(visit, desktop.MenuItem{Separator: true})
 		}
 		section = v.Section(w.app)
-		visit = append(visit, desktop.MenuItem{Label: v.Title(w.app), Shortcut: console.ServiceShortcut(i), Radio: true, Checked: visitable && w.selected.Get() == v.ID, Disabled: !visitable, OnSelect: func() { w.visit(v.ID) }})
+		visit = append(visit, desktop.MenuItem{Label: v.Title(w.app), Shortcut: console.ServiceShortcut(i), Radio: true, Checked: visitable && w.place.Get().Service == v.ID, Disabled: !visitable, OnSelect: func() { w.visit(v.ID) }})
 	}
+	visit = append(visit, desktop.MenuItem{Separator: true}, desktop.MenuItem{Label: locales.CopyLink(w.app), Disabled: !visitable, OnSelect: w.copyLink},
+		desktop.MenuItem{Label: locales.PasteLink(w.app), Disabled: !visitable, OnSelect: w.pasteLink})
 	add := []desktop.MenuItem{command(locales.New(w.app), kit.CommandNew)}
 	if w.more() {
 		add = append(add, desktop.MenuItem{Label: locales.NewWindow(w.app), Shortcut: windowShortcut, Disabled: w.session.Get() == nil, OnSelect: w.openAnother})

@@ -56,9 +56,17 @@ They are in the menus too, and work on a tablet or phone with a keyboard.
 
 The menu greys out what the page in front does not have. **Go** lists all services.
 
+## Links
+
+**Copy link** in a page's menu copies a `flaredeck://` link to that service or item, for a note or a runbook. Opening one shows the page, and changes nothing. Flaredeck switches to the link's account when your sign-in reaches it, waits until you are signed in and past the lock, and asks first when something is not saved.
+
+On a desktop, **Go > Open copied link** also takes an address of Cloudflare's dashboard, such as `https://dash.cloudflare.com/<account>/example.com/dns/records`, and shows the same page in Flaredeck. An address of `dash.cloudflare.com` that you click still opens in the browser.
+
+The next launch opens where you left, at the item too.
+
 ## More than one window
 
-On Windows and Linux, **File > New window** opens another window with the same sign-in, at the service of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.
+On Windows and Linux, **File > New window** opens another window with the same sign-in, at the page of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.
 
 ## Settings
 

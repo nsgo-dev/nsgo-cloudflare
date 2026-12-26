@@ -160,6 +160,10 @@ const (
 	textReport
 	textCopyVersion
 	textVersion
+	textCopyLink
+	textPasteLink
+	textLinkUnknown
+	textLinkElsewhere
 	numTexts
 )
 
@@ -230,6 +234,10 @@ var keyOfText = [numTexts]string{
 	"report",
 	"copyVersion",
 	"version",
+	"copyLink",
+	"pasteLink",
+	"linkUnknown",
+	"linkElsewhere",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -298,6 +306,10 @@ https://nsgo.dev/cloudflare/docs/
 Report a problem
 Copy version and system
 Version
+Copy link to this page
+Open copied link
+This link leads to no page of Flaredeck.
+This link leads to an account that the sign-in in use does not reach.
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -366,6 +378,10 @@ https://nsgo.dev/zh/cloudflare/docs/
 报告问题
 复制版本和系统信息
 版本
+复制此页面的链接
+打开已复制的链接
+该链接指向的页面在 Flaredeck 中不存在。
+该链接所属的账户不在当前登录的访问范围内。
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1458,3 +1474,31 @@ func Version(cx *core.Scope) string { return textFor(cx, textVersion) }
 
 // Version is the package's Version in the language of msgs.
 func (msgs Messages) Version() string { return msgs.text(textVersion) }
+
+// CopyLink says "Copy link to this page"
+// in the language the app shows under cx.
+func CopyLink(cx *core.Scope) string { return textFor(cx, textCopyLink) }
+
+// CopyLink is the package's CopyLink in the language of msgs.
+func (msgs Messages) CopyLink() string { return msgs.text(textCopyLink) }
+
+// PasteLink says "Open copied link"
+// in the language the app shows under cx.
+func PasteLink(cx *core.Scope) string { return textFor(cx, textPasteLink) }
+
+// PasteLink is the package's PasteLink in the language of msgs.
+func (msgs Messages) PasteLink() string { return msgs.text(textPasteLink) }
+
+// LinkUnknown says "This link leads to no page of Flaredeck."
+// in the language the app shows under cx.
+func LinkUnknown(cx *core.Scope) string { return textFor(cx, textLinkUnknown) }
+
+// LinkUnknown is the package's LinkUnknown in the language of msgs.
+func (msgs Messages) LinkUnknown() string { return msgs.text(textLinkUnknown) }
+
+// LinkElsewhere says "This link leads to an account that the sign-in in use does not reach."
+// in the language the app shows under cx.
+func LinkElsewhere(cx *core.Scope) string { return textFor(cx, textLinkElsewhere) }
+
+// LinkElsewhere is the package's LinkElsewhere in the language of msgs.
+func (msgs Messages) LinkElsewhere() string { return msgs.text(textLinkElsewhere) }

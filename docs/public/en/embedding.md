@@ -74,12 +74,15 @@ console.View{Session: s}
 | `Services` | What the sidebar lists, `console.Services()` when nil |
 | `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
 | `Place` | A signal with where the user is: the service, the item open in it and the page of a website. Setting it leads there without a question: let a [`Leaver`](#ask-before-closing) ask before that |
+| `Link` | Gives the address, in a URL scheme of your app, of a place in an account. The menus of the pages then have **Copy link** |
 | `ServicesFunc` | The services as a function, for an app whose user hides or orders them while the console shows |
 | `Opened` | Starts a phone with the selected service instead of the sidebar |
 | `Footer` | Nodes under the sidebar, such as a settings button |
 | `Back` | Leads out of the console, by a button before the account and the system's back. The console asks first when something is not saved |
 
 `console.Services()` returns a slice of your own: filter it by `ID`, or append to it. What you pass to it becomes [a page of each website](#add-a-page-to-each-website).
+
+`console.ParseDashboardURL` turns an address of Cloudflare's dashboard into a `Place` and the account it names, for an app that takes one the user pasted.
 
 ## Ask before closing
 

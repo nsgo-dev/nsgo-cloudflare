@@ -122,6 +122,7 @@ const (
 	textOpenInDashboard
 	textNotFound
 	textNotFoundText
+	textCopyLink
 	numTexts
 )
 
@@ -162,6 +163,7 @@ var keyOfText = [numTexts]string{
 	"openInDashboard",
 	"notFound",
 	"notFoundText",
+	"copyLink",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -200,6 +202,7 @@ More
 Open in dashboard
 Not found
 It may have been deleted, or is in another account.
+Copy link
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -238,6 +241,7 @@ Cloudflare 不接受当前凭据，请重新登录。
 在 Cloudflare 控制台打开
 找不到该项目
 它可能已被删除，或在其他账户里。
+复制链接
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1037,3 +1041,10 @@ func NotFoundText(cx *core.Scope) string { return textFor(cx, textNotFoundText) 
 
 // NotFoundText is the package's NotFoundText in the language of msgs.
 func (msgs Messages) NotFoundText() string { return msgs.text(textNotFoundText) }
+
+// CopyLink says "Copy link"
+// in the language the app shows under cx.
+func CopyLink(cx *core.Scope) string { return textFor(cx, textCopyLink) }
+
+// CopyLink is the package's CopyLink in the language of msgs.
+func (msgs Messages) CopyLink() string { return msgs.text(textCopyLink) }

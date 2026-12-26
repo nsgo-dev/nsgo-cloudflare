@@ -8,6 +8,7 @@ import (
 	"github.com/nsgo-dev/nsgo/desktop"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/apps/flaredeck/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/console"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 )
 
@@ -21,8 +22,9 @@ type window struct {
 	commands     *kit.Commands
 	settingsOpen *core.Signal[bool]
 	// spoken counts the languages chosen in the window's settings, each of which builds its console anew.
-	spoken            *core.Signal[int]
-	selected, account *core.Signal[string]
+	spoken  *core.Signal[int]
+	place   *core.Signal[console.Place]
+	account *core.Signal[string]
 	// self is the system's window, nil on a phone.
 	self *desktop.Window
 	// opening says that the next console starts with the page of start rather than with the sidebar.
@@ -31,9 +33,9 @@ type window struct {
 
 const windowShortcut = "mod+shift+n"
 
-// newWindow is one that lives as long as cx, at the page of service in account.
-func (s *state) newWindow(cx *core.Scope, service, account string) *window {
-	w := &window{state: s, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), selected: core.NewSignal(cx, service), account: core.NewSignal(cx, account)}
+// newWindow is one that lives as long as cx, at place in account.
+func (s *state) newWindow(cx *core.Scope, place console.Place, account string) *window {
+	w := &window{state: s, holds: &kit.Holds{}, confirm: kit.NewConfirm(cx), overLock: kit.NewConfirm(cx), commands: kit.NewCommands(cx), settingsOpen: core.NewSignal(cx, false), spoken: core.NewSignal(cx, 0), place: core.NewSignal(cx, place), account: core.NewSignal(cx, account)}
 	s.windows = append(s.windows, w)
 	return w
 }
@@ -53,16 +55,22 @@ func (w *window) openAnother() {
 		}
 		return true
 	})
-	service, account := w.selected.GetUntracked(), w.account.GetUntracked()
-	desktop.OpenWindow(w.app, options, func(cx *core.Scope) core.Node { return w.newWindow(cx, service, account).root(cx) })
+	place, account := w.place.GetUntracked(), w.account.GetUntracked()
+	desktop.OpenWindow(w.app, options, func(cx *core.Scope) core.Node { return w.newWindow(cx, place, account).root(cx) })
 }
 
 // follow keeps up with the window that cx is in: the place it has for the next launch, its menu, and its end.
 func (w *window) follow(cx *core.Scope) {
 	// Losing the place to a full disk costs the user a click at the next launch, so a failed save stays quiet.
-	cx.Effect(func() { _ = w.storedService.Set(w.selected.Get()) })
 	cx.Effect(func() {
-		// The sample account is not one to come back to.
+		place := w.place.Get()
+		if w.demo.Get() {
+			// The sample account has nothing to come back to.
+			place = console.Place{Service: place.Service}
+		}
+		_ = w.storedPlace.Set(place)
+	})
+	cx.Effect(func() {
 		if id := w.account.Get(); !w.demo.Get() {
 			_ = w.storedAccount.Set(id)
 		}
@@ -113,9 +121,13 @@ func (w *window) holding() bool { return core.Untracked(w.app, w.holds.Any) }
 
 func (s *state) unsaved() bool { return slices.ContainsFunc(s.windows, (*window).holding) }
 
-// leaveAccount has every window start with the first account of who signs in next.
+// leaveAccount has every window start with the first account of who signs in next, at the first page of its service.
 func (s *state) leaveAccount() {
 	for _, w := range s.windows {
 		w.account.Set("")
+		w.leaveItem()
 	}
 }
+
+// leaveItem forgets what is open of the service, which belongs to the account.
+func (w *window) leaveItem() { w.place.Set(console.Place{Service: w.place.GetUntracked().Service}) }
