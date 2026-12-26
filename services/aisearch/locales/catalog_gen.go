@@ -102,6 +102,7 @@ const (
 	textLinks
 	textWebsiteNote
 	textState
+	textReady
 	textOff
 	textPaused
 	textCreated
@@ -118,6 +119,7 @@ const (
 	textInterval
 	textByHand
 	textBySchedule
+	textCompleted
 	textSettings
 	textEmbeddingModel
 	textAnswerModel
@@ -206,6 +208,7 @@ var keyOfText = [numTexts]string{
 	"links",
 	"websiteNote",
 	"state",
+	"ready",
 	"off",
 	"paused",
 	"created",
@@ -222,6 +225,7 @@ var keyOfText = [numTexts]string{
 	"interval",
 	"byHand",
 	"bySchedule",
+	"completed",
 	"settings",
 	"embeddingModel",
 	"answerModel",
@@ -308,6 +312,7 @@ Sitemap
 Sitemap and links
 The domain has to be on this account.
 State
+Ready
 Off
 Paused
 Created
@@ -324,6 +329,7 @@ Under way
 Interval
 Started by hand
 Scheduled
+Completed
 Settings
 Embedding model
 Answers written by
@@ -410,6 +416,7 @@ D1 数据库
 站点地图和链接
 域名必须在这个账户中。
 状态
+就绪
 已停用
 已暂停
 创建时间
@@ -426,6 +433,7 @@ D1 数据库
 间隔
 手动
 定时
+已完成
 设置
 嵌入模型
 回答模型
@@ -818,6 +826,13 @@ func State(cx *core.Scope) string { return textFor(cx, textState) }
 // State is the package's State in the language of msgs.
 func (msgs Messages) State() string { return msgs.text(textState) }
 
+// Ready says "Ready"
+// in the language the app shows under cx.
+func Ready(cx *core.Scope) string { return textFor(cx, textReady) }
+
+// Ready is the package's Ready in the language of msgs.
+func (msgs Messages) Ready() string { return msgs.text(textReady) }
+
 // Off says "Off"
 // in the language the app shows under cx.
 func Off(cx *core.Scope) string { return textFor(cx, textOff) }
@@ -931,6 +946,15 @@ func BySchedule(cx *core.Scope) string { return textFor(cx, textBySchedule) }
 
 // BySchedule is the package's BySchedule in the language of msgs.
 func (msgs Messages) BySchedule() string { return msgs.text(textBySchedule) }
+
+// Completed says "Completed"
+// in the language the app shows under cx.
+//
+// How a sync ended.
+func Completed(cx *core.Scope) string { return textFor(cx, textCompleted) }
+
+// Completed is the package's Completed in the language of msgs.
+func (msgs Messages) Completed() string { return msgs.text(textCompleted) }
 
 // Settings says "Settings"
 // in the language the app shows under cx.
