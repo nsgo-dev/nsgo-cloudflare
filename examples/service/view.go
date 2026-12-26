@@ -46,7 +46,7 @@ func (v View) Render(cx *core.Scope) core.Node {
 			switch {
 			case failed.Get():
 				return core.VStack(core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Padding: core.All(16), Gap: 12},
-					core.Text{Content: session.Message(ranges.Err()), Role: core.RoleAlert, TestID: "failure"},
+					core.Text{ContentFunc: func() string { return console.Explain(cx, ranges.Err()) }, Role: core.RoleAlert, TestID: "failure"},
 					ui.Button{Text: "Try again", OnPress: ranges.Refetch, TestID: "retry"})
 			case loaded.Get():
 				return ui.List{Label: "Cloudflare IPs", Count: func() int { return len(all()) }, Style: ui.FillRest, TestID: "ranges",

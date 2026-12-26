@@ -150,6 +150,16 @@ func myConsole(s *session.Session) core.Node {
 - `Section` 和 `Title` 是函数，因此可以跟随语言变化。同一分组的服务要在切片里相邻，才会排在一起。
 - [`examples/service`](../../../examples/service/view.go) 的页面会加载要显示的内容，失败后可以重试。[两个可以运行的示例](../../../console/example_test.go)分别加入了自己的服务和网站页面。
 
+### 说明请求为什么失败
+
+`console.Explain(cx, err)` 返回控制台页面对失败的说明，使用用户的语言，例如令牌缺少权限、Cloudflare 要求等待五分钟、没有收到应答。其他情况则返回 Cloudflare 的原话：
+
+```go
+core.Text{ContentFunc: func() string { return console.Explain(cx, records.Err()) }}
+```
+
+没有错误时返回空字符串。代码要判断失败的类型时，用 [`session.KindOf`](clients.md#处理失败)。
+
 ## 给每个网站添加页面
 
 网站的概览页会打开控制台自带的页面，例如 DNS 和规则。把你的页面传给 `console.Services`，它们会排在这些页面之后：
