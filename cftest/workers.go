@@ -756,7 +756,9 @@ func (d *workersDemo) numbers(from, to string) (hours []map[string]any, requests
 
 // workersSocket is a tail's connection: the runs that are due when it is read.
 type workersSocket struct {
-	host   string
+	host string
+	// runs are told over and over.
+	runs   []func(host string) map[string]any
 	sent   int
 	closed chan struct{}
 }
@@ -769,7 +771,7 @@ type stream = interface {
 	Close() error
 }
 
-// DialSocket opens the socket of a tail, or of a connector's log, which tells of a few runs or lines at once and of another every few seconds, so a demo's live log moves without a network. The clients of packages workers and tunnels find it on their session's transport.
+// DialSocket opens the socket of a script's or a Pages deployment's tail, or of a connector's log, which tells of a few runs or lines at once and of another every few seconds, so a demo's live log moves without a network. The clients of packages workers, pages and tunnels find it on their session's transport.
 func (s *Server) DialSocket(ctx context.Context, address, protocol string) (stream, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -781,17 +783,21 @@ func (s *Server) DialSocket(ctx context.Context, address, protocol string) (stre
 	if err != nil || protocol != "trace-v1" {
 		return nil, fmt.Errorf("cftest: no socket at %s for %q", address, protocol)
 	}
+	if u.Host == pagesTailHost {
+		host, _, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+		return &workersSocket{host: host, runs: pagesRuns, closed: make(chan struct{})}, nil
+	}
 	script, _, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
 	host := script + ".acme-labs.workers.dev"
 	if script == "acme-api" {
 		host = "api.example.com"
 	}
-	return &workersSocket{host: host, closed: make(chan struct{})}, nil
+	return &workersSocket{host: host, runs: workersRuns, closed: make(chan struct{})}, nil
 }
 
 func (w *workersSocket) Read(ctx context.Context) ([]byte, error) {
 	wait := time.Duration(0)
-	if w.sent >= len(workersRuns) {
+	if w.sent >= len(w.runs) {
 		wait = 2500 * time.Millisecond
 	}
 	select {
@@ -801,9 +807,9 @@ func (w *workersSocket) Read(ctx context.Context) ([]byte, error) {
 		return nil, net.ErrClosed
 	case <-time.After(wait):
 	}
-	run := workersRuns[w.sent%len(workersRuns)](w.host)
+	run := w.runs[w.sent%len(w.runs)](w.host)
 	// The first ones are from just before.
-	at := time.Now().Add(-time.Duration(max(len(workersRuns)-w.sent, 0)) * 1300 * time.Millisecond).UnixMilli()
+	at := time.Now().Add(-time.Duration(max(len(w.runs)-w.sent, 0)) * 1300 * time.Millisecond).UnixMilli()
 	w.sent++
 	run["eventTimestamp"], run["truncated"], run["scriptVersion"] = at, false, map[string]any{"id": "0b1e6a4c"}
 	for _, key := range []string{"logs", "exceptions"} {
