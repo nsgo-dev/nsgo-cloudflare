@@ -30,6 +30,12 @@ func (f *addressForm) ask() {
 	f.open.Set(true)
 }
 
+// isAddress reports whether s can be an email address.
+func isAddress(s string) bool {
+	name, host, ok := strings.Cut(s, "@")
+	return ok && name != "" && strings.Contains(strings.Trim(host, "."), ".") && !strings.ContainsAny(s, " \t")
+}
+
 func addressState(cx *core.Scope, a Address) string {
 	if a.Verified.IsZero() {
 		return locales.Pending(cx)
@@ -68,10 +74,7 @@ func (p *page) addressDialog(cx *core.Scope) core.Node {
 	return kit.Form{Open: f.open, Title: locales.AddAddress(cx), Action: locales.AddAddress(cx), TestID: "address-form",
 		Reload: p.addresses.Refetch,
 		Fields: []core.Node{kit.TextField(locales.Email(cx), f.email, ui.Input{Placeholder: "you@example.net", AutoFocus: true, KeyboardType: core.KeyboardEmail, MaxLength: MaxAddress, TestID: "address-email"})},
-		Valid: func() bool {
-			name, host, ok := strings.Cut(email(), "@")
-			return ok && name != "" && strings.Contains(strings.Trim(host, "."), ".") && !strings.ContainsAny(email(), " \t")
-		},
+		Valid:  func() bool { return isAddress(email()) },
 		Submit: func() func(ctx context.Context) error {
 			to := core.Untracked(p.cx, email)
 			return func(ctx context.Context) (err error) {

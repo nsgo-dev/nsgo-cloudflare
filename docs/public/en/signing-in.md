@@ -49,6 +49,8 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 
 The filled-in form does not ask for this. Add the account permission for Registrar: read shows the domains, and write also turns auto-renew on and off and registers domains, which charges the account.
 
+The filled-in form does not ask for Email Sending, whose key Cloudflare does not document. For the **Sending** tab of a website's email, add **Email Sending: Edit** among the account's permissions.
+
 ### Manage API tokens
 
 The filled-in form does not let Flaredeck change API tokens, nor R2's access keys, which are tokens too. Sign in with a token that may:
