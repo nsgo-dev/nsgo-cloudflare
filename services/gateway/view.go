@@ -1,0 +1,224 @@
+package gateway
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/nsgo/base"
+	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
+	"github.com/nsgo-dev/nsgo/ui"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/gateway/locales"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
+)
+
+// View shows an account's Gateway policies, DNS locations and lists. It edits the DNS policies, the locations and the lists, and switches the policies for network and HTTP traffic on and off. It fills what holds it.
+type View struct {
+	Session   *session.Session
+	AccountID string
+}
+
+// Render implements core.Node.
+func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
+
+// The tabs of the first page.
+const (
+	tabDNS       = "dns"
+	tabNetwork   = "network"
+	tabHTTP      = "http"
+	tabLocations = "locations"
+	tabLists     = "lists"
+)
+
+// What loads once something needs it. The policies of every tab are one request.
+const (
+	needLocations  = "locations"
+	needLists      = "lists"
+	needCategories = "categories"
+	needApps       = "apps"
+)
+
+// route is a page of the stack: the tabs when it names nothing. A form's item has no ID when it is new.
+type route struct {
+	// key tells the pages apart, so that each can take itself off wherever it stands.
+	key      int
+	policy   *Policy
+	location *Location
+	// edit is the location whose form it is, and saved receives what that saved.
+	edit  *Location
+	saved func(Location)
+	list  *List
+}
+
+// page is the view's state, which its pages share.
+type page struct {
+	View
+	cx         *core.Scope
+	client     *Client
+	nav        *base.Nav[route]
+	keys       int
+	tab        *core.Signal[string]
+	wanted     *core.Signal[string]
+	query      *core.Signal[string]
+	policies   *core.Resource[[]Policy]
+	locations  *core.Resource[[]Location]
+	lists      *core.Resource[[]List]
+	categories *core.Resource[[]Category]
+	apps       *core.Resource[Apps]
+	// task changes policies where they are listed, one at a time.
+	task    *kit.Task
+	confirm *kit.Confirm
+	listing *listDialogs
+}
+
+func (v View) build(cx *core.Scope) core.Node {
+	p := &page{View: v, cx: cx, client: NewClient(v.Session), nav: base.NewNav(cx, route{}), tab: core.NewSignal(cx, tabDNS), wanted: core.NewSignal(cx, needLocations+" "+needLists+" "+needCategories), query: core.NewSignal(cx, ""), task: kit.NewTask(cx), confirm: kit.NewConfirm(cx)}
+	p.policies = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]Policy, error) {
+		return p.client.Policies(ctx, v.AccountID)
+	})
+	p.locations = load(p, needLocations, p.client.Locations)
+	p.lists = load(p, needLists, p.client.Lists)
+	p.categories = load(p, needCategories, p.client.Categories)
+	p.apps = load(p, needApps, p.client.Apps)
+	p.listing = newListDialogs(p)
+	cx.Effect(func() {
+		// There are thousands of applications, which most accounts name in no policy.
+		list, _ := p.policies.Get()
+		for _, o := range list {
+			if m, ok := ParseMatch(o.Traffic); ok && slices.ContainsFunc(m.Conditions, func(c Condition) bool { return c.Kind == Application || c.Kind == ApplicationType }) {
+				p.want(needApps)
+				return
+			}
+		}
+	})
+	return core.View{Style: ui.FillRest, Children: []core.Node{
+		p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
+			switch {
+			case r.policy != nil:
+				return newPolicyForm(p, cx, r.key, *r.policy).screen(cx)
+			case r.location != nil:
+				return newLocationPage(p, cx, r.key, *r.location).screen(cx)
+			case r.edit != nil:
+				return newLocationForm(p, cx, r.key, *r.edit, r.saved).screen(cx)
+			case r.list != nil:
+				return newListPage(p, cx, r.key, *r.list).screen(cx)
+			}
+			return p.screen(cx)
+		}),
+		p.confirm, p.listing.render(cx),
+	}}
+}
+
+// load is the resource of something of the account, read once it is wanted.
+func load[T any](p *page, name string, read func(ctx context.Context, accountID string) (T, error)) *core.Resource[T] {
+	// Through a memo, or another thing wanted would load this one again.
+	wanted := core.NewMemo(p.cx, func() bool { return strings.Contains(p.wanted.Get(), name) })
+	return core.NewResource(p.cx, func() (struct{}, bool) { return struct{}{}, wanted.Get() }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (T, error) { return read(ctx, p.AccountID) })
+}
+
+// want loads what is named, unless it is there already.
+func (p *page) want(name string) {
+	if now := p.wanted.GetUntracked(); !strings.Contains(now, name) {
+		p.wanted.Set(now + " " + name)
+	}
+}
+
+func (p *page) push(r route) {
+	p.keys++
+	r.key = p.keys
+	p.nav.Push(r)
+}
+
+// drop takes the page key off the stack and leaves the others, one that came to stand on it too.
+func (p *page) drop(key int) { p.nav.Remove(func(r route) bool { return r.key == key }) }
+
+func (p *page) show(tab string) {
+	p.query.Set("")
+	p.tab.Set(tab)
+}
+
+func (p *page) screen(cx *core.Scope) base.NavPage {
+	body := core.VStack(ui.FillRest, p.tabs(cx), core.Dynamic(func(cx *core.Scope) core.Node {
+		switch p.tab.Get() {
+		case tabNetwork:
+			return p.readView(cx, Network)
+		case tabHTTP:
+			return p.readView(cx, HTTP)
+		case tabLocations:
+			return p.locationsView(cx)
+		case tabLists:
+			return p.listsView(cx)
+		}
+		return p.dnsView(cx)
+	}))
+	loading := func() bool {
+		switch p.tab.Get() {
+		case tabLocations:
+			return p.locations.Loading()
+		case tabLists:
+			return p.lists.Loading()
+		}
+		return p.policies.Loading()
+	}
+	refresh := func() {
+		switch p.tab.GetUntracked() {
+		case tabLocations:
+			p.locations.Refetch()
+		case tabLists:
+			p.lists.Refetch()
+		default:
+			p.policies.Refetch()
+			// Policies made elsewhere may name others.
+			p.lists.Refetch()
+			p.locations.Refetch()
+		}
+	}
+	add := core.Dynamic(func(cx *core.Scope) core.Node {
+		button := func(text string, press func()) core.Node {
+			return ui.Button{Text: text, Icon: lucide.Plus, OnPress: press, TestID: "add"}
+		}
+		switch p.tab.Get() {
+		case tabDNS:
+			return button(locales.AddPolicy(cx), func() { p.push(route{policy: &Policy{Kind: DNS, Action: Block, Enabled: true}}) })
+		case tabLocations:
+			return button(locales.AddLocation(cx), func() {
+				p.push(route{edit: &Location{Off: []Endpoint{OverIPv4, OverIPv6}}, saved: func(l Location) { p.push(route{location: &l}) }})
+			})
+		case tabLists:
+			return button(locales.AddList(cx), p.listing.create)
+		}
+		return core.Group{}
+	})
+	return kit.Page{Title: locales.Title(cx), TestID: "gateway", Body: body, Actions: []core.Node{kit.Refresh(cx, loading, refresh), add}}.Screen(cx)
+}
+
+// tabs choose what the first page lists. They scroll sideways where they do not fit, as on a phone.
+func (p *page) tabs(cx *core.Scope) core.Node {
+	labels := map[string]*core.Ref{}
+	option := func(tab, label string) ui.Option[string] {
+		labels[tab] = &core.Ref{}
+		return ui.Option[string]{Value: tab, Label: label, TestID: "tab-" + tab, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[tab]}}
+	}
+	list := ui.Tabs[string]{Variant: ui.TabsUnderline, Value: p.tab.Get, OnChange: p.show, Label: locales.Title(cx), TestID: "tabs", Options: []ui.Option[string]{
+		option(tabDNS, "DNS"), option(tabNetwork, locales.Network(cx)), option(tabHTTP, "HTTP"), option(tabLocations, locales.Locations(cx)), option(tabLists, locales.Lists(cx))}}
+	cx.Effect(func() {
+		labels[p.tab.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
+	})
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine}, Children: []core.Node{
+		core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{list}}}}
+}
+
+// filtered is the items of get that match the search field, by the texts of each.
+func filtered[T any](p *page, get func() []T, texts func(T) []string) func() []T {
+	return func() []T {
+		q := p.query.Get()
+		return slices.DeleteFunc(slices.Clone(get()), func(item T) bool { return !kit.Matches(q, texts(item)...) })
+	}
+}
+
+func noMatch(cx *core.Scope) core.Node {
+	return kit.Blank{Icon: lucide.SearchX, Title: locales.NoMatch(cx), TestID: "no-match"}
+}
