@@ -43,13 +43,19 @@ func (p *page) detail(cx *core.Scope, s Secret) base.NavPage {
 			}},
 		)
 	}}
+	rotate := ui.Button{Text: locales.Rotate(cx), Icon: lucide.KeyRound, TestID: "rotate", OnPress: act(rotates)}
 	return kit.Page{TitleFunc: func() string { return now().Name }, Back: func() { p.nav.Pop(1) }, TestID: "secret-page", Body: body, Actions: []core.Node{
 		kit.Refresh(cx, secret.Loading, secret.Refetch),
 		kit.More(menu, locales.More(cx),
 			ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, TestID: "edit", OnSelect: act(edits)},
 			ui.MenuItem{Text: locales.Duplicate(cx), Icon: lucide.CopyPlus, TestID: "duplicate", OnSelect: act(duplicates)},
 			ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete", OnSelect: func() { p.delete(core.Untracked(cx, now)) }}),
-		ui.Button{Text: locales.Rotate(cx), Icon: lucide.KeyRound, TestID: "rotate", OnPress: act(rotates)},
+		// Beside its words a narrow window has no room for the secret's name.
+		core.Show{When: func() bool { return cx.Env().Window().Width >= kit.CompactWidth }, Then: func(*core.Scope) core.Node { return rotate }, Else: func(*core.Scope) core.Node {
+			alone := rotate
+			alone.Icon, alone.Text, alone.Label = nil, locales.RotateShort(cx), rotate.Text
+			return alone
+		}},
 	}}.Screen(cx)
 }
 
@@ -120,7 +126,12 @@ func (f *form) follow(cx *core.Scope, id string, page *core.Resource[Secret]) {
 
 func (f *form) show(k kind, s Secret) {
 	f.request.Set(request{k, s})
-	f.name.Set(s.Name)
+	name := s.Name
+	if k == duplicates {
+		// Two secrets cannot have one name.
+		name += "_COPY"
+	}
+	f.name.Set(name)
 	f.value.Set("")
 	f.comment.Set(s.Comment)
 	f.lines.Set(false)

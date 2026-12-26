@@ -102,6 +102,7 @@ const (
 	textSaved
 	textChanged
 	textRotate
+	textRotateShort
 	textRotateNote
 	textRotated
 	textDuplicate
@@ -158,6 +159,7 @@ var keyOfText = [numTexts]string{
 	"saved",
 	"changed",
 	"rotate",
+	"rotateShort",
 	"rotateNote",
 	"rotated",
 	"duplicate",
@@ -212,6 +214,7 @@ Edit
 Secret saved
 This secret was changed elsewhere. Refresh, then try again.
 Replace value
+Replace
 Everything that uses this secret gets the new value.
 Value replaced
 Duplicate
@@ -266,6 +269,7 @@ Secrets Store
 密钥已保存
 此密钥已在别处更改。请刷新后重试。
 更换值
+更换
 所有使用此密钥的服务都会得到新值。
 值已更换
 复制
@@ -578,6 +582,13 @@ func Rotate(cx *core.Scope) string { return textFor(cx, textRotate) }
 
 // Rotate is the package's Rotate in the language of msgs.
 func (msgs Messages) Rotate() string { return msgs.text(textRotate) }
+
+// RotateShort says "Replace"
+// in the language the app shows under cx.
+func RotateShort(cx *core.Scope) string { return textFor(cx, textRotateShort) }
+
+// RotateShort is the package's RotateShort in the language of msgs.
+func (msgs Messages) RotateShort() string { return msgs.text(textRotateShort) }
 
 // RotateOf says "Replace the value of {name}"
 // in the language the app shows under cx.
