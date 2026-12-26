@@ -49,7 +49,9 @@ func (s *scriptPage) secretList(cx *core.Scope) core.Node {
 			Empty: kit.Blank{Icon: lucide.KeyRound, Title: locales.NoSecrets(cx), Action: core.HStack(core.Style{Gap: 8}, add(), env.button(cx)), TestID: "no-secrets"},
 			Then: func(cx *core.Scope, get func() []Secret) core.Node {
 				return core.VStack(ui.FillRest,
-					kit.Bar(kit.Search(cx, query, locales.SearchSecrets(cx)), core.Spacer(), env.button(cx), add()),
+					kit.Bar(kit.Search(cx, query, locales.SearchSecrets(cx)),
+						// In a narrow window the field takes what is free.
+						core.Show{When: func() bool { return cx.Env().Window().Width >= kit.CompactWidth }, Then: func(*core.Scope) core.Node { return core.Spacer() }}, env.button(cx), add()),
 					kit.Table[Secret]{TestID: "secret", Label: locales.Secrets(cx), Key: func(v Secret) string { return v.Name },
 						Rows: func() []Secret {
 							return slices.DeleteFunc(slices.Clone(get()), func(v Secret) bool { return !kit.Matches(query.Get(), v.Name) })

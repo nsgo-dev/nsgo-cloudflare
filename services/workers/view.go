@@ -124,7 +124,7 @@ func (p *page) table(cx *core.Scope, get func() []Script) core.Node {
 			if compact.Get() {
 				return core.Group{kit.Bar(search), core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}}, Children: []core.Node{day}}}
 			}
-			return kit.Bar(search, core.Spacer(), core.View{Style: core.Style{Width: core.Pt(300), FlexShrink: core.NoShrink}, Children: []core.Node{day}})
+			return kit.Bar(search, core.Spacer(), core.View{Style: core.Style{MinWidth: core.Pt(300), FlexShrink: core.NoShrink}, Children: []core.Node{day}})
 		}),
 		kit.Trouble(cx, p.usage.Err, p.usage.Refetch),
 		kit.Table[Script]{TestID: "script", Label: locales.Title(cx), Rows: shown, Key: func(s Script) string { return s.Name }, OnOpen: func(s Script) { p.nav.Push(route{script: s.Name}) },

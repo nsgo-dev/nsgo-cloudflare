@@ -213,7 +213,6 @@ func TestLookSplit(t *testing.T) {
 			app.Screenshot(prefix + name)
 		}
 		app.ScrollIntoView("id:change-traffic")
-		shot(app, "active-split")
 		app.Press("id:change-traffic")
 		app.WaitFor("id:deploy-share", wait)
 		app.Clear("id:deploy-share")

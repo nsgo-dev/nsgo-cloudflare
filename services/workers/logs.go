@@ -58,6 +58,10 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 		}
 		return w < kit.CompactWidth
 	})
+	// A kit.Bar without the space over it, which the choice of logs above leaves.
+	row := func(children ...core.Node) core.Node {
+		return core.HStack(core.Style{Gap: 8, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}}, children...)
+	}
 	bar := func(cx *core.Scope) core.Node {
 		filters := []core.Node{kit.Search(cx, query, locales.SearchLogs(cx)),
 			ui.Select[string]{Label: locales.Status(cx), Value: status.Get, OnChange: status.Set, TestID: "status-filter", Style: core.Style{Width: core.Pt(112), FlexShrink: core.NoShrink},
@@ -72,10 +76,10 @@ func (s *scriptPage) logs(cx *core.Scope) core.Node {
 			ui.IconButton{Icon: lucide.Eraser, Label: locales.Clear(cx), Disabled: func() bool { return len(l.Items.Get())+len(l.Held.Get()) == 0 }, OnPress: l.Clear, TestID: "clear"}}
 		if compact.Get() {
 			// On one line the badge's longer texts would leave no room to read what is searched for.
-			return kit.Bar(core.VStack(core.Style{Gap: 8, FlexGrow: 1, MinWidth: core.Pt(0)}, core.HStack(core.Style{Gap: 8}, filters...),
+			return row(core.VStack(core.Style{Gap: 8, FlexGrow: 1, MinWidth: core.Pt(0)}, core.HStack(core.Style{Gap: 8}, filters...),
 				core.HStack(core.Style{Gap: 8}, slices.Insert(controls, 1, core.Node(core.Spacer()))...)))
 		}
-		return kit.Bar(slices.Concat(filters, []core.Node{core.Spacer()}, controls)...)
+		return row(slices.Concat(filters, []core.Node{core.Spacer()}, controls)...)
 	}
 	return core.Group{
 		core.View{Style: core.Style{FlexShrink: core.NoShrink}, OnLayout: func(b core.Bounds) { width.Set(b.Size.Width) }, Children: []core.Node{core.Dynamic(bar)}},
