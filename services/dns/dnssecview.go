@@ -46,7 +46,8 @@ func (d *dnssecPage) status(cx *core.Scope, get func() DNSSEC) core.Node {
 		return ""
 	}, Children: []core.Node{
 		ui.FormRow{Title: locales.Status(cx), Control: core.HStack(core.Style{Gap: 12},
-			ui.Badge{TextFunc: func() string { return stateText(cx, get()) }, VariantFunc: func() ui.BadgeVariant { return stateBadge(get()) }, TestID: "dnssec-state"},
+			// A badge aligns itself to its row's start; the box puts it in the row's middle.
+			core.View{Children: []core.Node{ui.Badge{TextFunc: func() string { return stateText(cx, get()) }, VariantFunc: func() ui.BadgeVariant { return stateBadge(get()) }, TestID: "dnssec-state"}}},
 			ui.Button{Variant: ui.ButtonSecondary, Busy: d.task.Busy, TestID: "dnssec-switch", TextFunc: func() string {
 				if get().on() {
 					return locales.TurnOff(cx)

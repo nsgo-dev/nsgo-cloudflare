@@ -1,6 +1,7 @@
 package dns
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -116,7 +117,7 @@ func (s *scanPage) wait() {
 				found, err = s.client.Found(ctx, s.ZoneID)
 				return err
 			}, func() {
-				s.found.Set(slices.DeleteFunc(found, func(r Record) bool { return s.discarded[r.ID] }))
+				s.found.Set(slices.DeleteFunc(appended(s.found.GetUntracked(), found), func(r Record) bool { return s.discarded[r.ID] }))
 				s.left.Set(s.left.GetUntracked() - 1)
 				if s.left.GetUntracked() > 0 {
 					s.wait()
@@ -124,6 +125,22 @@ func (s *scanPage) wait() {
 			})
 		})
 	})
+}
+
+// appended is found with what was shown first, in the order it had: put in above the rows on the screen, a record would be out of sight, and be added unseen.
+func appended(shown, found []Record) []Record {
+	places := map[string]int{}
+	for i, r := range shown {
+		places[what(r)] = i
+	}
+	place := func(r Record) int {
+		if i, ok := places[what(r)]; ok {
+			return i
+		}
+		return len(shown)
+	}
+	slices.SortStableFunc(found, func(a, b Record) int { return cmp.Compare(place(a), place(b)) })
+	return found
 }
 
 // what is what makes two records the same one. Cloudflare keeps the text of some TXT records in quotes, and of others as it was given.

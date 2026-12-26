@@ -143,6 +143,10 @@ func TestScanAll(t *testing.T) {
 	app := scanPage(t, s, 900)
 	pass(t, app, shows(app, "text:6 selected"))
 	pass(t, app, ended(app))
+	// By name _dmarc comes first, but it was found last.
+	if last := app.Find("id:found >> text:_dmarc").Frame.Origin.Y; last < app.Find("id:found >> text:www").Frame.Origin.Y {
+		t.Error("a record found later is above those that were there")
+	}
 	app.Press("id:scan-add")
 	app.WaitForGone("id:scan", 5*time.Second)
 	app.WaitFor("id:record >> text:_dmarc", 5*time.Second)
