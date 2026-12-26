@@ -63,6 +63,7 @@ func (p Page) Screen(cx *core.Scope) base.NavPage {
 			}
 		}
 		Hold(cx, p.Unsaved)
+		keepWords(cx, p.Unsaved)
 	}
 	header := ui.NavHeader{OnBack: p.Back, BackLabel: locales.Back(cx), Trailing: p.Actions}
 	if outer := outermost.Use(cx); outer != nil && p.Back == nil && leave == outer {

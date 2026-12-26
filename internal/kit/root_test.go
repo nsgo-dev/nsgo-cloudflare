@@ -1,6 +1,7 @@
 package kit_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -10,6 +11,9 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
+	"github.com/nsgo-dev/nsgo/nsgotest"
+	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -57,4 +61,52 @@ func TestExplainLost(t *testing.T) {
 			t.Errorf("%s %s, %v: %q", c.err.Op, c.err.URL, c.err.Err, got)
 		}
 	}
+}
+
+// speak changes the system's language, as start set it up.
+func speak(app *nsgotest.App, locale string) {
+	app.SetEnvironment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale})
+}
+
+// TestLanguageWaits keeps what is typed in a dialog or on a page when the language changes meanwhile, and builds the view in the new one once nothing would be lost.
+func TestLanguageWaits(t *testing.T) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	defer i18n.SetApp(nil)
+	built := 0
+	var open *core.Signal[bool]
+	var typed, note *core.Signal[string]
+	app := start(t, func(cx *core.Scope) core.Node {
+		built++
+		open, typed, note = core.NewSignal(cx, false), core.NewSignal(cx, ""), core.NewSignal(cx, "")
+		// A view in another waits with it.
+		return kit.Root(cx, func(cx *core.Scope) core.Node {
+			return kit.Single(cx, kit.Page{Title: "Page", TestID: "page", Back: func() {}, Unsaved: func() bool { return note.Get() != "" }, Body: core.Group{
+				kit.TextField("Note", note, ui.Input{TestID: "note"}),
+				kit.Form{Open: open, Title: "Secret", TestID: "form", Fields: []core.Node{kit.TextField("Value", typed, ui.Input{Masked: true, TestID: "value"})},
+					Submit: func() func(context.Context) error { return func(context.Context) error { return nil } }},
+			}})
+		})
+	})
+	speak(app, "zh-CN")
+	app.WaitUntil(wait, func() bool { return built == 2 })
+
+	app.Post(func() { open.Set(true) })
+	app.WaitFor("id:form", wait)
+	app.Type("id:value", "hush")
+	speak(app, "en-US")
+	app.Settle()
+	if built != 2 || !app.Exists("id:form") || typed.GetUntracked() != "hush" {
+		t.Fatalf("built %d times, and the dialog holds %q", built, typed.GetUntracked())
+	}
+	app.Press("id:form-cancel")
+	app.WaitUntil(wait, func() bool { return built == 3 && !app.Exists("id:form") })
+
+	app.Type("id:note", "half a word")
+	speak(app, "zh-CN")
+	app.Settle()
+	if built != 3 || note.GetUntracked() != "half a word" {
+		t.Fatalf("built %d times, and the page holds %q", built, note.GetUntracked())
+	}
+	app.Clear("id:note")
+	app.WaitUntil(wait, func() bool { return built == 4 })
 }
