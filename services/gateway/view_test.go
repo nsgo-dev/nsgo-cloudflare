@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -594,6 +595,30 @@ func TestPhone(t *testing.T) {
 	app.Press("id:tab-activity")
 	app.WaitFor("id:rank-1", wait)
 	within("activity", "metric-queries", "metric-blocked", "period-month", "by-policy", "outcome", "rank-1", "rank-50")
+}
+
+// TestConditionLabels tells the conditions of one kind apart by a number, which follows when one above goes.
+func TestConditionLabels(t *testing.T) {
+	app := desktop(t, cftest.Demo())
+	app.Press("id:add")
+	app.WaitFor("id:policy-form", wait)
+	for _, c := range []struct{ kind, field, name string }{{"domainlist", "id:condition-list", "Domain in list"}, {"app", "id:condition-pick", "Application"}} {
+		for i := range 2 {
+			app.Press("id:condition-add")
+			choose(app, "id:condition-kind >> nth="+strconv.Itoa(i), "id:kind-"+c.kind)
+		}
+		app.WaitUntil(wait, func() bool { return len(app.Query(c.field)) == 2 })
+		if label := app.Find(c.field + " >> nth=1").Props.Label; !strings.Contains(label, c.name+" 2") {
+			t.Errorf("the second is called %q", label)
+		}
+		app.Press("id:condition-remove >> nth=0")
+		app.WaitUntil(wait, func() bool { return len(app.Query(c.field)) == 1 })
+		if label := app.Find(c.field).Props.Label; !strings.Contains(label, c.name) || strings.Contains(label, "2") {
+			t.Errorf("the one that is left is called %q", label)
+		}
+		app.Press("id:condition-remove")
+		app.WaitForGone("id:condition", wait)
+	}
 }
 
 // TestLabels finds what stands beside its words by the name a screen reader says.

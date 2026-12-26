@@ -222,14 +222,13 @@ func (e *matchEditor) row(cx *core.Scope, item func() conditionRow) core.Node {
 				e.rows.Set(slices.DeleteFunc(slices.Clone(e.rows.GetUntracked()), func(r conditionRow) bool { return r.key == key }))
 			}}),
 		core.Dynamic(func(cx *core.Scope) core.Node {
-			label := core.Untracked(cx, name)
 			switch k := kind.Get(); k {
 			case DomainIs, HostIs:
-				return e.words(cx, key, label, item)
+				return e.words(cx, key, core.Untracked(cx, name), item)
 			case DomainInList, HostInList:
-				return e.listChoice(cx, key, label, item)
+				return e.listChoice(cx, key, name, item)
 			default:
-				return e.picker(cx, key, k, label, item)
+				return e.picker(cx, key, k, name, item)
 			}
 		}),
 	}}
@@ -247,7 +246,7 @@ func (e *matchEditor) words(cx *core.Scope, key int, label string, item func() c
 }
 
 // listChoice is the field of a kind whose value is a list.
-func (e *matchEditor) listChoice(cx *core.Scope, key int, label string, item func() conditionRow) core.Node {
+func (e *matchEditor) listChoice(cx *core.Scope, key int, label func() string, item func() conditionRow) core.Node {
 	value := func() string {
 		if v := item().Values; len(v) > 0 {
 			lists, _ := e.p.lists.Get()
@@ -275,7 +274,7 @@ func (e *matchEditor) listChoice(cx *core.Scope, key int, label string, item fun
 		return out
 	}
 	return core.VStack(core.Style{Gap: 8},
-		ui.Select[string]{OptionsFunc: options, Value: value, Placeholder: locales.ChooseList(cx), Label: label, Style: selectStyle, TestID: "condition-list",
+		ui.Select[string]{OptionsFunc: options, Value: value, Placeholder: locales.ChooseList(cx), LabelFunc: label, Style: selectStyle, TestID: "condition-list",
 			OnChange: func(id string) { e.change(key, func(r *conditionRow) { r.Values = []string{id} }) }},
 		e.trouble(e.p.lists.Err))
 }
@@ -359,7 +358,7 @@ func (e *matchEditor) choices(cx *core.Scope, kind ConditionKind) (func() []choi
 }
 
 // picker is the field of a kind whose values have names.
-func (e *matchEditor) picker(cx *core.Scope, key int, kind ConditionKind, label string, item func() conditionRow) core.Node {
+func (e *matchEditor) picker(cx *core.Scope, key int, kind ConditionKind, label func() string, item func() conditionRow) core.Node {
 	all, failed := e.choices(cx, kind)
 	name := func(v string) string { return e.p.valueText(kind, v) }
 	// left are the choices that would add something.
@@ -395,7 +394,7 @@ func (e *matchEditor) picker(cx *core.Scope, key int, kind ConditionKind, label 
 			return core.HStack(core.Style{Gap: 6, Wrap: core.Wrap}, core.Each(func() []string { return item().Values }, func(v string) string { return v }, chip))
 		}},
 		core.Show{When: func() bool { return len(left.Get()) > 0 }, Then: func(cx *core.Scope) core.Node {
-			return ui.Select[string]{OptionsFunc: options, Searchable: true, Value: func() string { return "" }, Placeholder: locales.Pick(cx), Label: locales.Choose(cx, label), Style: core.Style{Width: core.Pt(220)}, TestID: "condition-pick",
+			return ui.Select[string]{OptionsFunc: options, Searchable: true, Value: func() string { return "" }, Placeholder: locales.Pick(cx), LabelFunc: func() string { return locales.Choose(cx, label()) }, Style: core.Style{Width: core.Pt(220)}, TestID: "condition-pick",
 				OnChange: func(ids string) {
 					e.change(key, func(r *conditionRow) {
 						r.Values = slices.Clone(r.Values)
