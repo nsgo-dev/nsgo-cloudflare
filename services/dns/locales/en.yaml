@@ -102,3 +102,36 @@ discard: "Discard"
 discardTitle:
   message: "{n, plural, one {Discard # record?} other {Discard # records?}}"
 discardText: "They are taken off this list and not added to your DNS records."
+tags: "Tags"
+tagHint: "team:web"
+tagRule: "Up to 20 tags, each a name or name:value. A name has up to 32 letters, digits, - and _, a value up to 100 characters."
+removeTag:
+  message: "Remove {tag}"
+flatten: "Flatten CNAME"
+answers: "Addresses in answers"
+bothFamilies: "IPv4 and IPv6"
+onlyIpv4: "IPv4 only"
+onlyIpv6: "IPv6 only"
+clearSelection: "Clear selection"
+editSelected: "Edit…"
+editMany: "Edit records"
+unchanged: "Unchanged"
+tooMany:
+  message: "Cloudflare changes up to {max, number} records at once. Select fewer."
+willChange:
+  message: "{n, plural, =0 {Nothing changes} one {# record changes} other {# records change}}"
+changes: "Changes"
+savedMany: "Records saved"
+changedMany: "Some of these records were changed elsewhere. Look at the changes again, then save."
+deleteManyTitle:
+  message: "{n, plural, one {Delete # record?} other {Delete # records?}}"
+deleteManyText: "They stop resolving as soon as resolvers forget them:"
+andMore:
+  message: "{n, plural, one {and # more} other {and # more}}"
+deletedMany:
+  message: "{n, plural, one {# record deleted} other {# records deleted}}"
+importTitle: "Import zone file"
+importShort: "Import"
+file: "File"
+importProxy: "Proxy imported records"
+importProxyDetail: "A, AAAA and CNAME records. A cf-proxied tag in the file decides for its own record."

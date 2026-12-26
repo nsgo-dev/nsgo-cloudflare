@@ -67,6 +67,9 @@ func TestOnce(t *testing.T) {
 			_, err := dns.NewClient(s).Create(ctx, "z", dns.Record{Type: "A", Name: "www", Content: "192.0.2.1"})
 			return err
 		},
+		"batch": func() error {
+			return dns.NewClient(s).Batch(ctx, "z", []string{"r"}, nil)
+		},
 		"access rule": func() error {
 			return firewall.NewClient(s).AddAccess(ctx, "z", firewall.AccessRule{Mode: "block", Target: "ip", Value: "192.0.2.1"})
 		},

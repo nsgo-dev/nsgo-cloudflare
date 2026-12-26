@@ -52,7 +52,7 @@ In the console, these open from a website's page:
 
 | Package | Covers |
 | --- | --- |
-| `dns` | DNS records of every type, a scan for those the domain has elsewhere, DNSSEC, zone file import and export |
+| `dns` | DNS records of every type with their tags, several changed or deleted at once, a scan for those the domain has elsewhere, DNSSEC, zone file import and export |
 | `email` | Email Routing: rules, destination addresses, the catch-all, DNS records, and activity: messages by outcome over time and one by one. Email Sending: sending domains with their DNS records, suppressed addresses, a test message. Authentication: the SPF and DMARC records with a form for each, a check of the SPF record, and whether Cloudflare gets the DMARC reports |
 | `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules, managed transforms, URL normalization, page rules |
 | `firewall` | WAF custom rules, IP access rules, rate limiting rules, bot settings, security events |
