@@ -181,4 +181,11 @@ func tunnelsData(s *Server) {
 		return config(t)
 	})
 
+	tunnelNetworks(s, uuid, func(id any) (string, bool) {
+		i := slices.IndexFunc(tunnels, func(t *tunnel) bool { return t.fields["id"] == id })
+		if i < 0 {
+			return "", false
+		}
+		return tunnels[i].fields["name"].(string), true
+	}, office.fields["id"], vpn.fields["id"])
 }
