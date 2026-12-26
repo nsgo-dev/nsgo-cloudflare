@@ -86,6 +86,7 @@ func (v View) build(cx *core.Scope) core.Node {
 	})
 	p.files = newTransfers(cx, p.client, func() { bump(p.objects) })
 	kit.Hold(cx, p.revealing.Get)
+	p.takeDrops()
 	kit.Follow(cx, kit.Arrive(cx, v.Item), p.nav, kit.Listed(p.buckets, func(b Bucket) route { return route{Page: pageObjects, Bucket: b} }), func(r route) kit.Item { return kit.Item{ID: r.Bucket.key(), Name: r.Bucket.Name} })
 	pages := p.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, depth func() int) base.NavPage {
 		switch r.Page {

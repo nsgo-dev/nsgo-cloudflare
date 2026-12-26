@@ -111,6 +111,12 @@ The menu of Flaredeck's own icon in the Dock or the taskbar has what you pinned 
 
 Hold Flaredeck's icon for **Go to** and the first three things you pinned. Whoever holds the phone can see them, so they are there only while you are signed in with a saved sign-in and **Lock when away** is off.
 
+## Share files to R2
+
+On Android, Flaredeck is among the apps that a photo or a file can be shared to. It asks for the bucket and the folder, and for the account when the sign-in reaches several, then opens that folder and uploads as if you had chosen the files there: it asks before it replaces an object, and each file can have up to 300 MB. While Flaredeck is locked or signed out, the files wait until you are in.
+
+An iPhone or iPad does not offer it. Its share sheet opens an extension, which hands files to the app through an App Group, and a build without a provisioning profile cannot have one.
+
 ## Settings
 
 **Settings** is under the sidebar and on the sign-in page, and on macOS in the Flaredeck menu.

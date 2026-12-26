@@ -13,6 +13,8 @@ apple:
 
 android:
   permissions: [USE_BIOMETRIC, POST_NOTIFICATIONS]
+  # What other apps share goes to R2, which takes any file.
+  share_types: ['*/*']
 
 dev:
   target: native
