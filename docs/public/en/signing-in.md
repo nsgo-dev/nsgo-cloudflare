@@ -41,6 +41,7 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 | Hyperdrive | `query_cache` |
 | Vectorize | `vectorize` |
 | Analytics Engine | `account_analytics` (read) |
+| Pipelines | `workers_r2` (read) |
 | Workers AI | `ai` |
 | AI Gateway | `aig` |
 | Access | `access`, `access_acct`, `access_service_token`, `access_audit_log` (read), `teams` (read) |
@@ -77,6 +78,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Cloud Connector of Rules | **Cloud Connector: Edit** |
 | Testing a policy of Access | **Access: Policy Test: Edit** |
 | Basin Catalog of an R2 bucket | **Workers R2 Data Catalog: Edit** |
+| Pipelines | **Workers Pipelines: Edit** |
 | Client certificates of Hyperdrive and Workers VPC | **Account: SSL and Certificates: Read** |
 | Containers | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |

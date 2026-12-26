@@ -32,6 +32,7 @@ var items = map[string]struct{ row, page string }{
 	"hyperdrive":      {"text:acme-billing", "id:config-page"},
 	"vectorize":       {"id:index-acme-docs-search", "id:index-page"},
 	"analyticsengine": {"text:api_events", "id:dataset-page"},
+	"pipelines":       {"id:pipeline-clicks_to_lakehouse", "id:pipeline-page"},
 	"secretsstore":    {"id:secret >> text:STRIPE_API_KEY", "id:secret-page"},
 	"workersai":       {"id:model >> role:button >> nth=0", "id:playground"},
 	"aigateway":       {"id:gateway-production", "id:gateway-page"},
@@ -117,6 +118,8 @@ func TestItemsFar(t *testing.T) {
 		{"tokens", []string{"text:Account tokens", "text:CI deploys"}, "id:token-page", ""},
 		{"gateway", []string{"id:tab-locations", "text:Berlin office"}, "id:location-page", ""},
 		{"gateway", []string{"id:tab-lists", "text:Office networks"}, "id:list-page", ""},
+		{"pipelines", []string{"id:tab-streams", "id:stream-app_logs"}, "id:stream-page", ""},
+		{"pipelines", []string{"id:tab-sinks", "id:sink-logs_archive"}, "id:sink-page", ""},
 	} {
 		t.Run(c.service, func(t *testing.T) {
 			var place console.Place
