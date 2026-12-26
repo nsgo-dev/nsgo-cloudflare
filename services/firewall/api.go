@@ -1,4 +1,4 @@
-// Package firewall shows and changes what a zone lets through: its WAF custom and managed rules, IP access rules, rate limiting rules, bot settings, security.txt and recent security events. Client is for a program's own use, View for an app's screen.
+// Package firewall shows and changes what a zone lets through: its WAF custom and managed rules, IP access rules, rate limiting rules, bot settings, security.txt, recent security events and the scripts its pages load. Client is for a program's own use, View for an app's screen.
 package firewall
 
 import (

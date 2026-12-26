@@ -244,6 +244,7 @@ var places = []struct {
 	{"zones", "firewall", []string{zone}, "id:page-firewall", "text:Uptime checks"},
 	{"zones", "rate limits", []string{zone, "id:page-firewall"}, "text:Rate limits", "text:Sign-in attempts"},
 	{"zones", "IP access", []string{zone, "id:page-firewall"}, "text:IP access", "text:203.0.113.0/24"},
+	{"zones", "client-side scripts", []string{zone, "id:page-firewall", "id:more"}, "id:open-client-scripts", "text:https://cdn.example.net/checkout.js"},
 	{"zones", "security.txt", []string{zone, "id:page-firewall", "id:more"}, "id:open-security-txt", "text:mailto:security@example.com"},
 	{"zones", "events", []string{zone, "id:page-firewall"}, "text:Events", "id:event"},
 	{"zones", "managed rules", []string{zone, "id:page-firewall"}, "text:Managed rules", "text:Cloudflare OWASP Core Ruleset"},
