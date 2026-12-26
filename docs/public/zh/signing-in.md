@@ -76,6 +76,7 @@ Cloudflare 的文档没有给出这些权限的键，表单不会申请。用到
 | 规则里的跟踪请求 | 账户的 **Allow Request Tracer: Read** |
 | 规则里的 Cloud Connector | **Cloud Connector: Edit** |
 | 测试 Access 策略 | **Access: Policy Test: Edit** |
+| R2 存储桶的 Basin Catalog | **Workers R2 Data Catalog: Edit** |
 | Hyperdrive 和 Workers VPC 的客户端证书 | **Account: SSL and Certificates: Read** |
 | 容器 | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |

@@ -57,6 +57,9 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 	locks := core.NewResource(cx, version, func(ctx context.Context, _ int, _ core.ResourceInfo) (Rules[LockRule], error) {
 		return v.client.Locks(ctx, v.AccountID, b.Ref)
 	})
+	catalog := core.NewResource(cx, func() (struct{}, bool) { return struct{}{}, b.Jurisdiction == "" }, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Catalog, error) {
+		return v.client.Catalog(ctx, v.AccountID, b.Name)
+	})
 	locking := core.NewSignal(cx, false)
 	told := p.newNotices(cx)
 	adding := core.NewSignal(cx, false)
@@ -101,13 +104,14 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 		}},
 		p.lockSection(cx, locks, locking, edit(locales.Locks(cx), pageLocks)),
 		told.section(cx),
+		p.catalogSection(cx, catalog),
 		ui.FormSection{TestID: "danger", Children: []core.Node{
 			ui.FormRow{Title: locales.EmptyBucket(cx), Variant: ui.FormRowDanger, OnPress: p.empty, TestID: "empty-bucket"},
 			ui.FormRow{Title: locales.DeleteBucket(cx), Variant: ui.FormRowDanger, OnPress: p.delete, TestID: "delete-bucket"},
 		}},
 	)
 	loading := func() bool {
-		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || locks.Loading() || told.list.Loading()
+		return usage.Loading() || p.about.Loading() || p.dev.Loading() || p.domains.Loading() || cors.Loading() || lifecycle.Loading() || locks.Loading() || told.list.Loading() || catalog.Loading()
 	}
 	return kit.Page{Title: locales.SettingsOf(cx, b.Name), Back: v.back, TestID: "settings-page", Body: core.Group{body, p.domainForm(cx, adding), p.lockForm(cx, locking, locks.Refetch), told.form(cx), p.confirm},
 		Actions: []core.Node{kit.Refresh(cx, loading, func() {
@@ -119,6 +123,7 @@ func (v *view) settingsPage(cx *core.Scope, b Bucket) base.NavPage {
 			lifecycle.Refetch()
 			locks.Refetch()
 			told.list.Refetch()
+			catalog.Refetch()
 		}), kit.DashboardMenu(cx, kit.DashBucketSettings.In(v.AccountID, cmp.Or(b.Jurisdiction, "default"), b.Name))}}.Screen(cx)
 }
 

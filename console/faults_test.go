@@ -321,6 +321,7 @@ var places = []struct {
 	{"r2", "folder", []string{"id:bucket-acme-assets"}, "id:object-images/", "id:object-images/products/"},
 	{"r2", "object", []string{"id:bucket-acme-assets"}, "id:object-robots.txt", "id:object-download"},
 	{"r2", "settings", []string{"id:bucket-acme-assets"}, "id:settings", "id:edit-lifecycle"},
+	{"r2", "catalog", []string{"id:bucket-acme-lakehouse", "id:settings", "below id:catalog-tables"}, "id:entry-sales/", "id:entry-orders"},
 	{"r2", "metrics", []string{"id:bucket-acme-assets"}, "id:tab-metrics", "id:chart"},
 	{"r2", "access keys", []string{"id:more"}, "id:access-keys", "text:Contract archive"},
 	{"d1", "list", nil, "", "text:acme-prod"},

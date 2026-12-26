@@ -100,6 +100,7 @@ var Parameters = map[string][]string{
 	"KeptUntil":               {"day"},
 	"RemoveNotification":      {"queue", "keys"},
 	"RemoveNotificationTitle": {"queue"},
+	"CatalogOffTitle":         {"bucket"},
 	"BadJson":                 {"line", "error_"},
 	"EmptyTitle":              {"name"},
 	"Emptying":                {"name"},
@@ -158,6 +159,7 @@ type Translation struct {
 	KeptUntil               func(day string) string
 	RemoveNotification      func(queue string, keys string) string
 	RemoveNotificationTitle func(queue string) string
+	CatalogOffTitle         func(bucket string) string
 	BadJson                 func(line int, error_ string) string
 	EmptyTitle              func(name string) string
 	Emptying                func(name string) string
@@ -340,6 +342,19 @@ const (
 	textNoQueues
 	textKeyStarts
 	textKeyEnds
+	textIcebergCatalog
+	textCatalogUri
+	textWarehouse
+	textTables
+	textTable
+	textNamespace
+	textKind
+	textNoTables
+	textNoTableMatch
+	textSearchTables
+	textMetadataFile
+	textTurnOff
+	textCatalogOffText
 	textEditJson
 	textAddRule
 	textNotRules
@@ -529,6 +544,19 @@ var keyOfText = [numTexts]string{
 	"noQueues",
 	"keyStarts",
 	"keyEnds",
+	"icebergCatalog",
+	"catalogUri",
+	"warehouse",
+	"tables",
+	"table",
+	"namespace",
+	"kind",
+	"noTables",
+	"noTableMatch",
+	"searchTables",
+	"metadataFile",
+	"turnOff",
+	"catalogOffText",
 	"editJson",
 	"addRule",
 	"notRules",
@@ -716,6 +744,19 @@ Choose a queue
 No queues
 Key starts with
 Key ends with
+Apache Iceberg catalog
+Catalog URI
+Warehouse
+Tables
+Table
+Namespace
+Kind
+No tables
+No matching tables
+Search tables
+Metadata file
+Turn off
+Query engines and pipelines no longer reach its tables, at once. Their files stay in the bucket, and the tables are back when the catalog is on again.
 Edit as JSON
 Add rule
 The rules are a JSON array.
@@ -903,6 +944,19 @@ CORS 规则
 没有队列
 键开头为
 键结尾为
+Apache Iceberg 目录
+目录 URI
+仓库
+表
+表
+命名空间
+类型
+没有表
+没有匹配的表
+搜索表
+元数据文件
+关闭
+查询引擎和流水线会立即无法访问其中的表。表的文件仍保留在存储桶中，重新开启目录后即可恢复访问。
 以 JSON 编辑
 添加规则
 规则应为 JSON 数组。
@@ -1034,6 +1088,7 @@ func init() {
 		i18n.MessageSpec{Key: "keptUntil", Params: []i18n.Param{{Name: "day", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotification", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}, {Name: "keys", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "removeNotificationTitle", Params: []i18n.Param{{Name: "queue", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "catalogOffTitle", Params: []i18n.Param{{Name: "bucket", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "badJson", Params: []i18n.Param{{Name: "line", Kind: i18n.ParamInt}, {Name: "error", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "emptyTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "emptying", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -1206,6 +1261,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RemoveNotificationTitle != nil {
 		s.RemoveNotificationTitle = t.RemoveNotificationTitle
+	}
+	if t.CatalogOffTitle != nil {
+		s.CatalogOffTitle = t.CatalogOffTitle
 	}
 	if t.BadJson != nil {
 		s.BadJson = t.BadJson
@@ -4412,6 +4470,140 @@ func KeyEnds(cx *core.Scope) string { return textFor(cx, textKeyEnds) }
 
 // KeyEnds is the package's KeyEnds in the language of msgs.
 func (msgs Messages) KeyEnds() string { return msgs.text(textKeyEnds) }
+
+// IcebergCatalog says "Apache Iceberg catalog"
+// in the language the app shows under cx.
+func IcebergCatalog(cx *core.Scope) string { return textFor(cx, textIcebergCatalog) }
+
+// IcebergCatalog is the package's IcebergCatalog in the language of msgs.
+func (msgs Messages) IcebergCatalog() string { return msgs.text(textIcebergCatalog) }
+
+// CatalogUri says "Catalog URI"
+// in the language the app shows under cx.
+func CatalogUri(cx *core.Scope) string { return textFor(cx, textCatalogUri) }
+
+// CatalogUri is the package's CatalogUri in the language of msgs.
+func (msgs Messages) CatalogUri() string { return msgs.text(textCatalogUri) }
+
+// Warehouse says "Warehouse"
+// in the language the app shows under cx.
+func Warehouse(cx *core.Scope) string { return textFor(cx, textWarehouse) }
+
+// Warehouse is the package's Warehouse in the language of msgs.
+func (msgs Messages) Warehouse() string { return msgs.text(textWarehouse) }
+
+// Tables says "Tables"
+// in the language the app shows under cx.
+func Tables(cx *core.Scope) string { return textFor(cx, textTables) }
+
+// Tables is the package's Tables in the language of msgs.
+func (msgs Messages) Tables() string { return msgs.text(textTables) }
+
+// Table says "Table"
+// in the language the app shows under cx.
+func Table(cx *core.Scope) string { return textFor(cx, textTable) }
+
+// Table is the package's Table in the language of msgs.
+func (msgs Messages) Table() string { return msgs.text(textTable) }
+
+// Namespace says "Namespace"
+// in the language the app shows under cx.
+func Namespace(cx *core.Scope) string { return textFor(cx, textNamespace) }
+
+// Namespace is the package's Namespace in the language of msgs.
+func (msgs Messages) Namespace() string { return msgs.text(textNamespace) }
+
+// Kind says "Kind"
+// in the language the app shows under cx.
+func Kind(cx *core.Scope) string { return textFor(cx, textKind) }
+
+// Kind is the package's Kind in the language of msgs.
+func (msgs Messages) Kind() string { return msgs.text(textKind) }
+
+// NoTables says "No tables"
+// in the language the app shows under cx.
+func NoTables(cx *core.Scope) string { return textFor(cx, textNoTables) }
+
+// NoTables is the package's NoTables in the language of msgs.
+func (msgs Messages) NoTables() string { return msgs.text(textNoTables) }
+
+// NoTableMatch says "No matching tables"
+// in the language the app shows under cx.
+func NoTableMatch(cx *core.Scope) string { return textFor(cx, textNoTableMatch) }
+
+// NoTableMatch is the package's NoTableMatch in the language of msgs.
+func (msgs Messages) NoTableMatch() string { return msgs.text(textNoTableMatch) }
+
+// SearchTables says "Search tables"
+// in the language the app shows under cx.
+func SearchTables(cx *core.Scope) string { return textFor(cx, textSearchTables) }
+
+// SearchTables is the package's SearchTables in the language of msgs.
+func (msgs Messages) SearchTables() string { return msgs.text(textSearchTables) }
+
+// MetadataFile says "Metadata file"
+// in the language the app shows under cx.
+func MetadataFile(cx *core.Scope) string { return textFor(cx, textMetadataFile) }
+
+// MetadataFile is the package's MetadataFile in the language of msgs.
+func (msgs Messages) MetadataFile() string { return msgs.text(textMetadataFile) }
+
+// TurnOff says "Turn off"
+// in the language the app shows under cx.
+func TurnOff(cx *core.Scope) string { return textFor(cx, textTurnOff) }
+
+// TurnOff is the package's TurnOff in the language of msgs.
+func (msgs Messages) TurnOff() string { return msgs.text(textTurnOff) }
+
+// CatalogOffTitle says "Turn off the catalog of {bucket}?"
+// in the language the app shows under cx.
+func CatalogOffTitle(cx *core.Scope, bucket string) string { return For(cx).CatalogOffTitle(bucket) }
+
+// CatalogOffTitle is the package's CatalogOffTitle in the language of msgs.
+func (msgs Messages) CatalogOffTitle(bucket string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.CatalogOffTitle(bucket))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "catalogOffTitle", bucket); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].CatalogOffTitle; f != nil {
+					return f(bucket)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "catalogOffTitle", bucket); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].CatalogOffTitle; f != nil {
+					return f(bucket)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Turn off the catalog of " + msgs.arg(bucket) + "?"
+		case "zh-Hans":
+			return "关闭 " + bucket + " 的目录？"
+		}
+	}
+}
+
+// CatalogOffText says "Query engines and pipelines no longer reach its tables, at once. Their files stay in the bucket, and the tables are back when the catalog is on again."
+// in the language the app shows under cx.
+func CatalogOffText(cx *core.Scope) string { return textFor(cx, textCatalogOffText) }
+
+// CatalogOffText is the package's CatalogOffText in the language of msgs.
+func (msgs Messages) CatalogOffText() string { return msgs.text(textCatalogOffText) }
 
 // EditJson says "Edit as JSON"
 // in the language the app shows under cx.

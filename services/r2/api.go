@@ -13,6 +13,7 @@ import (
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/basin_catalog"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
@@ -81,10 +82,11 @@ func ValidBucketName(name string) bool {
 
 // Client works with the buckets of accounts and what is in them.
 type Client struct {
-	session *session.Session
-	buckets *cfr2.BucketService
-	zones   *zones.ZoneService
-	tokens  *tokens.Client
+	session  *session.Session
+	buckets  *cfr2.BucketService
+	catalogs *basin_catalog.BasinCatalogService
+	zones    *zones.ZoneService
+	tokens   *tokens.Client
 	// pastCatalog leaves out the question of checked.
 	pastCatalog bool
 	// changing holds a value while lock rules are read and written back, so that of two changes through this client neither undoes the other.
@@ -93,7 +95,7 @@ type Client struct {
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), zones: zones.NewZoneService(s.Options()...), tokens: tokens.NewClient(s), changing: make(chan struct{}, 1)}
+	return &Client{session: s, buckets: cfr2.NewBucketService(s.Options()...), catalogs: basin_catalog.NewBasinCatalogService(s.Options()...), zones: zones.NewZoneService(s.Options()...), tokens: tokens.NewClient(s), changing: make(chan struct{}, 1)}
 }
 
 // in adds to opts what every request about a bucket of a jurisdiction needs, without which Cloudflare answers that there is no such bucket.

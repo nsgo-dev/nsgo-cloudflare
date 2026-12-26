@@ -50,8 +50,9 @@ type r2Bucket struct {
 	// notices are the event notifications, each with the name of the queue it goes to.
 	notices []r2Notice
 	jobs    map[string]*r2Job
-	// catalog has Basin Catalog's tables in the bucket.
-	catalog bool
+	// catalog has Basin Catalog on, and cataloged says that it once was. tables are the catalog's.
+	catalog, cataloged bool
+	tables             []r2Table
 }
 
 type r2Notice struct {
@@ -172,7 +173,7 @@ func r2Demo() []*r2Bucket {
 	}
 	records := &r2Bucket{name: "acme-customer-records", location: "eeur", jurisdiction: "eu", class: "Standard", created: day(120)}
 	add(records, "2026/contracts.csv", "text/csv", 0, "id,signed\n1,2026-03-01\n", 30)
-	lake := &r2Bucket{name: "acme-lakehouse", location: "enam", jurisdiction: "default", class: "Standard", created: day(48), catalog: true}
+	lake := &r2Bucket{name: "acme-lakehouse", location: "enam", jurisdiction: "default", class: "Standard", created: day(48), catalog: true, cataloged: true, tables: r2Tables()}
 	add(lake, "__r2_data_catalog/0193f6a2/orders/data/00000-0-4f1c.parquet", "application/octet-stream", 7_340_032, "", 2)
 	add(lake, "__r2_data_catalog/0193f6a2/orders/metadata/00001-9a7e.metadata.json", "application/json", 0, "{\"format-version\": 2, \"table-uuid\": \"0193f6a2-5d7e-7c11-a0f4-6b1f0c2d9e35\"}\n", 2)
 	add(lake, "exports/orders.csv", "text/csv", 0, "id,total\n1,42.50\n", 2)
@@ -369,6 +370,7 @@ func r2Data(s *Server) {
 
 	r2Settings(s, handle, guarded)
 	r2Notices(s, buckets[0], find)
+	r2Catalogs(s, find)
 }
 
 // r2Notices answers the event notifications of buckets, whose paths are apart from the rest of R2's. assets has one to start with.

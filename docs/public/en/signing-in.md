@@ -76,6 +76,7 @@ Cloudflare documents no key for these permissions, so the form leaves them out. 
 | Tracing a request in Rules | **Allow Request Tracer: Read** of the account |
 | Cloud Connector of Rules | **Cloud Connector: Edit** |
 | Testing a policy of Access | **Access: Policy Test: Edit** |
+| Basin Catalog of an R2 bucket | **Workers R2 Data Catalog: Edit** |
 | Client certificates of Hyperdrive and Workers VPC | **Account: SSL and Certificates: Read** |
 | Containers | **Containers: Edit** |
 | K2 | **K2 Config: Edit** |

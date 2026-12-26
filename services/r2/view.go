@@ -40,6 +40,7 @@ const (
 	pageLifecycle = "lifecycle"
 	pageLocks     = "locks"
 	pageKeys      = "keys"
+	pageCatalog   = "catalog"
 )
 
 type route struct {
@@ -48,10 +49,12 @@ type route struct {
 	Bucket Bucket
 	// Prefix is the folder an objects page shows.
 	Prefix string
+	// Namespace is what a page of the bucket's catalog shows, as joinNamespace writes it.
+	Namespace string
 }
 
 func (r route) same(o route) bool {
-	return r.Page == o.Page && r.Bucket.Ref == o.Bucket.Ref && r.Prefix == o.Prefix
+	return r.Page == o.Page && r.Bucket.Ref == o.Bucket.Ref && r.Prefix == o.Prefix && r.Namespace == o.Namespace
 }
 
 // view is what the pages share.
@@ -90,6 +93,8 @@ func (v View) build(cx *core.Scope) core.Node {
 			return p.rulesPage(cx, r)
 		case pageKeys:
 			return p.keysPage(cx, r.Bucket.Ref)
+		case pageCatalog:
+			return p.catalogPage(cx, r)
 		}
 		if v.Back != nil {
 			kit.LeaveKey.Provide(cx, &kit.Leave{When: func() bool { return true }, Go: v.Back})
