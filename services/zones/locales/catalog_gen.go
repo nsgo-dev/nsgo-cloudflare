@@ -61,6 +61,9 @@ var Parameters = map[string][]string{
 	"ChartLabel":    {"metric", "total", "peakTime", "peak"},
 	"HstsOn":        {"time_"},
 	"TypeUntil":     {"type_", "date"},
+	"Remove":        {"name"},
+	"SaveNamed":     {"name"},
+	"RevokeTitle":   {"hosts"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -76,6 +79,9 @@ type Translation struct {
 	ChartLabel    func(metric string, total string, peakTime string, peak string) string
 	HstsOn        func(time_ string) string
 	TypeUntil     func(type_ string, date string) string
+	Remove        func(name string) string
+	SaveNamed     func(name string) string
+	RevokeTitle   func(hosts string) string
 }
 
 var supplyMu sync.Mutex
@@ -222,6 +228,21 @@ const (
 	textValidation
 	textExpires
 	textHosts
+	textOriginCertificates
+	textOriginCertificate
+	textCreateOrigin
+	textCreateShort
+	textOriginHosts
+	textPrivateKey
+	textValidFor
+	textKeyOnce
+	textCopyKey
+	textKeyCopied
+	textKeySaved
+	textRevoke
+	textRevokeShort
+	textRevokeText
+	textRevoked
 	textCertUniversal
 	textCertAdvanced
 	textCertCustom
@@ -402,6 +423,21 @@ var keyOfText = [numTexts]string{
 	"validation",
 	"expires",
 	"hosts",
+	"originCertificates",
+	"originCertificate",
+	"createOrigin",
+	"createShort",
+	"originHosts",
+	"privateKey",
+	"validFor",
+	"keyOnce",
+	"copyKey",
+	"keyCopied",
+	"keySaved",
+	"revoke",
+	"revokeShort",
+	"revokeText",
+	"revoked",
 	"certUniversal",
 	"certAdvanced",
 	"certCustom",
@@ -580,6 +616,21 @@ Authority
 Validation
 Expires
 Hosts
+Origin certificates
+Origin certificate
+Create certificate
+Create
+Up to 200 names such as example.com or *.example.com
+Private key
+Valid for
+Put both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare.
+Copy private key
+Private key copied
+I have the key
+Revoke…
+Revoke
+This cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate.
+Certificate revoked
 Universal
 Advanced
 Custom
@@ -758,6 +809,21 @@ Cloudflare 正在重新验证域名
 验证方式
 到期
 主机名
+源站证书
+源站证书
+创建证书
+创建
+最多 200 个名称，例如 example.com 或 *.example.com
+私钥
+有效期
+请将两者放到你的服务器上。私钥在本设备上生成，只在此时显示。只有经过 Cloudflare 的访问才信任这个证书。
+复制私钥
+已复制私钥
+我已保存私钥
+吊销…
+吊销
+此操作无法撤销。加密模式为“完全（严格）”时，在服务器换上其他证书之前，访客会看到错误。
+证书已吊销
 通用
 高级
 自定义
@@ -873,6 +939,9 @@ func init() {
 		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}, {Name: "peakTime", Kind: i18n.ParamString}, {Name: "peak", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "hstsOn", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeUntil", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "remove", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "hosts", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -926,6 +995,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TypeUntil != nil {
 		s.TypeUntil = t.TypeUntil
+	}
+	if t.Remove != nil {
+		s.Remove = t.Remove
+	}
+	if t.SaveNamed != nil {
+		s.SaveNamed = t.SaveNamed
+	}
+	if t.RevokeTitle != nil {
+		s.RevokeTitle = t.RevokeTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2219,6 +2297,240 @@ func (msgs Messages) TypeUntil(type_ string, date string) string {
 		}
 	}
 }
+
+// OriginCertificates says "Origin certificates"
+// in the language the app shows under cx.
+func OriginCertificates(cx *core.Scope) string { return textFor(cx, textOriginCertificates) }
+
+// OriginCertificates is the package's OriginCertificates in the language of msgs.
+func (msgs Messages) OriginCertificates() string { return msgs.text(textOriginCertificates) }
+
+// OriginCertificate says "Origin certificate"
+// in the language the app shows under cx.
+func OriginCertificate(cx *core.Scope) string { return textFor(cx, textOriginCertificate) }
+
+// OriginCertificate is the package's OriginCertificate in the language of msgs.
+func (msgs Messages) OriginCertificate() string { return msgs.text(textOriginCertificate) }
+
+// CreateOrigin says "Create certificate"
+// in the language the app shows under cx.
+func CreateOrigin(cx *core.Scope) string { return textFor(cx, textCreateOrigin) }
+
+// CreateOrigin is the package's CreateOrigin in the language of msgs.
+func (msgs Messages) CreateOrigin() string { return msgs.text(textCreateOrigin) }
+
+// CreateShort says "Create"
+// in the language the app shows under cx.
+func CreateShort(cx *core.Scope) string { return textFor(cx, textCreateShort) }
+
+// CreateShort is the package's CreateShort in the language of msgs.
+func (msgs Messages) CreateShort() string { return msgs.text(textCreateShort) }
+
+// OriginHosts says "Up to 200 names such as example.com or *.example.com"
+// in the language the app shows under cx.
+func OriginHosts(cx *core.Scope) string { return textFor(cx, textOriginHosts) }
+
+// OriginHosts is the package's OriginHosts in the language of msgs.
+func (msgs Messages) OriginHosts() string { return msgs.text(textOriginHosts) }
+
+// PrivateKey says "Private key"
+// in the language the app shows under cx.
+func PrivateKey(cx *core.Scope) string { return textFor(cx, textPrivateKey) }
+
+// PrivateKey is the package's PrivateKey in the language of msgs.
+func (msgs Messages) PrivateKey() string { return msgs.text(textPrivateKey) }
+
+// ValidFor says "Valid for"
+// in the language the app shows under cx.
+func ValidFor(cx *core.Scope) string { return textFor(cx, textValidFor) }
+
+// ValidFor is the package's ValidFor in the language of msgs.
+func (msgs Messages) ValidFor() string { return msgs.text(textValidFor) }
+
+// Remove says "Remove {name}"
+// in the language the app shows under cx.
+func Remove(cx *core.Scope, name string) string { return For(cx).Remove(name) }
+
+// Remove is the package's Remove in the language of msgs.
+func (msgs Messages) Remove(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Remove(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "remove", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Remove; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "remove", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Remove; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除 " + name
+		}
+	}
+}
+
+// KeyOnce says "Put both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare."
+// in the language the app shows under cx.
+func KeyOnce(cx *core.Scope) string { return textFor(cx, textKeyOnce) }
+
+// KeyOnce is the package's KeyOnce in the language of msgs.
+func (msgs Messages) KeyOnce() string { return msgs.text(textKeyOnce) }
+
+// CopyKey says "Copy private key"
+// in the language the app shows under cx.
+func CopyKey(cx *core.Scope) string { return textFor(cx, textCopyKey) }
+
+// CopyKey is the package's CopyKey in the language of msgs.
+func (msgs Messages) CopyKey() string { return msgs.text(textCopyKey) }
+
+// KeyCopied says "Private key copied"
+// in the language the app shows under cx.
+func KeyCopied(cx *core.Scope) string { return textFor(cx, textKeyCopied) }
+
+// KeyCopied is the package's KeyCopied in the language of msgs.
+func (msgs Messages) KeyCopied() string { return msgs.text(textKeyCopied) }
+
+// SaveNamed says "Save {name} as a file"
+// in the language the app shows under cx.
+func SaveNamed(cx *core.Scope, name string) string { return For(cx).SaveNamed(name) }
+
+// SaveNamed is the package's SaveNamed in the language of msgs.
+func (msgs Messages) SaveNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SaveNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Save " + msgs.arg(name) + " as a file"
+		case "zh-Hans":
+			return "将" + name + "存为文件"
+		}
+	}
+}
+
+// KeySaved says "I have the key"
+// in the language the app shows under cx.
+func KeySaved(cx *core.Scope) string { return textFor(cx, textKeySaved) }
+
+// KeySaved is the package's KeySaved in the language of msgs.
+func (msgs Messages) KeySaved() string { return msgs.text(textKeySaved) }
+
+// Revoke says "Revoke…"
+// in the language the app shows under cx.
+func Revoke(cx *core.Scope) string { return textFor(cx, textRevoke) }
+
+// Revoke is the package's Revoke in the language of msgs.
+func (msgs Messages) Revoke() string { return msgs.text(textRevoke) }
+
+// RevokeShort says "Revoke"
+// in the language the app shows under cx.
+func RevokeShort(cx *core.Scope) string { return textFor(cx, textRevokeShort) }
+
+// RevokeShort is the package's RevokeShort in the language of msgs.
+func (msgs Messages) RevokeShort() string { return msgs.text(textRevokeShort) }
+
+// RevokeTitle says "Revoke the certificate for {hosts}?"
+// in the language the app shows under cx.
+func RevokeTitle(cx *core.Scope, hosts string) string { return For(cx).RevokeTitle(hosts) }
+
+// RevokeTitle is the package's RevokeTitle in the language of msgs.
+func (msgs Messages) RevokeTitle(hosts string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RevokeTitle(hosts))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "revokeTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RevokeTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "revokeTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RevokeTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Revoke the certificate for " + msgs.arg(hosts) + "?"
+		case "zh-Hans":
+			return "吊销 " + hosts + " 的证书？"
+		}
+	}
+}
+
+// RevokeText says "This cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate."
+// in the language the app shows under cx.
+func RevokeText(cx *core.Scope) string { return textFor(cx, textRevokeText) }
+
+// RevokeText is the package's RevokeText in the language of msgs.
+func (msgs Messages) RevokeText() string { return msgs.text(textRevokeText) }
+
+// Revoked says "Certificate revoked"
+// in the language the app shows under cx.
+func Revoked(cx *core.Scope) string { return textFor(cx, textRevoked) }
+
+// Revoked is the package's Revoked in the language of msgs.
+func (msgs Messages) Revoked() string { return msgs.text(textRevoked) }
 
 // CertUniversal says "Universal"
 // in the language the app shows under cx.
