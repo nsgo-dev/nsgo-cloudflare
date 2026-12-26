@@ -193,7 +193,7 @@ func TestPolicies(t *testing.T) {
 	s := cftest.Demo()
 	c, ctx := client(s), t.Context()
 	old := policy(t, s, "Contractors, approved")
-	if old.Session != "6h" || old.Apps != 1 || len(old.Require) != 2 || old.Require[0].Known() || !strings.Contains(old.Require[0].Value, "integration_uid") {
+	if old.Session != "6h" || old.Apps != 1 || len(old.Require) != 3 || old.Require[0].Kind != access.WithPosture || old.Require[0].Value != "8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10" || old.Require[2].Known() || !strings.Contains(old.Require[2].Value, "mfa") {
 		t.Fatalf("the policy is %+v", old)
 	}
 	before := kept(t, s, "policies/"+old.ID)

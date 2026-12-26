@@ -238,7 +238,8 @@ func TestEditPolicy(t *testing.T) {
 	id := policy(t, s, "Contractors, approved").ID
 	ui := desktop(t, s)
 	open(ui, "policies", "Contractors, approved", "policy-form")
-	text(ui, "id:other-rule", "8f1c2a4e")
+	text(ui, "id:other-rule", "mfa")
+	text(ui, "id:require-rule >> id:picked", "Disk encryption")
 	text(ui, "id:kept", "ops@example.com")
 	ui.WaitFor("id:used-by", wait)
 	ui.Type("id:include-values", "cleo@example.net,")
@@ -247,7 +248,7 @@ func TestEditPolicy(t *testing.T) {
 	ui.Press("id:form-save")
 	ui.WaitForGone("id:policy-form", wait)
 	raw, _ := json.Marshal(kept(t, s, "policies/"+id))
-	for _, want := range []string{`"cleo@example.net"`, `"ana@example.net"`, `"device_posture":{"integration_uid":"8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10"}`, `"country_code":"DE"`, `"approval_required":true`, `"decision":"deny"`} {
+	for _, want := range []string{`"cleo@example.net"`, `"ana@example.net"`, `"device_posture":{"integration_uid":"8f1c2a4e-6b1d-4b3f-9f0e-2f5f0c6f7a10"}`, `"country_code":"DE"`, `"auth_method":{"auth_method":"mfa"}`, `"approval_required":true`, `"decision":"deny"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("no %s in %s", want, raw)
 		}
@@ -520,7 +521,7 @@ func TestNarrow(t *testing.T) {
 	ui := start(t, cftest.Demo(), 360, core.Environment{})
 	ui.WaitFor("text:Grafana", wait)
 	open(ui, "policies", "Contractors, approved", "policy-form")
-	for _, id := range []string{"include-values", "require-kind", "form-save", "policy-session"} {
+	for _, id := range []string{"include-values", "require-kind >> nth=0", "form-save", "policy-session"} {
 		if b := ui.Find("id:" + id).Bounds(); b.Origin.X < 0 || b.Origin.X+b.Size.Width > 360 {
 			t.Errorf("%s is at %v", id, b)
 		}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
@@ -18,23 +19,25 @@ type policyForm struct {
 	old                   Policy
 	name, action, session *core.Signal[string]
 	rules                 *rulesEditor
+	// next is the policy the fields describe.
+	next func() Policy
 }
 
 func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
-	p.want(tabGroups, tabTokens, tabMethods)
+	p.wantRules()
 	f := &policyForm{form: form{page: p, cx: cx, title: locales.AddPolicy(cx), testID: "policy-form", reload: p.policies.Refetch}, old: o, name: core.NewSignal(cx, o.Name), action: core.NewSignal(cx, o.Action), session: core.NewSignal(cx, o.Session), rules: newRulesEditor(p, cx, o.Rules, "")}
-	next := func() Policy {
+	f.next = func() Policy {
 		n := o
 		n.Name, n.Action, n.Session, n.Rules = typed(f.name.Get(), o.Name), f.action.Get(), f.session.Get(), f.rules.rules()
 		return n
 	}
 	f.changed = func() bool {
-		n := next()
+		n := f.next()
 		return n.Name != o.Name || n.Action != o.Action || n.Session != o.Session || !n.Rules.same(o.Rules)
 	}
-	f.valid = func() bool { return next().Name != "" && f.rules.valid() }
+	f.valid = func() bool { return f.next().Name != "" && f.rules.valid() }
 	f.save = func() (func(ctx context.Context) error, func()) {
-		n, changed := core.Untracked(cx, next), locales.Changed(cx)
+		n, changed := core.Untracked(cx, f.next), locales.Changed(cx)
 		return func(ctx context.Context) error {
 				if o.ID == "" {
 					_, err := p.client.CreatePolicy(ctx, p.AccountID, n)
@@ -76,6 +79,10 @@ func (f *policyForm) screen(cx *core.Scope) base.NavPage {
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "policy-name"}),
 		kit.Field{Label: locales.Action(cx), Control: ui.Select[string]{Options: actions, Value: f.action.Get, OnChange: f.action.Set, Label: locales.Action(cx), Style: selectStyle, TestID: "policy-action"}},
 		f.rules,
+		ui.Button{Text: locales.TestPolicy(cx), Icon: lucide.FlaskConical, Variant: ui.ButtonSecondary, Size: ui.SizeSmall, Style: core.Style{AlignSelf: core.AlignStart}, TestID: "policy-test", Disabled: func() bool { return !f.rules.valid() || f.saving.Busy() }, OnPress: func() {
+			o := core.Untracked(cx, f.next)
+			f.nav.Push(route{test: &o})
+		}},
 		// Bypass has no sign-in to end.
 		core.Show{When: func() bool { return f.action.Get() == Allow || f.action.Get() == ServiceAuth }, Then: func(cx *core.Scope) core.Node {
 			options := append([]ui.Option[string]{{Value: "", Label: locales.SessionOfApp(cx)}}, durations(cx, sessions, f.old.Session)...)
@@ -100,7 +107,7 @@ type groupForm struct {
 }
 
 func newGroupForm(p *page, cx *core.Scope, g Group) *groupForm {
-	p.want(tabGroups, tabTokens, tabMethods)
+	p.wantRules()
 	f := &groupForm{form: form{page: p, cx: cx, title: locales.AddGroup(cx), testID: "group-form", reload: p.groups.Refetch}, old: g, name: core.NewSignal(cx, g.Name), rules: newRulesEditor(p, cx, g.Rules, g.ID)}
 	next := func() Group {
 		n := g
