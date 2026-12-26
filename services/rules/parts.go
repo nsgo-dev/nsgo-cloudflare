@@ -1,10 +1,12 @@
 package rules
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -329,12 +331,187 @@ func (f ttlField) field(cx *core.Scope, label string, was TTL, options []ui.Opti
 		}})}
 }
 
+// codeRow is the time of some status codes in the form: one, as 404, or a range, as 500-599 or 500-.
+type codeRow struct {
+	key   int
+	codes *core.Signal[string]
+	time  *core.Signal[time.Duration]
+}
+
+func codesText(c CodeTTL) string {
+	end := func(n int) string {
+		if n == 0 {
+			return ""
+		}
+		return strconv.Itoa(n)
+	}
+	if c.From == c.To {
+		return end(c.From)
+	}
+	return end(c.From) + "-" + end(c.To)
+}
+
+// readCodes reads what codesText writes. Cloudflare takes status codes from 100 to 999.
+func readCodes(text string) (from, to int, ok bool) {
+	first, last, ranged := strings.Cut(strings.NewReplacer("–", "-", " ", "").Replace(input.Narrow(text)), "-")
+	number := func(s string, to *int) bool {
+		n, ok := input.Number(s)
+		*to = n
+		return ok && n >= 100 && n <= 999
+	}
+	if !ranged {
+		ok = number(first, &from)
+		return from, from, ok
+	}
+	ok = first != "" || last != ""
+	ok = ok && (first == "" || number(first, &from)) && (last == "" || number(last, &to))
+	return from, to, ok && (from == 0 || to == 0 || from <= to)
+}
+
+// codesField is the times by status code: the field, what it holds, and whether that can be sent.
+func (f *rulePage) codesField() (view func(cx *core.Scope) core.Node, get func() []CodeTTL, valid func() bool) {
+	made := 0
+	row := func(c CodeTTL) *codeRow {
+		made++
+		return &codeRow{key: made, codes: core.NewSignal(f.cx, codesText(c)), time: core.NewSignal(f.cx, c.Time)}
+	}
+	var first []*codeRow
+	lengths := times
+	for _, c := range f.old.Cache.Codes {
+		first = append(first, row(c))
+		if c.Time > 0 && !slices.Contains(lengths, c.Time) {
+			lengths = append(slices.Clone(lengths), c.Time)
+			slices.Sort(lengths)
+		}
+	}
+	rows := core.NewSignalFunc(f.cx, first, nil)
+	wrong := func() string {
+		for _, r := range rows.Get() {
+			if _, _, ok := readCodes(r.codes.Get()); !ok && strings.TrimSpace(r.codes.Get()) != "" {
+				return r.codes.Get()
+			}
+		}
+		return ""
+	}
+	view = func(cx *core.Scope) core.Node {
+		options := []ui.Option[time.Duration]{{Value: NoStore, Label: locales.NoStore(cx)}, {Value: 0, Label: locales.NoCache(cx)}}
+		for _, t := range lengths {
+			options = append(options, ui.Option[time.Duration]{Value: t, Label: kit.Length(cx, t)})
+		}
+		return kit.Field{Label: locales.CodeTtl(cx), Control: core.VStack(core.Style{Gap: 8},
+			core.Each(rows.Get, func(r *codeRow) int { return r.key }, func(cx *core.Scope, item func() *codeRow, index func() int) core.Node {
+				r := core.Untracked(cx, item)
+				return core.View{Style: core.Style{Direction: core.Row, AlignItems: core.AlignCenter, Gap: 8}, TestIDFunc: func() string { return "code-" + strconv.Itoa(index()+1) }, Children: []core.Node{
+					ui.Input{Label: locales.StatusCode(cx), Placeholder: "500-599", Value: r.codes.Get, OnChange: r.codes.Set, NoAutoCorrect: true, Style: core.Style{Width: core.Pt(110)}, TestID: "code-codes"},
+					ui.Select[time.Duration]{Options: options, Value: r.time.Get, OnChange: r.time.Set, Label: locales.Duration(cx), Style: core.Style{Width: core.Pt(162)}, TestID: "code-time"},
+					ui.IconButton{Icon: lucide.X, LabelFunc: func() string {
+						return locales.LeaveOut(cx, cmp.Or(strings.TrimSpace(r.codes.Get()), strconv.Itoa(index()+1)))
+					}, TestID: "code-remove", OnPress: func() {
+						rows.Set(slices.DeleteFunc(slices.Clone(rows.GetUntracked()), func(o *codeRow) bool { return o == r }))
+					}},
+				}}
+			}),
+			core.Show{When: func() bool { return wrong() != "" }, Then: func(cx *core.Scope) core.Node {
+				return core.Text{ContentFunc: func() string { return locales.WrongCodes(cx, wrong()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "code-wrong"}
+			}},
+			core.HStack(core.Style{}, ui.Button{Text: locales.AddCode(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, TestID: "code-add", OnPress: func() {
+				var added *codeRow
+				f.cx.Run(func() { added = row(CodeTTL{Time: NoStore}) })
+				rows.Set(append(slices.Clone(rows.GetUntracked()), added))
+			}}))}
+	}
+	get = func() (codes []CodeTTL) {
+		for _, r := range rows.Get() {
+			from, to, _ := readCodes(r.codes.Get())
+			codes = append(codes, CodeTTL{From: from, To: to, Time: r.time.Get()})
+		}
+		return codes
+	}
+	return view, get, func() bool {
+		return !slices.ContainsFunc(rows.Get(), func(r *codeRow) bool { _, _, ok := readCodes(r.codes.Get()); return !ok })
+	}
+}
+
+// cleanNames are the names in tags, each once, also when several were typed as one.
+func cleanNames(tags, _ []string) []string {
+	var list []string
+	for _, tag := range tags {
+		for _, name := range strings.FieldsFunc(tag, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+			if !slices.Contains(list, name) {
+				list = append(list, name)
+			}
+		}
+	}
+	return list
+}
+
+func namesField(cx *core.Scope, label, example string, names *kit.Tags, testID string) core.Node {
+	return kit.Field{Label: label, Control: names.Input(ui.TagInput{Label: label, Placeholder: example, Style: core.Style{Width: core.Pct(100)}, RemoveLabel: func(name string) string { return locales.LeaveOut(cx, name) }, TestID: testID})}
+}
+
+// keyFields are those of the cache key: the query string's, and the others behind a title, since only some plans have them.
+func (f *rulePage) keyFields() (view func(cx *core.Scope, withQuery bool) core.Node, get func() CacheKey) {
+	was := f.old.Cache.Key
+	query, params := core.NewSignal(f.cx, was.Query), kit.NewTags(f.cx, was.Params, cleanNames)
+	// others are in the order of CacheKey.lists.
+	var others []*kit.Tags
+	for _, l := range was.lists() {
+		others = append(others, kit.NewTags(f.cx, *l.names, cleanNames))
+	}
+	open := core.NewSignal(f.cx, slices.ContainsFunc(was.lists(), func(l keyList) bool { return len(*l.names) > 0 }))
+	named := func() bool { return query.Get() == QueryOnly || query.Get() == QueryExcept }
+	view = func(cx *core.Scope, withQuery bool) core.Node {
+		options := []ui.Option[QueryKey]{{Label: locales.Unchanged(cx)}, {Value: QueryAll, Label: locales.QueryAll(cx)}, {Value: QueryNone, Label: locales.QueryNone(cx)}, {Value: QueryOnly, Label: locales.QueryOnly(cx)}, {Value: QueryExcept, Label: locales.QueryExcept(cx)}}
+		return core.VStack(core.Style{Gap: 20},
+			core.Show{When: func() bool { return withQuery }, Then: func(cx *core.Scope) core.Node {
+				return kit.Field{Label: locales.KeyQuery(cx), Control: core.VStack(core.Style{Gap: 8},
+					ui.Select[QueryKey]{Options: options, Value: query.Get, OnChange: query.Set, Label: locales.KeyQuery(cx), Style: core.Style{Width: core.Pt(280)}, TestID: "form-key-query"},
+					core.Show{When: named, Then: func(cx *core.Scope) core.Node {
+						return params.Input(ui.TagInput{Label: locales.Params(cx), Placeholder: "utm_source", Style: core.Style{Width: core.Pct(100)}, RemoveLabel: func(name string) string { return locales.LeaveOut(cx, name) }, TestID: "form-key-params"})
+					}})}
+			}},
+			ui.Collapsible{Text: locales.KeyMore(cx), Open: open.Get, OnOpenChange: open.Set, TestID: "form-key-more", Content: core.VStack(core.Style{Gap: 20},
+				namesField(cx, locales.KeyHeaders(cx), "X-Language", others[0], "form-key-headers"),
+				namesField(cx, locales.KeyHeadersPresent(cx), "X-Preview", others[1], "form-key-headers-present"),
+				namesField(cx, locales.KeyCookies(cx), "theme", others[2], "form-key-cookies"),
+				namesField(cx, locales.KeyCookiesPresent(cx), "session", others[3], "form-key-cookies-present"))})
+	}
+	return view, func() CacheKey {
+		k := CacheKey{Query: query.Get()}
+		if named() {
+			k.Params = params.Get()
+		}
+		for i, l := range k.lists() {
+			*l.names = others[i].Get()
+		}
+		return k
+	}
+}
+
 func (f *rulePage) cachePart() part {
 	was := f.old.Cache
 	eligible, edge, browser := core.NewSignal(f.cx, was.Eligibility), newTTLField(f.cx, was.Edge), newTTLField(f.cx, was.Browser)
-	// Times for single status codes stand in the edge's settings, which go when those are not set at all.
-	codes := slices.ContainsFunc(f.old.Settings(), func(s Setting) bool { return strings.HasPrefix(s.Name, "edge_ttl.") })
+	codesView, codes, codesValid := f.codesField()
+	keyView, key := f.keyFields()
+	optionsView, options := f.valuesField(CacheOptions, was.Options)
+	// What stands there in a shape this package does not know shows with the other settings instead of a field that would replace it.
+	there := func(path string) bool {
+		raw := lookup(object(f.old.fields["action_parameters"]), path)
+		return raw != nil && string(raw) != "null"
+	}
+	noCodes, noQuery := was.Codes == nil && there(codesPath), was.Key.Query == "" && there(queryPath)
 	drops := func() bool { return eligible.Get() == Bypass && was.Eligibility != Bypass }
+	get := func() Cache {
+		if eligible.Get() == Bypass {
+			c := was
+			if drops() {
+				c = Cache{}
+			}
+			c.Eligibility, c.Browser = Bypass, browser.get()
+			return c
+		}
+		return Cache{Eligibility: eligible.Get(), Edge: edge.get(), Browser: browser.get(), Codes: codes(), Key: key(), Options: options()}
+	}
 	return part{
 		drops: drops,
 		view: func(cx *core.Scope) core.Node {
@@ -342,26 +519,23 @@ func (f *rulePage) cachePart() part {
 			if was.Eligibility == "" {
 				choices = append(choices, ui.Option[Eligibility]{Label: locales.Unchanged(cx)})
 			}
-			edges := []ui.Option[string]{{Value: RespectOrigin, Label: locales.EdgeRespect(cx)}, {Value: BypassByDefault, Label: locales.EdgeBypass(cx)}, {Value: OverrideOrigin, Label: locales.EdgeOverride(cx)}}
-			if !codes {
-				edges = append([]ui.Option[string]{{Label: locales.Unchanged(cx)}}, edges...)
-			}
+			edges := []ui.Option[string]{{Label: locales.Unchanged(cx)}, {Value: RespectOrigin, Label: locales.EdgeRespect(cx)}, {Value: BypassByDefault, Label: locales.EdgeBypass(cx)}, {Value: OverrideOrigin, Label: locales.EdgeOverride(cx)}}
 			browsers := []ui.Option[string]{{Label: locales.Unchanged(cx)}, {Value: RespectOrigin, Label: locales.BrowserRespect(cx)}, {Value: BypassByDefault, Label: locales.BypassCache(cx)}, {Value: OverrideOrigin, Label: locales.BrowserOverride(cx)}}
+			kept := func() bool { return eligible.Get() != Bypass }
 			return core.VStack(core.Style{Gap: 20},
 				kit.Field{Label: locales.Eligibility(cx), Control: ui.Select[Eligibility]{Options: choices, Value: eligible.Get, OnChange: eligible.Set, Label: locales.Eligibility(cx), Style: core.Style{Width: core.Pt(280)}, TestID: "form-eligible"}},
-				core.Show{When: func() bool { return eligible.Get() != Bypass }, Then: func(cx *core.Scope) core.Node {
-					return edge.field(cx, locales.EdgeTtl(cx), was.Edge, edges, "form-edge")
+				core.Show{When: kept, Then: func(cx *core.Scope) core.Node {
+					return core.VStack(core.Style{Gap: 20}, edge.field(cx, locales.EdgeTtl(cx), was.Edge, edges, "form-edge"), core.Show{When: func() bool { return !noCodes }, Then: codesView})
 				}},
-				browser.field(cx, locales.BrowserTtl(cx), was.Browser, browsers, "form-browser"))
+				browser.field(cx, locales.BrowserTtl(cx), was.Browser, browsers, "form-browser"),
+				core.Show{When: kept, Then: func(cx *core.Scope) core.Node {
+					return core.VStack(core.Style{Gap: 20}, keyView(cx, !noQuery), optionsView(cx))
+				}})
 		},
-		apply: func(r *Rule) {
-			r.Cache = Cache{Eligibility: eligible.Get(), Edge: edge.get(), Browser: browser.get()}
-			if drops() {
-				r.Cache.Edge = TTL{}
-			}
-		},
+		apply: func(r *Rule) { r.Cache = get() },
 		valid: func() bool {
-			return eligible.Get() != "" || edge.get().Mode != "" || browser.get().Mode != "" || len(f.old.Settings()) > 0
+			c := get()
+			return (!c.same(Cache{}) || len(f.old.Settings()) > 0) && codesValid() && (c.Key.Query != QueryOnly && c.Key.Query != QueryExcept || len(c.Key.Params) > 0)
 		},
 	}
 }
@@ -399,7 +573,16 @@ func (f *rulePage) originPart() part {
 }
 
 func (f *rulePage) configPart() part {
-	was := f.old.Config
+	view, config := f.valuesField(Configurables, f.old.Config)
+	return part{
+		view:  view,
+		apply: func(r *Rule) { r.Config = config() },
+		valid: func() bool { return len(config()) > 0 || len(f.old.Settings()) > 0 },
+	}
+}
+
+// valuesField is the settings of list a rule has, was at first, with a menu of the others to add.
+func (f *rulePage) valuesField(list []Configurable, was map[string]string) (view func(cx *core.Scope) core.Node, get func() map[string]string) {
 	config := core.NewSignalFunc(f.cx, was, nil)
 	change := func(name, value string) {
 		next := map[string]string{}
@@ -420,7 +603,7 @@ func (f *rulePage) configPart() part {
 	}
 	chosen := func(on bool) []string {
 		var names []string
-		for _, c := range Configurables {
+		for _, c := range list {
 			if _, ok := config.Get()[c.Name]; ok == on {
 				names = append(names, c.Name)
 			}
@@ -429,37 +612,33 @@ func (f *rulePage) configPart() part {
 	}
 	same := func(name string) string { return name }
 	one := func(name string) Configurable {
-		return Configurables[slices.IndexFunc(Configurables, func(c Configurable) bool { return c.Name == name })]
+		return list[slices.IndexFunc(list, func(c Configurable) bool { return c.Name == name })]
 	}
-	return part{
-		view: func(cx *core.Scope) core.Node {
-			open := core.NewSignal(cx, false)
-			return kit.Field{Label: locales.Settings(cx), Control: core.VStack(core.Style{Gap: 12},
-				core.Show{When: func() bool { return len(chosen(true)) > 0 }, Then: func(cx *core.Scope) core.Node {
-					return ui.FormSection{Children: []core.Node{core.Each(func() []string { return chosen(true) }, same, func(cx *core.Scope, item func() string, _ func() int) core.Node {
+	return func(cx *core.Scope) core.Node {
+		open := core.NewSignal(cx, false)
+		return kit.Field{Label: locales.Settings(cx), Control: core.VStack(core.Style{Gap: 12},
+			core.Show{When: func() bool { return len(chosen(true)) > 0 }, Then: func(cx *core.Scope) core.Node {
+				return ui.FormSection{Children: []core.Node{core.Each(func() []string { return chosen(true) }, same, func(cx *core.Scope, item func() string, _ func() int) core.Node {
+					c := one(core.Untracked(cx, item))
+					label := configName(cx, c.Name)
+					var options []ui.Option[string]
+					for _, v := range values(c) {
+						options = append(options, ui.Option[string]{Value: v, Label: configValue(cx, c.Name, v)})
+					}
+					return ui.FormRow{Title: label, TestID: "config-" + c.Name, Control: core.HStack(core.Style{Gap: 4},
+						ui.Select[string]{Options: options, Value: func() string { return config.Get()[c.Name] }, OnChange: func(v string) { change(c.Name, v) }, Label: label, Style: core.Style{Width: core.Pt(140)}, TestID: "value-" + c.Name},
+						ui.IconButton{Icon: lucide.X, Label: locales.LeaveOut(cx, label), OnPress: func() { change(c.Name, "") }, TestID: "remove-" + c.Name})}
+				})}}
+			}},
+			core.HStack(core.Style{}, core.Show{When: func() bool { return len(chosen(false)) > 0 }, Then: func(cx *core.Scope) core.Node {
+				return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.AddSetting(cx), TestID: "config-add", MaxHeight: 320,
+					Trigger: ui.Button{Text: locales.AddSetting(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary}, Placement: core.PlaceBottom, Align: core.AlignStart,
+					Children: []core.Node{core.Each(func() []string { return chosen(false) }, same, func(cx *core.Scope, item func() string, _ func() int) core.Node {
 						c := one(core.Untracked(cx, item))
-						label := configName(cx, c.Name)
-						var options []ui.Option[string]
-						for _, v := range values(c) {
-							options = append(options, ui.Option[string]{Value: v, Label: configValue(cx, c.Name, v)})
-						}
-						return ui.FormRow{Title: label, TestID: "config-" + c.Name, Control: core.HStack(core.Style{Gap: 4},
-							ui.Select[string]{Options: options, Value: func() string { return config.Get()[c.Name] }, OnChange: func(v string) { change(c.Name, v) }, Label: label, Style: core.Style{Width: core.Pt(140)}, TestID: "value-" + c.Name},
-							ui.IconButton{Icon: lucide.X, Label: locales.LeaveOut(cx, label), OnPress: func() { change(c.Name, "") }, TestID: "remove-" + c.Name})}
+						return ui.MenuItem{Text: configName(cx, c.Name), TestID: "add-" + c.Name, OnSelect: func() { change(c.Name, c.Values[0]) }}
 					})}}
-				}},
-				core.HStack(core.Style{}, core.Show{When: func() bool { return len(chosen(false)) > 0 }, Then: func(cx *core.Scope) core.Node {
-					return ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.AddSetting(cx), TestID: "config-add", MaxHeight: 320,
-						Trigger: ui.Button{Text: locales.AddSetting(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary}, Placement: core.PlaceBottom, Align: core.AlignStart,
-						Children: []core.Node{core.Each(func() []string { return chosen(false) }, same, func(cx *core.Scope, item func() string, _ func() int) core.Node {
-							c := one(core.Untracked(cx, item))
-							return ui.MenuItem{Text: configName(cx, c.Name), TestID: "add-" + c.Name, OnSelect: func() { change(c.Name, c.Values[0]) }}
-						})}}
-				}}))}
-		},
-		apply: func(r *Rule) { r.Config = config.Get() },
-		valid: func() bool { return len(config.Get()) > 0 || len(f.old.Settings()) > 0 },
-	}
+			}}))}
+	}, config.Get
 }
 
 // compressions are the orders of algorithms the form offers.

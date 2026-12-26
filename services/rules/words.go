@@ -72,13 +72,38 @@ func configName(cx *core.Scope, name string) string {
 		return locales.WebAnalytics(cx)
 	case "disable_zaraz":
 		return locales.Zaraz(cx)
+	case "cache_key.ignore_query_strings_order":
+		return locales.SortQuery(cx)
+	case "cache_key.cache_deception_armor":
+		return locales.DeceptionArmor(cx)
+	case "cache_key.cache_by_device_type":
+		return locales.ByDevice(cx)
+	case "cache_key.custom_key.user.device_type":
+		return locales.KeyDevice(cx)
+	case "cache_key.custom_key.user.geo":
+		return locales.KeyCountry(cx)
+	case "cache_key.custom_key.user.lang":
+		return locales.KeyLanguage(cx)
+	case "cache_key.custom_key.host.resolved":
+		return locales.KeyResolved(cx)
+	case "cache_key.custom_key.header.exclude_origin":
+		return locales.KeyOrigin(cx)
+	case "serve_stale.disable_stale_while_updating":
+		return locales.ServeStale(cx)
+	case "respect_strong_etags":
+		return locales.StrongEtags(cx)
+	case "origin_cache_control":
+		return locales.OriginCacheControl(cx)
+	case "origin_error_page_passthru":
+		return locales.OriginErrors(cx)
 	}
 	return name
 }
 
-// configValue is what a value of a setting is called. The settings Cloudflare names by what they disable read as what they leave: off.
+// configValue is what a value of a setting is called. The settings Cloudflare names by what they disable or exclude read as what they leave: off.
 func configValue(cx *core.Scope, name, value string) string {
-	if strings.HasPrefix(name, "disable_") && (value == On || value == Off) {
+	last := name[strings.LastIndex(name, ".")+1:]
+	if (strings.HasPrefix(last, "disable_") || strings.HasPrefix(last, "exclude_")) && (value == On || value == Off) {
 		if value == On {
 			value = Off
 		} else {
@@ -194,6 +219,20 @@ func summary(cx *core.Scope, r Rule) string {
 		}
 		if t := ttlText(cx, r.Cache.Browser); t != "" {
 			add(locales.BrowserFor(cx, t))
+		}
+		if len(r.Cache.Codes) > 0 {
+			add(locales.CodeTtl(cx))
+		}
+		switch key := r.Cache.Key; {
+		case key.same(CacheKey{Query: QueryNone}):
+			add(locales.KeyNoQuery(cx))
+		case !key.same(CacheKey{}):
+			add(locales.CustomKey(cx))
+		}
+		for _, c := range CacheOptions {
+			if v, ok := r.Cache.Options[c.Name]; ok {
+				add(locales.Named(cx, configName(cx, c.Name), configValue(cx, c.Name, v)))
+			}
 		}
 	case actionRoute:
 		for _, p := range []struct{ name, value string }{{locales.HostHeader(cx), r.Origin.HostHeader}, {"SNI", r.Origin.SNI}, {locales.DnsRecord(cx), r.Origin.Host}} {

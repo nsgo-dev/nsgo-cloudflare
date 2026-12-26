@@ -2,6 +2,7 @@
 package rules
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -122,10 +123,58 @@ type TTL struct {
 	Time time.Duration
 }
 
-// Cache is what a cache rule sets. Emptying Edge drops the times for single status codes with it, which it does not show. A rule made to Bypass keeps nothing but Browser, as Cloudflare takes nothing else with it.
+// NoStore is the Time of a CodeTTL that keeps nothing. Zero keeps the response, and asks the origin each time whether it still holds.
+const NoStore = -time.Second
+
+// CodeTTL is how long Cloudflare's network keeps the origin's responses of the status codes From to To. A zero From or To leaves that end open.
+type CodeTTL struct {
+	From, To int
+	Time     time.Duration
+}
+
+// QueryKey is which of a URL's query parameters tell one cached response from another. The empty one leaves it as it is without the rule.
+type QueryKey string
+
+// The ways query parameters count.
+const (
+	QueryAll    QueryKey = "all"
+	QueryNone   QueryKey = "none"
+	QueryOnly   QueryKey = "only"
+	QueryExcept QueryKey = "except"
+)
+
+// CacheKey is what of a request tells one cached response from another, beside the URL.
+type CacheKey struct {
+	Query QueryKey
+	// Params are the parameters QueryOnly and QueryExcept name.
+	Params []string
+	// Headers and Cookies count with their values, those Present only by being there.
+	Headers, HeadersPresent []string
+	Cookies, CookiesPresent []string
+}
+
+func (k CacheKey) same(o CacheKey) bool {
+	return k.Query == o.Query && sameSet(k.Params, o.Params) && sameSet(k.Headers, o.Headers) && sameSet(k.HeadersPresent, o.HeadersPresent) && sameSet(k.Cookies, o.Cookies) && sameSet(k.CookiesPresent, o.CookiesPresent)
+}
+
+// sameSet compares lists whose order means nothing.
+func sameSet(a, b []string) bool {
+	return slices.Equal(slices.Compact(slices.Sorted(slices.Values(a))), slices.Compact(slices.Sorted(slices.Values(b))))
+}
+
+// Cache is what a cache rule sets. A rule made to Bypass keeps nothing but Browser, as Cloudflare takes nothing else with it.
 type Cache struct {
 	Eligibility   Eligibility
 	Edge, Browser TTL
+	// Codes stand beside Edge for some status codes. Cloudflare takes them with a mode of Edge only, which is RespectOrigin when it is empty.
+	Codes []CodeTTL
+	Key   CacheKey
+	// Options are values of CacheOptions by their names.
+	Options map[string]string
+}
+
+func (c Cache) same(o Cache) bool {
+	return c.Eligibility == o.Eligibility && c.Edge == o.Edge && c.Browser == o.Browser && slices.Equal(c.Codes, o.Codes) && c.Key.same(o.Key) && maps.Equal(c.Options, o.Options)
 }
 
 // Origin is where a rule sends requests instead of the zone's own server. What is empty stays as it is.
@@ -143,7 +192,7 @@ const (
 	Off = "false"
 )
 
-// Configurable is a setting that configuration rules change, by Cloudflare's name, with the values it takes.
+// Configurable is a setting that configuration or cache rules change, by Cloudflare's name, with the values it takes.
 type Configurable struct {
 	Name   string
 	Values []string
@@ -167,6 +216,22 @@ var Configurables = []Configurable{
 	{"ssl", []string{"off", "flexible", "full", "strict", "origin_pull"}},
 	{"disable_rum", []string{On}},
 	{"disable_zaraz", []string{On}},
+}
+
+// CacheOptions are the settings Cache.Options holds, by their paths in the parameters of a cache rule. A rule can have others, which Rule.Settings returns.
+var CacheOptions = []Configurable{
+	{"cache_key.ignore_query_strings_order", []string{On, Off}},
+	{"cache_key.cache_deception_armor", []string{On, Off}},
+	{"cache_key.cache_by_device_type", []string{On, Off}},
+	{"cache_key.custom_key.user.device_type", []string{On, Off}},
+	{"cache_key.custom_key.user.geo", []string{On, Off}},
+	{"cache_key.custom_key.user.lang", []string{On, Off}},
+	{"cache_key.custom_key.host.resolved", []string{On, Off}},
+	{"cache_key.custom_key.header.exclude_origin", []string{On, Off}},
+	{"serve_stale.disable_stale_while_updating", []string{On, Off}},
+	{"respect_strong_etags", []string{On, Off}},
+	{"origin_cache_control", []string{On, Off}},
+	{"origin_error_page_passthru", []string{On, Off}},
 }
 
 // Rule is a rule of a phase. Which of Redirect to Compression mean something depends on the phase's action.
@@ -201,7 +266,7 @@ func (r Rule) Same(o Rule) bool {
 }
 
 func (r Rule) sameAction(o Rule) bool {
-	return r.Action == o.Action && r.Redirect == o.Redirect && sameValue(r.Path, o.Path) && sameValue(r.Query, o.Query) && slices.Equal(r.Headers, o.Headers) && r.Cache == o.Cache && r.Origin == o.Origin &&
+	return r.Action == o.Action && r.Redirect == o.Redirect && sameValue(r.Path, o.Path) && sameValue(r.Query, o.Query) && slices.Equal(r.Headers, o.Headers) && r.Cache.same(o.Cache) && r.Origin == o.Origin &&
 		maps.Equal(r.Config, o.Config) && slices.Equal(r.Compression, o.Compression)
 }
 
@@ -223,7 +288,19 @@ func (r Rule) known() []string {
 	case actionRewrite:
 		return []string{"uri.path", "uri.query", "headers"}
 	case actionCache:
-		return []string{"cache", "edge_ttl.mode", "edge_ttl.default", "browser_ttl.mode", "browser_ttl.default"}
+		known := append([]string{"cache", "edge_ttl.mode", "edge_ttl.default", "browser_ttl.mode", "browser_ttl.default"}, slices.Collect(maps.Keys(r.Cache.Options))...)
+		if len(r.Cache.Codes) > 0 {
+			known = append(known, codesPath)
+		}
+		if r.Cache.Key.Query != "" {
+			known = append(known, queryPath)
+		}
+		for _, l := range r.Cache.Key.lists() {
+			if len(*l.names) > 0 {
+				known = append(known, l.path)
+			}
+		}
+		return known
 	case actionRoute:
 		return []string{"host_header", "sni.value", "origin.host", "origin.port"}
 	case actionConfigure:
@@ -234,7 +311,7 @@ func (r Rule) known() []string {
 	return nil
 }
 
-// Settings returns what else the rule sets, such as the cache key of a cache rule, by name. Changing the rule keeps it.
+// Settings returns what else the rule sets, such as the size of file a cache rule keeps in Cache Reserve, by name. Changing the rule keeps it.
 func (r Rule) Settings() []Setting {
 	var list []Setting
 	known := r.known()
@@ -305,6 +382,184 @@ func (v Value) body() map[string]string {
 	return map[string]string{"value": v.Text}
 }
 
+// lookup returns what stands at a dotted path under params, nil when nothing does.
+func lookup(params map[string]json.RawMessage, path string) json.RawMessage {
+	name, rest, more := strings.Cut(path, ".")
+	if !more {
+		return params[name]
+	}
+	return lookup(object(params[name]), rest)
+}
+
+// store puts raw at a dotted path under params, or takes away what is there when raw is nil, and with it the objects around that then hold nothing.
+func store(params map[string]json.RawMessage, path string, raw json.RawMessage) {
+	name, rest, more := strings.Cut(path, ".")
+	switch {
+	case more:
+		child := object(params[name])
+		store(child, rest, raw)
+		put(params, name, child)
+	case raw == nil:
+		delete(params, name)
+	default:
+		params[name] = raw
+	}
+}
+
+// valuesOf reads those of list that params have.
+func valuesOf(params map[string]json.RawMessage, list []Configurable) map[string]string {
+	values := map[string]string{}
+	for _, c := range list {
+		var on *bool
+		var word *string
+		switch raw := lookup(params, c.Name); {
+		case raw == nil:
+		case json.Unmarshal(raw, &on) == nil && on != nil:
+			values[c.Name] = strconv.FormatBool(*on)
+		case json.Unmarshal(raw, &word) == nil && word != nil:
+			values[c.Name] = *word
+		}
+	}
+	return values
+}
+
+// storeValues writes to params what differs between two results of valuesOf.
+func storeValues(params map[string]json.RawMessage, before, now map[string]string) {
+	for name := range before {
+		if _, ok := now[name]; !ok {
+			store(params, name, nil)
+		}
+	}
+	for name, value := range now {
+		if was, ok := before[name]; ok && was == value {
+			continue
+		}
+		if value == On || value == Off {
+			store(params, name, encode(value == On))
+			continue
+		}
+		store(params, name, encode(value))
+	}
+}
+
+// Where a cache rule has its times for status codes and the query string of its cache key.
+const (
+	codesPath = "edge_ttl.status_code_ttl"
+	queryPath = "cache_key.custom_key.query_string"
+)
+
+// codeTTL is a CodeTTL as Cloudflare writes it.
+type codeTTL struct {
+	Code  int        `json:"status_code,omitempty"`
+	Range *codeRange `json:"status_code_range,omitempty"`
+	Value int64      `json:"value"`
+}
+
+type codeRange struct {
+	From int `json:"from,omitempty"`
+	To   int `json:"to,omitempty"`
+}
+
+// strictly reads raw into to, and reports false when it holds something else too, which writing it back would lose.
+func strictly(raw json.RawMessage, to any) bool {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	return d.Decode(to) == nil
+}
+
+// codesOf reads the times for status codes, none of them when it does not know the shape of one.
+func codesOf(raw json.RawMessage) []CodeTTL {
+	var list []codeTTL
+	if !strictly(raw, &list) {
+		return nil
+	}
+	codes := make([]CodeTTL, 0, len(list))
+	for _, c := range list {
+		t := CodeTTL{From: c.Code, To: c.Code, Time: time.Duration(c.Value) * time.Second}
+		if c.Range != nil {
+			t.From, t.To = c.Range.From, c.Range.To
+		}
+		if t.From == 0 && t.To == 0 {
+			return nil
+		}
+		codes = append(codes, t)
+	}
+	return codes
+}
+
+func codesBody(codes []CodeTTL) json.RawMessage {
+	if len(codes) == 0 {
+		return nil
+	}
+	list := make([]codeTTL, len(codes))
+	for i, c := range codes {
+		list[i] = codeTTL{Value: int64(c.Time / time.Second)}
+		if c.From == c.To {
+			list[i].Code = c.From
+		} else {
+			list[i].Range = &codeRange{From: c.From, To: c.To}
+		}
+	}
+	return encode(list)
+}
+
+// queryOf reads which query parameters count. Cloudflare's documentation writes them as a list, with "*" for all of them, and its API reference as {"list": …} or {"all": true}.
+func queryOf(raw json.RawMessage) (QueryKey, []string) {
+	fields := object(raw)
+	if len(fields) != 1 {
+		return "", nil
+	}
+	for name, raw := range fields {
+		some, all := QueryOnly, QueryAll
+		if name == "exclude" {
+			some, all = QueryExcept, QueryNone
+		} else if name != "include" {
+			return "", nil
+		}
+		var in struct {
+			All  bool     `json:"all"`
+			List []string `json:"list"`
+		}
+		var word string
+		if json.Unmarshal(raw, &word) == nil && word != "" {
+			in.List = []string{word}
+		} else if json.Unmarshal(raw, &in.List) != nil && !strictly(raw, &in) {
+			return "", nil
+		}
+		switch {
+		case in.All || slices.Equal(in.List, []string{"*"}):
+			return all, nil
+		case len(in.List) > 0:
+			return some, in.List
+		}
+	}
+	return "", nil
+}
+
+func (k CacheKey) queryBody() json.RawMessage {
+	switch k.Query {
+	case QueryAll:
+		return encode(map[string]any{"include": map[string]bool{"all": true}})
+	case QueryNone:
+		return encode(map[string]any{"exclude": map[string]bool{"all": true}})
+	case QueryOnly:
+		return encode(map[string]any{"include": map[string][]string{"list": k.Params}})
+	case QueryExcept:
+		return encode(map[string]any{"exclude": map[string][]string{"list": k.Params}})
+	}
+	return nil
+}
+
+// keyList is a list of names in the cache key, with its place in the parameters.
+type keyList struct {
+	path  string
+	names *[]string
+}
+
+func (k *CacheKey) lists() []keyList {
+	return []keyList{{"cache_key.custom_key.header.include", &k.Headers}, {"cache_key.custom_key.header.check_presence", &k.HeadersPresent}, {"cache_key.custom_key.cookie.include", &k.Cookies}, {"cache_key.custom_key.cookie.check_presence", &k.CookiesPresent}}
+}
+
 func ttlOf(raw json.RawMessage) TTL {
 	var t struct {
 		Mode    string `json:"mode"`
@@ -357,6 +612,11 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			}
 		}
 		r.Cache.Edge, r.Cache.Browser = ttlOf(params["edge_ttl"]), ttlOf(params["browser_ttl"])
+		r.Cache.Codes, r.Cache.Options = codesOf(lookup(params, codesPath)), valuesOf(params, CacheOptions)
+		r.Cache.Key.Query, r.Cache.Key.Params = queryOf(lookup(params, queryPath))
+		for _, l := range r.Cache.Key.lists() {
+			_ = json.Unmarshal(lookup(params, l.path), l.names)
+		}
 	case actionRoute:
 		_ = json.Unmarshal(params["host_header"], &r.Origin.HostHeader)
 		_ = json.Unmarshal(object(params["sni"])["value"], &r.Origin.SNI)
@@ -364,18 +624,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 		_ = json.Unmarshal(origin["host"], &r.Origin.Host)
 		_ = json.Unmarshal(origin["port"], &r.Origin.Port)
 	case actionConfigure:
-		r.Config = map[string]string{}
-		for _, c := range Configurables {
-			var on bool
-			var word string
-			switch raw, ok := params[c.Name]; {
-			case !ok:
-			case json.Unmarshal(raw, &on) == nil:
-				r.Config[c.Name] = strconv.FormatBool(on)
-			case json.Unmarshal(raw, &word) == nil:
-				r.Config[c.Name] = word
-			}
-		}
+		r.Config = valuesOf(params, Configurables)
 	case actionCompress:
 		var algorithms []struct {
 			Name string `json:"name"`
@@ -472,7 +721,7 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 		if e == Bypass {
 			// Cloudflare refuses every other setting beside it, but for the browser's time.
 			maps.DeleteFunc(params, func(name string, _ json.RawMessage) bool { return name != "browser_ttl" })
-			r.Cache.Edge = before.Cache.Edge
+			r.Cache, before.Cache = Cache{Browser: r.Cache.Browser}, Cache{Browser: before.Cache.Browser}
 		}
 		if e != "" {
 			params["cache"] = encode(e == Eligible)
@@ -482,7 +731,8 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 		switch now := t[1]; {
 		case now == t[0]:
 		case now.Mode == "":
-			delete(params, name)
+			store(params, name+".mode", nil)
+			store(params, name+".default", nil)
 		default:
 			ttl := object(params[name])
 			ttl["mode"] = encode(now.Mode)
@@ -493,6 +743,30 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 			params[name] = encode(ttl)
 		}
 	}
+	codes := !slices.Equal(r.Cache.Codes, before.Cache.Codes)
+	if codes {
+		store(params, codesPath, codesBody(r.Cache.Codes))
+	}
+	// Times for status codes, also those of a shape Rule does not know, stay when the mode goes, and need one.
+	if (codes || r.Cache.Edge != before.Cache.Edge) && r.Cache.Edge.Mode == "" && len(object(params["edge_ttl"])) > 0 {
+		store(params, "edge_ttl.mode", encode(RespectOrigin))
+	}
+	if key, was := r.Cache.Key, before.Cache.Key; !key.same(was) {
+		if key.Query != was.Query || !sameSet(key.Params, was.Params) {
+			store(params, queryPath, key.queryBody())
+		}
+		old := was.lists()
+		for i, l := range key.lists() {
+			switch {
+			case sameSet(*l.names, *old[i].names):
+			case len(*l.names) == 0:
+				store(params, l.path, nil)
+			default:
+				store(params, l.path, encode(*l.names))
+			}
+		}
+	}
+	storeValues(params, before.Cache.Options, r.Cache.Options)
 	if o, was := r.Origin, before.Origin; o != was {
 		if o.HostHeader != was.HostHeader {
 			text(params, "host_header", o.HostHeader)
@@ -514,21 +788,7 @@ func (r Rule) body(before Rule) map[string]json.RawMessage {
 		}
 		put(params, "origin", origin)
 	}
-	for name := range before.Config {
-		if _, ok := r.Config[name]; !ok {
-			delete(params, name)
-		}
-	}
-	for name, value := range r.Config {
-		if was, ok := before.Config[name]; ok && was == value {
-			continue
-		}
-		if value == On || value == Off {
-			params[name] = encode(value == On)
-			continue
-		}
-		params[name] = encode(value)
-	}
+	storeValues(params, before.Config, r.Config)
 	if !slices.Equal(r.Compression, before.Compression) {
 		algorithms := make([]map[string]string, len(r.Compression))
 		for i, name := range r.Compression {
