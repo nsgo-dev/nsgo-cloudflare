@@ -51,6 +51,10 @@ The keys are the ones the link gives to [Cloudflare's token form](https://develo
 
 The filled-in form lets Flaredeck see the sites and their numbers. To add and delete sites and change their rules, set **Account Settings** to **Edit** in the form.
 
+### See security insights
+
+The filled-in form leaves them out. Add **Account Security Center Insights** to the form: **Read** shows them, and **Edit** also archives and restores them.
+
 ### See and register domains
 
 The filled-in form does not ask for this. Add the account permission for Registrar: read shows the domains, and write also turns auto-renew on and off and registers domains, which charges the account.
