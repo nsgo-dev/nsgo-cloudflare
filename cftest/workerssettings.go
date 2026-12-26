@@ -157,6 +157,9 @@ func (d *workersDemo) bind(list []map[string]any, exists func(name string) bool,
 				return nil, refuse(10054, "Variable '%s' exceeds the size limit of 5 KB.", name)
 			}
 		case "secret_text":
+			if len(text("text")) > workersMaxText {
+				return nil, refuse(10054, "Variable '%s' exceeds the size limit of 5 KB.", name)
+			}
 			b = map[string]any{"name": name, "type": "secret_text"}
 		case "service":
 			if !exists(text("service")) {

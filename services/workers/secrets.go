@@ -42,13 +42,14 @@ func (s *scriptPage) secretList(cx *core.Scope) core.Node {
 	add := func() core.Node {
 		return ui.Button{Text: locales.AddSecret(cx), Icon: lucide.Plus, Variant: ui.ButtonSecondary, OnPress: func() { edit("") }, TestID: "add-secret"}
 	}
+	env := newEnvForm(s, cx)
 	query := core.NewSignal(cx, "")
 	return core.Group{
 		kit.Async[[]Secret]{Resource: s.secrets, IsEmpty: func(l []Secret) bool { return len(l) == 0 },
-			Empty: kit.Blank{Icon: lucide.KeyRound, Title: locales.NoSecrets(cx), Action: add(), TestID: "no-secrets"},
+			Empty: kit.Blank{Icon: lucide.KeyRound, Title: locales.NoSecrets(cx), Action: core.HStack(core.Style{Gap: 8}, add(), env.button(cx)), TestID: "no-secrets"},
 			Then: func(cx *core.Scope, get func() []Secret) core.Node {
 				return core.VStack(ui.FillRest,
-					kit.Bar(kit.Search(cx, query, locales.SearchSecrets(cx)), core.Spacer(), add()),
+					kit.Bar(kit.Search(cx, query, locales.SearchSecrets(cx)), core.Spacer(), env.button(cx), add()),
 					kit.Table[Secret]{TestID: "secret", Label: locales.Secrets(cx), Key: func(v Secret) string { return v.Name },
 						Rows: func() []Secret {
 							return slices.DeleteFunc(slices.Clone(get()), func(v Secret) bool { return !kit.Matches(query.Get(), v.Name) })
@@ -75,7 +76,7 @@ func (s *scriptPage) secretList(cx *core.Scope) core.Node {
 							}},
 						}})
 			}},
-		s.secretDialog(cx, f),
+		s.secretDialog(cx, f), env.dialog(cx),
 	}
 }
 

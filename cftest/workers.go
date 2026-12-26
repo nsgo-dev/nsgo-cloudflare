@@ -328,7 +328,7 @@ func workersData(s *Server) {
 				list = append(list, map[string]any{"name": b["name"], "type": t})
 			}
 		}
-		return Page(r, list)
+		return Result(list)
 	})
 	stale := Refuse(http.StatusBadRequest, 10215, "Secret edit failed. You attempted to modify a secret, but the latest version of your Worker isn't currently deployed.")
 	on("PUT /secrets", func(r *Request, d *workersDemo) Response {
@@ -350,6 +350,44 @@ func workersData(s *Server) {
 		}
 		changeSecret(d)
 		return Result(one)
+	})
+	on("PATCH /secrets-bulk", func(r *Request, d *workersDemo) Response {
+		if !d.served() {
+			return stale
+		}
+		var in struct {
+			Secrets map[string]*struct{ Name, Text, Type string }
+		}
+		r.Decode(&in)
+		if len(in.Secrets) > 100 {
+			return Refuse(http.StatusBadRequest, 10021, "A request can change 100 secrets at most.")
+		}
+		bound := slices.Clone(d.bindings)
+		for _, name := range slices.Sorted(maps.Keys(in.Secrets)) {
+			i := slices.IndexFunc(bound, func(b map[string]any) bool { return b["name"] == name })
+			if i >= 0 && bound[i]["type"] != "secret_text" {
+				return Refuse(http.StatusBadRequest, 10053, "Binding name '"+name+"' already in use. Please use a different name and try again.")
+			}
+			switch secret := in.Secrets[name]; {
+			case secret == nil:
+				if i >= 0 {
+					bound = slices.Delete(bound, i, i+1)
+				}
+			case len(secret.Text) > workersMaxText:
+				return Refuse(http.StatusBadRequest, 10054, "Variable '"+name+"' exceeds the size limit of 5 KB.")
+			case i < 0:
+				bound = append(bound, map[string]any{"name": name, "type": "secret_text"})
+			}
+		}
+		d.bindings = bound
+		changeSecret(d)
+		answer := map[string]any{}
+		for _, b := range bound {
+			if b["type"] == "secret_text" {
+				answer[b["name"].(string)] = b
+			}
+		}
+		return Result(answer)
 	})
 	on("DELETE /secrets/{secret}", func(r *Request, d *workersDemo) Response {
 		if !d.served() {

@@ -86,6 +86,10 @@ var Parameters = map[string][]string{
 	"EditNamed":         {"name"},
 	"NewestNote":        {"version"},
 	"LimitRule":         {"most"},
+	"EnvLine":           {"n"},
+	"SecretNamed":       {"name"},
+	"Replaces":          {"kind"},
+	"TakenBy":           {"kind"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -125,6 +129,10 @@ type Translation struct {
 	EditNamed         func(name string) string
 	NewestNote        func(version string) string
 	LimitRule         func(most string) string
+	EnvLine           func(n int) string
+	SecretNamed       func(name string) string
+	Replaces          func(kind string) string
+	TakenBy           func(kind string) string
 }
 
 var supplyMu sync.Mutex
@@ -358,6 +366,10 @@ const (
 	textNearRule
 	textRuntimeSaved
 	textSettingKept
+	textImportEnv
+	textChooseFile
+	textNamesTaken
+	textEnvSaved
 	numTexts
 )
 
@@ -589,10 +601,14 @@ var keyOfText = [numTexts]string{
 	"nearRule",
 	"runtimeSaved",
 	"settingKept",
+	"importEnv",
+	"chooseFile",
+	"namesTaken",
+	"envSaved",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersRequests, 24 hRequests today (UTC)Usage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Past runsExceeded limitsInternal errorTriggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURLAdd bindingEditClassWorkerEntrypointJurisdictionDatasetThis is not valid JSON.ChooseSearchThis account has noneBinding saved and deployedBinding deletedThe Worker is deployed without it at once. What it leads to stays, with its data.The next deployment by Wrangler puts back what its configuration file says.The newest version is not deployed, and Cloudflare changes only that one. Deploy it first.The Worker was deployed, but Cloudflare did not keep these bindings:Edit runtimeCPU limitCPU limit in ms, with Workers PaidNear the visitorNear a region or hostRegion or hostA date up to today, such as 2026-01-31.One of aws:us-east-1, db.example.com:5432 or api.example.com.Runtime saved and deployedCloudflare kept the placement or the limit that was cleared. Clear it in its dashboard.",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersRequests, 24 hRequests today (UTC)Usage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywayReal-timeStoredSearch logsPeriodLast hourLast 7 daysLevelAny levelWarningsInfoDebugTriggerAny triggerAlarmsQueuesAny outcomeNo logs in this periodWorkers Logs are offTurn onRequest IDRay IDStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Past runsExceeded limitsInternal errorTriggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURLAdd bindingEditClassWorkerEntrypointJurisdictionDatasetThis is not valid JSON.ChooseSearchThis account has noneBinding saved and deployedBinding deletedThe Worker is deployed without it at once. What it leads to stays, with its data.The next deployment by Wrangler puts back what its configuration file says.The newest version is not deployed, and Cloudflare changes only that one. Deploy it first.The Worker was deployed, but Cloudflare did not keep these bindings:Edit runtimeCPU limitCPU limit in ms, with Workers PaidNear the visitorNear a region or hostRegion or hostA date up to today, such as 2026-01-31.One of aws:us-east-1, db.example.com:5432 or api.example.com.Runtime saved and deployedCloudflare kept the placement or the limit that was cleared. Clear it in its dashboard.Import .envChoose file…Another binding or a secret has one of these names by now.Variables and secrets saved and deployed",
 	[]uint16{
 		7, 14, 10, 15, 4, 8, 14, 20, 11, 8, 8, 7, 7, 4, 7, 10,
 		6, 6, 18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7,
@@ -608,11 +624,11 @@ var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameH
 		17, 15, 55, 25, 9, 15, 14, 16, 14, 10, 10, 4, 5, 13, 15, 25,
 		42, 14, 12, 24, 23, 3, 11, 4, 5, 6, 10, 12, 7, 23, 6, 6,
 		21, 26, 15, 81, 75, 90, 68, 12, 9, 34, 16, 21, 14, 39, 61, 26,
-		87,
+		87, 11, 14, 58, 40,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序24 小时请求今天的请求（UTC）计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？运行记录超出限制内部错误触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL添加绑定编辑类Worker入口点管辖区数据集这不是有效的 JSON。选择搜索这个账户还没有绑定已保存并部署绑定已删除Worker 会立即以不含它的配置重新部署。它指向的资源及其数据会保留。下次用 Wrangler 部署时，会恢复成它的配置文件中的内容。最新版本尚未部署，而 Cloudflare 只能修改最新版本。请先部署它。Worker 已部署，但 Cloudflare 没有保留这些绑定：编辑运行时CPU 上限CPU 上限（毫秒，需要 Workers Paid）靠近访问者靠近某个区域或主机区域或主机不晚于今天的日期，例如 2026-01-31。例如 aws:us-east-1、db.example.com:5432 或 api.example.com。运行时已保存并部署Cloudflare 没有清除放置或 CPU 上限。请在它的控制台里清除。",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序24 小时请求今天的请求（UTC）计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署实时日志已存储搜索日志时间范围过去 1 小时过去 7 天级别所有级别警告信息调试触发方式所有触发方式闹钟队列所有结果这段时间没有日志Workers Logs 未开启开启请求 IDRay ID状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？运行记录超出限制内部错误触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL添加绑定编辑类Worker入口点管辖区数据集这不是有效的 JSON。选择搜索这个账户还没有绑定已保存并部署绑定已删除Worker 会立即以不含它的配置重新部署。它指向的资源及其数据会保留。下次用 Wrangler 部署时，会恢复成它的配置文件中的内容。最新版本尚未部署，而 Cloudflare 只能修改最新版本。请先部署它。Worker 已部署，但 Cloudflare 没有保留这些绑定：编辑运行时CPU 上限CPU 上限（毫秒，需要 Workers Paid）靠近访问者靠近某个区域或主机区域或主机不晚于今天的日期，例如 2026-01-31。例如 aws:us-east-1、db.example.com:5432 或 api.example.com。运行时已保存并部署Cloudflare 没有清除放置或 CPU 上限。请在它的控制台里清除。导入 .env选择文件…其中有名称已被其他绑定或密钥占用。变量和密钥已保存并部署",
 	[]uint16{
 		7, 13, 13, 21, 6, 12, 15, 24, 12, 12, 6, 6, 6, 6, 12, 13,
 		6, 6, 17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6,
@@ -628,7 +644,7 @@ var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配�
 		21, 14, 50, 30, 12, 12, 12, 18, 12, 12, 12, 6, 3, 6, 15, 24,
 		52, 15, 15, 27, 26, 3, 12, 6, 3, 6, 9, 9, 9, 26, 6, 6,
 		21, 24, 15, 94, 76, 87, 61, 15, 10, 44, 15, 27, 15, 47, 65, 27,
-		79,
+		79, 11, 15, 51, 33,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -732,6 +748,10 @@ func init() {
 		i18n.MessageSpec{Key: "editNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "newestNote", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "limitRule", Params: []i18n.Param{{Name: "most", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "envLine", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "secretNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "replaces", Params: []i18n.Param{{Name: "kind", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "takenBy", Params: []i18n.Param{{Name: "kind", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -857,6 +877,18 @@ func Supply(lang string, t Translation) {
 	}
 	if t.LimitRule != nil {
 		s.LimitRule = t.LimitRule
+	}
+	if t.EnvLine != nil {
+		s.EnvLine = t.EnvLine
+	}
+	if t.SecretNamed != nil {
+		s.SecretNamed = t.SecretNamed
+	}
+	if t.Replaces != nil {
+		s.Replaces = t.Replaces
+	}
+	if t.TakenBy != nil {
+		s.TakenBy = t.TakenBy
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -3887,3 +3919,207 @@ func SettingKept(cx *core.Scope) string { return textFor(cx, textSettingKept) }
 
 // SettingKept is the package's SettingKept in the language of msgs.
 func (msgs Messages) SettingKept() string { return msgs.text(textSettingKept) }
+
+// ImportEnv says "Import .env"
+// in the language the app shows under cx.
+func ImportEnv(cx *core.Scope) string { return textFor(cx, textImportEnv) }
+
+// ImportEnv is the package's ImportEnv in the language of msgs.
+func (msgs Messages) ImportEnv() string { return msgs.text(textImportEnv) }
+
+// ChooseFile says "Choose file…"
+// in the language the app shows under cx.
+func ChooseFile(cx *core.Scope) string { return textFor(cx, textChooseFile) }
+
+// ChooseFile is the package's ChooseFile in the language of msgs.
+func (msgs Messages) ChooseFile() string { return msgs.text(textChooseFile) }
+
+// EnvLine says "Line {n, number} is not NAME=value."
+// in the language the app shows under cx.
+func EnvLine(cx *core.Scope, n int) string { return For(cx).EnvLine(n) }
+
+// EnvLine is the package's EnvLine in the language of msgs.
+func (msgs Messages) EnvLine(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EnvLine(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "envLine", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EnvLine; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "envLine", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EnvLine; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Line " + msgs.arg(i18n.FormatNumber("en", float64(n))) + " is not NAME=value."
+		case "zh-Hans":
+			return "第 " + i18n.FormatNumber("zh-Hans", float64(n)) + " 行不是 NAME=value。"
+		}
+	}
+}
+
+// SecretNamed says "{name} is a secret"
+// in the language the app shows under cx.
+func SecretNamed(cx *core.Scope, name string) string { return For(cx).SecretNamed(name) }
+
+// SecretNamed is the package's SecretNamed in the language of msgs.
+func (msgs Messages) SecretNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SecretNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "secretNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SecretNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "secretNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SecretNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + " is a secret"
+		case "zh-Hans":
+			return name + " 是密钥"
+		}
+	}
+}
+
+// Replaces says "Replaces: {kind}"
+// in the language the app shows under cx.
+//
+// kind is what the name is now, such as Secret or Variable.
+func Replaces(cx *core.Scope, kind string) string { return For(cx).Replaces(kind) }
+
+// Replaces is the package's Replaces in the language of msgs.
+func (msgs Messages) Replaces(kind string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Replaces(kind))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "replaces", kind); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Replaces; f != nil {
+					return f(kind)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "replaces", kind); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Replaces; f != nil {
+					return f(kind)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Replaces: " + msgs.arg(kind)
+		case "zh-Hans":
+			return "将替换：" + kind
+		}
+	}
+}
+
+// TakenBy says "In use: {kind}"
+// in the language the app shows under cx.
+//
+// kind is what the name is now, such as D1 database; it cannot be replaced here.
+func TakenBy(cx *core.Scope, kind string) string { return For(cx).TakenBy(kind) }
+
+// TakenBy is the package's TakenBy in the language of msgs.
+func (msgs Messages) TakenBy(kind string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TakenBy(kind))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "takenBy", kind); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TakenBy; f != nil {
+					return f(kind)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "takenBy", kind); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TakenBy; f != nil {
+					return f(kind)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "In use: " + msgs.arg(kind)
+		case "zh-Hans":
+			return "已被占用：" + kind
+		}
+	}
+}
+
+// NamesTaken says "Another binding or a secret has one of these names by now."
+// in the language the app shows under cx.
+func NamesTaken(cx *core.Scope) string { return textFor(cx, textNamesTaken) }
+
+// NamesTaken is the package's NamesTaken in the language of msgs.
+func (msgs Messages) NamesTaken() string { return msgs.text(textNamesTaken) }
+
+// EnvSaved says "Variables and secrets saved and deployed"
+// in the language the app shows under cx.
+func EnvSaved(cx *core.Scope) string { return textFor(cx, textEnvSaved) }
+
+// EnvSaved is the package's EnvSaved in the language of msgs.
+func (msgs Messages) EnvSaved() string { return msgs.text(textEnvSaved) }
