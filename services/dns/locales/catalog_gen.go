@@ -59,6 +59,7 @@ var Parameters = map[string][]string{
 	"DeleteText": {"type_", "name"},
 	"Imported":   {"n"},
 	"ReadOnly":   {"type_"},
+	"Range":      {"low", "high"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -71,6 +72,7 @@ type Translation struct {
 	DeleteText func(type_ string, name string) string
 	Imported   func(n int) string
 	ReadOnly   func(type_ string) string
+	Range      func(low string, high string) string
 }
 
 var supplyMu sync.Mutex
@@ -105,6 +107,45 @@ const (
 	textSaved
 	textDeleted
 	textChanged
+	textTag
+	textFlags
+	textValue
+	textWeight
+	textPort
+	textTarget
+	textParams
+	textUsage
+	textSelector
+	textMatchingType
+	textCertificate
+	textKeyTag
+	textAlgorithm
+	textDigestType
+	textDigest
+	textProtocol
+	textPublicKey
+	textFingerprintType
+	textFingerprint
+	textOrder
+	textPreference
+	textService
+	textRegex
+	textReplacement
+	textCertificateType
+	textLatitude
+	textLatDegrees
+	textLatMinutes
+	textLatSeconds
+	textLatDirection
+	textLongitude
+	textLongDegrees
+	textLongMinutes
+	textLongSeconds
+	textLongDirection
+	textAltitude
+	textSize
+	textPrecisionHorz
+	textPrecisionVert
 	numTexts
 )
 
@@ -137,20 +178,65 @@ var keyOfText = [numTexts]string{
 	"saved",
 	"deleted",
 	"changed",
+	"tag",
+	"flags",
+	"value",
+	"weight",
+	"port",
+	"target",
+	"params",
+	"usage",
+	"selector",
+	"matchingType",
+	"certificate",
+	"keyTag",
+	"algorithm",
+	"digestType",
+	"digest",
+	"protocol",
+	"publicKey",
+	"fingerprintType",
+	"fingerprint",
+	"order",
+	"preference",
+	"service",
+	"regex",
+	"replacement",
+	"certificateType",
+	"latitude",
+	"latDegrees",
+	"latMinutes",
+	"latSeconds",
+	"latDirection",
+	"longitude",
+	"longDegrees",
+	"longMinutes",
+	"longSeconds",
+	"longDirection",
+	"altitude",
+	"size",
+	"precisionHorz",
+	"precisionVert",
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.",
+var textsEn = i18n.NewTexts("DNS recordsSearch recordsAdd recordEdit recordNo DNS recordsNo records matchTypeNameContentTTLAutomaticPriorityCommentProxy through CloudflareProxiedDNS onlyStatusAll typesDelete this record?MoreExport zone file…Import zone file…The file is over 32 MB. Import it in parts.Record savedRecord deletedThis record was changed elsewhere. Refresh, then try again.TagFlagsValueWeightPortTargetParametersCertificate usageSelectorMatching typeCertificateKey tagAlgorithmDigest typeDigestProtocolPublic keyFingerprint typeFingerprintOrderPreferenceServiceRegular expressionReplacementCertificate typeLatitudeLatitude, degreesLatitude, minutesLatitude, secondsLatitude, north or southLongitudeLongitude, degreesLongitude, minutesLongitude, secondsLongitude, east or westAltitude (m)Size (m)Horizontal precision (m)Vertical precision (m)",
 	[]uint16{
 		11, 14, 10, 11, 14, 16, 4, 4, 7, 3, 9, 8, 7, 24, 7, 8,
-		6, 9, 19, 4, 19, 19, 43, 12, 14, 59,
+		6, 9, 19, 4, 19, 19, 43, 12, 14, 59, 3, 5, 5, 6, 4, 6,
+		10, 17, 8, 13, 11, 7, 9, 11, 6, 8, 10, 16, 11, 5, 10, 7,
+		18, 11, 16, 8, 17, 17, 17, 24, 9, 18, 18, 18, 23, 12, 8, 24,
+		22,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。",
+var textsZhHans = i18n.NewTexts("DNS 记录搜索记录添加记录编辑记录没有 DNS 记录没有匹配的记录类型名称内容TTL自动优先级备注通过 Cloudflare 代理已代理仅 DNS状态所有类型删除这条记录？更多导出区域文件…导入区域文件…文件超过 32 MB，请拆分后导入。记录已保存记录已删除此记录已在别处更改。请刷新后重试。标记标志值权重端口目标参数证书用途选择器匹配类型证书密钥标签算法摘要类型摘要协议公钥指纹类型指纹顺序优先顺序服务正则表达式替换证书类型纬度纬度，度纬度，分纬度，秒纬度，北或南经度经度，度经度，分经度，秒经度，东或西海拔（米）大小（米）水平精度（米）垂直精度（米）",
 	[]uint16{
 		10, 12, 12, 12, 17, 21, 6, 6, 6, 3, 6, 9, 6, 24, 9, 7,
-		6, 12, 21, 6, 21, 21, 42, 15, 15, 51,
+		6, 12, 21, 6, 21, 21, 42, 15, 15, 51, 6, 6, 3, 6, 6, 6,
+		6, 12, 9, 12, 6, 12, 6, 12, 6, 6, 6, 12, 6, 6, 12, 6,
+		15, 6, 12, 6, 12, 12, 12, 18, 6, 12, 12, 12, 18, 15, 15, 21,
+		21,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -227,6 +313,7 @@ func init() {
 		i18n.MessageSpec{Key: "deleteText", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}, {Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "imported", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "readOnly", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "range", Params: []i18n.Param{{Name: "low", Kind: i18n.ParamString}, {Name: "high", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -271,6 +358,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ReadOnly != nil {
 		s.ReadOnly = t.ReadOnly
+	}
+	if t.Range != nil {
+		s.Range = t.Range
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -669,6 +759,322 @@ func (msgs Messages) ReadOnly(type_ string) string {
 			return msgs.arg(type_) + " records are edited in the Cloudflare dashboard."
 		case "zh-Hans":
 			return type_ + " 记录需要在 Cloudflare 控制台中编辑。"
+		}
+	}
+}
+
+// Tag says "Tag"
+// in the language the app shows under cx.
+func Tag(cx *core.Scope) string { return textFor(cx, textTag) }
+
+// Tag is the package's Tag in the language of msgs.
+func (msgs Messages) Tag() string { return msgs.text(textTag) }
+
+// Flags says "Flags"
+// in the language the app shows under cx.
+func Flags(cx *core.Scope) string { return textFor(cx, textFlags) }
+
+// Flags is the package's Flags in the language of msgs.
+func (msgs Messages) Flags() string { return msgs.text(textFlags) }
+
+// Value says "Value"
+// in the language the app shows under cx.
+func Value(cx *core.Scope) string { return textFor(cx, textValue) }
+
+// Value is the package's Value in the language of msgs.
+func (msgs Messages) Value() string { return msgs.text(textValue) }
+
+// Weight says "Weight"
+// in the language the app shows under cx.
+func Weight(cx *core.Scope) string { return textFor(cx, textWeight) }
+
+// Weight is the package's Weight in the language of msgs.
+func (msgs Messages) Weight() string { return msgs.text(textWeight) }
+
+// Port says "Port"
+// in the language the app shows under cx.
+func Port(cx *core.Scope) string { return textFor(cx, textPort) }
+
+// Port is the package's Port in the language of msgs.
+func (msgs Messages) Port() string { return msgs.text(textPort) }
+
+// Target says "Target"
+// in the language the app shows under cx.
+func Target(cx *core.Scope) string { return textFor(cx, textTarget) }
+
+// Target is the package's Target in the language of msgs.
+func (msgs Messages) Target() string { return msgs.text(textTarget) }
+
+// Params says "Parameters"
+// in the language the app shows under cx.
+func Params(cx *core.Scope) string { return textFor(cx, textParams) }
+
+// Params is the package's Params in the language of msgs.
+func (msgs Messages) Params() string { return msgs.text(textParams) }
+
+// Usage says "Certificate usage"
+// in the language the app shows under cx.
+func Usage(cx *core.Scope) string { return textFor(cx, textUsage) }
+
+// Usage is the package's Usage in the language of msgs.
+func (msgs Messages) Usage() string { return msgs.text(textUsage) }
+
+// Selector says "Selector"
+// in the language the app shows under cx.
+func Selector(cx *core.Scope) string { return textFor(cx, textSelector) }
+
+// Selector is the package's Selector in the language of msgs.
+func (msgs Messages) Selector() string { return msgs.text(textSelector) }
+
+// MatchingType says "Matching type"
+// in the language the app shows under cx.
+func MatchingType(cx *core.Scope) string { return textFor(cx, textMatchingType) }
+
+// MatchingType is the package's MatchingType in the language of msgs.
+func (msgs Messages) MatchingType() string { return msgs.text(textMatchingType) }
+
+// Certificate says "Certificate"
+// in the language the app shows under cx.
+func Certificate(cx *core.Scope) string { return textFor(cx, textCertificate) }
+
+// Certificate is the package's Certificate in the language of msgs.
+func (msgs Messages) Certificate() string { return msgs.text(textCertificate) }
+
+// KeyTag says "Key tag"
+// in the language the app shows under cx.
+func KeyTag(cx *core.Scope) string { return textFor(cx, textKeyTag) }
+
+// KeyTag is the package's KeyTag in the language of msgs.
+func (msgs Messages) KeyTag() string { return msgs.text(textKeyTag) }
+
+// Algorithm says "Algorithm"
+// in the language the app shows under cx.
+func Algorithm(cx *core.Scope) string { return textFor(cx, textAlgorithm) }
+
+// Algorithm is the package's Algorithm in the language of msgs.
+func (msgs Messages) Algorithm() string { return msgs.text(textAlgorithm) }
+
+// DigestType says "Digest type"
+// in the language the app shows under cx.
+func DigestType(cx *core.Scope) string { return textFor(cx, textDigestType) }
+
+// DigestType is the package's DigestType in the language of msgs.
+func (msgs Messages) DigestType() string { return msgs.text(textDigestType) }
+
+// Digest says "Digest"
+// in the language the app shows under cx.
+func Digest(cx *core.Scope) string { return textFor(cx, textDigest) }
+
+// Digest is the package's Digest in the language of msgs.
+func (msgs Messages) Digest() string { return msgs.text(textDigest) }
+
+// Protocol says "Protocol"
+// in the language the app shows under cx.
+func Protocol(cx *core.Scope) string { return textFor(cx, textProtocol) }
+
+// Protocol is the package's Protocol in the language of msgs.
+func (msgs Messages) Protocol() string { return msgs.text(textProtocol) }
+
+// PublicKey says "Public key"
+// in the language the app shows under cx.
+func PublicKey(cx *core.Scope) string { return textFor(cx, textPublicKey) }
+
+// PublicKey is the package's PublicKey in the language of msgs.
+func (msgs Messages) PublicKey() string { return msgs.text(textPublicKey) }
+
+// FingerprintType says "Fingerprint type"
+// in the language the app shows under cx.
+func FingerprintType(cx *core.Scope) string { return textFor(cx, textFingerprintType) }
+
+// FingerprintType is the package's FingerprintType in the language of msgs.
+func (msgs Messages) FingerprintType() string { return msgs.text(textFingerprintType) }
+
+// Fingerprint says "Fingerprint"
+// in the language the app shows under cx.
+func Fingerprint(cx *core.Scope) string { return textFor(cx, textFingerprint) }
+
+// Fingerprint is the package's Fingerprint in the language of msgs.
+func (msgs Messages) Fingerprint() string { return msgs.text(textFingerprint) }
+
+// Order says "Order"
+// in the language the app shows under cx.
+func Order(cx *core.Scope) string { return textFor(cx, textOrder) }
+
+// Order is the package's Order in the language of msgs.
+func (msgs Messages) Order() string { return msgs.text(textOrder) }
+
+// Preference says "Preference"
+// in the language the app shows under cx.
+func Preference(cx *core.Scope) string { return textFor(cx, textPreference) }
+
+// Preference is the package's Preference in the language of msgs.
+func (msgs Messages) Preference() string { return msgs.text(textPreference) }
+
+// Service says "Service"
+// in the language the app shows under cx.
+func Service(cx *core.Scope) string { return textFor(cx, textService) }
+
+// Service is the package's Service in the language of msgs.
+func (msgs Messages) Service() string { return msgs.text(textService) }
+
+// Regex says "Regular expression"
+// in the language the app shows under cx.
+func Regex(cx *core.Scope) string { return textFor(cx, textRegex) }
+
+// Regex is the package's Regex in the language of msgs.
+func (msgs Messages) Regex() string { return msgs.text(textRegex) }
+
+// Replacement says "Replacement"
+// in the language the app shows under cx.
+func Replacement(cx *core.Scope) string { return textFor(cx, textReplacement) }
+
+// Replacement is the package's Replacement in the language of msgs.
+func (msgs Messages) Replacement() string { return msgs.text(textReplacement) }
+
+// CertificateType says "Certificate type"
+// in the language the app shows under cx.
+func CertificateType(cx *core.Scope) string { return textFor(cx, textCertificateType) }
+
+// CertificateType is the package's CertificateType in the language of msgs.
+func (msgs Messages) CertificateType() string { return msgs.text(textCertificateType) }
+
+// Latitude says "Latitude"
+// in the language the app shows under cx.
+func Latitude(cx *core.Scope) string { return textFor(cx, textLatitude) }
+
+// Latitude is the package's Latitude in the language of msgs.
+func (msgs Messages) Latitude() string { return msgs.text(textLatitude) }
+
+// LatDegrees says "Latitude, degrees"
+// in the language the app shows under cx.
+func LatDegrees(cx *core.Scope) string { return textFor(cx, textLatDegrees) }
+
+// LatDegrees is the package's LatDegrees in the language of msgs.
+func (msgs Messages) LatDegrees() string { return msgs.text(textLatDegrees) }
+
+// LatMinutes says "Latitude, minutes"
+// in the language the app shows under cx.
+func LatMinutes(cx *core.Scope) string { return textFor(cx, textLatMinutes) }
+
+// LatMinutes is the package's LatMinutes in the language of msgs.
+func (msgs Messages) LatMinutes() string { return msgs.text(textLatMinutes) }
+
+// LatSeconds says "Latitude, seconds"
+// in the language the app shows under cx.
+func LatSeconds(cx *core.Scope) string { return textFor(cx, textLatSeconds) }
+
+// LatSeconds is the package's LatSeconds in the language of msgs.
+func (msgs Messages) LatSeconds() string { return msgs.text(textLatSeconds) }
+
+// LatDirection says "Latitude, north or south"
+// in the language the app shows under cx.
+func LatDirection(cx *core.Scope) string { return textFor(cx, textLatDirection) }
+
+// LatDirection is the package's LatDirection in the language of msgs.
+func (msgs Messages) LatDirection() string { return msgs.text(textLatDirection) }
+
+// Longitude says "Longitude"
+// in the language the app shows under cx.
+func Longitude(cx *core.Scope) string { return textFor(cx, textLongitude) }
+
+// Longitude is the package's Longitude in the language of msgs.
+func (msgs Messages) Longitude() string { return msgs.text(textLongitude) }
+
+// LongDegrees says "Longitude, degrees"
+// in the language the app shows under cx.
+func LongDegrees(cx *core.Scope) string { return textFor(cx, textLongDegrees) }
+
+// LongDegrees is the package's LongDegrees in the language of msgs.
+func (msgs Messages) LongDegrees() string { return msgs.text(textLongDegrees) }
+
+// LongMinutes says "Longitude, minutes"
+// in the language the app shows under cx.
+func LongMinutes(cx *core.Scope) string { return textFor(cx, textLongMinutes) }
+
+// LongMinutes is the package's LongMinutes in the language of msgs.
+func (msgs Messages) LongMinutes() string { return msgs.text(textLongMinutes) }
+
+// LongSeconds says "Longitude, seconds"
+// in the language the app shows under cx.
+func LongSeconds(cx *core.Scope) string { return textFor(cx, textLongSeconds) }
+
+// LongSeconds is the package's LongSeconds in the language of msgs.
+func (msgs Messages) LongSeconds() string { return msgs.text(textLongSeconds) }
+
+// LongDirection says "Longitude, east or west"
+// in the language the app shows under cx.
+func LongDirection(cx *core.Scope) string { return textFor(cx, textLongDirection) }
+
+// LongDirection is the package's LongDirection in the language of msgs.
+func (msgs Messages) LongDirection() string { return msgs.text(textLongDirection) }
+
+// Altitude says "Altitude (m)"
+// in the language the app shows under cx.
+func Altitude(cx *core.Scope) string { return textFor(cx, textAltitude) }
+
+// Altitude is the package's Altitude in the language of msgs.
+func (msgs Messages) Altitude() string { return msgs.text(textAltitude) }
+
+// Size says "Size (m)"
+// in the language the app shows under cx.
+func Size(cx *core.Scope) string { return textFor(cx, textSize) }
+
+// Size is the package's Size in the language of msgs.
+func (msgs Messages) Size() string { return msgs.text(textSize) }
+
+// PrecisionHorz says "Horizontal precision (m)"
+// in the language the app shows under cx.
+func PrecisionHorz(cx *core.Scope) string { return textFor(cx, textPrecisionHorz) }
+
+// PrecisionHorz is the package's PrecisionHorz in the language of msgs.
+func (msgs Messages) PrecisionHorz() string { return msgs.text(textPrecisionHorz) }
+
+// PrecisionVert says "Vertical precision (m)"
+// in the language the app shows under cx.
+func PrecisionVert(cx *core.Scope) string { return textFor(cx, textPrecisionVert) }
+
+// PrecisionVert is the package's PrecisionVert in the language of msgs.
+func (msgs Messages) PrecisionVert() string { return msgs.text(textPrecisionVert) }
+
+// Range says "From {low} to {high}"
+// in the language the app shows under cx.
+func Range(cx *core.Scope, low string, high string) string { return For(cx).Range(low, high) }
+
+// Range is the package's Range in the language of msgs.
+func (msgs Messages) Range(low string, high string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Range(low, high))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "range", low, high); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Range; f != nil {
+					return f(low, high)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "range", low, high); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Range; f != nil {
+					return f(low, high)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "From " + msgs.arg(low) + " to " + msgs.arg(high)
+		case "zh-Hans":
+			return low + " 到 " + high
 		}
 	}
 }
