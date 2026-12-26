@@ -177,4 +177,19 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## 改变请求的发送方式
 
-`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)。会话创建之后不会改变，多个 goroutine 可以共用。
+`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)，`OnRequest` 用来[记录请求](#记录请求)。会话创建之后不会改变，多个 goroutine 可以共用。
+
+### 记录请求
+
+每个请求都会告知 `OnRequest`，包括 SDK 和界面发出的：
+
+```go
+s := session.New(credentials, session.Config{OnRequest: func(r session.Request) {
+	slog.Info("cloudflare", "method", r.Method, "path", r.Path, "status", r.Status, "took", r.Duration, "ray", r.RayID)
+}})
+```
+
+- 它拿不到请求头、查询参数和正文，因此不会接触到凭据或机密。路径里有 ID，也有名称，例如 KV 的键名。
+- 没有收到应答时 `Status` 是 0。
+- 它在发送请求的 goroutine 上运行。在界面里使用时，先用 `Scope.Post` 回到引擎的 goroutine，再改动 signal。
+- 实时日志，以及通过 Cloudflare 签名地址传输的文件，不经过它。
