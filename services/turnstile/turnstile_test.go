@@ -151,6 +151,10 @@ func TestEdit(t *testing.T) {
 		t.Fatal("the secret shows before anyone asked")
 	}
 	app.Press("id:edit")
+	app.WaitFor("id:widget-form", 5*time.Second)
+	if app.Enabled("id:widget-form-submit") {
+		t.Fatal("a widget nobody changed can be saved")
+	}
 	app.Clear("id:widget-name")
 	app.Type("id:widget-name", "Pay")
 	app.Press("id:widget-form-submit")

@@ -172,11 +172,17 @@ func (p *page) form(cx *core.Scope) core.Node {
 			}
 			return ""
 		}
+		// filled is the widget the fields say.
+		filled := func() Widget {
+			w := old
+			w.Name, w.Domains, w.Mode, w.Clearance = strings.TrimSpace(p.name.Get()), p.domains.Get(), Mode(p.mode.Get()), Clearance(p.clearance.Get())
+			return w
+		}
 		return kit.Form{Open: p.open, Title: title, Action: action, TestID: "widget-form",
 			Reload: p.widgets.Refetch,
 			// A widget for any domain, which Cloudflare gives some customers, may stay one.
 			Valid: func() bool {
-				return strings.TrimSpace(p.name.Get()) != "" && !slices.ContainsFunc(p.domains.Get(), refused) && (len(p.domains.Get()) > 0 || old.Sitekey != "" && len(old.Domains) == 0)
+				return (old.Sitekey == "" || !same(old, filled())) && strings.TrimSpace(p.name.Get()) != "" && !slices.ContainsFunc(p.domains.Get(), refused) && (len(p.domains.Get()) > 0 || old.Sitekey != "" && len(old.Domains) == 0)
 			},
 			Fields: []core.Node{
 				kit.TextField(locales.Name(cx), p.name, ui.Input{AutoFocus: old.Sitekey == "", TestID: "widget-name"}),
@@ -188,8 +194,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 				kit.Field{Label: locales.Clearance(cx), Control: ui.Select[string]{Options: clearances, Value: p.clearance.Get, OnChange: p.clearance.Set, Label: locales.Clearance(cx), Style: full, TestID: "widget-clearance"}},
 			},
 			Submit: func() func(ctx context.Context) error {
-				w := old
-				w.Name, w.Domains, w.Mode, w.Clearance = strings.TrimSpace(p.name.GetUntracked()), core.Untracked(p.cx, p.domains.Get), Mode(p.mode.GetUntracked()), Clearance(p.clearance.GetUntracked())
+				w := core.Untracked(p.cx, filled)
 				changed := locales.Changed(p.cx)
 				return func(ctx context.Context) (err error) {
 					if w.Sitekey == "" {
@@ -210,6 +215,11 @@ func (p *page) form(cx *core.Scope) core.Node {
 				p.saved(result)
 			}}
 	})
+}
+
+// same reports whether the dialog has nothing to change in a to make b of it.
+func same(a, b Widget) bool {
+	return a.Name == b.Name && slices.Equal(a.Domains, b.Domains) && a.Mode == b.Mode && a.Clearance == b.Clearance
 }
 
 // merge puts into now what the dialog changed from old to next, and reports false when something of it was changed elsewhere too.
