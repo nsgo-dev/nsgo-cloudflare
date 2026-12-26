@@ -810,20 +810,23 @@ func TestSpeed(t *testing.T) {
 	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 360, nsgotest.Size(360, 1200))
 	app.WaitFor("id:rocket_loader", 5*time.Second)
 	for id, label := range map[string]string{zones.RocketLoader: "Rocket Loader", zones.SpeedBrain: "Speed Brain", zones.CloudflareFonts: "Cloudflare Fonts", zones.Polish: "Polish", zones.WebP: "Convert to WebP", zones.AVIF: "Convert to AVIF",
-		zones.HTTP2: "HTTP/2", zones.HTTP2Priorities: "Enhanced HTTP/2 prioritization", zones.OriginHTTPVersion: "HTTP/2 to origin"} {
+		zones.HTTP2: "HTTP/2", zones.HTTP2Priorities: "Enhanced HTTP/2 prioritization", zones.OriginHTTPVersion: "HTTP/2 to origin", zones.PseudoIPv4: "Pseudo IPv4", zones.IPGeolocation: "Send the visitor's country", zones.OnionRouting: "Onion routing for Tor"} {
 		if got := app.Find("id:" + id).Props.Label; got != label {
 			t.Errorf("%s reads %q", id, got)
 		}
 		fits(t, app, "id:"+id+"-row", 360)
 		fits(t, app, "id:"+id, 360)
 	}
-	for _, change := range []struct{ id, want string }{{zones.RocketLoader, zones.On}, {zones.SpeedBrain, zones.Off}, {zones.CloudflareFonts, zones.On}, {zones.AVIF, zones.On}, {zones.HTTP2, zones.Off}, {zones.OriginHTTPVersion, "1"}, {zones.OriginHTTPVersion, "2"},
+	for _, change := range []struct{ id, want string }{{zones.RocketLoader, zones.On}, {zones.SpeedBrain, zones.Off}, {zones.CloudflareFonts, zones.On}, {zones.AVIF, zones.On}, {zones.HTTP2, zones.Off}, {zones.OriginHTTPVersion, "1"}, {zones.OriginHTTPVersion, "2"}, {zones.IPGeolocation, zones.Off}, {zones.OnionRouting, zones.Off},
 		// An order that Workers give comes back as it was.
 		{zones.HTTP2Priorities, zones.Off}, {zones.HTTP2Priorities, "custom"}} {
 		app.Press("id:" + change.id)
 		app.WaitUntil(5*time.Second, func() bool { return value(change.id) == change.want })
 		app.Settle()
 	}
+	app.Press("id:pseudo_ipv4")
+	app.Press("role:option Overwrite headers")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.PseudoIPv4) == "overwrite_header" })
 	app.Press("id:polish")
 	app.Press("role:option Lossy")
 	app.WaitUntil(5*time.Second, func() bool { return value(zones.Polish) == "lossy" })
@@ -1093,6 +1096,16 @@ func TestLook(t *testing.T) {
 			app.Press("id:origin-certificates >> text:api.example.com")
 			app.Advance(time.Second)
 			app.Screenshot(name + "origin")
+		}
+	})
+	t.Run("network", func(t *testing.T) {
+		for width, name := range map[core.Points]string{940: "", 360: "phone-"} {
+			app := desktop(t, width, 700, false)
+			open(t, app, "speed")
+			app.WaitFor("id:opportunistic_onion", 5*time.Second)
+			app.ScrollIntoView("id:opportunistic_onion")
+			app.Advance(time.Second)
+			app.Screenshot(name + "network")
 		}
 	})
 	t.Run("phone", func(t *testing.T) {

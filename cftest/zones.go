@@ -134,7 +134,7 @@ func zonesData(s *Server) {
 				"development_mode": "off", "security_level": "medium", "cache_level": "aggressive", "browser_cache_ttl": 14400, "always_online": "off", "tiered_caching": "on",
 				"ssl": "full", "always_use_https": "on", "automatic_https_rewrites": "on", "min_tls_version": "1.2", "tls_1_3": "on",
 				"opportunistic_encryption": "on", "security_header": map[string]any{"strict_transport_security": map[string]any{"enabled": false, "max_age": 0, "include_subdomains": false, "preload": false, "nosniff": false}},
-				"brotli": "on", "http3": "on", "0rtt": "off", "early_hints": "on", "websockets": "on", "ipv6": "on",
+				"brotli": "on", "http3": "on", "0rtt": "off", "early_hints": "on", "websockets": "on", "ipv6": "on", "pseudo_ipv4": "off", "ip_geolocation": "on", "opportunistic_onion": "on",
 				"browser_check": "on", "challenge_ttl": 1800, "email_obfuscation": "on", "hotlink_protection": "off",
 				"rocket_loader": "off", "speed_brain": "on", "fonts": "off", "polish": "lossless", "webp": "on", "avif": "off", "http2": "on", "h2_prioritization": "off", "origin_max_http_version": "2",
 				"ciphers": []string{},
@@ -303,7 +303,7 @@ var zoneName = regexp.MustCompile(`^([a-zA-Z0-9][-a-zA-Z0-9]*\.)+[-a-zA-Z0-9]{2,
 
 // choices are the values of the settings that are more than a switch.
 var choices = map[string][]string{
-	"cache_level": {"aggressive", "basic", "simplified"}, "h2_prioritization": {"on", "off", "custom"}, "min_tls_version": {"1.0", "1.1", "1.2", "1.3"}, "origin_max_http_version": {"1", "2"}, "polish": {"off", "lossless", "lossy"}, "security_level": {"off", "essentially_off", "low", "medium", "high", "under_attack"},
+	"cache_level": {"aggressive", "basic", "simplified"}, "h2_prioritization": {"on", "off", "custom"}, "min_tls_version": {"1.0", "1.1", "1.2", "1.3"}, "origin_max_http_version": {"1", "2"}, "polish": {"off", "lossless", "lossy"}, "pseudo_ipv4": {"off", "add_header", "overwrite_header"}, "security_level": {"off", "essentially_off", "low", "medium", "high", "under_attack"},
 	"ssl": {"off", "flexible", "full", "strict", "origin_pull"}, "tls_1_3": {"on", "off", "zrt"},
 }
 
