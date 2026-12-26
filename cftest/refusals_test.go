@@ -45,6 +45,7 @@ func TestRules(t *testing.T) {
 		gateways = account + "/ai-gateway/gateways"
 		configs  = account + "/hyperdrive/configs"
 		people   = account + "/members"
+		notices  = account + "/alerting/v3/policies"
 		index    = account + "/vectorize/v2/indexes/product-images/metadata_index/create"
 	)
 	for name, one := range map[string]struct {
@@ -63,6 +64,7 @@ func TestRules(t *testing.T) {
 		"R2 rule's class":             {http.MethodPut, bucket + "/lifecycle", list(with(rule, "storageClassTransitions", []any{with(after(1), "storageClass", "Standard")})), list(with(rule, "storageClassTransitions", []any{with(after(1), "storageClass", "InfrequentAccess")}))},
 		"KV title":                    {http.MethodPost, kv, object{"title": long(513)}, object{"title": long(512)}},
 		"KV without a title":          {http.MethodPost, kv, object{}, object{"title": "a"}},
+		"notification's filters":      {http.MethodPost, notices, object{"name": "n", "alert_type": "http_alert_origin_error"}, object{"name": "n", "alert_type": "http_alert_origin_error", "filters": object{"zones": []string{cftest.ZoneID}}}},
 		"Turnstile name":              {http.MethodPost, widgets, with(widget, "name", long(255)), with(widget, "name", long(254))},
 		"Turnstile mode":              {http.MethodPost, widgets, with(widget, "mode", "visible"), with(widget, "mode", "invisible")},
 		"Turnstile clearance":         {http.MethodPost, widgets, with(widget, "clearance_level", "all"), with(widget, "clearance_level", "interactive")},

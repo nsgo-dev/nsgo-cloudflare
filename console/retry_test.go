@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
@@ -93,6 +94,15 @@ func TestOnce(t *testing.T) {
 			_, err := vectorize.NewClient(s).Create(ctx, "a", vectorize.Index{Name: "docs", Dimensions: 768, Metric: "cosine"})
 			return err
 		},
+		"notification": func() error {
+			_, err := notifications.NewClient(s).Create(ctx, "a", notifications.Policy{})
+			return err
+		},
+		"test notification": func() error { return notifications.NewClient(s).Test(ctx, "a", "p") },
+		"webhook": func() error {
+			_, err := notifications.NewClient(s).AddWebhook(ctx, "a", "ops", "https://example.com", "")
+			return err
+		},
 		"token": func() error { _, _, err := tokens.NewClient(s).Create(ctx, tokens.User, tokens.Token{}); return err },
 		"roll":  func() error { _, err := tokens.NewClient(s).Roll(ctx, tokens.User, "t"); return err },
 	} {
@@ -134,6 +144,9 @@ func TestGone(t *testing.T) {
 		"page rule":     func() error { return rules.NewClient(s).DeletePageRule(ctx, "z", "r") },
 		"member":        func() error { return members.NewClient(s).Remove(ctx, "a", "m") },
 		"membership":    func() error { return account.NewClient(s).Leave(ctx, "m") },
+		"notification":  func() error { return notifications.NewClient(s).Delete(ctx, "a", "p") },
+		"webhook":       func() error { return notifications.NewClient(s).DeleteWebhook(ctx, "a", "w") },
+		"PagerDuty":     func() error { return notifications.NewClient(s).DisconnectPagerDuty(ctx, "a") },
 		"token":         func() error { return tokens.NewClient(s).Delete(ctx, tokens.User, "t") },
 	} {
 		if err := remove(); err != nil {

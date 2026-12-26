@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/hyperdrive"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/members"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/notifications"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/pages"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/queues"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2"
@@ -95,6 +96,9 @@ func Services() []Service {
 		}},
 		{ID: "audit", Section: locales.Manage, Title: locales.Audit, Icon: lucide.ScrollText, View: func(s *session.Session, a session.Account) core.Node {
 			return audit.View{Session: s, AccountID: a.ID}
+		}},
+		{ID: "notifications", Section: locales.Manage, Title: locales.Notifications, Icon: lucide.Bell, View: func(s *session.Session, a session.Account) core.Node {
+			return notifications.View{Session: s, AccountID: a.ID}
 		}},
 	}
 }

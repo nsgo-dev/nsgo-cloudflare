@@ -33,6 +33,7 @@ order: 2
 | | `members` | 账户里的人、他们的角色、邀请 |
 | | `tokens` | 用户与账户的 API 令牌 |
 | | `audit` | 谁改了账户里的什么，改之前是什么 |
+| | `notifications` | Cloudflare 就哪些事通知谁，Webhook、PagerDuty 服务、已发送的通知 |
 
 发布由多个模块组成或带静态资源的 Worker，只有客户端能做（[发布 Worker](clients.md#发布-worker)）。界面上可以用单个文件新建 Worker。
 
