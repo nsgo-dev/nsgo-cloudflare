@@ -72,6 +72,9 @@ func TestDetail(t *testing.T) {
 	for _, text := range []string{"Locked", "Redacted", "Registrant, Administrator, and Billing", "/Acme Labs\n100 Example Street\nAustin, TX 78701\nUS\ndana@example.com/", "/Lee Park/"} {
 		app.WaitFor("text:"+text, wait)
 	}
+	if n := len(app.Query("id:contact")); n != 2 {
+		t.Fatalf("the contacts take %d rows", n)
+	}
 	app.Press("id:open-dashboard")
 	if len(app.OpenedURLs) != 1 || app.OpenedURLs[0] != "https://dash.cloudflare.com/"+cftest.AccountID+"/domains/registrations" {
 		t.Fatalf("opened %v", app.OpenedURLs)
