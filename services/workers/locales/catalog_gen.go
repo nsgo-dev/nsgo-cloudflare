@@ -58,6 +58,7 @@ var Parameters = map[string][]string{
 	"DeleteTitle":       {"name"},
 	"ForceText":         {"reason"},
 	"HourNumbers":       {"requests", "errors"},
+	"OnlyExported":      {"destinations"},
 	"VersionNumber":     {"number"},
 	"RollBackTitle":     {"version"},
 	"DeployTitle":       {"version"},
@@ -88,6 +89,7 @@ type Translation struct {
 	DeleteTitle       func(name string) string
 	ForceText         func(reason string) string
 	HourNumbers       func(requests int, errors int) string
+	OnlyExported      func(destinations string) string
 	VersionNumber     func(number string) string
 	RollBackTitle     func(version string) string
 	DeployTitle       func(version string) string
@@ -160,6 +162,15 @@ const (
 	textCompatibilityFlags
 	textPlacement
 	textSmart
+	textObservability
+	textWorkersLogs
+	textInvocationLogs
+	textTraces
+	textLogSampling
+	textTraceSampling
+	textSamplingRate
+	textSamplingRule
+	textNotStored
 	textBindings
 	textTypeKv
 	textTypeD1
@@ -330,6 +341,15 @@ var keyOfText = [numTexts]string{
 	"compatibilityFlags",
 	"placement",
 	"smart",
+	"observability",
+	"workersLogs",
+	"invocationLogs",
+	"traces",
+	"logSampling",
+	"traceSampling",
+	"samplingRate",
+	"samplingRule",
+	"notStored",
 	"bindings",
 	"typeKv",
 	"typeD1",
@@ -452,35 +472,35 @@ var keyOfText = [numTexts]string{
 }
 
 // textsEn are the messages without arguments in en.
-var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
+var textsEn = i18n.NewTexts("WorkersSearch WorkersNo WorkersNothing matchesNameHandlersUsage modelModifiedStandardBundledUnboundMoreLoadingNew WorkerCreateModuleJavaScript modulesThis file is larger than Cloudflare takes.A Worker with this name already exists.Worker createdDelete Worker…Its deployments, secrets and triggers go with it.Worker deletedDelete it all the same?Delete anywayOverviewLogsDeploymentsTriggersSecretsCodeLast 24 hoursRequestsErrorsSucceededFailedCPU, medianCPU, 99th percentileActive deploymentNot deployedRuntimeCompatibility dateCompatibility flagsPlacementSmartObservabilityWorkers LogsInvocation logsTracesLog samplingTrace samplingPercent of runsA number from 0 to 100.Not storedBindingsKV namespaceD1 databaseR2 bucketQueueServiceDurable ObjectWorkflowWorkers AIVectorize indexHyperdriveAnalytics EngineBrowser RenderingImagesStatic assetsEmailmTLS certificateVariableJSON variableSecretSecret keyWebAssemblyVersion metadataAI SearchAI Search namespaceArtifactsDispatch namespaceFederated credentialFlagshipK2 streamMedia TransformationsMessagingOIDC tokenPipelineRate limitVPC networkVPC serviceWorker LoaderDataDeploymentVersionsVersionMessageAuthorCreatedSourceDeployedActiveIDNo deploymentsNo versionsSecret changeRoll backDeployIt takes all traffic. Data in databases, buckets and other bindings stays as it is.Secrets changed since this version was made. Its code will run with the ones there are now.Deploy anywaySearch logsStatusAllPauseResumeClearLivePausedConnectingReconnectingDisconnectedWaiting for requestsTimeOutcomeCPU timeDurationConsoleExceptionsOKExceptionCPU limitMemory limitCanceledNot foundDurable Object alarmTail WorkerUnknown eventPreview URLsRegister a workers.dev subdomainSubdomainEvery Worker of the account shares it, as in api.acme.workers.dev.Custom domainsHostnameAdd custom domainPreviews onlyNo zone of this account holds this hostname.It stops answering, and its DNS record is removed. Its certificate stays until you delete it under SSL/TLS > Edge Certificates.RoutesPatternAdd routeDelete this route?Cron triggersAdd cron triggerEdit cron triggerCron expressionMinute, hour, day of month, month, day of week, in UTC.Delete this cron trigger?Triggers updatedSearch secretsAdd secretNo secretsTypeValueSeveral linesSave and deploySecret saved and deployedThe Worker is deployed without it at once.Secret deletedSave file…This module is not text.This Worker has no codeURL",
 	[]uint16{
 		7, 14, 10, 15, 4, 8, 11, 8, 8, 7, 7, 4, 7, 10, 6, 6,
 		18, 42, 39, 14, 16, 49, 14, 23, 13, 8, 4, 11, 8, 7, 4, 13,
-		8, 6, 9, 6, 11, 20, 17, 12, 7, 18, 19, 9, 5, 8, 12, 11,
-		9, 5, 7, 14, 8, 10, 15, 10, 16, 17, 6, 13, 5, 16, 8, 13,
-		6, 10, 11, 16, 9, 19, 9, 18, 20, 8, 9, 21, 9, 10, 8, 10,
-		11, 11, 13, 4, 10, 8, 7, 7, 6, 7, 6, 8, 6, 2, 14, 11,
-		13, 9, 6, 83, 91, 13, 11, 6, 3, 5, 6, 5, 4, 6, 10, 12,
-		12, 20, 4, 7, 8, 8, 7, 10, 2, 9, 9, 12, 8, 9, 20, 11,
-		13, 12, 32, 9, 66, 14, 8, 17, 13, 44, 127, 6, 7, 9, 18, 13,
-		16, 17, 15, 55, 25, 16, 14, 10, 10, 4, 5, 13, 15, 25, 42, 14,
-		12, 24, 23, 3,
+		8, 6, 9, 6, 11, 20, 17, 12, 7, 18, 19, 9, 5, 13, 12, 15,
+		6, 12, 14, 15, 23, 10, 8, 12, 11, 9, 5, 7, 14, 8, 10, 15,
+		10, 16, 17, 6, 13, 5, 16, 8, 13, 6, 10, 11, 16, 9, 19, 9,
+		18, 20, 8, 9, 21, 9, 10, 8, 10, 11, 11, 13, 4, 10, 8, 7,
+		7, 6, 7, 6, 8, 6, 2, 14, 11, 13, 9, 6, 83, 91, 13, 11,
+		6, 3, 5, 6, 5, 4, 6, 10, 12, 12, 20, 4, 7, 8, 8, 7,
+		10, 2, 9, 9, 12, 8, 9, 20, 11, 13, 12, 32, 9, 66, 14, 8,
+		17, 13, 44, 127, 6, 7, 9, 18, 13, 16, 17, 15, 55, 25, 16, 14,
+		10, 10, 4, 5, 13, 15, 25, 42, 14, 12, 24, 23, 3,
 	})
 
 // textsZhHans are the messages without arguments in zh-Hans.
-var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
+var textsZhHans = i18n.NewTexts("Workers搜索 Worker没有 Worker没有匹配的内容名称处理程序计费模式修改时间标准捆绑不限更多正在加载新建 Worker创建模块JavaScript 模块这个文件超过了 Cloudflare 接受的大小。已有同名的 Worker。Worker 已创建删除 Worker…它的部署、密钥和触发器会一并删除。Worker 已删除仍然删除？仍然删除概览日志部署触发器密钥代码过去 24 小时请求错误成功失败CPU 中位数CPU 第 99 百分位当前部署未部署运行时兼容日期兼容标志放置智能可观测性Workers Logs调用日志跟踪日志采样跟踪采样运行的百分比0 到 100 之间的数字。不存储绑定KV 命名空间D1 数据库R2 存储桶队列服务Durable Object工作流Workers AIVectorize 索引HyperdriveAnalytics Engine浏览器渲染Images静态资源邮件mTLS 证书变量JSON 变量密钥加密密钥WebAssembly版本元数据AI SearchAI Search 命名空间Artifacts调度命名空间联合凭据FlagshipK2 流媒体转换MessagingOIDC 令牌Pipeline速率限制VPC 网络VPC 服务Worker Loader数据部署版本版本说明作者创建时间来源部署时间使用中ID没有部署没有版本密钥变更回滚部署它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。仍然部署搜索日志状态全部暂停继续清空实时已暂停正在连接正在重新连接已断开等待请求时间结果CPU 时间耗时控制台异常成功异常CPU 超限内存超限已取消未找到Durable Object 闹钟Tail Worker未知事件预览网址注册 workers.dev 子域名子域名账户的所有 Worker 共用它，例如 api.acme.workers.dev。自定义域名主机名添加自定义域名仅用于预览这个账户没有包含该主机名的区域。它会停止响应，DNS 记录也会被移除。证书会保留，直到你在 SSL/TLS > 边缘证书中删除。路由模式添加路由删除这条路由？定时触发器添加定时触发器编辑定时触发器Cron 表达式分、时、日、月、星期，按 UTC 时间。删除这个定时触发器？触发器已更新搜索密钥添加密钥没有密钥类型值多行保存并部署密钥已保存并部署Worker 会立即以不含它的配置重新部署。密钥已删除保存文件…这个模块不是文本。这个 Worker 没有代码URL",
 	[]uint16{
 		7, 13, 13, 21, 6, 12, 12, 12, 6, 6, 6, 6, 12, 13, 6, 6,
 		17, 51, 25, 16, 16, 51, 16, 15, 12, 6, 6, 6, 9, 6, 6, 16,
-		6, 6, 6, 6, 13, 20, 12, 9, 9, 12, 12, 6, 6, 6, 15, 12,
-		12, 6, 6, 14, 9, 10, 16, 10, 16, 15, 6, 12, 6, 11, 6, 11,
-		6, 12, 11, 15, 9, 22, 9, 18, 12, 8, 6, 12, 9, 11, 8, 12,
-		10, 10, 13, 6, 6, 6, 6, 6, 6, 12, 6, 12, 9, 2, 12, 12,
-		12, 6, 6, 84, 90, 12, 12, 6, 6, 6, 6, 6, 6, 9, 12, 18,
-		9, 12, 6, 6, 10, 6, 9, 6, 6, 6, 10, 12, 9, 9, 21, 11,
-		12, 12, 28, 9, 65, 15, 9, 21, 15, 48, 114, 6, 6, 12, 21, 15,
-		21, 21, 14, 50, 30, 18, 12, 12, 12, 6, 3, 6, 15, 24, 52, 15,
-		15, 27, 26, 3,
+		6, 6, 6, 6, 13, 20, 12, 9, 9, 12, 12, 6, 6, 12, 12, 12,
+		6, 12, 12, 18, 28, 9, 6, 15, 12, 12, 6, 6, 14, 9, 10, 16,
+		10, 16, 15, 6, 12, 6, 11, 6, 11, 6, 12, 11, 15, 9, 22, 9,
+		18, 12, 8, 6, 12, 9, 11, 8, 12, 10, 10, 13, 6, 6, 6, 6,
+		6, 6, 12, 6, 12, 9, 2, 12, 12, 12, 6, 6, 84, 90, 12, 12,
+		6, 6, 6, 6, 6, 6, 9, 12, 18, 9, 12, 6, 6, 10, 6, 9,
+		6, 6, 6, 10, 12, 9, 9, 21, 11, 12, 12, 28, 9, 65, 15, 9,
+		21, 15, 48, 114, 6, 6, 12, 21, 15, 21, 21, 14, 50, 30, 18, 12,
+		12, 12, 6, 3, 6, 15, 24, 52, 15, 15, 27, 26, 3,
 	})
 
 // texts returns the messages without arguments in lang, nil for a
@@ -556,6 +576,7 @@ func init() {
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forceText", Params: []i18n.Param{{Name: "reason", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "hourNumbers", Params: []i18n.Param{{Name: "requests", Kind: i18n.ParamInt}, {Name: "errors", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "onlyExported", Params: []i18n.Param{{Name: "destinations", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "versionNumber", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rollBackTitle", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deployTitle", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
@@ -616,6 +637,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.HourNumbers != nil {
 		s.HourNumbers = t.HourNumbers
+	}
+	if t.OnlyExported != nil {
+		s.OnlyExported = t.OnlyExported
 	}
 	if t.VersionNumber != nil {
 		s.VersionNumber = t.VersionNumber
@@ -1165,6 +1189,114 @@ func Smart(cx *core.Scope) string { return textFor(cx, textSmart) }
 
 // Smart is the package's Smart in the language of msgs.
 func (msgs Messages) Smart() string { return msgs.text(textSmart) }
+
+// Observability says "Observability"
+// in the language the app shows under cx.
+func Observability(cx *core.Scope) string { return textFor(cx, textObservability) }
+
+// Observability is the package's Observability in the language of msgs.
+func (msgs Messages) Observability() string { return msgs.text(textObservability) }
+
+// WorkersLogs says "Workers Logs"
+// in the language the app shows under cx.
+func WorkersLogs(cx *core.Scope) string { return textFor(cx, textWorkersLogs) }
+
+// WorkersLogs is the package's WorkersLogs in the language of msgs.
+func (msgs Messages) WorkersLogs() string { return msgs.text(textWorkersLogs) }
+
+// InvocationLogs says "Invocation logs"
+// in the language the app shows under cx.
+func InvocationLogs(cx *core.Scope) string { return textFor(cx, textInvocationLogs) }
+
+// InvocationLogs is the package's InvocationLogs in the language of msgs.
+func (msgs Messages) InvocationLogs() string { return msgs.text(textInvocationLogs) }
+
+// Traces says "Traces"
+// in the language the app shows under cx.
+func Traces(cx *core.Scope) string { return textFor(cx, textTraces) }
+
+// Traces is the package's Traces in the language of msgs.
+func (msgs Messages) Traces() string { return msgs.text(textTraces) }
+
+// LogSampling says "Log sampling"
+// in the language the app shows under cx.
+func LogSampling(cx *core.Scope) string { return textFor(cx, textLogSampling) }
+
+// LogSampling is the package's LogSampling in the language of msgs.
+func (msgs Messages) LogSampling() string { return msgs.text(textLogSampling) }
+
+// TraceSampling says "Trace sampling"
+// in the language the app shows under cx.
+func TraceSampling(cx *core.Scope) string { return textFor(cx, textTraceSampling) }
+
+// TraceSampling is the package's TraceSampling in the language of msgs.
+func (msgs Messages) TraceSampling() string { return msgs.text(textTraceSampling) }
+
+// SamplingRate says "Percent of runs"
+// in the language the app shows under cx.
+func SamplingRate(cx *core.Scope) string { return textFor(cx, textSamplingRate) }
+
+// SamplingRate is the package's SamplingRate in the language of msgs.
+func (msgs Messages) SamplingRate() string { return msgs.text(textSamplingRate) }
+
+// SamplingRule says "A number from 0 to 100."
+// in the language the app shows under cx.
+func SamplingRule(cx *core.Scope) string { return textFor(cx, textSamplingRule) }
+
+// SamplingRule is the package's SamplingRule in the language of msgs.
+func (msgs Messages) SamplingRule() string { return msgs.text(textSamplingRule) }
+
+// OnlyExported says "Only sent to {destinations}"
+// in the language the app shows under cx.
+func OnlyExported(cx *core.Scope, destinations string) string {
+	return For(cx).OnlyExported(destinations)
+}
+
+// OnlyExported is the package's OnlyExported in the language of msgs.
+func (msgs Messages) OnlyExported(destinations string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.OnlyExported(destinations))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "onlyExported", destinations); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].OnlyExported; f != nil {
+					return f(destinations)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "onlyExported", destinations); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].OnlyExported; f != nil {
+					return f(destinations)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Only sent to " + msgs.arg(destinations)
+		case "zh-Hans":
+			return "只发送到 " + destinations
+		}
+	}
+}
+
+// NotStored says "Not stored"
+// in the language the app shows under cx.
+func NotStored(cx *core.Scope) string { return textFor(cx, textNotStored) }
+
+// NotStored is the package's NotStored in the language of msgs.
+func (msgs Messages) NotStored() string { return msgs.text(textNotStored) }
 
 // Bindings says "Bindings"
 // in the language the app shows under cx.

@@ -38,6 +38,8 @@ type workersDemo struct {
 	routes      []map[string]any
 	// secretAt is the number of the version that last changed a secret; an older one is not deployed without force.
 	secretAt int
+	// observability is what is recorded of its runs, nil when it was never set.
+	observability map[string]any
 	// load is the requests of its busiest hour.
 	load float64
 }
@@ -144,6 +146,7 @@ func workersData(s *Server) {
 			d.modules = []workersModule{module("index.js", "export default {\n  async fetch(request, env) {\n    return new Response(\"Hello from "+name+"\");\n  },\n};\n")}
 		}
 		deploy(d, at, "wrangler", "", share(addVersion(d, at, "wrangler", "upload", ""), 100))
+		workersObserved(d)
 		return d
 	}
 
@@ -274,8 +277,9 @@ func workersData(s *Server) {
 		return Result(nil)
 	})
 	on("GET /settings", func(_ *Request, d *workersDemo) Response {
-		return Result(map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "tags": []string{}})
+		return Result(map[string]any{"bindings": d.bindings, "compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "placement": map[string]any{"mode": "smart"}, "logpush": false, "observability": d.observability, "tags": []string{}})
 	})
+	workersSettings(on)
 	on("GET /content/v2", func(_ *Request, d *workersDemo) Response {
 		if len(d.modules) == 0 {
 			return Raw("application/javascript", nil)

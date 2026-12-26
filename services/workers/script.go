@@ -38,6 +38,7 @@ type scriptPage struct {
 	confirm *kit.Confirm
 
 	settings    *core.Resource[Settings]
+	observed    *core.Resource[Observability]
 	metrics     *core.Resource[Metrics]
 	deployments *feed[Deployment]
 	versions    *feed[Version]
@@ -62,6 +63,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 		s.seen[t] = core.NewSignal(cx, tab(t) == r.tab)
 	}
 	s.settings = load(s, p.client.Settings, tabOverview)
+	s.observed = load(s, p.client.Observability, tabOverview)
 	s.metrics = load(s, func(ctx context.Context, account, script string) (Metrics, error) {
 		return p.client.Metrics(ctx, account, script, 24)
 	}, tabOverview)
@@ -76,7 +78,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	s.log = kit.NewLive[Event](cx)
 
 	parts := map[tab][]loader{
-		tabOverview:    {s.settings, s.metrics, s.deployments.first, s.versions.first},
+		tabOverview:    {s.settings, s.observed, s.metrics, s.deployments.first, s.versions.first},
 		tabDeployments: {s.deployments.first, s.versions.first},
 		tabTriggers:    {s.dev, s.domains, s.routes, s.crons},
 		tabSecrets:     {s.secrets},
