@@ -15,6 +15,10 @@ import (
 
 func TestMetrics(t *testing.T) {
 	c := d1.NewClient(cftest.Demo().Session())
+	db, err := c.Get(t.Context(), account, prod)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for period, points := range map[d1.Period]int{d1.Last24Hours: 24, d1.Last7Days: 7, d1.Last30Days: 30} {
 		traffic, err := c.Traffic(t.Context(), account, prod, period)
 		if err != nil {
@@ -29,7 +33,7 @@ func TestMetrics(t *testing.T) {
 			t.Errorf("period %d: %+v", period, traffic)
 		}
 		storage, err := c.Storage(t.Context(), account, prod, period)
-		if err != nil || !storage.Measured || len(storage.Bytes.Values) != points || slices.Contains(storage.Bytes.Values, 0) || storage.Bytes.Total != storage.Bytes.Values[points-1] {
+		if err != nil || !storage.Measured || len(storage.Bytes.Values) != points || slices.Contains(storage.Bytes.Values, 0) || storage.Bytes.Total != storage.Bytes.Values[points-1] || storage.Bytes.Total != float64(db.Size) {
 			t.Errorf("period %d: Storage = %+v, %v", period, storage, err)
 		}
 	}
