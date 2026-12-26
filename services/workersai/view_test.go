@@ -19,7 +19,11 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+// TestMain sets an app's catalog, whose languages are the ones the words choose from.
+func TestMain(m *testing.M) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 const wait = 5 * time.Second
 
@@ -294,9 +298,9 @@ func TestLacksPermission(t *testing.T) {
 
 // TestNoPlayground says so for models that take something else, and still shows what they are.
 func TestNoPlayground(t *testing.T) {
-	app := open(t, cftest.Demo(), 1000, "aura-2-en")
+	app := open(t, cftest.Demo(), 1000, "clef")
 	app.WaitFor("id:no-playground", wait)
-	app.WaitFor("text:@cf/deepgram/aura-2-en", wait)
+	app.WaitFor("text:@cf/cloudflare/clef", wait)
 	if app.Exists("id:composer-input") {
 		t.Fatal("a prompt can be typed")
 	}
@@ -304,8 +308,6 @@ func TestNoPlayground(t *testing.T) {
 
 // TestChinese has a price's unit in the user's language, the ones of pictures and speech too.
 func TestChinese(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
 		return workersai.View{Session: cftest.Demo().Session(), AccountID: cftest.AccountID}
 	}, nsgotest.Size(1000, 2000), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "zh-Hans"}))
@@ -367,7 +369,7 @@ func TestLook(t *testing.T) {
 	rank.WaitFor("id:run-summary", wait)
 	rank.Screenshot("ranking")
 
-	none := open(t, cftest.Demo(), 1000, "aura-2-en")
+	none := open(t, cftest.Demo(), 1000, "clef")
 	none.WaitFor("id:no-playground", wait)
 	none.Screenshot("no-playground")
 

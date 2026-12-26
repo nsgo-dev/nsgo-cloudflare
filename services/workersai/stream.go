@@ -35,8 +35,10 @@ type Usage struct {
 
 // Message is a turn of a conversation, whose Role is "system", "user" or "assistant".
 type Message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role    string
+	Content string
+	// Pictures go with a user's turn to a model with Vision, as PNG or JPEG files.
+	Pictures []Picture
 }
 
 // ChatRequest is a conversation for a text model to continue.

@@ -144,11 +144,18 @@ const (
 	UseSummarize
 	// UseTranscribe is for Transcribe.
 	UseTranscribe
+	// UseSpeak is for Speak.
+	UseSpeak
+	// UseClassifyPicture is for ClassifyPicture.
+	UseClassifyPicture
+	// UseLook is for Look.
+	UseLook
 )
 
 // UseOf returns which method m is for, from its task and what it takes: some models of a task have an input unlike the others', such as decision models among the text ones.
 func UseOf(m Model, s Schema) Use {
-	if m.Realtime {
+	// Some of the realtime models take a plain request too, which their schema then says.
+	if m.Realtime && !s.Known() {
 		return UseOther
 	}
 	switch m.Task {
@@ -182,6 +189,19 @@ func UseOf(m Model, s Schema) Use {
 	case "Automatic Speech Recognition":
 		if s.mayTake("audio") {
 			return UseTranscribe
+		}
+	case "Text-to-Speech":
+		if s.mayTake("text") {
+			return UseSpeak
+		}
+	case "Image Classification":
+		if s.mayTake("image") {
+			return UseClassifyPicture
+		}
+	case "Image-to-Text":
+		// Models with one skill alone take the picture's bytes one by one, which none in the catalogue does any more.
+		if s.Takes("image") && s.Takes("task") {
+			return UseLook
 		}
 	}
 	return UseOther

@@ -72,6 +72,8 @@ func (p *playground) settings(cx *core.Scope, schema Schema, use Use) []core.Nod
 		return append(out, last...)
 	case UseSummarize:
 		return []core.Node{field(locales.MaxTokens(cx), "max_length", "max-length", p.limit)}
+	case UseSpeak:
+		return p.voices(cx, schema)
 	case UseTranscribe:
 		if schema.audioInJSON() && schema.Takes("language") {
 			return []core.Node{kit.TextField(locales.Language(cx), p.language, ui.Input{Placeholder: locales.Automatic(cx), TestID: "language"})}
