@@ -626,6 +626,8 @@ func TestLabels(t *testing.T) {
 	s := cftest.Demo()
 	app := desktop(t, s)
 	line := row(t, s, "Vendors")
+	// The lists' names come with an answer of their own.
+	app.WaitUntil(wait, func() bool { return strings.Contains(app.Find(line).Props.Label, "list Vendors") })
 	if label := app.Find(line).Props.Label; !strings.HasPrefix(label, "2 Vendors, Action Allow, Matches Domain in list Vendors") || !strings.HasSuffix(label, "Enabled On") {
 		t.Errorf("a policy's row is called %q", label)
 	}
