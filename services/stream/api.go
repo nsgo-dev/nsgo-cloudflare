@@ -33,6 +33,8 @@ const (
 	maxCaptions = 10 << 20
 	// perPage is the most videos one request brings.
 	perPage = 1000
+	// recordingsPerPage is how many of a live input's: its page draws them all, where the list of videos draws those in sight.
+	recordingsPerPage = 100
 )
 
 // State is how far a video is on its way to being watched.
@@ -171,7 +173,11 @@ func named(meta map[string]json.RawMessage, name string) map[string]json.RawMess
 
 // List returns the videos that q chooses and that come after have, the newest first; without any it begins.
 func (c *Client) List(ctx context.Context, accountID string, q Query, have []Video) (Page, error) {
-	params := cfstream.StreamListParams{AccountID: sdk.String(accountID), Limit: sdk.Int(int64(perPage))}
+	limit := perPage
+	if q.Input != "" {
+		limit = recordingsPerPage
+	}
+	params := cfstream.StreamListParams{AccountID: sdk.String(accountID), Limit: sdk.Int(int64(limit))}
 	if q.Search != "" {
 		params.Search = sdk.String(q.Search)
 	}
@@ -196,7 +202,7 @@ func (c *Client) List(ctx context.Context, accountID string, q Query, have []Vid
 			p.Videos = append(p.Videos, videoOf(v))
 		}
 	}
-	p.More = len(found.Result) >= perPage && len(p.Videos) > 0
+	p.More = len(found.Result) >= limit && len(p.Videos) > 0
 	return p, nil
 }
 
