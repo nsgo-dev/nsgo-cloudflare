@@ -307,6 +307,7 @@ const (
 	textLiveVersion
 	textNoLive
 	textVersions
+	textCreated
 	textInvalid
 	textNoSteps
 	textYes
@@ -339,6 +340,7 @@ const (
 	textCustomProviders
 	textNoCustoms
 	textAddProvider
+	textAddShort
 	textAddProviderTitle
 	textProviderAdded
 	textSlug
@@ -520,6 +522,7 @@ var keyOfText = [numTexts]string{
 	"liveVersion",
 	"noLive",
 	"versions",
+	"created",
 	"invalid",
 	"noSteps",
 	"yes",
@@ -552,6 +555,7 @@ var keyOfText = [numTexts]string{
 	"customProviders",
 	"noCustoms",
 	"addProvider",
+	"addShort",
 	"addProviderTitle",
 	"providerAdded",
 	"slug",
@@ -731,6 +735,7 @@ Not live
 Live version
 No version is live
 Versions
+Created
 Invalid
 No steps
 Yes
@@ -763,6 +768,7 @@ Enter a whole number from 0.
 Custom providers
 No custom providers
 Add provider
+Add
 Add custom provider
 Provider added
 Slug
@@ -942,6 +948,7 @@ Cloudflare 按这些筛选条件找到的日志不一致，因此没有删除任
 当前版本
 没有上线的版本
 版本
+创建时间
 无效
 没有步骤
 是
@@ -974,6 +981,7 @@ Cloudflare 按这些筛选条件找到的日志不一致，因此没有删除任
 自定义提供商
 没有自定义提供商
 添加提供商
+添加
 添加自定义提供商
 提供商已添加
 标识
@@ -3350,6 +3358,13 @@ func Versions(cx *core.Scope) string { return textFor(cx, textVersions) }
 // Versions is the package's Versions in the language of msgs.
 func (msgs Messages) Versions() string { return msgs.text(textVersions) }
 
+// Created says "Created"
+// in the language the app shows under cx.
+func Created(cx *core.Scope) string { return textFor(cx, textCreated) }
+
+// Created is the package's Created in the language of msgs.
+func (msgs Messages) Created() string { return msgs.text(textCreated) }
+
 // Invalid says "Invalid"
 // in the language the app shows under cx.
 func Invalid(cx *core.Scope) string { return textFor(cx, textInvalid) }
@@ -4168,6 +4183,13 @@ func AddProvider(cx *core.Scope) string { return textFor(cx, textAddProvider) }
 
 // AddProvider is the package's AddProvider in the language of msgs.
 func (msgs Messages) AddProvider() string { return msgs.text(textAddProvider) }
+
+// AddShort says "Add"
+// in the language the app shows under cx.
+func AddShort(cx *core.Scope) string { return textFor(cx, textAddShort) }
+
+// AddShort is the package's AddShort in the language of msgs.
+func (msgs Messages) AddShort() string { return msgs.text(textAddShort) }
 
 // AddProviderTitle says "Add custom provider"
 // in the language the app shows under cx.

@@ -167,6 +167,9 @@ func TestStale(t *testing.T) {
 	if _, err := waitingrooms.NewClient(s.Session()).Edit(t.Context(), cftest.ZoneID, room(t, s, "spring_sale").ID, func(r *waitingrooms.Room) error { r.ActiveUsers = 6000; return nil }); err != nil {
 		t.Fatal(err)
 	}
+	if app.Enabled("id:room-form-submit") {
+		t.Error("a room can be saved without a change")
+	}
 	app.Type("id:room-note", "!")
 	app.Press("id:room-form-submit")
 	app.WaitFor("text:/changed elsewhere/", wait)

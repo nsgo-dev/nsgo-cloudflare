@@ -114,6 +114,7 @@ const (
 	textBack
 	textCopied
 	textLoading
+	textShownMomentAgo
 	textLoadMore
 	textSearch
 	textSort
@@ -163,6 +164,7 @@ var keyOfText = [numTexts]string{
 	"back",
 	"copied",
 	"loading",
+	"shownMomentAgo",
 	"loadMore",
 	"search",
 	"sort",
@@ -210,6 +212,7 @@ Save
 Back
 Copied
 Loading
+What you see is from a moment ago.
 Load more
 Search
 Sort
@@ -257,6 +260,7 @@ var textsZhHans = i18n.NewTextLines(`
 返回
 已复制
 正在加载
+当前显示的是刚才的内容。
 加载更多
 搜索
 排序
@@ -630,6 +634,15 @@ func (msgs Messages) ShownFrom(ago string) string {
 		}
 	}
 }
+
+// ShownMomentAgo says "What you see is from a moment ago."
+// in the language the app shows under cx.
+//
+// The same for less than a minute.
+func ShownMomentAgo(cx *core.Scope) string { return textFor(cx, textShownMomentAgo) }
+
+// ShownMomentAgo is the package's ShownMomentAgo in the language of msgs.
+func (msgs Messages) ShownMomentAgo() string { return msgs.text(textShownMomentAgo) }
 
 // LoadMore says "Load more"
 // in the language the app shows under cx.

@@ -106,7 +106,11 @@ func (l loader) aged(cx *core.Scope, content core.Node) core.Node {
 	}
 	at := core.NewMemo(cx, func() time.Time { return l.since(l.err()) })
 	return core.Group{trouble(cx, "outdated", func() bool { return !at.Get().IsZero() }, func(cx *core.Scope) string {
-		return Sentences(Explain(cx, l.err()), locales.ShownFrom(cx, Ago(cx, at.Get())))
+		ago, from := Ago(cx, at.Get()), locales.ShownMomentAgo(cx)
+		if time.Since(at.Get()) >= time.Minute {
+			from = locales.ShownFrom(cx, ago)
+		}
+		return Sentences(Explain(cx, l.err()), from)
 	}, l.retry), content}
 }
 
@@ -184,7 +188,8 @@ func (b Blank) Render(cx *core.Scope) core.Node {
 		core.Text{Content: b.Title, Style: ui.TypeTitle.Merge(core.Style{Color: core.ColorTextMuted, TextAlign: core.TextAlignCenter})},
 	}
 	if b.Action != nil {
-		children = append(children, b.Action)
+		// A row of its own: a button that aligns itself, as DashboardButton does, would leave the middle.
+		children = append(children, core.HStack(core.Style{}, b.Action))
 	}
 	return core.View{TestID: b.TestID, Style: core.Style{FlexGrow: 1, AlignItems: core.AlignCenter, JustifyContent: core.JustifyCenter, Gap: 12, Padding: core.All(Gutter)}, Children: children}
 }

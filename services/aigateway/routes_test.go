@@ -410,6 +410,12 @@ func TestRoutesPhone(t *testing.T) {
 	app.Press("label:Back")
 	app.WaitForGone("id:route-page", wait)
 	openRoute(app, "support")
+	app.ScrollIntoView("id:versions")
+	app.Press("id:versions >> role:button >> nth=2")
+	app.WaitFor("id:version-time", wait)
+	within(t, app, 360, "edit-version", "make-live")
+	app.Press("id:version-page >> label:Back")
+	app.WaitForGone("id:version-page", wait)
 	app.Press("id:edit-route")
 	app.WaitFor("id:route-form >> id:model-1", wait)
 	within(t, app, 360, "model-1", "up-1", "down-1", "remove-1", "provider-1", "name-1", "timeout-1", "retries-1", "deploy", "written-as")
@@ -494,6 +500,9 @@ func TestCustomProvidersView(t *testing.T) {
 func TestCustomProvidersPhone(t *testing.T) {
 	app := openCustoms(t, cftest.Demo(), 360)
 	within(t, app, 360, "add-provider", "custom-menu-acme-models")
+	if label := app.Find("id:add-provider").Props.Label; label != "Add provider" {
+		t.Errorf("the short button is called %q", label)
+	}
 	app.Press("id:add-provider")
 	app.WaitFor("id:provider-form", wait)
 	within(t, app, 360, "provider-name", "provider-slug", "provider-address")

@@ -145,7 +145,7 @@ func (u *uploading) render(cx *core.Scope) core.Node {
 				f.Rule = locales.IdNotPrivate(cx)
 				return f
 			}},
-			ui.FormRow{Title: locales.Private(cx), Detail: locales.PrivateText(cx), Control: ui.Switch{Label: locales.Private(cx), Checked: u.private.Get, OnChange: u.private.Set, TestID: "upload-private"}},
+			kit.Toggle{Title: locales.Private(cx), Detail: locales.PrivateText(cx), Value: u.private, TestID: "upload-private"},
 		},
 		Valid: func() bool {
 			if clash() || utf8.RuneCountInString(id()) > maxID {

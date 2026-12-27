@@ -27,7 +27,6 @@ noProjects: "No projects"
 deployed: "No latest deployment failed"
 notDeployed:
   message: "{n, plural, one {The latest deployment of # project failed} other {The latest deployments of # projects failed}}"
-initializing: "Setting up"
 pending: "Pending"
 moved: "Moved"
 paused: "Paused"

@@ -95,6 +95,9 @@ func (p *folder) preview(ctx context.Context, o Object) (preview, error) {
 	return out, nil
 }
 
+// besideButton is the room over and under a text whose first line stands in the middle of the button beside it.
+const besideButton core.Points = 5
+
 // dialog shows the object that was opened. share asks for a link to it.
 func (p *folder) dialog(cx *core.Scope, share func(key string)) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -102,11 +105,12 @@ func (p *folder) dialog(cx *core.Scope, share func(key string)) core.Node {
 		if o.Key == "" {
 			return nil
 		}
-		title := func(label string) core.Node {
-			return core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(96), FlexShrink: core.NoShrink})}
+		// A value may take several lines: its label stands beside the first, above being its distance from the row's top.
+		title := func(label string, above core.Points) core.Node {
+			return core.Text{Content: label, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, Width: core.Pt(96), FlexShrink: core.NoShrink, Margin: core.Edges{Top: above}})}
 		}
 		meta := func(label, text string) core.Node {
-			return core.HStack(core.Style{Gap: 12, AlignItems: core.AlignBaseline}, title(label),
+			return core.HStack(core.Style{Gap: 12, AlignItems: core.AlignStart}, title(label, 1),
 				core.Text{Content: text, Selectable: core.SelectableOn, Style: ui.TypeBody.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})})
 		}
 		children := []core.Node{}
@@ -114,11 +118,11 @@ func (p *folder) dialog(cx *core.Scope, share func(key string)) core.Node {
 			children = append(children, p.previewBox(cx, o))
 		}
 		children = append(children, core.VStack(core.Style{Gap: 6},
-			core.HStack(core.Style{Gap: 12}, title(locales.Key(cx)),
-				core.Text{Content: o.Key, Selectable: core.SelectableOn, TestID: "object-key", Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+			core.HStack(core.Style{Gap: 12, AlignItems: core.AlignStart}, title(locales.Key(cx), besideButton+1),
+				core.Text{Content: o.Key, Selectable: core.SelectableOn, TestID: "object-key", Style: ui.TypeCode.Merge(core.Style{Margin: core.Symmetric(besideButton, 0), FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 				kit.CopyButton(cx, locales.Key(cx), func() string { return o.Key })),
 			p.publicRow(cx, o, func(value ...core.Node) core.Node {
-				return core.HStack(core.Style{Gap: 12, MinHeight: core.Pt(28)}, append([]core.Node{title(locales.PublicLink(cx))}, value...)...)
+				return core.HStack(core.Style{Gap: 12, MinHeight: core.Pt(28), AlignItems: core.AlignStart}, append([]core.Node{title(locales.PublicLink(cx), besideButton+1)}, value...)...)
 			}),
 			meta(locales.Size(cx), kit.Bytes(cx, float64(o.Size))),
 			meta(locales.Type(cx), o.ContentType),

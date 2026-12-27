@@ -274,7 +274,7 @@ func TestSessionClose(t *testing.T) {
 	s := cftest.Demo()
 	app := start(t, s.Session(), 900, "en-US", false)
 	app.WaitFor("id:session >> text:In use", wait)
-	app.WaitFor("id:session >> text:ChromiumCrashed", wait)
+	app.WaitFor("id:session >> text:Browser crashed", wait)
 	app.Type("id:search", "crash")
 	app.WaitForGone("id:session >> text:In use", wait)
 	app.Clear("id:search")
@@ -381,7 +381,7 @@ func TestLook(t *testing.T) {
 				app.Advance(time.Second)
 				app.Screenshot(name + of)
 			}
-			app.WaitFor("id:session >> text:ChromiumCrashed", wait)
+			app.WaitFor("id:session >> text:/^(Browser crashed|浏览器崩溃)$/", wait)
 			shot("browser")
 			app.Press("id:add")
 			app.WaitFor("id:run-form", wait)

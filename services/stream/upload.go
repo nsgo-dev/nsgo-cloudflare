@@ -149,7 +149,7 @@ func (u *uploading) render(cx *core.Scope) core.Node {
 					}})
 			}},
 			kit.TextField(locales.Name(cx), u.name, ui.Input{TestID: "upload-name"}),
-			ui.FormRow{Title: locales.SignedOnly(cx), Detail: locales.SignedText(cx), Control: ui.Switch{Label: locales.SignedOnly(cx), Checked: u.signed.Get, OnChange: u.signed.Set, TestID: "upload-signed"}},
+			kit.Toggle{Title: locales.SignedOnly(cx), Detail: locales.SignedText(cx), Value: u.signed, TestID: "upload-signed"},
 		},
 		Valid: func() bool {
 			if web() {

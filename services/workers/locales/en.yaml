@@ -480,6 +480,9 @@ endpointRule: "Enter an address that starts with https:// or http://."
 destinationOn: "Send to it"
 destinationOff: "Off"
 neverDelivered: "Never sent"
+delivered:
+  message: "Sent {when}"
+  description: "The status of a destination that works; when is a relative time such as \"3 hr. ago\"."
 headers: "Headers"
 headerName:
   message: "Name of header {n, number}"

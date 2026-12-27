@@ -201,13 +201,12 @@ func (t *tracePage) screen(cx *core.Scope) base.NavPage {
 func (t *tracePage) row(cx *core.Scope, item func() tracedRow, _ func() int) core.Node {
 	r := core.Untracked(cx, item)
 	row := ui.FormRow{Title: cmp.Or(r.Description, r.Name, r.ID, r.Type), Detail: oneLine(r.Expression), TestID: "trace-step"}
-	action := strings.ReplaceAll(r.Action, "_", " ")
 	if t.all.GetUntracked() && !r.Matched {
 		row.TitleStyle = core.Style{Color: core.ColorTextMuted}
 	}
 	row.Value = func() string {
 		if item().Matched || !t.all.Get() {
-			return action
+			return actionText(cx, r.Action)
 		}
 		return locales.TraceMissed(cx)
 	}

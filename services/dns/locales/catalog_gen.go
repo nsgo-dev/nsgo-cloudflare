@@ -663,7 +663,7 @@ DNS 查询
 DNS 设置
 展平所有 CNAME 记录
 应答中用地址代替 CNAME。通过检查 CNAME 记录来验证域名的服务将找不到它。
-需要付费计划
+需要付费套餐
 其他 DNS 提供商
 在 Cloudflare 的名称服务器之外保留它们的 NS 记录。如果已开启 DNSSEC，请先设置多签名者 DNSSEC。
 不再包含其他 DNS 提供商？

@@ -20,7 +20,7 @@ func (p *page) dispatchList(cx *core.Scope) base.NavPage {
 	open, name, trusted := core.NewSignal(cx, false), core.NewSignal(cx, ""), core.NewSignal(cx, false)
 	typed := func() string { return strings.TrimSpace(name.Get()) }
 	return kit.Page{Title: locales.DispatchNamespaces(cx), Back: func() { p.nav.Pop(1) }, TestID: "dispatch",
-		Actions: []core.Node{kit.Refresh(cx, p.dispatch.Loading, p.dispatch.Refetch), kit.DashboardMenu(cx, kit.DashWorkers.In(p.AccountID)), kit.New(ui.Button{Text: locales.AddNamespace(cx), Icon: lucide.Plus, TestID: "add-namespace", OnPress: func() {
+		Actions: []core.Node{kit.Refresh(cx, p.dispatch.Loading, p.dispatch.Refetch), kit.DashboardMenu(cx, kit.DashWorkers.In(p.AccountID)), kit.New(ui.Button{Text: locales.AddShort(cx), Label: locales.AddNamespace(cx), Icon: lucide.Plus, TestID: "add-namespace", OnPress: func() {
 			name.Set("")
 			trusted.Set(false)
 			open.Set(true)
@@ -104,7 +104,7 @@ func (p *page) dispatched(cx *core.Scope, namespace string) base.NavPage {
 						Columns: []kit.Column[DispatchScript]{
 							{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(s DispatchScript) string { return s.Name }), Text: func(s DispatchScript) string { return s.Name }},
 							{Title: locales.Modified(cx), Width: 110, Compare: kit.ByTime(func(s DispatchScript) time.Time { return s.Modified }), Text: func(s DispatchScript) string { return kit.Ago(cx, s.Modified) }},
-							{Width: 40, Trailing: true, Cell: func(cx *core.Scope, row func() DispatchScript) core.Node {
+							{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() DispatchScript) core.Node {
 								return ui.IconButton{Icon: lucide.Trash, LabelFunc: func() string { return locales.DeleteNamed(cx, row().Name) }, TestID: "delete-dispatched", OnPress: func() { removeScript(core.Untracked(cx, row).Name) }}
 							}},
 						}})

@@ -36,7 +36,7 @@ func (p *page) settingsView(cx *core.Scope) core.Node {
 				sections = append(sections, ui.FormSection{Children: []core.Node{long(cx, locales.LogoUrl(cx), o.LoginPage.Logo)}})
 			}
 			if list := o.Settings(); len(list) > 0 {
-				sections = append(sections, kept(cx, list))
+				sections = append(sections, keptCard(cx, list))
 			}
 			return kit.Scroll(sections...)
 		})

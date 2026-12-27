@@ -213,6 +213,7 @@ const (
 	textPurgeEverything
 	textAtLogin
 	textAtLoginQuiet
+	textAtLoginMenuBar
 	textAtLoginRefused
 	textShareTitle
 	textShareAction
@@ -332,6 +333,7 @@ var keyOfText = [numTexts]string{
 	"purgeEverything",
 	"atLogin",
 	"atLoginQuiet",
+	"atLoginMenuBar",
 	"atLoginRefused",
 	"shareTitle",
 	"shareAction",
@@ -385,7 +387,7 @@ Settings…
 General
 Language
 Open with
-Where you left
+Where you left off
 Sidebar
 Sign-ins
 Lock when away
@@ -424,7 +426,7 @@ Go to…
 Notifications
 When a deployment, a build or a file transfer ends, or a tunnel goes down, while you are in another app
 The system does not let Flaredeck show notifications. Allow them in its settings first.
-Save...
+Save…
 Diagnostics
 Diagnostic log
 Keeps the time, method, path without IDs, status and duration of each request to Cloudflare in memory, until you quit
@@ -448,7 +450,8 @@ Purge cache
 Your server answers every request until the cache fills again.
 Purge everything
 Open at login
-Without a window while the icon is on
+Without a window while it shows in the tray
+Without a window while it shows in the menu bar
 The system did not allow it. Look for Flaredeck in its settings for login items or startup apps.
 Upload to R2
 Upload
@@ -565,7 +568,8 @@ Flaredeck 上次意外退出。你可以保存报告，反馈问题时一并提�
 缓存重新填满之前，所有请求都由你的服务器响应。
 清除全部
 登录系统时启动
-图标打开时不显示窗口
+在托盘中显示时不打开窗口
+在菜单栏中显示时不打开窗口
 系统没有允许这项更改，请在系统设置的登录项或启动应用中查看 Flaredeck。
 上传到 R2
 上传
@@ -1147,7 +1151,7 @@ func OpenWith(cx *core.Scope) string { return textFor(cx, textOpenWith) }
 // OpenWith is the package's OpenWith in the language of msgs.
 func (msgs Messages) OpenWith() string { return msgs.text(textOpenWith) }
 
-// LastUsed says "Where you left"
+// LastUsed says "Where you left off"
 // in the language the app shows under cx.
 func LastUsed(cx *core.Scope) string { return textFor(cx, textLastUsed) }
 
@@ -1771,7 +1775,7 @@ func NotifyRefused(cx *core.Scope) string { return textFor(cx, textNotifyRefused
 // NotifyRefused is the package's NotifyRefused in the language of msgs.
 func (msgs Messages) NotifyRefused() string { return msgs.text(textNotifyRefused) }
 
-// Save says "Save..."
+// Save says "Save…"
 // in the language the app shows under cx.
 func Save(cx *core.Scope) string { return textFor(cx, textSave) }
 
@@ -2314,12 +2318,19 @@ func AtLogin(cx *core.Scope) string { return textFor(cx, textAtLogin) }
 // AtLogin is the package's AtLogin in the language of msgs.
 func (msgs Messages) AtLogin() string { return msgs.text(textAtLogin) }
 
-// AtLoginQuiet says "Without a window while the icon is on"
+// AtLoginQuiet says "Without a window while it shows in the tray"
 // in the language the app shows under cx.
 func AtLoginQuiet(cx *core.Scope) string { return textFor(cx, textAtLoginQuiet) }
 
 // AtLoginQuiet is the package's AtLoginQuiet in the language of msgs.
 func (msgs Messages) AtLoginQuiet() string { return msgs.text(textAtLoginQuiet) }
+
+// AtLoginMenuBar says "Without a window while it shows in the menu bar"
+// in the language the app shows under cx.
+func AtLoginMenuBar(cx *core.Scope) string { return textFor(cx, textAtLoginMenuBar) }
+
+// AtLoginMenuBar is the package's AtLoginMenuBar in the language of msgs.
+func (msgs Messages) AtLoginMenuBar() string { return msgs.text(textAtLoginMenuBar) }
 
 // AtLoginRefused says "The system did not allow it. Look for Flaredeck in its settings for login items or startup apps."
 // in the language the app shows under cx.

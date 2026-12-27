@@ -205,6 +205,7 @@ func TestLook(t *testing.T) {
 		if c.locale == "zh-Hans-CN" {
 			app.WaitFor("text:首页", wait)
 			app.WaitFor("id:part-workers >> text:/24 小时内/", wait)
+			app.WaitFor("id:part-zones >> text:待激活", wait)
 		}
 		app.Advance(time.Second)
 		app.Screenshot(c.name)

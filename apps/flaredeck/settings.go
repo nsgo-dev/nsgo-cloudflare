@@ -142,13 +142,12 @@ func (w *window) general(cx *core.Scope, narrow func() bool, signedIn, lockable 
 	}
 	groups[0].Items = append(groups[0].Items, w.noticesSetting(cx))
 	if desktop.IsAvailable(cx) {
-		title, text := locales.TraySystem(cx), locales.TrayStays(cx)
+		title, text, atLogin := locales.TraySystem(cx), locales.TrayStays(cx), locales.AtLoginQuiet(cx)
 		if cx.Env().OS() == core.OSMacOS {
-			title = locales.TrayMenuBar(cx)
+			title, atLogin = locales.TrayMenuBar(cx), locales.AtLoginMenuBar(cx)
 		} else if w.tray.missing.Get() {
-			text = locales.TrayMissing(cx)
+			text, atLogin = locales.TrayMissing(cx), ""
 		}
-		atLogin := locales.AtLoginQuiet(cx)
 		if w.atLogin.refused.Get() {
 			atLogin = locales.AtLoginRefused(cx)
 		}

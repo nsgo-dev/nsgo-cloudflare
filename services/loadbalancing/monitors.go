@@ -35,7 +35,7 @@ func (p *page) monitorTable(cx *core.Scope) core.Node {
 		return kit.Table[Monitor]{TestID: "monitor", Label: locales.Monitors(cx), Rows: get, Key: func(m Monitor) string { return m.ID }, OnOpen: p.monitor.ask, Columns: []kit.Column[Monitor]{
 			{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(Monitor.name), Text: Monitor.name},
 			{Title: locales.Asks(cx), Flex: 3, Mono: true, Text: Monitor.asks},
-			{Title: locales.Interval(cx), Width: 110, Trailing: true, Text: func(m Monitor) string { return locales.EverySeconds(cx, m.Interval) }},
+			{Title: locales.Interval(cx), Width: 150, Trailing: true, Text: func(m Monitor) string { return locales.EverySeconds(cx, m.Interval) }},
 		}}
 	}}
 }
@@ -148,9 +148,9 @@ func (f *monitorForm) render(cx *core.Scope) core.Node {
 					kit.TextField(locales.HostHeader(cx), f.host, ui.Input{NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "monitor-host"}),
 					nameField(locales.Code(cx), locales.CodeRule(cx), "2xx", "monitor-codes", f.codes, func() bool { return !goodCode(f.code()) && f.code() != old.HTTP.Codes }),
 					kit.TextField(locales.BodyText(cx), f.body, ui.Input{TestID: "monitor-body"}),
-					toggle(locales.Redirects(cx), f.redirects, "monitor-redirects"),
+					kit.Toggle{Title: locales.Redirects(cx), Value: f.redirects, TestID: "monitor-redirects"},
 					core.Show{When: func() bool { return f.typ.Get() == CheckHTTPS }, Then: func(cx *core.Scope) core.Node {
-						return toggle(locales.AnyCertificate(cx), f.anyCertificate, "monitor-any-certificate")
+						return kit.Toggle{Title: locales.AnyCertificate(cx), Value: f.anyCertificate, TestID: "monitor-any-certificate"}
 					}})
 			}},
 			beside(numberField(locales.IntervalSeconds(cx), f.interval, "monitor-interval"), numberField(locales.TimeoutSeconds(cx), f.timeout, "monitor-timeout"), numberField(locales.Retries(cx), f.retries, "monitor-retries")),

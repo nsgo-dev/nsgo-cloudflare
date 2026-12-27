@@ -59,7 +59,7 @@ func (p *page) methodScreen(cx *core.Scope, m *LoginMethod) base.NavPage {
 	}
 	sections = append(sections, ui.FormSection{Children: rows})
 	if list := m.Settings(); len(list) > 0 {
-		sections = append(sections, kept(cx, list))
+		sections = append(sections, keptCard(cx, list))
 	}
 	return kit.Page{Title: methodName(cx, *m), Body: kit.Scroll(sections...), Back: func() { p.nav.Pop(1) }, Actions: actions, TestID: "method-page"}.Screen(cx)
 }

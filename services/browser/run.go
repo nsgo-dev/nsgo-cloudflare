@@ -38,7 +38,7 @@ type window struct{ width, height int }
 var windows = []window{{1920, 1080}, {1280, 720}, {768, 1024}, {390, 844}}
 
 func (w window) text(cx *core.Scope) string {
-	size := kit.Count(cx, float64(w.width)) + " × " + kit.Count(cx, float64(w.height))
+	size := strconv.Itoa(w.width) + " × " + strconv.Itoa(w.height)
 	switch w.width {
 	case 768:
 		return locales.Tablet(cx, size)
@@ -99,7 +99,7 @@ func (p *page) runForm(cx *core.Scope) core.Node {
 			addressField(cx, address, "run-address"),
 			kit.Field{Label: locales.Output(cx), Control: ui.Select[Output]{Options: outputs, Value: output.Get, OnChange: output.Set, Label: locales.Output(cx), Style: wide, TestID: "run-output"}},
 			core.Show{When: func() bool { return output.Get() == Screenshot }, Then: func(cx *core.Scope) core.Node {
-				return ui.FormRow{Title: locales.WholePage(cx), Control: ui.Switch{Label: locales.WholePage(cx), Checked: whole.Get, OnChange: whole.Set, TestID: "run-whole"}}
+				return kit.Toggle{Title: locales.WholePage(cx), Value: whole, TestID: "run-whole"}
 			}},
 			kit.Field{Label: locales.Window(cx), Control: ui.Select[window]{Options: sizes, Value: size.Get, OnChange: size.Set, Label: locales.Window(cx), Style: wide, TestID: "run-window"}},
 			kit.Field{Label: locales.WaitFor(cx), Control: ui.Select[Wait]{Options: waits, Value: wait.Get, OnChange: wait.Set, Label: locales.WaitFor(cx), Style: wide, TestID: "run-wait"}},
@@ -125,8 +125,7 @@ func (p *page) runForm(cx *core.Scope) core.Node {
 }
 
 func (p *page) runList(cx *core.Scope) core.Node {
-	return kit.Table[*run]{TestID: "run", Label: locales.Pages(cx), Rows: p.runs.Get, Key: func(r *run) string { return strconv.Itoa(r.id) }, OnOpen: func(r *run) { p.push(route{run: r}) },
-		Empty: kit.Blank{Icon: lucide.AppWindow, Title: locales.NoPages(cx), TestID: "empty"},
+	table := kit.Table[*run]{TestID: "run", Label: locales.Pages(cx), Rows: p.runs.Get, Key: func(r *run) string { return strconv.Itoa(r.id) }, OnOpen: func(r *run) { p.push(route{run: r}) },
 		Columns: []kit.Column[*run]{
 			{Title: locales.Address(cx), Flex: 3, Text: func(r *run) string { return r.request.Address }},
 			{Title: locales.Output(cx), Flex: 1, Text: func(r *run) string { return outputText(cx, r.output) }},
@@ -135,6 +134,9 @@ func (p *page) runList(cx *core.Scope) core.Node {
 			}},
 			{Title: locales.Opened(cx), Width: 110, Trailing: true, Text: func(r *run) string { return kit.Ago(cx, r.at) }},
 		}}
+	return core.Show{When: func() bool { return len(p.runs.Get()) > 0 }, Then: func(*core.Scope) core.Node { return table }, Else: func(cx *core.Scope) core.Node {
+		return kit.Blank{Icon: lucide.AppWindow, Title: locales.NoPages(cx), TestID: "empty"}
+	}}
 }
 
 func (p *page) runPage(cx *core.Scope, key int, r *run) base.NavPage {

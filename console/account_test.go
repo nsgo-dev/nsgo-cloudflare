@@ -27,10 +27,6 @@ func TestAccountDetails(t *testing.T) {
 		app.WaitFor("role:button Account details", 5*time.Second)
 		app.Press("role:button Account details")
 		app.WaitFor("id:account-info >> text:"+cftest.AccountID, 5*time.Second)
-		app.Press("label:Copy Account ID")
-		if app.Clipboard != cftest.AccountID {
-			t.Fatalf("copied %q", app.Clipboard)
-		}
 		for _, text := range []string{"User API token", "Flaredeck", "dana@example.com", "Active", "No expiry"} {
 			app.WaitFor("id:credential >> text:"+text, 5*time.Second)
 		}
@@ -56,6 +52,11 @@ func TestAccountDetails(t *testing.T) {
 		app.Press("text:Side Projects")
 		app.Press("id:account-details")
 		app.WaitFor("id:account-info >> text:f037e56e89293a057740de681ac9abbe", 5*time.Second)
+		// Last, for on a phone the message that it is copied lies over the button for the details.
+		app.Press("label:Copy Account ID")
+		if app.Clipboard != "f037e56e89293a057740de681ac9abbe" {
+			t.Fatalf("copied %q", app.Clipboard)
+		}
 	}
 }
 

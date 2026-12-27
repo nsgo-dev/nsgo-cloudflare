@@ -102,6 +102,7 @@ var Parameters = map[string][]string{
 	"GuardStays":            {"name"},
 	"WithoutSignIn":         {"name"},
 	"TurnOffNamed":          {"name"},
+	"Delivered":             {"when"},
 	"HeaderName":            {"n"},
 	"HeaderValue":           {"n"},
 	"RemoveHeader":          {"n"},
@@ -162,6 +163,7 @@ type Translation struct {
 	GuardStays            func(name string) string
 	WithoutSignIn         func(name string) string
 	TurnOffNamed          func(name string) string
+	Delivered             func(when string) string
 	HeaderName            func(n int) string
 	HeaderValue           func(n int) string
 	RemoveHeader          func(n int) string
@@ -1824,6 +1826,7 @@ func init() {
 		i18n.MessageSpec{Key: "guardStays", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "withoutSignIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "turnOffNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "delivered", Params: []i18n.Param{{Name: "when", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "headerName", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "headerValue", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "removeHeader", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
@@ -2002,6 +2005,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TurnOffNamed != nil {
 		s.TurnOffNamed = t.TurnOffNamed
+	}
+	if t.Delivered != nil {
+		s.Delivered = t.Delivered
 	}
 	if t.HeaderName != nil {
 		s.HeaderName = t.HeaderName
@@ -6652,6 +6658,51 @@ func NeverDelivered(cx *core.Scope) string { return textFor(cx, textNeverDeliver
 
 // NeverDelivered is the package's NeverDelivered in the language of msgs.
 func (msgs Messages) NeverDelivered() string { return msgs.text(textNeverDelivered) }
+
+// Delivered says "Sent {when}"
+// in the language the app shows under cx.
+//
+// The status of a destination that works; when is a relative time such as "3 hr. ago".
+func Delivered(cx *core.Scope, when string) string { return For(cx).Delivered(when) }
+
+// Delivered is the package's Delivered in the language of msgs.
+func (msgs Messages) Delivered(when string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Delivered(when))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "delivered", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Delivered; f != nil {
+					return f(when)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "delivered", when); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Delivered; f != nil {
+					return f(when)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Sent " + msgs.arg(when)
+		case "zh-Hans":
+			return when + "发送"
+		}
+	}
+}
 
 // Headers says "Headers"
 // in the language the app shows under cx.

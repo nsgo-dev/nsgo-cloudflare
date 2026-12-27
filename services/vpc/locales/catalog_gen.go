@@ -201,7 +201,7 @@ Choose a tunnel
 No tunnels
 Network
 DNS servers
-Those of the tunnel's machine
+The tunnel machine's own
 A DNS server is given by its IP address
 Ports
 Port
@@ -544,7 +544,7 @@ func Resolvers(cx *core.Scope) string { return textFor(cx, textResolvers) }
 // Resolvers is the package's Resolvers in the language of msgs.
 func (msgs Messages) Resolvers() string { return msgs.text(textResolvers) }
 
-// SystemResolver says "Those of the tunnel's machine"
+// SystemResolver says "The tunnel machine's own"
 // in the language the app shows under cx.
 func SystemResolver(cx *core.Scope) string { return textFor(cx, textSystemResolver) }
 

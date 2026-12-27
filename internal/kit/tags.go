@@ -37,8 +37,16 @@ func (t *Tags) Get() []string {
 // Entered are the tags without the one being typed, which nobody should be told is wrong yet.
 func (t *Tags) Entered() []string { return t.entered.Get() }
 
-// Input is in, holding the tags.
+// Input is in, holding the tags. Its Placeholder, an example or what no tags mean, goes once there are some.
 func (t *Tags) Input(in ui.TagInput) ui.TagInput {
+	if example := in.Placeholder; example != "" {
+		in.Placeholder, in.PlaceholderFunc = "", func() string {
+			if len(t.entered.Get()) > 0 {
+				return ""
+			}
+			return example
+		}
+	}
 	in.Tags, in.OnDraftChange = t.entered.Get, t.typed.Set
 	in.OnChange = func(tags []string) { t.entered.Set(t.clean(tags, t.entered.GetUntracked())) }
 	return in

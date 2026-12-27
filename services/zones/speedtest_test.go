@@ -217,11 +217,16 @@ func TestSpeedTestsRefused(t *testing.T) {
 // TestSpeedTestsPhone fits both pages and the dialog, in both languages, every control with a name.
 func TestSpeedTestsPhone(t *testing.T) {
 	const wait = 5 * time.Second
-	for _, locale := range []string{"en-US", "zh-CN"} {
+	for locale, scores := range map[string][]string{"en-US": {"Mobile 81", "Desktop 97"}, "zh-CN": {"手机 81", "桌面 97"}} {
 		app := speedApp(t, cftest.Demo(), cftest.ZoneID, 360, nsgotest.Locale(locale))
 		app.WaitFor("text:docs.example.com/start", wait)
 		app.WaitFor("id:quota", wait)
 		fits(t, app, "id:speedtests", 360)
+		for _, score := range scores {
+			if label := app.Find("id:tested-example.com|us-central1").Props.Label; !strings.Contains(label, score) {
+				t.Errorf("%s: the page is called %q, without %q", locale, label, score)
+			}
+		}
 		app.Press("id:add")
 		app.WaitFor("id:speed-form", wait)
 		app.Advance(time.Second)

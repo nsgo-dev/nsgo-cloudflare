@@ -164,7 +164,7 @@ func exitText(cx *core.Scope, name string, to int) string {
 func flowJSON(cx *core.Scope, flow json.RawMessage) core.Node {
 	text := pretty(flow)
 	return core.VStack(core.Style{Gap: 6},
-		core.HStack(core.Style{Gap: 4, MinHeight: core.Pt(28)}, core.Text{Content: "JSON", Style: ui.TypeTitle}, core.Spacer(), kit.CopyButton(cx, "JSON", func() string { return text })),
+		core.HStack(core.Style{Gap: 4, MinHeight: core.Pt(28)}, core.Text{Content: "JSON", Role: core.RoleHeader, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FontWeight: ui.Medium, Padding: core.Symmetric(0, 12)})}, core.Spacer(), kit.CopyButton(cx, "JSON", func() string { return text })),
 		core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusCard, Padding: core.All(12)}, Children: []core.Node{
 			core.Text{Content: cut(text, shownBytes), Selectable: core.SelectableOn, Style: ui.TypeCode, TestID: "flow-json"}}})
 }
@@ -239,7 +239,7 @@ func (p *flowPage) page(cx *core.Scope, back func()) base.NavPage {
 					p.renaming.Set(true)
 				}}},
 				kit.Choice{When: always, Item: ui.MenuItem{Text: locales.DeleteRoute(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-route", OnSelect: p.remove}}),
-			ui.Button{Text: locales.Edit(cx), OnPress: p.edit, Disabled: func() bool { return !loaded() }, TestID: "edit-route"},
+			ui.Button{Text: locales.Edit(cx), Variant: ui.ButtonSecondary, OnPress: p.edit, Disabled: func() bool { return !loaded() }, TestID: "edit-route"},
 		},
 		Body: core.Group{kit.Async[flowState]{Resource: p.loaded, Then: func(cx *core.Scope, get func() flowState) core.Node {
 			return core.Dynamic(func(cx *core.Scope) core.Node {
@@ -344,7 +344,11 @@ func (o *overview) versionPage(cx *core.Scope, v *versionOf, back func()) base.N
 		Body: core.Group{kit.Async[RouteVersion]{Resource: loaded, Then: func(cx *core.Scope, get func() RouteVersion) core.Node {
 			return core.Dynamic(func(cx *core.Scope) core.Node {
 				flow := get().Flow
-				return kit.Scroll(o.steps(cx, v.route.Name, flow), flowJSON(cx, flow))
+				// A phone cuts the title before the time, which tells the versions of a day apart.
+				made := core.Show{When: func() bool { return !v.version.Created.IsZero() && cx.Env().Window().Width < kit.CompactWidth }, Then: func(cx *core.Scope) core.Node {
+					return ui.FormSection{Children: []core.Node{ui.FormRow{Title: locales.Created(cx), Value: func() string { return kit.Time(cx, v.version.Created) }, TestID: "version-time"}}}
+				}}
+				return kit.Scroll(made, o.steps(cx, v.route.Name, flow), flowJSON(cx, flow))
 			})
 		}}, confirm},
 	}.Screen(cx)

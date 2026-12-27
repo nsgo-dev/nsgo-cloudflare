@@ -391,6 +391,9 @@ func TestTrayMissing(t *testing.T) {
 	app.SetTrayVisible("index:0", false)
 	app.Press("id:settings")
 	app.WaitFor("text:/no place for the icon/", 5*time.Second)
+	if app.Exists("text:/^Without a window/") {
+		t.Error("the settings promise a start without a window, which needs the icon")
+	}
 	app.SetTrayVisible("index:0", true)
 	app.WaitFor("text:/without a window/", 5*time.Second)
 	app.CloseWindow()

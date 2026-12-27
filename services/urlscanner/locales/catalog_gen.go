@@ -202,7 +202,7 @@ Visibility
 Public
 Unlisted
 Everyone can find the scan on Cloudflare Radar, with the address, the screenshot and what the page loaded.
-Only who has the scan's ID can open it. Not part of the Free plan.
+Only people with the scan's ID can open it. Not part of the Free plan.
 Verdict
 Malicious
 No threats
@@ -568,7 +568,7 @@ func PublicMeans(cx *core.Scope) string { return textFor(cx, textPublicMeans) }
 // PublicMeans is the package's PublicMeans in the language of msgs.
 func (msgs Messages) PublicMeans() string { return msgs.text(textPublicMeans) }
 
-// UnlistedMeans says "Only who has the scan's ID can open it. Not part of the Free plan."
+// UnlistedMeans says "Only people with the scan's ID can open it. Not part of the Free plan."
 // in the language the app shows under cx.
 func UnlistedMeans(cx *core.Scope) string { return textFor(cx, textUnlistedMeans) }
 

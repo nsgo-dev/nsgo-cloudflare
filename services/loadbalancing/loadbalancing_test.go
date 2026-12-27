@@ -450,6 +450,7 @@ func TestPhone(t *testing.T) {
 	app.Press("id:balancer-pools >> text:1 · europe")
 	app.WaitFor("id:server-failure", 5*time.Second)
 	fits("id:pool-page")
+	app.WaitFor("id:pool-page >> text:北美东部、西欧", 5*time.Second)
 	dialog("id:pool-page >> id:edit", "pool-form", "pool-name", "pool-monitor", "pool-least", "pool-steering", "pool-note")
 	dialog("id:add-server", "server-form", "server-address", "server-name", "server-host", "server-port", "server-weight")
 	app.Press("id:pool-page >> label:返回")

@@ -99,19 +99,39 @@ func (p *speedPages) spent() bool {
 }
 
 func (p *speedPages) screen(cx *core.Scope) base.NavPage {
-	score := func(of func(SpeedTest) SpeedReport) (text func(TestedPage) string, cell func(cx *core.Scope, row func() TestedPage) core.Node) {
+	width := core.NewSignal(cx, core.Points(0))
+	// The table stacks its rows below this width too, and then no title tells the two scores apart.
+	narrow := core.NewMemo(cx, func() bool {
+		w := width.Get()
+		if w == 0 {
+			w = cx.Env().Window().Width
+		}
+		return w < kit.CompactWidth
+	})
+	score := func(device string, icon func() *core.SVG, of func(SpeedTest) SpeedReport) (text func(TestedPage) string, cell func(cx *core.Scope, row func() TestedPage) core.Node) {
 		report := func(t TestedPage) SpeedReport {
 			if len(t.Tests) == 0 {
 				return SpeedReport{}
 			}
 			return of(t.Tests[0])
 		}
-		return func(t TestedPage) string { text, _ := scoreOf(cx, report(t)); return text }, func(cx *core.Scope, row func() TestedPage) core.Node {
-			return scoreBadge("", func() (string, ui.BadgeVariant) { return scoreOf(cx, report(row())) })
+		text = func(t TestedPage) string {
+			text, _ := scoreOf(cx, report(t))
+			if narrow.Get() {
+				return device + " " + text
+			}
+			return text
+		}
+		return text, func(cx *core.Scope, row func() TestedPage) core.Node {
+			return core.HStack(core.Style{Gap: 4, AlignItems: core.AlignCenter},
+				core.Show{When: narrow.Get, Then: func(*core.Scope) core.Node {
+					return core.Icon{SVGFunc: icon, Style: core.Style{Width: core.Pt(14), Height: core.Pt(14), Color: core.ColorTextMuted, FlexShrink: core.NoShrink}}
+				}},
+				scoreBadge("", func() (string, ui.BadgeVariant) { return scoreOf(cx, report(row())) }))
 		}
 	}
-	mobile, mobileCell := score(func(t SpeedTest) SpeedReport { return t.Mobile })
-	desktop, desktopCell := score(func(t SpeedTest) SpeedReport { return t.Desktop })
+	mobile, mobileCell := score(locales.OnMobile(cx), lucide.Smartphone, func(t SpeedTest) SpeedReport { return t.Mobile })
+	desktop, desktopCell := score(locales.OnDesktop(cx), lucide.Monitor, func(t SpeedTest) SpeedReport { return t.Desktop })
 	body := core.VStack(ui.FillRest,
 		core.Show{When: func() bool { _, ok := p.quota.Get(); return ok && p.quota.Err() == nil }, Then: func(cx *core.Scope) core.Node {
 			return kit.Bar(core.Text{TestID: "quota", Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), ContentFunc: func() string {
@@ -134,6 +154,7 @@ func (p *speedPages) screen(cx *core.Scope) base.NavPage {
 				{Title: locales.OnDesktop(cx), Width: 90, Trailing: true, Text: desktop, Cell: desktopCell},
 			}}
 		}})
+	body.OnLayout = func(b core.Bounds) { width.Set(b.Size.Width) }
 	return kit.Page{Title: locales.SpeedTests(cx), TestID: "speedtests", Body: body, Actions: []core.Node{
 		kit.Refresh(cx, p.list.Loading, func() { p.list.Refetch(); p.quota.Refetch() }), kit.DashboardMenu(cx, kit.DashSpeedTests.In(p.AccountID, p.ZoneName)),
 		kit.New(ui.Button{Text: locales.TestPage(cx), Icon: lucide.Plus, TestID: "add", Disabled: p.spent, OnPress: func() {

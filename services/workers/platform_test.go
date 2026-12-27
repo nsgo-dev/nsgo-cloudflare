@@ -213,6 +213,7 @@ func TestDestinationsFlow(t *testing.T) {
 	app := start(t, s, 900)
 	openMenu(t, app, "destinations")
 	app.WaitFor("id:destination-honeycomb-traces >> text:Failed", wait)
+	app.WaitFor("id:destination-grafana-logs >> text:/^Sent /", wait)
 	app.Press("id:add-destination")
 	app.WaitFor("id:destination-form", wait)
 	app.Type("id:destination-name", "Axiom")

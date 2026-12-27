@@ -491,7 +491,7 @@ func TestRecordings(t *testing.T) {
 	app.WaitFor("text:Connected", wait)
 	app.WaitFor("id:recordings", wait)
 	app.ScrollIntoView("id:recordings")
-	app.Press("id:recordings >> label:/^Studio A 17 Dec/")
+	app.Press("id:recordings >> label:/^Studio A 25 Nov/")
 	app.WaitFor("id:video-page", wait)
 	app.WaitFor("text:1:30:00", wait)
 }

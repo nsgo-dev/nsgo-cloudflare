@@ -70,7 +70,6 @@ var Parameters = map[string][]string{
 	"ReadAsNumber":    {"quoted"},
 	"ReadAsBoolean":   {"quoted"},
 	"DefaultNow":      {"name"},
-	"ListTwo":         {"a", "b_"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -94,7 +93,6 @@ type Translation struct {
 	ReadAsNumber    func(quoted string) string
 	ReadAsBoolean   func(quoted string) string
 	DefaultNow      func(name string) string
-	ListTwo         func(a string, b_ string) string
 }
 
 var supplyMu sync.Mutex
@@ -628,7 +626,6 @@ func init() {
 		i18n.MessageSpec{Key: "readAsNumber", Params: []i18n.Param{{Name: "quoted", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "readAsBoolean", Params: []i18n.Param{{Name: "quoted", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "defaultNow", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "listTwo", Params: []i18n.Param{{Name: "a", Kind: i18n.ParamString}, {Name: "b", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -706,9 +703,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.DefaultNow != nil {
 		s.DefaultNow = t.DefaultNow
-	}
-	if t.ListTwo != nil {
-		s.ListTwo = t.ListTwo
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2159,48 +2153,3 @@ func DescriptionChanged(cx *core.Scope) string { return textFor(cx, textDescript
 
 // DescriptionChanged is the package's DescriptionChanged in the language of msgs.
 func (msgs Messages) DescriptionChanged() string { return msgs.text(textDescriptionChanged) }
-
-// ListTwo says "{a}, {b}"
-// in the language the app shows under cx.
-//
-// Several changes made at once, such as: Turned on, Rules changed.
-func ListTwo(cx *core.Scope, a string, b_ string) string { return For(cx).ListTwo(a, b_) }
-
-// ListTwo is the package's ListTwo in the language of msgs.
-func (msgs Messages) ListTwo(a string, b_ string) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ListTwo(a, b_))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "listTwo", a, b_); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].ListTwo; f != nil {
-					return f(a, b_)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "listTwo", a, b_); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].ListTwo; f != nil {
-					return f(a, b_)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			return msgs.arg(a) + ", " + msgs.arg(b_)
-		case "zh-Hans":
-			return a + "、" + b_
-		}
-	}
-}

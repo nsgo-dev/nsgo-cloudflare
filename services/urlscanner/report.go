@@ -186,12 +186,12 @@ func (d *detail) picture(cx *core.Scope, r Report) core.Node {
 	shot := core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) ([]byte, error) {
 		return d.client.Screenshot(ctx, d.AccountID, r.ID, r.Screens[0])
 	})
-	well := core.Style{Width: core.Pct(100), Height: core.Pt(280), CornerRadius: ui.RadiusCard, Background: ui.ColorInset, Overflow: core.Hidden}
+	well := core.Style{Width: core.Pct(100), Height: core.Pt(280), Padding: core.All(12), CornerRadius: ui.RadiusCard, Background: ui.ColorInset, Overflow: core.Hidden}
 	return core.Group{
 		kit.Trouble(cx, shot.Err, shot.Refetch),
 		core.Dynamic(func(*core.Scope) core.Node {
 			if data, ok := shot.Get(); ok && shot.Err() == nil {
-				return ui.Image{Source: core.ImageSource{Data: data}, Label: locales.Screenshot(cx, host(r.Address)), ResizeMode: core.Contain, Style: well, TestID: "picture"}
+				return core.View{Style: well, Children: []core.Node{ui.Image{Source: core.ImageSource{Data: data}, Label: locales.Screenshot(cx, host(r.Address)), ResizeMode: core.Contain, Style: core.Style{Width: core.Pct(100), Height: core.Pct(100)}, TestID: "picture"}}}
 			}
 			return core.View{Style: well}
 		}),
