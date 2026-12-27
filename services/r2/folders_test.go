@@ -248,9 +248,9 @@ func (f unsizedFile) Stat() (fs.FileInfo, error) {
 	return unsizedInfo{i}, err
 }
 
-func (unsizedInfo) Size() int64 { return 0 }
+func (unsizedInfo) Size() int64 { return -1 }
 
-// TestUploadFolderUnsized stores a file whole that is said to be empty.
+// TestUploadFolderUnsized stores a file whole whose size nobody says.
 func TestUploadFolderUnsized(t *testing.T) {
 	s := cftest.Demo()
 	u := r2.FolderUpload{Folder: unsized{folderOf(map[string]string{"notes.txt": "all of it", "empty.txt": ""})}, Files: []r2.FolderFile{{Path: "notes.txt"}, {Path: "empty.txt"}}}
@@ -259,6 +259,35 @@ func TestUploadFolderUnsized(t *testing.T) {
 	}
 	if got := object(t, s, assets, "notes.txt"); got != "all of it" || object(t, s, assets, "empty.txt") != "" {
 		t.Errorf("notes.txt holds %q", got)
+	}
+}
+
+func (u unsized) ReadDir(name string) ([]fs.DirEntry, error) {
+	list, err := fs.ReadDir(u.FS, name)
+	for i, e := range list {
+		if info, err := e.Info(); err == nil {
+			list[i] = fs.FileInfoToDirEntry(unsizedInfo{info})
+		}
+	}
+	return list, err
+}
+
+// TestUploadFolderUnsizedPicked says that a folder is larger than what is known of it, and gives no size to a file without one.
+func TestUploadFolderUnsizedPicked(t *testing.T) {
+	s := cftest.Demo()
+	app := openAssets(t, s, 900)
+	app.PickDirectories = func(nsgotest.DirectoryPick) []core.Directory {
+		return []core.Directory{{Name: "notes", FS: unsized{folderOf(map[string]string{"today.txt": "all of it"})}}}
+	}
+	chooseFolder(app)
+	app.WaitFor("text:1 file, at least 0 bytes", folderWait)
+	if app.Exists("id:folder-files >> text:/-1/") {
+		t.Errorf("a file without a size says %q", app.Texts())
+	}
+	app.Press("id:folder-upload-submit")
+	app.WaitFor("text:1 file uploaded", folderWait)
+	if got := object(t, s, assets, "notes/today.txt"); got != "all of it" {
+		t.Errorf("notes/today.txt holds %q", got)
 	}
 }
 
