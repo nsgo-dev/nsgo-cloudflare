@@ -15,6 +15,7 @@ import (
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -339,24 +340,50 @@ func refusedAs(err error, reason string) bool {
 // pageSize is how many items a request for a list asks for.
 const pageSize = 100
 
-// all reads every page of p as the API wrote it, since the SDK's types know only some settings and rules. A page that starts over is the end too.
-func all[T any](ctx context.Context, p session.Pager[T], raw func(T) string) ([]fields, error) {
+// allFields reads every page as the API wrote it, since the SDK's union types know only some settings and rules and use heavy reflection. A page that starts over is the end too.
+func allFields(ctx context.Context, fetch func(page int64, dst any) error) ([]fields, error) {
 	var list []fields
-	seen := map[string]bool{}
-	p = session.Until(ctx, p)
-	for p.Next() {
-		var f fields
-		if err := json.Unmarshal([]byte(raw(p.Current())), &f); err != nil {
-			return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
 		}
-		id := string(f["id"])
-		if seen[id] {
+		var page struct {
+			Result []fields `json:"result"`
+			Info   struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if err := fetch(pageNum, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
 			break
 		}
-		seen[id] = true
-		list = append(list, f)
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]fields, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for _, f := range page.Result {
+			if seen != nil {
+				id := string(f["id"])
+				if _, dup := seen[id]; dup {
+					continue
+				}
+				seen[id] = struct{}{}
+			}
+			list = append(list, f)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	return list, p.Err()
+	return list, nil
 }
 
 func byName[T any](list []T, name func(T) string) []T {
@@ -374,8 +401,10 @@ func path(accountID, kind string, id ...string) string {
 
 // Apps returns the account's applications by name.
 func (c *Client) Apps(ctx context.Context, accountID string) ([]App, error) {
-	found, err := all(ctx, c.apps.ListAutoPaging(ctx, zero_trust.AccessApplicationListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize))}),
-		func(a zero_trust.AccessApplicationListResponse) string { return a.JSON.RawJSON() })
+	found, err := allFields(ctx, func(page int64, dst any) error {
+		_, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(dst))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -449,16 +478,52 @@ func (c *Client) RevokeSessions(ctx context.Context, accountID, id string) error
 
 // LoginMethods returns the account's identity providers by name.
 func (c *Client) LoginMethods(ctx context.Context, accountID string) ([]LoginMethod, error) {
-	found, err := all(ctx, c.providers.ListAutoPaging(ctx, zero_trust.IdentityProviderListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize))}),
-		func(p zero_trust.IdentityProviderListResponse) string { return p.JSON.RawJSON() })
-	if err != nil {
-		return nil, err
+	var list []LoginMethod
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var page struct {
+			Result []struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.providers.List(ctx, zero_trust.IdentityProviderListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]LoginMethod, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for _, p := range page.Result {
+			if seen != nil {
+				if _, dup := seen[p.ID]; dup {
+					continue
+				}
+				seen[p.ID] = struct{}{}
+			}
+			list = append(list, LoginMethod{ID: p.ID, Name: p.Name, Type: p.Type})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]LoginMethod, len(found))
-	for i, f := range found {
-		f.get("id", &list[i].ID)
-		f.get("name", &list[i].Name)
-		f.get("type", &list[i].Type)
+	if list == nil {
+		list = []LoginMethod{}
 	}
 	return byName(list, func(m LoginMethod) string { return cmp.Or(m.Name, m.Type) }), nil
 }

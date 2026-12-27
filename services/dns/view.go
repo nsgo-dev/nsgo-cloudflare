@@ -91,16 +91,15 @@ func (p *page) table(cx *core.Scope, get func() []Record) core.Node {
 		// Cloudflare gives the names in Punycode.
 		mASCII := kit.NewMatcher(input.ASCII(q))
 		sameASCII := mASCII == m
-		var out []Record
-		for _, r := range all {
+		return kit.FilterFunc(all, func(r Record) bool {
 			if kind != "" && r.Type != kind {
-				continue
+				return false
 			}
-			if m.Match(r.Name, r.Content, r.Comment) || (!sameASCII && mASCII.Match(r.Name, r.Content)) {
-				out = append(out, r)
+			if m.Empty() {
+				return true
 			}
-		}
-		return out
+			return m.MatchOne(r.Name) || m.MatchOne(r.Content) || m.MatchOne(r.Comment) || (!sameASCII && (mASCII.MatchOne(r.Name) || mASCII.MatchOne(r.Content)))
+		})
 	}
 	types := core.NewMemoFunc(cx, func() []ui.Option[string] {
 		all := get()

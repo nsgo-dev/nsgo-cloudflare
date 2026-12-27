@@ -16,6 +16,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cffirewall "github.com/cloudflare/cloudflare-go/v7/firewall"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -340,14 +341,60 @@ type AccessRule struct {
 
 // AccessRules returns the IP access rules that apply to the zone, the newest first.
 func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, error) {
-	found, err := session.All(ctx, c.access.ListAutoPaging(ctx, cffirewall.AccessRuleListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F(100.0)}))
-	if err != nil {
-		return nil, err
+	var list []AccessRule
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []struct {
+				ID            string `json:"id"`
+				Mode          string `json:"mode"`
+				Configuration struct {
+					Target string `json:"target"`
+					Value  string `json:"value"`
+				} `json:"configuration"`
+				Notes string `json:"notes"`
+				Scope struct {
+					Type string `json:"type"`
+				} `json:"scope"`
+				CreatedOn  time.Time `json:"created_on"`
+				ModifiedOn time.Time `json:"modified_on"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(100.0)}, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]AccessRule, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			r := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[r.ID]; dup {
+					continue
+				}
+				seen[r.ID] = struct{}{}
+			}
+			list = append(list, AccessRule{ID: r.ID, Mode: r.Mode, Target: r.Configuration.Target, Value: r.Configuration.Value, Notes: r.Notes,
+				Inherited: r.Scope.Type == string(cffirewall.AccessRuleListResponseScopeTypeOrganization) || r.Scope.Type == string(cffirewall.AccessRuleListResponseScopeTypeUser), Created: r.CreatedOn, Modified: r.ModifiedOn})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]AccessRule, 0, len(found))
-	for _, r := range found {
-		list = append(list, AccessRule{ID: r.ID, Mode: string(r.Mode), Target: string(r.Configuration.Target), Value: r.Configuration.Value, Notes: r.Notes,
-			Inherited: r.Scope.Type == cffirewall.AccessRuleListResponseScopeTypeOrganization || r.Scope.Type == cffirewall.AccessRuleListResponseScopeTypeUser, Created: r.CreatedOn, Modified: r.ModifiedOn})
+	if list == nil {
+		list = []AccessRule{}
 	}
 	slices.SortStableFunc(list, func(a, b AccessRule) int { return b.Created.Compare(a.Created) })
 	return list, nil

@@ -2,6 +2,7 @@
 package rules
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -285,13 +286,13 @@ func encode(v any) json.RawMessage {
 	return raw
 }
 
-// valueOf reads what Cloudflare writes as {"value": …} or {"expression": …}.
-func valueOf(raw json.RawMessage) Value {
-	var v struct {
-		Value      string  `json:"value"`
-		Expression *string `json:"expression"`
-	}
-	_ = json.Unmarshal(raw, &v)
+// rawValue decodes what Cloudflare writes as {"value": …} or {"expression": …}.
+type rawValue struct {
+	Value      string  `json:"value"`
+	Expression *string `json:"expression"`
+}
+
+func (v rawValue) value() Value {
 	if v.Expression != nil {
 		return Value{Text: *v.Expression, Dynamic: true}
 	}
@@ -305,34 +306,54 @@ func (v Value) body() map[string]string {
 	return map[string]string{"value": v.Text}
 }
 
-func ttlOf(raw json.RawMessage) TTL {
-	var t struct {
-		Mode    string `json:"mode"`
-		Default int    `json:"default"`
-	}
-	_ = json.Unmarshal(raw, &t)
+type rawTTL struct {
+	Mode    string `json:"mode"`
+	Default int    `json:"default"`
+}
+
+func (t rawTTL) ttl() TTL {
 	if t.Mode != OverrideOrigin {
 		return TTL{Mode: t.Mode}
 	}
 	return TTL{Mode: t.Mode, Time: time.Duration(t.Default) * time.Second}
 }
 
+// jsonString decodes a JSON string, taking the fast path when there are no escapes.
+func jsonString(raw json.RawMessage, dst *string) {
+	if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' && bytes.IndexByte(raw[1:len(raw)-1], '\\') < 0 {
+		*dst = string(raw[1 : len(raw)-1])
+		return
+	}
+	_ = json.Unmarshal(raw, dst)
+}
+
+func jsonBool(raw json.RawMessage, dst *bool) {
+	switch string(raw) {
+	case "true":
+		*dst = true
+	case "false":
+		*dst = false
+	default:
+		_ = json.Unmarshal(raw, dst)
+	}
+}
+
 func ruleOf(fields map[string]json.RawMessage) Rule {
 	r := Rule{Enabled: true, fields: fields}
 	if raw := fields["id"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.ID)
+		jsonString(raw, &r.ID)
 	}
 	if raw := fields["description"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Description)
+		jsonString(raw, &r.Description)
 	}
 	if raw := fields["expression"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Expression)
+		jsonString(raw, &r.Expression)
 	}
 	if raw := fields["action"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Action)
+		jsonString(raw, &r.Action)
 	}
 	if raw := fields["enabled"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Enabled)
+		jsonBool(raw, &r.Enabled)
 	}
 	if raw := fields["last_updated"]; len(raw) > 0 {
 		_ = json.Unmarshal(raw, &r.Modified)
@@ -352,9 +373,9 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 		r.Redirect.Status = http.StatusMovedPermanently
 		var params struct {
 			FromValue struct {
-				Status    *int            `json:"status_code"`
-				KeepQuery bool            `json:"preserve_query_string"`
-				Target    json.RawMessage `json:"target_url"`
+				Status    *int      `json:"status_code"`
+				KeepQuery bool      `json:"preserve_query_string"`
+				Target    *rawValue `json:"target_url"`
 			} `json:"from_value"`
 		}
 		_ = json.Unmarshal(rawParams, &params)
@@ -362,14 +383,14 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			r.Redirect.Status = *params.FromValue.Status
 		}
 		r.Redirect.KeepQuery = params.FromValue.KeepQuery
-		if len(params.FromValue.Target) > 0 {
-			r.Redirect.Target = valueOf(params.FromValue.Target)
+		if params.FromValue.Target != nil {
+			r.Redirect.Target = params.FromValue.Target.value()
 		}
 	case actionRewrite:
 		var params struct {
 			URI struct {
-				Path  json.RawMessage `json:"path"`
-				Query json.RawMessage `json:"query"`
+				Path  *rawValue `json:"path"`
+				Query *rawValue `json:"query"`
 			} `json:"uri"`
 			Headers map[string]struct {
 				Operation  string  `json:"operation"`
@@ -378,30 +399,30 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			} `json:"headers"`
 		}
 		_ = json.Unmarshal(rawParams, &params)
-		if len(params.URI.Path) > 0 {
-			v := valueOf(params.URI.Path)
+		if params.URI.Path != nil {
+			v := params.URI.Path.value()
 			r.Path = &v
 		}
-		if len(params.URI.Query) > 0 {
-			v := valueOf(params.URI.Query)
+		if params.URI.Query != nil {
+			v := params.URI.Query.value()
 			r.Query = &v
 		}
 		if len(params.Headers) > 0 {
 			r.Headers = make([]Header, 0, len(params.Headers))
-			for _, name := range slices.Sorted(maps.Keys(params.Headers)) {
-				hv := params.Headers[name]
+			for name, hv := range params.Headers {
 				v := Value{Text: hv.Value}
 				if hv.Expression != nil {
 					v = Value{Text: *hv.Expression, Dynamic: true}
 				}
 				r.Headers = append(r.Headers, Header{Name: name, Operation: hv.Operation, Value: v})
 			}
+			slices.SortFunc(r.Headers, func(a, b Header) int { return strings.Compare(a.Name, b.Name) })
 		}
 	case actionCache:
 		var params struct {
-			Cache      *bool           `json:"cache"`
-			EdgeTTL    json.RawMessage `json:"edge_ttl"`
-			BrowserTTL json.RawMessage `json:"browser_ttl"`
+			Cache      *bool   `json:"cache"`
+			EdgeTTL    *rawTTL `json:"edge_ttl"`
+			BrowserTTL *rawTTL `json:"browser_ttl"`
 		}
 		_ = json.Unmarshal(rawParams, &params)
 		if params.Cache != nil {
@@ -410,11 +431,11 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 				r.Cache.Eligibility = Eligible
 			}
 		}
-		if len(params.EdgeTTL) > 0 {
-			r.Cache.Edge = ttlOf(params.EdgeTTL)
+		if params.EdgeTTL != nil {
+			r.Cache.Edge = params.EdgeTTL.ttl()
 		}
-		if len(params.BrowserTTL) > 0 {
-			r.Cache.Browser = ttlOf(params.BrowserTTL)
+		if params.BrowserTTL != nil {
+			r.Cache.Browser = params.BrowserTTL.ttl()
 		}
 	case actionRoute:
 		var params struct {
@@ -635,9 +656,9 @@ func (c *Client) rulesets(ctx context.Context, method, zoneID, path string, in a
 	if err := c.session.JSON(ctx, method, "zones/"+url.PathEscape(zoneID)+"/rulesets"+path, nil, in, &out); err != nil {
 		return Ruleset{}, err
 	}
-	set := Ruleset{ID: out.ID, Rules: make([]Rule, 0, len(out.Rules))}
-	for _, r := range out.Rules {
-		set.Rules = append(set.Rules, ruleOf(r))
+	set := Ruleset{ID: out.ID, Rules: make([]Rule, len(out.Rules))}
+	for i, r := range out.Rules {
+		set.Rules[i] = ruleOf(r)
 	}
 	return set, nil
 }

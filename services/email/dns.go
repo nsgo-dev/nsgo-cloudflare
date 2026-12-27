@@ -2,14 +2,13 @@ package email
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
-	"strconv"
 	"strings"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -75,16 +74,52 @@ func (c *Client) DNS(ctx context.Context, zoneID, zoneName string) (DNS, error) 
 	}
 	var has []Record
 	for _, t := range types {
-		found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F(500.0), Type: cloudflare.F(cfdns.RecordListParamsType(t))}))
-		if kind := session.KindOf(err); kind == session.KindForbidden || kind == session.KindSignedOut {
-			return d, nil
-		}
-		if err != nil {
-			return DNS{}, err
-		}
-		for _, r := range found {
-			if string(r.Type) == t {
-				has = append(has, Record{Type: t, Name: r.Name, Content: plain(t, r.Content), Priority: priorityOf(&r)})
+		var seen map[string]struct{}
+		for pageNum := 1; ; pageNum++ {
+			var page struct {
+				Result []struct {
+					ID       string  `json:"id"`
+					Type     string  `json:"type"`
+					Name     string  `json:"name"`
+					Content  string  `json:"content"`
+					Priority float64 `json:"priority"`
+				} `json:"result"`
+				Info struct {
+					TotalPages int `json:"total_pages"`
+				} `json:"result_info"`
+			}
+			_, err := c.records.List(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(500.0), Type: cloudflare.F(cfdns.RecordListParamsType(t))}, option.WithResponseBodyInto(&page))
+			if kind := session.KindOf(err); kind == session.KindForbidden || kind == session.KindSignedOut {
+				return d, nil
+			}
+			if err != nil {
+				return DNS{}, err
+			}
+			if len(page.Result) == 0 {
+				break
+			}
+			if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+				seen = make(map[string]struct{}, len(page.Result))
+			}
+			added := 0
+			for _, r := range page.Result {
+				if seen != nil {
+					key := r.ID
+					if key == "" {
+						key = r.Type + "\x00" + r.Name + "\x00" + r.Content
+					}
+					if _, dup := seen[key]; dup {
+						continue
+					}
+					seen[key] = struct{}{}
+				}
+				if r.Type == t {
+					has = append(has, Record{Type: t, Name: r.Name, Content: plain(t, r.Content), Priority: int(r.Priority)})
+				}
+				added++
+			}
+			if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+				break
 			}
 		}
 	}
@@ -112,26 +147,6 @@ func (c *Client) DNS(ctx context.Context, zoneID, zoneName string) (DNS, error) 
 // cloudflares reports whether host is one of Email Routing's servers. Their names differ between zones, so one of them may not be among those needed now, and it still takes the zone's mail.
 func cloudflares(host string) bool {
 	return strings.HasSuffix(strings.ToLower(host), ".mx.cloudflare.net")
-}
-
-// priorityOf reads what the SDK, which takes every record for an A record, leaves in the answer's own text.
-func priorityOf(r *cfdns.RecordResponse) int {
-	if f, ok := r.JSON.ExtraFields["priority"]; ok && !f.IsNull() {
-		if n, err := strconv.ParseFloat(f.Raw(), 64); err == nil {
-			return int(n)
-		}
-	}
-	if r.Priority != 0 {
-		return int(r.Priority)
-	}
-	if raw := r.JSON.RawJSON(); strings.Contains(raw, `"priority"`) {
-		var mx struct {
-			Priority float64 `json:"priority"`
-		}
-		_ = json.Unmarshal([]byte(raw), &mx)
-		return int(mx.Priority)
-	}
-	return 0
 }
 
 // compare sets the state of the needed record r in a zone that has these.

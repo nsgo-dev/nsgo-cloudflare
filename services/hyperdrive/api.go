@@ -4,7 +4,6 @@ package hyperdrive
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"net"
 	"net/url"
@@ -16,6 +15,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfhyperdrive "github.com/cloudflare/cloudflare-go/v7/hyperdrive"
 	cfmtls "github.com/cloudflare/cloudflare-go/v7/mtls_certificates"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -225,39 +225,37 @@ func NewClient(s *session.Session) *Client {
 	return &Client{configs: cfhyperdrive.NewConfigService(s.Options()...), certificates: cfmtls.NewMTLSCertificateService(s.Options()...)}
 }
 
-// configOf reads an answer's JSON: the SDK has a type for each request that answers with a configuration, all of them alike.
-func configOf(raw string) (Config, error) {
-	var r struct {
-		ID, Name string
-		Origin   struct {
-			Scheme, Host, Database, User string
-			Port                         int
-			Service                      string `json:"service_id"`
-			AccessClientID               string `json:"access_client_id"`
-		}
-		Caching struct {
-			Disabled bool
-			MaxAge   *int64 `json:"max_age"`
-			Stale    *int64 `json:"stale_while_revalidate"`
-		}
-		TLS struct {
-			Mode   string `json:"sslmode"`
-			CA     string `json:"ca_certificate_id"`
-			Client string `json:"mtls_certificate_id"`
-		} `json:"mtls"`
-		Integration struct {
-			Organization string `json:"organization_name"`
-			Database     string `json:"database_name"`
-			Branch       string `json:"database_branch_name"`
-		}
-		Limit     int       `json:"origin_connection_limit"`
-		Created   time.Time `json:"created_on"`
-		Modified  time.Time `json:"modified_on"`
-		Restarted time.Time `json:"restarted_on"`
+// rawConfig decodes a configuration directly without the SDK's union reflection.
+type rawConfig struct {
+	ID, Name string
+	Origin   struct {
+		Scheme, Host, Database, User string
+		Port                         int
+		Service                      string `json:"service_id"`
+		AccessClientID               string `json:"access_client_id"`
 	}
-	if err := json.Unmarshal([]byte(raw), &r); err != nil {
-		return Config{}, err
+	Caching struct {
+		Disabled bool
+		MaxAge   *int64 `json:"max_age"`
+		Stale    *int64 `json:"stale_while_revalidate"`
 	}
+	TLS struct {
+		Mode   string `json:"sslmode"`
+		CA     string `json:"ca_certificate_id"`
+		Client string `json:"mtls_certificate_id"`
+	} `json:"mtls"`
+	Integration struct {
+		Organization string `json:"organization_name"`
+		Database     string `json:"database_name"`
+		Branch       string `json:"database_branch_name"`
+	}
+	Limit     int       `json:"origin_connection_limit"`
+	Created   time.Time `json:"created_on"`
+	Modified  time.Time `json:"modified_on"`
+	Restarted time.Time `json:"restarted_on"`
+}
+
+func (r *rawConfig) config() Config {
 	c := Config{ID: r.ID, Name: r.Name, Kind: Kind(r.Origin.Scheme), Origin: Origin{Host: r.Origin.Host, Port: r.Origin.Port, AccessClientID: r.Origin.AccessClientID, Service: r.Origin.Service}, Database: r.Origin.Database, User: r.Origin.User,
 		Caching: Caching{Off: r.Caching.Disabled, MaxAge: DefaultMaxAge, Stale: DefaultStale}, TLS: TLS{Mode: tlsModeOf(r.TLS.Mode), CA: r.TLS.CA, Client: r.TLS.Client}, ConnectionLimit: r.Limit, PlanetScale: PlanetScale(r.Integration),
 		Created: r.Created, Modified: r.Modified, Restarted: r.Restarted}
@@ -273,20 +271,51 @@ func configOf(raw string) (Config, error) {
 	if r.Caching.Stale != nil {
 		c.Caching.Stale = time.Duration(*r.Caching.Stale) * time.Second
 	}
-	return c, nil
+	return c
 }
 
 // List returns every configuration of the account, by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Config, error) {
-	found, err := session.All(ctx, c.configs.ListAutoPaging(ctx, cfhyperdrive.ConfigListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](100)}))
-	if err != nil {
-		return nil, err
-	}
-	list := make([]Config, len(found))
-	for i := range found {
-		if list[i], err = configOf(found[i].JSON.RawJSON()); err != nil {
+	var list []Config
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		var page struct {
+			Result []rawConfig `json:"result"`
+			Info   struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.configs.List(ctx, cfhyperdrive.ConfigListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F[int64](100)}, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Config, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			cfg := page.Result[i].config()
+			if seen != nil {
+				if _, dup := seen[cfg.ID]; dup {
+					continue
+				}
+				seen[cfg.ID] = struct{}{}
+			}
+			list = append(list, cfg)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
+	}
+	if list == nil {
+		list = []Config{}
 	}
 	slices.SortStableFunc(list, func(a, b Config) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
@@ -294,11 +323,13 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Config, error) {
 
 // Get returns the configuration id.
 func (c *Client) Get(ctx context.Context, accountID, id string) (Config, error) {
-	r, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: cloudflare.F(accountID)})
-	if err != nil {
+	var got struct {
+		Result rawConfig `json:"result"`
+	}
+	if _, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&got)); err != nil {
 		return Config{}, err
 	}
-	return configOf(r.JSON.RawJSON())
+	return got.Result.config(), nil
 }
 
 // Create adds the configuration, whose ID and times are ignored, with the secrets its origin needs. A MaxAge of 0 leaves the caching, and a ConnectionLimit of 0 the connections, to Cloudflare. Cloudflare connects to the database first, and refuses the configuration when it cannot.
@@ -341,11 +372,13 @@ func (c *Client) Create(ctx context.Context, accountID string, config Config, se
 	if config.ConnectionLimit > 0 {
 		b.OriginConnectionLimit = cloudflare.F(int64(config.ConnectionLimit))
 	}
-	made, err := c.configs.New(ctx, cfhyperdrive.ConfigNewParams{AccountID: cloudflare.F(accountID), Body: b}, session.Once())
-	if err != nil {
+	var made struct {
+		Result rawConfig `json:"result"`
+	}
+	if _, err := c.configs.New(ctx, cfhyperdrive.ConfigNewParams{AccountID: cloudflare.F(accountID), Body: b}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
 		return Config{}, err
 	}
-	return configOf(made.JSON.RawJSON())
+	return made.Result.config(), nil
 }
 
 func seconds(d time.Duration) int64 { return int64(d / time.Second) }
@@ -424,20 +457,24 @@ func (c *Client) Update(ctx context.Context, accountID, id string, secrets Secre
 	if !some {
 		return old, nil
 	}
-	r, err := c.configs.Edit(ctx, id, body)
-	if err != nil {
+	var got struct {
+		Result rawConfig `json:"result"`
+	}
+	if _, err := c.configs.Edit(ctx, id, body, option.WithResponseBodyInto(&got)); err != nil {
 		return Config{}, err
 	}
-	return configOf(r.JSON.RawJSON())
+	return got.Result.config(), nil
 }
 
 // Restart closes the pool's connections to the database and opens new ones. Queries under way may fail.
 func (c *Client) Restart(ctx context.Context, accountID, id string) (Config, error) {
-	r, err := c.configs.Restart(ctx, id, cfhyperdrive.ConfigRestartParams{AccountID: cloudflare.F(accountID)}, session.Once())
-	if err != nil {
+	var got struct {
+		Result rawConfig `json:"result"`
+	}
+	if _, err := c.configs.Restart(ctx, id, cfhyperdrive.ConfigRestartParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&got), session.Once()); err != nil {
 		return Config{}, err
 	}
-	return configOf(r.JSON.RawJSON())
+	return got.Result.config(), nil
 }
 
 // Delete removes the configuration. The database stays, and Workers bound to the configuration no longer reach it.

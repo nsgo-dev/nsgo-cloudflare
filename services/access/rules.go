@@ -12,6 +12,7 @@ import (
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -229,8 +230,10 @@ func (g Group) body() fields {
 
 // Policies returns the account's reusable policies by name.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
-	found, err := all(ctx, c.policies.ListAutoPaging(ctx, zero_trust.AccessPolicyListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize))}),
-		func(p zero_trust.AccessPolicyListResponse) string { return p.JSON.RawJSON() })
+	found, err := allFields(ctx, func(page int64, dst any) error {
+		_, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(dst))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -284,8 +287,10 @@ func (c *Client) DeletePolicy(ctx context.Context, accountID, id string) error {
 
 // Groups returns the account's Access groups by name.
 func (c *Client) Groups(ctx context.Context, accountID string) ([]Group, error) {
-	found, err := all(ctx, c.groups.ListAutoPaging(ctx, zero_trust.AccessGroupListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize))}),
-		func(g zero_trust.AccessGroupListResponse) string { return g.JSON.RawJSON() })
+	found, err := allFields(ctx, func(page int64, dst any) error {
+		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(dst))
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}

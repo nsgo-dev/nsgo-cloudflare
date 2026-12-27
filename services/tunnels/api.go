@@ -17,6 +17,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
@@ -336,13 +337,51 @@ func (c *Client) Configure(ctx context.Context, accountID, id string, change fun
 
 // Zones returns the account's domains.
 func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
-	found, err := session.All(ctx, c.zones.ListAutoPaging(ctx, zones.ZoneListParams{Account: cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)}), PerPage: cloudflare.F(50.0)}))
-	if err != nil {
-		return nil, err
+	var list []Zone
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.zones.List(ctx, zones.ZoneListParams{Account: cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)}), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Zone, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum > 1 && seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for _, z := range list {
+				seen[z.ID] = struct{}{}
+			}
+		}
+		added := 0
+		for _, z := range page.Result {
+			if seen != nil {
+				if _, dup := seen[z.ID]; dup {
+					continue
+				}
+				seen[z.ID] = struct{}{}
+			}
+			list = append(list, Zone{ID: z.ID, Name: z.Name})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Zone, 0, len(found))
-	for _, z := range found {
-		list = append(list, Zone{ID: z.ID, Name: z.Name})
+	if list == nil {
+		list = []Zone{}
 	}
 	return list, nil
 }
@@ -364,23 +403,58 @@ func Address(id string) string { return id + ".cfargotunnel.com" }
 
 // Route gives hostname a proxied CNAME record to the tunnel id in the zone. A record that already points there is kept, and proxied if it was not; Cloudflare refuses when the hostname has another address.
 func (c *Client) Route(ctx context.Context, zoneID, hostname, id string) error {
-	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Name: cloudflare.F(cfdns.RecordListParamsName{Exact: cloudflare.F(hostname)}),
-		Type: cloudflare.F(cfdns.RecordListParamsTypeCNAME)}))
-	if err != nil {
-		return err
-	}
-	for _, r := range found {
-		if !strings.EqualFold(r.Name, hostname) || !strings.EqualFold(r.Content, Address(id)) {
-			continue
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []struct {
+				ID      string `json:"id"`
+				Name    string `json:"name"`
+				Content string `json:"content"`
+				Proxied bool   `json:"proxied"`
+			} `json:"result"`
+			Info struct {
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
 		}
-		if r.Proxied {
-			return nil
+		_, err := c.records.List(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Name: cloudflare.F(cfdns.RecordListParamsName{Exact: cloudflare.F(hostname)}),
+			Type: cloudflare.F(cfdns.RecordListParamsTypeCNAME), Page: cloudflare.F(float64(pageNum))}, option.WithResponseBodyInto(&page))
+		if err != nil {
+			return err
 		}
-		_, err := c.records.Edit(ctx, r.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
-			Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}})
-		return err
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for _, r := range page.Result {
+			if seen != nil {
+				key := r.ID
+				if key == "" {
+					key = r.Name + "\x00" + r.Content
+				}
+				if _, dup := seen[key]; dup {
+					continue
+				}
+				seen[key] = struct{}{}
+			}
+			added++
+			if !strings.EqualFold(r.Name, hostname) || !strings.EqualFold(r.Content, Address(id)) {
+				continue
+			}
+			if r.Proxied {
+				return nil
+			}
+			_, err := c.records.Edit(ctx, r.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
+				Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}})
+			return err
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	_, err = c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
+	_, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
 		Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}}, session.Once())
 	return err
 }

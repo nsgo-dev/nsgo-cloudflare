@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
@@ -81,13 +82,21 @@ type Domain struct {
 
 // Domains returns the script's custom domains, by name.
 func (c *Client) Domains(ctx context.Context, accountID, script string) ([]Domain, error) {
-	found, err := session.All(ctx, c.domains.ListAutoPaging(ctx, cfworkers.DomainListParams{AccountID: cloudflare.F(accountID), Service: cloudflare.F(script)}))
-	if err != nil {
+	var page struct {
+		Result []struct {
+			ID              string `json:"id"`
+			Hostname        string `json:"hostname"`
+			ZoneName        string `json:"zone_name"`
+			Enabled         bool   `json:"enabled"`
+			PreviewsEnabled bool   `json:"previews_enabled"`
+		} `json:"result"`
+	}
+	if _, err := c.domains.List(ctx, cfworkers.DomainListParams{AccountID: cloudflare.F(accountID), Service: cloudflare.F(script)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Domain, 0, len(found))
-	for _, d := range found {
-		list = append(list, Domain{ID: d.ID, Hostname: d.Hostname, Zone: d.ZoneName, Enabled: d.Enabled, Previews: d.PreviewsEnabled})
+	list := make([]Domain, len(page.Result))
+	for i, d := range page.Result {
+		list[i] = Domain{ID: d.ID, Hostname: d.Hostname, Zone: d.ZoneName, Enabled: d.Enabled, Previews: d.PreviewsEnabled}
 	}
 	slices.SortFunc(list, func(a, b Domain) int { return strings.Compare(a.Hostname, b.Hostname) })
 	return list, nil
@@ -128,17 +137,28 @@ type Route struct {
 // Routes returns the script's routes in every zone of the account, by pattern.
 func (c *Client) Routes(ctx context.Context, accountID, script string) ([]Route, error) {
 	// Routes belong to zones; the list of scripts is the one answer that gathers them, without a request to every zone.
-	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}))
-	if err != nil {
+	var page struct {
+		Result []struct {
+			ID     string `json:"id"`
+			Routes []struct {
+				ID      string `json:"id"`
+				Pattern string `json:"pattern"`
+			} `json:"routes"`
+		} `json:"result"`
+	}
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Route, 0, len(found))
-	for _, s := range found {
+	var list []Route
+	for _, s := range page.Result {
 		if s.ID == script {
 			for _, r := range s.Routes {
 				list = append(list, Route{ID: r.ID, Pattern: r.Pattern})
 			}
 		}
+	}
+	if list == nil {
+		list = []Route{}
 	}
 	slices.SortFunc(list, func(a, b Route) int { return strings.Compare(a.Pattern, b.Pattern) })
 	return list, nil

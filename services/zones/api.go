@@ -10,6 +10,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/cache"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/ssl"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
@@ -68,6 +69,31 @@ func NewClient(s *session.Session) *Client {
 		cache: cache.NewCacheService(s.Options()...), packs: ssl.NewCertificatePackService(s.Options()...)}
 }
 
+// zoneJSON decodes a zone directly without the SDK's reflection-heavy metadata structs.
+type zoneJSON struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Account struct {
+		ID string `json:"id"`
+	} `json:"account"`
+	Status string `json:"status"`
+	Paused bool   `json:"paused"`
+	Plan   struct {
+		Name string `json:"name"`
+	} `json:"plan"`
+	Type                string    `json:"type"`
+	NameServers         []string  `json:"name_servers"`
+	OriginalNameServers []string  `json:"original_name_servers"`
+	VerificationKey     string    `json:"verification_key"`
+	CreatedOn           time.Time `json:"created_on"`
+	ActivatedOn         time.Time `json:"activated_on"`
+}
+
+func (z *zoneJSON) zone() Zone {
+	return Zone{ID: z.ID, Name: z.Name, AccountID: z.Account.ID, Status: z.Status, Paused: z.Paused, Plan: z.Plan.Name, Type: z.Type,
+		NameServers: z.NameServers, OriginalNameServers: z.OriginalNameServers, VerificationKey: z.VerificationKey, Created: z.CreatedOn, Activated: z.ActivatedOn}
+}
+
 func zoneOf(z *cfzones.Zone) Zone {
 	return Zone{ID: z.ID, Name: z.Name, AccountID: z.Account.ID, Status: string(z.Status), Paused: z.Paused, Plan: z.Plan.Name, Type: string(z.Type),
 		NameServers: z.NameServers, OriginalNameServers: z.OriginalNameServers, VerificationKey: z.VerificationKey, Created: z.CreatedOn, Activated: z.ActivatedOn}
@@ -79,13 +105,63 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
 	if accountID != "" {
 		params.Account = cloudflare.F(cfzones.ZoneListParamsAccount{ID: cloudflare.F(accountID)})
 	}
-	found, err := session.All(ctx, c.zones.ListAutoPaging(ctx, params))
-	if err != nil {
-		return nil, err
+	var list []Zone
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		params.Page = cloudflare.F(float64(pageNum))
+		var page struct {
+			Result []zoneJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]Zone, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].zone()
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			z := page.Result[i].zone()
+			if z.ID != "" {
+				if _, dup := seen[z.ID]; dup {
+					continue
+				}
+				seen[z.ID] = struct{}{}
+			}
+			list = append(list, z)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Zone, 0, len(found))
-	for _, z := range found {
-		list = append(list, zoneOf(&z))
+	if list == nil {
+		list = []Zone{}
 	}
 	slices.SortStableFunc(list, func(a, b Zone) int { return strings.Compare(a.Name, b.Name) })
 	return list, nil

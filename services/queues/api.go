@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfqueues "github.com/cloudflare/cloudflare-go/v7/queues"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -194,29 +195,35 @@ func queueOf(q *cfqueues.Queue) Queue {
 	return out
 }
 
-func consumerOf(raw []byte) Consumer {
-	// The Worker's name has gone by more than one key, and null is no limit or an unset time.
-	var w struct {
-		ID              string `json:"consumer_id"`
-		Type            string `json:"type"`
-		ScriptName      string `json:"script_name"`
-		Script          string `json:"script"`
-		Service         string `json:"service"`
-		DeadLetterQueue string `json:"dead_letter_queue"`
-		Settings        struct {
-			BatchSize      float64 `json:"batch_size"`
-			MaxRetries     float64 `json:"max_retries"`
-			RetryDelay     float64 `json:"retry_delay"`
-			MaxWait        float64 `json:"max_wait_time_ms"`
-			MaxConcurrency float64 `json:"max_concurrency"`
-			Visibility     float64 `json:"visibility_timeout_ms"`
-		} `json:"settings"`
-	}
-	// What does not parse is left out, as the SDK does.
-	_ = json.Unmarshal(raw, &w)
+type wireConsumer struct {
+	ID              string `json:"consumer_id"`
+	Type            string `json:"type"`
+	ScriptName      string `json:"script_name"`
+	Script          string `json:"script"`
+	Service         string `json:"service"`
+	DeadLetterQueue string `json:"dead_letter_queue"`
+	Settings        struct {
+		BatchSize      float64 `json:"batch_size"`
+		MaxRetries     float64 `json:"max_retries"`
+		RetryDelay     float64 `json:"retry_delay"`
+		MaxWait        float64 `json:"max_wait_time_ms"`
+		MaxConcurrency float64 `json:"max_concurrency"`
+		Visibility     float64 `json:"visibility_timeout_ms"`
+	} `json:"settings"`
+}
+
+func (w *wireConsumer) consumer() Consumer {
 	return Consumer{ID: w.ID, Type: w.Type, Script: cmp.Or(w.ScriptName, w.Script, w.Service), DeadLetterQueue: w.DeadLetterQueue,
 		BatchSize: int(w.Settings.BatchSize), MaxRetries: int(w.Settings.MaxRetries), RetryDelay: seconds(w.Settings.RetryDelay),
 		MaxWait: milliseconds(w.Settings.MaxWait), MaxConcurrency: int(w.Settings.MaxConcurrency), Visibility: milliseconds(w.Settings.Visibility)}
+}
+
+func consumerOf(raw []byte) Consumer {
+	// The Worker's name has gone by more than one key, and null is no limit or an unset time.
+	var w wireConsumer
+	// What does not parse is left out, as the SDK does.
+	_ = json.Unmarshal(raw, &w)
+	return w.consumer()
 }
 
 func (c Consumer) body() map[string]any {
@@ -241,13 +248,76 @@ func (c Consumer) body() map[string]any {
 
 // List returns every queue of the account, by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Queue, error) {
-	found, err := session.All(ctx, c.queues.ListAutoPaging(ctx, cfqueues.QueueListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(100))}))
-	if err != nil {
-		return nil, err
+	var list []Queue
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		var page struct {
+			Result []struct {
+				QueueID             string  `json:"queue_id"`
+				QueueName           string  `json:"queue_name"`
+				Jurisdiction        string  `json:"jurisdiction"`
+				CreatedOn           string  `json:"created_on"`
+				ModifiedOn          string  `json:"modified_on"`
+				ProducersTotalCount float64 `json:"producers_total_count"`
+				ConsumersTotalCount float64 `json:"consumers_total_count"`
+				Settings            struct {
+					DeliveryDelay          float64 `json:"delivery_delay"`
+					DeliveryPaused         bool    `json:"delivery_paused"`
+					MessageRetentionPeriod float64 `json:"message_retention_period"`
+				} `json:"settings"`
+				Producers []struct {
+					Type       string `json:"type"`
+					Script     string `json:"script"`
+					BucketName string `json:"bucket_name"`
+				} `json:"producers"`
+				Consumers []wireConsumer `json:"consumers"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F(int64(100))}, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Queue, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			q := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[q.QueueID]; dup {
+					continue
+				}
+				seen[q.QueueID] = struct{}{}
+			}
+			out := Queue{ID: q.QueueID, Name: q.QueueName, Jurisdiction: q.Jurisdiction,
+				DeliveryDelay: seconds(q.Settings.DeliveryDelay), Retention: seconds(q.Settings.MessageRetentionPeriod), Paused: q.Settings.DeliveryPaused,
+				ProducerCount: max(int(q.ProducersTotalCount), len(q.Producers)), ConsumerCount: max(int(q.ConsumersTotalCount), len(q.Consumers))}
+			out.Created, _ = time.Parse(time.RFC3339, q.CreatedOn)
+			out.Modified, _ = time.Parse(time.RFC3339, q.ModifiedOn)
+			for _, p := range q.Producers {
+				out.Producers = append(out.Producers, Producer{Type: p.Type, Name: cmp.Or(p.Script, p.BucketName)})
+			}
+			for j := range q.Consumers {
+				out.Consumers = append(out.Consumers, q.Consumers[j].consumer())
+			}
+			list = append(list, out)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Queue, 0, len(found))
-	for _, q := range found {
-		list = append(list, queueOf(&q))
+	if list == nil {
+		list = []Queue{}
 	}
 	slices.SortFunc(list, func(a, b Queue) int { return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID)) })
 	return list, nil

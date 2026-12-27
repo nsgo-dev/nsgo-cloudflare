@@ -14,6 +14,7 @@ import (
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
@@ -395,13 +396,18 @@ func (c *Client) DeleteAddress(ctx context.Context, accountID, id string) error 
 
 // Scripts returns the account's Workers, by name.
 func (c *Client) Scripts(ctx context.Context, accountID string) ([]Script, error) {
-	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}))
-	if err != nil {
+	var page struct {
+		Result []struct {
+			ID       string   `json:"id"`
+			Handlers []string `json:"handlers"`
+		} `json:"result"`
+	}
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Script, 0, len(found))
-	for _, s := range found {
-		list = append(list, Script{Name: s.ID, Email: len(s.Handlers) == 0 || slices.Contains(s.Handlers, "email")})
+	list := make([]Script, len(page.Result))
+	for i, s := range page.Result {
+		list[i] = Script{Name: s.ID, Email: len(s.Handlers) == 0 || slices.Contains(s.Handlers, "email")}
 	}
 	slices.SortFunc(list, func(a, b Script) int { return strings.Compare(a.Name, b.Name) })
 	return list, nil

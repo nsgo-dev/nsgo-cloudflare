@@ -19,6 +19,7 @@ import (
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
@@ -96,14 +97,26 @@ func scriptPath(accountID, script string, rest ...string) string {
 
 // List returns every script of the account, by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
-	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}))
-	if err != nil {
+	// Decode directly to skip the SDK's reflection-heavy union fields that Script does not use.
+	var page struct {
+		Result []struct {
+			ID                string    `json:"id"`
+			CreatedOn         time.Time `json:"created_on"`
+			ModifiedOn        time.Time `json:"modified_on"`
+			Handlers          []string  `json:"handlers"`
+			UsageModel        string    `json:"usage_model"`
+			CompatibilityDate string    `json:"compatibility_date"`
+			LastDeployedFrom  string    `json:"last_deployed_from"`
+		} `json:"result"`
+	}
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Script, 0, len(found))
-	for _, s := range found {
-		list = append(list, Script{Name: s.ID, Created: s.CreatedOn, Modified: s.ModifiedOn, Handlers: s.Handlers, UsageModel: string(s.UsageModel),
-			CompatibilityDate: s.CompatibilityDate, DeployedFrom: s.LastDeployedFrom})
+	list := make([]Script, len(page.Result))
+	for i := range page.Result {
+		s := &page.Result[i]
+		list[i] = Script{Name: s.ID, Created: s.CreatedOn, Modified: s.ModifiedOn, Handlers: s.Handlers, UsageModel: s.UsageModel,
+			CompatibilityDate: s.CompatibilityDate, DeployedFrom: s.LastDeployedFrom}
 	}
 	slices.SortFunc(list, func(a, b Script) int {
 		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.Name, b.Name))
@@ -397,13 +410,18 @@ func (b *bindings) UnmarshalJSON(data []byte) error {
 
 // Secrets returns the names of the script's secrets.
 func (c *Client) Secrets(ctx context.Context, accountID, script string) ([]Secret, error) {
-	found, err := session.All(ctx, c.scripts.Secrets.ListAutoPaging(ctx, script, cfworkers.ScriptSecretListParams{AccountID: cloudflare.F(accountID)}))
-	if err != nil {
+	var page struct {
+		Result []struct {
+			Name string `json:"name"`
+			Type string `json:"type"`
+		} `json:"result"`
+	}
+	if _, err := c.scripts.Secrets.List(ctx, script, cfworkers.ScriptSecretListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Secret, 0, len(found))
-	for _, s := range found {
-		list = append(list, Secret{Name: s.Name, Type: string(s.Type)})
+	list := make([]Secret, len(page.Result))
+	for i, s := range page.Result {
+		list[i] = Secret{Name: s.Name, Type: s.Type}
 	}
 	slices.SortFunc(list, func(a, b Secret) int { return strings.Compare(a.Name, b.Name) })
 	return list, nil

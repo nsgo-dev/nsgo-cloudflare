@@ -4,14 +4,13 @@ package dns
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -53,24 +52,30 @@ func NewClient(s *session.Session) *Client {
 	return &Client{records: cfdns.NewRecordService(s.Options()...)}
 }
 
-func recordOf(r *cfdns.RecordResponse) Record {
-	// The SDK tells no types apart and reads every record as an A record, which has no priority.
-	priority := int(r.Priority)
-	if f, ok := r.JSON.ExtraFields["priority"]; ok && !f.IsNull() {
-		if n, err := strconv.ParseFloat(f.Raw(), 64); err == nil {
-			priority = int(n)
-		}
-	} else if priority == 0 {
-		if raw := r.JSON.RawJSON(); strings.Contains(raw, `"priority"`) {
-			var mx struct {
-				Priority float64 `json:"priority"`
-			}
-			_ = json.Unmarshal([]byte(raw), &mx)
-			priority = int(mx.Priority)
-		}
+// recordJSON decodes a DNS record directly without the SDK's 19-variant union reflection.
+type recordJSON struct {
+	ID        string    `json:"id"`
+	Type      string    `json:"type"`
+	Name      string    `json:"name"`
+	Content   string    `json:"content"`
+	TTL       float64   `json:"ttl"`
+	Priority  float64   `json:"priority"`
+	Proxied   bool      `json:"proxied"`
+	Proxiable bool      `json:"proxiable"`
+	Comment   string    `json:"comment"`
+	Modified  time.Time `json:"modified_on"`
+}
+
+func (r *recordJSON) record() Record {
+	return Record{ID: r.ID, Type: r.Type, Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: int(r.Priority),
+		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Modified: r.Modified}
+}
+
+func recordKey(r Record) string {
+	if r.ID != "" {
+		return r.ID
 	}
-	return Record{ID: r.ID, Type: string(r.Type), Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: priority,
-		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Modified: r.ModifiedOn}
+	return r.Type + "\x00" + r.Name + "\x00" + r.Content
 }
 
 // perPage keeps a zone of ten thousand records to a few requests: Cloudflare allows millions in one, and 1,200 requests in five minutes.
@@ -78,13 +83,60 @@ const perPage = 5000
 
 // List returns every record of the zone, by name and then type.
 func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
-	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F[float64](perPage)}))
-	if err != nil {
-		return nil, err
+	var list []Record
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []recordJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F[float64](perPage)}
+		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]Record, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].record()
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				seen[recordKey(list[i])] = struct{}{}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			r := page.Result[i].record()
+			key := recordKey(r)
+			if _, dup := seen[key]; dup {
+				continue
+			}
+			seen[key] = struct{}{}
+			list = append(list, r)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Record, len(found))
-	for i := range found {
-		list[i] = recordOf(&found[i])
+	if list == nil {
+		list = []Record{}
 	}
 	slices.SortStableFunc(list, func(a, b Record) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Type, b.Type), strings.Compare(a.Content, b.Content))
@@ -102,20 +154,24 @@ func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, e
 	if r.Type == "MX" {
 		body.Priority = cloudflare.F(float64(r.Priority))
 	}
-	made, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: body}, session.Once())
-	if err != nil {
+	var made struct {
+		Result recordJSON `json:"result"`
+	}
+	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: body}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
 		return Record{}, err
 	}
-	return recordOf(made), nil
+	return made.Result.record(), nil
 }
 
 // Update reads the record id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Record does not hold, such as tags. An error of change saves nothing.
 func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Record) error) (Record, error) {
-	now, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: cloudflare.F(zoneID)})
-	if err != nil {
+	var now struct {
+		Result recordJSON `json:"result"`
+	}
+	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: cloudflare.F(zoneID)}, option.WithResponseBodyInto(&now)); err != nil {
 		return Record{}, err
 	}
-	r := recordOf(now)
+	r := now.Result.record()
 	if err := change(&r); err != nil {
 		return Record{}, err
 	}
@@ -127,11 +183,13 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	if r.Type == "MX" {
 		body.Priority = cloudflare.F(float64(r.Priority))
 	}
-	changed, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: body})
-	if err != nil {
+	var changed struct {
+		Result recordJSON `json:"result"`
+	}
+	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: body}, option.WithResponseBodyInto(&changed)); err != nil {
 		return Record{}, err
 	}
-	return recordOf(changed), nil
+	return changed.Result.record(), nil
 }
 
 // Delete removes the record id.
