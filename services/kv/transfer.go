@@ -302,7 +302,7 @@ func (x *exporting) Render(cx *core.Scope) core.Node {
 	k := x.k
 	var file core.SaveOptions
 	var handed func() bool
-	return kit.Form{Open: x.open, Title: locales.ExportKeys(cx), Action: locales.Export(cx), TestID: "export-form",
+	return kit.Form{Open: x.open, Title: locales.ExportKeys(cx), Action: locales.Export(cx), TestID: "export-form", Reads: true,
 		Submit: func() func(ctx context.Context) error {
 			x.read.Set(0)
 			prefix, chosen := k.prefix.GetUntracked(), x.keys.GetUntracked()

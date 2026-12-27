@@ -61,6 +61,7 @@ var Parameters = map[string][]string{
 	"Offline":            {"detail"},
 	"Unanswered":         {"detail"},
 	"RateLimitedBecause": {"detail"},
+	"RateLimitedFor":     {"wait"},
 	"ChartLabel":         {"metric", "reading"},
 }
 
@@ -77,6 +78,7 @@ type Translation struct {
 	Offline            func(detail string) string
 	Unanswered         func(detail string) string
 	RateLimitedBecause func(detail string) string
+	RateLimitedFor     func(wait string) string
 	ChartLabel         func(metric string, reading string) string
 }
 
@@ -99,6 +101,7 @@ const (
 	textSearch
 	textSignedOut
 	textRateLimited
+	textReadOnly
 	textFailed
 	textStopped
 	textDiscardTitle
@@ -136,6 +139,7 @@ var keyOfText = [numTexts]string{
 	"search",
 	"signedOut",
 	"rateLimited",
+	"readOnly",
 	"failed",
 	"stopped",
 	"discardTitle",
@@ -171,6 +175,7 @@ Load more
 Search
 Cloudflare did not accept these credentials. Sign in again.
 Too many requests. Wait a moment, then try again.
+Read-only: nothing can be changed here.
 Something went wrong
 Stopped waiting. Cloudflare may have done it already.
 Discard changes?
@@ -206,6 +211,7 @@ var textsZhHans = i18n.NewTextLines(`
 搜索
 Cloudflare 不接受当前凭据，请重新登录。
 请求过于频繁，请稍后再试。
+当前为只读，不能更改任何内容。
 操作失败
 已停止等待，但 Cloudflare 可能已经执行。
 放弃更改？
@@ -303,6 +309,7 @@ func init() {
 		i18n.MessageSpec{Key: "offline", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "unanswered", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rateLimitedBecause", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "rateLimitedFor", Params: []i18n.Param{{Name: "wait", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "reading", Kind: i18n.ParamString}}},
 	)
 }
@@ -357,6 +364,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.RateLimitedBecause != nil {
 		s.RateLimitedBecause = t.RateLimitedBecause
+	}
+	if t.RateLimitedFor != nil {
+		s.RateLimitedFor = t.RateLimitedFor
 	}
 	if t.ChartLabel != nil {
 		s.ChartLabel = t.ChartLabel
@@ -782,6 +792,58 @@ func (msgs Messages) RateLimitedBecause(detail string) string {
 		}
 	}
 }
+
+// RateLimitedFor says "Too many requests. Try again in {wait}."
+// in the language the app shows under cx.
+//
+// wait is a length of time, such as 5 minutes.
+func RateLimitedFor(cx *core.Scope, wait string) string { return For(cx).RateLimitedFor(wait) }
+
+// RateLimitedFor is the package's RateLimitedFor in the language of msgs.
+func (msgs Messages) RateLimitedFor(wait string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RateLimitedFor(wait))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "rateLimitedFor", wait); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RateLimitedFor; f != nil {
+					return f(wait)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "rateLimitedFor", wait); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RateLimitedFor; f != nil {
+					return f(wait)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Too many requests. Try again in " + msgs.arg(wait) + "."
+		case "zh-Hans":
+			return "请求过于频繁，请在" + wait + "后重试。"
+		}
+	}
+}
+
+// ReadOnly says "Read-only: nothing can be changed here."
+// in the language the app shows under cx.
+func ReadOnly(cx *core.Scope) string { return textFor(cx, textReadOnly) }
+
+// ReadOnly is the package's ReadOnly in the language of msgs.
+func (msgs Messages) ReadOnly() string { return msgs.text(textReadOnly) }
 
 // Failed says "Something went wrong"
 // in the language the app shows under cx.

@@ -16,11 +16,14 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
-	"github.com/nsgo-dev/nsgo-cloudflare/services/zones/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	// An app shows the languages its own catalog has.
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 func start(t *testing.T, s *cftest.Server, width core.Points, options ...nsgotest.Option) *nsgotest.App {
 	t.Helper()
@@ -646,8 +649,8 @@ func TestCertificates(t *testing.T) {
 func TestValidateAgain(t *testing.T) {
 	s := cftest.Demo()
 	app := show(t, zones.SSL{Session: s.Session(), ZoneID: cftest.ZoneID}, 360, nsgotest.Size(360, 1200))
-	app.WaitFor("text:api.example.com", 5*time.Second)
-	app.Press("text:api.example.com")
+	app.WaitFor("text:*.api.example.com", 5*time.Second)
+	app.Press("text:*.api.example.com")
 	app.WaitFor("id:certificate >> text:SERVFAIL", 5*time.Second)
 	fits(t, app, "id:validate", 360)
 	allow := false
@@ -809,19 +812,22 @@ func TestSpeed(t *testing.T) {
 	app := show(t, zones.Speed{Session: s.Session(), ZoneID: cftest.ZoneID}, 360, nsgotest.Size(360, 1200))
 	app.WaitFor("id:rocket_loader", 5*time.Second)
 	for id, label := range map[string]string{zones.RocketLoader: "Rocket Loader", zones.SpeedBrain: "Speed Brain", zones.CloudflareFonts: "Cloudflare Fonts", zones.Polish: "Polish", zones.WebP: "Convert to WebP", zones.AVIF: "Convert to AVIF",
-		zones.HTTP2: "HTTP/2", zones.HTTP2Priorities: "Enhanced HTTP/2 prioritization", zones.OriginHTTPVersion: "HTTP/2 to origin"} {
+		zones.HTTP2: "HTTP/2", zones.HTTP2Priorities: "Enhanced HTTP/2 prioritization", zones.OriginHTTPVersion: "HTTP/2 to origin", zones.PseudoIPv4: "Pseudo IPv4", zones.IPGeolocation: "Send the visitor's country", zones.OnionRouting: "Onion routing for Tor"} {
 		if got := app.Find("id:" + id).Props.Label; got != label {
 			t.Errorf("%s reads %q", id, got)
 		}
 		fits(t, app, "id:"+id+"-row", 360)
 		fits(t, app, "id:"+id, 360)
 	}
-	for _, change := range []struct{ id, want string }{{zones.RocketLoader, zones.On}, {zones.SpeedBrain, zones.Off}, {zones.CloudflareFonts, zones.On}, {zones.AVIF, zones.On}, {zones.HTTP2, zones.Off}, {zones.OriginHTTPVersion, "1"}, {zones.OriginHTTPVersion, "2"},
+	for _, change := range []struct{ id, want string }{{zones.RocketLoader, zones.On}, {zones.SpeedBrain, zones.Off}, {zones.CloudflareFonts, zones.On}, {zones.AVIF, zones.On}, {zones.HTTP2, zones.Off}, {zones.OriginHTTPVersion, "1"}, {zones.OriginHTTPVersion, "2"}, {zones.IPGeolocation, zones.Off}, {zones.OnionRouting, zones.Off},
 		// An order that Workers give comes back as it was.
 		{zones.HTTP2Priorities, zones.Off}, {zones.HTTP2Priorities, "custom"}} {
 		app.Press("id:" + change.id)
 		app.WaitUntil(5*time.Second, func() bool { return value(change.id) == change.want && app.Enabled("id:"+change.id) })
 	}
+	app.Press("id:pseudo_ipv4")
+	app.Press("role:option Overwrite headers")
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.PseudoIPv4) == "overwrite_header" })
 	app.Press("id:polish")
 	app.Press("role:option Lossy")
 	app.WaitUntil(5*time.Second, func() bool { return value(zones.Polish) == "lossy" && app.Enabled("id:polish") })
@@ -953,11 +959,9 @@ func fits(t *testing.T, app *nsgotest.App, selector string, width core.Points) {
 	check(app.Find(selector))
 }
 
-// chinese shows view in Chinese, for which an app has to have the language itself.
+// chinese shows view in Chinese.
 func chinese(t *testing.T, view core.Node) *nsgotest.App {
 	t.Helper()
-	i18n.SetApp(locales.Catalog)
-	t.Cleanup(func() { i18n.SetApp(nil) })
 	return show(t, view, 360, nsgotest.Size(360, 1200), nsgotest.Locale("zh-CN"))
 }
 
@@ -1067,13 +1071,56 @@ func TestLook(t *testing.T) {
 			app.Advance(time.Second)
 			app.Screenshot(name + "hsts")
 			app.Press("id:hsts-form-cancel")
-			app.Press("text:api.example.com")
+			app.Press("text:*.api.example.com")
 			app.Advance(time.Second)
 			app.Screenshot(name + "certificate-pending")
 			app.Press("id:certificate-close")
 			app.Press("id:universal")
 			app.Advance(time.Second)
 			app.Screenshot(name + "universal")
+			app.Press("id:confirm-cancel")
+			app.ScrollIntoView("id:create-origin")
+			app.Press("id:create-origin")
+			app.Advance(time.Second)
+			app.Screenshot(name + "origin-create")
+			app.Press("id:origin-form-submit")
+			app.WaitFor("id:origin-made", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "origin-made")
+			app.Press("id:origin-done")
+			app.WaitForGone("id:origin-made", 5*time.Second)
+			app.Advance(time.Second)
+			app.ScrollIntoView("id:create-origin")
+			app.Screenshot(name + "origins")
+			app.Press("id:origin-certificates >> text:api.example.com")
+			app.Advance(time.Second)
+			app.Screenshot(name + "origin")
+		}
+	})
+	t.Run("network", func(t *testing.T) {
+		for width, name := range map[core.Points]string{940: "", 360: "phone-"} {
+			app := desktop(t, width, 700, false)
+			open(t, app, "speed")
+			app.WaitFor("id:opportunistic_onion", 5*time.Second)
+			app.ScrollIntoView("id:opportunistic_onion")
+			app.Advance(time.Second)
+			app.Screenshot(name + "network")
+		}
+	})
+	t.Run("health", func(t *testing.T) {
+		for width, name := range map[core.Points]string{940: "", 360: "phone-"} {
+			app := desktop(t, width, 900, false)
+			open(t, app, "health")
+			app.WaitFor("text:api-origin", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "health")
+			app.Press("text:api-origin")
+			app.WaitFor("id:check-form", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "health-check")
+			app.ScrollIntoView("id:region-" + zones.AllRegions)
+			app.Advance(time.Second)
+			app.Screenshot(name + "health-check-end")
 		}
 	})
 	t.Run("phone", func(t *testing.T) {
@@ -1130,9 +1177,6 @@ func TestLook(t *testing.T) {
 		app.Screenshot("refused-ssl")
 	})
 	t.Run("chinese", func(t *testing.T) {
-		// An app shows the languages its own catalog has.
-		i18n.SetApp(locales.Catalog)
-		defer i18n.SetApp(nil)
 		app := start(t, cftest.Demo(), 390, nsgotest.Size(390, 1100), nsgotest.Locale("zh-CN"))
 		open(t, app, "")
 		app.Advance(time.Second)

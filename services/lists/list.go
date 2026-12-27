@@ -139,7 +139,7 @@ func (l *listPage) menu(cx *core.Scope) core.Node {
 			l.confirm.AskTyped(l.list.Name, locales.DeleteTitle(l.page.cx, l.list.Name), text, locales.DeleteList(l.page.cx),
 				func(ctx context.Context) error { return l.client.Delete(ctx, l.AccountID, l.list.ID) }, func() {
 					kit.Notify(l.page.cx, locales.Deleted(l.page.cx))
-					l.nav.PopToRoot()
+					l.nav.Remove(func(o List) bool { return o.ID == l.list.ID })
 					l.lists.Refetch()
 				})
 		}})...)
@@ -287,6 +287,16 @@ func (l *listPage) loadMore() {
 			l.first.Mutate(Page{Items: slices.Concat(now.Items, next.Items), Cursor: next.Cursor})
 		}
 	})
+}
+
+// put is kit.Put for the items, which are loaded a page at a time.
+func (l *listPage) put(saved Item) {
+	now := core.Untracked(l.cx, func() Page { p, _ := l.first.Get(); return p })
+	if i := slices.IndexFunc(now.Items, func(o Item) bool { return o.ID == saved.ID }); i >= 0 {
+		now.Items = slices.Clone(now.Items)
+		now.Items[i] = saved
+		l.first.Mutate(now)
+	}
 }
 
 // gone takes deleted items off the table, which keeps the others that were loaded. Without a table to change, or with nothing left in it but more to come, the items load again.

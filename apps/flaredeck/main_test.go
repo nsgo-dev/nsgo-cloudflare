@@ -18,9 +18,12 @@ import (
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
+// alone is App without the questions to Cloudflare's status page, which would go out to the network.
+func alone(app *core.Scope) { open(app, session.Config{}, app.Secrets()) }
+
 func TestDemo(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:services", 5*time.Second)
@@ -32,7 +35,7 @@ func TestDemo(t *testing.T) {
 // TestLeaveUnsaved asks before signing out takes away what a page of the console holds.
 func TestLeaveUnsaved(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:service-tokens", 5*time.Second)
@@ -61,7 +64,7 @@ func TestLeaveUnsaved(t *testing.T) {
 // TestQuitUnsaved asks before quitting takes away what is not saved, unless the system ends the session.
 func TestQuitUnsaved(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Press("id:demo")
 	app.WaitFor("id:service-tokens", 5*time.Second)
@@ -180,7 +183,7 @@ func TestRestored(t *testing.T) {
 // TestLook saves how the app looks; only a run on a platform draws, as `nsgo test -target macos -run Look ./apps/flaredeck`.
 func TestLook(t *testing.T) {
 	t.Setenv(tokenVariable, "")
-	app := nsgotest.StartApp(t, App, nsgotest.Size(1120, 720))
+	app := nsgotest.StartApp(t, alone, nsgotest.Size(1120, 720))
 	app.WaitFor("id:connect", 5*time.Second)
 	app.Screenshot("sign-in")
 	app.Press("id:use-key")
@@ -190,9 +193,6 @@ func TestLook(t *testing.T) {
 	app.WaitFor("id:services", 5*time.Second)
 	app.Advance(time.Second)
 	app.Screenshot("console")
-	app.Press("id:settings")
-	app.Advance(time.Second)
-	app.Screenshot("settings")
 
 	fake := cftest.New()
 	fake.Handle("GET /accounts", func(*cftest.Request) cftest.Response {
@@ -217,9 +217,9 @@ func TestLook(t *testing.T) {
 		signInWith(app, "side-secret")
 		inUse(app, "Side Projects")
 		app.Press("id:settings")
-		app.WaitFor("text:Side Projects · Deploys", 5*time.Second)
+		app.WaitFor("role:button Side Projects · Deploys", 5*time.Second)
 		app.Advance(time.Second)
-		app.Screenshot(look.name + "-menu")
+		app.Screenshot(look.name + "-settings")
 		app.Press("id:add-sign-in")
 		app.WaitFor("role:button Side Projects · Deploys", 5*time.Second)
 		app.Advance(time.Second)

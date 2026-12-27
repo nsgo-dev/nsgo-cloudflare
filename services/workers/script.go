@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workers/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -20,6 +21,7 @@ const (
 	tabOverview tab = iota
 	tabLogs
 	tabDeployments
+	tabBuilds
 	tabTriggers
 	tabSecrets
 	tabCode
@@ -39,16 +41,19 @@ type scriptPage struct {
 
 	settings    *core.Resource[Settings]
 	observed    *core.Resource[Observability]
-	metrics     *core.Resource[Metrics]
+	figures     *figures
 	deployments *feed[Deployment]
 	versions    *feed[Version]
+	build       *buildPart
 	dev         *core.Resource[WorkersDev]
+	guards      *core.Resource[[]Guard]
 	domains     *core.Resource[[]Domain]
 	routes      *core.Resource[[]Route]
 	crons       *core.Resource[[]string]
 	runs        *core.Resource[[]CronRun]
 	secrets     *core.Resource[[]Secret]
 	modules     *core.Resource[[]Module]
+	editing     *codeEdit
 	log         *kit.Live[Event]
 	archive     *archive
 }
@@ -66,26 +71,29 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 	}
 	s.settings = load(s, p.client.Settings, tabOverview, tabSecrets)
 	s.observed = load(s, p.client.Observability, tabOverview, tabLogs)
-	s.metrics = load(s, func(ctx context.Context, account, script string) (Metrics, error) {
-		return p.client.Metrics(ctx, account, script, 24)
-	}, tabOverview)
+	s.figures = newFigures(s)
 	s.deployments = newFeed(s, p.client.Deployments, func(d Deployment) string { return d.ID }, tabOverview, tabDeployments)
 	s.versions = newFeed(s, p.client.Versions, func(v Version) string { return v.ID }, tabOverview, tabDeployments)
-	s.dev = load(s, p.client.WorkersDev, tabTriggers)
+	s.build = newBuildPart(s)
+	s.dev = load(s, p.client.WorkersDev, tabDeployments, tabTriggers)
+	s.guards = load(s, p.client.Guards, tabTriggers)
 	s.domains = load(s, p.client.Domains, tabTriggers)
 	s.routes = load(s, p.client.Routes, tabTriggers)
 	s.crons = load(s, p.client.Crons, tabTriggers)
 	s.runs = load(s, p.client.CronRuns, tabTriggers)
 	s.secrets = load(s, p.client.Secrets, tabSecrets)
 	s.modules = load(s, p.client.Source, tabCode)
+	s.editing = newCodeEdit(s)
 	s.log = kit.NewLive[Event](cx)
 	s.archive = newArchive(s)
+	p.open[r.script] = s
 
 	parts := map[tab][]loader{
-		tabOverview:    {s.settings, s.observed, s.metrics, s.deployments.first, s.versions.first},
+		tabOverview:    {s.settings, s.observed, s.figures, s.deployments.first, s.versions.first},
 		tabLogs:        {s.archive.first, s.observed},
-		tabDeployments: {s.deployments.first, s.versions.first},
-		tabTriggers:    {s.dev, s.domains, s.routes, s.crons, s.runs},
+		tabDeployments: {s.deployments.first, s.versions.first, s.dev},
+		tabBuilds:      {s.build.config, s.build.builds.first},
+		tabTriggers:    {s.dev, s.guards, s.domains, s.routes, s.crons, s.runs},
 		tabSecrets:     {s.secrets, s.settings},
 		tabCode:        {s.modules},
 	}
@@ -102,7 +110,7 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 			l.Refetch()
 		}
 	}
-	return kit.Page{Title: r.script, Back: func() { p.nav.Pop(1) }, TestID: "worker",
+	return kit.Page{Title: r.script, Back: func() { s.discard(func() { p.nav.Pop(1) }) }, Unsaved: s.editing.changed, TestID: "worker",
 		Actions: []core.Node{
 			// The live log has nothing to load again.
 			core.Show{When: func() bool { return s.tab.Get() != tabLogs || s.archive.shown.Get() }, Then: func(cx *core.Scope) core.Node { return kit.Refresh(cx, loading, refetch) }},
@@ -117,6 +125,8 @@ func (p *page) script(cx *core.Scope, r route) base.NavPage {
 					return s.logTab(cx)
 				case tabDeployments:
 					return s.history(cx)
+				case tabBuilds:
+					return s.buildTab(cx)
 				case tabTriggers:
 					return s.triggers(cx)
 				case tabSecrets:
@@ -147,6 +157,7 @@ func (s *scriptPage) tabs(cx *core.Scope) core.Node {
 			option(tabOverview, locales.Overview(cx), "tab-overview"),
 			option(tabLogs, locales.Logs(cx), "tab-logs"),
 			option(tabDeployments, locales.Deployments(cx), "tab-deployments"),
+			option(tabBuilds, locales.Builds(cx), "tab-builds"),
 			option(tabTriggers, locales.Triggers(cx), "tab-triggers"),
 			option(tabSecrets, locales.Secrets(cx), "tab-secrets"),
 			option(tabCode, locales.Code(cx), "tab-code"),
@@ -190,11 +201,11 @@ func (s *scriptPage) delete() {
 	done := func() {
 		kit.Notify(s.page.cx, locales.Deleted(s.cx))
 		s.scripts.Refetch()
-		s.nav.Pop(1)
+		s.nav.Remove(func(r route) bool { return r.script == s.name })
 	}
 	s.confirm.AskTyped(s.name, locales.DeleteTitle(s.cx, s.name), locales.DeleteText(s.cx), kit.DeleteLabel(s.cx), func(ctx context.Context) error {
 		err := s.client.Delete(ctx, s.AccountID, s.name, false)
-		if objection = nil; session.KindOf(err) == session.KindOther && refused(err) {
+		if objection = nil; session.KindOf(err) == session.KindOther && tail.Refused(err) {
 			objection, err = err, nil
 		}
 		return err

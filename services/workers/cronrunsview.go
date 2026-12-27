@@ -18,24 +18,7 @@ func (s *scriptPage) lastRun(cx *core.Scope, cron string) string {
 	if i < 0 || s.runs.Err() != nil {
 		return ""
 	}
-	return locales.LastRun(cx, kit.Ago(cx, runs[i].Started), runs[i].result(cx))
-}
-
-// result is how the run ended, in words, or Cloudflare's own for one this package does not know.
-func (r CronRun) result(cx *core.Scope) string {
-	switch r.Status {
-	case "success":
-		return locales.Succeeded(cx)
-	case "scriptThrewException":
-		return locales.OutcomeException(cx)
-	case "exceededResources":
-		return locales.RunExceeded(cx)
-	case "clientDisconnected":
-		return locales.OutcomeCanceled(cx)
-	case "internalError":
-		return locales.RunInternal(cx)
-	}
-	return r.Status
+	return locales.LastRun(cx, kit.Ago(cx, runs[i].Started), outcomeOf(cx, runs[i].Status))
 }
 
 // pastRuns is the dialog of the latest runs of all the script's cron triggers.
@@ -52,7 +35,7 @@ func (s *scriptPage) pastRuns(cx *core.Scope, open *core.Signal[bool]) core.Node
 							color = core.ColorDanger
 						}
 						rows = append(rows, ui.FormRow{Title: kit.Time(cx, r.Scheduled), Detail: r.Cron + " · " + locales.CpuTime(cx) + " " + millis(cx, r.CPU), TestID: "past-run",
-							Control: core.Text{Content: r.result(cx), MaxLines: 1, Style: core.Style{FontSize: 13, Color: color}}})
+							Control: core.Text{Content: outcomeOf(cx, r.Status), MaxLines: 1, Style: core.Style{FontSize: 13, Color: color}}})
 					}
 					return scrolled(ui.FormSection{Children: rows})
 				})

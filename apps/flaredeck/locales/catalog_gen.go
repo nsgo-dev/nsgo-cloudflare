@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -59,9 +60,16 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"KeptOnlyNow": {"detail"},
-	"NotRead":     {"detail"},
-	"StillKept":   {"detail"},
+	"KeptOnlyNow":  {"detail"},
+	"NotRead":      {"detail"},
+	"StillKept":    {"detail"},
+	"MoveUp":       {"name"},
+	"MoveDown":     {"name"},
+	"AfterMinutes": {"n"},
+	"ProxyFailed":  {"detail"},
+	"ProxyNotKept": {"detail"},
+	"Incident":     {"name"},
+	"Incidents":    {"name", "n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -69,10 +77,17 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts       map[string]string
-	KeptOnlyNow func(detail string) string
-	NotRead     func(detail string) string
-	StillKept   func(detail string) string
+	Texts        map[string]string
+	KeptOnlyNow  func(detail string) string
+	NotRead      func(detail string) string
+	StillKept    func(detail string) string
+	MoveUp       func(name string) string
+	MoveDown     func(name string) string
+	AfterMinutes func(n int) string
+	ProxyFailed  func(detail string) string
+	ProxyNotKept func(detail string) string
+	Incident     func(name string) string
+	Incidents    func(name string, n int) string
 }
 
 var supplyMu sync.Mutex
@@ -105,11 +120,46 @@ const (
 	textLeave
 	textGone
 	textNew
+	textNewWindow
 	textFind
 	textRefresh
 	textBack
 	textGo
 	textSettingsMenu
+	textGeneral
+	textLanguage
+	textOpenWith
+	textLastUsed
+	textSidebar
+	textSignIns
+	textLock
+	textLockAtLaunch
+	textOff
+	textLocked
+	textUnlock
+	textChangeLock
+	textNotUnlocked
+	textCannotUnlock
+	textAbandonTitle
+	textAbandonText
+	textNetwork
+	textProxy
+	textNone
+	textProxyEnvironment
+	textProxyOwn
+	textProxyAddress
+	textProxyUser
+	textProxyPassword
+	textProxySave
+	textProxyWorks
+	textProxyInvalid
+	textStatusPage
+	textHelp
+	textGuides
+	textGuidesAddress
+	textReport
+	textCopyVersion
+	textVersion
 	numTexts
 )
 
@@ -140,11 +190,46 @@ var keyOfText = [numTexts]string{
 	"leave",
 	"gone",
 	"new",
+	"newWindow",
 	"find",
 	"refresh",
 	"back",
 	"go",
 	"settingsMenu",
+	"general",
+	"language",
+	"openWith",
+	"lastUsed",
+	"sidebar",
+	"signIns",
+	"lock",
+	"lockAtLaunch",
+	"off",
+	"locked",
+	"unlock",
+	"changeLock",
+	"notUnlocked",
+	"cannotUnlock",
+	"abandonTitle",
+	"abandonText",
+	"network",
+	"proxy",
+	"none",
+	"proxyEnvironment",
+	"proxyOwn",
+	"proxyAddress",
+	"proxyUser",
+	"proxyPassword",
+	"proxySave",
+	"proxyWorks",
+	"proxyInvalid",
+	"statusPage",
+	"help",
+	"guides",
+	"guidesAddress",
+	"report",
+	"copyVersion",
+	"version",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -173,11 +258,46 @@ Its credentials are deleted from the keychain. They stay valid at Cloudflare.
 Leave
 The keychain no longer has these credentials. Sign in with them again.
 New…
+New window
 Find…
 Refresh
 Back
 Go
 Settings…
+General
+Language
+Open with
+Where you left
+Sidebar
+Sign-ins
+Lock when away
+At launch too
+Off
+Flaredeck is locked
+Unlock Flaredeck
+Change when Flaredeck locks
+You were not recognised. Try again.
+This device has no passcode or other way to tell who you are. Set one up, or sign out.
+Sign out of everything?
+All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare.
+Network
+Proxy
+None
+Environment variables
+Address
+Address
+User name
+Password
+Check and save
+The proxy works
+Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5.
+Status page
+Help
+Guides
+https://nsgo.dev/cloudflare/docs/
+Report a problem
+Copy version and system
+Version
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -206,11 +326,46 @@ var textsZhHans = i18n.NewTextLines(`
 离开
 钥匙串中已经没有这些凭据，请重新登录。
 新建…
+新建窗口
 查找…
 刷新
 返回
 前往
 设置…
+通用
+语言
+启动时打开
+上次离开的页面
+侧边栏
+登录
+离开时锁定
+启动时也会锁定
+关闭
+Flaredeck 已锁定
+解锁 Flaredeck
+更改 Flaredeck 的锁定设置
+未能识别你的身份，请重试。
+这台设备没有设置密码，也没有其他方式确认你的身份。请先设置，或者退出登录。
+退出所有登录？
+所有已保存的登录都会从钥匙串中删除，没有保存的内容会丢失。凭据在 Cloudflare 仍然有效。
+网络
+代理
+不使用
+环境变量
+指定地址
+地址
+用户名
+密码
+检查并保存
+代理可用
+请输入以 http、https 或 socks5 开头的地址，例如 http://proxy.example.com:8080。
+状态页
+帮助
+使用指南
+https://nsgo.dev/zh/cloudflare/docs/
+报告问题
+复制版本和系统信息
+版本
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -286,6 +441,13 @@ func init() {
 		i18n.MessageSpec{Key: "keptOnlyNow", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notRead", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "stillKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moveUp", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moveDown", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "afterMinutes", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "proxyFailed", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "proxyNotKept", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "incident", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "incidents", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -327,6 +489,27 @@ func Supply(lang string, t Translation) {
 	}
 	if t.StillKept != nil {
 		s.StillKept = t.StillKept
+	}
+	if t.MoveUp != nil {
+		s.MoveUp = t.MoveUp
+	}
+	if t.MoveDown != nil {
+		s.MoveDown = t.MoveDown
+	}
+	if t.AfterMinutes != nil {
+		s.AfterMinutes = t.AfterMinutes
+	}
+	if t.ProxyFailed != nil {
+		s.ProxyFailed = t.ProxyFailed
+	}
+	if t.ProxyNotKept != nil {
+		s.ProxyNotKept = t.ProxyNotKept
+	}
+	if t.Incident != nil {
+		s.Incident = t.Incident
+	}
+	if t.Incidents != nil {
+		s.Incidents = t.Incidents
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -645,6 +828,13 @@ func New(cx *core.Scope) string { return textFor(cx, textNew) }
 // New is the package's New in the language of msgs.
 func (msgs Messages) New() string { return msgs.text(textNew) }
 
+// NewWindow says "New window"
+// in the language the app shows under cx.
+func NewWindow(cx *core.Scope) string { return textFor(cx, textNewWindow) }
+
+// NewWindow is the package's NewWindow in the language of msgs.
+func (msgs Messages) NewWindow() string { return msgs.text(textNewWindow) }
+
 // Find says "Find…"
 // in the language the app shows under cx.
 func Find(cx *core.Scope) string { return textFor(cx, textFind) }
@@ -679,3 +869,592 @@ func SettingsMenu(cx *core.Scope) string { return textFor(cx, textSettingsMenu) 
 
 // SettingsMenu is the package's SettingsMenu in the language of msgs.
 func (msgs Messages) SettingsMenu() string { return msgs.text(textSettingsMenu) }
+
+// General says "General"
+// in the language the app shows under cx.
+func General(cx *core.Scope) string { return textFor(cx, textGeneral) }
+
+// General is the package's General in the language of msgs.
+func (msgs Messages) General() string { return msgs.text(textGeneral) }
+
+// Language says "Language"
+// in the language the app shows under cx.
+func Language(cx *core.Scope) string { return textFor(cx, textLanguage) }
+
+// Language is the package's Language in the language of msgs.
+func (msgs Messages) Language() string { return msgs.text(textLanguage) }
+
+// OpenWith says "Open with"
+// in the language the app shows under cx.
+func OpenWith(cx *core.Scope) string { return textFor(cx, textOpenWith) }
+
+// OpenWith is the package's OpenWith in the language of msgs.
+func (msgs Messages) OpenWith() string { return msgs.text(textOpenWith) }
+
+// LastUsed says "Where you left"
+// in the language the app shows under cx.
+func LastUsed(cx *core.Scope) string { return textFor(cx, textLastUsed) }
+
+// LastUsed is the package's LastUsed in the language of msgs.
+func (msgs Messages) LastUsed() string { return msgs.text(textLastUsed) }
+
+// Sidebar says "Sidebar"
+// in the language the app shows under cx.
+func Sidebar(cx *core.Scope) string { return textFor(cx, textSidebar) }
+
+// Sidebar is the package's Sidebar in the language of msgs.
+func (msgs Messages) Sidebar() string { return msgs.text(textSidebar) }
+
+// SignIns says "Sign-ins"
+// in the language the app shows under cx.
+func SignIns(cx *core.Scope) string { return textFor(cx, textSignIns) }
+
+// SignIns is the package's SignIns in the language of msgs.
+func (msgs Messages) SignIns() string { return msgs.text(textSignIns) }
+
+// MoveUp says "Move {name} up"
+// in the language the app shows under cx.
+//
+// name is a service or a heading in the sidebar.
+func MoveUp(cx *core.Scope, name string) string { return For(cx).MoveUp(name) }
+
+// MoveUp is the package's MoveUp in the language of msgs.
+func (msgs Messages) MoveUp(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoveUp(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moveUp", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoveUp; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moveUp", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoveUp; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(name) + " up"
+		case "zh-Hans":
+			return "上移 " + name
+		}
+	}
+}
+
+// MoveDown says "Move {name} down"
+// in the language the app shows under cx.
+//
+// name is a service or a heading in the sidebar.
+func MoveDown(cx *core.Scope, name string) string { return For(cx).MoveDown(name) }
+
+// MoveDown is the package's MoveDown in the language of msgs.
+func (msgs Messages) MoveDown(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoveDown(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moveDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoveDown; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moveDown", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoveDown; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Move " + msgs.arg(name) + " down"
+		case "zh-Hans":
+			return "下移 " + name
+		}
+	}
+}
+
+// Lock says "Lock when away"
+// in the language the app shows under cx.
+func Lock(cx *core.Scope) string { return textFor(cx, textLock) }
+
+// Lock is the package's Lock in the language of msgs.
+func (msgs Messages) Lock() string { return msgs.text(textLock) }
+
+// LockAtLaunch says "At launch too"
+// in the language the app shows under cx.
+func LockAtLaunch(cx *core.Scope) string { return textFor(cx, textLockAtLaunch) }
+
+// LockAtLaunch is the package's LockAtLaunch in the language of msgs.
+func (msgs Messages) LockAtLaunch() string { return msgs.text(textLockAtLaunch) }
+
+// Off says "Off"
+// in the language the app shows under cx.
+func Off(cx *core.Scope) string { return textFor(cx, textOff) }
+
+// Off is the package's Off in the language of msgs.
+func (msgs Messages) Off() string { return msgs.text(textOff) }
+
+// AfterMinutes says "{n, plural, one {After # minute} other {After # minutes}}"
+// in the language the app shows under cx.
+func AfterMinutes(cx *core.Scope, n int) string { return For(cx).AfterMinutes(n) }
+
+// AfterMinutes is the package's AfterMinutes in the language of msgs.
+func (msgs Messages) AfterMinutes(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AfterMinutes(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "afterMinutes", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AfterMinutes; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "afterMinutes", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AfterMinutes; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("After ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" minute")
+			default:
+				b.WriteString("After ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" minutes")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 分钟后")
+			}
+			return b.String()
+		}
+	}
+}
+
+// Locked says "Flaredeck is locked"
+// in the language the app shows under cx.
+func Locked(cx *core.Scope) string { return textFor(cx, textLocked) }
+
+// Locked is the package's Locked in the language of msgs.
+func (msgs Messages) Locked() string { return msgs.text(textLocked) }
+
+// Unlock says "Unlock Flaredeck"
+// in the language the app shows under cx.
+func Unlock(cx *core.Scope) string { return textFor(cx, textUnlock) }
+
+// Unlock is the package's Unlock in the language of msgs.
+func (msgs Messages) Unlock() string { return msgs.text(textUnlock) }
+
+// ChangeLock says "Change when Flaredeck locks"
+// in the language the app shows under cx.
+func ChangeLock(cx *core.Scope) string { return textFor(cx, textChangeLock) }
+
+// ChangeLock is the package's ChangeLock in the language of msgs.
+func (msgs Messages) ChangeLock() string { return msgs.text(textChangeLock) }
+
+// NotUnlocked says "You were not recognised. Try again."
+// in the language the app shows under cx.
+func NotUnlocked(cx *core.Scope) string { return textFor(cx, textNotUnlocked) }
+
+// NotUnlocked is the package's NotUnlocked in the language of msgs.
+func (msgs Messages) NotUnlocked() string { return msgs.text(textNotUnlocked) }
+
+// CannotUnlock says "This device has no passcode or other way to tell who you are. Set one up, or sign out."
+// in the language the app shows under cx.
+func CannotUnlock(cx *core.Scope) string { return textFor(cx, textCannotUnlock) }
+
+// CannotUnlock is the package's CannotUnlock in the language of msgs.
+func (msgs Messages) CannotUnlock() string { return msgs.text(textCannotUnlock) }
+
+// AbandonTitle says "Sign out of everything?"
+// in the language the app shows under cx.
+func AbandonTitle(cx *core.Scope) string { return textFor(cx, textAbandonTitle) }
+
+// AbandonTitle is the package's AbandonTitle in the language of msgs.
+func (msgs Messages) AbandonTitle() string { return msgs.text(textAbandonTitle) }
+
+// AbandonText says "All saved sign-ins are deleted from the keychain, and what is not saved is lost. The credentials stay valid at Cloudflare."
+// in the language the app shows under cx.
+func AbandonText(cx *core.Scope) string { return textFor(cx, textAbandonText) }
+
+// AbandonText is the package's AbandonText in the language of msgs.
+func (msgs Messages) AbandonText() string { return msgs.text(textAbandonText) }
+
+// Network says "Network"
+// in the language the app shows under cx.
+func Network(cx *core.Scope) string { return textFor(cx, textNetwork) }
+
+// Network is the package's Network in the language of msgs.
+func (msgs Messages) Network() string { return msgs.text(textNetwork) }
+
+// Proxy says "Proxy"
+// in the language the app shows under cx.
+func Proxy(cx *core.Scope) string { return textFor(cx, textProxy) }
+
+// Proxy is the package's Proxy in the language of msgs.
+func (msgs Messages) Proxy() string { return msgs.text(textProxy) }
+
+// None says "None"
+// in the language the app shows under cx.
+func None(cx *core.Scope) string { return textFor(cx, textNone) }
+
+// None is the package's None in the language of msgs.
+func (msgs Messages) None() string { return msgs.text(textNone) }
+
+// ProxyEnvironment says "Environment variables"
+// in the language the app shows under cx.
+func ProxyEnvironment(cx *core.Scope) string { return textFor(cx, textProxyEnvironment) }
+
+// ProxyEnvironment is the package's ProxyEnvironment in the language of msgs.
+func (msgs Messages) ProxyEnvironment() string { return msgs.text(textProxyEnvironment) }
+
+// ProxyOwn says "Address"
+// in the language the app shows under cx.
+func ProxyOwn(cx *core.Scope) string { return textFor(cx, textProxyOwn) }
+
+// ProxyOwn is the package's ProxyOwn in the language of msgs.
+func (msgs Messages) ProxyOwn() string { return msgs.text(textProxyOwn) }
+
+// ProxyAddress says "Address"
+// in the language the app shows under cx.
+func ProxyAddress(cx *core.Scope) string { return textFor(cx, textProxyAddress) }
+
+// ProxyAddress is the package's ProxyAddress in the language of msgs.
+func (msgs Messages) ProxyAddress() string { return msgs.text(textProxyAddress) }
+
+// ProxyUser says "User name"
+// in the language the app shows under cx.
+func ProxyUser(cx *core.Scope) string { return textFor(cx, textProxyUser) }
+
+// ProxyUser is the package's ProxyUser in the language of msgs.
+func (msgs Messages) ProxyUser() string { return msgs.text(textProxyUser) }
+
+// ProxyPassword says "Password"
+// in the language the app shows under cx.
+func ProxyPassword(cx *core.Scope) string { return textFor(cx, textProxyPassword) }
+
+// ProxyPassword is the package's ProxyPassword in the language of msgs.
+func (msgs Messages) ProxyPassword() string { return msgs.text(textProxyPassword) }
+
+// ProxySave says "Check and save"
+// in the language the app shows under cx.
+func ProxySave(cx *core.Scope) string { return textFor(cx, textProxySave) }
+
+// ProxySave is the package's ProxySave in the language of msgs.
+func (msgs Messages) ProxySave() string { return msgs.text(textProxySave) }
+
+// ProxyWorks says "The proxy works"
+// in the language the app shows under cx.
+func ProxyWorks(cx *core.Scope) string { return textFor(cx, textProxyWorks) }
+
+// ProxyWorks is the package's ProxyWorks in the language of msgs.
+func (msgs Messages) ProxyWorks() string { return msgs.text(textProxyWorks) }
+
+// ProxyInvalid says "Enter an address such as http://proxy.example.com:8080, starting with http, https or socks5."
+// in the language the app shows under cx.
+func ProxyInvalid(cx *core.Scope) string { return textFor(cx, textProxyInvalid) }
+
+// ProxyInvalid is the package's ProxyInvalid in the language of msgs.
+func (msgs Messages) ProxyInvalid() string { return msgs.text(textProxyInvalid) }
+
+// ProxyFailed says "Cloudflare did not answer through this proxy. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the error.
+func ProxyFailed(cx *core.Scope, detail string) string { return For(cx).ProxyFailed(detail) }
+
+// ProxyFailed is the package's ProxyFailed in the language of msgs.
+func (msgs Messages) ProxyFailed(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProxyFailed(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "proxyFailed", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ProxyFailed; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "proxyFailed", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ProxyFailed; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare did not answer through this proxy. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "通过这个代理没有得到 Cloudflare 的回应。" + detail
+		}
+	}
+}
+
+// ProxyNotKept says "The keychain did not change the proxy's user name and password. {detail}"
+// in the language the app shows under cx.
+//
+// detail is the system's error.
+func ProxyNotKept(cx *core.Scope, detail string) string { return For(cx).ProxyNotKept(detail) }
+
+// ProxyNotKept is the package's ProxyNotKept in the language of msgs.
+func (msgs Messages) ProxyNotKept(detail string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ProxyNotKept(detail))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "proxyNotKept", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ProxyNotKept; f != nil {
+					return f(detail)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "proxyNotKept", detail); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ProxyNotKept; f != nil {
+					return f(detail)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The keychain did not change the proxy's user name and password. " + msgs.arg(detail)
+		case "zh-Hans":
+			return "钥匙串未能更改代理的用户名和密码。" + detail
+		}
+	}
+}
+
+// Incident says "Cloudflare is having a problem: {name}"
+// in the language the app shows under cx.
+//
+// name is the incident's title, in English.
+func Incident(cx *core.Scope, name string) string { return For(cx).Incident(name) }
+
+// Incident is the package's Incident in the language of msgs.
+func (msgs Messages) Incident(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Incident(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "incident", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Incident; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "incident", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Incident; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Cloudflare is having a problem: " + msgs.arg(name)
+		case "zh-Hans":
+			return "Cloudflare 出现故障：" + name
+		}
+	}
+}
+
+// Incidents says "Cloudflare is having problems: {name}, and {n, plural, one {# more} other {# more}}"
+// in the language the app shows under cx.
+//
+// name is an incident's title, in English.
+func Incidents(cx *core.Scope, name string, n int) string { return For(cx).Incidents(name, n) }
+
+// Incidents is the package's Incidents in the language of msgs.
+func (msgs Messages) Incidents(name string, n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Incidents(name, n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "incidents", name, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Incidents; f != nil {
+					return f(name, n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "incidents", name, n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Incidents; f != nil {
+					return f(name, n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			b.WriteString("Cloudflare is having problems: ")
+			b.WriteString(msgs.arg(name))
+			b.WriteString(", and ")
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" more")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			b.WriteString("Cloudflare 出现故障：")
+			b.WriteString(name)
+			b.WriteString("，另有 ")
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 起")
+			}
+			return b.String()
+		}
+	}
+}
+
+// StatusPage says "Status page"
+// in the language the app shows under cx.
+func StatusPage(cx *core.Scope) string { return textFor(cx, textStatusPage) }
+
+// StatusPage is the package's StatusPage in the language of msgs.
+func (msgs Messages) StatusPage() string { return msgs.text(textStatusPage) }
+
+// Help says "Help"
+// in the language the app shows under cx.
+func Help(cx *core.Scope) string { return textFor(cx, textHelp) }
+
+// Help is the package's Help in the language of msgs.
+func (msgs Messages) Help() string { return msgs.text(textHelp) }
+
+// Guides says "Guides"
+// in the language the app shows under cx.
+func Guides(cx *core.Scope) string { return textFor(cx, textGuides) }
+
+// Guides is the package's Guides in the language of msgs.
+func (msgs Messages) Guides() string { return msgs.text(textGuides) }
+
+// GuidesAddress says "https://nsgo.dev/cloudflare/docs/"
+// in the language the app shows under cx.
+func GuidesAddress(cx *core.Scope) string { return textFor(cx, textGuidesAddress) }
+
+// GuidesAddress is the package's GuidesAddress in the language of msgs.
+func (msgs Messages) GuidesAddress() string { return msgs.text(textGuidesAddress) }
+
+// Report says "Report a problem"
+// in the language the app shows under cx.
+func Report(cx *core.Scope) string { return textFor(cx, textReport) }
+
+// Report is the package's Report in the language of msgs.
+func (msgs Messages) Report() string { return msgs.text(textReport) }
+
+// CopyVersion says "Copy version and system"
+// in the language the app shows under cx.
+func CopyVersion(cx *core.Scope) string { return textFor(cx, textCopyVersion) }
+
+// CopyVersion is the package's CopyVersion in the language of msgs.
+func (msgs Messages) CopyVersion() string { return msgs.text(textCopyVersion) }
+
+// Version says "Version"
+// in the language the app shows under cx.
+func Version(cx *core.Scope) string { return textFor(cx, textVersion) }
+
+// Version is the package's Version in the language of msgs.
+func (msgs Messages) Version() string { return msgs.text(textVersion) }

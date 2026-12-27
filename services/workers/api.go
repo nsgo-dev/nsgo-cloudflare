@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -83,19 +85,24 @@ type Client struct {
 	// Dial opens the socket of a tail. NewClient's connects with the session's HTTP client; a test puts a fake here.
 	Dial Dialer
 
-	upkeep    socket.Upkeep
+	upkeep socket.Upkeep
+	// tags are the IDs by which the Builds API knows the scripts of an account, by their names, as List last read them.
+	tagging sync.Mutex
+	tags    map[string]map[string]string
+
 	session   *session.Session
 	scripts   *cfworkers.ScriptService
 	domains   *cfworkers.DomainService
 	routes    *cfworkers.RouteService
 	subdomain *cfworkers.SubdomainService
 	zones     *cfzones.ZoneService
+	access    *access.Client
 }
 
 // NewClient returns a client sending its requests as s.
 func NewClient(s *session.Session) *Client {
-	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
-		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...)}
+	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, tags: map[string]map[string]string{}, session: s, scripts: cfworkers.NewScriptService(s.Options()...), domains: cfworkers.NewDomainService(s.Options()...),
+		routes: cfworkers.NewRouteService(s.Options()...), subdomain: cfworkers.NewSubdomainService(s.Options()...), zones: cfzones.NewZoneService(s.Options()...), access: access.NewClient(s)}
 }
 
 // scriptPath is the API's path of script, and of what rest names under it.
@@ -113,6 +120,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 	var page struct {
 		Result []struct {
 			ID                string    `json:"id"`
+			Tag               string    `json:"tag"`
 			CreatedOn         time.Time `json:"created_on"`
 			ModifiedOn        time.Time `json:"modified_on"`
 			Handlers          []string  `json:"handlers"`
@@ -124,15 +132,19 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Script, len(page.Result))
+	list, tags := make([]Script, len(page.Result)), make(map[string]string, len(page.Result))
 	for i := range page.Result {
 		s := &page.Result[i]
+		tags[s.ID] = s.Tag
 		list[i] = Script{Name: s.ID, Created: s.CreatedOn, Modified: s.ModifiedOn, Handlers: s.Handlers, UsageModel: s.UsageModel,
 			CompatibilityDate: s.CompatibilityDate, DeployedFrom: s.LastDeployedFrom}
 	}
 	slices.SortFunc(list, func(a, b Script) int {
 		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.Name, b.Name))
 	})
+	c.tagging.Lock()
+	c.tags[accountID] = tags
+	c.tagging.Unlock()
 	return list, nil
 }
 
@@ -156,6 +168,8 @@ type Upload struct {
 	Modules []Module
 	// Assets are the files it serves, nil for none.
 	Assets *Assets
+	// KeepAssets keeps the files that the script's newest version serves, if it has any, where Assets is nil.
+	KeepAssets bool
 	// CompatibilityDate is the runtime the code was written for, as "2006-01-02". Empty keeps that of the script Publish replaces, and is today's for a new one.
 	CompatibilityDate string
 	// CompatibilityFlags turn features of the runtime on or off, such as "nodejs_compat". Nil keeps those of the script Publish replaces.
@@ -197,14 +211,58 @@ func (c *Client) current(ctx context.Context, accountID, script string) (map[str
 	return now, err
 }
 
+// UploadVersion uploads u as another version of the script of its name and returns it. It takes no traffic until Deploy gives it some; what it does not say, such as the bindings, is that of the newest version. Cloudflare cuts message, which may be empty, after 1,000 bytes.
+func (c *Client) UploadVersion(ctx context.Context, accountID string, u Upload, message string) (Version, error) {
+	now, err := c.current(ctx, accountID, u.Name)
+	if err != nil {
+		return Version{}, err
+	}
+	metadata, err := u.metadata(now, keptByVersion)
+	if err != nil {
+		return Version{}, err
+	}
+	if err := c.keepExports(ctx, accountID, u.Name, metadata); err != nil {
+		return Version{}, err
+	}
+	if message != "" {
+		metadata["annotations"] = map[string]string{"workers/message": message}
+	}
+	// Without this a binding that the newest version lost meanwhile would be left out without a word.
+	strict := url.Values{"bindings_inherit": {"strict"}}
+	var made apiVersion
+	if err := c.send(ctx, http.MethodPost, scriptPath(accountID, u.Name, "versions"), strict, accountID, u, metadata, &made); err != nil {
+		return Version{}, err
+	}
+	return made.version(), nil
+}
+
 // upload sends u in place of the script whose settings are now, nil for none, and deploys it.
 func (c *Client) upload(ctx context.Context, accountID string, u Upload, now map[string]json.RawMessage) error {
+	metadata, err := u.metadata(now, kept)
+	if err != nil {
+		return err
+	}
+	if now != nil {
+		if err := c.keepExports(ctx, accountID, u.Name, metadata); err != nil {
+			return err
+		}
+	}
+	return c.send(ctx, http.MethodPut, scriptPath(accountID, u.Name), nil, accountID, u, metadata, nil)
+}
+
+// send uploads u's files with metadata, and reads the answer into result unless it is nil.
+func (c *Client) send(ctx context.Context, method, path string, query url.Values, accountID string, u Upload, metadata map[string]any, result any) error {
 	if u.File == "" && (u.Assets == nil || len(u.Source) > 0 || len(u.Modules) > 0) {
 		return errors.New("a Worker needs a main module or static assets")
 	}
-	metadata, err := u.metadata(now)
-	if err != nil {
-		return err
+	if u.Assets == nil && u.KeepAssets {
+		has, err := c.hasAssets(ctx, accountID, u.Name)
+		if err != nil {
+			return err
+		}
+		if has {
+			metadata["keep_assets"] = true
+		}
 	}
 	if u.Assets != nil {
 		config, err := u.Assets.config()
@@ -241,18 +299,32 @@ func (c *Client) upload(ctx context.Context, accountID string, u Upload, now map
 	if err := form.Close(); err != nil {
 		return err
 	}
-	resp, err := c.session.Do(ctx, http.MethodPut, scriptPath(accountID, u.Name), nil, form.FormDataContentType(), &body)
+	resp, err := c.session.Do(ctx, method, path, query, form.FormDataContentType(), &body)
 	if err != nil {
 		return err
 	}
-	return session.Read(resp, nil)
+	if result == nil {
+		return session.Read(resp, nil)
+	}
+	return session.Read(resp, &struct {
+		Result any `json:"result"`
+	}{result})
 }
 
-// kept are the settings of a script's code that an upload has to repeat to keep.
-var kept = []string{"cache_options", "limits", "logpush", "observability", "placement", "tags", "tail_consumers", "usage_model"}
+// hasAssets reports whether the script serves static assets, which only the list of scripts tells of one without a binding to them.
+func (c *Client) hasAssets(ctx context.Context, accountID, script string) (bool, error) {
+	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}))
+	return slices.ContainsFunc(found, func(s cfworkers.ScriptListResponse) bool { return s.ID == script && s.HasAssets }), err
+}
 
-// metadata is what goes with u's files, but for the assets' token. now are the settings of the script it replaces, nil for none.
-func (u Upload) metadata(now map[string]json.RawMessage) (map[string]any, error) {
+// kept are the settings of a script's code that an upload has to repeat to keep, and keptByVersion those that a version has of its own.
+var (
+	kept          = []string{"cache_options", "limits", "logpush", "observability", "placement", "tags", "tail_consumers", "usage_model"}
+	keptByVersion = []string{"cache_options", "limits", "placement", "usage_model"}
+)
+
+// metadata is what goes with u's files, but for the assets. now are the settings of the script it replaces, nil for none, and repeat those of them to send again.
+func (u Upload) metadata(now map[string]json.RawMessage, repeat []string) (map[string]any, error) {
 	metadata := map[string]any{}
 	keep := func(key string) {
 		if raw := now[key]; len(raw) > 0 && string(raw) != "null" {
@@ -276,9 +348,12 @@ func (u Upload) metadata(now map[string]json.RawMessage) (map[string]any, error)
 	}
 	bound := []map[string]string{}
 	for _, b := range had {
-		// By name, as nobody can read a secret back to send it again. The assets' binding is u's to give.
-		if b.Type != "assets" {
+		switch {
+		case b.Type != "assets":
+			// By name, as nobody can read a secret back to send it again.
 			bound = append(bound, map[string]string{"type": "inherit", "name": b.Name})
+		case u.Assets == nil && u.KeepAssets:
+			bound = append(bound, map[string]string{"type": b.Type, "name": b.Name})
 		}
 	}
 	if u.Assets != nil && u.Assets.Binding != "" {
@@ -293,7 +368,7 @@ func (u Upload) metadata(now map[string]json.RawMessage) (map[string]any, error)
 	}
 
 	metadata["main_module"] = u.File
-	for _, key := range kept {
+	for _, key := range repeat {
 		keep(key)
 	}
 	if raw, ok := metadata["placement"].(json.RawMessage); ok {

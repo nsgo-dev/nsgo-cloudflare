@@ -32,8 +32,8 @@ func (d *detail) ruleSection(cx *core.Scope) core.Node {
 		return ui.FormSection{Title: locales.Rules(cx), TestID: "rules", Children: []core.Node{
 			core.Each(get, func(r Rule) string { return r.ID }, func(cx *core.Scope, item func() Rule, _ func() int) core.Node {
 				state := func() string { return ruleText(cx, item()) }
-				return kit.Row(ui.FormRow{TitleFunc: func() string { return item().Host }, DetailFunc: func() string { return strings.Join(item().Paths, ", ") }, Control: kit.Aside(state), TestID: "rule-" + item().ID,
-					OnPress: func() { d.editRule(core.Untracked(cx, item)) }}, state)
+				return kit.Row(ui.FormRow{TitleFunc: func() string { return item().Host }, DetailFunc: func() string { return strings.Join(item().Paths, ", ") }, Value: state, TestID: "rule-" + item().ID,
+					OnPress: func() { d.editRule(core.Untracked(cx, item)) }})
 			}),
 			ui.FormRow{Title: locales.AddRule(cx), Variant: ui.FormRowAccent, TestID: "add-rule", OnPress: func() {
 				d.editRule(Rule{Host: core.Untracked(cx, d.now).Name, Paths: []string{"*"}})
@@ -91,6 +91,7 @@ func (d *detail) ruleDialog(cx *core.Scope) core.Node {
 		if old.ID == "" {
 			title = locales.AddRule(cx)
 		}
+		var saved Rule
 		form := kit.Form{Open: f.open, Title: title, TestID: "rule-form", Reload: d.rules.Refetch,
 			Valid: func() bool {
 				r := f.result()
@@ -106,12 +107,12 @@ func (d *detail) ruleDialog(cx *core.Scope) core.Node {
 			Submit: func() func(ctx context.Context) error {
 				next, ruleset := core.Untracked(d.cx, f.result), core.Untracked(d.cx, d.now).RulesetID
 				gone, changed := locales.RuleGone(d.cx), locales.RuleChanged(d.cx)
-				return func(ctx context.Context) error {
+				return func(ctx context.Context) (err error) {
 					if next.ID == "" {
-						_, err := d.client.CreateRule(ctx, d.AccountID, ruleset, next)
+						saved, err = d.client.CreateRule(ctx, d.AccountID, ruleset, next)
 						return err
 					}
-					_, err := d.client.UpdateRule(ctx, d.AccountID, ruleset, next.ID, func(now *Rule) error {
+					saved, err = d.client.UpdateRule(ctx, d.AccountID, ruleset, next.ID, func(now *Rule) error {
 						if !now.Same(old) && !now.Same(next) {
 							return errors.New(changed)
 						}
@@ -126,6 +127,7 @@ func (d *detail) ruleDialog(cx *core.Scope) core.Node {
 			},
 			Done: func() {
 				kit.Notify(d.page.cx, locales.RuleSaved(d.page.cx))
+				kit.Put(d.cx, d.rules, saved, func(r Rule) string { return r.ID })
 				d.rules.Refetch()
 			}}
 		if old.ID != "" {

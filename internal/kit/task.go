@@ -65,6 +65,9 @@ func unsure(err error) bool {
 	if e, ok := session.AsAPIError(err); ok {
 		return e.Status >= http.StatusInternalServerError
 	}
+	if session.KindOf(err) == session.KindReadOnly {
+		return false
+	}
 	// Nothing goes out before there is a connection to a host that proved who it is.
 	if _, ok := errors.AsType[*tls.CertificateVerificationError](err); ok {
 		return false

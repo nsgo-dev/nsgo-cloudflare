@@ -114,7 +114,7 @@ func (p *deploymentPage) retry() {
 		return err
 	}, func() {
 		// The new deployment takes this one's place, so back leads to the list.
-		p.nav.Pop(1)
+		p.leave()
 		p.started(d)
 	})
 }
@@ -142,8 +142,13 @@ func (p *deploymentPage) remove() {
 		func() {
 			kit.Notify(p.cx, locales.DeploymentDeleted(p.cx))
 			p.changed()
-			p.nav.Pop(1)
+			p.leave()
 		})
+}
+
+// leave takes off the deployment's page, and the live log that may lie over it.
+func (p *deploymentPage) leave() {
+	p.nav.Remove(func(r route) bool { return r.Project == p.name && r.Deployment == p.id })
 }
 
 // host is a URL without the scheme every one here has.
@@ -255,6 +260,12 @@ func (p *deploymentPage) facts(cx *core.Scope, get func() Deployment) core.Node 
 			return detail(locales.Commit(cx), detailHash(func() string { return get().Commit }), kit.CopyButton(cx, locales.Commit(cx), func() string { return get().Commit }))
 		}},
 		detail(locales.Created(cx), detailText(func() string { return kit.Time(cx, get().Created) })),
+		core.Show{When: func() bool { return get().State == Deployed && !get().NoFunctions }, Then: func(cx *core.Scope) core.Node {
+			return ui.FormRow{Title: locales.LiveLog(cx), Variant: ui.FormRowAccent, TestID: "live-log-row", OnPress: func() {
+				d := core.Untracked(cx, get)
+				p.nav.Push(route{Project: p.name, Deployment: d.ID, Short: d.ShortID, Live: true})
+			}}
+		}},
 	}}
 }
 

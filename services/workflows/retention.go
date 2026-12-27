@@ -79,6 +79,7 @@ func (w *workflowPage) retentionDialog(cx *core.Scope) core.Node {
 		}}}
 	}
 	changed := errors.New(locales.ChangedElsewhere(cx))
+	var saved Retention
 	return kit.Form{Open: f.open, Title: locales.Retention(cx), TestID: "retention-form", Reload: w.versions.Refetch,
 		Fields: []core.Node{
 			field("retention-success", locales.CompleteOrTerminated(cx), f.success, func(r Retention) time.Duration { return r.Success }),
@@ -97,11 +98,17 @@ func (w *workflowPage) retentionDialog(cx *core.Scope) core.Node {
 					})
 					return changed
 				}
+				saved = found
 				return err
 			}
 		},
 		Done: func() {
 			kit.Notify(w.page.cx, locales.RetentionSaved(w.page.cx))
+			if versions, _ := w.versions.Get(); len(versions) > 0 {
+				versions = slices.Clone(versions)
+				versions[0].Retention = saved
+				w.versions.Mutate(versions)
+			}
 			w.versions.Refetch()
 		}}
 }

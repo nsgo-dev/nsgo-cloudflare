@@ -263,6 +263,7 @@ func (f *appForm) request() (func(ctx context.Context) error, func()) {
 			})
 			return err
 		}, func() {
+			kit.Put(f.page.cx, f.apps, kept, func(a App) string { return a.ID })
 			f.apps.Refetch()
 			// They say how many applications use them.
 			f.page.policies.Refetch()

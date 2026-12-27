@@ -49,15 +49,42 @@ They are in the menus too, and work on a tablet or phone with a keyboard.
 | Refresh the page | ⌘R | Ctrl+R |
 | Go to the page's filter | ⌘F | Ctrl+F |
 | Add something, such as a DNS record or a Worker | ⌘N | Ctrl+N |
+| Open another window | | Ctrl+Shift+N |
 | Go back a page | ⌘[ | Alt+← |
 | Show one of the first nine services | ⌘1–⌘9 | Ctrl+1–Ctrl+9 |
 | Open the settings | ⌘, | Ctrl+, |
 
 The menu greys out what the page in front does not have. **Go** lists all services.
 
-## Appearance and language
+## More than one window
 
-- **Settings**, under the sidebar, switches between **System**, **Light** and **Dark**. On a desktop, **View > Appearance** does too.
-- Flaredeck follows the system's language: Simplified Chinese or English.
+On Windows and Linux, **File > New window** opens another window with the same sign-in, at the service of the one it comes from. On a Mac, Flaredeck has one window. From there each goes its own way, so that two accounts or two services stand side by side. Closing one asks first when it has something that is not saved. Signing out and switching to another sign-in apply to all of them.
+
+## Settings
+
+**Settings** is under the sidebar and on the sign-in page, and on macOS in the Flaredeck menu.
+
+- **Appearance**: **System**, **Light** or **Dark**. On a desktop, **View > Appearance** switches it too.
+- **Language**: the system's, English or Simplified Chinese.
+- **Open with**: the service that Flaredeck starts with, or the one you left. On a phone, it starts with the list of services unless you choose one here.
+- **Lock when away**: Flaredeck asks for [who you are](signing-in.md#lock-flaredeck) at launch and after that long away.
+- **Sign-ins**: switch to another one, add one, or [sign out](signing-in.md#keep-several-sign-ins).
+- **Sidebar**: which services it shows, and in which order. The shortcuts ⌘1–⌘9 and the **Go** menu follow it.
+- **Network**: a [proxy](#use-a-proxy).
+- **Help**: these guides, where to report a problem, and the version and system to paste into the report. On a desktop, the **Help** menu has them too.
+
+### Use a proxy
+
+**Settings > Network > Proxy** is there before you sign in too.
+
+- **Environment variables**, the default, takes the proxy that `HTTPS_PROXY` and `NO_PROXY` name. An app opened from the Dock or the Start menu usually has neither.
+- **Address** takes the one you enter, starting with `http://`, `https://` or `socks5://`, and a user name and a password where it needs them. **Check and save** asks Cloudflare for its public IP ranges through it, without your credentials, and keeps the address when that works. The user name and the password go to the system's keychain.
+- **None** goes straight to Cloudflare, whatever the environment says.
+
+Flaredeck does not read the proxy of the system's network settings.
+
+## When Cloudflare has a problem
+
+While Cloudflare is working on an incident, a line at the top of the window names it and leads to [its status page](https://www.cloudflarestatus.com). Closing the line hides it until there is another one. Flaredeck asks the status page every five minutes while it is in front, without your credentials.
 
 Next: [sign in](signing-in.md) to your own account.

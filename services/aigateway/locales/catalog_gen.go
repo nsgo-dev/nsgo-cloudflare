@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -54,12 +55,27 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"NameRule":  {"max_"},
-	"PerSpan":   {"span"},
-	"Rate":      {"n", "interval"},
-	"InOut":     {"input", "output"},
-	"SaveNamed": {"name"},
-	"Shown":     {"shown", "size"},
+	"NameRule":            {"max_"},
+	"PerSpan":             {"span"},
+	"Rate":                {"n", "interval"},
+	"InOut":               {"input", "output"},
+	"SaveNamed":           {"name"},
+	"Shown":               {"shown", "size"},
+	"Took":                {"tokens", "cost"},
+	"DelayRule":           {"max_"},
+	"LogLimitRule":        {"min_", "max_"},
+	"InWhat":              {"hazard", "where"},
+	"Profiles":            {"n"},
+	"Spend":               {"amount", "interval"},
+	"AliasNote":           {"header", "alias"},
+	"ReplaceKeyOf":        {"name"},
+	"DeleteKeyOf":         {"name"},
+	"KeyName":             {"provider", "alias"},
+	"LastUsed":            {"date"},
+	"MoreFor":             {"name"},
+	"SecretTaken":         {"name"},
+	"SecretLeft":          {"name"},
+	"DeleteTheseLogsText": {"filters"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -67,13 +83,28 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts     map[string]string
-	NameRule  func(max_ int) string
-	PerSpan   func(span string) string
-	Rate      func(n string, interval string) string
-	InOut     func(input string, output string) string
-	SaveNamed func(name string) string
-	Shown     func(shown string, size string) string
+	Texts               map[string]string
+	NameRule            func(max_ int) string
+	PerSpan             func(span string) string
+	Rate                func(n string, interval string) string
+	InOut               func(input string, output string) string
+	SaveNamed           func(name string) string
+	Shown               func(shown string, size string) string
+	Took                func(tokens string, cost string) string
+	DelayRule           func(max_ int) string
+	LogLimitRule        func(min_ int, max_ int) string
+	InWhat              func(hazard string, where string) string
+	Profiles            func(n int) string
+	Spend               func(amount string, interval string) string
+	AliasNote           func(header string, alias string) string
+	ReplaceKeyOf        func(name string) string
+	DeleteKeyOf         func(name string) string
+	KeyName             func(provider string, alias string) string
+	LastUsed            func(date string) string
+	MoreFor             func(name string) string
+	SecretTaken         func(name string) string
+	SecretLeft          func(name string) string
+	DeleteTheseLogsText func(filters string) string
 }
 
 var supplyMu sync.Mutex
@@ -85,7 +116,6 @@ const (
 	textTitle = iota
 	textAdd
 	textAdded
-	textEdit
 	textSaved
 	textNone
 	textName
@@ -135,7 +165,6 @@ const (
 	textNoLogs
 	textNoMatch
 	textLogsOff
-	textLogsElsewhere
 	textLearnMore
 	textRestApi
 	textBaseURL
@@ -151,6 +180,96 @@ const (
 	textLogID
 	textMetadata
 	textLimitRule
+	textSearchLogs
+	textPeriod
+	textAnyTime
+	textLastHour
+	textLastDay
+	textLastWeek
+	textLastMonth
+	textLogsLocked
+	textLogsLockedText
+	textAllGateways
+	textEvent
+	textAnalytics
+	textErrors
+	textCacheRate
+	textCountBy
+	textProviders
+	textModels
+	textUnnamed
+	textSettings
+	textChangedElsewhere
+	textDiscardTitle
+	textDiscard
+	textRetries
+	textAttempts
+	textDelay
+	textBackoff
+	textBackoffConstant
+	textBackoffLinear
+	textBackoffExponential
+	textLogLimit
+	textPlanLimit
+	textWhenFull
+	textStopKeeping
+	textDeleteOldest
+	textGuardrails
+	textGuardrailsCost
+	textPrompts
+	textAnswers
+	textAllHazards
+	textIgnore
+	textFlag
+	textBlock
+	textMixed
+	textHazardInjection
+	textHazardViolent
+	textHazardNonviolent
+	textHazardSexCrimes
+	textHazardChild
+	textHazardDefamation
+	textHazardAdvice
+	textHazardPrivacy
+	textHazardProperty
+	textHazardWeapons
+	textHazardHate
+	textHazardSelfharm
+	textHazardSexual
+	textHazardElections
+	textHazardCode
+	textInDashboard
+	textDlp
+	textSpendLimit
+	textKeys
+	textNoKeys
+	textAddKey
+	textAddProviderKey
+	textKeyAdded
+	textChooseProvider
+	textAlias
+	textAliasRule
+	textKey
+	textOpenWithKey
+	textReplaceKey
+	textReplace
+	textKeyReplaced
+	textDeleteKey
+	textDeleteKeyText
+	textDeleteRoleText
+	textKeyDeleted
+	textNoStore
+	textKeyLocked
+	textDeleteLogs
+	textDeleteLogsSearch
+	textDeleteAllLogs
+	textDeleteAllLogsText
+	textDeleteTheseLogs
+	textFilterIgnored
+	textLogsDeleted
+	textRating
+	textGoodAnswer
+	textBadAnswer
 	numTexts
 )
 
@@ -160,7 +279,6 @@ var keyOfText = [numTexts]string{
 	"title",
 	"add",
 	"added",
-	"edit",
 	"saved",
 	"none",
 	"name",
@@ -210,7 +328,6 @@ var keyOfText = [numTexts]string{
 	"noLogs",
 	"noMatch",
 	"logsOff",
-	"logsElsewhere",
 	"learnMore",
 	"restApi",
 	"baseURL",
@@ -226,6 +343,96 @@ var keyOfText = [numTexts]string{
 	"logID",
 	"metadata",
 	"limitRule",
+	"searchLogs",
+	"period",
+	"anyTime",
+	"lastHour",
+	"lastDay",
+	"lastWeek",
+	"lastMonth",
+	"logsLocked",
+	"logsLockedText",
+	"allGateways",
+	"event",
+	"analytics",
+	"errors",
+	"cacheRate",
+	"countBy",
+	"providers",
+	"models",
+	"unnamed",
+	"settings",
+	"changedElsewhere",
+	"discardTitle",
+	"discard",
+	"retries",
+	"attempts",
+	"delay",
+	"backoff",
+	"backoffConstant",
+	"backoffLinear",
+	"backoffExponential",
+	"logLimit",
+	"planLimit",
+	"whenFull",
+	"stopKeeping",
+	"deleteOldest",
+	"guardrails",
+	"guardrailsCost",
+	"prompts",
+	"answers",
+	"allHazards",
+	"ignore",
+	"flag",
+	"block",
+	"mixed",
+	"hazardInjection",
+	"hazardViolent",
+	"hazardNonviolent",
+	"hazardSexCrimes",
+	"hazardChild",
+	"hazardDefamation",
+	"hazardAdvice",
+	"hazardPrivacy",
+	"hazardProperty",
+	"hazardWeapons",
+	"hazardHate",
+	"hazardSelfharm",
+	"hazardSexual",
+	"hazardElections",
+	"hazardCode",
+	"inDashboard",
+	"dlp",
+	"spendLimit",
+	"keys",
+	"noKeys",
+	"addKey",
+	"addProviderKey",
+	"keyAdded",
+	"chooseProvider",
+	"alias",
+	"aliasRule",
+	"key",
+	"openWithKey",
+	"replaceKey",
+	"replace",
+	"keyReplaced",
+	"deleteKey",
+	"deleteKeyText",
+	"deleteRoleText",
+	"keyDeleted",
+	"noStore",
+	"keyLocked",
+	"deleteLogs",
+	"deleteLogsSearch",
+	"deleteAllLogs",
+	"deleteAllLogsText",
+	"deleteTheseLogs",
+	"filterIgnored",
+	"logsDeleted",
+	"rating",
+	"goodAnswer",
+	"badAnswer",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -233,7 +440,6 @@ var textsEn = i18n.NewTextLines(`
 AI Gateway
 Add gateway
 Gateway added
-Edit gateway
 Gateway saved
 No gateways
 Name
@@ -283,7 +489,6 @@ Any cache
 No logs
 No logs match
 This gateway keeps no logs
-Accounts new to AI Gateway since September 24, 2026 find them in Workers Logs.
 Learn more
 Cloudflare API
 Base URL
@@ -299,6 +504,96 @@ Path
 Log ID
 Metadata
 Enter a whole number, or nothing for no limit.
+Search logs
+Period
+Any time
+Last hour
+Last 24 hours
+Last 7 days
+Last 30 days
+These logs are in Workers Logs
+To see them, sign in with a token that has the permission Workers Observability: Read.
+Workers Logs does not say which gateway each request went through, so these are of all of them.
+Event
+Analytics
+Errors
+Cache rate
+Count by
+Providers
+Models
+Not named
+Settings
+Someone else changed the same setting. Go back, refresh, then try again.
+Discard your changes?
+Discard
+Retries
+Retries of a failed request
+Delay in seconds
+Backoff
+Constant
+Linear
+Exponential
+Logs to keep
+The plan's limit
+When there are as many
+Keep no new logs
+Delete the oldest logs
+Guardrails
+Models on Workers AI check for these, and are billed there.
+Prompts
+Answers
+All content hazards
+Ignore
+Flag
+Block
+Mixed
+Prompt injection
+Violent crimes
+Non-violent crimes
+Sex-related crimes
+Child sexual exploitation
+Defamation
+Specialized advice
+Privacy
+Intellectual property
+Indiscriminate weapons
+Hate
+Suicide and self-harm
+Sexual content
+Elections
+Code interpreter abuse
+Set in the dashboard
+Data loss prevention
+Spend limit
+Keys
+No provider keys
+Add key
+Add provider key
+Key added
+Choose a provider
+Alias
+Use letters, digits, _ and hyphens.
+Key
+This gateway is open to anyone, who could then use this key. Require a Cloudflare token in its settings first.
+Replace key…
+Replace
+Key replaced
+Delete key…
+Its secret in the Secrets Store goes too. Requests that rely on it fail from then on.
+Requests that rely on it fail from then on.
+Key deleted
+This account has no Secrets Store. Create it on the page Secrets Store first.
+This needs the permissions AI Gateway: Edit and Secrets Store: Edit.
+Delete logs…
+Delete logs (not by a search)
+Delete all logs of this gateway?
+Their requests and responses go with them. This cannot be undone.
+Delete the logs that match?
+Cloudflare does not find the same logs by these filters, so nothing was deleted.
+Logs deleted
+Rating
+Good answer
+Bad answer
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -306,7 +601,6 @@ var textsZhHans = i18n.NewTextLines(`
 AI Gateway
 添加网关
 网关已添加
-编辑网关
 网关已保存
 没有网关
 名称
@@ -356,7 +650,6 @@ Token
 没有日志
 没有匹配的日志
 此网关不保留日志
-2026 年 9 月 24 日起开始使用 AI Gateway 的账户，日志在 Workers Logs 中。
 了解更多
 Cloudflare API
 基础 URL
@@ -372,6 +665,96 @@ OpenAI 兼容，任何提供商
 日志 ID
 元数据
 请输入整数，留空表示不限制。
+搜索日志
+时间段
+任何时间
+过去 1 小时
+过去 24 小时
+过去 7 天
+过去 30 天
+这些日志在 Workers Logs 中
+要查看它们，请使用具有 Workers Observability: Read 权限的令牌登录。
+Workers Logs 未说明每个请求经过哪个网关，因此这里是所有网关的请求。
+事件
+分析
+错误
+缓存率
+统计方式
+提供商
+模型
+未注明
+设置
+其他人更改了同一项设置。请返回并刷新，然后重试。
+放弃更改？
+放弃
+重试
+请求失败后的重试次数
+间隔（秒）
+退避方式
+固定
+线性
+指数
+保留的日志数
+套餐的上限
+达到上限时
+不再保留新日志
+删除最旧的日志
+护栏
+由 Workers AI 上的模型检查，费用计入 Workers AI。
+提示
+回答
+所有内容危害
+忽略
+标记
+阻止
+不一致
+提示注入
+暴力犯罪
+非暴力犯罪
+性犯罪
+儿童性剥削
+诽谤
+专业建议
+隐私
+知识产权
+大规模杀伤性武器
+仇恨
+自杀与自残
+色情内容
+选举
+滥用代码解释器
+在控制台中设置
+数据丢失防护
+消费限额
+密钥
+没有提供商密钥
+添加密钥
+添加提供商密钥
+密钥已添加
+选择提供商
+别名
+请使用字母、数字、_ 和连字符。
+密钥
+此网关对所有人开放，任何人都能使用这个密钥。请先在设置中要求 Cloudflare 令牌。
+替换密钥…
+替换
+密钥已替换
+删除密钥…
+它也会从 Secrets Store 中删除。依赖它的请求随即会失败。
+依赖它的请求随即会失败。
+密钥已删除
+此账户没有 Secrets Store。请先在 Secrets Store 页面创建。
+此操作需要 AI Gateway: Edit 和 Secrets Store: Edit 权限。
+删除日志…
+删除日志（不支持按搜索删除）
+删除此网关的所有日志？
+其中的请求和响应也会一并删除。此操作无法撤销。
+删除匹配的日志？
+Cloudflare 按这些筛选条件找到的日志不一致，因此没有删除任何内容。
+日志已删除
+评价
+回答得好
+回答得不好
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -450,6 +833,21 @@ func init() {
 		i18n.MessageSpec{Key: "inOut", Params: []i18n.Param{{Name: "input", Kind: i18n.ParamString}, {Name: "output", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "shown", Params: []i18n.Param{{Name: "shown", Kind: i18n.ParamString}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "took", Params: []i18n.Param{{Name: "tokens", Kind: i18n.ParamString}, {Name: "cost", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "delayRule", Params: []i18n.Param{{Name: "max", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "logLimitRule", Params: []i18n.Param{{Name: "min", Kind: i18n.ParamInt}, {Name: "max", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "inWhat", Params: []i18n.Param{{Name: "hazard", Kind: i18n.ParamString}, {Name: "where", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "profiles", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "spend", Params: []i18n.Param{{Name: "amount", Kind: i18n.ParamString}, {Name: "interval", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "aliasNote", Params: []i18n.Param{{Name: "header", Kind: i18n.ParamString}, {Name: "alias", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "replaceKeyOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteKeyOf", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "keyName", Params: []i18n.Param{{Name: "provider", Kind: i18n.ParamString}, {Name: "alias", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "lastUsed", Params: []i18n.Param{{Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "secretTaken", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "secretLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteTheseLogsText", Params: []i18n.Param{{Name: "filters", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -501,6 +899,51 @@ func Supply(lang string, t Translation) {
 	if t.Shown != nil {
 		s.Shown = t.Shown
 	}
+	if t.Took != nil {
+		s.Took = t.Took
+	}
+	if t.DelayRule != nil {
+		s.DelayRule = t.DelayRule
+	}
+	if t.LogLimitRule != nil {
+		s.LogLimitRule = t.LogLimitRule
+	}
+	if t.InWhat != nil {
+		s.InWhat = t.InWhat
+	}
+	if t.Profiles != nil {
+		s.Profiles = t.Profiles
+	}
+	if t.Spend != nil {
+		s.Spend = t.Spend
+	}
+	if t.AliasNote != nil {
+		s.AliasNote = t.AliasNote
+	}
+	if t.ReplaceKeyOf != nil {
+		s.ReplaceKeyOf = t.ReplaceKeyOf
+	}
+	if t.DeleteKeyOf != nil {
+		s.DeleteKeyOf = t.DeleteKeyOf
+	}
+	if t.KeyName != nil {
+		s.KeyName = t.KeyName
+	}
+	if t.LastUsed != nil {
+		s.LastUsed = t.LastUsed
+	}
+	if t.MoreFor != nil {
+		s.MoreFor = t.MoreFor
+	}
+	if t.SecretTaken != nil {
+		s.SecretTaken = t.SecretTaken
+	}
+	if t.SecretLeft != nil {
+		s.SecretLeft = t.SecretLeft
+	}
+	if t.DeleteTheseLogsText != nil {
+		s.DeleteTheseLogsText = t.DeleteTheseLogsText
+	}
 	next[lang] = s
 	supplied.Store(&next)
 	Catalog.Add(lang)
@@ -535,13 +978,6 @@ func Added(cx *core.Scope) string { return textFor(cx, textAdded) }
 
 // Added is the package's Added in the language of msgs.
 func (msgs Messages) Added() string { return msgs.text(textAdded) }
-
-// Edit says "Edit gateway"
-// in the language the app shows under cx.
-func Edit(cx *core.Scope) string { return textFor(cx, textEdit) }
-
-// Edit is the package's Edit in the language of msgs.
-func (msgs Messages) Edit() string { return msgs.text(textEdit) }
 
 // Saved says "Gateway saved"
 // in the language the app shows under cx.
@@ -1066,13 +1502,6 @@ func LogsOff(cx *core.Scope) string { return textFor(cx, textLogsOff) }
 // LogsOff is the package's LogsOff in the language of msgs.
 func (msgs Messages) LogsOff() string { return msgs.text(textLogsOff) }
 
-// LogsElsewhere says "Accounts new to AI Gateway since September 24, 2026 find them in Workers Logs."
-// in the language the app shows under cx.
-func LogsElsewhere(cx *core.Scope) string { return textFor(cx, textLogsElsewhere) }
-
-// LogsElsewhere is the package's LogsElsewhere in the language of msgs.
-func (msgs Messages) LogsElsewhere() string { return msgs.text(textLogsElsewhere) }
-
 // LearnMore says "Learn more"
 // in the language the app shows under cx.
 func LearnMore(cx *core.Scope) string { return textFor(cx, textLearnMore) }
@@ -1263,3 +1692,1313 @@ func LimitRule(cx *core.Scope) string { return textFor(cx, textLimitRule) }
 
 // LimitRule is the package's LimitRule in the language of msgs.
 func (msgs Messages) LimitRule() string { return msgs.text(textLimitRule) }
+
+// SearchLogs says "Search logs"
+// in the language the app shows under cx.
+func SearchLogs(cx *core.Scope) string { return textFor(cx, textSearchLogs) }
+
+// SearchLogs is the package's SearchLogs in the language of msgs.
+func (msgs Messages) SearchLogs() string { return msgs.text(textSearchLogs) }
+
+// Period says "Period"
+// in the language the app shows under cx.
+func Period(cx *core.Scope) string { return textFor(cx, textPeriod) }
+
+// Period is the package's Period in the language of msgs.
+func (msgs Messages) Period() string { return msgs.text(textPeriod) }
+
+// AnyTime says "Any time"
+// in the language the app shows under cx.
+func AnyTime(cx *core.Scope) string { return textFor(cx, textAnyTime) }
+
+// AnyTime is the package's AnyTime in the language of msgs.
+func (msgs Messages) AnyTime() string { return msgs.text(textAnyTime) }
+
+// LastHour says "Last hour"
+// in the language the app shows under cx.
+func LastHour(cx *core.Scope) string { return textFor(cx, textLastHour) }
+
+// LastHour is the package's LastHour in the language of msgs.
+func (msgs Messages) LastHour() string { return msgs.text(textLastHour) }
+
+// LastDay says "Last 24 hours"
+// in the language the app shows under cx.
+func LastDay(cx *core.Scope) string { return textFor(cx, textLastDay) }
+
+// LastDay is the package's LastDay in the language of msgs.
+func (msgs Messages) LastDay() string { return msgs.text(textLastDay) }
+
+// LastWeek says "Last 7 days"
+// in the language the app shows under cx.
+func LastWeek(cx *core.Scope) string { return textFor(cx, textLastWeek) }
+
+// LastWeek is the package's LastWeek in the language of msgs.
+func (msgs Messages) LastWeek() string { return msgs.text(textLastWeek) }
+
+// LastMonth says "Last 30 days"
+// in the language the app shows under cx.
+func LastMonth(cx *core.Scope) string { return textFor(cx, textLastMonth) }
+
+// LastMonth is the package's LastMonth in the language of msgs.
+func (msgs Messages) LastMonth() string { return msgs.text(textLastMonth) }
+
+// LogsLocked says "These logs are in Workers Logs"
+// in the language the app shows under cx.
+func LogsLocked(cx *core.Scope) string { return textFor(cx, textLogsLocked) }
+
+// LogsLocked is the package's LogsLocked in the language of msgs.
+func (msgs Messages) LogsLocked() string { return msgs.text(textLogsLocked) }
+
+// LogsLockedText says "To see them, sign in with a token that has the permission Workers Observability: Read."
+// in the language the app shows under cx.
+func LogsLockedText(cx *core.Scope) string { return textFor(cx, textLogsLockedText) }
+
+// LogsLockedText is the package's LogsLockedText in the language of msgs.
+func (msgs Messages) LogsLockedText() string { return msgs.text(textLogsLockedText) }
+
+// AllGateways says "Workers Logs does not say which gateway each request went through, so these are of all of them."
+// in the language the app shows under cx.
+func AllGateways(cx *core.Scope) string { return textFor(cx, textAllGateways) }
+
+// AllGateways is the package's AllGateways in the language of msgs.
+func (msgs Messages) AllGateways() string { return msgs.text(textAllGateways) }
+
+// Event says "Event"
+// in the language the app shows under cx.
+func Event(cx *core.Scope) string { return textFor(cx, textEvent) }
+
+// Event is the package's Event in the language of msgs.
+func (msgs Messages) Event() string { return msgs.text(textEvent) }
+
+// Analytics says "Analytics"
+// in the language the app shows under cx.
+func Analytics(cx *core.Scope) string { return textFor(cx, textAnalytics) }
+
+// Analytics is the package's Analytics in the language of msgs.
+func (msgs Messages) Analytics() string { return msgs.text(textAnalytics) }
+
+// Errors says "Errors"
+// in the language the app shows under cx.
+func Errors(cx *core.Scope) string { return textFor(cx, textErrors) }
+
+// Errors is the package's Errors in the language of msgs.
+func (msgs Messages) Errors() string { return msgs.text(textErrors) }
+
+// CacheRate says "Cache rate"
+// in the language the app shows under cx.
+func CacheRate(cx *core.Scope) string { return textFor(cx, textCacheRate) }
+
+// CacheRate is the package's CacheRate in the language of msgs.
+func (msgs Messages) CacheRate() string { return msgs.text(textCacheRate) }
+
+// CountBy says "Count by"
+// in the language the app shows under cx.
+func CountBy(cx *core.Scope) string { return textFor(cx, textCountBy) }
+
+// CountBy is the package's CountBy in the language of msgs.
+func (msgs Messages) CountBy() string { return msgs.text(textCountBy) }
+
+// Providers says "Providers"
+// in the language the app shows under cx.
+func Providers(cx *core.Scope) string { return textFor(cx, textProviders) }
+
+// Providers is the package's Providers in the language of msgs.
+func (msgs Messages) Providers() string { return msgs.text(textProviders) }
+
+// Models says "Models"
+// in the language the app shows under cx.
+func Models(cx *core.Scope) string { return textFor(cx, textModels) }
+
+// Models is the package's Models in the language of msgs.
+func (msgs Messages) Models() string { return msgs.text(textModels) }
+
+// Took says "{tokens} tokens · {cost}"
+// in the language the app shows under cx.
+//
+// What the requests for a model took; both are written already.
+func Took(cx *core.Scope, tokens string, cost string) string { return For(cx).Took(tokens, cost) }
+
+// Took is the package's Took in the language of msgs.
+func (msgs Messages) Took(tokens string, cost string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Took(tokens, cost))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "took", tokens, cost); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Took; f != nil {
+					return f(tokens, cost)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "took", tokens, cost); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Took; f != nil {
+					return f(tokens, cost)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(tokens) + " tokens · " + msgs.arg(cost)
+		case "zh-Hans":
+			return tokens + " 个 token · " + cost
+		}
+	}
+}
+
+// Unnamed says "Not named"
+// in the language the app shows under cx.
+func Unnamed(cx *core.Scope) string { return textFor(cx, textUnnamed) }
+
+// Unnamed is the package's Unnamed in the language of msgs.
+func (msgs Messages) Unnamed() string { return msgs.text(textUnnamed) }
+
+// Settings says "Settings"
+// in the language the app shows under cx.
+func Settings(cx *core.Scope) string { return textFor(cx, textSettings) }
+
+// Settings is the package's Settings in the language of msgs.
+func (msgs Messages) Settings() string { return msgs.text(textSettings) }
+
+// ChangedElsewhere says "Someone else changed the same setting. Go back, refresh, then try again."
+// in the language the app shows under cx.
+func ChangedElsewhere(cx *core.Scope) string { return textFor(cx, textChangedElsewhere) }
+
+// ChangedElsewhere is the package's ChangedElsewhere in the language of msgs.
+func (msgs Messages) ChangedElsewhere() string { return msgs.text(textChangedElsewhere) }
+
+// DiscardTitle says "Discard your changes?"
+// in the language the app shows under cx.
+func DiscardTitle(cx *core.Scope) string { return textFor(cx, textDiscardTitle) }
+
+// DiscardTitle is the package's DiscardTitle in the language of msgs.
+func (msgs Messages) DiscardTitle() string { return msgs.text(textDiscardTitle) }
+
+// Discard says "Discard"
+// in the language the app shows under cx.
+func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
+
+// Discard is the package's Discard in the language of msgs.
+func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// Retries says "Retries"
+// in the language the app shows under cx.
+func Retries(cx *core.Scope) string { return textFor(cx, textRetries) }
+
+// Retries is the package's Retries in the language of msgs.
+func (msgs Messages) Retries() string { return msgs.text(textRetries) }
+
+// Attempts says "Retries of a failed request"
+// in the language the app shows under cx.
+func Attempts(cx *core.Scope) string { return textFor(cx, textAttempts) }
+
+// Attempts is the package's Attempts in the language of msgs.
+func (msgs Messages) Attempts() string { return msgs.text(textAttempts) }
+
+// Delay says "Delay in seconds"
+// in the language the app shows under cx.
+func Delay(cx *core.Scope) string { return textFor(cx, textDelay) }
+
+// Delay is the package's Delay in the language of msgs.
+func (msgs Messages) Delay() string { return msgs.text(textDelay) }
+
+// DelayRule says "Enter 0 to {max, number} seconds."
+// in the language the app shows under cx.
+func DelayRule(cx *core.Scope, max_ int) string { return For(cx).DelayRule(max_) }
+
+// DelayRule is the package's DelayRule in the language of msgs.
+func (msgs Messages) DelayRule(max_ int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DelayRule(max_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "delayRule", max_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DelayRule; f != nil {
+					return f(max_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "delayRule", max_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DelayRule; f != nil {
+					return f(max_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Enter 0 to " + msgs.arg(i18n.FormatNumber("en", float64(max_))) + " seconds."
+		case "zh-Hans":
+			return "请输入 0 到 " + i18n.FormatNumber("zh-Hans", float64(max_)) + " 之间的秒数。"
+		}
+	}
+}
+
+// Backoff says "Backoff"
+// in the language the app shows under cx.
+func Backoff(cx *core.Scope) string { return textFor(cx, textBackoff) }
+
+// Backoff is the package's Backoff in the language of msgs.
+func (msgs Messages) Backoff() string { return msgs.text(textBackoff) }
+
+// BackoffConstant says "Constant"
+// in the language the app shows under cx.
+func BackoffConstant(cx *core.Scope) string { return textFor(cx, textBackoffConstant) }
+
+// BackoffConstant is the package's BackoffConstant in the language of msgs.
+func (msgs Messages) BackoffConstant() string { return msgs.text(textBackoffConstant) }
+
+// BackoffLinear says "Linear"
+// in the language the app shows under cx.
+func BackoffLinear(cx *core.Scope) string { return textFor(cx, textBackoffLinear) }
+
+// BackoffLinear is the package's BackoffLinear in the language of msgs.
+func (msgs Messages) BackoffLinear() string { return msgs.text(textBackoffLinear) }
+
+// BackoffExponential says "Exponential"
+// in the language the app shows under cx.
+func BackoffExponential(cx *core.Scope) string { return textFor(cx, textBackoffExponential) }
+
+// BackoffExponential is the package's BackoffExponential in the language of msgs.
+func (msgs Messages) BackoffExponential() string { return msgs.text(textBackoffExponential) }
+
+// LogLimit says "Logs to keep"
+// in the language the app shows under cx.
+func LogLimit(cx *core.Scope) string { return textFor(cx, textLogLimit) }
+
+// LogLimit is the package's LogLimit in the language of msgs.
+func (msgs Messages) LogLimit() string { return msgs.text(textLogLimit) }
+
+// LogLimitRule says "Enter {min, number} to {max, number}, or nothing for the plan's limit."
+// in the language the app shows under cx.
+func LogLimitRule(cx *core.Scope, min_ int, max_ int) string { return For(cx).LogLimitRule(min_, max_) }
+
+// LogLimitRule is the package's LogLimitRule in the language of msgs.
+func (msgs Messages) LogLimitRule(min_ int, max_ int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LogLimitRule(min_, max_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "logLimitRule", min_, max_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LogLimitRule; f != nil {
+					return f(min_, max_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "logLimitRule", min_, max_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LogLimitRule; f != nil {
+					return f(min_, max_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Enter " + msgs.arg(i18n.FormatNumber("en", float64(min_))) + " to " + msgs.arg(i18n.FormatNumber("en", float64(max_))) + ", or nothing for the plan's limit."
+		case "zh-Hans":
+			return "请输入 " + i18n.FormatNumber("zh-Hans", float64(min_)) + " 到 " + i18n.FormatNumber("zh-Hans", float64(max_)) + "，留空表示使用套餐的上限。"
+		}
+	}
+}
+
+// PlanLimit says "The plan's limit"
+// in the language the app shows under cx.
+func PlanLimit(cx *core.Scope) string { return textFor(cx, textPlanLimit) }
+
+// PlanLimit is the package's PlanLimit in the language of msgs.
+func (msgs Messages) PlanLimit() string { return msgs.text(textPlanLimit) }
+
+// WhenFull says "When there are as many"
+// in the language the app shows under cx.
+func WhenFull(cx *core.Scope) string { return textFor(cx, textWhenFull) }
+
+// WhenFull is the package's WhenFull in the language of msgs.
+func (msgs Messages) WhenFull() string { return msgs.text(textWhenFull) }
+
+// StopKeeping says "Keep no new logs"
+// in the language the app shows under cx.
+func StopKeeping(cx *core.Scope) string { return textFor(cx, textStopKeeping) }
+
+// StopKeeping is the package's StopKeeping in the language of msgs.
+func (msgs Messages) StopKeeping() string { return msgs.text(textStopKeeping) }
+
+// DeleteOldest says "Delete the oldest logs"
+// in the language the app shows under cx.
+func DeleteOldest(cx *core.Scope) string { return textFor(cx, textDeleteOldest) }
+
+// DeleteOldest is the package's DeleteOldest in the language of msgs.
+func (msgs Messages) DeleteOldest() string { return msgs.text(textDeleteOldest) }
+
+// Guardrails says "Guardrails"
+// in the language the app shows under cx.
+func Guardrails(cx *core.Scope) string { return textFor(cx, textGuardrails) }
+
+// Guardrails is the package's Guardrails in the language of msgs.
+func (msgs Messages) Guardrails() string { return msgs.text(textGuardrails) }
+
+// GuardrailsCost says "Models on Workers AI check for these, and are billed there."
+// in the language the app shows under cx.
+func GuardrailsCost(cx *core.Scope) string { return textFor(cx, textGuardrailsCost) }
+
+// GuardrailsCost is the package's GuardrailsCost in the language of msgs.
+func (msgs Messages) GuardrailsCost() string { return msgs.text(textGuardrailsCost) }
+
+// Prompts says "Prompts"
+// in the language the app shows under cx.
+func Prompts(cx *core.Scope) string { return textFor(cx, textPrompts) }
+
+// Prompts is the package's Prompts in the language of msgs.
+func (msgs Messages) Prompts() string { return msgs.text(textPrompts) }
+
+// Answers says "Answers"
+// in the language the app shows under cx.
+func Answers(cx *core.Scope) string { return textFor(cx, textAnswers) }
+
+// Answers is the package's Answers in the language of msgs.
+func (msgs Messages) Answers() string { return msgs.text(textAnswers) }
+
+// InWhat says "{hazard}, {where}"
+// in the language the app shows under cx.
+//
+// The name of a choice: what to look for, in prompts or in answers.
+func InWhat(cx *core.Scope, hazard string, where string) string { return For(cx).InWhat(hazard, where) }
+
+// InWhat is the package's InWhat in the language of msgs.
+func (msgs Messages) InWhat(hazard string, where string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.InWhat(hazard, where))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "inWhat", hazard, where); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].InWhat; f != nil {
+					return f(hazard, where)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "inWhat", hazard, where); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].InWhat; f != nil {
+					return f(hazard, where)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(hazard) + ", " + msgs.arg(where)
+		case "zh-Hans":
+			return hazard + "，" + where
+		}
+	}
+}
+
+// AllHazards says "All content hazards"
+// in the language the app shows under cx.
+func AllHazards(cx *core.Scope) string { return textFor(cx, textAllHazards) }
+
+// AllHazards is the package's AllHazards in the language of msgs.
+func (msgs Messages) AllHazards() string { return msgs.text(textAllHazards) }
+
+// Ignore says "Ignore"
+// in the language the app shows under cx.
+func Ignore(cx *core.Scope) string { return textFor(cx, textIgnore) }
+
+// Ignore is the package's Ignore in the language of msgs.
+func (msgs Messages) Ignore() string { return msgs.text(textIgnore) }
+
+// Flag says "Flag"
+// in the language the app shows under cx.
+func Flag(cx *core.Scope) string { return textFor(cx, textFlag) }
+
+// Flag is the package's Flag in the language of msgs.
+func (msgs Messages) Flag() string { return msgs.text(textFlag) }
+
+// Block says "Block"
+// in the language the app shows under cx.
+func Block(cx *core.Scope) string { return textFor(cx, textBlock) }
+
+// Block is the package's Block in the language of msgs.
+func (msgs Messages) Block() string { return msgs.text(textBlock) }
+
+// Mixed says "Mixed"
+// in the language the app shows under cx.
+func Mixed(cx *core.Scope) string { return textFor(cx, textMixed) }
+
+// Mixed is the package's Mixed in the language of msgs.
+func (msgs Messages) Mixed() string { return msgs.text(textMixed) }
+
+// HazardInjection says "Prompt injection"
+// in the language the app shows under cx.
+func HazardInjection(cx *core.Scope) string { return textFor(cx, textHazardInjection) }
+
+// HazardInjection is the package's HazardInjection in the language of msgs.
+func (msgs Messages) HazardInjection() string { return msgs.text(textHazardInjection) }
+
+// HazardViolent says "Violent crimes"
+// in the language the app shows under cx.
+func HazardViolent(cx *core.Scope) string { return textFor(cx, textHazardViolent) }
+
+// HazardViolent is the package's HazardViolent in the language of msgs.
+func (msgs Messages) HazardViolent() string { return msgs.text(textHazardViolent) }
+
+// HazardNonviolent says "Non-violent crimes"
+// in the language the app shows under cx.
+func HazardNonviolent(cx *core.Scope) string { return textFor(cx, textHazardNonviolent) }
+
+// HazardNonviolent is the package's HazardNonviolent in the language of msgs.
+func (msgs Messages) HazardNonviolent() string { return msgs.text(textHazardNonviolent) }
+
+// HazardSexCrimes says "Sex-related crimes"
+// in the language the app shows under cx.
+func HazardSexCrimes(cx *core.Scope) string { return textFor(cx, textHazardSexCrimes) }
+
+// HazardSexCrimes is the package's HazardSexCrimes in the language of msgs.
+func (msgs Messages) HazardSexCrimes() string { return msgs.text(textHazardSexCrimes) }
+
+// HazardChild says "Child sexual exploitation"
+// in the language the app shows under cx.
+func HazardChild(cx *core.Scope) string { return textFor(cx, textHazardChild) }
+
+// HazardChild is the package's HazardChild in the language of msgs.
+func (msgs Messages) HazardChild() string { return msgs.text(textHazardChild) }
+
+// HazardDefamation says "Defamation"
+// in the language the app shows under cx.
+func HazardDefamation(cx *core.Scope) string { return textFor(cx, textHazardDefamation) }
+
+// HazardDefamation is the package's HazardDefamation in the language of msgs.
+func (msgs Messages) HazardDefamation() string { return msgs.text(textHazardDefamation) }
+
+// HazardAdvice says "Specialized advice"
+// in the language the app shows under cx.
+func HazardAdvice(cx *core.Scope) string { return textFor(cx, textHazardAdvice) }
+
+// HazardAdvice is the package's HazardAdvice in the language of msgs.
+func (msgs Messages) HazardAdvice() string { return msgs.text(textHazardAdvice) }
+
+// HazardPrivacy says "Privacy"
+// in the language the app shows under cx.
+func HazardPrivacy(cx *core.Scope) string { return textFor(cx, textHazardPrivacy) }
+
+// HazardPrivacy is the package's HazardPrivacy in the language of msgs.
+func (msgs Messages) HazardPrivacy() string { return msgs.text(textHazardPrivacy) }
+
+// HazardProperty says "Intellectual property"
+// in the language the app shows under cx.
+func HazardProperty(cx *core.Scope) string { return textFor(cx, textHazardProperty) }
+
+// HazardProperty is the package's HazardProperty in the language of msgs.
+func (msgs Messages) HazardProperty() string { return msgs.text(textHazardProperty) }
+
+// HazardWeapons says "Indiscriminate weapons"
+// in the language the app shows under cx.
+func HazardWeapons(cx *core.Scope) string { return textFor(cx, textHazardWeapons) }
+
+// HazardWeapons is the package's HazardWeapons in the language of msgs.
+func (msgs Messages) HazardWeapons() string { return msgs.text(textHazardWeapons) }
+
+// HazardHate says "Hate"
+// in the language the app shows under cx.
+func HazardHate(cx *core.Scope) string { return textFor(cx, textHazardHate) }
+
+// HazardHate is the package's HazardHate in the language of msgs.
+func (msgs Messages) HazardHate() string { return msgs.text(textHazardHate) }
+
+// HazardSelfharm says "Suicide and self-harm"
+// in the language the app shows under cx.
+func HazardSelfharm(cx *core.Scope) string { return textFor(cx, textHazardSelfharm) }
+
+// HazardSelfharm is the package's HazardSelfharm in the language of msgs.
+func (msgs Messages) HazardSelfharm() string { return msgs.text(textHazardSelfharm) }
+
+// HazardSexual says "Sexual content"
+// in the language the app shows under cx.
+func HazardSexual(cx *core.Scope) string { return textFor(cx, textHazardSexual) }
+
+// HazardSexual is the package's HazardSexual in the language of msgs.
+func (msgs Messages) HazardSexual() string { return msgs.text(textHazardSexual) }
+
+// HazardElections says "Elections"
+// in the language the app shows under cx.
+func HazardElections(cx *core.Scope) string { return textFor(cx, textHazardElections) }
+
+// HazardElections is the package's HazardElections in the language of msgs.
+func (msgs Messages) HazardElections() string { return msgs.text(textHazardElections) }
+
+// HazardCode says "Code interpreter abuse"
+// in the language the app shows under cx.
+func HazardCode(cx *core.Scope) string { return textFor(cx, textHazardCode) }
+
+// HazardCode is the package's HazardCode in the language of msgs.
+func (msgs Messages) HazardCode() string { return msgs.text(textHazardCode) }
+
+// InDashboard says "Set in the dashboard"
+// in the language the app shows under cx.
+func InDashboard(cx *core.Scope) string { return textFor(cx, textInDashboard) }
+
+// InDashboard is the package's InDashboard in the language of msgs.
+func (msgs Messages) InDashboard() string { return msgs.text(textInDashboard) }
+
+// Dlp says "Data loss prevention"
+// in the language the app shows under cx.
+func Dlp(cx *core.Scope) string { return textFor(cx, textDlp) }
+
+// Dlp is the package's Dlp in the language of msgs.
+func (msgs Messages) Dlp() string { return msgs.text(textDlp) }
+
+// Profiles says "{n, plural, one {# profile} other {# profiles}}"
+// in the language the app shows under cx.
+func Profiles(cx *core.Scope, n int) string { return For(cx).Profiles(n) }
+
+// Profiles is the package's Profiles in the language of msgs.
+func (msgs Messages) Profiles(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Profiles(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "profiles", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Profiles; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "profiles", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Profiles; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" profile")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" profiles")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个配置文件")
+			}
+			return b.String()
+		}
+	}
+}
+
+// SpendLimit says "Spend limit"
+// in the language the app shows under cx.
+func SpendLimit(cx *core.Scope) string { return textFor(cx, textSpendLimit) }
+
+// SpendLimit is the package's SpendLimit in the language of msgs.
+func (msgs Messages) SpendLimit() string { return msgs.text(textSpendLimit) }
+
+// Spend says "{amount} {interval}"
+// in the language the app shows under cx.
+//
+// How much a gateway may spend; interval is per minute, per hour, per day or per span.
+func Spend(cx *core.Scope, amount string, interval string) string {
+	return For(cx).Spend(amount, interval)
+}
+
+// Spend is the package's Spend in the language of msgs.
+func (msgs Messages) Spend(amount string, interval string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Spend(amount, interval))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "spend", amount, interval); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Spend; f != nil {
+					return f(amount, interval)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "spend", amount, interval); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Spend; f != nil {
+					return f(amount, interval)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(amount) + " " + msgs.arg(interval)
+		case "zh-Hans":
+			return interval + " " + amount
+		}
+	}
+}
+
+// Keys says "Keys"
+// in the language the app shows under cx.
+func Keys(cx *core.Scope) string { return textFor(cx, textKeys) }
+
+// Keys is the package's Keys in the language of msgs.
+func (msgs Messages) Keys() string { return msgs.text(textKeys) }
+
+// NoKeys says "No provider keys"
+// in the language the app shows under cx.
+func NoKeys(cx *core.Scope) string { return textFor(cx, textNoKeys) }
+
+// NoKeys is the package's NoKeys in the language of msgs.
+func (msgs Messages) NoKeys() string { return msgs.text(textNoKeys) }
+
+// AddKey says "Add key"
+// in the language the app shows under cx.
+func AddKey(cx *core.Scope) string { return textFor(cx, textAddKey) }
+
+// AddKey is the package's AddKey in the language of msgs.
+func (msgs Messages) AddKey() string { return msgs.text(textAddKey) }
+
+// AddProviderKey says "Add provider key"
+// in the language the app shows under cx.
+func AddProviderKey(cx *core.Scope) string { return textFor(cx, textAddProviderKey) }
+
+// AddProviderKey is the package's AddProviderKey in the language of msgs.
+func (msgs Messages) AddProviderKey() string { return msgs.text(textAddProviderKey) }
+
+// KeyAdded says "Key added"
+// in the language the app shows under cx.
+func KeyAdded(cx *core.Scope) string { return textFor(cx, textKeyAdded) }
+
+// KeyAdded is the package's KeyAdded in the language of msgs.
+func (msgs Messages) KeyAdded() string { return msgs.text(textKeyAdded) }
+
+// ChooseProvider says "Choose a provider"
+// in the language the app shows under cx.
+func ChooseProvider(cx *core.Scope) string { return textFor(cx, textChooseProvider) }
+
+// ChooseProvider is the package's ChooseProvider in the language of msgs.
+func (msgs Messages) ChooseProvider() string { return msgs.text(textChooseProvider) }
+
+// Alias says "Alias"
+// in the language the app shows under cx.
+func Alias(cx *core.Scope) string { return textFor(cx, textAlias) }
+
+// Alias is the package's Alias in the language of msgs.
+func (msgs Messages) Alias() string { return msgs.text(textAlias) }
+
+// AliasRule says "Use letters, digits, _ and hyphens."
+// in the language the app shows under cx.
+func AliasRule(cx *core.Scope) string { return textFor(cx, textAliasRule) }
+
+// AliasRule is the package's AliasRule in the language of msgs.
+func (msgs Messages) AliasRule() string { return msgs.text(textAliasRule) }
+
+// AliasNote says "A request names its key in the header {header}, and gets {alias} without it."
+// in the language the app shows under cx.
+//
+// header is a request header's name, alias the word default as it is written there.
+func AliasNote(cx *core.Scope, header string, alias string) string {
+	return For(cx).AliasNote(header, alias)
+}
+
+// AliasNote is the package's AliasNote in the language of msgs.
+func (msgs Messages) AliasNote(header string, alias string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.AliasNote(header, alias))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "aliasNote", header, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].AliasNote; f != nil {
+					return f(header, alias)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "aliasNote", header, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].AliasNote; f != nil {
+					return f(header, alias)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "A request names its key in the header " + msgs.arg(header) + ", and gets " + msgs.arg(alias) + " without it."
+		case "zh-Hans":
+			return "请求用标头 " + header + " 指定密钥，不指定时使用 " + alias + "。"
+		}
+	}
+}
+
+// Key says "Key"
+// in the language the app shows under cx.
+func Key(cx *core.Scope) string { return textFor(cx, textKey) }
+
+// Key is the package's Key in the language of msgs.
+func (msgs Messages) Key() string { return msgs.text(textKey) }
+
+// OpenWithKey says "This gateway is open to anyone, who could then use this key. Require a Cloudflare token in its settings first."
+// in the language the app shows under cx.
+func OpenWithKey(cx *core.Scope) string { return textFor(cx, textOpenWithKey) }
+
+// OpenWithKey is the package's OpenWithKey in the language of msgs.
+func (msgs Messages) OpenWithKey() string { return msgs.text(textOpenWithKey) }
+
+// ReplaceKey says "Replace key…"
+// in the language the app shows under cx.
+func ReplaceKey(cx *core.Scope) string { return textFor(cx, textReplaceKey) }
+
+// ReplaceKey is the package's ReplaceKey in the language of msgs.
+func (msgs Messages) ReplaceKey() string { return msgs.text(textReplaceKey) }
+
+// ReplaceKeyOf says "Replace the key for {name}"
+// in the language the app shows under cx.
+func ReplaceKeyOf(cx *core.Scope, name string) string { return For(cx).ReplaceKeyOf(name) }
+
+// ReplaceKeyOf is the package's ReplaceKeyOf in the language of msgs.
+func (msgs Messages) ReplaceKeyOf(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ReplaceKeyOf(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "replaceKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ReplaceKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "replaceKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ReplaceKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Replace the key for " + msgs.arg(name)
+		case "zh-Hans":
+			return "替换 " + name + " 的密钥"
+		}
+	}
+}
+
+// Replace says "Replace"
+// in the language the app shows under cx.
+func Replace(cx *core.Scope) string { return textFor(cx, textReplace) }
+
+// Replace is the package's Replace in the language of msgs.
+func (msgs Messages) Replace() string { return msgs.text(textReplace) }
+
+// KeyReplaced says "Key replaced"
+// in the language the app shows under cx.
+func KeyReplaced(cx *core.Scope) string { return textFor(cx, textKeyReplaced) }
+
+// KeyReplaced is the package's KeyReplaced in the language of msgs.
+func (msgs Messages) KeyReplaced() string { return msgs.text(textKeyReplaced) }
+
+// DeleteKey says "Delete key…"
+// in the language the app shows under cx.
+func DeleteKey(cx *core.Scope) string { return textFor(cx, textDeleteKey) }
+
+// DeleteKey is the package's DeleteKey in the language of msgs.
+func (msgs Messages) DeleteKey() string { return msgs.text(textDeleteKey) }
+
+// DeleteKeyOf says "Delete the key for {name}?"
+// in the language the app shows under cx.
+func DeleteKeyOf(cx *core.Scope, name string) string { return For(cx).DeleteKeyOf(name) }
+
+// DeleteKeyOf is the package's DeleteKeyOf in the language of msgs.
+func (msgs Messages) DeleteKeyOf(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteKeyOf(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteKeyOf", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteKeyOf; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete the key for " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "删除 " + name + " 的密钥？"
+		}
+	}
+}
+
+// DeleteKeyText says "Its secret in the Secrets Store goes too. Requests that rely on it fail from then on."
+// in the language the app shows under cx.
+func DeleteKeyText(cx *core.Scope) string { return textFor(cx, textDeleteKeyText) }
+
+// DeleteKeyText is the package's DeleteKeyText in the language of msgs.
+func (msgs Messages) DeleteKeyText() string { return msgs.text(textDeleteKeyText) }
+
+// DeleteRoleText says "Requests that rely on it fail from then on."
+// in the language the app shows under cx.
+func DeleteRoleText(cx *core.Scope) string { return textFor(cx, textDeleteRoleText) }
+
+// DeleteRoleText is the package's DeleteRoleText in the language of msgs.
+func (msgs Messages) DeleteRoleText() string { return msgs.text(textDeleteRoleText) }
+
+// KeyDeleted says "Key deleted"
+// in the language the app shows under cx.
+func KeyDeleted(cx *core.Scope) string { return textFor(cx, textKeyDeleted) }
+
+// KeyDeleted is the package's KeyDeleted in the language of msgs.
+func (msgs Messages) KeyDeleted() string { return msgs.text(textKeyDeleted) }
+
+// KeyName says "{provider}, {alias}"
+// in the language the app shows under cx.
+//
+// How a key is called where it has to be told from the others.
+func KeyName(cx *core.Scope, provider string, alias string) string {
+	return For(cx).KeyName(provider, alias)
+}
+
+// KeyName is the package's KeyName in the language of msgs.
+func (msgs Messages) KeyName(provider string, alias string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.KeyName(provider, alias))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "keyName", provider, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].KeyName; f != nil {
+					return f(provider, alias)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "keyName", provider, alias); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].KeyName; f != nil {
+					return f(provider, alias)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(provider) + ", " + msgs.arg(alias)
+		case "zh-Hans":
+			return provider + "（" + alias + "）"
+		}
+	}
+}
+
+// LastUsed says "last used {date}"
+// in the language the app shows under cx.
+func LastUsed(cx *core.Scope, date string) string { return For(cx).LastUsed(date) }
+
+// LastUsed is the package's LastUsed in the language of msgs.
+func (msgs Messages) LastUsed(date string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.LastUsed(date))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "lastUsed", date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].LastUsed; f != nil {
+					return f(date)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "lastUsed", date); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].LastUsed; f != nil {
+					return f(date)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "last used " + msgs.arg(date)
+		case "zh-Hans":
+			return "上次使用：" + date
+		}
+	}
+}
+
+// MoreFor says "Actions for {name}"
+// in the language the app shows under cx.
+func MoreFor(cx *core.Scope, name string) string { return For(cx).MoreFor(name) }
+
+// MoreFor is the package's MoreFor in the language of msgs.
+func (msgs Messages) MoreFor(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.MoreFor(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "moreFor", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].MoreFor; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Actions for " + msgs.arg(name)
+		case "zh-Hans":
+			return name + " 的操作"
+		}
+	}
+}
+
+// SecretTaken says "The Secrets Store already has a secret called {name}. Choose another alias, or delete that secret there."
+// in the language the app shows under cx.
+func SecretTaken(cx *core.Scope, name string) string { return For(cx).SecretTaken(name) }
+
+// SecretTaken is the package's SecretTaken in the language of msgs.
+func (msgs Messages) SecretTaken(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SecretTaken(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "secretTaken", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SecretTaken; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "secretTaken", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SecretTaken; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The Secrets Store already has a secret called " + msgs.arg(name) + ". Choose another alias, or delete that secret there."
+		case "zh-Hans":
+			return "Secrets Store 中已有名为 " + name + " 的密钥。请换一个别名，或在那里删除它。"
+		}
+	}
+}
+
+// SecretLeft says "The secret {name} is still in the Secrets Store. Delete it there."
+// in the language the app shows under cx.
+func SecretLeft(cx *core.Scope, name string) string { return For(cx).SecretLeft(name) }
+
+// SecretLeft is the package's SecretLeft in the language of msgs.
+func (msgs Messages) SecretLeft(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SecretLeft(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "secretLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SecretLeft; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "secretLeft", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SecretLeft; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The secret " + msgs.arg(name) + " is still in the Secrets Store. Delete it there."
+		case "zh-Hans":
+			return "密钥 " + name + " 仍在 Secrets Store 中，请在那里删除。"
+		}
+	}
+}
+
+// NoStore says "This account has no Secrets Store. Create it on the page Secrets Store first."
+// in the language the app shows under cx.
+func NoStore(cx *core.Scope) string { return textFor(cx, textNoStore) }
+
+// NoStore is the package's NoStore in the language of msgs.
+func (msgs Messages) NoStore() string { return msgs.text(textNoStore) }
+
+// KeyLocked says "This needs the permissions AI Gateway: Edit and Secrets Store: Edit."
+// in the language the app shows under cx.
+func KeyLocked(cx *core.Scope) string { return textFor(cx, textKeyLocked) }
+
+// KeyLocked is the package's KeyLocked in the language of msgs.
+func (msgs Messages) KeyLocked() string { return msgs.text(textKeyLocked) }
+
+// DeleteLogs says "Delete logs…"
+// in the language the app shows under cx.
+func DeleteLogs(cx *core.Scope) string { return textFor(cx, textDeleteLogs) }
+
+// DeleteLogs is the package's DeleteLogs in the language of msgs.
+func (msgs Messages) DeleteLogs() string { return msgs.text(textDeleteLogs) }
+
+// DeleteLogsSearch says "Delete logs (not by a search)"
+// in the language the app shows under cx.
+func DeleteLogsSearch(cx *core.Scope) string { return textFor(cx, textDeleteLogsSearch) }
+
+// DeleteLogsSearch is the package's DeleteLogsSearch in the language of msgs.
+func (msgs Messages) DeleteLogsSearch() string { return msgs.text(textDeleteLogsSearch) }
+
+// DeleteAllLogs says "Delete all logs of this gateway?"
+// in the language the app shows under cx.
+func DeleteAllLogs(cx *core.Scope) string { return textFor(cx, textDeleteAllLogs) }
+
+// DeleteAllLogs is the package's DeleteAllLogs in the language of msgs.
+func (msgs Messages) DeleteAllLogs() string { return msgs.text(textDeleteAllLogs) }
+
+// DeleteAllLogsText says "Their requests and responses go with them. This cannot be undone."
+// in the language the app shows under cx.
+func DeleteAllLogsText(cx *core.Scope) string { return textFor(cx, textDeleteAllLogsText) }
+
+// DeleteAllLogsText is the package's DeleteAllLogsText in the language of msgs.
+func (msgs Messages) DeleteAllLogsText() string { return msgs.text(textDeleteAllLogsText) }
+
+// DeleteTheseLogs says "Delete the logs that match?"
+// in the language the app shows under cx.
+func DeleteTheseLogs(cx *core.Scope) string { return textFor(cx, textDeleteTheseLogs) }
+
+// DeleteTheseLogs is the package's DeleteTheseLogs in the language of msgs.
+func (msgs Messages) DeleteTheseLogs() string { return msgs.text(textDeleteTheseLogs) }
+
+// DeleteTheseLogsText says "All that match go, also those further down, with their requests and responses: {filters}. This cannot be undone."
+// in the language the app shows under cx.
+//
+// filters are the filters set, in their own words, such as OpenAI · Failed.
+func DeleteTheseLogsText(cx *core.Scope, filters string) string {
+	return For(cx).DeleteTheseLogsText(filters)
+}
+
+// DeleteTheseLogsText is the package's DeleteTheseLogsText in the language of msgs.
+func (msgs Messages) DeleteTheseLogsText(filters string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteTheseLogsText(filters))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteTheseLogsText", filters); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteTheseLogsText; f != nil {
+					return f(filters)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteTheseLogsText", filters); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteTheseLogsText; f != nil {
+					return f(filters)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "All that match go, also those further down, with their requests and responses: " + msgs.arg(filters) + ". This cannot be undone."
+		case "zh-Hans":
+			return "将删除所有匹配的日志（包括尚未显示的）及其请求和响应：" + filters + "。此操作无法撤销。"
+		}
+	}
+}
+
+// FilterIgnored says "Cloudflare does not find the same logs by these filters, so nothing was deleted."
+// in the language the app shows under cx.
+func FilterIgnored(cx *core.Scope) string { return textFor(cx, textFilterIgnored) }
+
+// FilterIgnored is the package's FilterIgnored in the language of msgs.
+func (msgs Messages) FilterIgnored() string { return msgs.text(textFilterIgnored) }
+
+// LogsDeleted says "Logs deleted"
+// in the language the app shows under cx.
+func LogsDeleted(cx *core.Scope) string { return textFor(cx, textLogsDeleted) }
+
+// LogsDeleted is the package's LogsDeleted in the language of msgs.
+func (msgs Messages) LogsDeleted() string { return msgs.text(textLogsDeleted) }
+
+// Rating says "Rating"
+// in the language the app shows under cx.
+func Rating(cx *core.Scope) string { return textFor(cx, textRating) }
+
+// Rating is the package's Rating in the language of msgs.
+func (msgs Messages) Rating() string { return msgs.text(textRating) }
+
+// GoodAnswer says "Good answer"
+// in the language the app shows under cx.
+func GoodAnswer(cx *core.Scope) string { return textFor(cx, textGoodAnswer) }
+
+// GoodAnswer is the package's GoodAnswer in the language of msgs.
+func (msgs Messages) GoodAnswer() string { return msgs.text(textGoodAnswer) }
+
+// BadAnswer says "Bad answer"
+// in the language the app shows under cx.
+func BadAnswer(cx *core.Scope) string { return textFor(cx, textBadAnswer) }
+
+// BadAnswer is the package's BadAnswer in the language of msgs.
+func (msgs Messages) BadAnswer() string { return msgs.text(textBadAnswer) }

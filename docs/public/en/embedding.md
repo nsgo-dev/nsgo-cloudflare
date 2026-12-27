@@ -51,13 +51,14 @@ Some take more:
 
 | Field | Views | Purpose |
 | --- | --- | --- |
-| `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL`, `Security` and `Speed` of `zones` | Puts a back button before the title |
-| `AccountID` | `dns`, `rules`, `firewall`; `Caching`, `SSL` and `Speed` of `zones` | Has **Open in dashboard** go to the account without asking which |
+| `Back` | `dns`, `email`, `rules`, `firewall`, `aigateway`, `workersai`; `ZoneView`, `Caching`, `SSL`, `Security`, `Speed` and `HealthChecks` of `zones` | Puts a back button before the title |
+| `AccountID` | `dns`, `rules`, `firewall`; `Caching`, `SSL`, `Speed` and `HealthChecks` of `zones` | Has **Open in dashboard** go to the account without asking which |
+| `Free` | `dns`, `HealthChecks` of `zones` | Leaves out what a zone on the free plan does not have, such as tags of DNS records |
 | `Scan` | `dns` | Opens the scan for the records the domain has at its present DNS provider over the zone's |
 | `Project` | `pages` | Opens the project of this name over the list |
 | `Pages` | `zones.View`, `zones.ZoneView` | What a website opens beside its overview, `zones.Pages()` when nil |
 
-`zones.Pages()` has DNS, caching, SSL/TLS, security and speed. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three.
+`zones.Pages()` has DNS, caching, SSL/TLS, security, speed and health checks. Append a `zones.Page` for others, such as `email`, `rules`, `firewall` or your own; the console already shows those three, and [takes yours](#add-a-page-to-each-website).
 
 ## Show the console
 
@@ -71,10 +72,12 @@ console.View{Session: s}
 | --- | --- |
 | `Services` | What the sidebar lists, `console.Services()` when nil |
 | `Selected`, `Account` | Signals with the IDs of the service and the account, for an app that opens where the user left |
+| `ServicesFunc` | The services as a function, for an app whose user hides or orders them while the console shows |
+| `Opened` | Starts a phone with the selected service instead of the sidebar |
 | `Footer` | Nodes under the sidebar, such as a settings button |
 | `Back` | Leads out of the console, by a button before the account and the system's back. The console asks first when something is not saved |
 
-`console.Services()` returns a slice of your own: filter it by `ID`, or append to it.
+`console.Services()` returns a slice of your own: filter it by `ID`, or append to it. What you pass to it becomes [a page of each website](#add-a-page-to-each-website).
 
 ## Ask before closing
 
@@ -111,7 +114,47 @@ func myConsole(s *session.Session) core.Node {
 
 - `console.Page` draws the title bar, whose back button leads to the sidebar in a narrow window. If you draw your own, `console.Back` gives that way back.
 - `console.Hold(cx, lost)` has the console ask before it leaves a page while `lost` returns true, as with text not saved.
+- `Permissions` are those of a token that your page needs, such as `{Key: "stream", Type: "edit"}`, for [the sign-in page](#ask-for-the-credentials) to ask for.
 - `Section` and `Title` are functions so that they can follow the language. Services of one section stand together when they follow each other in the slice.
+
+## Add a page to each website
+
+A website's overview opens the console's pages, such as DNS and rules. Pass yours to `console.Services`, and they stand after those:
+
+```go
+func deploys() zones.Page {
+	return zones.Page{
+		ID: "deploys", Title: func(*core.Scope) string { return "Deploys" }, Icon: lucide.Rocket,
+		View: func(_ *session.Session, zone zones.Zone, back func()) core.Node {
+			return console.Page{Title: "Deploys", Back: back, Body: core.Text{Content: zone.Name}}
+		},
+	}
+}
+
+func myConsole(s *session.Session) core.Node {
+	return console.View{Session: s, Services: console.Services(deploys())}
+}
+```
+
+- `ID` must be none that the console has, such as `dns` or `rules`.
+- `Back` of `console.Page` is what the page was given, and puts a back button before the title. If you draw your own title bar, call it from there.
+- To leave some of the console's own out, show `zones.View` as a service of your own, with the `Pages` you choose.
+
+## Show it without changes
+
+Give the console a session that [only reads](clients.md#only-read), and it shows everything but offers no change:
+
+```go
+func look(credentials session.Credentials) core.Node {
+	return console.View{Session: session.New(credentials, session.Config{ReadOnly: true})}
+}
+```
+
+- The buttons that add something are gone. A form shows what it holds and only closes, and what asks for a name before it deletes cannot be confirmed.
+- Other buttons and switches stay. Pressing one changes nothing, and the page says so.
+- A service's own view, such as `dns.View`, refuses the same requests but still shows its forms and buttons.
+- A page of your own learns of it from `Session.ReadOnly()`.
+- `console.SignIn` with the same `Config` asks for a token that only reads.
 
 ## Match your app
 
@@ -122,7 +165,7 @@ func myConsole(s *session.Session) core.Node {
 
 ## Ask for the credentials
 
-`console.SignIn` is Flaredeck's sign-in page. It opens Cloudflare's token form with the permissions of the console's services filled in, tries the credentials, and hands them over once they reach an account:
+`console.SignIn` is Flaredeck's sign-in page. It opens Cloudflare's token form with the permissions of your services filled in, for changing things or for reading alone, tries the credentials, and hands them over once they reach an account:
 
 ```go
 console.SignIn{
@@ -134,10 +177,13 @@ console.SignIn{
 | Field | Purpose |
 | --- | --- |
 | `Name` | The name the token gets on Cloudflare's page |
+| `Services` | Those whose permissions the form is asked for, `console.Services()` when nil. Give it what you give `console.View`, so that a token can do no more than your app needs |
 | `Done` | Takes the session and its credentials, required |
 | `Config` | The session's, for an HTTP client or address of your own |
 | `Demo` | Adds a button for looking around with sample data, such as `cftest.Demo().Session()` |
 | `TokenOnly` | Leaves out the global API key |
+
+`console.TokenURL(name, services, readOnly)` is the form's address, for a sign-in page of your own. [Permissions](signing-in.md#permissions) lists what each service asks for. Cloudflare's form drops a key it does not know without a word: take those of your own services from [its list](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/#permission-reference).
 
 ## Keep the credentials
 

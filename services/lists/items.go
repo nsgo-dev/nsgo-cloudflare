@@ -268,6 +268,7 @@ func (f *itemForm) dialog(*core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		old := f.editing.Get()
 		redirects := kind == Redirects
+		var saved Item
 		form := kit.Form{Open: f.open, Title: locales.EditItem(cx), TestID: "item-form", Reload: l.reload,
 			Submit: func() func(ctx context.Context) error {
 				next := core.Untracked(cx, f.next)
@@ -280,12 +281,14 @@ func (f *itemForm) dialog(*core.Scope) core.Node {
 						if !merge(now, old, next) {
 							return errors.New(changed)
 						}
+						saved = *now
 						return nil
 					})
 				})
 			},
 			Done: func() {
 				kit.Notify(l.page.cx, locales.Saved(l.page.cx))
+				l.put(saved)
 				l.reload()
 			}}
 		toggle := func(title string, value *core.Signal[bool], testID string) core.Node {

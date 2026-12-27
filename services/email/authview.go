@@ -269,11 +269,11 @@ func (a *authentication) reportsSet(now DMARCReports, done string) {
 	a.refetch()
 }
 
-// save is the request that puts content in the place of the record was.
-func (a *authentication) save(was TXT, content string) func(ctx context.Context) error {
+// save is the request that puts content in the place of the record was, and what it is then into saved.
+func (a *authentication) save(was TXT, content string, saved *TXT) func(ctx context.Context) error {
 	changed := locales.RecordChanged(a.p.cx)
-	return func(ctx context.Context) error {
-		err := a.p.client.SaveAuthentication(ctx, a.p.ZoneID, was, content)
+	return func(ctx context.Context) (err error) {
+		*saved, err = a.p.client.saveAuthentication(ctx, a.p.ZoneID, was, content)
 		if errors.Is(err, ErrChanged) {
 			return errors.New(changed)
 		}
@@ -281,8 +281,16 @@ func (a *authentication) save(was TXT, content string) func(ctx context.Context)
 	}
 }
 
-func (a *authentication) saved() {
+func (a *authentication) saved(r TXT) {
 	kit.Notify(a.p.cx, locales.RecordSaved(a.p.cx))
+	// Until the records are loaded again, a form that opens starts from this one, and nothing offers to add it once more.
+	now := core.Untracked(a.p.cx, func() Authentication { now, _ := a.records.Get(); return now })
+	list := &now.SPF
+	if isDMARC(r.Content) {
+		list = &now.DMARC
+	}
+	*list = append(slices.DeleteFunc(slices.Clone(*list), func(o TXT) bool { return o.ID == r.ID }), r)
+	a.records.Mutate(now)
 	a.refetch()
 	// The settings compare the zone's SPF record too.
 	a.p.settings.Refetch()
@@ -364,11 +372,12 @@ func (a *authentication) form(f kit.Form, was TXT, before string, content func()
 	f.Valid = func() bool { now, ok := content(); return ok && (was.ID == "" || now != before) }
 	f.Unsaved = func() bool { now, ok := content(); return !ok || now != before }
 	f.Reload = a.refetch
+	var saved TXT
 	f.Submit = func() func(ctx context.Context) error {
 		text := core.Untracked(a.p.cx, func() string { text, _ := content(); return text })
-		return a.save(was, text)
+		return a.save(was, text, &saved)
 	}
-	f.Done = a.saved
+	f.Done = func() { a.saved(saved) }
 	return f
 }
 

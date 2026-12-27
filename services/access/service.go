@@ -160,7 +160,7 @@ func (s *tokensTab) screen(cx *core.Scope, first ServiceToken) base.NavPage {
 			}, func() {
 				kit.Notify(pageCx, locales.Deleted(pageCx))
 				p.tokens.Refetch()
-				p.nav.Pop(1)
+				p.nav.Remove(func(r route) bool { return r.token != nil && r.token.ID == t.ID })
 			})
 		}})
 	// next is what the token needs: another secret, to be let in again, or more time.

@@ -26,7 +26,11 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	// An app's catalog decides which languages show; this one has both.
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 const wait = 5 * time.Second
 
@@ -101,12 +105,12 @@ func TestDelete(t *testing.T) {
 func TestOverview(t *testing.T) {
 	app := start(t, cftest.Demo(), 900)
 	open(t, app, "acme-api", "overview")
-	for _, want := range []string{"id:requests", "text:v30", "text:v31", "text:90%", "text:10%", "text:ada@example.com", "text:2026-11-02", "text:nodejs_compat", "text:KV namespace", "text:Workers AI", "text:customer-uploads"} {
+	for _, want := range []string{"id:metric-requests", "text:v30", "text:v31", "text:90%", "text:10%", "text:ada@example.com", "text:2026-11-02", "text:nodejs_compat", "text:KV namespace", "text:Workers AI", "text:customer-uploads"} {
 		app.WaitFor(want, wait)
 	}
 	app.WaitFor("id:chart", wait)
 	app.Hover("id:chart")
-	app.WaitFor("text:/ · .* requests, /", wait)
+	app.WaitFor("id:reading", wait)
 	app.Press("id:binding-DB")
 	app.WaitFor("id:binding", wait)
 	if !app.Exists("id:binding >> text:7f3c1a52-0f0b-4a8e-9c57-2c5b7a9d1e42") {
@@ -624,8 +628,6 @@ func TestNarrowLog(t *testing.T) {
 }
 
 func TestChinese(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	env := desktop
 	env.Locale = "zh-Hans"
 	app := show(t, cftest.Demo().Session(), 900, env)
@@ -635,8 +637,6 @@ func TestChinese(t *testing.T) {
 
 // TestLanguageWhileTyping keeps the secret that was typed when the system's language changes, and speaks the new one once the dialog is closed.
 func TestLanguageWhileTyping(t *testing.T) {
-	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
-	defer i18n.SetApp(nil)
 	for form, add := range map[string]func(app *nsgotest.App){
 		"secret": func(app *nsgotest.App) {
 			open(t, app, "acme-api", "secrets")
@@ -686,7 +686,7 @@ func TestLook(t *testing.T) {
 		shot("list")
 		app.Press("id:script-acme-api")
 		app.WaitFor("text:/^v30$/", wait)
-		app.WaitFor("id:requests", wait)
+		app.WaitFor("id:chart", wait)
 		shot("overview")
 		for _, tab := range tabs {
 			app.Press("id:tab-" + tab)

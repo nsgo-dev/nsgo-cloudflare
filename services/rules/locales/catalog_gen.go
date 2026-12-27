@@ -57,6 +57,7 @@ var Parameters = map[string][]string{
 	"Numbered":      {"number"},
 	"EnableRule":    {"name"},
 	"DeleteTitle":   {"name"},
+	"Redirected":    {"from", "to"},
 	"Named":         {"name", "value"},
 	"PathTo":        {"path"},
 	"QueryTo":       {"query"},
@@ -67,6 +68,7 @@ var Parameters = map[string][]string{
 	"BrowserFor":    {"time_"},
 	"LeaveOut":      {"name"},
 	"Twice":         {"name"},
+	"WrongCodes":    {"text"},
 	"NotWith":       {"names"},
 	"MoreFor":       {"name"},
 }
@@ -80,6 +82,7 @@ type Translation struct {
 	Numbered      func(number string) string
 	EnableRule    func(name string) string
 	DeleteTitle   func(name string) string
+	Redirected    func(from string, to string) string
 	Named         func(name string, value string) string
 	PathTo        func(path string) string
 	QueryTo       func(query string) string
@@ -90,6 +93,7 @@ type Translation struct {
 	BrowserFor    func(time_ string) string
 	LeaveOut      func(name string) string
 	Twice         func(name string) string
+	WrongCodes    func(text string) string
 	NotWith       func(names string) string
 	MoreFor       func(name string) string
 }
@@ -112,6 +116,23 @@ const (
 	textCompression
 	textManaged
 	textPageRules
+	textSnippets
+	textSnippet
+	textNoSnippets
+	textAddSnippet
+	textSnippetNameRule
+	textSnippetTaken
+	textSnippetIdle
+	textSnippetIdleText
+	textSnippetFile
+	textSnippetCode
+	textSnippetSaved
+	textSnippetDeleted
+	textSnippetChanged
+	textSnippetGone
+	textSnippetDeleteText
+	textDescription
+	textModified
 	textEdit
 	textName
 	textExpression
@@ -139,6 +160,21 @@ const (
 	textGone
 	textDiscardTitle
 	textDiscard
+	textTemplates
+	textMovedPage
+	textMovedSection
+	textStaticNoQuery
+	textCountryHeader
+	textCorsHeaders
+	textSecureHeaders
+	textHideSoftware
+	textStaticMonth
+	textSameQuery
+	textNoAdminCache
+	textNoSessionCache
+	textOtherPort
+	textAttackLogin
+	textPlainAdmin
 	textKept
 	textQueryDropped
 	textEligible
@@ -178,6 +214,35 @@ const (
 	textBrowserRespect
 	textBrowserOverride
 	textDuration
+	textCodeTtl
+	textAddCode
+	textNoStore
+	textNoCache
+	textKeyQuery
+	textQueryAll
+	textQueryNone
+	textQueryOnly
+	textQueryExcept
+	textParams
+	textKeyMore
+	textKeyHeaders
+	textKeyHeadersPresent
+	textKeyCookies
+	textKeyCookiesPresent
+	textKeyNoQuery
+	textCustomKey
+	textSortQuery
+	textDeceptionArmor
+	textByDevice
+	textKeyDevice
+	textKeyCountry
+	textKeyLanguage
+	textKeyResolved
+	textKeyOrigin
+	textServeStale
+	textStrongEtags
+	textOriginCacheControl
+	textOriginErrors
 	textHostHeader
 	textDnsRecord
 	textPort
@@ -229,6 +294,37 @@ const (
 	textPageRule
 	textUrlPattern
 	textDeletePageRule
+	textCustomErrors
+	textErrorPages
+	textResponse
+	textErrorAsset
+	textAssetName
+	textBody
+	textPlainText
+	textServerErrorPage
+	textMissingPage
+	textApiErrors
+	textWentWrong
+	textNotFound
+	textNoErrorPages
+	textPage
+	textOwnPage
+	textCloudflarePage
+	textRequiredToken
+	textOpenPage
+	textCopyAgain
+	textPageSaved
+	textPageChanged
+	textPageWafBlock
+	textPageIpBlock
+	textPageRateBlock
+	textPage500
+	textPage1000
+	textPageManaged
+	textPageIpChallenge
+	textPageWafChallenge
+	textPageInteractive
+	textPageNonInteractive
 	numTexts
 )
 
@@ -247,6 +343,23 @@ var keyOfText = [numTexts]string{
 	"compression",
 	"managed",
 	"pageRules",
+	"snippets",
+	"snippet",
+	"noSnippets",
+	"addSnippet",
+	"snippetNameRule",
+	"snippetTaken",
+	"snippetIdle",
+	"snippetIdleText",
+	"snippetFile",
+	"snippetCode",
+	"snippetSaved",
+	"snippetDeleted",
+	"snippetChanged",
+	"snippetGone",
+	"snippetDeleteText",
+	"description",
+	"modified",
 	"edit",
 	"name",
 	"expression",
@@ -274,6 +387,21 @@ var keyOfText = [numTexts]string{
 	"gone",
 	"discardTitle",
 	"discard",
+	"templates",
+	"movedPage",
+	"movedSection",
+	"staticNoQuery",
+	"countryHeader",
+	"corsHeaders",
+	"secureHeaders",
+	"hideSoftware",
+	"staticMonth",
+	"sameQuery",
+	"noAdminCache",
+	"noSessionCache",
+	"otherPort",
+	"attackLogin",
+	"plainAdmin",
 	"kept",
 	"queryDropped",
 	"eligible",
@@ -313,6 +441,35 @@ var keyOfText = [numTexts]string{
 	"browserRespect",
 	"browserOverride",
 	"duration",
+	"codeTtl",
+	"addCode",
+	"noStore",
+	"noCache",
+	"keyQuery",
+	"queryAll",
+	"queryNone",
+	"queryOnly",
+	"queryExcept",
+	"params",
+	"keyMore",
+	"keyHeaders",
+	"keyHeadersPresent",
+	"keyCookies",
+	"keyCookiesPresent",
+	"keyNoQuery",
+	"customKey",
+	"sortQuery",
+	"deceptionArmor",
+	"byDevice",
+	"keyDevice",
+	"keyCountry",
+	"keyLanguage",
+	"keyResolved",
+	"keyOrigin",
+	"serveStale",
+	"strongEtags",
+	"originCacheControl",
+	"originErrors",
 	"hostHeader",
 	"dnsRecord",
 	"port",
@@ -364,6 +521,37 @@ var keyOfText = [numTexts]string{
 	"pageRule",
 	"urlPattern",
 	"deletePageRule",
+	"customErrors",
+	"errorPages",
+	"response",
+	"errorAsset",
+	"assetName",
+	"body",
+	"plainText",
+	"serverErrorPage",
+	"missingPage",
+	"apiErrors",
+	"wentWrong",
+	"notFound",
+	"noErrorPages",
+	"page",
+	"ownPage",
+	"cloudflarePage",
+	"requiredToken",
+	"openPage",
+	"copyAgain",
+	"pageSaved",
+	"pageChanged",
+	"pageWafBlock",
+	"pageIpBlock",
+	"pageRateBlock",
+	"page500",
+	"page1000",
+	"pageManaged",
+	"pageIpChallenge",
+	"pageWafChallenge",
+	"pageInteractive",
+	"pageNonInteractive",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -380,6 +568,23 @@ Configuration
 Compression
 Managed
 Page rules
+Snippets
+Snippet
+No snippets
+Add snippet
+Only a-z, 0-9 and _
+The website has a snippet of this name.
+Not in use
+Without an expression the snippet is saved and does not run.
+File
+Code
+Snippet saved
+Snippet deleted
+This snippet was changed elsewhere. Go back, refresh and try again.
+This snippet was deleted elsewhere. Go back and refresh.
+Its code and its rule are deleted. This cannot be undone.
+Description
+Changed
 Edit
 Name
 Expression
@@ -407,6 +612,21 @@ This rule was changed elsewhere. Go back, refresh and try again.
 This rule was deleted elsewhere. Go back and refresh.
 Discard changes?
 Discard
+Templates
+Old page to a new one
+Section at a new path
+Static files without query string
+Visitor's country for the origin
+CORS headers for the API
+Security headers
+Hide the server's software
+Static files for a month
+Images whatever the query string
+Admin area not cached
+Signed-in visitors not cached
+Subdomain on another port
+Under Attack mode for the login page
+No page changes in the admin area
 Other settings
 No query
 Cached
@@ -446,6 +666,35 @@ Ignore Cache-Control
 Respect origin
 Override origin
 Duration
+TTL by status code
+Add status code
+Do not cache
+Revalidate every time
+Query string in the cache key
+All parameters
+Ignore query string
+Only these parameters
+All parameters except
+Query parameters
+Headers and cookies in the cache key
+Headers
+Presence of headers
+Cookies
+Presence of cookies
+Query string ignored
+Custom cache key
+Sort query string
+Cache deception armor
+Cache by device type
+Device type in the cache key
+Country in the cache key
+Language in the cache key
+Resolved host in the cache key
+Origin header in the cache key
+Serve stale while revalidating
+Strong ETags
+Origin Cache Control
+Origin error page pass-through
 Host header
 DNS record
 Port
@@ -497,6 +746,37 @@ No page rules
 Page rule
 URL
 Delete this page rule?
+Custom errors
+Error pages
+Response
+Custom error asset
+Asset name
+Body
+Text
+Page for server errors
+Page for 404 errors
+JSON for errors of an API
+Something went wrong
+Page not found
+No error pages
+Page
+Custom page
+Cloudflare's page
+Required in the HTML
+Open page
+Fetch again
+Error page saved
+This page was changed elsewhere. Close this, refresh and try again.
+WAF block
+IP or country block
+Rate limiting block
+500 class errors
+1000 class errors
+Managed challenge
+IP or country challenge
+WAF challenge
+Interactive challenge
+Non-interactive challenge
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -513,6 +793,23 @@ URL 重写
 压缩
 托管
 页面规则
+代码片段
+代码片段
+没有代码片段
+添加代码片段
+只能用 a-z、0-9 和 _
+网站已有同名的代码片段。
+未使用
+不填表达式时，代码片段会保存，但不会运行。
+文件
+代码
+代码片段已保存
+代码片段已删除
+此代码片段已在别处更改。请返回，刷新后重试。
+此代码片段已在别处删除。请返回并刷新。
+代码和规则会一起删除，无法撤销。
+描述
+更改时间
 编辑
 名称
 表达式
@@ -540,6 +837,21 @@ URL 重写
 此规则已在别处删除。请返回并刷新。
 放弃更改？
 放弃
+模板
+旧页面到新页面
+栏目换了新路径
+静态文件去掉查询字符串
+把访问者所在国家/地区告诉源站
+API 的 CORS 标头
+安全标头
+隐藏服务器软件
+静态文件缓存一个月
+图片不区分查询字符串
+管理后台不缓存
+已登录的访问者不缓存
+子域名使用其他端口
+登录页开启 Under Attack 模式
+管理后台不改写页面
 其他设置
 去掉查询字符串
 缓存
@@ -579,6 +891,35 @@ URL 重写
 遵循源站
 覆盖源站
 时长
+按状态代码的 TTL
+添加状态代码
+不缓存
+每次重新验证
+缓存密钥中的查询字符串
+所有参数
+忽略查询字符串
+仅这些参数
+除以下参数外的所有参数
+查询参数
+缓存密钥中的标头和 Cookie
+标头
+标头是否存在
+Cookie
+Cookie 是否存在
+忽略查询字符串
+自定义缓存密钥
+对查询字符串排序
+缓存欺骗防护
+按设备类型缓存
+缓存密钥中的设备类型
+缓存密钥中的国家/地区
+缓存密钥中的语言
+缓存密钥中的解析后主机
+缓存密钥中的 Origin 标头
+重新验证时提供过期内容
+强 ETag
+源站 Cache Control
+源站错误页面直通
 Host 标头
 DNS 记录
 端口
@@ -630,6 +971,37 @@ URL 规范化
 页面规则
 URL
 删除此页面规则？
+自定义错误
+错误页面
+响应
+自定义错误资产
+资产名称
+正文
+文本
+服务器错误页面
+404 错误页面
+API 错误返回 JSON
+出错了
+页面不存在
+没有错误页面
+页面
+自定义页面
+Cloudflare 的页面
+HTML 中必须包含
+打开页面
+重新抓取
+错误页面已保存
+此页面已在别处更改。请关闭此窗口，刷新后重试。
+WAF 阻止
+IP 或国家/地区阻止
+速率限制阻止
+500 类错误
+1000 类错误
+托管质询
+IP 或国家/地区质询
+WAF 质询
+交互式质询
+非交互式质询
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -705,6 +1077,7 @@ func init() {
 		i18n.MessageSpec{Key: "numbered", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "enableRule", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "redirected", Params: []i18n.Param{{Name: "from", Kind: i18n.ParamString}, {Name: "to", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "named", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}, {Name: "value", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "pathTo", Params: []i18n.Param{{Name: "path", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "queryTo", Params: []i18n.Param{{Name: "query", Kind: i18n.ParamString}}},
@@ -715,6 +1088,7 @@ func init() {
 		i18n.MessageSpec{Key: "browserFor", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "leaveOut", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "twice", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "wrongCodes", Params: []i18n.Param{{Name: "text", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "notWith", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "moreFor", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
@@ -759,6 +1133,9 @@ func Supply(lang string, t Translation) {
 	if t.DeleteTitle != nil {
 		s.DeleteTitle = t.DeleteTitle
 	}
+	if t.Redirected != nil {
+		s.Redirected = t.Redirected
+	}
 	if t.Named != nil {
 		s.Named = t.Named
 	}
@@ -788,6 +1165,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Twice != nil {
 		s.Twice = t.Twice
+	}
+	if t.WrongCodes != nil {
+		s.WrongCodes = t.WrongCodes
 	}
 	if t.NotWith != nil {
 		s.NotWith = t.NotWith
@@ -894,6 +1274,125 @@ func PageRules(cx *core.Scope) string { return textFor(cx, textPageRules) }
 
 // PageRules is the package's PageRules in the language of msgs.
 func (msgs Messages) PageRules() string { return msgs.text(textPageRules) }
+
+// Snippets says "Snippets"
+// in the language the app shows under cx.
+func Snippets(cx *core.Scope) string { return textFor(cx, textSnippets) }
+
+// Snippets is the package's Snippets in the language of msgs.
+func (msgs Messages) Snippets() string { return msgs.text(textSnippets) }
+
+// Snippet says "Snippet"
+// in the language the app shows under cx.
+func Snippet(cx *core.Scope) string { return textFor(cx, textSnippet) }
+
+// Snippet is the package's Snippet in the language of msgs.
+func (msgs Messages) Snippet() string { return msgs.text(textSnippet) }
+
+// NoSnippets says "No snippets"
+// in the language the app shows under cx.
+func NoSnippets(cx *core.Scope) string { return textFor(cx, textNoSnippets) }
+
+// NoSnippets is the package's NoSnippets in the language of msgs.
+func (msgs Messages) NoSnippets() string { return msgs.text(textNoSnippets) }
+
+// AddSnippet says "Add snippet"
+// in the language the app shows under cx.
+func AddSnippet(cx *core.Scope) string { return textFor(cx, textAddSnippet) }
+
+// AddSnippet is the package's AddSnippet in the language of msgs.
+func (msgs Messages) AddSnippet() string { return msgs.text(textAddSnippet) }
+
+// SnippetNameRule says "Only a-z, 0-9 and _"
+// in the language the app shows under cx.
+func SnippetNameRule(cx *core.Scope) string { return textFor(cx, textSnippetNameRule) }
+
+// SnippetNameRule is the package's SnippetNameRule in the language of msgs.
+func (msgs Messages) SnippetNameRule() string { return msgs.text(textSnippetNameRule) }
+
+// SnippetTaken says "The website has a snippet of this name."
+// in the language the app shows under cx.
+func SnippetTaken(cx *core.Scope) string { return textFor(cx, textSnippetTaken) }
+
+// SnippetTaken is the package's SnippetTaken in the language of msgs.
+func (msgs Messages) SnippetTaken() string { return msgs.text(textSnippetTaken) }
+
+// SnippetIdle says "Not in use"
+// in the language the app shows under cx.
+func SnippetIdle(cx *core.Scope) string { return textFor(cx, textSnippetIdle) }
+
+// SnippetIdle is the package's SnippetIdle in the language of msgs.
+func (msgs Messages) SnippetIdle() string { return msgs.text(textSnippetIdle) }
+
+// SnippetIdleText says "Without an expression the snippet is saved and does not run."
+// in the language the app shows under cx.
+func SnippetIdleText(cx *core.Scope) string { return textFor(cx, textSnippetIdleText) }
+
+// SnippetIdleText is the package's SnippetIdleText in the language of msgs.
+func (msgs Messages) SnippetIdleText() string { return msgs.text(textSnippetIdleText) }
+
+// SnippetFile says "File"
+// in the language the app shows under cx.
+func SnippetFile(cx *core.Scope) string { return textFor(cx, textSnippetFile) }
+
+// SnippetFile is the package's SnippetFile in the language of msgs.
+func (msgs Messages) SnippetFile() string { return msgs.text(textSnippetFile) }
+
+// SnippetCode says "Code"
+// in the language the app shows under cx.
+func SnippetCode(cx *core.Scope) string { return textFor(cx, textSnippetCode) }
+
+// SnippetCode is the package's SnippetCode in the language of msgs.
+func (msgs Messages) SnippetCode() string { return msgs.text(textSnippetCode) }
+
+// SnippetSaved says "Snippet saved"
+// in the language the app shows under cx.
+func SnippetSaved(cx *core.Scope) string { return textFor(cx, textSnippetSaved) }
+
+// SnippetSaved is the package's SnippetSaved in the language of msgs.
+func (msgs Messages) SnippetSaved() string { return msgs.text(textSnippetSaved) }
+
+// SnippetDeleted says "Snippet deleted"
+// in the language the app shows under cx.
+func SnippetDeleted(cx *core.Scope) string { return textFor(cx, textSnippetDeleted) }
+
+// SnippetDeleted is the package's SnippetDeleted in the language of msgs.
+func (msgs Messages) SnippetDeleted() string { return msgs.text(textSnippetDeleted) }
+
+// SnippetChanged says "This snippet was changed elsewhere. Go back, refresh and try again."
+// in the language the app shows under cx.
+func SnippetChanged(cx *core.Scope) string { return textFor(cx, textSnippetChanged) }
+
+// SnippetChanged is the package's SnippetChanged in the language of msgs.
+func (msgs Messages) SnippetChanged() string { return msgs.text(textSnippetChanged) }
+
+// SnippetGone says "This snippet was deleted elsewhere. Go back and refresh."
+// in the language the app shows under cx.
+func SnippetGone(cx *core.Scope) string { return textFor(cx, textSnippetGone) }
+
+// SnippetGone is the package's SnippetGone in the language of msgs.
+func (msgs Messages) SnippetGone() string { return msgs.text(textSnippetGone) }
+
+// SnippetDeleteText says "Its code and its rule are deleted. This cannot be undone."
+// in the language the app shows under cx.
+func SnippetDeleteText(cx *core.Scope) string { return textFor(cx, textSnippetDeleteText) }
+
+// SnippetDeleteText is the package's SnippetDeleteText in the language of msgs.
+func (msgs Messages) SnippetDeleteText() string { return msgs.text(textSnippetDeleteText) }
+
+// Description says "Description"
+// in the language the app shows under cx.
+func Description(cx *core.Scope) string { return textFor(cx, textDescription) }
+
+// Description is the package's Description in the language of msgs.
+func (msgs Messages) Description() string { return msgs.text(textDescription) }
+
+// Modified says "Changed"
+// in the language the app shows under cx.
+func Modified(cx *core.Scope) string { return textFor(cx, textModified) }
+
+// Modified is the package's Modified in the language of msgs.
+func (msgs Messages) Modified() string { return msgs.text(textModified) }
 
 // Edit says "Edit"
 // in the language the app shows under cx.
@@ -1216,6 +1715,156 @@ func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
 
 // Discard is the package's Discard in the language of msgs.
 func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// Templates says "Templates"
+// in the language the app shows under cx.
+func Templates(cx *core.Scope) string { return textFor(cx, textTemplates) }
+
+// Templates is the package's Templates in the language of msgs.
+func (msgs Messages) Templates() string { return msgs.text(textTemplates) }
+
+// Redirected says "{from} to {to}"
+// in the language the app shows under cx.
+//
+// Names a rule that redirects one host or scheme to another, such as www.example.com to example.com.
+func Redirected(cx *core.Scope, from string, to string) string { return For(cx).Redirected(from, to) }
+
+// Redirected is the package's Redirected in the language of msgs.
+func (msgs Messages) Redirected(from string, to string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Redirected(from, to))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "redirected", from, to); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Redirected; f != nil {
+					return f(from, to)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "redirected", from, to); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Redirected; f != nil {
+					return f(from, to)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(from) + " to " + msgs.arg(to)
+		case "zh-Hans":
+			return from + " 到 " + to
+		}
+	}
+}
+
+// MovedPage says "Old page to a new one"
+// in the language the app shows under cx.
+func MovedPage(cx *core.Scope) string { return textFor(cx, textMovedPage) }
+
+// MovedPage is the package's MovedPage in the language of msgs.
+func (msgs Messages) MovedPage() string { return msgs.text(textMovedPage) }
+
+// MovedSection says "Section at a new path"
+// in the language the app shows under cx.
+func MovedSection(cx *core.Scope) string { return textFor(cx, textMovedSection) }
+
+// MovedSection is the package's MovedSection in the language of msgs.
+func (msgs Messages) MovedSection() string { return msgs.text(textMovedSection) }
+
+// StaticNoQuery says "Static files without query string"
+// in the language the app shows under cx.
+func StaticNoQuery(cx *core.Scope) string { return textFor(cx, textStaticNoQuery) }
+
+// StaticNoQuery is the package's StaticNoQuery in the language of msgs.
+func (msgs Messages) StaticNoQuery() string { return msgs.text(textStaticNoQuery) }
+
+// CountryHeader says "Visitor's country for the origin"
+// in the language the app shows under cx.
+func CountryHeader(cx *core.Scope) string { return textFor(cx, textCountryHeader) }
+
+// CountryHeader is the package's CountryHeader in the language of msgs.
+func (msgs Messages) CountryHeader() string { return msgs.text(textCountryHeader) }
+
+// CorsHeaders says "CORS headers for the API"
+// in the language the app shows under cx.
+func CorsHeaders(cx *core.Scope) string { return textFor(cx, textCorsHeaders) }
+
+// CorsHeaders is the package's CorsHeaders in the language of msgs.
+func (msgs Messages) CorsHeaders() string { return msgs.text(textCorsHeaders) }
+
+// SecureHeaders says "Security headers"
+// in the language the app shows under cx.
+func SecureHeaders(cx *core.Scope) string { return textFor(cx, textSecureHeaders) }
+
+// SecureHeaders is the package's SecureHeaders in the language of msgs.
+func (msgs Messages) SecureHeaders() string { return msgs.text(textSecureHeaders) }
+
+// HideSoftware says "Hide the server's software"
+// in the language the app shows under cx.
+func HideSoftware(cx *core.Scope) string { return textFor(cx, textHideSoftware) }
+
+// HideSoftware is the package's HideSoftware in the language of msgs.
+func (msgs Messages) HideSoftware() string { return msgs.text(textHideSoftware) }
+
+// StaticMonth says "Static files for a month"
+// in the language the app shows under cx.
+func StaticMonth(cx *core.Scope) string { return textFor(cx, textStaticMonth) }
+
+// StaticMonth is the package's StaticMonth in the language of msgs.
+func (msgs Messages) StaticMonth() string { return msgs.text(textStaticMonth) }
+
+// SameQuery says "Images whatever the query string"
+// in the language the app shows under cx.
+func SameQuery(cx *core.Scope) string { return textFor(cx, textSameQuery) }
+
+// SameQuery is the package's SameQuery in the language of msgs.
+func (msgs Messages) SameQuery() string { return msgs.text(textSameQuery) }
+
+// NoAdminCache says "Admin area not cached"
+// in the language the app shows under cx.
+func NoAdminCache(cx *core.Scope) string { return textFor(cx, textNoAdminCache) }
+
+// NoAdminCache is the package's NoAdminCache in the language of msgs.
+func (msgs Messages) NoAdminCache() string { return msgs.text(textNoAdminCache) }
+
+// NoSessionCache says "Signed-in visitors not cached"
+// in the language the app shows under cx.
+func NoSessionCache(cx *core.Scope) string { return textFor(cx, textNoSessionCache) }
+
+// NoSessionCache is the package's NoSessionCache in the language of msgs.
+func (msgs Messages) NoSessionCache() string { return msgs.text(textNoSessionCache) }
+
+// OtherPort says "Subdomain on another port"
+// in the language the app shows under cx.
+func OtherPort(cx *core.Scope) string { return textFor(cx, textOtherPort) }
+
+// OtherPort is the package's OtherPort in the language of msgs.
+func (msgs Messages) OtherPort() string { return msgs.text(textOtherPort) }
+
+// AttackLogin says "Under Attack mode for the login page"
+// in the language the app shows under cx.
+func AttackLogin(cx *core.Scope) string { return textFor(cx, textAttackLogin) }
+
+// AttackLogin is the package's AttackLogin in the language of msgs.
+func (msgs Messages) AttackLogin() string { return msgs.text(textAttackLogin) }
+
+// PlainAdmin says "No page changes in the admin area"
+// in the language the app shows under cx.
+func PlainAdmin(cx *core.Scope) string { return textFor(cx, textPlainAdmin) }
+
+// PlainAdmin is the package's PlainAdmin in the language of msgs.
+func (msgs Messages) PlainAdmin() string { return msgs.text(textPlainAdmin) }
 
 // Kept says "Other settings"
 // in the language the app shows under cx.
@@ -1948,6 +2597,254 @@ func Duration(cx *core.Scope) string { return textFor(cx, textDuration) }
 // Duration is the package's Duration in the language of msgs.
 func (msgs Messages) Duration() string { return msgs.text(textDuration) }
 
+// CodeTtl says "TTL by status code"
+// in the language the app shows under cx.
+func CodeTtl(cx *core.Scope) string { return textFor(cx, textCodeTtl) }
+
+// CodeTtl is the package's CodeTtl in the language of msgs.
+func (msgs Messages) CodeTtl() string { return msgs.text(textCodeTtl) }
+
+// AddCode says "Add status code"
+// in the language the app shows under cx.
+func AddCode(cx *core.Scope) string { return textFor(cx, textAddCode) }
+
+// AddCode is the package's AddCode in the language of msgs.
+func (msgs Messages) AddCode() string { return msgs.text(textAddCode) }
+
+// WrongCodes says "{text} is not a status code or a range such as 500-599."
+// in the language the app shows under cx.
+//
+// Under the field for HTTP status codes, or a range of them, that a cache time belongs to.
+func WrongCodes(cx *core.Scope, text string) string { return For(cx).WrongCodes(text) }
+
+// WrongCodes is the package's WrongCodes in the language of msgs.
+func (msgs Messages) WrongCodes(text string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WrongCodes(text))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "wrongCodes", text); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WrongCodes; f != nil {
+					return f(text)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "wrongCodes", text); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WrongCodes; f != nil {
+					return f(text)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(text) + " is not a status code or a range such as 500-599."
+		case "zh-Hans":
+			return "“" + text + "”不是状态代码，也不是 500-599 这样的范围。"
+		}
+	}
+}
+
+// NoStore says "Do not cache"
+// in the language the app shows under cx.
+func NoStore(cx *core.Scope) string { return textFor(cx, textNoStore) }
+
+// NoStore is the package's NoStore in the language of msgs.
+func (msgs Messages) NoStore() string { return msgs.text(textNoStore) }
+
+// NoCache says "Revalidate every time"
+// in the language the app shows under cx.
+func NoCache(cx *core.Scope) string { return textFor(cx, textNoCache) }
+
+// NoCache is the package's NoCache in the language of msgs.
+func (msgs Messages) NoCache() string { return msgs.text(textNoCache) }
+
+// KeyQuery says "Query string in the cache key"
+// in the language the app shows under cx.
+func KeyQuery(cx *core.Scope) string { return textFor(cx, textKeyQuery) }
+
+// KeyQuery is the package's KeyQuery in the language of msgs.
+func (msgs Messages) KeyQuery() string { return msgs.text(textKeyQuery) }
+
+// QueryAll says "All parameters"
+// in the language the app shows under cx.
+func QueryAll(cx *core.Scope) string { return textFor(cx, textQueryAll) }
+
+// QueryAll is the package's QueryAll in the language of msgs.
+func (msgs Messages) QueryAll() string { return msgs.text(textQueryAll) }
+
+// QueryNone says "Ignore query string"
+// in the language the app shows under cx.
+func QueryNone(cx *core.Scope) string { return textFor(cx, textQueryNone) }
+
+// QueryNone is the package's QueryNone in the language of msgs.
+func (msgs Messages) QueryNone() string { return msgs.text(textQueryNone) }
+
+// QueryOnly says "Only these parameters"
+// in the language the app shows under cx.
+func QueryOnly(cx *core.Scope) string { return textFor(cx, textQueryOnly) }
+
+// QueryOnly is the package's QueryOnly in the language of msgs.
+func (msgs Messages) QueryOnly() string { return msgs.text(textQueryOnly) }
+
+// QueryExcept says "All parameters except"
+// in the language the app shows under cx.
+func QueryExcept(cx *core.Scope) string { return textFor(cx, textQueryExcept) }
+
+// QueryExcept is the package's QueryExcept in the language of msgs.
+func (msgs Messages) QueryExcept() string { return msgs.text(textQueryExcept) }
+
+// Params says "Query parameters"
+// in the language the app shows under cx.
+func Params(cx *core.Scope) string { return textFor(cx, textParams) }
+
+// Params is the package's Params in the language of msgs.
+func (msgs Messages) Params() string { return msgs.text(textParams) }
+
+// KeyMore says "Headers and cookies in the cache key"
+// in the language the app shows under cx.
+func KeyMore(cx *core.Scope) string { return textFor(cx, textKeyMore) }
+
+// KeyMore is the package's KeyMore in the language of msgs.
+func (msgs Messages) KeyMore() string { return msgs.text(textKeyMore) }
+
+// KeyHeaders says "Headers"
+// in the language the app shows under cx.
+func KeyHeaders(cx *core.Scope) string { return textFor(cx, textKeyHeaders) }
+
+// KeyHeaders is the package's KeyHeaders in the language of msgs.
+func (msgs Messages) KeyHeaders() string { return msgs.text(textKeyHeaders) }
+
+// KeyHeadersPresent says "Presence of headers"
+// in the language the app shows under cx.
+func KeyHeadersPresent(cx *core.Scope) string { return textFor(cx, textKeyHeadersPresent) }
+
+// KeyHeadersPresent is the package's KeyHeadersPresent in the language of msgs.
+func (msgs Messages) KeyHeadersPresent() string { return msgs.text(textKeyHeadersPresent) }
+
+// KeyCookies says "Cookies"
+// in the language the app shows under cx.
+func KeyCookies(cx *core.Scope) string { return textFor(cx, textKeyCookies) }
+
+// KeyCookies is the package's KeyCookies in the language of msgs.
+func (msgs Messages) KeyCookies() string { return msgs.text(textKeyCookies) }
+
+// KeyCookiesPresent says "Presence of cookies"
+// in the language the app shows under cx.
+func KeyCookiesPresent(cx *core.Scope) string { return textFor(cx, textKeyCookiesPresent) }
+
+// KeyCookiesPresent is the package's KeyCookiesPresent in the language of msgs.
+func (msgs Messages) KeyCookiesPresent() string { return msgs.text(textKeyCookiesPresent) }
+
+// KeyNoQuery says "Query string ignored"
+// in the language the app shows under cx.
+func KeyNoQuery(cx *core.Scope) string { return textFor(cx, textKeyNoQuery) }
+
+// KeyNoQuery is the package's KeyNoQuery in the language of msgs.
+func (msgs Messages) KeyNoQuery() string { return msgs.text(textKeyNoQuery) }
+
+// CustomKey says "Custom cache key"
+// in the language the app shows under cx.
+func CustomKey(cx *core.Scope) string { return textFor(cx, textCustomKey) }
+
+// CustomKey is the package's CustomKey in the language of msgs.
+func (msgs Messages) CustomKey() string { return msgs.text(textCustomKey) }
+
+// SortQuery says "Sort query string"
+// in the language the app shows under cx.
+func SortQuery(cx *core.Scope) string { return textFor(cx, textSortQuery) }
+
+// SortQuery is the package's SortQuery in the language of msgs.
+func (msgs Messages) SortQuery() string { return msgs.text(textSortQuery) }
+
+// DeceptionArmor says "Cache deception armor"
+// in the language the app shows under cx.
+func DeceptionArmor(cx *core.Scope) string { return textFor(cx, textDeceptionArmor) }
+
+// DeceptionArmor is the package's DeceptionArmor in the language of msgs.
+func (msgs Messages) DeceptionArmor() string { return msgs.text(textDeceptionArmor) }
+
+// ByDevice says "Cache by device type"
+// in the language the app shows under cx.
+func ByDevice(cx *core.Scope) string { return textFor(cx, textByDevice) }
+
+// ByDevice is the package's ByDevice in the language of msgs.
+func (msgs Messages) ByDevice() string { return msgs.text(textByDevice) }
+
+// KeyDevice says "Device type in the cache key"
+// in the language the app shows under cx.
+func KeyDevice(cx *core.Scope) string { return textFor(cx, textKeyDevice) }
+
+// KeyDevice is the package's KeyDevice in the language of msgs.
+func (msgs Messages) KeyDevice() string { return msgs.text(textKeyDevice) }
+
+// KeyCountry says "Country in the cache key"
+// in the language the app shows under cx.
+func KeyCountry(cx *core.Scope) string { return textFor(cx, textKeyCountry) }
+
+// KeyCountry is the package's KeyCountry in the language of msgs.
+func (msgs Messages) KeyCountry() string { return msgs.text(textKeyCountry) }
+
+// KeyLanguage says "Language in the cache key"
+// in the language the app shows under cx.
+func KeyLanguage(cx *core.Scope) string { return textFor(cx, textKeyLanguage) }
+
+// KeyLanguage is the package's KeyLanguage in the language of msgs.
+func (msgs Messages) KeyLanguage() string { return msgs.text(textKeyLanguage) }
+
+// KeyResolved says "Resolved host in the cache key"
+// in the language the app shows under cx.
+func KeyResolved(cx *core.Scope) string { return textFor(cx, textKeyResolved) }
+
+// KeyResolved is the package's KeyResolved in the language of msgs.
+func (msgs Messages) KeyResolved() string { return msgs.text(textKeyResolved) }
+
+// KeyOrigin says "Origin header in the cache key"
+// in the language the app shows under cx.
+func KeyOrigin(cx *core.Scope) string { return textFor(cx, textKeyOrigin) }
+
+// KeyOrigin is the package's KeyOrigin in the language of msgs.
+func (msgs Messages) KeyOrigin() string { return msgs.text(textKeyOrigin) }
+
+// ServeStale says "Serve stale while revalidating"
+// in the language the app shows under cx.
+func ServeStale(cx *core.Scope) string { return textFor(cx, textServeStale) }
+
+// ServeStale is the package's ServeStale in the language of msgs.
+func (msgs Messages) ServeStale() string { return msgs.text(textServeStale) }
+
+// StrongEtags says "Strong ETags"
+// in the language the app shows under cx.
+func StrongEtags(cx *core.Scope) string { return textFor(cx, textStrongEtags) }
+
+// StrongEtags is the package's StrongEtags in the language of msgs.
+func (msgs Messages) StrongEtags() string { return msgs.text(textStrongEtags) }
+
+// OriginCacheControl says "Origin Cache Control"
+// in the language the app shows under cx.
+func OriginCacheControl(cx *core.Scope) string { return textFor(cx, textOriginCacheControl) }
+
+// OriginCacheControl is the package's OriginCacheControl in the language of msgs.
+func (msgs Messages) OriginCacheControl() string { return msgs.text(textOriginCacheControl) }
+
+// OriginErrors says "Origin error page pass-through"
+// in the language the app shows under cx.
+func OriginErrors(cx *core.Scope) string { return textFor(cx, textOriginErrors) }
+
+// OriginErrors is the package's OriginErrors in the language of msgs.
+func (msgs Messages) OriginErrors() string { return msgs.text(textOriginErrors) }
+
 // HostHeader says "Host header"
 // in the language the app shows under cx.
 func HostHeader(cx *core.Scope) string { return textFor(cx, textHostHeader) }
@@ -2394,3 +3291,220 @@ func (msgs Messages) MoreFor(name string) string {
 		}
 	}
 }
+
+// CustomErrors says "Custom errors"
+// in the language the app shows under cx.
+func CustomErrors(cx *core.Scope) string { return textFor(cx, textCustomErrors) }
+
+// CustomErrors is the package's CustomErrors in the language of msgs.
+func (msgs Messages) CustomErrors() string { return msgs.text(textCustomErrors) }
+
+// ErrorPages says "Error pages"
+// in the language the app shows under cx.
+func ErrorPages(cx *core.Scope) string { return textFor(cx, textErrorPages) }
+
+// ErrorPages is the package's ErrorPages in the language of msgs.
+func (msgs Messages) ErrorPages() string { return msgs.text(textErrorPages) }
+
+// Response says "Response"
+// in the language the app shows under cx.
+func Response(cx *core.Scope) string { return textFor(cx, textResponse) }
+
+// Response is the package's Response in the language of msgs.
+func (msgs Messages) Response() string { return msgs.text(textResponse) }
+
+// ErrorAsset says "Custom error asset"
+// in the language the app shows under cx.
+func ErrorAsset(cx *core.Scope) string { return textFor(cx, textErrorAsset) }
+
+// ErrorAsset is the package's ErrorAsset in the language of msgs.
+func (msgs Messages) ErrorAsset() string { return msgs.text(textErrorAsset) }
+
+// AssetName says "Asset name"
+// in the language the app shows under cx.
+func AssetName(cx *core.Scope) string { return textFor(cx, textAssetName) }
+
+// AssetName is the package's AssetName in the language of msgs.
+func (msgs Messages) AssetName() string { return msgs.text(textAssetName) }
+
+// Body says "Body"
+// in the language the app shows under cx.
+func Body(cx *core.Scope) string { return textFor(cx, textBody) }
+
+// Body is the package's Body in the language of msgs.
+func (msgs Messages) Body() string { return msgs.text(textBody) }
+
+// PlainText says "Text"
+// in the language the app shows under cx.
+func PlainText(cx *core.Scope) string { return textFor(cx, textPlainText) }
+
+// PlainText is the package's PlainText in the language of msgs.
+func (msgs Messages) PlainText() string { return msgs.text(textPlainText) }
+
+// ServerErrorPage says "Page for server errors"
+// in the language the app shows under cx.
+func ServerErrorPage(cx *core.Scope) string { return textFor(cx, textServerErrorPage) }
+
+// ServerErrorPage is the package's ServerErrorPage in the language of msgs.
+func (msgs Messages) ServerErrorPage() string { return msgs.text(textServerErrorPage) }
+
+// MissingPage says "Page for 404 errors"
+// in the language the app shows under cx.
+func MissingPage(cx *core.Scope) string { return textFor(cx, textMissingPage) }
+
+// MissingPage is the package's MissingPage in the language of msgs.
+func (msgs Messages) MissingPage() string { return msgs.text(textMissingPage) }
+
+// ApiErrors says "JSON for errors of an API"
+// in the language the app shows under cx.
+func ApiErrors(cx *core.Scope) string { return textFor(cx, textApiErrors) }
+
+// ApiErrors is the package's ApiErrors in the language of msgs.
+func (msgs Messages) ApiErrors() string { return msgs.text(textApiErrors) }
+
+// WentWrong says "Something went wrong"
+// in the language the app shows under cx.
+func WentWrong(cx *core.Scope) string { return textFor(cx, textWentWrong) }
+
+// WentWrong is the package's WentWrong in the language of msgs.
+func (msgs Messages) WentWrong() string { return msgs.text(textWentWrong) }
+
+// NotFound says "Page not found"
+// in the language the app shows under cx.
+func NotFound(cx *core.Scope) string { return textFor(cx, textNotFound) }
+
+// NotFound is the package's NotFound in the language of msgs.
+func (msgs Messages) NotFound() string { return msgs.text(textNotFound) }
+
+// NoErrorPages says "No error pages"
+// in the language the app shows under cx.
+func NoErrorPages(cx *core.Scope) string { return textFor(cx, textNoErrorPages) }
+
+// NoErrorPages is the package's NoErrorPages in the language of msgs.
+func (msgs Messages) NoErrorPages() string { return msgs.text(textNoErrorPages) }
+
+// Page says "Page"
+// in the language the app shows under cx.
+func Page(cx *core.Scope) string { return textFor(cx, textPage) }
+
+// Page is the package's Page in the language of msgs.
+func (msgs Messages) Page() string { return msgs.text(textPage) }
+
+// OwnPage says "Custom page"
+// in the language the app shows under cx.
+func OwnPage(cx *core.Scope) string { return textFor(cx, textOwnPage) }
+
+// OwnPage is the package's OwnPage in the language of msgs.
+func (msgs Messages) OwnPage() string { return msgs.text(textOwnPage) }
+
+// CloudflarePage says "Cloudflare's page"
+// in the language the app shows under cx.
+func CloudflarePage(cx *core.Scope) string { return textFor(cx, textCloudflarePage) }
+
+// CloudflarePage is the package's CloudflarePage in the language of msgs.
+func (msgs Messages) CloudflarePage() string { return msgs.text(textCloudflarePage) }
+
+// RequiredToken says "Required in the HTML"
+// in the language the app shows under cx.
+func RequiredToken(cx *core.Scope) string { return textFor(cx, textRequiredToken) }
+
+// RequiredToken is the package's RequiredToken in the language of msgs.
+func (msgs Messages) RequiredToken() string { return msgs.text(textRequiredToken) }
+
+// OpenPage says "Open page"
+// in the language the app shows under cx.
+func OpenPage(cx *core.Scope) string { return textFor(cx, textOpenPage) }
+
+// OpenPage is the package's OpenPage in the language of msgs.
+func (msgs Messages) OpenPage() string { return msgs.text(textOpenPage) }
+
+// CopyAgain says "Fetch again"
+// in the language the app shows under cx.
+func CopyAgain(cx *core.Scope) string { return textFor(cx, textCopyAgain) }
+
+// CopyAgain is the package's CopyAgain in the language of msgs.
+func (msgs Messages) CopyAgain() string { return msgs.text(textCopyAgain) }
+
+// PageSaved says "Error page saved"
+// in the language the app shows under cx.
+func PageSaved(cx *core.Scope) string { return textFor(cx, textPageSaved) }
+
+// PageSaved is the package's PageSaved in the language of msgs.
+func (msgs Messages) PageSaved() string { return msgs.text(textPageSaved) }
+
+// PageChanged says "This page was changed elsewhere. Close this, refresh and try again."
+// in the language the app shows under cx.
+func PageChanged(cx *core.Scope) string { return textFor(cx, textPageChanged) }
+
+// PageChanged is the package's PageChanged in the language of msgs.
+func (msgs Messages) PageChanged() string { return msgs.text(textPageChanged) }
+
+// PageWafBlock says "WAF block"
+// in the language the app shows under cx.
+func PageWafBlock(cx *core.Scope) string { return textFor(cx, textPageWafBlock) }
+
+// PageWafBlock is the package's PageWafBlock in the language of msgs.
+func (msgs Messages) PageWafBlock() string { return msgs.text(textPageWafBlock) }
+
+// PageIpBlock says "IP or country block"
+// in the language the app shows under cx.
+func PageIpBlock(cx *core.Scope) string { return textFor(cx, textPageIpBlock) }
+
+// PageIpBlock is the package's PageIpBlock in the language of msgs.
+func (msgs Messages) PageIpBlock() string { return msgs.text(textPageIpBlock) }
+
+// PageRateBlock says "Rate limiting block"
+// in the language the app shows under cx.
+func PageRateBlock(cx *core.Scope) string { return textFor(cx, textPageRateBlock) }
+
+// PageRateBlock is the package's PageRateBlock in the language of msgs.
+func (msgs Messages) PageRateBlock() string { return msgs.text(textPageRateBlock) }
+
+// Page500 says "500 class errors"
+// in the language the app shows under cx.
+func Page500(cx *core.Scope) string { return textFor(cx, textPage500) }
+
+// Page500 is the package's Page500 in the language of msgs.
+func (msgs Messages) Page500() string { return msgs.text(textPage500) }
+
+// Page1000 says "1000 class errors"
+// in the language the app shows under cx.
+func Page1000(cx *core.Scope) string { return textFor(cx, textPage1000) }
+
+// Page1000 is the package's Page1000 in the language of msgs.
+func (msgs Messages) Page1000() string { return msgs.text(textPage1000) }
+
+// PageManaged says "Managed challenge"
+// in the language the app shows under cx.
+func PageManaged(cx *core.Scope) string { return textFor(cx, textPageManaged) }
+
+// PageManaged is the package's PageManaged in the language of msgs.
+func (msgs Messages) PageManaged() string { return msgs.text(textPageManaged) }
+
+// PageIpChallenge says "IP or country challenge"
+// in the language the app shows under cx.
+func PageIpChallenge(cx *core.Scope) string { return textFor(cx, textPageIpChallenge) }
+
+// PageIpChallenge is the package's PageIpChallenge in the language of msgs.
+func (msgs Messages) PageIpChallenge() string { return msgs.text(textPageIpChallenge) }
+
+// PageWafChallenge says "WAF challenge"
+// in the language the app shows under cx.
+func PageWafChallenge(cx *core.Scope) string { return textFor(cx, textPageWafChallenge) }
+
+// PageWafChallenge is the package's PageWafChallenge in the language of msgs.
+func (msgs Messages) PageWafChallenge() string { return msgs.text(textPageWafChallenge) }
+
+// PageInteractive says "Interactive challenge"
+// in the language the app shows under cx.
+func PageInteractive(cx *core.Scope) string { return textFor(cx, textPageInteractive) }
+
+// PageInteractive is the package's PageInteractive in the language of msgs.
+func (msgs Messages) PageInteractive() string { return msgs.text(textPageInteractive) }
+
+// PageNonInteractive says "Non-interactive challenge"
+// in the language the app shows under cx.
+func PageNonInteractive(cx *core.Scope) string { return textFor(cx, textPageNonInteractive) }
+
+// PageNonInteractive is the package's PageNonInteractive in the language of msgs.
+func (msgs Messages) PageNonInteractive() string { return msgs.text(textPageNonInteractive) }

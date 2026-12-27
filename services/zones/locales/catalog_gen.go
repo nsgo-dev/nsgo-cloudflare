@@ -6,6 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"maps"
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -54,13 +55,19 @@ func For(cx *core.Scope) Messages {
 // its method, for code that calls the messages by name, such as a
 // binding that declares them to another language.
 var Parameters = map[string][]string{
-	"DeleteTitle":   {"name"},
-	"Replacing":     {"servers"},
-	"Until":         {"time_"},
-	"OfWhichCached": {"value", "cached"},
-	"ChartLabel":    {"metric", "total", "peakTime", "peak"},
-	"HstsOn":        {"time_"},
-	"TypeUntil":     {"type_", "date"},
+	"DeleteTitle":      {"name"},
+	"Replacing":        {"servers"},
+	"Until":            {"time_"},
+	"OfWhichCached":    {"value", "cached"},
+	"ChartLabel":       {"metric", "total", "peakTime", "peak"},
+	"HstsOn":           {"time_"},
+	"TypeUntil":        {"type_", "date"},
+	"Remove":           {"name"},
+	"SaveNamed":        {"name"},
+	"RevokeTitle":      {"hosts"},
+	"EverySeconds":     {"n"},
+	"RemoveCode":       {"code"},
+	"DeleteCheckTitle": {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -68,14 +75,20 @@ var Parameters = map[string][]string{
 // of the others; a key or a field left out leaves the message to the
 // catalog.
 type Translation struct {
-	Texts         map[string]string
-	DeleteTitle   func(name string) string
-	Replacing     func(servers string) string
-	Until         func(time_ string) string
-	OfWhichCached func(value string, cached string) string
-	ChartLabel    func(metric string, total string, peakTime string, peak string) string
-	HstsOn        func(time_ string) string
-	TypeUntil     func(type_ string, date string) string
+	Texts            map[string]string
+	DeleteTitle      func(name string) string
+	Replacing        func(servers string) string
+	Until            func(time_ string) string
+	OfWhichCached    func(value string, cached string) string
+	ChartLabel       func(metric string, total string, peakTime string, peak string) string
+	HstsOn           func(time_ string) string
+	TypeUntil        func(type_ string, date string) string
+	Remove           func(name string) string
+	SaveNamed        func(name string) string
+	RevokeTitle      func(hosts string) string
+	EverySeconds     func(n int) string
+	RemoveCode       func(code string) string
+	DeleteCheckTitle func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -222,6 +235,21 @@ const (
 	textValidation
 	textExpires
 	textHosts
+	textOriginCertificates
+	textOriginCertificate
+	textCreateOrigin
+	textCreateShort
+	textOriginHosts
+	textPrivateKey
+	textValidFor
+	textKeyOnce
+	textCopyKey
+	textKeyCopied
+	textKeySaved
+	textRevoke
+	textRevokeShort
+	textRevokeText
+	textRevoked
 	textCertUniversal
 	textCertAdvanced
 	textCertCustom
@@ -258,6 +286,60 @@ const (
 	textEarlyHints
 	textWebSockets
 	textIpv6
+	textPseudoOff
+	textPseudoAdd
+	textPseudoOverwrite
+	textIpGeolocation
+	textOnionRouting
+	textHealthChecks
+	textNoChecks
+	textChecksPaid
+	textAddCheck
+	textEditCheck
+	textCheckAddress
+	textCheckInterval
+	textCheckPaused
+	textCheckHealthy
+	textCheckUnhealthy
+	textCheckRuns
+	textCheckNote
+	textCheckNameRule
+	textCheckType
+	textCheckPort
+	textCheckPortUsual
+	textCheckMethod
+	textCheckPath
+	textCheckHost
+	textCheckCodes
+	textCheckCodesRule
+	textCheckBody
+	textCheckRedirects
+	textCheckAnyCertificate
+	textCheckIntervalSeconds
+	textCheckTimeoutSeconds
+	textCheckRetries
+	textCheckFails
+	textCheckSuccesses
+	textCheckRegions
+	textRegionWnam
+	textRegionEnam
+	textRegionNsam
+	textRegionSsam
+	textRegionWeu
+	textRegionEeu
+	textRegionNaf
+	textRegionSaf
+	textRegionMe
+	textRegionIn
+	textRegionSeas
+	textRegionNeas
+	textRegionOc
+	textRegionAll
+	textCheckSaved
+	textCheckDeleted
+	textCheckChanged
+	textDeleteCheckText
+	textCheckName
 	numTexts
 )
 
@@ -402,6 +484,21 @@ var keyOfText = [numTexts]string{
 	"validation",
 	"expires",
 	"hosts",
+	"originCertificates",
+	"originCertificate",
+	"createOrigin",
+	"createShort",
+	"originHosts",
+	"privateKey",
+	"validFor",
+	"keyOnce",
+	"copyKey",
+	"keyCopied",
+	"keySaved",
+	"revoke",
+	"revokeShort",
+	"revokeText",
+	"revoked",
 	"certUniversal",
 	"certAdvanced",
 	"certCustom",
@@ -438,6 +535,60 @@ var keyOfText = [numTexts]string{
 	"earlyHints",
 	"webSockets",
 	"ipv6",
+	"pseudoOff",
+	"pseudoAdd",
+	"pseudoOverwrite",
+	"ipGeolocation",
+	"onionRouting",
+	"healthChecks",
+	"noChecks",
+	"checksPaid",
+	"addCheck",
+	"editCheck",
+	"checkAddress",
+	"checkInterval",
+	"checkPaused",
+	"checkHealthy",
+	"checkUnhealthy",
+	"checkRuns",
+	"checkNote",
+	"checkNameRule",
+	"checkType",
+	"checkPort",
+	"checkPortUsual",
+	"checkMethod",
+	"checkPath",
+	"checkHost",
+	"checkCodes",
+	"checkCodesRule",
+	"checkBody",
+	"checkRedirects",
+	"checkAnyCertificate",
+	"checkIntervalSeconds",
+	"checkTimeoutSeconds",
+	"checkRetries",
+	"checkFails",
+	"checkSuccesses",
+	"checkRegions",
+	"regionWnam",
+	"regionEnam",
+	"regionNsam",
+	"regionSsam",
+	"regionWeu",
+	"regionEeu",
+	"regionNaf",
+	"regionSaf",
+	"regionMe",
+	"regionIn",
+	"regionSeas",
+	"regionNeas",
+	"regionOc",
+	"regionAll",
+	"checkSaved",
+	"checkDeleted",
+	"checkChanged",
+	"deleteCheckText",
+	"checkName",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -580,6 +731,21 @@ Authority
 Validation
 Expires
 Hosts
+Origin certificates
+Origin certificate
+Create certificate
+Create
+Up to 200 names such as example.com or *.example.com
+Private key
+Valid for
+Put both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare.
+Copy private key
+Private key copied
+I have the key
+Revoke…
+Revoke
+This cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate.
+Certificate revoked
 Universal
 Advanced
 Custom
@@ -616,6 +782,60 @@ HTTP/3 (QUIC)
 Early Hints
 WebSockets
 IPv6 compatibility
+Off
+Add a header
+Overwrite headers
+Send the visitor's country
+Onion routing for Tor
+Health checks
+No health checks
+Health checks need a paid plan
+Add check
+Edit check
+Address
+Interval
+Paused
+Healthy
+Unhealthy
+Run this check
+Description
+Letters, digits, hyphens and underscores
+Protocol
+Port
+443 for HTTPS, 80 for the others
+Method
+Path
+Host header
+Expected status codes
+A status such as 200, or 2xx for all that start with 2
+Text in the response
+Follow redirects
+Accept any certificate
+Interval (seconds)
+Timeout (seconds)
+Retries
+Failures until unhealthy
+Successes until healthy
+Check from
+Western North America
+Eastern North America
+Northern South America
+Southern South America
+Western Europe
+Eastern Europe
+Northern Africa
+Southern Africa
+Middle East
+India
+Southeast Asia
+Northeast Asia
+Oceania
+All regions (Business, Enterprise)
+Check saved
+Check deleted
+This check was changed elsewhere. Refresh, then try again.
+Cloudflare stops checking the server and sending notifications about it.
+Name
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -758,6 +978,21 @@ Cloudflare 正在重新验证域名
 验证方式
 到期
 主机名
+源站证书
+源站证书
+创建证书
+创建
+最多 200 个名称，例如 example.com 或 *.example.com
+私钥
+有效期
+请将两者放到你的服务器上。私钥在本设备上生成，只在此时显示。只有经过 Cloudflare 的访问才信任这个证书。
+复制私钥
+已复制私钥
+我已保存私钥
+吊销…
+吊销
+此操作无法撤销。加密模式为“完全（严格）”时，在服务器换上其他证书之前，访客会看到错误。
+证书已吊销
 通用
 高级
 自定义
@@ -794,6 +1029,60 @@ HTTP/3 (QUIC)
 Early Hints
 WebSockets
 IPv6 兼容
+关
+添加标头
+覆盖标头
+发送访客所在的国家或地区
+Tor 洋葱路由
+健康检查
+没有健康检查
+健康检查需要付费计划
+添加检查
+编辑检查
+地址
+间隔
+已暂停
+正常
+异常
+运行此检查
+说明
+只能用字母、数字、连字符和下划线
+协议
+端口
+HTTPS 为 443，其他为 80
+方法
+路径
+Host 标头
+预期状态码
+状态码，例如 200；2xx 表示所有以 2 开头的状态码
+响应中的文字
+跟随重定向
+接受任何证书
+间隔（秒）
+超时（秒）
+重试次数
+连续失败几次算异常
+连续成功几次算正常
+检查位置
+北美西部
+北美东部
+南美北部
+南美南部
+西欧
+东欧
+北非
+南部非洲
+中东
+印度
+东南亚
+东北亚
+大洋洲
+所有区域（Business、Enterprise）
+检查已保存
+检查已删除
+此检查已在别处更改。请刷新后重试。
+Cloudflare 将不再检查该服务器，也不再发送相关通知。
+名称
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -873,6 +1162,12 @@ func init() {
 		i18n.MessageSpec{Key: "chartLabel", Params: []i18n.Param{{Name: "metric", Kind: i18n.ParamString}, {Name: "total", Kind: i18n.ParamString}, {Name: "peakTime", Kind: i18n.ParamString}, {Name: "peak", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "hstsOn", Params: []i18n.Param{{Name: "time", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "typeUntil", Params: []i18n.Param{{Name: "type", Kind: i18n.ParamString}, {Name: "date", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "remove", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "saveNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "revokeTitle", Params: []i18n.Param{{Name: "hosts", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "everySeconds", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "removeCode", Params: []i18n.Param{{Name: "code", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "deleteCheckTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -926,6 +1221,24 @@ func Supply(lang string, t Translation) {
 	}
 	if t.TypeUntil != nil {
 		s.TypeUntil = t.TypeUntil
+	}
+	if t.Remove != nil {
+		s.Remove = t.Remove
+	}
+	if t.SaveNamed != nil {
+		s.SaveNamed = t.SaveNamed
+	}
+	if t.RevokeTitle != nil {
+		s.RevokeTitle = t.RevokeTitle
+	}
+	if t.EverySeconds != nil {
+		s.EverySeconds = t.EverySeconds
+	}
+	if t.RemoveCode != nil {
+		s.RemoveCode = t.RemoveCode
+	}
+	if t.DeleteCheckTitle != nil {
+		s.DeleteCheckTitle = t.DeleteCheckTitle
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2220,6 +2533,240 @@ func (msgs Messages) TypeUntil(type_ string, date string) string {
 	}
 }
 
+// OriginCertificates says "Origin certificates"
+// in the language the app shows under cx.
+func OriginCertificates(cx *core.Scope) string { return textFor(cx, textOriginCertificates) }
+
+// OriginCertificates is the package's OriginCertificates in the language of msgs.
+func (msgs Messages) OriginCertificates() string { return msgs.text(textOriginCertificates) }
+
+// OriginCertificate says "Origin certificate"
+// in the language the app shows under cx.
+func OriginCertificate(cx *core.Scope) string { return textFor(cx, textOriginCertificate) }
+
+// OriginCertificate is the package's OriginCertificate in the language of msgs.
+func (msgs Messages) OriginCertificate() string { return msgs.text(textOriginCertificate) }
+
+// CreateOrigin says "Create certificate"
+// in the language the app shows under cx.
+func CreateOrigin(cx *core.Scope) string { return textFor(cx, textCreateOrigin) }
+
+// CreateOrigin is the package's CreateOrigin in the language of msgs.
+func (msgs Messages) CreateOrigin() string { return msgs.text(textCreateOrigin) }
+
+// CreateShort says "Create"
+// in the language the app shows under cx.
+func CreateShort(cx *core.Scope) string { return textFor(cx, textCreateShort) }
+
+// CreateShort is the package's CreateShort in the language of msgs.
+func (msgs Messages) CreateShort() string { return msgs.text(textCreateShort) }
+
+// OriginHosts says "Up to 200 names such as example.com or *.example.com"
+// in the language the app shows under cx.
+func OriginHosts(cx *core.Scope) string { return textFor(cx, textOriginHosts) }
+
+// OriginHosts is the package's OriginHosts in the language of msgs.
+func (msgs Messages) OriginHosts() string { return msgs.text(textOriginHosts) }
+
+// PrivateKey says "Private key"
+// in the language the app shows under cx.
+func PrivateKey(cx *core.Scope) string { return textFor(cx, textPrivateKey) }
+
+// PrivateKey is the package's PrivateKey in the language of msgs.
+func (msgs Messages) PrivateKey() string { return msgs.text(textPrivateKey) }
+
+// ValidFor says "Valid for"
+// in the language the app shows under cx.
+func ValidFor(cx *core.Scope) string { return textFor(cx, textValidFor) }
+
+// ValidFor is the package's ValidFor in the language of msgs.
+func (msgs Messages) ValidFor() string { return msgs.text(textValidFor) }
+
+// Remove says "Remove {name}"
+// in the language the app shows under cx.
+func Remove(cx *core.Scope, name string) string { return For(cx).Remove(name) }
+
+// Remove is the package's Remove in the language of msgs.
+func (msgs Messages) Remove(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Remove(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "remove", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Remove; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "remove", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Remove; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(name)
+		case "zh-Hans":
+			return "移除 " + name
+		}
+	}
+}
+
+// KeyOnce says "Put both on your server. The private key was made on this device and shows only now. Browsers trust the certificate only through Cloudflare."
+// in the language the app shows under cx.
+func KeyOnce(cx *core.Scope) string { return textFor(cx, textKeyOnce) }
+
+// KeyOnce is the package's KeyOnce in the language of msgs.
+func (msgs Messages) KeyOnce() string { return msgs.text(textKeyOnce) }
+
+// CopyKey says "Copy private key"
+// in the language the app shows under cx.
+func CopyKey(cx *core.Scope) string { return textFor(cx, textCopyKey) }
+
+// CopyKey is the package's CopyKey in the language of msgs.
+func (msgs Messages) CopyKey() string { return msgs.text(textCopyKey) }
+
+// KeyCopied says "Private key copied"
+// in the language the app shows under cx.
+func KeyCopied(cx *core.Scope) string { return textFor(cx, textKeyCopied) }
+
+// KeyCopied is the package's KeyCopied in the language of msgs.
+func (msgs Messages) KeyCopied() string { return msgs.text(textKeyCopied) }
+
+// SaveNamed says "Save {name} as a file"
+// in the language the app shows under cx.
+func SaveNamed(cx *core.Scope, name string) string { return For(cx).SaveNamed(name) }
+
+// SaveNamed is the package's SaveNamed in the language of msgs.
+func (msgs Messages) SaveNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.SaveNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "saveNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].SaveNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Save " + msgs.arg(name) + " as a file"
+		case "zh-Hans":
+			return "将" + name + "存为文件"
+		}
+	}
+}
+
+// KeySaved says "I have the key"
+// in the language the app shows under cx.
+func KeySaved(cx *core.Scope) string { return textFor(cx, textKeySaved) }
+
+// KeySaved is the package's KeySaved in the language of msgs.
+func (msgs Messages) KeySaved() string { return msgs.text(textKeySaved) }
+
+// Revoke says "Revoke…"
+// in the language the app shows under cx.
+func Revoke(cx *core.Scope) string { return textFor(cx, textRevoke) }
+
+// Revoke is the package's Revoke in the language of msgs.
+func (msgs Messages) Revoke() string { return msgs.text(textRevoke) }
+
+// RevokeShort says "Revoke"
+// in the language the app shows under cx.
+func RevokeShort(cx *core.Scope) string { return textFor(cx, textRevokeShort) }
+
+// RevokeShort is the package's RevokeShort in the language of msgs.
+func (msgs Messages) RevokeShort() string { return msgs.text(textRevokeShort) }
+
+// RevokeTitle says "Revoke the certificate for {hosts}?"
+// in the language the app shows under cx.
+func RevokeTitle(cx *core.Scope, hosts string) string { return For(cx).RevokeTitle(hosts) }
+
+// RevokeTitle is the package's RevokeTitle in the language of msgs.
+func (msgs Messages) RevokeTitle(hosts string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RevokeTitle(hosts))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "revokeTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RevokeTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "revokeTitle", hosts); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RevokeTitle; f != nil {
+					return f(hosts)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Revoke the certificate for " + msgs.arg(hosts) + "?"
+		case "zh-Hans":
+			return "吊销 " + hosts + " 的证书？"
+		}
+	}
+}
+
+// RevokeText says "This cannot be undone. In Full (strict) mode, visitors see an error until your server answers with another certificate."
+// in the language the app shows under cx.
+func RevokeText(cx *core.Scope) string { return textFor(cx, textRevokeText) }
+
+// RevokeText is the package's RevokeText in the language of msgs.
+func (msgs Messages) RevokeText() string { return msgs.text(textRevokeText) }
+
+// Revoked says "Certificate revoked"
+// in the language the app shows under cx.
+func Revoked(cx *core.Scope) string { return textFor(cx, textRevoked) }
+
+// Revoked is the package's Revoked in the language of msgs.
+func (msgs Messages) Revoked() string { return msgs.text(textRevoked) }
+
 // CertUniversal says "Universal"
 // in the language the app shows under cx.
 func CertUniversal(cx *core.Scope) string { return textFor(cx, textCertUniversal) }
@@ -2471,3 +3018,526 @@ func Ipv6(cx *core.Scope) string { return textFor(cx, textIpv6) }
 
 // Ipv6 is the package's Ipv6 in the language of msgs.
 func (msgs Messages) Ipv6() string { return msgs.text(textIpv6) }
+
+// PseudoOff says "Off"
+// in the language the app shows under cx.
+func PseudoOff(cx *core.Scope) string { return textFor(cx, textPseudoOff) }
+
+// PseudoOff is the package's PseudoOff in the language of msgs.
+func (msgs Messages) PseudoOff() string { return msgs.text(textPseudoOff) }
+
+// PseudoAdd says "Add a header"
+// in the language the app shows under cx.
+func PseudoAdd(cx *core.Scope) string { return textFor(cx, textPseudoAdd) }
+
+// PseudoAdd is the package's PseudoAdd in the language of msgs.
+func (msgs Messages) PseudoAdd() string { return msgs.text(textPseudoAdd) }
+
+// PseudoOverwrite says "Overwrite headers"
+// in the language the app shows under cx.
+func PseudoOverwrite(cx *core.Scope) string { return textFor(cx, textPseudoOverwrite) }
+
+// PseudoOverwrite is the package's PseudoOverwrite in the language of msgs.
+func (msgs Messages) PseudoOverwrite() string { return msgs.text(textPseudoOverwrite) }
+
+// IpGeolocation says "Send the visitor's country"
+// in the language the app shows under cx.
+func IpGeolocation(cx *core.Scope) string { return textFor(cx, textIpGeolocation) }
+
+// IpGeolocation is the package's IpGeolocation in the language of msgs.
+func (msgs Messages) IpGeolocation() string { return msgs.text(textIpGeolocation) }
+
+// OnionRouting says "Onion routing for Tor"
+// in the language the app shows under cx.
+func OnionRouting(cx *core.Scope) string { return textFor(cx, textOnionRouting) }
+
+// OnionRouting is the package's OnionRouting in the language of msgs.
+func (msgs Messages) OnionRouting() string { return msgs.text(textOnionRouting) }
+
+// HealthChecks says "Health checks"
+// in the language the app shows under cx.
+func HealthChecks(cx *core.Scope) string { return textFor(cx, textHealthChecks) }
+
+// HealthChecks is the package's HealthChecks in the language of msgs.
+func (msgs Messages) HealthChecks() string { return msgs.text(textHealthChecks) }
+
+// NoChecks says "No health checks"
+// in the language the app shows under cx.
+func NoChecks(cx *core.Scope) string { return textFor(cx, textNoChecks) }
+
+// NoChecks is the package's NoChecks in the language of msgs.
+func (msgs Messages) NoChecks() string { return msgs.text(textNoChecks) }
+
+// ChecksPaid says "Health checks need a paid plan"
+// in the language the app shows under cx.
+func ChecksPaid(cx *core.Scope) string { return textFor(cx, textChecksPaid) }
+
+// ChecksPaid is the package's ChecksPaid in the language of msgs.
+func (msgs Messages) ChecksPaid() string { return msgs.text(textChecksPaid) }
+
+// AddCheck says "Add check"
+// in the language the app shows under cx.
+func AddCheck(cx *core.Scope) string { return textFor(cx, textAddCheck) }
+
+// AddCheck is the package's AddCheck in the language of msgs.
+func (msgs Messages) AddCheck() string { return msgs.text(textAddCheck) }
+
+// EditCheck says "Edit check"
+// in the language the app shows under cx.
+func EditCheck(cx *core.Scope) string { return textFor(cx, textEditCheck) }
+
+// EditCheck is the package's EditCheck in the language of msgs.
+func (msgs Messages) EditCheck() string { return msgs.text(textEditCheck) }
+
+// CheckAddress says "Address"
+// in the language the app shows under cx.
+func CheckAddress(cx *core.Scope) string { return textFor(cx, textCheckAddress) }
+
+// CheckAddress is the package's CheckAddress in the language of msgs.
+func (msgs Messages) CheckAddress() string { return msgs.text(textCheckAddress) }
+
+// CheckInterval says "Interval"
+// in the language the app shows under cx.
+func CheckInterval(cx *core.Scope) string { return textFor(cx, textCheckInterval) }
+
+// CheckInterval is the package's CheckInterval in the language of msgs.
+func (msgs Messages) CheckInterval() string { return msgs.text(textCheckInterval) }
+
+// EverySeconds says "{n, plural, one {Every second} other {Every # seconds}}"
+// in the language the app shows under cx.
+func EverySeconds(cx *core.Scope, n int) string { return For(cx).EverySeconds(n) }
+
+// EverySeconds is the package's EverySeconds in the language of msgs.
+func (msgs Messages) EverySeconds(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.EverySeconds(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "everySeconds", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].EverySeconds; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "everySeconds", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].EverySeconds; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("Every second")
+			default:
+				b.WriteString("Every ")
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" seconds")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("每 ")
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 秒")
+			}
+			return b.String()
+		}
+	}
+}
+
+// CheckPaused says "Paused"
+// in the language the app shows under cx.
+func CheckPaused(cx *core.Scope) string { return textFor(cx, textCheckPaused) }
+
+// CheckPaused is the package's CheckPaused in the language of msgs.
+func (msgs Messages) CheckPaused() string { return msgs.text(textCheckPaused) }
+
+// CheckHealthy says "Healthy"
+// in the language the app shows under cx.
+func CheckHealthy(cx *core.Scope) string { return textFor(cx, textCheckHealthy) }
+
+// CheckHealthy is the package's CheckHealthy in the language of msgs.
+func (msgs Messages) CheckHealthy() string { return msgs.text(textCheckHealthy) }
+
+// CheckUnhealthy says "Unhealthy"
+// in the language the app shows under cx.
+func CheckUnhealthy(cx *core.Scope) string { return textFor(cx, textCheckUnhealthy) }
+
+// CheckUnhealthy is the package's CheckUnhealthy in the language of msgs.
+func (msgs Messages) CheckUnhealthy() string { return msgs.text(textCheckUnhealthy) }
+
+// CheckRuns says "Run this check"
+// in the language the app shows under cx.
+func CheckRuns(cx *core.Scope) string { return textFor(cx, textCheckRuns) }
+
+// CheckRuns is the package's CheckRuns in the language of msgs.
+func (msgs Messages) CheckRuns() string { return msgs.text(textCheckRuns) }
+
+// CheckNote says "Description"
+// in the language the app shows under cx.
+func CheckNote(cx *core.Scope) string { return textFor(cx, textCheckNote) }
+
+// CheckNote is the package's CheckNote in the language of msgs.
+func (msgs Messages) CheckNote() string { return msgs.text(textCheckNote) }
+
+// CheckNameRule says "Letters, digits, hyphens and underscores"
+// in the language the app shows under cx.
+func CheckNameRule(cx *core.Scope) string { return textFor(cx, textCheckNameRule) }
+
+// CheckNameRule is the package's CheckNameRule in the language of msgs.
+func (msgs Messages) CheckNameRule() string { return msgs.text(textCheckNameRule) }
+
+// CheckType says "Protocol"
+// in the language the app shows under cx.
+func CheckType(cx *core.Scope) string { return textFor(cx, textCheckType) }
+
+// CheckType is the package's CheckType in the language of msgs.
+func (msgs Messages) CheckType() string { return msgs.text(textCheckType) }
+
+// CheckPort says "Port"
+// in the language the app shows under cx.
+func CheckPort(cx *core.Scope) string { return textFor(cx, textCheckPort) }
+
+// CheckPort is the package's CheckPort in the language of msgs.
+func (msgs Messages) CheckPort() string { return msgs.text(textCheckPort) }
+
+// CheckPortUsual says "443 for HTTPS, 80 for the others"
+// in the language the app shows under cx.
+func CheckPortUsual(cx *core.Scope) string { return textFor(cx, textCheckPortUsual) }
+
+// CheckPortUsual is the package's CheckPortUsual in the language of msgs.
+func (msgs Messages) CheckPortUsual() string { return msgs.text(textCheckPortUsual) }
+
+// CheckMethod says "Method"
+// in the language the app shows under cx.
+func CheckMethod(cx *core.Scope) string { return textFor(cx, textCheckMethod) }
+
+// CheckMethod is the package's CheckMethod in the language of msgs.
+func (msgs Messages) CheckMethod() string { return msgs.text(textCheckMethod) }
+
+// CheckPath says "Path"
+// in the language the app shows under cx.
+func CheckPath(cx *core.Scope) string { return textFor(cx, textCheckPath) }
+
+// CheckPath is the package's CheckPath in the language of msgs.
+func (msgs Messages) CheckPath() string { return msgs.text(textCheckPath) }
+
+// CheckHost says "Host header"
+// in the language the app shows under cx.
+func CheckHost(cx *core.Scope) string { return textFor(cx, textCheckHost) }
+
+// CheckHost is the package's CheckHost in the language of msgs.
+func (msgs Messages) CheckHost() string { return msgs.text(textCheckHost) }
+
+// CheckCodes says "Expected status codes"
+// in the language the app shows under cx.
+func CheckCodes(cx *core.Scope) string { return textFor(cx, textCheckCodes) }
+
+// CheckCodes is the package's CheckCodes in the language of msgs.
+func (msgs Messages) CheckCodes() string { return msgs.text(textCheckCodes) }
+
+// CheckCodesRule says "A status such as 200, or 2xx for all that start with 2"
+// in the language the app shows under cx.
+func CheckCodesRule(cx *core.Scope) string { return textFor(cx, textCheckCodesRule) }
+
+// CheckCodesRule is the package's CheckCodesRule in the language of msgs.
+func (msgs Messages) CheckCodesRule() string { return msgs.text(textCheckCodesRule) }
+
+// RemoveCode says "Remove {code}"
+// in the language the app shows under cx.
+func RemoveCode(cx *core.Scope, code string) string { return For(cx).RemoveCode(code) }
+
+// RemoveCode is the package's RemoveCode in the language of msgs.
+func (msgs Messages) RemoveCode(code string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RemoveCode(code))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "removeCode", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RemoveCode; f != nil {
+					return f(code)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "removeCode", code); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RemoveCode; f != nil {
+					return f(code)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Remove " + msgs.arg(code)
+		case "zh-Hans":
+			return "移除 " + code
+		}
+	}
+}
+
+// CheckBody says "Text in the response"
+// in the language the app shows under cx.
+func CheckBody(cx *core.Scope) string { return textFor(cx, textCheckBody) }
+
+// CheckBody is the package's CheckBody in the language of msgs.
+func (msgs Messages) CheckBody() string { return msgs.text(textCheckBody) }
+
+// CheckRedirects says "Follow redirects"
+// in the language the app shows under cx.
+func CheckRedirects(cx *core.Scope) string { return textFor(cx, textCheckRedirects) }
+
+// CheckRedirects is the package's CheckRedirects in the language of msgs.
+func (msgs Messages) CheckRedirects() string { return msgs.text(textCheckRedirects) }
+
+// CheckAnyCertificate says "Accept any certificate"
+// in the language the app shows under cx.
+func CheckAnyCertificate(cx *core.Scope) string { return textFor(cx, textCheckAnyCertificate) }
+
+// CheckAnyCertificate is the package's CheckAnyCertificate in the language of msgs.
+func (msgs Messages) CheckAnyCertificate() string { return msgs.text(textCheckAnyCertificate) }
+
+// CheckIntervalSeconds says "Interval (seconds)"
+// in the language the app shows under cx.
+func CheckIntervalSeconds(cx *core.Scope) string { return textFor(cx, textCheckIntervalSeconds) }
+
+// CheckIntervalSeconds is the package's CheckIntervalSeconds in the language of msgs.
+func (msgs Messages) CheckIntervalSeconds() string { return msgs.text(textCheckIntervalSeconds) }
+
+// CheckTimeoutSeconds says "Timeout (seconds)"
+// in the language the app shows under cx.
+func CheckTimeoutSeconds(cx *core.Scope) string { return textFor(cx, textCheckTimeoutSeconds) }
+
+// CheckTimeoutSeconds is the package's CheckTimeoutSeconds in the language of msgs.
+func (msgs Messages) CheckTimeoutSeconds() string { return msgs.text(textCheckTimeoutSeconds) }
+
+// CheckRetries says "Retries"
+// in the language the app shows under cx.
+func CheckRetries(cx *core.Scope) string { return textFor(cx, textCheckRetries) }
+
+// CheckRetries is the package's CheckRetries in the language of msgs.
+func (msgs Messages) CheckRetries() string { return msgs.text(textCheckRetries) }
+
+// CheckFails says "Failures until unhealthy"
+// in the language the app shows under cx.
+func CheckFails(cx *core.Scope) string { return textFor(cx, textCheckFails) }
+
+// CheckFails is the package's CheckFails in the language of msgs.
+func (msgs Messages) CheckFails() string { return msgs.text(textCheckFails) }
+
+// CheckSuccesses says "Successes until healthy"
+// in the language the app shows under cx.
+func CheckSuccesses(cx *core.Scope) string { return textFor(cx, textCheckSuccesses) }
+
+// CheckSuccesses is the package's CheckSuccesses in the language of msgs.
+func (msgs Messages) CheckSuccesses() string { return msgs.text(textCheckSuccesses) }
+
+// CheckRegions says "Check from"
+// in the language the app shows under cx.
+func CheckRegions(cx *core.Scope) string { return textFor(cx, textCheckRegions) }
+
+// CheckRegions is the package's CheckRegions in the language of msgs.
+func (msgs Messages) CheckRegions() string { return msgs.text(textCheckRegions) }
+
+// RegionWnam says "Western North America"
+// in the language the app shows under cx.
+func RegionWnam(cx *core.Scope) string { return textFor(cx, textRegionWnam) }
+
+// RegionWnam is the package's RegionWnam in the language of msgs.
+func (msgs Messages) RegionWnam() string { return msgs.text(textRegionWnam) }
+
+// RegionEnam says "Eastern North America"
+// in the language the app shows under cx.
+func RegionEnam(cx *core.Scope) string { return textFor(cx, textRegionEnam) }
+
+// RegionEnam is the package's RegionEnam in the language of msgs.
+func (msgs Messages) RegionEnam() string { return msgs.text(textRegionEnam) }
+
+// RegionNsam says "Northern South America"
+// in the language the app shows under cx.
+func RegionNsam(cx *core.Scope) string { return textFor(cx, textRegionNsam) }
+
+// RegionNsam is the package's RegionNsam in the language of msgs.
+func (msgs Messages) RegionNsam() string { return msgs.text(textRegionNsam) }
+
+// RegionSsam says "Southern South America"
+// in the language the app shows under cx.
+func RegionSsam(cx *core.Scope) string { return textFor(cx, textRegionSsam) }
+
+// RegionSsam is the package's RegionSsam in the language of msgs.
+func (msgs Messages) RegionSsam() string { return msgs.text(textRegionSsam) }
+
+// RegionWeu says "Western Europe"
+// in the language the app shows under cx.
+func RegionWeu(cx *core.Scope) string { return textFor(cx, textRegionWeu) }
+
+// RegionWeu is the package's RegionWeu in the language of msgs.
+func (msgs Messages) RegionWeu() string { return msgs.text(textRegionWeu) }
+
+// RegionEeu says "Eastern Europe"
+// in the language the app shows under cx.
+func RegionEeu(cx *core.Scope) string { return textFor(cx, textRegionEeu) }
+
+// RegionEeu is the package's RegionEeu in the language of msgs.
+func (msgs Messages) RegionEeu() string { return msgs.text(textRegionEeu) }
+
+// RegionNaf says "Northern Africa"
+// in the language the app shows under cx.
+func RegionNaf(cx *core.Scope) string { return textFor(cx, textRegionNaf) }
+
+// RegionNaf is the package's RegionNaf in the language of msgs.
+func (msgs Messages) RegionNaf() string { return msgs.text(textRegionNaf) }
+
+// RegionSaf says "Southern Africa"
+// in the language the app shows under cx.
+func RegionSaf(cx *core.Scope) string { return textFor(cx, textRegionSaf) }
+
+// RegionSaf is the package's RegionSaf in the language of msgs.
+func (msgs Messages) RegionSaf() string { return msgs.text(textRegionSaf) }
+
+// RegionMe says "Middle East"
+// in the language the app shows under cx.
+func RegionMe(cx *core.Scope) string { return textFor(cx, textRegionMe) }
+
+// RegionMe is the package's RegionMe in the language of msgs.
+func (msgs Messages) RegionMe() string { return msgs.text(textRegionMe) }
+
+// RegionIn says "India"
+// in the language the app shows under cx.
+func RegionIn(cx *core.Scope) string { return textFor(cx, textRegionIn) }
+
+// RegionIn is the package's RegionIn in the language of msgs.
+func (msgs Messages) RegionIn() string { return msgs.text(textRegionIn) }
+
+// RegionSeas says "Southeast Asia"
+// in the language the app shows under cx.
+func RegionSeas(cx *core.Scope) string { return textFor(cx, textRegionSeas) }
+
+// RegionSeas is the package's RegionSeas in the language of msgs.
+func (msgs Messages) RegionSeas() string { return msgs.text(textRegionSeas) }
+
+// RegionNeas says "Northeast Asia"
+// in the language the app shows under cx.
+func RegionNeas(cx *core.Scope) string { return textFor(cx, textRegionNeas) }
+
+// RegionNeas is the package's RegionNeas in the language of msgs.
+func (msgs Messages) RegionNeas() string { return msgs.text(textRegionNeas) }
+
+// RegionOc says "Oceania"
+// in the language the app shows under cx.
+func RegionOc(cx *core.Scope) string { return textFor(cx, textRegionOc) }
+
+// RegionOc is the package's RegionOc in the language of msgs.
+func (msgs Messages) RegionOc() string { return msgs.text(textRegionOc) }
+
+// RegionAll says "All regions (Business, Enterprise)"
+// in the language the app shows under cx.
+func RegionAll(cx *core.Scope) string { return textFor(cx, textRegionAll) }
+
+// RegionAll is the package's RegionAll in the language of msgs.
+func (msgs Messages) RegionAll() string { return msgs.text(textRegionAll) }
+
+// CheckSaved says "Check saved"
+// in the language the app shows under cx.
+func CheckSaved(cx *core.Scope) string { return textFor(cx, textCheckSaved) }
+
+// CheckSaved is the package's CheckSaved in the language of msgs.
+func (msgs Messages) CheckSaved() string { return msgs.text(textCheckSaved) }
+
+// CheckDeleted says "Check deleted"
+// in the language the app shows under cx.
+func CheckDeleted(cx *core.Scope) string { return textFor(cx, textCheckDeleted) }
+
+// CheckDeleted is the package's CheckDeleted in the language of msgs.
+func (msgs Messages) CheckDeleted() string { return msgs.text(textCheckDeleted) }
+
+// CheckChanged says "This check was changed elsewhere. Refresh, then try again."
+// in the language the app shows under cx.
+func CheckChanged(cx *core.Scope) string { return textFor(cx, textCheckChanged) }
+
+// CheckChanged is the package's CheckChanged in the language of msgs.
+func (msgs Messages) CheckChanged() string { return msgs.text(textCheckChanged) }
+
+// DeleteCheckTitle says "Delete {name}?"
+// in the language the app shows under cx.
+func DeleteCheckTitle(cx *core.Scope, name string) string { return For(cx).DeleteCheckTitle(name) }
+
+// DeleteCheckTitle is the package's DeleteCheckTitle in the language of msgs.
+func (msgs Messages) DeleteCheckTitle(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.DeleteCheckTitle(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "deleteCheckTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].DeleteCheckTitle; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "deleteCheckTitle", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].DeleteCheckTitle; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Delete " + msgs.arg(name) + "?"
+		case "zh-Hans":
+			return "删除 " + name + "？"
+		}
+	}
+}
+
+// DeleteCheckText says "Cloudflare stops checking the server and sending notifications about it."
+// in the language the app shows under cx.
+func DeleteCheckText(cx *core.Scope) string { return textFor(cx, textDeleteCheckText) }
+
+// DeleteCheckText is the package's DeleteCheckText in the language of msgs.
+func (msgs Messages) DeleteCheckText() string { return msgs.text(textDeleteCheckText) }
+
+// CheckName says "Name"
+// in the language the app shows under cx.
+func CheckName(cx *core.Scope) string { return textFor(cx, textCheckName) }
+
+// CheckName is the package's CheckName in the language of msgs.
+func (msgs Messages) CheckName() string { return msgs.text(textCheckName) }

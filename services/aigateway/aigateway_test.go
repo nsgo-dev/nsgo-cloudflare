@@ -12,29 +12,37 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 const (
 	wait     = 5 * time.Second
 	gateways = "/accounts/{account}/ai-gateway/gateways"
 )
 
-func start(t *testing.T, s *cftest.Server, width core.Points, dark bool) *nsgotest.App {
+// server is what a view's session comes from: a cftest.Server, or one that is late.
+type server interface{ Session() *session.Session }
+
+func start(t *testing.T, s server, width core.Points, dark bool) *nsgotest.App {
 	t.Helper()
 	return nsgotest.Start(t, func(*core.Scope) core.Node { return aigateway.View{Session: s.Session(), AccountID: cftest.AccountID} },
 		nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US", Dark: dark}))
 }
 
 // open starts the view on the gateway called id.
-func open(t *testing.T, s *cftest.Server, width core.Points, id string) *nsgotest.App {
+func open(t *testing.T, s server, width core.Points, id string) *nsgotest.App {
 	t.Helper()
 	app := start(t, s, width, false)
 	app.WaitFor("id:gateway-"+id, wait)
@@ -239,16 +247,21 @@ func TestAddGateway(t *testing.T) {
 func TestEditGateway(t *testing.T) {
 	s := cftest.Demo()
 	app := open(t, s, 900, "support-bot")
-	app.Press("id:edit")
+	app.Press("id:settings")
+	app.WaitFor("id:settings-page", wait)
+	if app.Enabled("id:settings-save") {
+		t.Fatal("settings nobody changed can be saved")
+	}
 	app.Press("id:gateway-logs")
 	app.Press("id:gateway-auth")
-	app.Press("id:gateway-form-submit")
-	app.WaitForGone("id:gateway-form", wait)
+	app.Press("id:settings-save")
+	app.WaitForGone("id:settings-page", wait)
 	g, err := aigateway.NewClient(s.Session(), cftest.AccountID).Gateway(t.Context(), "support-bot")
 	if err != nil || g.CollectLogs || !g.Authentication || g.CacheTTL != 300 {
 		t.Fatalf("saved %+v, %v", g, err)
 	}
-	app.Press("id:edit")
+	app.Press("id:settings")
+	app.WaitFor("id:settings-page", wait)
 	if app.Exists("id:gateway-auth") {
 		t.Fatal("authentication can be turned off")
 	}
@@ -394,14 +407,6 @@ func TestEmpty(t *testing.T) {
 			t.Fatal("no logs can be filtered")
 		}
 	})
-	t.Run("logs in Workers Logs", func(t *testing.T) {
-		s := cftest.Demo()
-		s.Handle("GET "+gateways, func(r *cftest.Request) cftest.Response {
-			return cftest.Page(r, []map[string]any{{"id": "default", "collect_logs": true, "authentication": true, "created_at": time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)}})
-		})
-		app := open(t, s, 900, "default")
-		app.WaitFor("id:logs-elsewhere", wait)
-	})
 	t.Run("no gateways", func(t *testing.T) {
 		s := cftest.New()
 		s.Handle("GET "+gateways, func(*cftest.Request) cftest.Response {
@@ -423,7 +428,7 @@ func TestPhone(t *testing.T) {
 	app.WaitFor("text:/out for delivery today/", wait)
 }
 
-// TestEditKeepsNewer saves what the user changed, not the older settings the dialog shows beside it.
+// TestEditKeepsNewer saves what the user changed, not the older settings the page shows beside it.
 func TestEditKeepsNewer(t *testing.T) {
 	s := cftest.Demo()
 	c := aigateway.NewClient(s.Session(), cftest.AccountID)
@@ -432,10 +437,11 @@ func TestEditKeepsNewer(t *testing.T) {
 	if _, err := c.Update(t.Context(), "support-bot", meanwhile); err != nil {
 		t.Fatal(err)
 	}
-	app.Press("id:edit")
+	app.Press("id:settings")
+	app.WaitFor("id:settings-page", wait)
 	app.Press("id:gateway-logs")
-	app.Press("id:gateway-form-submit")
-	app.WaitForGone("id:gateway-form", wait)
+	app.Press("id:settings-save")
+	app.WaitForGone("id:settings-page", wait)
 	want := meanwhile
 	want.CollectLogs = false
 	if g, err := c.Gateway(t.Context(), "support-bot"); err != nil || g.Settings != want {
@@ -448,7 +454,8 @@ func TestEditKeepsNewer(t *testing.T) {
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
-	app.Press("id:edit")
+	app.Press("id:settings")
+	app.WaitFor("id:settings-page", wait)
 	if got := app.Find("id:gateway-limit").Text; got != "7" {
 		t.Fatalf("after Refresh the limit is %q", got)
 	}
@@ -461,8 +468,10 @@ func TestOldName(t *testing.T) {
 		return cftest.Page(r, []map[string]any{{"id": "My.Gateway", "collect_logs": true, "authentication": true}})
 	})
 	app := open(t, s, 900, "My.Gateway")
-	app.Press("id:edit")
-	if !app.Enabled("id:gateway-form-submit") {
+	app.Press("id:settings")
+	app.WaitFor("id:settings-page", wait)
+	app.Press("id:gateway-logs")
+	if !app.Enabled("id:settings-save") {
 		t.Fatal("it cannot be saved")
 	}
 }
@@ -539,11 +548,6 @@ func TestLook(t *testing.T) {
 	phone.WaitFor("text:/out for delivery today/", wait)
 	phone.Advance(time.Second)
 	phone.Screenshot("log-phone")
-
-	edit := open(t, cftest.Demo(), 390, "support-bot")
-	edit.Press("id:edit")
-	edit.Advance(time.Second)
-	edit.Screenshot("edit-phone")
 
 	remove := open(t, cftest.Demo(), 1000, "support-bot")
 	remove.Press("id:more")

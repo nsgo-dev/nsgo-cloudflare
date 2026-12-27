@@ -18,7 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-// View lists an account's gateways and opens each on its logs and its URLs. It fills what holds it.
+// View lists an account's gateways and opens each on its logs, its numbers, its provider keys and its URLs. It fills what holds it.
 type View struct {
 	Session   *session.Session
 	AccountID string
@@ -29,10 +29,11 @@ type View struct {
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
 
-// route is a page of the stack: the list of gateways, one of them, or one of its logs.
+// route is a page of the stack: the list of gateways, one of them, one of its logs, or its settings, with whether its logs are in Workers Logs.
 type route struct {
-	gateway Gateway
-	log     Log
+	gateway             Gateway
+	log                 Log
+	settings, elsewhere bool
 }
 
 // overview is the list of gateways, which the other pages keep up to date.
@@ -51,8 +52,10 @@ func (v View) build(cx *core.Scope) core.Node {
 	return o.nav.Stack(ui.FillRest, func(cx *core.Scope, r route, _ func() int) base.NavPage {
 		back := func() { o.nav.Pop(1) }
 		switch {
-		case r.log.ID != "":
+		case r.log.ID != "" || r.log.Event != nil:
 			return newLogPage(cx, o.client, r.gateway.ID, r.log).page(cx, back)
+		case r.settings:
+			return newSettingsPage(cx, o, r.gateway, r.elsewhere).page(cx)
 		case r.gateway.ID != "":
 			return newGatewayPage(cx, o, r.gateway).page(cx, back)
 		}
@@ -103,20 +106,6 @@ func accessText(cx *core.Scope, g Gateway) string {
 		return locales.TokenRequired(cx)
 	}
 	return locales.OpenToAll(cx)
-}
-
-// logsMoved is the day from which a new account's requests are logged in Workers Logs rather than here.
-var logsMoved = time.Date(2026, 9, 24, 0, 0, 0, 0, time.UTC)
-
-// logsElsewhere reports whether the account's requests may be in Workers Logs: its first gateway is as new as that.
-func (o *overview) logsElsewhere() bool {
-	list, _ := o.gateways.Get()
-	for _, g := range list {
-		if g.Created.Before(logsMoved) {
-			return false
-		}
-	}
-	return len(list) > 0
 }
 
 func onOff(cx *core.Scope, on bool) string {

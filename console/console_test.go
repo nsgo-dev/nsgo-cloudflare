@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/console"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/zones"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -52,6 +53,48 @@ func TestSelect(t *testing.T) {
 	app.Press("id:account")
 	app.Press("text:Side Projects")
 	app.WaitFor("text:Two of Side Projects", 5*time.Second)
+}
+
+// TestServicesChange orders the sidebar while the console shows, and leaves the page in front as it is.
+func TestServicesChange(t *testing.T) {
+	var services *core.Signal[[]string]
+	made := 0
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		services = core.NewSignalFunc(cx, []string{"one", "two"}, nil)
+		return console.View{Session: cftest.Demo().Session(), ServicesFunc: func() (all []console.Service) {
+			for _, id := range services.Get() {
+				v := own()[0]
+				v.ID, v.View = id, func(*session.Session, session.Account) core.Node {
+					made++
+					return core.Text{Content: "Page " + id}
+				}
+				all = append(all, v)
+			}
+			return all
+		}}
+	}, nsgotest.Size(1000, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("text:Page one", 5*time.Second)
+	app.Press("id:service-one")
+	app.Key(console.ServiceShortcut(1))
+	app.WaitFor("text:Page two", 5*time.Second)
+	app.Post(func() { services.Set([]string{"two", "three"}) })
+	app.WaitFor("id:service-three", 5*time.Second)
+	if made != 2 || app.Exists("id:service-one") {
+		t.Fatalf("%d pages were made", made)
+	}
+	app.Key(console.ServiceShortcut(1))
+	app.WaitFor("text:Page three", 5*time.Second)
+}
+
+// TestOpened starts a narrow window with the selected service, from where the sidebar is a step back.
+func TestOpened(t *testing.T) {
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return console.View{Session: cftest.Demo().Session(), Services: own(), Selected: core.NewSignal(cx, "two"), Opened: true}
+	}, nsgotest.Size(360, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	app.WaitFor("text:Two of Acme Labs", 5*time.Second)
+	if app.Exists("id:service-one") {
+		t.Fatal("the sidebar shows")
+	}
 }
 
 // TestPlainService shows a service with no more than it needs.
@@ -174,7 +217,7 @@ func TestZonePages(t *testing.T) {
 		}
 		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
 		app.Press("id:zone-" + cftest.ZoneID)
-		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "rules", "firewall"} {
+		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "health", "rules", "firewall"} {
 			app.WaitFor("id:page-"+page, 5*time.Second)
 			app.ScrollIntoView("id:page-" + page)
 			app.Press("id:page-" + page)
@@ -243,6 +286,17 @@ func TestLook(t *testing.T) {
 			}
 		})
 	}
+	for _, c := range []struct {
+		name   string
+		width  core.Points
+		locale string
+	}{{"sign-in", 1180, "en-US"}, {"sign-in-phone", 360, "en-US"}, {"sign-in-chinese", 1180, "zh-Hans-CN"}} {
+		t.Run(c.name, func(t *testing.T) {
+			app := nsgotest.Start(t, func(*core.Scope) core.Node { return console.SignIn{Name: "Acme"} }, nsgotest.Size(c.width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: c.locale}))
+			app.WaitFor("id:create-read-token", 5*time.Second)
+			app.Screenshot(c.name)
+		})
+	}
 	look("light", 1180, "en-US", false, "zones", "registrar", "webanalytics", "workers", "durableobjects", "workflows", "pages", "queues", "r2", "d1", "kv", "hyperdrive", "vectorize", "secretsstore", "workersai", "aigateway", "aisearch", "access", "gateway", "devices", "tunnels", "turnstile", "lists", "securitycenter", "account", "members", "tokens", "audit", "notifications", "billing")
 	look("dark", 1180, "en-US", true, "zones", "workers", "workersai")
 	look("chinese", 1180, "zh-Hans-CN", false, "zones", "r2", "aigateway")
@@ -286,6 +340,75 @@ func TestLook(t *testing.T) {
 		app.Advance(time.Second)
 		app.Screenshot("phone-own")
 	})
+
+	for name, width := range map[string]core.Points{"read-only": 1000, "read-only-phone": 360} {
+		t.Run(name, func(t *testing.T) {
+			app := start(t, width, console.View{Session: readOnly(cftest.Demo()), Services: console.Services()})
+			if width < 720 {
+				app.WaitFor("id:service-zones", 5*time.Second)
+				app.Press("id:service-zones")
+			}
+			walk(app, "id:zone-"+cftest.ZoneID, "id:page-dns")
+			app.WaitFor("text:/192.0.2.24/", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name)
+			app.Press("text:/192.0.2.24/")
+			app.WaitFor("id:record-form", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "-form")
+		})
+	}
+
+	for name, width := range map[string]core.Points{"website-own": 1000, "website-own-phone": 360} {
+		t.Run(name, func(t *testing.T) {
+			app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services(deploys())})
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
+			app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+			app.Press("id:zone-" + cftest.ZoneID)
+			app.WaitFor("id:page-deploys", 5*time.Second)
+			app.ScrollIntoView("id:page-deploys")
+			app.Advance(time.Second)
+			app.Screenshot(name)
+			app.Press("id:page-deploys")
+			app.WaitFor("id:deploys", 5*time.Second)
+			app.Advance(time.Second)
+			app.Screenshot(name + "-page")
+		})
+	}
+}
+
+// deploys is a page that an app adds to each website.
+func deploys() zones.Page {
+	return zones.Page{ID: "deploys", Title: words("Deploys"), Icon: lucide.Rocket, View: func(_ *session.Session, z zones.Zone, back func()) core.Node {
+		return console.Page{Title: "Deploys", Back: back, Body: core.Text{Content: "Deploys of " + z.Name, Style: core.Style{Margin: core.All(16)}}, TestID: "deploys"}
+	}}
+}
+
+// TestOwnZonePage opens a page of the app's own from a website, after the console's, and leads back out of it by its button and the system's back.
+func TestOwnZonePage(t *testing.T) {
+	for _, width := range []core.Points{1000, 360} {
+		app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services(deploys())})
+		if width < 720 {
+			app.WaitFor("id:service-zones", 5*time.Second)
+			app.Press("id:service-zones")
+		}
+		app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+		app.Press("id:zone-" + cftest.ZoneID)
+		app.WaitFor("role:button Deploys", 5*time.Second)
+		for _, page := range append(zones.Pages(), zones.Page{ID: "email"}, zones.Page{ID: "rules"}, zones.Page{ID: "firewall"}) {
+			if !app.Exists("id:page-" + page.ID) {
+				t.Errorf("the console's own page %s is gone", page.ID)
+			}
+		}
+		for _, leave := range []func(){app.Back, func() { app.Press("id:deploys >> role:button Back") }} {
+			app.Press("id:page-deploys")
+			app.WaitFor("text:Deploys of example.com", 5*time.Second)
+			leave()
+			app.WaitForGone("id:deploys", 5*time.Second)
+			app.WaitFor("id:page-deploys", 5*time.Second)
+		}
+	}
 }
 
 // TestHeld asks before a service that would lose something is replaced, by another or for another account.

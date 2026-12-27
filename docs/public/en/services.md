@@ -13,22 +13,22 @@ These stand in the console's sidebar in this order. A package's name is also its
 
 | Section | Package | Covers |
 | --- | --- | --- |
-| Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS and edge certificates, security settings, speed and network settings |
+| Domains | `zones` | Websites: status, traffic with its top countries, status codes, paths, hosts, browsers and content types, cache, SSL/TLS with HSTS, edge certificates and origin certificates made on your device, security settings, speed and network settings, health checks of its servers |
 | | `registrar` | Domains registered with Cloudflare: expiry, auto-renew, transfer lock, contacts; finding others and registering them |
 | | `webanalytics` | Web Analytics: sites and their snippets, rules, visits, page views, top pages, countries, referrers, browsers, Core Web Vitals |
-| Compute | `workers` | Scripts, versions, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, metrics, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, publishing code with static assets |
+| Compute | `workers` | Scripts, versions with their own URLs, uploading one without deploying it, gradual deployments and rollback, bindings, variables and secrets, `.env` import, runtime settings, cron triggers and their past runs, domains and routes, requiring sign-in with Access, metrics of a day, a week or 30 days with how the runs ended, the account's requests against the free daily limit, live and stored logs, recording of logs and traces, Workers Builds with their logs, settings and variables, editing the code of a single module and publishing it, publishing code with static assets |
 | | `durableobjects` | Namespaces, objects, an SQL console, export, metrics |
 | | `workflows` | Workflows and what their versions do, instances step by step or several at once, retention, events, metrics |
-| | `pages` | Projects, deployments and their logs, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
+| | `pages` | Projects, deployments with their build logs and the live logs of their Functions, a folder deployed by upload, domains, variables, bindings and runtime of Functions, build and Git settings |
 | | `queues` | Queues, consumers, messages, event subscriptions, metrics |
-| Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS and lifecycle, metrics |
+| Storage | `r2` | Buckets, an object browser, public and temporary links, access keys for the S3 API, public access, CORS, lifecycle and lock rules, event notifications to a queue, metrics |
 | | `d1` | Databases, tables and their columns, a row browser with filters, an SQL console, metrics, the statements that take the most and recommended indexes, import and export of SQL files, migrations, time travel, read replication, restoring a deleted database for 7 days |
 | | `kv` | Namespaces, keys and values, metrics, import and export in the JSON of `wrangler kv bulk put` |
 | | `hyperdrive` | Database configurations: connection, TLS, caching |
 | | `vectorize` | Indexes, vectors, queries, metadata indexes |
 | | `secretsstore` | Secrets that Workers and other services share: who may use them, new values, copies |
-| AI | `workersai` | The model catalogue and a playground |
-| | `aigateway` | Gateways and their logs |
+| AI | `workersai` | The model catalogue and a playground: chat, with pictures for models that see, making pictures, asking about one and finding things in it, speech from text and text from speech, translation, classification and embeddings |
+| | `aigateway` | Gateways, their settings such as guardrails and retries, their provider keys, their logs, those in Workers Logs among them, which can be deleted and their answers rated outside Workers Logs, and their requests, tokens, cost, errors and cache rate |
 | | `aisearch` | Instances made from a bucket or a website, their syncs and items, and a playground |
 | Network and security | `access` | Applications, policies and a test of them, groups, login methods, service tokens, users with their sessions and seats, the login log, the session duration and the login page |
 | | `gateway` | DNS policies and their order, network and HTTP policies to switch, DNS locations, lists, DNS queries over time and by domain, decision and policy |
@@ -39,12 +39,12 @@ These stand in the console's sidebar in this order. A package's name is also its
 | | `securitycenter` | Security insights by severity, what each concerns and what to do, archiving and restoring |
 | Manage account | `account` | The account's name, abuse contact and two-factor rule; your profile, the accounts you are in, invitations to you |
 | | `members` | People in the account, their roles, invitations |
-| | `tokens` | API tokens of the user and the account |
+| | `tokens` | API tokens of the user and the account, made from scratch or from Cloudflare's templates |
 | | `audit` | Who changed what in the account, and what it was before; filters by actor, action, website, result, product and resource; export as CSV or JSON |
 | | `notifications` | What Cloudflare tells people about and whom, webhooks, PagerDuty services, what was sent |
 | | `billing` | Usage and its cost by product and day, spend limits and budget alerts, subscriptions, billing history |
 
-Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file.
+Publishing a Worker of several modules or with static assets is the client's alone ([Publish a Worker](clients.md#publish-a-worker)). The view creates one from a single file, and uploads another version of one the same way.
 
 ## Services of a website
 
@@ -52,9 +52,9 @@ In the console, these open from a website's page:
 
 | Package | Covers |
 | --- | --- |
-| `dns` | DNS records of every type, a scan for those the domain has elsewhere, DNSSEC, zone file import and export |
+| `dns` | DNS records of every type with their tags, several changed or deleted at once, a scan for those the domain has elsewhere, DNS queries over time by name, type and answer, DNSSEC, DNS settings, zone file import and export |
 | `email` | Email Routing: rules, destination addresses, the catch-all, DNS records, and activity: messages by outcome over time and one by one. Email Sending: sending domains with their DNS records, suppressed addresses, a test message. Authentication: the SPF and DMARC records with a form for each, a check of the SPF record, and whether Cloudflare gets the DMARC reports |
-| `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules, managed transforms, URL normalization, page rules |
-| `firewall` | WAF custom rules, IP access rules, rate limiting rules, bot settings, security events |
+| `rules` | Redirects, URL rewrites, headers, cache, configuration, origin and compression rules and custom errors, each with templates to start from, error pages, snippets, managed transforms, URL normalization, page rules |
+| `firewall` | WAF custom rules with templates to start from, IP access rules, rate limiting rules, managed rules: which rulesets run, OWASP sensitivity, changes to single rules, exceptions, leaked password detection; bot settings, security events with filters and top addresses, countries, paths, hosts and rules |
 
-Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL`, `Security` and `Speed`.
+Package `zones` also has a website's own pages as views: `ZoneView`, `Caching`, `SSL`, `Security`, `Speed` and `HealthChecks`.

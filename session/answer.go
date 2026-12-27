@@ -51,7 +51,7 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 		} else if string(bytes.TrimSpace(data)) == "null" {
 			// The SDK makes no page of it at all, which its callers read from.
 			return resp, errNothing
-		} else if err := refusal(resp.StatusCode, data); err != nil {
+		} else if err := refusal(resp, data); err != nil {
 			return resp, err
 		}
 	}
@@ -90,8 +90,8 @@ type refusalEnvelope struct {
 	Errors  []Problem `json:"errors"`
 }
 
-// refusal is what the envelope data says went wrong though its status says nothing did, nil for any other answer.
-func refusal(status int, data []byte) error {
+// refusal is what the envelope data of resp says went wrong though its status says nothing did, nil for any other answer.
+func refusal(resp *http.Response, data []byte) error {
 	if !maybeRefusal(data) {
 		return nil
 	}
@@ -99,7 +99,7 @@ func refusal(status int, data []byte) error {
 	if json.Unmarshal(data, &e) != nil || e.Success == nil || *e.Success {
 		return nil
 	}
-	return &APIError{Status: status, Problems: e.Errors}
+	return refusedBy(resp, e.Errors)
 }
 
 // maybeRefusal reports whether data could be a JSON object with a top-level "success": false field.

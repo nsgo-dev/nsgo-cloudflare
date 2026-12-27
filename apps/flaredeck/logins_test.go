@@ -156,10 +156,7 @@ func TestLogins(t *testing.T) {
 		signInWith(app, "acme-secret")
 		inUse(app, "Acme Labs")
 		app.Press("id:settings")
-		app.WaitFor("id:add-sign-in", 5*time.Second)
-		if app.Exists("id:use-credentials") {
-			t.Fatal("a list to switch in with a single sign-in")
-		}
+		app.WaitFor("id:use-credentials", 5*time.Second)
 		app.Press("id:add-sign-in")
 		app.WaitFor("role:button Acme Labs · Laptop", 5*time.Second)
 		app.WaitFor("role:button Remove Acme Labs · Laptop", 5*time.Second)
@@ -170,7 +167,7 @@ func TestLogins(t *testing.T) {
 		inUse(app, "Side Projects")
 		app.WaitUntil(5*time.Second, func() bool { return slices.Equal(k.tokens(), []string{"acme-secret", "side-secret"}) })
 
-		choose(app, "text:Acme Labs · Laptop")
+		choose(app, "role:button Acme Labs · Laptop")
 		inUse(app, "Acme Labs")
 		app.ChooseMenu("File", "Side Projects · Deploys")
 		inUse(app, "Side Projects")
@@ -184,7 +181,7 @@ func TestLogins(t *testing.T) {
 		next := launch(t, twoPeople(), k, stored, width)
 		inUse(next, "Side Projects")
 		// Its credentials are read only now.
-		choose(next, "text:Acme Labs · Laptop")
+		choose(next, "role:button Acme Labs · Laptop")
 		inUse(next, "Acme Labs")
 		choose(next, "id:sign-out")
 		next.WaitFor("role:button Side Projects · Deploys", 5*time.Second)
@@ -211,7 +208,7 @@ func TestLoginMigrated(t *testing.T) {
 	if v, _, _ := k.Get(secretAccount); !strings.Contains(v, "acme-secret") {
 		t.Fatalf("the first sign-in's credentials became %q", v)
 	}
-	choose(app, "text:Acme Labs · Laptop")
+	choose(app, "role:button Acme Labs · Laptop")
 	inUse(app, "Acme Labs")
 }
 
@@ -250,7 +247,7 @@ func TestLoginRolled(t *testing.T) {
 	app.WaitUntil(5*time.Second, func() bool { return slices.Equal(k.tokens(), []string{"side-rolled"}) })
 	app.Press("id:settings")
 	app.WaitFor("id:sign-out", 5*time.Second)
-	if app.Exists("text:Side Projects · Deploys") {
+	if app.Exists("role:button Side Projects (2) · Deploys") {
 		t.Fatal("the same token is there twice")
 	}
 }
@@ -300,9 +297,9 @@ func TestLoginSameToken(t *testing.T) {
 		t.Helper()
 		inUse(app, "Acme Labs")
 		app.Press("id:settings")
-		app.WaitFor("text:Acme Labs (2) · Laptop", 5*time.Second)
+		app.WaitFor("role:button Acme Labs (2) · Laptop", 5*time.Second)
 		app.Advance(time.Second)
-		if got := k.tokens(); !slices.Equal(got, []string{"acme-secret"}) || !app.Exists("text:Acme Labs · Laptop") {
+		if got := k.tokens(); !slices.Equal(got, []string{"acme-secret"}) || !app.Exists("role:button Acme Labs · Laptop") {
 			t.Fatalf("the keychain has %v", got)
 		}
 	}
@@ -340,9 +337,9 @@ func TestLoginPassing(t *testing.T) {
 	k.refusing(errors.New("the keyring is locked"))
 	signInWith(app, "side-secret")
 	app.WaitFor("id:notice >> text:/until you quit.*the keyring is locked/", 5*time.Second)
-	choose(app, "text:Acme Labs · Laptop")
+	choose(app, "role:button Acme Labs · Laptop")
 	inUse(app, "Acme Labs")
-	choose(app, "text:Side Projects · Deploys")
+	choose(app, "role:button Side Projects · Deploys")
 	inUse(app, "Side Projects")
 	if v := storedBy(app)["logins"]; strings.Contains(v, "Side Projects") || !strings.Contains(v, "Acme Labs") {
 		t.Fatalf("the next launch finds %s", v)
@@ -362,14 +359,14 @@ func TestSwitchUnsaved(t *testing.T) {
 	app.Press("id:add")
 	app.WaitFor("id:form-name", 5*time.Second)
 	app.Type("id:form-name", "Backups")
-	choose(app, "text:Acme Labs · Laptop")
+	choose(app, "role:button Acme Labs · Laptop")
 	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-cancel")
 	app.WaitForGone("id:confirm", 5*time.Second)
 	if !app.Exists("id:form-name") {
 		t.Fatal("the form went although the user stayed")
 	}
-	choose(app, "text:Acme Labs · Laptop")
+	choose(app, "role:button Acme Labs · Laptop")
 	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-action")
 	inUse(app, "Acme Labs")
@@ -385,7 +382,7 @@ func TestLoginEnvironment(t *testing.T) {
 	choose(app, "id:add-sign-in")
 	signInWith(app, "acme-secret")
 	inUse(app, "Acme Labs")
-	choose(app, "text:Side Projects · Deploys")
+	choose(app, "role:button Side Projects · Deploys")
 	inUse(app, "Side Projects")
 	if got := k.tokens(); !slices.Equal(got, []string{"acme-secret"}) {
 		t.Fatalf("the keychain has %v", got)

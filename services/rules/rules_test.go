@@ -31,6 +31,9 @@ const otherZone = "9a7806061c88ada191ed06f989cc3dac"
 
 const wait = 5 * time.Second
 
+// desk is a window with tabs instead of the menu.
+const desk core.Points = 1000
+
 func list(t *testing.T, s *cftest.Server, zone string, phase rules.Phase) rules.Ruleset {
 	t.Helper()
 	set, err := rules.NewClient(s.Session()).Rules(t.Context(), zone, phase)
@@ -72,10 +75,13 @@ func TestFirstRules(t *testing.T) {
 		rules.Rewrites:        {Path: &path, Query: &query},
 		rules.RequestHeaders:  {Headers: []rules.Header{{Name: "X-A", Operation: rules.SetHeader, Value: at("1")}, {Name: "X-B", Operation: rules.RemoveHeader}}},
 		rules.ResponseHeaders: {Headers: []rules.Header{{Name: "X-A", Operation: rules.AddHeader, Value: computed("cf.ray_id")}}},
-		rules.CacheRules:      {Cache: rules.Cache{Eligibility: rules.Eligible, Edge: rules.TTL{Mode: rules.OverrideOrigin, Time: time.Hour}, Browser: rules.TTL{Mode: rules.RespectOrigin}}},
-		rules.Origins:         {Origin: rules.Origin{HostHeader: "a.example.com", SNI: "b.example.com", Host: "c.example.com", Port: 8443}},
-		rules.Configuration:   {Config: map[string]string{"ssl": "strict", "rocket_loader": rules.Off, "disable_zaraz": rules.On}},
-		rules.Compression:     {Compression: []string{"brotli", "gzip"}},
+		rules.CacheRules: {Cache: rules.Cache{Eligibility: rules.Eligible, Edge: rules.TTL{Mode: rules.OverrideOrigin, Time: time.Hour}, Browser: rules.TTL{Mode: rules.RespectOrigin},
+			Codes: []rules.CodeTTL{{From: 404, To: 404, Time: time.Minute}, {From: 500, Time: rules.NoStore}, {To: 199}}, Key: rules.CacheKey{Query: rules.QueryExcept, Params: []string{"utm_source"}, Headers: []string{"X-A"}, HeadersPresent: []string{"X-B"}, Cookies: []string{"c"}, CookiesPresent: []string{"d"}},
+			Options: map[string]string{"cache_key.custom_key.user.geo": rules.On, "respect_strong_etags": rules.On, "serve_stale.disable_stale_while_updating": rules.Off}}},
+		rules.Origins:       {Origin: rules.Origin{HostHeader: "a.example.com", SNI: "b.example.com", Host: "c.example.com", Port: 8443}},
+		rules.Configuration: {Config: map[string]string{"ssl": "strict", "rocket_loader": rules.Off, "disable_zaraz": rules.On}},
+		rules.Compression:   {Compression: []string{"brotli", "gzip"}},
+		rules.CustomErrors:  {Answer: rules.Answer{ContentType: "text/plain", Content: "Back soon", Status: 503}},
 	}
 	s := cftest.Demo()
 	c := rules.NewClient(s.Session())
@@ -107,7 +113,7 @@ func TestEditKeeps(t *testing.T) {
 	s := cftest.Demo()
 	c := rules.NewClient(s.Session())
 	kept := 0
-	for _, phase := range rules.Phases[:7] {
+	for _, phase := range rules.Phases[:8] {
 		for i, before := range stored(t, s, phase) {
 			set, err := c.EditRule(t.Context(), cftest.ZoneID, phase, before["id"].(string), func(r *rules.Rule) error {
 				r.Description += "!"
@@ -124,7 +130,7 @@ func TestEditKeeps(t *testing.T) {
 			}
 		}
 	}
-	if kept < 3 {
+	if kept < 2 {
 		t.Errorf("the demo has %d settings without a field, too few to show that they stay", kept)
 	}
 }
@@ -138,7 +144,7 @@ func TestEditOne(t *testing.T) {
 	for _, setting := range assets.Settings() {
 		names = append(names, setting.Name)
 	}
-	if !slices.Equal(names, []string{"cache_key", "edge_ttl.status_code_ttl"}) {
+	if !slices.Equal(names, []string{"origin_range_requests"}) {
 		t.Fatalf("Settings = %v", names)
 	}
 	edit := func(phase rules.Phase, i int, change func(r *rules.Rule)) map[string]any {
@@ -161,6 +167,21 @@ func TestEditOne(t *testing.T) {
 	want["mode"] = "respect_origin"
 	if !reflect.DeepEqual(now, was) {
 		t.Errorf("the cache rule is %v, want %v", now, was)
+	}
+	now = edit(rules.CacheRules, 0, func(r *rules.Rule) {
+		r.Cache.Edge = rules.TTL{}
+		r.Cache.Key = rules.CacheKey{Query: rules.QueryNone, Cookies: []string{"theme"}}
+		delete(r.Cache.Options, "cache_key.ignore_query_strings_order")
+		delete(r.Cache.Options, "serve_stale.disable_stale_while_updating")
+	})
+	if want := map[string]any{"cache": true, "browser_ttl": was["browser_ttl"], "origin_range_requests": was["origin_range_requests"],
+		"edge_ttl":  map[string]any{"mode": "respect_origin", "status_code_ttl": want["status_code_ttl"]},
+		"cache_key": map[string]any{"custom_key": map[string]any{"query_string": map[string]any{"exclude": map[string]any{"all": true}}, "cookie": map[string]any{"include": []any{"theme"}}}}}; !reflect.DeepEqual(now, want) {
+		t.Errorf("the cache rule is %v, want %v", now, want)
+	}
+	now = edit(rules.CacheRules, 0, func(r *rules.Rule) { r.Cache.Codes, r.Cache.Key = nil, rules.CacheKey{} })
+	if want := map[string]any{"cache": true, "browser_ttl": was["browser_ttl"], "origin_range_requests": was["origin_range_requests"], "edge_ttl": map[string]any{"mode": "respect_origin"}}; !reflect.DeepEqual(now, want) {
+		t.Errorf("the cache rule is %v, want %v", now, want)
 	}
 	now = edit(rules.Configuration, 0, func(r *rules.Rule) { delete(r.Config, "ssl"); r.Config["polish"] = "lossy" })
 	if want := map[string]any{"rocket_loader": false, "disable_rum": true, "mirage": false, "polish": "lossy"}; !reflect.DeepEqual(now, want) {
@@ -277,7 +298,7 @@ func show(t *testing.T, s *session.Session, zone string, width core.Points, env 
 // open starts the view of a zone at the tab of a phase.
 func open(t *testing.T, s *cftest.Server, zone string, tab string) *nsgotest.App {
 	t.Helper()
-	app := show(t, s.Session(), zone, 1000, mac("en-US", false))
+	app := show(t, s.Session(), zone, desk, mac("en-US", false))
 	app.WaitFor("id:tab-"+tab, wait)
 	app.Press("id:tab-" + tab)
 	app.Settle()
@@ -323,7 +344,7 @@ func first(t *testing.T, s *cftest.Server, phase rules.Phase) rules.Rule {
 
 // TestCompletionLanguage says in the user's language what the names in the list are.
 func TestCompletionLanguage(t *testing.T) {
-	app := show(t, cftest.Demo().Session(), otherZone, 1000, mac("zh-Hans", false))
+	app := show(t, cftest.Demo().Session(), otherZone, desk, mac("zh-Hans", false))
 	app.WaitFor("id:no-rules", wait)
 	app.Press("id:add")
 	app.WaitFor("id:rule-page", wait)
@@ -399,8 +420,8 @@ func TestAddCache(t *testing.T) {
 	choose(app, "form-browser", "Respect origin")
 	saved(app)
 	app.WaitFor("text:Cached · Edge 1 day · Browser as the origin says", wait)
-	want := rules.Cache{Eligibility: rules.Eligible, Edge: rules.TTL{Mode: rules.OverrideOrigin, Time: 24 * time.Hour}, Browser: rules.TTL{Mode: rules.RespectOrigin}}
-	if got := first(t, s, rules.CacheRules).Cache; got != want {
+	want := rules.Cache{Eligibility: rules.Eligible, Edge: rules.TTL{Mode: rules.OverrideOrigin, Time: 24 * time.Hour}, Browser: rules.TTL{Mode: rules.RespectOrigin}, Options: map[string]string{}}
+	if got := first(t, s, rules.CacheRules).Cache; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the cache is %+v", got)
 	}
 	app.Press("text:First")
@@ -410,6 +431,189 @@ func TestAddCache(t *testing.T) {
 	saved(app)
 	if got := first(t, s, rules.CacheRules).Cache; got.Eligibility != rules.Bypass || got.Edge != (rules.TTL{}) {
 		t.Fatalf("the bypass is %+v", got)
+	}
+}
+
+// raw makes a cache rule of the other zone with parameters as another tool may write them, and returns its ID.
+func raw(t *testing.T, s *cftest.Server, params string) string {
+	t.Helper()
+	var set struct {
+		Rules []struct{ ID string }
+	}
+	body := map[string]any{"name": "default", "kind": "zone", "phase": rules.CacheRules, "rules": []any{map[string]any{"description": "First", "expression": "ssl", "action": "set_cache_settings", "action_parameters": json.RawMessage(params)}}}
+	if err := s.Session().JSON(t.Context(), http.MethodPost, "zones/"+otherZone+"/rulesets", nil, body, &set); err != nil {
+		t.Fatal(err)
+	}
+	return set.Rules[0].ID
+}
+
+// TestCacheShapes reads a cache key's query string however it is written, and keeps what it does not know, which shows without a field that would replace it.
+func TestCacheShapes(t *testing.T) {
+	for params, want := range map[string]struct {
+		query rules.QueryKey
+		names []string
+		kept  []string
+	}{
+		`{"cache_key":{"custom_key":{"query_string":{"exclude":"*"}}}}`:                                       {query: rules.QueryNone},
+		`{"cache_key":{"custom_key":{"query_string":{"exclude":["*"]}}}}`:                                     {query: rules.QueryNone},
+		`{"cache_key":{"custom_key":{"query_string":{"include":{"all":true}}}}}`:                              {query: rules.QueryAll},
+		`{"cache_key":{"custom_key":{"query_string":{"exclude":{"list":["a","b"]}}}}}`:                        {query: rules.QueryExcept, names: []string{"a", "b"}},
+		`{"cache_key":{"custom_key":{"query_string":{"include":["a"]}}}}`:                                     {query: rules.QueryOnly, names: []string{"a"}},
+		`{"cache_key":{"custom_key":{"query_string":{"include":{"pattern":"a*"}}}}}`:                          {kept: []string{"cache_key"}},
+		`{"cache_key":{"custom_key":{"query_string":null,"header":{"contains":{"accept":["image/webp"]}}}}}`:  {kept: []string{"cache_key"}},
+		`{"edge_ttl":{"mode":"respect_origin","status_code_ttl":[{"status_code":404,"value":1,"jitter":2}]}}`: {kept: []string{"edge_ttl.status_code_ttl"}},
+		`{"edge_ttl":null,"cache_key":null,"respect_strong_etags":null}`:                                      {kept: []string{"cache_key", "respect_strong_etags"}},
+	} {
+		s := cftest.Demo()
+		raw(t, s, params)
+		r := list(t, s, otherZone, rules.CacheRules).Rules[0]
+		var kept []string
+		for _, setting := range r.Settings() {
+			kept = append(kept, setting.Name)
+		}
+		if r.Cache.Key.Query != want.query || !slices.Equal(r.Cache.Key.Params, want.names) || !slices.Equal(kept, want.kept) {
+			t.Errorf("%s reads as %+v with %v", params, r.Cache.Key, kept)
+		}
+	}
+	s := cftest.Demo()
+	raw(t, s, `{"edge_ttl":{"mode":"override_origin","default":60,"status_code_ttl":[{"status_code":404,"value":1,"jitter":2}]},"cache_key":{"custom_key":{"query_string":{"include":{"pattern":"a*"}}}}}`)
+	app := open(t, s, otherZone, string(rules.CacheRules))
+	app.WaitFor("text:First", wait)
+	app.Press("text:First")
+	app.WaitFor("id:form-kept", wait)
+	if app.Exists("id:code-add") || app.Exists("id:form-key-query") {
+		t.Fatal("a setting nobody can read has a field")
+	}
+	// The mode goes, and the times beside it stay with the one Cloudflare wants for them.
+	choose(app, "form-edge", "No change")
+	saved(app)
+	r := list(t, s, otherZone, rules.CacheRules).Rules[0]
+	if kept := r.Settings(); r.Cache.Edge != (rules.TTL{Mode: rules.RespectOrigin}) || !slices.ContainsFunc(kept, func(o rules.Setting) bool {
+		return o.Name == "edge_ttl.status_code_ttl" && strings.Contains(o.Value, "jitter")
+	}) {
+		t.Fatalf("the cache is %+v with %v", r.Cache, kept)
+	}
+}
+
+// TestCacheOptions sets a time by status code, the cache key and the options, and changes each again.
+func TestCacheOptions(t *testing.T) {
+	s := cftest.Demo()
+	app := add(t, s, rules.CacheRules)
+	app.Press("id:code-add")
+	app.WaitFor("id:code-1", wait)
+	if app.Enabled("id:form-save") {
+		t.Fatal("a time for no status code can be saved")
+	}
+	app.Type("id:code-codes", "599-500")
+	app.WaitFor("id:code-wrong", wait)
+	app.Clear("id:code-codes")
+	app.Type("id:code-codes", "500 – 599")
+	app.WaitForGone("id:code-wrong", wait)
+	app.Press("id:code-add")
+	app.WaitFor("id:code-2", wait)
+	app.Type("id:code-2 >> id:code-codes", "404")
+	app.Press("id:code-2 >> id:code-time")
+	app.WaitFor("role:option >> text:1 minute", wait)
+	app.Press("role:option >> text:1 minute")
+	app.Settle()
+	choose(app, "form-key-query", "All parameters except")
+	if app.Enabled("id:form-save") {
+		t.Fatal("no parameters can be saved")
+	}
+	// Typed and not entered.
+	app.Type("id:form-key-params", "utm_source, utm_medium")
+	app.Press("id:form-key-more >> role:button")
+	app.WaitFor("id:form-key-headers", wait)
+	app.Type("id:form-key-headers", "X-Language")
+	app.Type("id:form-key-cookies-present", "session")
+	for _, name := range []string{"respect_strong_etags", "serve_stale.disable_stale_while_updating"} {
+		app.Press("id:config-add")
+		app.WaitFor("id:add-"+name, wait)
+		app.Press("id:add-" + name)
+		app.WaitFor("id:config-"+name, wait)
+	}
+	saved(app)
+	app.WaitFor("text:Cached · Edge as the origin says · TTL by status code · Custom cache key · Serve stale while revalidating: Off · Strong ETags: On", wait)
+	want := rules.Cache{Eligibility: rules.Eligible, Edge: rules.TTL{Mode: rules.RespectOrigin}, Codes: []rules.CodeTTL{{From: 500, To: 599, Time: rules.NoStore}, {From: 404, To: 404, Time: time.Minute}},
+		Key:     rules.CacheKey{Query: rules.QueryExcept, Params: []string{"utm_source", "utm_medium"}, Headers: []string{"X-Language"}, CookiesPresent: []string{"session"}},
+		Options: map[string]string{"respect_strong_etags": rules.On, "serve_stale.disable_stale_while_updating": rules.On}}
+	if got := first(t, s, rules.CacheRules).Cache; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the cache is %+v", got)
+	}
+	app.Press("text:First")
+	app.WaitFor("id:rule-page", wait)
+	app.WaitFor("id:form-key-headers", wait)
+	app.Press("id:code-1 >> id:code-remove")
+	app.WaitForGone("id:code-2", wait)
+	choose(app, "form-key-query", "Ignore query string")
+	app.Press("id:remove-respect_strong_etags")
+	app.WaitForGone("id:config-respect_strong_etags", wait)
+	saved(app)
+	want.Codes, want.Key.Query, want.Key.Params = want.Codes[1:], rules.QueryNone, nil
+	delete(want.Options, "respect_strong_etags")
+	if got := first(t, s, rules.CacheRules).Cache; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the cache is %+v", got)
+	}
+	// Back from bypassing, nothing typed is lost; bypassing drops it all.
+	app.Press("text:First")
+	app.WaitFor("id:form-key-query", wait)
+	choose(app, "form-eligible", "Bypass cache")
+	app.WaitForGone("id:form-key-query", wait)
+	saved(app)
+	if got := first(t, s, rules.CacheRules).Cache; !reflect.DeepEqual(got, rules.Cache{Eligibility: rules.Bypass, Options: map[string]string{}}) {
+		t.Fatalf("the bypass is %+v", got)
+	}
+}
+
+// TestCacheMerge saves a change of the cache key beside one made elsewhere, and refuses one of the same part.
+func TestCacheMerge(t *testing.T) {
+	s := cftest.Demo()
+	c := rules.NewClient(s.Session())
+	elsewhere := func(change func(k *rules.Cache)) {
+		t.Helper()
+		set := list(t, s, cftest.ZoneID, rules.CacheRules)
+		if _, err := c.EditRule(t.Context(), cftest.ZoneID, rules.CacheRules, set.Rules[0].ID, func(r *rules.Rule) error { change(&r.Cache); return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app := open(t, s, cftest.ZoneID, string(rules.CacheRules))
+	app.WaitFor("text:Assets for a month", wait)
+	app.Press("text:Assets for a month")
+	app.WaitFor("id:form-key-query", wait)
+	choose(app, "form-key-query", "/^All parameters$/")
+	elsewhere(func(k *rules.Cache) { k.Key.Headers, k.Codes = []string{"X-A"}, nil })
+	saved(app)
+	if got := list(t, s, cftest.ZoneID, rules.CacheRules).Rules[0].Cache; got.Key.Query != rules.QueryAll || !slices.Equal(got.Key.Headers, []string{"X-A"}) || len(got.Codes) != 0 {
+		t.Fatalf("the cache is %+v", got)
+	}
+	app.Press("text:Assets for a month")
+	app.WaitFor("id:form-key-query", wait)
+	choose(app, "form-key-query", "Ignore query string")
+	elsewhere(func(k *rules.Cache) { k.Key.Query, k.Key.Params = rules.QueryOnly, []string{"v"} })
+	app.Press("id:form-save")
+	app.WaitFor("id:form-error", wait)
+}
+
+// TestCachePhone has every field of the cache key and its options within a phone's width, each with a name.
+func TestCachePhone(t *testing.T) {
+	s := cftest.Demo()
+	app := show(t, s.Session(), cftest.ZoneID, 360, core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone, Locale: "zh-Hans"})
+	app.WaitFor("text:Careers moved", wait)
+	choose(app, "kind", "缓存")
+	app.WaitFor("text:Assets for a month", wait)
+	app.Press("text:Assets for a month")
+	app.WaitFor("id:form-key-more", wait)
+	app.Press("id:form-key-more >> role:button")
+	app.WaitFor("id:form-key-cookies", wait)
+	for _, id := range []string{"code-codes", "code-time", "code-remove", "form-key-query", "form-key-params", "form-key-headers", "form-key-cookies-present", "config-serve_stale.disable_stale_while_updating", "config-add"} {
+		if box := app.Find("id:" + id).Bounds(); box.Size.Width <= 0 || box.Origin.X < 0 || box.Origin.X+box.Size.Width > 360 {
+			t.Errorf("%s is at %v", id, box)
+		}
+	}
+	for _, label := range []string{"去掉 500-", "缓存密钥中的查询字符串", "查询参数", "标头是否存在"} {
+		if !app.Exists("label:" + label) {
+			t.Errorf("nothing is called %s", label)
+		}
 	}
 }
 
@@ -427,7 +631,7 @@ func TestBypass(t *testing.T) {
 	choose(app, "form-eligible", "Bypass cache")
 	saved(app)
 	got := list(t, s, cftest.ZoneID, rules.CacheRules).Rules[0]
-	if want := (rules.Cache{Eligibility: rules.Bypass, Browser: rules.TTL{Mode: rules.OverrideOrigin, Time: 24 * time.Hour}}); got.Cache != want || len(got.Settings()) > 0 {
+	if want := (rules.Cache{Eligibility: rules.Bypass, Browser: rules.TTL{Mode: rules.OverrideOrigin, Time: 24 * time.Hour}, Options: map[string]string{}}); !reflect.DeepEqual(got.Cache, want) || len(got.Settings()) > 0 {
 		t.Fatalf("the rule is %+v with %v", got.Cache, got.Settings())
 	}
 }
@@ -487,7 +691,7 @@ func TestEditForm(t *testing.T) {
 	before := stored(t, s, rules.CacheRules)[0]
 	app.Press("text:Assets for a month")
 	app.WaitFor("id:form-kept", wait)
-	if got := app.Find("id:form-kept").Text; !strings.Contains(got, "cache_key: ") || !strings.Contains(got, "edge_ttl.status_code_ttl: ") {
+	if got := app.Find("id:form-kept").Text; got != `origin_range_requests: {"mode":"on"}` {
 		t.Fatalf("the other settings are %q", got)
 	}
 	app.Type("id:form-name", "s")
@@ -501,7 +705,7 @@ func TestEditForm(t *testing.T) {
 // TestEveryForm opens each rule of the demo: a form nobody touched has nothing to save or lose, and its rule stays what it was when saved.
 func TestEveryForm(t *testing.T) {
 	s := cftest.Demo()
-	for _, phase := range rules.Phases[:7] {
+	for _, phase := range rules.Phases[:8] {
 		t.Run(string(phase), func(t *testing.T) {
 			app := open(t, s, cftest.ZoneID, string(phase))
 			for i, before := range stored(t, s, phase) {
@@ -648,7 +852,7 @@ func TestBusy(t *testing.T) {
 		}
 		return s.RoundTrip(r)
 	})
-	app := show(t, held, cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, held, cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	set := list(t, s, cftest.ZoneID, rules.Redirects)
 	other := "id:rule-" + set.Rules[1].ID
@@ -710,7 +914,7 @@ func TestChangeDuringRefresh(t *testing.T) {
 					<-free
 				}
 				return resp, err
-			}), cftest.ZoneID, 1000, mac("en-US", false))
+			}), cftest.ZoneID, desk, mac("en-US", false))
 			app.WaitFor("text:Careers moved", wait)
 			app.Press("id:tab-" + test.tab)
 			ready := func() bool { return app.Enabled("id:refresh") }
@@ -741,7 +945,7 @@ func TestLeaveWhileSaving(t *testing.T) {
 			return nil, r.Context().Err()
 		}
 		return resp, err
-	}), cftest.ZoneID, 1000, mac("en-US", false))
+	}), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	app.Press("text:Careers moved")
 	app.WaitFor("id:rule-page", wait)
@@ -764,7 +968,7 @@ func TestSavedWhileAsking(t *testing.T) {
 			<-free
 		}
 		return s.RoundTrip(r)
-	}), cftest.ZoneID, 1000, mac("en-US", false))
+	}), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	app.Press("text:Careers moved")
 	app.WaitFor("id:rule-page", wait)
@@ -786,7 +990,7 @@ func TestTurningOff(t *testing.T) {
 			<-free
 		}
 		return s.RoundTrip(r)
-	}), cftest.ZoneID, 1000, mac("en-US", false))
+	}), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("id:tab-managed", wait)
 	app.Press("id:tab-managed")
 	app.WaitFor("text:/^Not together with/", wait)
@@ -885,7 +1089,7 @@ func TestPageRules(t *testing.T) {
 // TestOnDemand loads a kind of rules when its tab first shows, and again when asked to.
 func TestOnDemand(t *testing.T) {
 	s := cftest.Demo()
-	app := show(t, s.Session(), cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, s.Session(), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:Careers moved", wait)
 	if n := len(s.Requests()); n != 1 {
 		t.Fatalf("the first tab took %d requests: %v", n, s.Requests())
@@ -914,7 +1118,7 @@ func TestFailure(t *testing.T) {
 	s.Handle(path, func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
-	app := show(t, s.Session(), cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, s.Session(), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:/lacks the permission/", wait)
 	s.Handle(path, func(*cftest.Request) cftest.Response { return cftest.Refuse(http.StatusNotFound, 10003, "none") })
 	app.Press("id:retry")
@@ -935,7 +1139,7 @@ func TestOddRule(t *testing.T) {
 		_ = json.Unmarshal(r.Body, &sent)
 		return set()
 	})
-	app := show(t, s.Session(), cftest.ZoneID, 1000, mac("en-US", false))
+	app := show(t, s.Session(), cftest.ZoneID, desk, mac("en-US", false))
 	app.WaitFor("text:from_list · logging", wait)
 	app.Press("text:From a list")
 	app.WaitFor("id:rule-page", wait)
@@ -953,7 +1157,7 @@ func TestBackButton(t *testing.T) {
 	left := false
 	app := nsgotest.Start(t, func(*core.Scope) core.Node {
 		return rules.View{Session: cftest.Demo().Session(), ZoneID: cftest.ZoneID, ZoneName: "example.com", Back: func() { left = true }}
-	}, nsgotest.Size(1000, 760), nsgotest.Environment(mac("en-US", false)))
+	}, nsgotest.Size(desk, 760), nsgotest.Environment(mac("en-US", false)))
 	app.WaitFor("text:Careers moved", wait)
 	app.Press("label:Back")
 	if !left {
@@ -1006,7 +1210,7 @@ func TestLook(t *testing.T) {
 	for name, look := range map[string]struct {
 		width core.Points
 		env   core.Environment
-	}{"": {1000, mac("en-US", false)}, "phone-": {390, mac("en-US", false)}, "dark-": {1000, mac("en-US", true)}, "zh-": {1000, mac("zh-Hans", false)}, "zh-phone-": {390, mac("zh-Hans", false)}} {
+	}{"": {desk, mac("en-US", false)}, "phone-": {390, mac("en-US", false)}, "dark-": {desk, mac("en-US", true)}, "zh-": {desk, mac("zh-Hans", false)}, "zh-phone-": {390, mac("zh-Hans", false)}} {
 		t.Run(name, func(t *testing.T) {
 			app := show(t, cftest.Demo().Session(), cftest.ZoneID, look.width, look.env)
 			shot := func(until, as string) {
@@ -1023,7 +1227,7 @@ func TestLook(t *testing.T) {
 			}
 			tab := func(id, until string) {
 				t.Helper()
-				if look.width >= 1000 {
+				if look.width >= desk {
 					app.Press("id:tab-" + id)
 					return
 				}
@@ -1044,13 +1248,19 @@ func TestLook(t *testing.T) {
 			for _, f := range []struct {
 				phase      rules.Phase
 				rule, name string
-			}{{rules.Redirects, "Old shop to the new one", "redirect"}, {rules.Rewrites, "Tracking out of the cache", "rewrite"}, {rules.ResponseHeaders, "Framing and origin software", "headers"}, {rules.CacheRules, "Assets for a month", "cache"}, {rules.Origins, "Documentation host", "origin"}, {rules.Configuration, "Admin area", "config"}} {
+			}{{rules.Redirects, "Old shop to the new one", "redirect"}, {rules.Rewrites, "Tracking out of the cache", "rewrite"}, {rules.ResponseHeaders, "Framing and origin software", "headers"}, {rules.CacheRules, "Assets for a month", "cache"}, {rules.Origins, "Documentation host", "origin"}, {rules.Configuration, "Admin area", "config"}, {rules.CustomErrors, "API errors", "error"}} {
 				tab(string(f.phase), "text:"+f.rule)
 				if f.name != "redirect" {
 					shot("text:"+f.rule, f.name+"-rules")
 				}
 				app.Press("text:" + f.rule)
 				shot("id:rule-page", f.name)
+				if f.phase == rules.CacheRules {
+					app.Press("id:form-key-more >> role:button")
+					app.WaitFor("id:form-key-cookies-present", wait)
+					app.ScrollIntoView("id:config-add")
+					shot("id:form-key-cookies-present", "cache-key")
+				}
 				back()
 			}
 			tab(string(rules.Compression), "id:no-rules")
@@ -1058,6 +1268,28 @@ func TestLook(t *testing.T) {
 			app.Press("id:add")
 			shot("id:form-compression", "new")
 			back()
+			tab(string(rules.Redirects), "text:Careers moved")
+			app.Press("id:add")
+			app.WaitFor("id:templates", wait)
+			app.Press("id:templates")
+			shot("id:template-www", "templates")
+			app.Press("id:template-www")
+			shot("id:rule-page", "from-template")
+			back()
+			tab("errorpages", "id:error-page-500_errors")
+			shot("id:error-page-500_errors", "error-pages")
+			app.Press("id:error-page-500_errors")
+			shot("id:error-page-url", "error-page")
+			app.Press("id:error-page-form-cancel")
+			app.WaitForGone("id:error-page-form", wait)
+			tab("snippets", "text:security_headers")
+			shot("text:security_headers", "snippets")
+			app.Press("text:ab_test")
+			app.WaitFor("id:snippet-code", wait)
+			shot("id:snippet-page", "snippet")
+			app.Press("id:snippet-page >> role:button >> nth=0")
+			app.WaitForGone("id:snippet-page", wait)
+			app.Advance(time.Second)
 			tab("managed", "id:normalize-type")
 			shot("id:normalize-type", "managed")
 			tab("pagerules", "id:page-rule")

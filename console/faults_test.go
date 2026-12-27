@@ -29,10 +29,16 @@ const (
 // startService starts the view of the service with that ID alone on s, whose requests are sent once.
 func startService(t *testing.T, s *faulty.Server, id string) *nsgotest.App {
 	t.Helper()
+	return startView(t, s.Session(option.WithMaxRetries(0)), id)
+}
+
+// startView starts the view of the service with that ID alone.
+func startView(t *testing.T, s *session.Session, id string) *nsgotest.App {
+	t.Helper()
 	for _, service := range console.Services() {
 		if service.ID == id {
 			return nsgotest.Start(t, func(*core.Scope) core.Node {
-				return service.View(s.Session(option.WithMaxRetries(0)), session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
+				return service.View(s, session.Account{ID: cftest.AccountID, Name: "Acme Labs"})
 			}, nsgotest.Size(1100, 900), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
 		}
 	}
@@ -40,9 +46,17 @@ func startService(t *testing.T, s *faulty.Server, id string) *nsgotest.App {
 	return nil
 }
 
-// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first.
+// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first, what starts with see is only waited for, and what starts with gone is waited for to go.
 func walk(app *nsgotest.App, steps ...string) {
 	for _, step := range steps {
+		if selector, gone := strings.CutPrefix(step, "gone "); gone {
+			app.WaitForGone(selector, wait)
+			continue
+		}
+		if seen, ok := strings.CutPrefix(step, "see "); ok {
+			app.WaitFor(seen, wait)
+			continue
+		}
 		step, below := strings.CutPrefix(step, "below ")
 		selector, text, typing := strings.Cut(step, " <- ")
 		app.WaitFor(selector, wait)
@@ -78,10 +92,13 @@ func TestLostCreation(t *testing.T) {
 	}{
 		{"zones", "website", []string{"id:add", "id:zone-name <- fresh.example"}, "id:zone-form-submit", "id:zone-name", []string{"id:zone-form-cancel"}, "text:fresh.example"},
 		{"zones", "DNS record", []string{zone, "id:page-dns", "id:add", "id:record-name <- api", "id:record-content <- 192.0.2.77"}, "id:record-form-submit", "id:record-content", []string{"id:record-form-cancel"}, "text:192.0.2.77"},
+		{"zones", "health check", []string{zone, "id:page-health", "id:add", "id:check-name <- spare-origin", "id:check-address <- 192.0.2.5"}, "id:check-form-submit", "id:check-name", []string{"id:check-form-cancel", "id:confirm-action"}, "text:spare-origin"},
 		{"zones", "email address", []string{zone, "id:page-email", "id:tab-destinations", "id:add", "id:address-email <- ops@example.net"}, "id:address-form-submit", "id:address-email", []string{"id:address-form-cancel"}, "text:ops@example.net"},
 		{"zones", "firewall rule", []string{zone, "id:page-firewall", "id:add", "id:form-name <- Old browsers", "id:expression <- ssl"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Old browsers"},
+		{"zones", "managed rule exception", []string{zone, "id:page-firewall", "text:Managed rules", "id:add", "id:form-name <- Partner", "id:expression <- ssl", "id:except-what", "role:option >> text:All managed rules"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:Partner"},
 		{"zones", "IP access rule", []string{zone, "id:page-firewall", "text:IP access", "id:add", "id:access-value <- 192.0.2.0/24"}, "id:access-form-submit", "id:access-value", []string{"id:access-form-cancel"}, "text:192.0.2.0/24"},
 		{"zones", "redirect", []string{zone, "id:page-rules", "id:add", "id:form-name <- First", "id:expression <- ssl", "id:form-target <- https://example.com/new"}, "id:form-save", "id:form-name", []string{"label:Back", "id:confirm-action"}, "text:First"},
+		{"zones", "snippet", []string{zone, "id:page-rules", "id:tab-snippets", "id:add", "id:snippet-name <- hello"}, "id:form-save", "id:snippet-name", []string{"label:Back", "id:confirm-action"}, "text:hello"},
 		{"pages", "project", []string{"id:create", "id:create-name <- acme-help"}, "id:create-form-submit", "id:create-name", []string{"id:create-form-cancel"}, "id:project-acme-help"},
 		{"webanalytics", "site", []string{"id:add", "id:elsewhere", "id:site-host <- www.example.net"}, "id:site-form-submit", "id:site-host", []string{"id:site-form-cancel"}, "text:www.example.net"},
 		{"webanalytics", "rule", []string{"text:example.com", "below id:add-rule", "id:rule-host <- .fresh"}, "id:rule-form-submit", "id:rule-host", []string{"id:rule-form-cancel"}, "text:example.com.fresh"},
@@ -115,6 +132,8 @@ func TestLostCreation(t *testing.T) {
 		{"devices", "profile", []string{"id:tab-profiles", "id:add", "id:profile-name <- Interns", `id:profile-match-field <- os.name == "mac"`}, "id:profile-form-submit", "id:profile-name", []string{"id:profile-form-cancel", "id:confirm-action"}, "text:Interns"},
 		{"kv", "key", []string{"text:feature-flags", "id:add-key", "id:entry-name <- alpha", "label:Value <- 1"}, "id:save", "id:entry-name", []string{"label:Back", "id:confirm-action"}, "id:key >> text:alpha"},
 		{"r2", "lifecycle rule", []string{"id:bucket-acme-assets", "id:settings", "below id:edit-lifecycle", "id:add-rule"}, "id:save-rules", "id:rules-json", []string{"label:Back", "id:confirm-action"}, "text:New rule"},
+		{"r2", "lock rule", []string{"id:bucket-acme-assets", "id:settings", "below id:add-lock", "id:lock-name <- Invoices"}, "id:lock-form-submit", "id:lock-name", []string{"id:lock-form-cancel"}, "text:Invoices"},
+		{"r2", "folder", []string{"id:bucket-acme-assets", "id:more", "id:new-folder", "id:folder-name <- press"}, "id:folder-form-submit", "id:folder-name", []string{"id:folder-form-cancel"}, "id:object-press/"},
 	} {
 		t.Run(c.service+" "+c.name, func(t *testing.T) {
 			s := faulty.New(cftest.Demo())
@@ -146,8 +165,9 @@ func TestLostImport(t *testing.T) {
 	walk(app, zone, "id:page-dns")
 	app.WaitFor("text:staging", wait)
 	s.FailNext(faulty.Writes, faulty.Lost)
-	walk(app, "label:More", "id:import")
+	walk(app, "label:More", "id:import", "id:import-form-submit")
 	app.WaitFor("text:/It may have been done all the same/", wait)
+	walk(app, "id:import-form-cancel")
 	app.WaitFor("text:192.0.2.99", wait)
 }
 
@@ -189,6 +209,8 @@ var places = []struct {
 	{"zones", "website", nil, "id:zone-" + cftest.ZoneID, "id:pause"},
 	{"zones", "dns", []string{zone}, "id:page-dns", "id:type-filter"},
 	{"zones", "dnssec", []string{zone, "id:page-dns", "label:More"}, "id:open-dnssec", "id:dnssec-switch"},
+	{"zones", "dns queries", []string{zone, "id:page-dns", "label:More"}, "id:open-queries", "id:rank-1"},
+	{"zones", "dns settings", []string{zone, "id:page-dns", "label:More"}, "id:open-settings", "id:multi-provider"},
 	{"zones", "email", []string{zone}, "id:page-email", "id:tab-rules"},
 	{"zones", "email addresses", []string{zone, "id:page-email"}, "id:tab-destinations", "text:maya@acme.example"},
 	{"zones", "email settings", []string{zone, "id:page-email"}, "id:tab-settings", "id:routing"},
@@ -196,13 +218,21 @@ var places = []struct {
 	{"zones", "ssl", []string{zone}, "id:page-ssl", "id:tls_1_3"},
 	{"zones", "security", []string{zone}, "id:page-security", "id:browser_check"},
 	{"zones", "speed", []string{zone}, "id:page-speed", "id:rocket_loader"},
+	{"zones", "health checks", []string{zone}, "id:page-health", "text:api-origin"},
 	{"zones", "rules", []string{zone}, "id:page-rules", "id:tab-managed"},
 	{"zones", "managed transforms", []string{zone, "id:page-rules"}, "id:tab-managed", "id:switch-add_security_headers"},
+	{"zones", "error pages", []string{zone, "id:page-rules"}, "id:tab-errorpages", "id:error-page-500_errors"},
+	{"zones", "snippets", []string{zone, "id:page-rules"}, "id:tab-snippets", "text:security_headers"},
+	{"zones", "snippet", []string{zone, "id:page-rules", "id:tab-snippets"}, "text:security_headers", "id:snippet-code"},
 	{"zones", "page rules", []string{zone, "id:page-rules"}, "id:tab-pagerules", "text:http://example.com/blog/*"},
 	{"zones", "firewall", []string{zone}, "id:page-firewall", "text:Uptime checks"},
 	{"zones", "rate limits", []string{zone, "id:page-firewall"}, "text:Rate limits", "text:Sign-in attempts"},
 	{"zones", "IP access", []string{zone, "id:page-firewall"}, "text:IP access", "text:203.0.113.0/24"},
 	{"zones", "events", []string{zone, "id:page-firewall"}, "text:Events", "id:event"},
+	{"zones", "managed rules", []string{zone, "id:page-firewall"}, "text:Managed rules", "text:Cloudflare OWASP Core Ruleset"},
+	{"zones", "managed ruleset", []string{zone, "id:page-firewall", "text:Managed rules"}, "text:Cloudflare Managed Ruleset", "text:/October CMS/"},
+	{"zones", "managed exception", []string{zone, "id:page-firewall", "text:Managed rules"}, "text:Payment provider's callbacks", "id:excepted"},
+	{"zones", "top events", []string{zone, "id:page-firewall", "text:Events"}, "id:by-ip", "id:top-198.51.100.23"},
 	{"registrar", "list", nil, "", "text:example.net"},
 	{"registrar", "domain", nil, "text:example.net", "id:expires"},
 	{"registrar", "search", []string{"id:find", "id:find-query <- acme"}, "id:find-submit", "id:offer"},

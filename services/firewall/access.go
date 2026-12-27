@@ -95,6 +95,7 @@ func (a *accessTab) form(cx *core.Scope) core.Node {
 		for _, m := range []string{Block, ManagedChallenge, NonInteractive, InteractiveChallenge, Allow} {
 			options = append(options, ui.Option[string]{Value: m, Label: actionText(cx, m)})
 		}
+		var saved AccessRule
 		form := kit.Form{Open: a.open, Title: locales.AddAccess(cx), TestID: "access-form",
 			Reload: a.rules.Refetch,
 			Valid:  func() bool { target, _ := TargetOf(a.value.Get()); return old.ID != "" || target != "" },
@@ -108,6 +109,7 @@ func (a *accessTab) form(cx *core.Scope) core.Node {
 							if !set(&now.Mode, old.Mode, r.Mode) || !set(&now.Notes, old.Notes, r.Notes) {
 								return errors.New(changed)
 							}
+							saved = *now
 							return nil
 						})
 					}
@@ -117,6 +119,7 @@ func (a *accessTab) form(cx *core.Scope) core.Node {
 			},
 			Done: func() {
 				kit.Notify(p.cx, locales.Saved(p.cx))
+				kit.Put(p.cx, a.rules, saved, func(r AccessRule) string { return r.ID })
 				a.rules.Refetch()
 			}}
 		field := what()

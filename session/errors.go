@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 )
@@ -23,6 +24,15 @@ type Problem struct {
 type APIError struct {
 	Status   int
 	Problems []Problem
+	// RetryAfter is how long Cloudflare asks to wait before the next request, 0 when it does not say.
+	RetryAfter time.Duration
+	// RayID names the request in Cloudflare's own logs, for a question to its support.
+	RayID string
+}
+
+// refusedBy is the error of resp, which gave problems.
+func refusedBy(resp *http.Response, problems []Problem) *APIError {
+	return &APIError{Status: resp.StatusCode, Problems: problems, RetryAfter: retryAfter(resp.Header.Get("Retry-After")), RayID: resp.Header.Get("Cf-Ray")}
 }
 
 func (e *APIError) Error() string {
@@ -56,6 +66,9 @@ func AsAPIError(err error) (*APIError, bool) {
 		return nil, false
 	}
 	e := &APIError{Status: sdk.StatusCode}
+	if sdk.Response != nil {
+		e = refusedBy(sdk.Response, nil)
+	}
 	for _, p := range sdk.Errors {
 		e.Problems = append(e.Problems, Problem{Code: p.Code, Message: p.Message})
 	}
@@ -80,6 +93,8 @@ const (
 	KindNotFound
 	// KindRateLimited sent too many requests.
 	KindRateLimited
+	// KindReadOnly was not sent, since the session is read-only.
+	KindReadOnly
 )
 
 // CodeAuthentication is the code of Cloudflare's "Authentication error", for credentials it does not take as for those without the permission a request needs.
@@ -89,6 +104,9 @@ const CodeAuthentication = 10000
 func KindOf(err error) Kind {
 	if errors.Is(err, context.Canceled) {
 		return KindCanceled
+	}
+	if errors.Is(err, ErrReadOnly) {
+		return KindReadOnly
 	}
 	if e, ok := AsAPIError(err); ok {
 		switch e.Status {

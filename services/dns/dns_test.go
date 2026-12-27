@@ -16,6 +16,7 @@ import (
 
 	_ "github.com/nsgo-dev/nsgo"
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
@@ -23,7 +24,10 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
-func TestMain(m *testing.M) { nsgotest.Main(m) }
+func TestMain(m *testing.M) {
+	i18n.SetApp(i18n.NewCatalog("en", "zh-Hans"))
+	nsgotest.Main(m)
+}
 
 // start shows the records of the demo's zone in a window of width points, 900 for a desktop's.
 func start(t *testing.T, s *cftest.Server, width core.Points) *nsgotest.App {
@@ -102,11 +106,11 @@ func TestWholeName(t *testing.T) {
 	}
 }
 
-// TestImportWhole sends a large file to its end, which holds a record like any other part.
+// TestImportWhole sends a file of nearly the most Cloudflare takes to its end, which holds a record like any other part.
 func TestImportWhole(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "zone.txt")
 	line := ";" + strings.Repeat("-", 1022) + "\n"
-	if err := os.WriteFile(file, []byte(strings.Repeat(line, 17<<10)+"last.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(strings.Repeat(line, 255)+"last.example.com.\t1\tIN\tA\t192.0.2.99\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := cftest.Demo()
@@ -115,6 +119,8 @@ func TestImportWhole(t *testing.T) {
 	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:import")
+	app.WaitFor("id:import-form", 10*time.Second)
+	app.Press("id:import-form-submit")
 	app.WaitFor("text:/records? added/", 10*time.Second)
 	record(t, dns.NewClient(s.Session()), "A", "last.example.com")
 }
@@ -125,7 +131,7 @@ func TestImportLong(t *testing.T) {
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Truncate(file, 32<<20+1); err != nil {
+	if err := os.Truncate(file, 256<<10+1); err != nil {
 		t.Fatal(err)
 	}
 	s := cftest.Demo()
@@ -134,7 +140,7 @@ func TestImportLong(t *testing.T) {
 	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:import")
-	app.WaitFor("text:over 32 MB", 10*time.Second)
+	app.WaitFor("text:over 256 KB", 10*time.Second)
 	for _, r := range s.Requests() {
 		if strings.HasPrefix(r, "POST ") {
 			t.Errorf("sent %s", r)
@@ -306,6 +312,35 @@ func TestLook(t *testing.T) {
 		}
 	}
 	for _, width := range []core.Points{900, 360} {
+		app := start(t, cftest.Demo(), width)
+		app.WaitFor("text:staging", 5*time.Second)
+		app.Press("id:record >> text:docs >> nth=0")
+		app.Press("id:record-proxied")
+		app.ScrollIntoView("id:record-tags")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("settings-%v", width))
+		app.Press("id:record-form-cancel")
+		for _, row := range []string{docsRow, wwwRow, stagingRow} {
+			check(app, row)
+		}
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("selected-%v", width))
+		app.Press("id:edit-selected")
+		choose(app, "id:bulk-proxy", "role:option DNS only")
+		choose(app, "id:bulk-ttl", "role:option 300 seconds")
+		app.ScrollIntoView("id:bulk-preview")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("edit-many-%v", width))
+		app.Press("id:bulk-form-cancel")
+		app.Press("id:delete-selected")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("delete-many-%v", width))
+		app = start(t, cftest.Demo(), width)
+		pick(t, app, "new.example.com")
+		app.Advance(time.Second)
+		app.Screenshot(fmt.Sprintf("import-%v", width))
+	}
+	for _, width := range []core.Points{900, 360} {
 		app := scanPage(t, cftest.Demo(), width)
 		pass(t, app, shows(app, "text:6 selected"))
 		app.Screenshot(fmt.Sprintf("scan-%v", width))
@@ -338,6 +373,8 @@ func TestImportCopy(t *testing.T) {
 	app.WaitFor("text:staging", 5*time.Second)
 	app.Press("label:More")
 	app.Press("id:import")
+	app.WaitFor("id:import-form", 10*time.Second)
+	app.Press("id:import-form-submit")
 	app.WaitFor("text:/records? added/", 10*time.Second)
 	if _, err := os.Stat(file); !os.IsNotExist(err) {
 		t.Errorf("the copy stays: %v", err)

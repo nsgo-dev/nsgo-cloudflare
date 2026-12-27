@@ -60,7 +60,6 @@ var Parameters = map[string][]string{
 	"AgainstFree":       {"n", "limit"},
 	"DeleteTitle":       {"name"},
 	"ForceText":         {"reason"},
-	"HourNumbers":       {"requests", "errors"},
 	"OnlyExported":      {"destinations"},
 	"VersionNumber":     {"number"},
 	"RollBackTitle":     {"version"},
@@ -93,6 +92,15 @@ var Parameters = map[string][]string{
 	"TrafficOf":         {"version"},
 	"SplitText":         {"version", "share", "other", "rest"},
 	"NowShares":         {"version", "share"},
+	"BuildNamed":        {"id"},
+	"Minutes":           {"m", "s_"},
+	"Seconds":           {"s_"},
+	"ByHookNamed":       {"name"},
+	"Except":            {"all", "some"},
+	"GuardDeleted":      {"name"},
+	"GuardStays":        {"name"},
+	"WithoutSignIn":     {"name"},
+	"TurnOffNamed":      {"name"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -106,7 +114,6 @@ type Translation struct {
 	AgainstFree       func(n string, limit string) string
 	DeleteTitle       func(name string) string
 	ForceText         func(reason string) string
-	HourNumbers       func(requests int, errors int) string
 	OnlyExported      func(destinations string) string
 	VersionNumber     func(number string) string
 	RollBackTitle     func(version string) string
@@ -139,6 +146,15 @@ type Translation struct {
 	TrafficOf         func(version string) string
 	SplitText         func(version string, share string, other string, rest string) string
 	NowShares         func(version string, share string) string
+	BuildNamed        func(id string) string
+	Minutes           func(m string, s_ string) string
+	Seconds           func(s_ string) string
+	ByHookNamed       func(name string) string
+	Except            func(all string, some string) string
+	GuardDeleted      func(name string) string
+	GuardStays        func(name string) string
+	WithoutSignIn     func(name string) string
+	TurnOffNamed      func(name string) string
 }
 
 var supplyMu sync.Mutex
@@ -187,6 +203,11 @@ const (
 	textFailed
 	textCpuMedian
 	textCpuP99
+	textWallMedian
+	textWallP99
+	textErrorRate
+	textSubrequests
+	textOutcomes
 	textActiveDeployment
 	textNotDeployed
 	textRuntime
@@ -260,6 +281,10 @@ const (
 	textRollBackText
 	textSecretsText
 	textDeployAnyway
+	textUpload
+	textUploadVersion
+	textUploadText
+	textVersionUploaded
 	textRealTime
 	textStored
 	textSearchLogs
@@ -380,6 +405,89 @@ const (
 	textShare
 	textShareRule
 	textRest
+	textBuilds
+	textBuild
+	textBuildSettings
+	textNoBuilds
+	textNoRepository
+	textConnectText
+	textUserTokenOnly
+	textStartBuild
+	textStart
+	textStartText
+	textBuildStarted
+	textCancelBuild
+	textRetryBuild
+	textBranch
+	textCommit
+	textTook
+	textStateQueued
+	textStateBuilding
+	textStateSkipped
+	textStateTerminated
+	textStateStopped
+	textStartedBy
+	textByPush
+	textByHand
+	textByHook
+	textPullRequest
+	textOpenPullRequest
+	textBuildLog
+	textNoBuildLog
+	textLogCut
+	textRepository
+	textProductionBranch
+	textProductionBuilds
+	textProductionVariables
+	textPreviewBuilds
+	textPreviewVariables
+	textBuildPreviews
+	textBuildPreviewsText
+	textNewPreviewsOnly
+	textBuildCommand
+	textDeployCommand
+	textRootDirectory
+	textWatchedPaths
+	textBuildCache
+	textNoneSet
+	textAllPaths
+	textPathIncludes
+	textPathExcludes
+	textStarRule
+	textBuildSettingsSaved
+	textAddBuildVariable
+	textVariableNameRule
+	textBuildTimeOnly
+	textDeleteBuildVariableText
+	textPublish
+	textPublishTitle
+	textPublishText
+	textCodePublished
+	textDiscardCode
+	textDiscard
+	textOneModuleOnly
+	textNotServing
+	textVersionChanged
+	textRequireSignIn
+	textNoZeroTrust
+	textGuardWhat
+	textWholeWorker
+	textWholeWorkerText
+	textNoSockets
+	textEveryWorker
+	textEveryVersionURL
+	textNobodyIn
+	textWhoGetsIn
+	textEmailDomain
+	textPolicyGone
+	textUnguardTitle
+	textUnguardText
+	textTurnOff
+	textGuardOn
+	textGuardOff
+	textCloseTitle
+	textCloseText
+	textExceptionRemoved
 	numTexts
 )
 
@@ -426,6 +534,11 @@ var keyOfText = [numTexts]string{
 	"failed",
 	"cpuMedian",
 	"cpuP99",
+	"wallMedian",
+	"wallP99",
+	"errorRate",
+	"subrequests",
+	"outcomes",
 	"activeDeployment",
 	"notDeployed",
 	"runtime",
@@ -499,6 +612,10 @@ var keyOfText = [numTexts]string{
 	"rollBackText",
 	"secretsText",
 	"deployAnyway",
+	"upload",
+	"uploadVersion",
+	"uploadText",
+	"versionUploaded",
 	"realTime",
 	"stored",
 	"searchLogs",
@@ -619,6 +736,89 @@ var keyOfText = [numTexts]string{
 	"share",
 	"shareRule",
 	"rest",
+	"builds",
+	"build",
+	"buildSettings",
+	"noBuilds",
+	"noRepository",
+	"connectText",
+	"userTokenOnly",
+	"startBuild",
+	"start",
+	"startText",
+	"buildStarted",
+	"cancelBuild",
+	"retryBuild",
+	"branch",
+	"commit",
+	"took",
+	"stateQueued",
+	"stateBuilding",
+	"stateSkipped",
+	"stateTerminated",
+	"stateStopped",
+	"startedBy",
+	"byPush",
+	"byHand",
+	"byHook",
+	"pullRequest",
+	"openPullRequest",
+	"buildLog",
+	"noBuildLog",
+	"logCut",
+	"repository",
+	"productionBranch",
+	"productionBuilds",
+	"productionVariables",
+	"previewBuilds",
+	"previewVariables",
+	"buildPreviews",
+	"buildPreviewsText",
+	"newPreviewsOnly",
+	"buildCommand",
+	"deployCommand",
+	"rootDirectory",
+	"watchedPaths",
+	"buildCache",
+	"noneSet",
+	"allPaths",
+	"pathIncludes",
+	"pathExcludes",
+	"starRule",
+	"buildSettingsSaved",
+	"addBuildVariable",
+	"variableNameRule",
+	"buildTimeOnly",
+	"deleteBuildVariableText",
+	"publish",
+	"publishTitle",
+	"publishText",
+	"codePublished",
+	"discardCode",
+	"discard",
+	"oneModuleOnly",
+	"notServing",
+	"versionChanged",
+	"requireSignIn",
+	"noZeroTrust",
+	"guardWhat",
+	"wholeWorker",
+	"wholeWorkerText",
+	"noSockets",
+	"everyWorker",
+	"everyVersionURL",
+	"nobodyIn",
+	"whoGetsIn",
+	"emailDomain",
+	"policyGone",
+	"unguardTitle",
+	"unguardText",
+	"turnOff",
+	"guardOn",
+	"guardOff",
+	"closeTitle",
+	"closeText",
+	"exceptionRemoved",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -663,6 +863,11 @@ Succeeded
 Failed
 CPU, median
 CPU, 99th percentile
+Duration, median
+Duration, 99th percentile
+Error rate
+Subrequests
+Outcomes
 Active deployment
 Not deployed
 Runtime
@@ -736,6 +941,10 @@ Deploy
 It takes all traffic. Data in databases, buckets and other bindings stays as it is.
 Secrets changed since this version was made. Its code will run with the ones there are now.
 Deploy anyway
+Upload
+Upload version
+It takes no traffic until you deploy it. Its code is this file alone; bindings and settings are those of the newest version.
+Version uploaded, not deployed
 Real-time
 Stored
 Search logs
@@ -856,6 +1065,89 @@ Change traffic
 Share of traffic, %
 Above 0 and up to 100, with two decimals at most.
 The rest goes to
+Builds
+Build
+Settings
+No builds
+No repository is connected
+Connect one in Cloudflare’s dashboard, under Settings > Builds. Its builds then show here.
+Workers Builds takes only the API token of a user. This one belongs to the account.
+Start build
+Start
+Runs production’s build and deploy commands on the newest commit.
+Build started
+Cancel build
+Retry build
+Branch
+Commit
+Duration
+Queued
+Building
+Skipped
+Terminated
+Ended
+Started by
+Push
+Manual
+Deploy hook
+Pull request
+Open pull request
+Build log
+No build log
+Cloudflare left out part of it
+Repository
+Production branch
+Production builds
+Production build variables
+Preview builds
+Preview build variables
+Previews
+Pushes to other branches make or update one.
+Previews that exist keep what they have.
+Build command
+Deploy command
+Root directory
+Watched paths
+Build cache
+None
+All paths
+Paths that start a build, one per line
+Paths to ignore, one per line
+A * goes at the start or the end of a rule.
+Build settings saved
+Add variable
+Letters, digits and _, not starting with a digit.
+Only builds have it, not the running Worker.
+The next build runs without it.
+Publish
+Publish this code?
+It becomes a new version that takes all traffic at once. Bindings and settings stay. The next deployment from your project replaces it.
+Code published
+Discard your changes to the code?
+Discard
+Only a Worker of a single JavaScript module can be edited here.
+The newest version does not take all traffic. Deploy it to all traffic first, then edit its code.
+Another version was uploaded or deployed since you opened the code, so this one was not published. Copy your changes, cancel and edit the newest code.
+Require sign-in
+Zero Trust is not set up
+What to protect
+The whole Worker
+Its workers.dev address, custom domains, routes and preview URLs ask for a sign-in at once.
+WebSocket connections are refused.
+All Workers
+Preview URLs of all Workers
+Nobody gets in
+Who gets in
+Email domain
+This policy is no longer there. Choose another.
+Stop requiring sign-in?
+Everyone with the address gets in, unless another application guards it.
+Turn off
+Sign-in required
+Sign-in no longer required
+Remove the exception?
+This application lets people in without sign-in. Without it, the other applications decide who gets in, and where there are none, everyone does.
+Exception removed
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -900,6 +1192,11 @@ Worker 已删除
 失败
 CPU 中位数
 CPU 第 99 百分位
+耗时中位数
+耗时第 99 百分位
+错误率
+子请求
+运行结果
 当前部署
 未部署
 运行时
@@ -973,6 +1270,10 @@ ID
 它将接收全部流量。数据库、存储桶等绑定中的数据保持不变。
 这个版本创建之后密钥有过变更。它的代码将使用现在的密钥运行。
 仍然部署
+上传
+上传版本
+部署之前它不接收流量。它的代码只有这个文件，绑定和设置沿用最新版本的。
+版本已上传，尚未部署
 实时日志
 已存储
 搜索日志
@@ -1093,6 +1394,89 @@ Cloudflare 没有清除放置或 CPU 上限。请在它的控制台里清除。
 流量占比（%）
 大于 0 且不超过 100，最多两位小数。
 其余流量分给
+构建
+构建
+设置
+没有构建
+尚未连接代码仓库
+请在 Cloudflare 控制台的“设置 > 构建”中连接，之后这里会显示它的构建。
+Workers Builds 只接受用户的 API 令牌，而当前令牌属于账户。
+开始构建
+开始
+对最新提交运行生产环境的构建和部署命令。
+构建已开始
+取消构建
+重试构建
+分支
+提交
+耗时
+排队中
+构建中
+已跳过
+被终止
+已结束
+触发来源
+推送
+手动
+部署钩子
+拉取请求
+打开拉取请求
+构建日志
+没有构建日志
+Cloudflare 省略了其中一部分
+代码仓库
+生产分支
+生产构建
+生产构建变量
+预览构建
+预览构建变量
+预览
+推送到其他分支时创建或更新预览。
+已有的预览保持原有设置。
+构建命令
+部署命令
+根目录
+监视的路径
+构建缓存
+无
+所有路径
+触发构建的路径，每行一个
+忽略的路径，每行一个
+* 只能放在规则的开头或结尾。
+构建设置已保存
+添加变量
+只能用字母、数字和 _，且不能以数字开头。
+只在构建时可用，运行中的 Worker 读不到。
+下次构建时不再有这个变量。
+发布
+发布这段代码？
+它会成为一个新版本，并立即接收全部流量。绑定和设置保持不变。下次从你的项目部署时会替换它。
+代码已发布
+放弃对代码的更改？
+放弃
+这里只能编辑由单个 JavaScript 模块组成的 Worker。
+最新版本没有接收全部流量。请先将它部署到全部流量，再编辑代码。
+你打开代码之后有其他版本上传或部署，所以这次没有发布。请复制你的更改，取消后编辑最新的代码。
+要求登录
+尚未设置 Zero Trust
+保护范围
+整个 Worker
+它的 workers.dev 地址、自定义域名、路由和预览网址都会立即要求登录。
+WebSocket 连接会被拒绝。
+所有 Worker
+所有 Worker 的预览网址
+没有人可以进入
+谁可以进入
+邮箱域名
+这个策略已不存在，请选择其他策略。
+不再要求登录？
+知道地址的人都可以访问，除非还有其他应用保护它。
+关闭
+已要求登录
+已不再要求登录
+移除这个例外？
+这个应用让人无需登录即可访问。移除后由其他应用决定谁可以进入；如果没有其他应用，所有人都可以进入。
+已移除例外
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -1170,7 +1554,6 @@ func init() {
 		i18n.MessageSpec{Key: "againstFree", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamString}, {Name: "limit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "deleteTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "forceText", Params: []i18n.Param{{Name: "reason", Kind: i18n.ParamString}}},
-		i18n.MessageSpec{Key: "hourNumbers", Params: []i18n.Param{{Name: "requests", Kind: i18n.ParamInt}, {Name: "errors", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "onlyExported", Params: []i18n.Param{{Name: "destinations", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "versionNumber", Params: []i18n.Param{{Name: "number", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "rollBackTitle", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
@@ -1203,6 +1586,15 @@ func init() {
 		i18n.MessageSpec{Key: "trafficOf", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "splitText", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}, {Name: "share", Kind: i18n.ParamString}, {Name: "other", Kind: i18n.ParamString}, {Name: "rest", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "nowShares", Params: []i18n.Param{{Name: "version", Kind: i18n.ParamString}, {Name: "share", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "buildNamed", Params: []i18n.Param{{Name: "id", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "minutes", Params: []i18n.Param{{Name: "m", Kind: i18n.ParamString}, {Name: "s", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "seconds", Params: []i18n.Param{{Name: "s", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "byHookNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "except", Params: []i18n.Param{{Name: "all", Kind: i18n.ParamString}, {Name: "some", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "guardDeleted", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "guardStays", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "withoutSignIn", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "turnOffNamed", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
 
@@ -1250,9 +1642,6 @@ func Supply(lang string, t Translation) {
 	}
 	if t.ForceText != nil {
 		s.ForceText = t.ForceText
-	}
-	if t.HourNumbers != nil {
-		s.HourNumbers = t.HourNumbers
 	}
 	if t.OnlyExported != nil {
 		s.OnlyExported = t.OnlyExported
@@ -1349,6 +1738,33 @@ func Supply(lang string, t Translation) {
 	}
 	if t.NowShares != nil {
 		s.NowShares = t.NowShares
+	}
+	if t.BuildNamed != nil {
+		s.BuildNamed = t.BuildNamed
+	}
+	if t.Minutes != nil {
+		s.Minutes = t.Minutes
+	}
+	if t.Seconds != nil {
+		s.Seconds = t.Seconds
+	}
+	if t.ByHookNamed != nil {
+		s.ByHookNamed = t.ByHookNamed
+	}
+	if t.Except != nil {
+		s.Except = t.Except
+	}
+	if t.GuardDeleted != nil {
+		s.GuardDeleted = t.GuardDeleted
+	}
+	if t.GuardStays != nil {
+		s.GuardStays = t.GuardStays
+	}
+	if t.WithoutSignIn != nil {
+		s.WithoutSignIn = t.WithoutSignIn
+	}
+	if t.TurnOffNamed != nil {
+		s.TurnOffNamed = t.TurnOffNamed
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -1893,80 +2309,40 @@ func CpuP99(cx *core.Scope) string { return textFor(cx, textCpuP99) }
 // CpuP99 is the package's CpuP99 in the language of msgs.
 func (msgs Messages) CpuP99() string { return msgs.text(textCpuP99) }
 
-// HourNumbers says "{requests, plural, one {# request} other {# requests}}, {errors, plural, one {# error} other {# errors}}"
+// WallMedian says "Duration, median"
 // in the language the app shows under cx.
-func HourNumbers(cx *core.Scope, requests int, errors int) string {
-	return For(cx).HourNumbers(requests, errors)
-}
+func WallMedian(cx *core.Scope) string { return textFor(cx, textWallMedian) }
 
-// HourNumbers is the package's HourNumbers in the language of msgs.
-func (msgs Messages) HourNumbers(requests int, errors int) string {
-	if i18n.IsPseudo(msgs.lang) {
-		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.HourNumbers(requests, errors))
-	}
-	s := supplied.Load()
-	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
-		if lang != "" {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(lang, msgs.hc, "hourNumbers", requests, errors); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[lang].HourNumbers; f != nil {
-					return f(requests, errors)
-				}
-			}
-		} else {
-			if msgs.overlay != nil {
-				if t, ok := msgs.overlay.Format(Source, msgs.hc, "hourNumbers", requests, errors); ok {
-					return t
-				}
-			}
-			if s != nil {
-				if f := (*s)[Source].HourNumbers; f != nil {
-					return f(requests, errors)
-				}
-			}
-		}
-		switch lang {
-		case "", "en":
-			var b strings.Builder
-			switch i18n.Cardinal("en", float64(requests)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(requests))))
-				b.WriteString(" request")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(requests))))
-				b.WriteString(" requests")
-			}
-			b.WriteString(", ")
-			switch i18n.Cardinal("en", float64(errors)) {
-			case i18n.One:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(errors))))
-				b.WriteString(" error")
-			default:
-				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(errors))))
-				b.WriteString(" errors")
-			}
-			return b.String()
-		case "zh-Hans":
-			var b strings.Builder
-			switch i18n.Cardinal("zh-Hans", float64(requests)) {
-			default:
-				b.WriteString(i18n.FormatNumber("zh-Hans", float64(requests)))
-				b.WriteString(" 个请求")
-			}
-			b.WriteString("，")
-			switch i18n.Cardinal("zh-Hans", float64(errors)) {
-			default:
-				b.WriteString(i18n.FormatNumber("zh-Hans", float64(errors)))
-				b.WriteString(" 个错误")
-			}
-			return b.String()
-		}
-	}
-}
+// WallMedian is the package's WallMedian in the language of msgs.
+func (msgs Messages) WallMedian() string { return msgs.text(textWallMedian) }
+
+// WallP99 says "Duration, 99th percentile"
+// in the language the app shows under cx.
+func WallP99(cx *core.Scope) string { return textFor(cx, textWallP99) }
+
+// WallP99 is the package's WallP99 in the language of msgs.
+func (msgs Messages) WallP99() string { return msgs.text(textWallP99) }
+
+// ErrorRate says "Error rate"
+// in the language the app shows under cx.
+func ErrorRate(cx *core.Scope) string { return textFor(cx, textErrorRate) }
+
+// ErrorRate is the package's ErrorRate in the language of msgs.
+func (msgs Messages) ErrorRate() string { return msgs.text(textErrorRate) }
+
+// Subrequests says "Subrequests"
+// in the language the app shows under cx.
+func Subrequests(cx *core.Scope) string { return textFor(cx, textSubrequests) }
+
+// Subrequests is the package's Subrequests in the language of msgs.
+func (msgs Messages) Subrequests() string { return msgs.text(textSubrequests) }
+
+// Outcomes says "Outcomes"
+// in the language the app shows under cx.
+func Outcomes(cx *core.Scope) string { return textFor(cx, textOutcomes) }
+
+// Outcomes is the package's Outcomes in the language of msgs.
+func (msgs Messages) Outcomes() string { return msgs.text(textOutcomes) }
 
 // ActiveDeployment says "Active deployment"
 // in the language the app shows under cx.
@@ -2740,6 +3116,34 @@ func DeployAnyway(cx *core.Scope) string { return textFor(cx, textDeployAnyway) 
 
 // DeployAnyway is the package's DeployAnyway in the language of msgs.
 func (msgs Messages) DeployAnyway() string { return msgs.text(textDeployAnyway) }
+
+// Upload says "Upload"
+// in the language the app shows under cx.
+func Upload(cx *core.Scope) string { return textFor(cx, textUpload) }
+
+// Upload is the package's Upload in the language of msgs.
+func (msgs Messages) Upload() string { return msgs.text(textUpload) }
+
+// UploadVersion says "Upload version"
+// in the language the app shows under cx.
+func UploadVersion(cx *core.Scope) string { return textFor(cx, textUploadVersion) }
+
+// UploadVersion is the package's UploadVersion in the language of msgs.
+func (msgs Messages) UploadVersion() string { return msgs.text(textUploadVersion) }
+
+// UploadText says "It takes no traffic until you deploy it. Its code is this file alone; bindings and settings are those of the newest version."
+// in the language the app shows under cx.
+func UploadText(cx *core.Scope) string { return textFor(cx, textUploadText) }
+
+// UploadText is the package's UploadText in the language of msgs.
+func (msgs Messages) UploadText() string { return msgs.text(textUploadText) }
+
+// VersionUploaded says "Version uploaded, not deployed"
+// in the language the app shows under cx.
+func VersionUploaded(cx *core.Scope) string { return textFor(cx, textVersionUploaded) }
+
+// VersionUploaded is the package's VersionUploaded in the language of msgs.
+func (msgs Messages) VersionUploaded() string { return msgs.text(textVersionUploaded) }
 
 // RealTime says "Real-time"
 // in the language the app shows under cx.
@@ -4741,6 +5145,982 @@ func (msgs Messages) NowShares(version string, share string) string {
 			return msgs.arg(version) + " takes " + msgs.arg(share) + " of the traffic"
 		case "zh-Hans":
 			return version + " 接收 " + share + " 的流量"
+		}
+	}
+}
+
+// Builds says "Builds"
+// in the language the app shows under cx.
+func Builds(cx *core.Scope) string { return textFor(cx, textBuilds) }
+
+// Builds is the package's Builds in the language of msgs.
+func (msgs Messages) Builds() string { return msgs.text(textBuilds) }
+
+// Build says "Build"
+// in the language the app shows under cx.
+func Build(cx *core.Scope) string { return textFor(cx, textBuild) }
+
+// Build is the package's Build in the language of msgs.
+func (msgs Messages) Build() string { return msgs.text(textBuild) }
+
+// BuildNamed says "Build {id}"
+// in the language the app shows under cx.
+//
+// id is the start of the hash of the commit that is built.
+func BuildNamed(cx *core.Scope, id string) string { return For(cx).BuildNamed(id) }
+
+// BuildNamed is the package's BuildNamed in the language of msgs.
+func (msgs Messages) BuildNamed(id string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.BuildNamed(id))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "buildNamed", id); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].BuildNamed; f != nil {
+					return f(id)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "buildNamed", id); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].BuildNamed; f != nil {
+					return f(id)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Build " + msgs.arg(id)
+		case "zh-Hans":
+			return "构建 " + id
+		}
+	}
+}
+
+// BuildSettings says "Settings"
+// in the language the app shows under cx.
+func BuildSettings(cx *core.Scope) string { return textFor(cx, textBuildSettings) }
+
+// BuildSettings is the package's BuildSettings in the language of msgs.
+func (msgs Messages) BuildSettings() string { return msgs.text(textBuildSettings) }
+
+// NoBuilds says "No builds"
+// in the language the app shows under cx.
+func NoBuilds(cx *core.Scope) string { return textFor(cx, textNoBuilds) }
+
+// NoBuilds is the package's NoBuilds in the language of msgs.
+func (msgs Messages) NoBuilds() string { return msgs.text(textNoBuilds) }
+
+// NoRepository says "No repository is connected"
+// in the language the app shows under cx.
+func NoRepository(cx *core.Scope) string { return textFor(cx, textNoRepository) }
+
+// NoRepository is the package's NoRepository in the language of msgs.
+func (msgs Messages) NoRepository() string { return msgs.text(textNoRepository) }
+
+// ConnectText says "Connect one in Cloudflare’s dashboard, under Settings > Builds. Its builds then show here."
+// in the language the app shows under cx.
+func ConnectText(cx *core.Scope) string { return textFor(cx, textConnectText) }
+
+// ConnectText is the package's ConnectText in the language of msgs.
+func (msgs Messages) ConnectText() string { return msgs.text(textConnectText) }
+
+// UserTokenOnly says "Workers Builds takes only the API token of a user. This one belongs to the account."
+// in the language the app shows under cx.
+func UserTokenOnly(cx *core.Scope) string { return textFor(cx, textUserTokenOnly) }
+
+// UserTokenOnly is the package's UserTokenOnly in the language of msgs.
+func (msgs Messages) UserTokenOnly() string { return msgs.text(textUserTokenOnly) }
+
+// StartBuild says "Start build"
+// in the language the app shows under cx.
+func StartBuild(cx *core.Scope) string { return textFor(cx, textStartBuild) }
+
+// StartBuild is the package's StartBuild in the language of msgs.
+func (msgs Messages) StartBuild() string { return msgs.text(textStartBuild) }
+
+// Start says "Start"
+// in the language the app shows under cx.
+func Start(cx *core.Scope) string { return textFor(cx, textStart) }
+
+// Start is the package's Start in the language of msgs.
+func (msgs Messages) Start() string { return msgs.text(textStart) }
+
+// StartText says "Runs production’s build and deploy commands on the newest commit."
+// in the language the app shows under cx.
+func StartText(cx *core.Scope) string { return textFor(cx, textStartText) }
+
+// StartText is the package's StartText in the language of msgs.
+func (msgs Messages) StartText() string { return msgs.text(textStartText) }
+
+// BuildStarted says "Build started"
+// in the language the app shows under cx.
+func BuildStarted(cx *core.Scope) string { return textFor(cx, textBuildStarted) }
+
+// BuildStarted is the package's BuildStarted in the language of msgs.
+func (msgs Messages) BuildStarted() string { return msgs.text(textBuildStarted) }
+
+// CancelBuild says "Cancel build"
+// in the language the app shows under cx.
+func CancelBuild(cx *core.Scope) string { return textFor(cx, textCancelBuild) }
+
+// CancelBuild is the package's CancelBuild in the language of msgs.
+func (msgs Messages) CancelBuild() string { return msgs.text(textCancelBuild) }
+
+// RetryBuild says "Retry build"
+// in the language the app shows under cx.
+func RetryBuild(cx *core.Scope) string { return textFor(cx, textRetryBuild) }
+
+// RetryBuild is the package's RetryBuild in the language of msgs.
+func (msgs Messages) RetryBuild() string { return msgs.text(textRetryBuild) }
+
+// Branch says "Branch"
+// in the language the app shows under cx.
+func Branch(cx *core.Scope) string { return textFor(cx, textBranch) }
+
+// Branch is the package's Branch in the language of msgs.
+func (msgs Messages) Branch() string { return msgs.text(textBranch) }
+
+// Commit says "Commit"
+// in the language the app shows under cx.
+func Commit(cx *core.Scope) string { return textFor(cx, textCommit) }
+
+// Commit is the package's Commit in the language of msgs.
+func (msgs Messages) Commit() string { return msgs.text(textCommit) }
+
+// Took says "Duration"
+// in the language the app shows under cx.
+func Took(cx *core.Scope) string { return textFor(cx, textTook) }
+
+// Took is the package's Took in the language of msgs.
+func (msgs Messages) Took() string { return msgs.text(textTook) }
+
+// Minutes says "{m}m {s}s"
+// in the language the app shows under cx.
+//
+// How long a build took, in minutes and seconds.
+func Minutes(cx *core.Scope, m string, s_ string) string { return For(cx).Minutes(m, s_) }
+
+// Minutes is the package's Minutes in the language of msgs.
+func (msgs Messages) Minutes(m string, s_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Minutes(m, s_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "minutes", m, s_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Minutes; f != nil {
+					return f(m, s_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "minutes", m, s_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Minutes; f != nil {
+					return f(m, s_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(m) + "m " + msgs.arg(s_) + "s"
+		case "zh-Hans":
+			return m + " 分 " + s_ + " 秒"
+		}
+	}
+}
+
+// Seconds says "{s}s"
+// in the language the app shows under cx.
+//
+// How long a build took, in seconds.
+func Seconds(cx *core.Scope, s_ string) string { return For(cx).Seconds(s_) }
+
+// Seconds is the package's Seconds in the language of msgs.
+func (msgs Messages) Seconds(s_ string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Seconds(s_))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "seconds", s_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Seconds; f != nil {
+					return f(s_)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "seconds", s_); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Seconds; f != nil {
+					return f(s_)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(s_) + "s"
+		case "zh-Hans":
+			return s_ + " 秒"
+		}
+	}
+}
+
+// StateQueued says "Queued"
+// in the language the app shows under cx.
+func StateQueued(cx *core.Scope) string { return textFor(cx, textStateQueued) }
+
+// StateQueued is the package's StateQueued in the language of msgs.
+func (msgs Messages) StateQueued() string { return msgs.text(textStateQueued) }
+
+// StateBuilding says "Building"
+// in the language the app shows under cx.
+func StateBuilding(cx *core.Scope) string { return textFor(cx, textStateBuilding) }
+
+// StateBuilding is the package's StateBuilding in the language of msgs.
+func (msgs Messages) StateBuilding() string { return msgs.text(textStateBuilding) }
+
+// StateSkipped says "Skipped"
+// in the language the app shows under cx.
+func StateSkipped(cx *core.Scope) string { return textFor(cx, textStateSkipped) }
+
+// StateSkipped is the package's StateSkipped in the language of msgs.
+func (msgs Messages) StateSkipped() string { return msgs.text(textStateSkipped) }
+
+// StateTerminated says "Terminated"
+// in the language the app shows under cx.
+func StateTerminated(cx *core.Scope) string { return textFor(cx, textStateTerminated) }
+
+// StateTerminated is the package's StateTerminated in the language of msgs.
+func (msgs Messages) StateTerminated() string { return msgs.text(textStateTerminated) }
+
+// StateStopped says "Ended"
+// in the language the app shows under cx.
+func StateStopped(cx *core.Scope) string { return textFor(cx, textStateStopped) }
+
+// StateStopped is the package's StateStopped in the language of msgs.
+func (msgs Messages) StateStopped() string { return msgs.text(textStateStopped) }
+
+// StartedBy says "Started by"
+// in the language the app shows under cx.
+func StartedBy(cx *core.Scope) string { return textFor(cx, textStartedBy) }
+
+// StartedBy is the package's StartedBy in the language of msgs.
+func (msgs Messages) StartedBy() string { return msgs.text(textStartedBy) }
+
+// ByPush says "Push"
+// in the language the app shows under cx.
+func ByPush(cx *core.Scope) string { return textFor(cx, textByPush) }
+
+// ByPush is the package's ByPush in the language of msgs.
+func (msgs Messages) ByPush() string { return msgs.text(textByPush) }
+
+// ByHand says "Manual"
+// in the language the app shows under cx.
+func ByHand(cx *core.Scope) string { return textFor(cx, textByHand) }
+
+// ByHand is the package's ByHand in the language of msgs.
+func (msgs Messages) ByHand() string { return msgs.text(textByHand) }
+
+// ByHook says "Deploy hook"
+// in the language the app shows under cx.
+func ByHook(cx *core.Scope) string { return textFor(cx, textByHook) }
+
+// ByHook is the package's ByHook in the language of msgs.
+func (msgs Messages) ByHook() string { return msgs.text(textByHook) }
+
+// ByHookNamed says "Deploy hook {name}"
+// in the language the app shows under cx.
+func ByHookNamed(cx *core.Scope, name string) string { return For(cx).ByHookNamed(name) }
+
+// ByHookNamed is the package's ByHookNamed in the language of msgs.
+func (msgs Messages) ByHookNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ByHookNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "byHookNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ByHookNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "byHookNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ByHookNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Deploy hook " + msgs.arg(name)
+		case "zh-Hans":
+			return "部署钩子 " + name
+		}
+	}
+}
+
+// PullRequest says "Pull request"
+// in the language the app shows under cx.
+func PullRequest(cx *core.Scope) string { return textFor(cx, textPullRequest) }
+
+// PullRequest is the package's PullRequest in the language of msgs.
+func (msgs Messages) PullRequest() string { return msgs.text(textPullRequest) }
+
+// OpenPullRequest says "Open pull request"
+// in the language the app shows under cx.
+func OpenPullRequest(cx *core.Scope) string { return textFor(cx, textOpenPullRequest) }
+
+// OpenPullRequest is the package's OpenPullRequest in the language of msgs.
+func (msgs Messages) OpenPullRequest() string { return msgs.text(textOpenPullRequest) }
+
+// BuildLog says "Build log"
+// in the language the app shows under cx.
+func BuildLog(cx *core.Scope) string { return textFor(cx, textBuildLog) }
+
+// BuildLog is the package's BuildLog in the language of msgs.
+func (msgs Messages) BuildLog() string { return msgs.text(textBuildLog) }
+
+// NoBuildLog says "No build log"
+// in the language the app shows under cx.
+func NoBuildLog(cx *core.Scope) string { return textFor(cx, textNoBuildLog) }
+
+// NoBuildLog is the package's NoBuildLog in the language of msgs.
+func (msgs Messages) NoBuildLog() string { return msgs.text(textNoBuildLog) }
+
+// LogCut says "Cloudflare left out part of it"
+// in the language the app shows under cx.
+func LogCut(cx *core.Scope) string { return textFor(cx, textLogCut) }
+
+// LogCut is the package's LogCut in the language of msgs.
+func (msgs Messages) LogCut() string { return msgs.text(textLogCut) }
+
+// Repository says "Repository"
+// in the language the app shows under cx.
+func Repository(cx *core.Scope) string { return textFor(cx, textRepository) }
+
+// Repository is the package's Repository in the language of msgs.
+func (msgs Messages) Repository() string { return msgs.text(textRepository) }
+
+// ProductionBranch says "Production branch"
+// in the language the app shows under cx.
+func ProductionBranch(cx *core.Scope) string { return textFor(cx, textProductionBranch) }
+
+// ProductionBranch is the package's ProductionBranch in the language of msgs.
+func (msgs Messages) ProductionBranch() string { return msgs.text(textProductionBranch) }
+
+// ProductionBuilds says "Production builds"
+// in the language the app shows under cx.
+func ProductionBuilds(cx *core.Scope) string { return textFor(cx, textProductionBuilds) }
+
+// ProductionBuilds is the package's ProductionBuilds in the language of msgs.
+func (msgs Messages) ProductionBuilds() string { return msgs.text(textProductionBuilds) }
+
+// ProductionVariables says "Production build variables"
+// in the language the app shows under cx.
+func ProductionVariables(cx *core.Scope) string { return textFor(cx, textProductionVariables) }
+
+// ProductionVariables is the package's ProductionVariables in the language of msgs.
+func (msgs Messages) ProductionVariables() string { return msgs.text(textProductionVariables) }
+
+// PreviewBuilds says "Preview builds"
+// in the language the app shows under cx.
+func PreviewBuilds(cx *core.Scope) string { return textFor(cx, textPreviewBuilds) }
+
+// PreviewBuilds is the package's PreviewBuilds in the language of msgs.
+func (msgs Messages) PreviewBuilds() string { return msgs.text(textPreviewBuilds) }
+
+// PreviewVariables says "Preview build variables"
+// in the language the app shows under cx.
+func PreviewVariables(cx *core.Scope) string { return textFor(cx, textPreviewVariables) }
+
+// PreviewVariables is the package's PreviewVariables in the language of msgs.
+func (msgs Messages) PreviewVariables() string { return msgs.text(textPreviewVariables) }
+
+// BuildPreviews says "Previews"
+// in the language the app shows under cx.
+func BuildPreviews(cx *core.Scope) string { return textFor(cx, textBuildPreviews) }
+
+// BuildPreviews is the package's BuildPreviews in the language of msgs.
+func (msgs Messages) BuildPreviews() string { return msgs.text(textBuildPreviews) }
+
+// BuildPreviewsText says "Pushes to other branches make or update one."
+// in the language the app shows under cx.
+func BuildPreviewsText(cx *core.Scope) string { return textFor(cx, textBuildPreviewsText) }
+
+// BuildPreviewsText is the package's BuildPreviewsText in the language of msgs.
+func (msgs Messages) BuildPreviewsText() string { return msgs.text(textBuildPreviewsText) }
+
+// NewPreviewsOnly says "Previews that exist keep what they have."
+// in the language the app shows under cx.
+func NewPreviewsOnly(cx *core.Scope) string { return textFor(cx, textNewPreviewsOnly) }
+
+// NewPreviewsOnly is the package's NewPreviewsOnly in the language of msgs.
+func (msgs Messages) NewPreviewsOnly() string { return msgs.text(textNewPreviewsOnly) }
+
+// BuildCommand says "Build command"
+// in the language the app shows under cx.
+func BuildCommand(cx *core.Scope) string { return textFor(cx, textBuildCommand) }
+
+// BuildCommand is the package's BuildCommand in the language of msgs.
+func (msgs Messages) BuildCommand() string { return msgs.text(textBuildCommand) }
+
+// DeployCommand says "Deploy command"
+// in the language the app shows under cx.
+func DeployCommand(cx *core.Scope) string { return textFor(cx, textDeployCommand) }
+
+// DeployCommand is the package's DeployCommand in the language of msgs.
+func (msgs Messages) DeployCommand() string { return msgs.text(textDeployCommand) }
+
+// RootDirectory says "Root directory"
+// in the language the app shows under cx.
+func RootDirectory(cx *core.Scope) string { return textFor(cx, textRootDirectory) }
+
+// RootDirectory is the package's RootDirectory in the language of msgs.
+func (msgs Messages) RootDirectory() string { return msgs.text(textRootDirectory) }
+
+// WatchedPaths says "Watched paths"
+// in the language the app shows under cx.
+func WatchedPaths(cx *core.Scope) string { return textFor(cx, textWatchedPaths) }
+
+// WatchedPaths is the package's WatchedPaths in the language of msgs.
+func (msgs Messages) WatchedPaths() string { return msgs.text(textWatchedPaths) }
+
+// BuildCache says "Build cache"
+// in the language the app shows under cx.
+func BuildCache(cx *core.Scope) string { return textFor(cx, textBuildCache) }
+
+// BuildCache is the package's BuildCache in the language of msgs.
+func (msgs Messages) BuildCache() string { return msgs.text(textBuildCache) }
+
+// NoneSet says "None"
+// in the language the app shows under cx.
+func NoneSet(cx *core.Scope) string { return textFor(cx, textNoneSet) }
+
+// NoneSet is the package's NoneSet in the language of msgs.
+func (msgs Messages) NoneSet() string { return msgs.text(textNoneSet) }
+
+// AllPaths says "All paths"
+// in the language the app shows under cx.
+func AllPaths(cx *core.Scope) string { return textFor(cx, textAllPaths) }
+
+// AllPaths is the package's AllPaths in the language of msgs.
+func (msgs Messages) AllPaths() string { return msgs.text(textAllPaths) }
+
+// Except says "{all} except {some}"
+// in the language the app shows under cx.
+//
+// all is the paths that start a build, such as All paths, some the ones that do not, such as docs/*.
+func Except(cx *core.Scope, all string, some string) string { return For(cx).Except(all, some) }
+
+// Except is the package's Except in the language of msgs.
+func (msgs Messages) Except(all string, some string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Except(all, some))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "except", all, some); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Except; f != nil {
+					return f(all, some)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "except", all, some); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Except; f != nil {
+					return f(all, some)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(all) + " except " + msgs.arg(some)
+		case "zh-Hans":
+			return all + "，" + some + " 除外"
+		}
+	}
+}
+
+// PathIncludes says "Paths that start a build, one per line"
+// in the language the app shows under cx.
+func PathIncludes(cx *core.Scope) string { return textFor(cx, textPathIncludes) }
+
+// PathIncludes is the package's PathIncludes in the language of msgs.
+func (msgs Messages) PathIncludes() string { return msgs.text(textPathIncludes) }
+
+// PathExcludes says "Paths to ignore, one per line"
+// in the language the app shows under cx.
+func PathExcludes(cx *core.Scope) string { return textFor(cx, textPathExcludes) }
+
+// PathExcludes is the package's PathExcludes in the language of msgs.
+func (msgs Messages) PathExcludes() string { return msgs.text(textPathExcludes) }
+
+// StarRule says "A * goes at the start or the end of a rule."
+// in the language the app shows under cx.
+func StarRule(cx *core.Scope) string { return textFor(cx, textStarRule) }
+
+// StarRule is the package's StarRule in the language of msgs.
+func (msgs Messages) StarRule() string { return msgs.text(textStarRule) }
+
+// BuildSettingsSaved says "Build settings saved"
+// in the language the app shows under cx.
+func BuildSettingsSaved(cx *core.Scope) string { return textFor(cx, textBuildSettingsSaved) }
+
+// BuildSettingsSaved is the package's BuildSettingsSaved in the language of msgs.
+func (msgs Messages) BuildSettingsSaved() string { return msgs.text(textBuildSettingsSaved) }
+
+// AddBuildVariable says "Add variable"
+// in the language the app shows under cx.
+func AddBuildVariable(cx *core.Scope) string { return textFor(cx, textAddBuildVariable) }
+
+// AddBuildVariable is the package's AddBuildVariable in the language of msgs.
+func (msgs Messages) AddBuildVariable() string { return msgs.text(textAddBuildVariable) }
+
+// VariableNameRule says "Letters, digits and _, not starting with a digit."
+// in the language the app shows under cx.
+func VariableNameRule(cx *core.Scope) string { return textFor(cx, textVariableNameRule) }
+
+// VariableNameRule is the package's VariableNameRule in the language of msgs.
+func (msgs Messages) VariableNameRule() string { return msgs.text(textVariableNameRule) }
+
+// BuildTimeOnly says "Only builds have it, not the running Worker."
+// in the language the app shows under cx.
+func BuildTimeOnly(cx *core.Scope) string { return textFor(cx, textBuildTimeOnly) }
+
+// BuildTimeOnly is the package's BuildTimeOnly in the language of msgs.
+func (msgs Messages) BuildTimeOnly() string { return msgs.text(textBuildTimeOnly) }
+
+// DeleteBuildVariableText says "The next build runs without it."
+// in the language the app shows under cx.
+func DeleteBuildVariableText(cx *core.Scope) string { return textFor(cx, textDeleteBuildVariableText) }
+
+// DeleteBuildVariableText is the package's DeleteBuildVariableText in the language of msgs.
+func (msgs Messages) DeleteBuildVariableText() string { return msgs.text(textDeleteBuildVariableText) }
+
+// Publish says "Publish"
+// in the language the app shows under cx.
+func Publish(cx *core.Scope) string { return textFor(cx, textPublish) }
+
+// Publish is the package's Publish in the language of msgs.
+func (msgs Messages) Publish() string { return msgs.text(textPublish) }
+
+// PublishTitle says "Publish this code?"
+// in the language the app shows under cx.
+func PublishTitle(cx *core.Scope) string { return textFor(cx, textPublishTitle) }
+
+// PublishTitle is the package's PublishTitle in the language of msgs.
+func (msgs Messages) PublishTitle() string { return msgs.text(textPublishTitle) }
+
+// PublishText says "It becomes a new version that takes all traffic at once. Bindings and settings stay. The next deployment from your project replaces it."
+// in the language the app shows under cx.
+func PublishText(cx *core.Scope) string { return textFor(cx, textPublishText) }
+
+// PublishText is the package's PublishText in the language of msgs.
+func (msgs Messages) PublishText() string { return msgs.text(textPublishText) }
+
+// CodePublished says "Code published"
+// in the language the app shows under cx.
+func CodePublished(cx *core.Scope) string { return textFor(cx, textCodePublished) }
+
+// CodePublished is the package's CodePublished in the language of msgs.
+func (msgs Messages) CodePublished() string { return msgs.text(textCodePublished) }
+
+// DiscardCode says "Discard your changes to the code?"
+// in the language the app shows under cx.
+func DiscardCode(cx *core.Scope) string { return textFor(cx, textDiscardCode) }
+
+// DiscardCode is the package's DiscardCode in the language of msgs.
+func (msgs Messages) DiscardCode() string { return msgs.text(textDiscardCode) }
+
+// Discard says "Discard"
+// in the language the app shows under cx.
+func Discard(cx *core.Scope) string { return textFor(cx, textDiscard) }
+
+// Discard is the package's Discard in the language of msgs.
+func (msgs Messages) Discard() string { return msgs.text(textDiscard) }
+
+// OneModuleOnly says "Only a Worker of a single JavaScript module can be edited here."
+// in the language the app shows under cx.
+func OneModuleOnly(cx *core.Scope) string { return textFor(cx, textOneModuleOnly) }
+
+// OneModuleOnly is the package's OneModuleOnly in the language of msgs.
+func (msgs Messages) OneModuleOnly() string { return msgs.text(textOneModuleOnly) }
+
+// NotServing says "The newest version does not take all traffic. Deploy it to all traffic first, then edit its code."
+// in the language the app shows under cx.
+func NotServing(cx *core.Scope) string { return textFor(cx, textNotServing) }
+
+// NotServing is the package's NotServing in the language of msgs.
+func (msgs Messages) NotServing() string { return msgs.text(textNotServing) }
+
+// VersionChanged says "Another version was uploaded or deployed since you opened the code, so this one was not published. Copy your changes, cancel and edit the newest code."
+// in the language the app shows under cx.
+func VersionChanged(cx *core.Scope) string { return textFor(cx, textVersionChanged) }
+
+// VersionChanged is the package's VersionChanged in the language of msgs.
+func (msgs Messages) VersionChanged() string { return msgs.text(textVersionChanged) }
+
+// RequireSignIn says "Require sign-in"
+// in the language the app shows under cx.
+func RequireSignIn(cx *core.Scope) string { return textFor(cx, textRequireSignIn) }
+
+// RequireSignIn is the package's RequireSignIn in the language of msgs.
+func (msgs Messages) RequireSignIn() string { return msgs.text(textRequireSignIn) }
+
+// NoZeroTrust says "Zero Trust is not set up"
+// in the language the app shows under cx.
+func NoZeroTrust(cx *core.Scope) string { return textFor(cx, textNoZeroTrust) }
+
+// NoZeroTrust is the package's NoZeroTrust in the language of msgs.
+func (msgs Messages) NoZeroTrust() string { return msgs.text(textNoZeroTrust) }
+
+// GuardWhat says "What to protect"
+// in the language the app shows under cx.
+func GuardWhat(cx *core.Scope) string { return textFor(cx, textGuardWhat) }
+
+// GuardWhat is the package's GuardWhat in the language of msgs.
+func (msgs Messages) GuardWhat() string { return msgs.text(textGuardWhat) }
+
+// WholeWorker says "The whole Worker"
+// in the language the app shows under cx.
+func WholeWorker(cx *core.Scope) string { return textFor(cx, textWholeWorker) }
+
+// WholeWorker is the package's WholeWorker in the language of msgs.
+func (msgs Messages) WholeWorker() string { return msgs.text(textWholeWorker) }
+
+// WholeWorkerText says "Its workers.dev address, custom domains, routes and preview URLs ask for a sign-in at once."
+// in the language the app shows under cx.
+func WholeWorkerText(cx *core.Scope) string { return textFor(cx, textWholeWorkerText) }
+
+// WholeWorkerText is the package's WholeWorkerText in the language of msgs.
+func (msgs Messages) WholeWorkerText() string { return msgs.text(textWholeWorkerText) }
+
+// NoSockets says "WebSocket connections are refused."
+// in the language the app shows under cx.
+func NoSockets(cx *core.Scope) string { return textFor(cx, textNoSockets) }
+
+// NoSockets is the package's NoSockets in the language of msgs.
+func (msgs Messages) NoSockets() string { return msgs.text(textNoSockets) }
+
+// EveryWorker says "All Workers"
+// in the language the app shows under cx.
+func EveryWorker(cx *core.Scope) string { return textFor(cx, textEveryWorker) }
+
+// EveryWorker is the package's EveryWorker in the language of msgs.
+func (msgs Messages) EveryWorker() string { return msgs.text(textEveryWorker) }
+
+// EveryVersionURL says "Preview URLs of all Workers"
+// in the language the app shows under cx.
+func EveryVersionURL(cx *core.Scope) string { return textFor(cx, textEveryVersionURL) }
+
+// EveryVersionURL is the package's EveryVersionURL in the language of msgs.
+func (msgs Messages) EveryVersionURL() string { return msgs.text(textEveryVersionURL) }
+
+// NobodyIn says "Nobody gets in"
+// in the language the app shows under cx.
+func NobodyIn(cx *core.Scope) string { return textFor(cx, textNobodyIn) }
+
+// NobodyIn is the package's NobodyIn in the language of msgs.
+func (msgs Messages) NobodyIn() string { return msgs.text(textNobodyIn) }
+
+// WhoGetsIn says "Who gets in"
+// in the language the app shows under cx.
+func WhoGetsIn(cx *core.Scope) string { return textFor(cx, textWhoGetsIn) }
+
+// WhoGetsIn is the package's WhoGetsIn in the language of msgs.
+func (msgs Messages) WhoGetsIn() string { return msgs.text(textWhoGetsIn) }
+
+// EmailDomain says "Email domain"
+// in the language the app shows under cx.
+func EmailDomain(cx *core.Scope) string { return textFor(cx, textEmailDomain) }
+
+// EmailDomain is the package's EmailDomain in the language of msgs.
+func (msgs Messages) EmailDomain() string { return msgs.text(textEmailDomain) }
+
+// PolicyGone says "This policy is no longer there. Choose another."
+// in the language the app shows under cx.
+func PolicyGone(cx *core.Scope) string { return textFor(cx, textPolicyGone) }
+
+// PolicyGone is the package's PolicyGone in the language of msgs.
+func (msgs Messages) PolicyGone() string { return msgs.text(textPolicyGone) }
+
+// UnguardTitle says "Stop requiring sign-in?"
+// in the language the app shows under cx.
+func UnguardTitle(cx *core.Scope) string { return textFor(cx, textUnguardTitle) }
+
+// UnguardTitle is the package's UnguardTitle in the language of msgs.
+func (msgs Messages) UnguardTitle() string { return msgs.text(textUnguardTitle) }
+
+// UnguardText says "Everyone with the address gets in, unless another application guards it."
+// in the language the app shows under cx.
+func UnguardText(cx *core.Scope) string { return textFor(cx, textUnguardText) }
+
+// UnguardText is the package's UnguardText in the language of msgs.
+func (msgs Messages) UnguardText() string { return msgs.text(textUnguardText) }
+
+// GuardDeleted says "The Access application {name} is deleted."
+// in the language the app shows under cx.
+func GuardDeleted(cx *core.Scope, name string) string { return For(cx).GuardDeleted(name) }
+
+// GuardDeleted is the package's GuardDeleted in the language of msgs.
+func (msgs Messages) GuardDeleted(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GuardDeleted(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "guardDeleted", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].GuardDeleted; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "guardDeleted", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].GuardDeleted; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The Access application " + msgs.arg(name) + " is deleted."
+		case "zh-Hans":
+			return "Access 应用“" + name + "”会被删除。"
+		}
+	}
+}
+
+// GuardStays says "The Access application {name} stays for the rest of what it guards."
+// in the language the app shows under cx.
+func GuardStays(cx *core.Scope, name string) string { return For(cx).GuardStays(name) }
+
+// GuardStays is the package's GuardStays in the language of msgs.
+func (msgs Messages) GuardStays(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.GuardStays(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "guardStays", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].GuardStays; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "guardStays", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].GuardStays; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "The Access application " + msgs.arg(name) + " stays for the rest of what it guards."
+		case "zh-Hans":
+			return "Access 应用“" + name + "”会保留，继续保护它的其他目标。"
+		}
+	}
+}
+
+// TurnOff says "Turn off"
+// in the language the app shows under cx.
+func TurnOff(cx *core.Scope) string { return textFor(cx, textTurnOff) }
+
+// TurnOff is the package's TurnOff in the language of msgs.
+func (msgs Messages) TurnOff() string { return msgs.text(textTurnOff) }
+
+// GuardOn says "Sign-in required"
+// in the language the app shows under cx.
+func GuardOn(cx *core.Scope) string { return textFor(cx, textGuardOn) }
+
+// GuardOn is the package's GuardOn in the language of msgs.
+func (msgs Messages) GuardOn() string { return msgs.text(textGuardOn) }
+
+// GuardOff says "Sign-in no longer required"
+// in the language the app shows under cx.
+func GuardOff(cx *core.Scope) string { return textFor(cx, textGuardOff) }
+
+// GuardOff is the package's GuardOff in the language of msgs.
+func (msgs Messages) GuardOff() string { return msgs.text(textGuardOff) }
+
+// WithoutSignIn says "{name}, without sign-in"
+// in the language the app shows under cx.
+func WithoutSignIn(cx *core.Scope, name string) string { return For(cx).WithoutSignIn(name) }
+
+// WithoutSignIn is the package's WithoutSignIn in the language of msgs.
+func (msgs Messages) WithoutSignIn(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.WithoutSignIn(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "withoutSignIn", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].WithoutSignIn; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "withoutSignIn", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].WithoutSignIn; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return msgs.arg(name) + ", without sign-in"
+		case "zh-Hans":
+			return name + "（无需登录）"
+		}
+	}
+}
+
+// CloseTitle says "Remove the exception?"
+// in the language the app shows under cx.
+func CloseTitle(cx *core.Scope) string { return textFor(cx, textCloseTitle) }
+
+// CloseTitle is the package's CloseTitle in the language of msgs.
+func (msgs Messages) CloseTitle() string { return msgs.text(textCloseTitle) }
+
+// CloseText says "This application lets people in without sign-in. Without it, the other applications decide who gets in, and where there are none, everyone does."
+// in the language the app shows under cx.
+func CloseText(cx *core.Scope) string { return textFor(cx, textCloseText) }
+
+// CloseText is the package's CloseText in the language of msgs.
+func (msgs Messages) CloseText() string { return msgs.text(textCloseText) }
+
+// ExceptionRemoved says "Exception removed"
+// in the language the app shows under cx.
+func ExceptionRemoved(cx *core.Scope) string { return textFor(cx, textExceptionRemoved) }
+
+// ExceptionRemoved is the package's ExceptionRemoved in the language of msgs.
+func (msgs Messages) ExceptionRemoved() string { return msgs.text(textExceptionRemoved) }
+
+// TurnOffNamed says "Turn off {name}"
+// in the language the app shows under cx.
+func TurnOffNamed(cx *core.Scope, name string) string { return For(cx).TurnOffNamed(name) }
+
+// TurnOffNamed is the package's TurnOffNamed in the language of msgs.
+func (msgs Messages) TurnOffNamed(name string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.TurnOffNamed(name))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "turnOffNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].TurnOffNamed; f != nil {
+					return f(name)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "turnOffNamed", name); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].TurnOffNamed; f != nil {
+					return f(name)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "Turn off " + msgs.arg(name)
+		case "zh-Hans":
+			return "关闭 " + name
 		}
 	}
 }

@@ -277,6 +277,7 @@ func (f *locationForm) request() (func(ctx context.Context) error, func()) {
 			})
 			return err
 		}, func() {
+			kit.Put(f.page.cx, f.locations, now, func(l Location) string { return l.ID })
 			f.locations.Refetch()
 			f.saved(now)
 		}

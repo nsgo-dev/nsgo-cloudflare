@@ -22,6 +22,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -32,6 +33,11 @@ type Gateway struct {
 	// Default is the gateway requests without a name go through, which Cloudflare makes itself.
 	Default bool
 	Settings
+	Handling
+	// DLP, SpendLimits and Exports are set in the dashboard. No method changes them, and those that change something else keep them.
+	DLP               []DLPPolicy
+	SpendLimits       []SpendLimit
+	Exports           []Export
 	Created, Modified time.Time
 }
 
@@ -61,30 +67,44 @@ type Client struct {
 	accountID string
 	base      string
 	logs      *ai_gateway.LogService
+	secrets   *secretsstore.Client
 }
 
 // NewClient returns a client for the account, sending its requests as s.
 func NewClient(s *session.Session, accountID string) *Client {
-	return &Client{session: s, accountID: accountID, base: "accounts/" + url.PathEscape(accountID) + "/ai-gateway/gateways", logs: ai_gateway.NewLogService(s.Options()...)}
+	return &Client{session: s, accountID: accountID, base: "accounts/" + url.PathEscape(accountID) + "/ai-gateway/gateways", logs: ai_gateway.NewLogService(s.Options()...), secrets: secretsstore.NewClient(s)}
 }
 
 func (c *Client) path(id string) string { return c.base + "/" + url.PathEscape(id) }
 
 // rawGateway is a gateway as the API writes it.
 type rawGateway struct {
-	ID             string `json:"id"`
-	Default        bool   `json:"is_default"`
-	CacheTTL       int    `json:"cache_ttl"`
-	RateLimit      int    `json:"rate_limiting_limit"`
-	RateInterval   int    `json:"rate_limiting_interval"`
-	RateTechnique  string `json:"rate_limiting_technique"`
-	CollectLogs    bool   `json:"collect_logs"`
-	Authentication bool   `json:"authentication"`
-	Created        stamp  `json:"created_at"`
-	Modified       stamp  `json:"modified_at"`
+	ID             string          `json:"id"`
+	Default        bool            `json:"is_default"`
+	InternalID     string          `json:"internal_id"`
+	StoreID        string          `json:"store_id"`
+	SecretFormat   string          `json:"secret_name_format"`
+	SecretPrefix   string          `json:"secret_name_prefix"`
+	CacheTTL       int             `json:"cache_ttl"`
+	RateLimit      int             `json:"rate_limiting_limit"`
+	RateInterval   int             `json:"rate_limiting_interval"`
+	RateTechnique  string          `json:"rate_limiting_technique"`
+	CollectLogs    bool            `json:"collect_logs"`
+	Authentication bool            `json:"authentication"`
+	RetryAttempts  int             `json:"retry_max_attempts"`
+	RetryDelay     int             `json:"retry_delay"`
+	RetryBackoff   Backoff         `json:"retry_backoff"`
+	LogLimit       int             `json:"log_management"`
+	LogStrategy    string          `json:"log_management_strategy"`
+	Guardrails     json.RawMessage `json:"guardrails"`
+	DLP            json.RawMessage `json:"dlp"`
+	SpendLimits    json.RawMessage `json:"spend_limits"`
+	OTel           json.RawMessage `json:"otel"`
+	Created        stamp           `json:"created_at"`
+	Modified       stamp           `json:"modified_at"`
 }
 
-// stamp is a time of a gateway, which Cloudflare writes as "2026-12-25 01:38:33" in UTC, though its reference says RFC 3339. One it cannot read is left zero: a gateway is worth showing without it.
+// stamp is a time of a gateway, which Cloudflare writes as "2026-12-25 01:38:33" in UTC, though its reference says RFC 3339, or a day. One it cannot read is left zero: a gateway is worth showing without it.
 type stamp struct{ time.Time }
 
 func (t *stamp) UnmarshalJSON(data []byte) error {
@@ -92,7 +112,7 @@ func (t *stamp) UnmarshalJSON(data []byte) error {
 	if json.Unmarshal(data, &s) != nil {
 		return nil
 	}
-	for _, layout := range []string{time.DateTime, time.RFC3339} {
+	for _, layout := range []string{time.DateTime, time.RFC3339, time.DateOnly} {
 		if at, err := time.Parse(layout, s); err == nil {
 			t.Time = at
 			return nil
@@ -102,8 +122,10 @@ func (t *stamp) UnmarshalJSON(data []byte) error {
 }
 
 func (r rawGateway) gateway() Gateway {
-	return Gateway{ID: r.ID, Default: r.Default, Created: r.Created.Time, Modified: r.Modified.Time, Settings: Settings{CacheTTL: r.CacheTTL, RateLimit: r.RateLimit, RateInterval: r.RateInterval,
+	g := Gateway{ID: r.ID, Default: r.Default, Created: r.Created.Time, Modified: r.Modified.Time, Handling: r.handling(), Settings: Settings{CacheTTL: r.CacheTTL, RateLimit: r.RateLimit, RateInterval: r.RateInterval,
 		RateSliding: r.RateTechnique == "sliding", CollectLogs: r.CollectLogs, Authentication: r.Authentication}}
+	r.rest(&g)
+	return g
 }
 
 // gatewaysPage is how many gateways Gateways asks for at once; an account may have 20.
@@ -168,13 +190,16 @@ func (c *Client) Create(ctx context.Context, id string, s Settings) (Gateway, er
 var kept = []string{"cache_invalidate_on_update", "byok_only", "dlp", "guardrails", "log_classification", "log_management", "log_management_strategy", "logpush", "logpush_public_key", "multiprovider_enabled",
 	"otel", "retry_backoff", "retry_delay", "retry_max_attempts", "spend_limits", "stripe", "workers_ai_billing_mode", "zdr"}
 
-// Update changes the settings of the gateway called id, and leaves those Settings does not have, such as its guardrails, as they are.
+// Update changes the settings of the gateway called id, and leaves those Settings does not have, such as its guardrails, as they are: SetHandling changes some of them.
 func (c *Client) Update(ctx context.Context, id string, s Settings) (Gateway, error) {
-	return c.change(ctx, id, func(Settings) Settings { return s })
+	return c.change(ctx, id, func(now *Gateway) error {
+		now.Settings = s
+		return nil
+	})
 }
 
-// change is Update to what to makes of the settings the gateway has now.
-func (c *Client) change(ctx context.Context, id string, to func(now Settings) Settings) (Gateway, error) {
+// change makes the Settings and the Handling of the gateway called id what to makes of those it has now, unless that fails.
+func (c *Client) change(ctx context.Context, id string, to func(now *Gateway) error) (Gateway, error) {
 	var answer json.RawMessage
 	if err := c.session.JSON(ctx, http.MethodGet, c.path(id), nil, nil, &answer); err != nil {
 		return Gateway{}, err
@@ -183,15 +208,20 @@ func (c *Client) change(ctx context.Context, id string, to func(now Settings) Se
 	if err := cmp.Or(json.Unmarshal(answer, &now), json.Unmarshal(answer, &current)); err != nil {
 		return Gateway{}, fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
-	s := to(current.gateway().Settings)
+	was := current.gateway()
+	next := was
+	if err := to(&next); err != nil {
+		return Gateway{}, err
+	}
 	body := map[string]any{"cache_invalidate_on_update": false}
 	for _, name := range kept {
 		if value, ok := now[name]; ok && !bytes.Equal(value, []byte("null")) {
 			body[name] = value
 		}
 	}
-	s.fields(body)
-	if s.Authentication {
+	next.Settings.fields(body)
+	next.Handling.fields(body, was.Handling)
+	if next.Authentication {
 		body["authentication"] = true
 	}
 	var raw rawGateway
@@ -223,6 +253,8 @@ type Log struct {
 	Metadata string
 	// BodiesSkipped is set when the gateway was told not to keep what was sent and answered. Older logs do not say.
 	BodiesSkipped bool
+	// Event is the whole event of a log from Workers Logs, as Cloudflare has it: some of what it says may have no field here, or be missing from those above. RequestBody and ResponseBody have nothing of such a log. It is nil for one from Logs.
+	Event json.RawMessage
 }
 
 func logOf(id string, at time.Time, provider, model, path string, success, cached bool, status, duration, in, out int64, cost float64, metadata string, stored, known bool) Log {
@@ -230,47 +262,36 @@ func logOf(id string, at time.Time, provider, model, path string, success, cache
 		TokensIn: int(in), TokensOut: int(out), Cost: cost, Metadata: metadata, BodiesSkipped: known && !stored}
 }
 
-// LogQuery narrows Logs; its zero value is the newest page of all logs.
+// LogQuery narrows Logs and WorkersLogs; its zero value is the newest page of all logs.
 type LogQuery struct {
+	// Search is text in what Cloudflare knows of a request. In Workers Logs that is all of the event.
+	Search string
 	// Provider is a provider's name in URLs, such as "openai", and Model a model's whole name.
 	Provider, Model string
 	// Success and Cached keep the logs that are, or are not; nil keeps both.
 	Success, Cached *bool
+	// Since leaves out older logs.
+	Since time.Time
 	// Until, to the second, leaves out newer logs: with it a busy gateway's pages hold still while they are read one after the other.
 	Until time.Time
-	// Page counts from 1, which 0 is too.
-	Page int
+	// Page counts from 1, which 0 is too. Workers Logs has no such numbers: After is the LogPage.After of the page before, empty for the first.
+	Page  int
+	After string
 }
 
-// LogPage is a page of logs, newest first. Next is the page after it, 0 at the end.
+// LogPage is a page of logs, newest first. Next is the page after it, 0 at the end, and After stands for that page in Workers Logs, empty at the end.
 type LogPage struct {
-	Logs []Log
-	Next int
+	Logs  []Log
+	Next  int
+	After string
 }
 
 // logsPage is how many logs a page has.
 const logsPage = 50
 
-// Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. Cloudflare keeps the logs of accounts whose first gateway is from September 24, 2026 or later in Workers Logs instead, and has none here.
+// Logs returns a page of the logs of the gateway called id. Without q.Until, new logs move older ones to later pages, so a page can repeat the one before. It has none for an account whose logs are in Workers Logs: see LogsInWorkers.
 func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, error) {
 	page := max(q.Page, 1)
-	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(page)), PerPage: cloudflare.F(int64(logsPage)),
-		OrderBy: cloudflare.F(ai_gateway.LogListParamsOrderByCreatedAt), OrderByDirection: cloudflare.F(ai_gateway.LogListParamsOrderByDirectionDesc)}
-	if q.Provider != "" {
-		params.Provider = cloudflare.F(q.Provider)
-	}
-	if q.Model != "" {
-		params.Model = cloudflare.F(q.Model)
-	}
-	if q.Success != nil {
-		params.Success = cloudflare.F(*q.Success)
-	}
-	if q.Cached != nil {
-		params.Cached = cloudflare.F(*q.Cached)
-	}
-	if !q.Until.IsZero() {
-		params.EndDate = cloudflare.F(q.Until)
-	}
 	var answer struct {
 		Result []struct {
 			ID                string    `json:"id"`
@@ -289,7 +310,7 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 			CollectLogPayload *bool     `json:"collect_log_payload"`
 		} `json:"result"`
 	}
-	if _, err := c.logs.List(ctx, url.PathEscape(id), params, option.WithResponseBodyInto(&answer)); err != nil {
+	if _, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q), option.WithResponseBodyInto(&answer)); err != nil {
 		return LogPage{}, err
 	}
 	out := LogPage{Logs: make([]Log, len(answer.Result))}
@@ -302,6 +323,34 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 		out.Next = page + 1
 	}
 	return out, nil
+}
+
+// logParams ask Cloudflare for q.
+func (c *Client) logParams(q LogQuery) ai_gateway.LogListParams {
+	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(max(q.Page, 1))), PerPage: cloudflare.F(int64(logsPage)),
+		OrderBy: cloudflare.F(ai_gateway.LogListParamsOrderByCreatedAt), OrderByDirection: cloudflare.F(ai_gateway.LogListParamsOrderByDirectionDesc)}
+	if q.Provider != "" {
+		params.Provider = cloudflare.F(q.Provider)
+	}
+	if q.Model != "" {
+		params.Model = cloudflare.F(q.Model)
+	}
+	if q.Success != nil {
+		params.Success = cloudflare.F(*q.Success)
+	}
+	if q.Cached != nil {
+		params.Cached = cloudflare.F(*q.Cached)
+	}
+	if q.Search != "" {
+		params.Search = cloudflare.F(q.Search)
+	}
+	if !q.Since.IsZero() {
+		params.StartDate = cloudflare.F(q.Since)
+	}
+	if !q.Until.IsZero() {
+		params.EndDate = cloudflare.F(q.Until)
+	}
+	return params
 }
 
 // Body is what a request sent or was answered. Data is empty where the gateway kept none.
@@ -390,7 +439,7 @@ func ValidName(name string) bool { return len(name) <= MaxName && validName.Matc
 func sortedProviders(logs []Log) []Provider {
 	out := slices.Clone(Providers)
 	for _, l := range logs {
-		if !slices.ContainsFunc(out, func(p Provider) bool { return p.Slug == l.Provider }) {
+		if l.Provider != "" && !slices.ContainsFunc(out, func(p Provider) bool { return p.Slug == l.Provider }) {
 			out = append(out, Provider{l.Provider, l.Provider})
 		}
 	}

@@ -38,12 +38,13 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 	f.valid = func() bool { return f.next().Name != "" && f.rules.valid() }
 	f.save = func() (func(ctx context.Context) error, func()) {
 		n, changed := core.Untracked(cx, f.next), locales.Changed(cx)
-		return func(ctx context.Context) error {
+		var saved Policy
+		return func(ctx context.Context) (err error) {
 				if o.ID == "" {
-					_, err := p.client.CreatePolicy(ctx, p.AccountID, n)
+					saved, err = p.client.CreatePolicy(ctx, p.AccountID, n)
 					return err
 				}
-				_, err := p.client.UpdatePolicy(ctx, p.AccountID, o.ID, func(now *Policy) error {
+				saved, err = p.client.UpdatePolicy(ctx, p.AccountID, o.ID, func(now *Policy) error {
 					if !set(&now.Name, o.Name, n.Name) || !set(&now.Action, o.Action, n.Action) || !set(&now.Session, o.Session, n.Session) || !now.Rules.merge(o.Rules, n.Rules) {
 						return errors.New(changed)
 					}
@@ -51,6 +52,7 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 				})
 				return err
 			}, func() {
+				kit.Put(p.cx, p.policies, saved, func(o Policy) string { return o.ID })
 				p.policies.Refetch()
 				p.apps.Refetch()
 				p.reopen()
@@ -66,7 +68,9 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 			p.confirm.Ask(locales.DeleteTitle(p.cx, o.Name), text, kit.DeleteLabel(p.cx), func(ctx context.Context) error { return p.client.DeletePolicy(ctx, p.AccountID, o.ID) }, func() {
 				kit.Notify(p.cx, locales.Deleted(p.cx))
 				p.policies.Refetch()
-				p.nav.Pop(1)
+				p.nav.Remove(func(r route) bool {
+					return r.policy != nil && r.policy.ID == o.ID || r.test != nil && r.test.ID == o.ID
+				})
 			})
 		}
 	}
@@ -118,19 +122,23 @@ func newGroupForm(p *page, cx *core.Scope, g Group) *groupForm {
 	f.valid = func() bool { return next().Name != "" && f.rules.valid() }
 	f.save = func() (func(ctx context.Context) error, func()) {
 		n, changed := core.Untracked(cx, next), locales.Changed(cx)
-		return func(ctx context.Context) error {
-			if g.ID == "" {
-				_, err := p.client.CreateGroup(ctx, p.AccountID, n)
-				return err
-			}
-			_, err := p.client.UpdateGroup(ctx, p.AccountID, g.ID, func(now *Group) error {
-				if !set(&now.Name, g.Name, n.Name) || !now.Rules.merge(g.Rules, n.Rules) {
-					return errors.New(changed)
+		var saved Group
+		return func(ctx context.Context) (err error) {
+				if g.ID == "" {
+					saved, err = p.client.CreateGroup(ctx, p.AccountID, n)
+					return err
 				}
-				return nil
-			})
-			return err
-		}, p.groups.Refetch
+				saved, err = p.client.UpdateGroup(ctx, p.AccountID, g.ID, func(now *Group) error {
+					if !set(&now.Name, g.Name, n.Name) || !now.Rules.merge(g.Rules, n.Rules) {
+						return errors.New(changed)
+					}
+					return nil
+				})
+				return err
+			}, func() {
+				kit.Put(p.cx, p.groups, saved, func(g Group) string { return g.ID })
+				p.groups.Refetch()
+			}
 	}
 	if g.ID != "" {
 		f.title = locales.EditGroup(cx)
@@ -138,7 +146,7 @@ func newGroupForm(p *page, cx *core.Scope, g Group) *groupForm {
 			p.confirm.Ask(locales.DeleteTitle(p.cx, g.Name), "", kit.DeleteLabel(p.cx), func(ctx context.Context) error { return p.client.DeleteGroup(ctx, p.AccountID, g.ID) }, func() {
 				kit.Notify(p.cx, locales.Deleted(p.cx))
 				p.groups.Refetch()
-				p.nav.Pop(1)
+				p.nav.Remove(func(r route) bool { return r.group != nil && r.group.ID == g.ID })
 			})
 		}
 	}

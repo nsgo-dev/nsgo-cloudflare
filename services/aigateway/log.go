@@ -17,15 +17,26 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway/locales"
 )
 
-// logPage is a request that went through a gateway: what is known of it, and what it sent and was answered.
+// logPage is a request that went through a gateway: what is known of it, and what it sent and was answered, or the event Workers Logs has of it.
 type logPage struct {
-	cx                *core.Scope
-	log               Log
-	request, response *core.Resource[Body]
-	width             *core.Signal[core.Points]
+	cx                       *core.Scope
+	log                      Log
+	request, response, event *core.Resource[Body]
+	width                    *core.Signal[core.Points]
+	// rating is what someone thinks of the answer, and rated what keeps another.
+	rating *core.Resource[Rating]
+	rate   func(ctx context.Context, r Rating) error
+	rated  *kit.Task
 }
 
 func newLogPage(cx *core.Scope, client *Client, gateway string, l Log) *logPage {
+	p := &logPage{cx: cx, log: l, width: core.NewSignal(cx, core.Points(0))}
+	if l.Event != nil {
+		p.event = core.NewResource(cx, nil, func(context.Context, struct{}, core.ResourceInfo) (Body, error) {
+			return Body{Data: l.Event, ContentType: "application/json"}, nil
+		})
+		return p
+	}
 	load := func(get func(ctx context.Context, id, logID string) (Body, error)) *core.Resource[Body] {
 		return core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Body, error) {
 			if l.BodiesSkipped {
@@ -34,7 +45,12 @@ func newLogPage(cx *core.Scope, client *Client, gateway string, l Log) *logPage 
 			return get(ctx, gateway, l.ID)
 		})
 	}
-	return &logPage{cx: cx, log: l, request: load(client.RequestBody), response: load(client.ResponseBody), width: core.NewSignal(cx, core.Points(0))}
+	p.rating = core.NewResource(cx, nil, func(ctx context.Context, _ struct{}, _ core.ResourceInfo) (Rating, error) {
+		return client.Rating(ctx, gateway, l)
+	})
+	p.rate, p.rated = func(ctx context.Context, r Rating) error { return client.Rate(ctx, gateway, l.ID, r) }, kit.NewTask(cx)
+	p.request, p.response = load(client.RequestBody), load(client.ResponseBody)
+	return p
 }
 
 // wideEnough is the least width of a page whose facts stand beside the bodies.
@@ -44,7 +60,12 @@ func (p *logPage) page(cx *core.Scope, back func()) base.NavPage {
 	wide := core.NewMemo(cx, func() bool { return cmp.Or(p.width.Get(), cx.Env().Window().Width) >= wideEnough })
 	return kit.Page{Title: modelText(p.log), Back: back, TestID: "log-page", Body: core.View{Style: ui.FillRest, OnLayout: func(b core.Bounds) { p.width.Set(b.Size.Width) }, Children: []core.Node{
 		core.Dynamic(func(cx *core.Scope) core.Node {
-			bodies := []core.Node{p.body(cx, locales.Request(cx), "request", p.request), p.body(cx, locales.Response(cx), "response", p.response)}
+			var bodies []core.Node
+			if p.event != nil {
+				bodies = append(bodies, p.body(cx, locales.Event(cx), "event", p.event))
+			} else {
+				bodies = append(bodies, p.body(cx, locales.Request(cx), "request", p.request), p.body(cx, locales.Response(cx), "response", p.response))
+			}
 			if !wide.Get() {
 				return kit.Scroll(append([]core.Node{p.facts(cx)}, bodies...)...)
 			}
@@ -83,7 +104,29 @@ func (p *logPage) facts(cx *core.Scope) core.Node {
 	if l.Metadata != "{}" && l.Metadata != "null" {
 		long(locales.Metadata(cx), l.Metadata)
 	}
+	if p.rating != nil {
+		rows = append(rows, ui.FormRow{Title: locales.Rating(cx), Control: core.HStack(core.Style{Gap: 4}, p.thumb(cx, Good), p.thumb(cx, Bad)), TestID: "rating"})
+	}
 	return ui.FormSection{Children: rows, TestID: "facts"}
+}
+
+// thumb rates the answer r, and takes that back when it is what it has.
+func (p *logPage) thumb(cx *core.Scope, r Rating) core.Node {
+	now := func() Rating { v, _ := p.rating.Get(); return v }
+	button := ui.IconButton{Icon: lucide.ThumbsUp, Label: locales.GoodAnswer(cx), TestID: "rate-good"}
+	if r == Bad {
+		button = ui.IconButton{Icon: lucide.ThumbsDown, Label: locales.BadAnswer(cx), TestID: "rate-bad"}
+	}
+	button.Selected = func() bool { return now() == r }
+	button.Disabled = func() bool { return p.rating.Loading() || p.rated.Busy() }
+	button.OnPress = func() {
+		next := r
+		if core.Untracked(p.cx, now) == r {
+			next = Unrated
+		}
+		p.rated.Run(func(ctx context.Context) error { return p.rate(ctx, next) }, func() { kit.Settle(p.cx, p.rating, next) })
+	}
+	return button
 }
 
 // shownBytes is how much of a body the page shows. Laying out a text of megabytes would freeze it; Copy and Save have the whole.

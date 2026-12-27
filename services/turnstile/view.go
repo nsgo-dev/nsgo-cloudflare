@@ -210,6 +210,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 				}
 			},
 			Done: func() {
+				kit.Put(p.cx, p.widgets, result, func(w Widget) string { return w.Sitekey })
 				p.widgets.Refetch()
 				p.saved(result)
 			}}
@@ -321,7 +322,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 				func(ctx context.Context) error { return d.client.Delete(ctx, d.AccountID, d.sitekey) }, func() {
 					kit.Notify(d.page.cx, locales.Deleted(d.page.cx))
 					d.widgets.Refetch()
-					d.nav.Pop(1)
+					d.nav.Remove(func(r route) bool { return r.widget.Sitekey == d.sitekey })
 				})
 		}},
 	)

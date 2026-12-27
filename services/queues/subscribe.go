@@ -190,6 +190,7 @@ func (p *page) subscribeDialog(cx *core.Scope) core.Node {
 		return kit.TextField(locales.Name(cx), f.name, in)
 	})
 	changed, noWebsite := errors.New(locales.ChangedElsewhere(cx)), errors.New(locales.NoWebsite(cx))
+	var saved Subscription
 	form := kit.Form{Open: f.open, Title: locales.Subscribe(cx), Action: locales.SubscribeAction(cx), TestID: "subscription-form",
 		Reload: q.subscriptions.Refetch,
 		Valid: func() bool {
@@ -218,6 +219,7 @@ func (p *page) subscribeDialog(cx *core.Scope) core.Node {
 					})
 					return changed
 				}
+				saved = found
 				return err
 			}
 		},
@@ -227,6 +229,7 @@ func (p *page) subscribeDialog(cx *core.Scope) core.Node {
 				said = locales.SubscriptionSaved(p.cx)
 			}
 			kit.Notify(p.cx, said)
+			kit.Put(p.cx, q.subscriptions, saved, func(s Subscription) string { return s.ID })
 			q.subscriptions.Refetch()
 		}}
 	if old.ID == "" {

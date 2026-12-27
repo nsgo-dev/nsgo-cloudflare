@@ -106,9 +106,15 @@ type Server struct {
 	grants map[string]string
 	// zoneName is the name of a zone, for the answers of other services that hold it.
 	zoneName func(id string) string
+	// queue finds a queue of an account by its ID or its name, for the answers of other services that send to one.
+	queue func(account, of string) (id, name string)
 	// connectorLogs opens the log of a tunnel's connector, at an address with a token of the tunnel's.
 	connectorLogs func(tunnelID, connectorID string) (stream, error)
-	next          int
+	// events are what the products stored in Workers Observability, by its names for their datasets.
+	events map[string]func() []map[string]any
+	// secrets are those in the Secrets Store, which holds the provider keys of the AI gateways.
+	secrets *[]map[string]any
+	next    int
 }
 
 // override is what answers a pattern now, with its wildcards as its own pattern calls them.
@@ -122,7 +128,7 @@ var wildcards = regexp.MustCompile(`\{(\w+)(\.{3})?\}`)
 
 // New returns a server that knows no path. Handle adds them; Demo returns one with every service's data.
 func New() *Server {
-	return &Server{mux: http.NewServeMux(), override: map[string]override{}, grants: map[string]string{}}
+	return &Server{mux: http.NewServeMux(), override: map[string]override{}, grants: map[string]string{}, events: map[string]func() []map[string]any{}}
 }
 
 // base is where the fake's sessions send requests; nothing listens there.
@@ -219,7 +225,7 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	s.requests = append(s.requests, r.Method+" "+strings.TrimPrefix(r.URL.RequestURI(), "/client/v4"))
 	in := r.Clone(r.Context())
 	in.Body = io.NopCloser(bytes.NewReader(body))
-	w := &recorder{header: http.Header{}}
+	w := &recorder{header: http.Header{"Cf-Ray": {fmt.Sprintf("%016x-NRT", 0x8c10d00000000000+uint64(len(s.requests)))}}}
 	refuse := func(resp Response) {
 		w.header.Set("Content-Type", resp.ContentType)
 		w.status = resp.Status

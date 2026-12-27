@@ -8,8 +8,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
@@ -73,6 +75,25 @@ type Config struct {
 	HTTPClient *http.Client
 	// Options are added to every SDK request after the session's own.
 	Options []option.RequestOption
+	// Pace, when set, has requests wait where they would pass Cloudflare's limit. The sessions of one user share one, since the limit is the user's.
+	Pace *Pace
+	// ReadOnly has every request that may change something end in ErrReadOnly before it leaves. What goes past the session, by HTTPClient, it does not stop.
+	ReadOnly bool
+	// OnRequest, when set, hears of every request once its answer began or failed to come, each attempt of the SDK's too. It runs on the goroutine that sent it, so on several at a time, and holds that request up until it returns. What goes past the session, by HTTPClient, it does not hear of.
+	OnRequest func(Request)
+}
+
+// Request is what Config.OnRequest hears of a request. It has no header, query or body, where secrets are.
+type Request struct {
+	Method string
+	// Path is relative to the API's base, such as "zones/ID/dns_records", and escaped. It may have names in it, such as a KV key's.
+	Path string
+	// Status is the answer's, 0 when none came.
+	Status int
+	// Duration is how long the answer took to begin.
+	Duration time.Duration
+	// RayID names the request in Cloudflare's own logs.
+	RayID string
 }
 
 // Session is one signed-in user. It never changes once made, so any goroutine may use it; signing in as someone else makes another Session.
@@ -84,13 +105,16 @@ type Session struct {
 	baseURL   string
 	http      *http.Client
 	guarded   *http.Client
+	readOnly  bool
+	pace      *Pace
+	onRequest func(Request)
 	options   []option.RequestOption
 }
 
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient}
+	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}
@@ -98,7 +122,7 @@ func New(c Credentials, config Config) *Session {
 		s.http = ownClient()
 	}
 	s.guarded = guarded(s.http)
-	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.guarded), option.WithMiddleware(impatient, checked)}
+	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.guarded), option.WithMiddleware(impatient, checked, s.exchange)}
 	if c.Token != "" {
 		s.options = append(s.options, option.WithAPIToken(c.Token))
 	} else if c.Key != "" {
@@ -113,7 +137,40 @@ func (s *Session) Options() []option.RequestOption { return slices.Clone(s.optio
 
 // WithToken returns a session that signs its requests with token instead, as the short-lived ones Cloudflare gives out for uploads.
 func (s *Session) WithToken(token string) *Session {
-	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http})
+	return New(Credentials{Token: token}, Config{BaseURL: s.baseURL, HTTPClient: s.http, ReadOnly: s.readOnly, Pace: s.pace, OnRequest: s.onRequest})
+}
+
+// exchange sends req by next, once it is its turn, unless the session may not. Every request passes here, each attempt of the SDK's too.
+func (s *Session) exchange(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	if s.readOnly && !s.onlyReads(req) {
+		// The SDK tries again unless an answer tells it not to.
+		return &http.Response{Header: http.Header{"X-Should-Retry": {"false"}}, Body: http.NoBody}, ErrReadOnly
+	}
+	if s.pace != nil {
+		if err := s.pace.wait(req.Context()); err != nil {
+			return nil, err
+		}
+	}
+	if s.onRequest == nil {
+		return next(req)
+	}
+	start := time.Now()
+	resp, err := next(req)
+	r := Request{Method: req.Method, Path: s.path(req), Duration: time.Since(start)}
+	if err == nil {
+		r.Status, r.RayID = resp.StatusCode, resp.Header.Get("Cf-Ray")
+	}
+	s.onRequest(r)
+	return resp, err
+}
+
+// path is where req goes, relative to the API's base.
+func (s *Session) path(req *http.Request) string {
+	p := req.URL.EscapedPath()
+	if base, err := url.Parse(s.baseURL); err == nil {
+		p = strings.TrimPrefix(p, base.EscapedPath())
+	}
+	return p
 }
 
 // HTTPClient is the client the session sends requests with, for what goes past the SDK, such as a WebSocket's handshake.

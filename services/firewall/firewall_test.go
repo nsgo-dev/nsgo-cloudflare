@@ -28,7 +28,10 @@ func TestMain(m *testing.M) {
 // otherZone is a zone of the demo with no rules at all.
 const otherZone = "9a7806061c88ada191ed06f989cc3dac"
 
-func startZone(t *testing.T, s *cftest.Server, zone string, width core.Points, dark bool) *nsgotest.App {
+// server is what a view's session comes from: a cftest.Server, or one that is late.
+type server interface{ Session() *session.Session }
+
+func startZone(t *testing.T, s server, zone string, width core.Points, dark bool) *nsgotest.App {
 	t.Helper()
 	return nsgotest.Start(t, func(*core.Scope) core.Node {
 		return firewall.View{Session: s.Session(), ZoneID: zone, ZoneName: "example.com"}
@@ -207,6 +210,55 @@ func TestAddRule(t *testing.T) {
 	if got := rules(t, s, otherZone).Rules[0]; got.Expression != `http.user_agent contains "MSIE"` || got.Action != firewall.ManagedChallenge || !got.Enabled {
 		t.Fatalf("the rule is %+v", got)
 	}
+}
+
+// TestTemplates starts a rule from each template: Cloudflare takes it as it stands, and the form asks before a template replaces what was typed.
+func TestTemplates(t *testing.T) {
+	s := cftest.Demo()
+	app := startZone(t, s, otherZone, 1000, false)
+	for i, id := range []string{"country", "login", "leaked", "admin", "agent", "hotlink", "xmlrpc", "tor"} {
+		app.WaitFor("id:add", wait)
+		app.Press("id:add")
+		app.WaitFor("id:templates", wait)
+		app.Press("id:templates")
+		app.WaitFor("id:template-"+id, wait)
+		app.Press("id:template-" + id)
+		app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+		app.Press("id:form-save")
+		app.WaitForGone("id:rule-page", wait)
+		if got := rules(t, s, otherZone).Rules; len(got) != i+1 || got[i].Description == "" || got[i].Action == "" {
+			t.Fatalf("%s made %+v", id, got)
+		}
+	}
+	if got := rules(t, s, otherZone).Rules[1]; got.Expression != `http.host eq "example.com" and http.request.uri.path eq "/login"` || got.Action != firewall.ManagedChallenge {
+		t.Errorf("the rule for a sign-in page is %+v", got)
+	}
+	if got := rules(t, s, otherZone).Rules[0]; strings.Contains(got.Expression, "XX") {
+		t.Errorf("the country to fill in is one that visitors have: %s", got.Expression)
+	}
+	app.Press("id:add")
+	app.WaitFor("id:templates", wait)
+	app.Type("id:form-name", "Mine")
+	app.Press("id:templates")
+	app.WaitFor("id:template-tor", wait)
+	app.Press("id:template-tor")
+	app.WaitFor("id:confirm-action", wait)
+	app.Press("id:confirm-action")
+	app.WaitFor("text:/T1/", wait)
+
+	app = startZone(t, s, otherZone, 1000, false)
+	app.WaitFor("id:add", wait)
+	app.Press("text:Rate limits")
+	app.WaitFor("id:no-limits", wait)
+	app.Press("id:add")
+	app.WaitFor("id:templates", wait)
+	app.Press("id:templates")
+	app.WaitFor("id:template-login", wait)
+	app.Press("id:template-login")
+	app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+	app.Press("id:form-save")
+	app.WaitForGone("id:rule-page", wait)
+	app.WaitFor("text:Limit login attempts", wait)
 }
 
 // TestRefusedRule keeps the page and what it holds, with Cloudflare's reason.
@@ -712,6 +764,14 @@ func TestLook(t *testing.T) {
 			shot("text:Uptime checks", "rules")
 			app.Press("id:add")
 			app.WaitFor("id:rule-page", 5*time.Second)
+			app.Press("id:templates")
+			shot("id:template-country", "templates")
+			app.Press("id:template-admin")
+			shot("text:/192.0.2.1/", "from-template")
+			app.Press("label:Back")
+			app.WaitForGone("id:rule-page", 5*time.Second)
+			app.Press("id:add")
+			app.WaitFor("id:rule-page", 5*time.Second)
 			app.Type("id:form-name", "Uploads")
 			app.Type("id:expression", `http.request.method eq "POST" and http.request.uri.`)
 			shot("id:rule-page", "complete")
@@ -735,6 +795,30 @@ func TestLook(t *testing.T) {
 			shot("id:rule-page", "limit")
 			app.Press("label:Back")
 			app.WaitForGone("id:rule-page", 5*time.Second)
+			app.Press("id:tab-managed")
+			shot("id:exceptions", "managed")
+			app.Press("id:set-4814384a9e5d4991b9815dcfc25d2f1f")
+			app.WaitUntil(5*time.Second, func() bool { return app.Exists("id:configure") && app.Enabled("id:configure") })
+			app.Press("id:configure")
+			shot("id:set-form", "managed-owasp")
+			app.Press("id:set-form-cancel")
+			app.WaitForGone("id:set-form", 5*time.Second)
+			app.Press("id:set-page >> label:Back")
+			app.WaitForGone("id:set-page", 5*time.Second)
+			app.Press("id:set-efb7b8c949ac4650a09736fc376e9aee")
+			shot("text:/Script Tag/", "managed-set")
+			app.Press("text:/Script Tag/")
+			shot("id:managed-form", "managed-rule")
+			app.Press("id:managed-form-cancel")
+			app.WaitForGone("id:managed-form", 5*time.Second)
+			app.Press("id:set-page >> label:Back")
+			app.WaitForGone("id:set-page", 5*time.Second)
+			app.Press("text:Payment provider's callbacks")
+			app.WaitFor("id:excepted", 5*time.Second)
+			app.Type("id:search", "log4j")
+			shot("id:found", "managed-exception")
+			app.Press("id:exception-page >> label:Back")
+			app.WaitForGone("id:exception-page", 5*time.Second)
 			app.Press("id:tab-bots")
 			shot("id:ai-training", "bots")
 			app.Press("id:tab-events")
@@ -742,6 +826,23 @@ func TestLook(t *testing.T) {
 			shot("text:GET /admin/setup.php >> nth=0", "events")
 			app.Press("id:event >> text:GET /admin/setup.php >> nth=0")
 			shot("id:event-info", "event")
+			app.Press("id:show-only")
+			shot("id:only-clientIP", "event-only")
+			app.Press("id:only-clientIP")
+			app.WaitFor("id:filtered-clientIP", 5*time.Second)
+			shot("id:event", "events-filtered")
+			app.Press("id:filter")
+			shot("id:filter-form", "events-filter")
+			app.Press("id:filter-form-cancel")
+			app.WaitForGone("id:filter-form", 5*time.Second)
+			app.Press("id:filtered-access")
+			shot("id:access-form", "events-access")
+			app.Press("id:access-form-cancel")
+			app.WaitForGone("id:access-form", 5*time.Second)
+			app.Press("id:filtered-clientIP")
+			app.WaitForGone("id:filtered-clientIP", 5*time.Second)
+			app.Press("id:by-rule")
+			shot("id:top", "events-top")
 		})
 	}
 }

@@ -365,6 +365,9 @@ func accessData(s *Server) {
 		}
 		for _, d := range destinations {
 			uri, _ := d.(object)["uri"].(string)
+			if id, _ := d.(object)["worker_id"].(string); strings.HasSuffix(d.(object)["type"].(string), "worker") && len(id) != 32 {
+				return refuse(invalid("worker_id is required"))
+			}
 			if d.(object)["type"] != "public" {
 				continue
 			}
@@ -388,11 +391,18 @@ func accessData(s *Server) {
 		linked := []object{}
 		list, given := in["policies"].([]any)
 		for _, p := range list {
-			if find(policies, p.(object)["id"]) == nil {
+			one := p.(object)
+			if one["id"] == nil {
+				if include, _ := one["include"].([]any); one["decision"] == nil || len(include) == 0 {
+					r := invalid("include must have at least one rule")
+					return &r
+				}
+				one["id"], one["created_at"], one["updated_at"] = uuid(), time.Now().UTC(), time.Now().UTC()
+			} else if find(policies, one["id"]) == nil {
 				r := invalid("policy not found")
 				return &r
 			}
-			linked = append(linked, p.(object))
+			linked = append(linked, one)
 		}
 		old, created, aud, own := a["id"], a["created_at"], a["aud"], a["policies"]
 		clear(a)

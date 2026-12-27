@@ -98,11 +98,26 @@ func pointTo(ctx context.Context, s *session.Session, zoneID, recordID, address 
 | `KindForbidden` | 凭据缺少权限 |
 | `KindNotFound` | 内容不存在 |
 | `KindRateLimited` | 请求太多 |
+| `KindReadOnly` | 会话[只能读取](#只读)，请求没有发出 |
 | `KindOffline` | 没有收到应答 |
 | `KindCanceled` | 你的 context 已取消 |
 | `KindOther` | 其他情况，看错误信息最清楚 |
 
-`session.AsAPIError(err)` 给出状态码和 Cloudflare 的错误码。删除已经不存在的内容不算失败。
+`session.AsAPIError(err)` 给出状态码、Cloudflare 的错误码、它要求等待的时间（`RetryAfter`），以及联系 Cloudflare 支持时要提供的 Ray ID。删除已经不存在的内容不算失败。
+
+读取请求遇到 502、503、504 或连接中断时会重新发送，最多两次。
+
+## 不超过速率限制
+
+Cloudflare 每五分钟接受一个用户的 [1,200 个请求](https://developers.cloudflare.com/fundamentals/api/reference/limits/)，超过之后，接下来五分钟的请求会全部被拒绝。Cloudflare 控制台和该用户的所有令牌合并计算。要处理很多网站的程序可以改为排队等待：
+
+```go
+s := session.New(credentials, session.Config{Pace: &session.Pace{}})
+```
+
+- `Pace` 在任意五分钟内最多发出 1,000 个请求，给 Cloudflare 控制台留出余量，也可以用 `Requests` 指定数量。超出的请求会等待，直到轮到它或它的 context 结束。
+- 同一个用户的多个会话要共用一个 `Pace`。它不知道其他程序发出的请求。
+- GraphQL 查询、清除缓存、规则集和列表[另有限制](https://developers.cloudflare.com/fundamentals/api/reference/limits/)，`Pace` 不计算这些限制。
 
 ## 发布 Worker
 
@@ -128,13 +143,15 @@ func publish(ctx context.Context, s *session.Session, accountID string, source, 
 - 新脚本还没有地址，要用 `SetWorkersDev`、`AttachDomain` 或 `AddRoute` 给它一个。
 - 再次发布时只上传改动过的文件，Worker 的机密、绑定、触发器和设置保持不变。
 - `Create` 对新脚本做同样的事，但遇到同名脚本时返回 `workers.ErrExists`，不会替换它。
+- `UploadVersion` 上传一个新版本，用 `Deploy` 分给它流量之前，它不接收请求。设置 `KeepAssets` 会沿用最新版本的静态文件。
+- `EditableCode` 返回由单个 JavaScript 模块组成的 Worker 的代码及其所属版本，`PublishCode` 让改过的代码接收全部流量。期间如果有其他版本上传或部署，它会返回 `ErrVersionChanged`。
 - 只发布静态资源时，不填 `File`、`Source` 和 `Modules`。
 - `Files` 里的所有文件都会公开，包括以点开头的文件，除非用 `Assets.Ignore` 排除。顶层有 `.assetsignore` 或 `_worker.js` 时，必须设置 `Ignore`。
 - 单页应用请把 `Assets.NotFoundHandling` 设为 `"single-page-application"`。
 
 ## 跟随实时日志或模型的回答
 
-`workers.Client.Tail`、`tunnels.Client.Logs` 以及 `workersai` 的 `Chat` 和 `Stream` 返回可以用 range 遍历的序列，跳出循环就会结束请求：
+`workers.Client.Tail`、`pages.Client.Tail`、`tunnels.Client.Logs` 以及 `workersai` 的 `Chat` 和 `Stream` 返回可以用 range 遍历的序列，跳出循环就会结束请求：
 
 ```go
 func follow(ctx context.Context, s *session.Session, accountID string) error {
@@ -163,4 +180,32 @@ func developmentMode(ctx context.Context, s *session.Session, zoneID string) (st
 
 ## 改变请求的发送方式
 
-`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式，`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上。会话创建之后不会改变，多个 goroutine 可以共用。
+`session.Config` 里的 `HTTPClient` 用来换上自己的传输方式（`session.Transport` 就是平常的那一种，但可以指定代理），`BaseURL` 用于 API 前面的代理，`Options` 会加到 SDK 的每个请求上，`Pace` 用来[不超过速率限制](#不超过速率限制)，`ReadOnly` 用于[只查看的程序](#只读)，`OnRequest` 用来[记录请求](#记录请求)。会话创建之后不会改变，多个 goroutine 可以共用。
+
+### 只读
+
+设置 `ReadOnly` 之后，无论凭据有什么权限，可能改动内容的请求都不会发出，直接返回 `session.ErrReadOnly`：
+
+```go
+s := session.New(credentials, session.Config{ReadOnly: true})
+```
+
+- 有些读取用 POST 发送，仍然可以发出：GraphQL 查询、在 Vectorize 和 Workers 日志里搜索、一次读取 KV 的多个键、查看队列里的消息、Worker 的实时日志，以及查询域名价格。
+- 发往 D1 和 Durable Objects 的 SQL，只有每条语句都是 `SELECT`、用于查询的 `WITH`、它们的 `EXPLAIN`，或者描述表结构的 `PRAGMA` 时才会发出。
+- 运行模型和用 AI Search 搜索可能产生费用，不会发出。隧道的实时日志也不能用，它要先申请一个权限更大的令牌。
+- `HTTPClient()` 返回客户端本身，`ReadOnly` 管不到它。
+
+### 记录请求
+
+每个请求都会告知 `OnRequest`，包括 SDK 和界面发出的：
+
+```go
+s := session.New(credentials, session.Config{OnRequest: func(r session.Request) {
+	slog.Info("cloudflare", "method", r.Method, "path", r.Path, "status", r.Status, "took", r.Duration, "ray", r.RayID)
+}})
+```
+
+- 它拿不到请求头、查询参数和正文，因此不会接触到凭据或机密。路径里有 ID，也有名称，例如 KV 的键名。
+- 没有收到应答时 `Status` 是 0。
+- 它在发送请求的 goroutine 上运行。在界面里使用时，先用 `Scope.Post` 回到引擎的 goroutine，再改动 signal。
+- 实时日志，以及通过 Cloudflare 签名地址传输的文件，不经过它。

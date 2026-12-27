@@ -191,6 +191,7 @@ func (f *form) Render(cx *core.Scope) core.Node {
 			},
 			Done: func() {
 				kit.Notify(f.p.cx, done)
+				kit.Put(f.p.cx, f.p.secrets, saved, func(s Secret) string { return s.ID })
 				f.p.changed()
 				if r.kind == creates || r.kind == duplicates {
 					f.p.nav.Push(route{saved})

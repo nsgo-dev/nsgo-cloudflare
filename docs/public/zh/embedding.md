@@ -51,13 +51,14 @@ go get github.com/nsgo-dev/nsgo-cloudflare
 
 | 字段 | 界面 | 用途 |
 | --- | --- | --- |
-| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL`、`Security` 和 `Speed` | 在标题前放一个返回按钮 |
-| `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL` 和 `Speed` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
+| `Back` | `dns`、`email`、`rules`、`firewall`、`aigateway`、`workersai`；`zones` 的 `ZoneView`、`Caching`、`SSL`、`Security`、`Speed` 和 `HealthChecks` | 在标题前放一个返回按钮 |
+| `AccountID` | `dns`、`rules`、`firewall`；`zones` 的 `Caching`、`SSL`、`Speed` 和 `HealthChecks` | 让**在 Cloudflare 控制台打开**直接进入该账户，不再询问 |
+| `Free` | `dns`；`zones` 的 `HealthChecks` | 隐藏免费计划的网站没有的内容，例如 DNS 记录的标签 |
 | `Scan` | `dns` | 在记录列表之上直接打开扫描，查找域名在当前 DNS 提供商处的记录 |
 | `Project` | `pages` | 在列表之上直接打开这个名称的项目 |
 | `Pages` | `zones.View`、`zones.ZoneView` | 网站在概览之外能打开的页面，为 nil 时用 `zones.Pages()` |
 
-`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全和速度。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个。
+`zones.Pages()` 有 DNS、缓存、SSL/TLS、安全、速度和健康检查。其他页面（例如 `email`、`rules`、`firewall` 或自己的页面）用 `zones.Page` 追加；控制台已经带有这三个，也可以[加上你自己的](#给每个网站添加页面)。
 
 ## 显示控制台
 
@@ -71,10 +72,12 @@ console.View{Session: s}
 | --- | --- |
 | `Services` | 侧边栏列出的服务，为 nil 时用 `console.Services()` |
 | `Selected`、`Account` | 保存所选服务和账户 ID 的信号，供应用在下次打开时回到原处 |
+| `ServicesFunc` | 以函数给出服务，供用户可以随时隐藏服务或调整顺序的应用使用 |
+| `Opened` | 手机上先显示所选的服务，而不是侧边栏 |
 | `Footer` | 侧边栏下方的节点，例如设置按钮 |
 | `Back` | 离开控制台：账户前会有返回按钮，系统的返回操作也会触发它。有内容没保存时，控制台会先询问 |
 
-`console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。
+`console.Services()` 返回的切片归你所有，可以按 `ID` 筛选，也可以往后追加。传给它的页面会成为[每个网站的页面](#给每个网站添加页面)。
 
 ## 关闭前先询问
 
@@ -111,7 +114,47 @@ func myConsole(s *session.Session) core.Node {
 
 - `console.Page` 会画出标题栏，窄窗口里它的返回按钮通往侧边栏。如果标题栏由你自己画，用 `console.Back` 取得同样的返回方式。
 - 有了 `console.Hold(cx, lost)`，在 `lost` 返回 true 时（例如文字还没保存），控制台会先询问再离开页面。
+- `Permissions` 是你的页面需要的令牌权限，例如 `{Key: "stream", Type: "edit"}`，[登录页](#获取凭据)会为它申请。
 - `Section` 和 `Title` 是函数，因此可以跟随语言变化。同一分组的服务要在切片里相邻，才会排在一起。
+
+## 给每个网站添加页面
+
+网站的概览页会打开控制台自带的页面，例如 DNS 和规则。把你的页面传给 `console.Services`，它们会排在这些页面之后：
+
+```go
+func deploys() zones.Page {
+	return zones.Page{
+		ID: "deploys", Title: func(*core.Scope) string { return "Deploys" }, Icon: lucide.Rocket,
+		View: func(_ *session.Session, zone zones.Zone, back func()) core.Node {
+			return console.Page{Title: "Deploys", Back: back, Body: core.Text{Content: zone.Name}}
+		},
+	}
+}
+
+func myConsole(s *session.Session) core.Node {
+	return console.View{Session: s, Services: console.Services(deploys())}
+}
+```
+
+- `ID` 不能与控制台自带的相同，例如 `dns`、`rules`。
+- `console.Page` 的 `Back` 就是页面收到的 `back`，标题前会出现返回按钮。如果标题栏由你自己画，就在那里调用它。
+- 要去掉控制台自带的某些页面，可以把 `zones.View` 作为自己的服务，并在 `Pages` 里列出需要的页面。
+
+## 只查看，不改动
+
+给控制台一个[只读](clients.md#只读)的会话，它会显示全部内容，但不提供改动：
+
+```go
+func look(credentials session.Credentials) core.Node {
+	return console.View{Session: session.New(credentials, session.Config{ReadOnly: true})}
+}
+```
+
+- 用来添加内容的按钮不再显示。表单只显示内容，只能关闭；需要输入名称才能删除的内容无法确认删除。
+- 其他按钮和开关仍会显示，按下后不会改动任何内容，页面会说明原因。
+- 单项服务的界面（例如 `dns.View`）会拒绝同样的请求，但仍会显示表单和按钮。
+- 你自己的页面可以用 `Session.ReadOnly()` 得知这一点。
+- `console.SignIn` 使用同样的 `Config` 时，只申请能读取的令牌。
 
 ## 与应用保持一致
 
@@ -122,7 +165,7 @@ func myConsole(s *session.Session) core.Node {
 
 ## 获取凭据
 
-`console.SignIn` 就是 Flaredeck 的登录页。它打开 Cloudflare 的令牌表单，并填好控制台各服务需要的权限；凭据经过验证、能访问账户后，才交给应用：
+`console.SignIn` 就是 Flaredeck 的登录页。它打开 Cloudflare 的令牌表单，并填好各项服务需要的权限，可以申请改动，也可以只申请读取；凭据经过验证、能访问账户后，才交给应用：
 
 ```go
 console.SignIn{
@@ -134,10 +177,13 @@ console.SignIn{
 | 字段 | 用途 |
 | --- | --- |
 | `Name` | 令牌在 Cloudflare 页面上的名称 |
+| `Services` | 表单为哪些服务申请权限，nil 时是 `console.Services()`。传入与 `console.View` 相同的服务，令牌的权限就不会超出应用的需要 |
 | `Done` | 接收会话和凭据，必填 |
 | `Config` | 会话的配置，用于自己的 HTTP 客户端或地址 |
 | `Demo` | 增加一个用示例数据体验的按钮，数据可以用 `cftest.Demo().Session()` |
 | `TokenOnly` | 不提供 Global API Key |
+
+`console.TokenURL(name, services, readOnly)` 是这个表单的地址，可以用在你自己的登录页上。每项服务申请的权限见[权限](signing-in.md#权限)。Cloudflare 的表单遇到不认识的键会直接忽略，不给提示，所以你自己的服务要从[它的列表](https://developers.cloudflare.com/fundamentals/api/how-to/account-owned-token-template/#permission-reference)里选键。
 
 ## 保存凭据
 

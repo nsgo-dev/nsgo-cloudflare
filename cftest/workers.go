@@ -34,9 +34,11 @@ type workersDemo struct {
 	placement   map[string]any
 	limits      map[string]any
 	bindings    []map[string]any
+	exports     map[string]any // what the newest version says of its exports
 	modules     []workersModule
-	versions    []map[string]any // the newest first
-	deployments []map[string]any // the newest first
+	uploaded    map[string][]workersModule // those of versions uploaded and not yet deployed, by their IDs
+	versions    []map[string]any           // the newest first
+	deployments []map[string]any           // the newest first
 	crons       []string
 	ran         []string // the triggers that were there all along
 	dev         map[string]any
@@ -120,10 +122,15 @@ func workersData(s *Server) {
 		for _, b := range d.bindings {
 			bound = append(bound, b)
 		}
+		// A Worker with a Durable Object of its own has no URLs for its versions.
+		implements := slices.ContainsFunc(bound, func(b map[string]any) bool { return b["type"] == "durable_object_namespace" && b["script_name"] == nil })
 		v := map[string]any{"id": s.uuid(), "number": number, "annotations": notes,
-			"metadata": map[string]any{"author_email": author, "author_id": "5f1c2d3e", "created_on": at, "modified_on": at, "source": source, "hasPreview": true},
+			"metadata": map[string]any{"author_email": author, "author_id": "5f1c2d3e", "created_on": at, "modified_on": at, "source": source, "hasPreview": !implements},
 			"resources": map[string]any{"bindings": bound, "script": map[string]any{"etag": s.ID(), "handlers": d.fields["handlers"], "last_deployed_from": source},
 				"script_runtime": map[string]any{"compatibility_date": d.compat, "compatibility_flags": d.flags, "usage_model": "standard", "limits": d.limits}}}
+		if d.exports != nil {
+			v["resources"].(map[string]any)["script_runtime"].(map[string]any)["exports"] = d.exports
+		}
 		d.versions = append([]map[string]any{v}, d.versions...)
 		return v
 	}
@@ -148,7 +155,7 @@ func workersData(s *Server) {
 	script := func(name string, age time.Duration, load float64, handlers []string, bindings []map[string]any, modules ...workersModule) *workersDemo {
 		at := demoTime.Add(-age)
 		d := &workersDemo{compat: "2026-11-02", flags: []string{"nodejs_compat"}, placement: map[string]any{"mode": "smart"}, bindings: bindings, modules: modules, load: load, faulty: 400, crons: []string{}, routes: []map[string]any{}, dev: map[string]any{"enabled": true, "previews_enabled": false},
-			fields: map[string]any{"id": name, "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
+			fields: map[string]any{"id": name, "tag": workersTag(name), "etag": s.ID(), "handlers": handlers, "usage_model": "standard", "created_on": at.AddDate(0, -7, 0), "modified_on": at,
 				"compatibility_date": "2026-11-02", "last_deployed_from": "wrangler", "logpush": false, "has_modules": true, "has_assets": false}}
 		if len(modules) == 0 {
 			d.modules = []workersModule{module("index.js", "export default {\n  async fetch(request, env) {\n    return new Response(\"Hello from "+name+"\");\n  },\n};\n")}
@@ -207,11 +214,15 @@ func workersData(s *Server) {
 		script("webhooks", 95*24*time.Hour, 45, []string{"fetch", "email"}, []map[string]any{}),
 	}
 	scripts[5].faulty = 9
+	scripts[3].dev["previews_enabled"] = true
 	// They are many, and few tests ask for them.
 	api.stored = sync.OnceValue(func() []map[string]any {
 		return workersStored(s, "acme-api", "api.example.com", api.versions[1]["id"].(string), workersRuns)
 	})
 	auth := scripts[1]
+	// Its answers are about who asks, so the cache stays out of them.
+	auth.exports = map[string]any{"default": map[string]any{"type": "worker", "cache": map[string]any{"enabled": false}}}
+	auth.versions[0]["resources"].(map[string]any)["script_runtime"].(map[string]any)["exports"] = auth.exports
 	auth.stored = sync.OnceValue(func() []map[string]any {
 		return workersStored(s, "auth", "auth."+subdomain+".workers.dev", auth.versions[0]["id"].(string), []func(string) map[string]any{workersRequest("GET", "/verify", 200, "JP", 1, nil), workersRequest("GET", "/verify", 401, "US", 1, []map[string]any{{"level": "warn", "message": []any{"session expired"}}})})
 	})
@@ -273,10 +284,10 @@ func workersData(s *Server) {
 			d.fields["created_on"] = time.Now().UTC()
 			scripts = append(scripts, d)
 		}
-		d.modules, d.bindings, d.flags = modules, bound, append([]string{}, metadata.CompatibilityFlags...)
+		d.modules, d.bindings, d.exports, d.flags = modules, bound, metadata.Exports, append([]string{}, metadata.CompatibilityFlags...)
 		d.compat = cmp.Or(metadata.CompatibilityDate, d.compat)
 		d.fields["compatibility_date"], d.fields["last_deployed_from"] = d.compat, "api"
-		d.fields["has_assets"], d.fields["has_modules"] = metadata.Assets != nil, len(modules) > 0
+		d.fields["has_assets"], d.fields["has_modules"] = metadata.Assets != nil || metadata.KeepAssets && d.fields["has_assets"] == true, len(modules) > 0
 		deploy(d, time.Now().UTC(), "api", "", share(addVersion(d, time.Now().UTC(), "api", "upload", ""), 100))
 		return Result(d.fields)
 	})
@@ -412,6 +423,27 @@ func workersData(s *Server) {
 		}
 		return Refuse(http.StatusNotFound, 10222, "The version could not be found.")
 	})
+	on("POST /versions", func(r *Request, d *workersDemo) Response {
+		metadata, modules, err := workersUpload(r)
+		if err != nil {
+			return Refuse(http.StatusBadRequest, 10021, err.Error())
+		}
+		bound, err := workersBindings(metadata, d)
+		if err != nil {
+			return Refuse(http.StatusBadRequest, 10057, err.Error())
+		}
+		if metadata.KeepAssets && d.fields["has_assets"] != true {
+			return Refuse(http.StatusBadRequest, 10021, "There are no static assets to keep.")
+		}
+		d.exports = metadata.Exports
+		d.bindings, d.flags, d.compat = bound, append([]string{}, metadata.CompatibilityFlags...), cmp.Or(metadata.CompatibilityDate, d.compat)
+		v := addVersion(d, time.Now().UTC(), "api", "upload", metadata.Annotations["workers/message"])
+		if d.uploaded == nil {
+			d.uploaded = map[string][]workersModule{}
+		}
+		d.uploaded[v["id"].(string)] = modules
+		return Result(v)
+	})
 	on("GET /deployments", func(r *Request, d *workersDemo) Response { return workersPage(r, "deployments", d.deployments) })
 	on("POST /deployments", func(r *Request, d *workersDemo) Response {
 		var in struct {
@@ -435,6 +467,9 @@ func workersData(s *Server) {
 		}
 		if math.Abs(total-100) > 1e-6 {
 			return Refuse(http.StatusBadRequest, 10021, "The percentages of a deployment must add up to 100.")
+		}
+		if modules := d.uploaded[in.Versions[0].ID]; modules != nil {
+			d.modules = modules
 		}
 		return Result(deploy(d, time.Now().UTC(), "api", in.Annotations["workers/message"], shares...))
 	})
@@ -534,6 +569,7 @@ func workersData(s *Server) {
 
 	s.HandleGraphQL("workersInvocationsAdaptive", func(r *Request) Response {
 		var in struct {
+			Query     string
 			Variables struct{ Script, From, To string }
 		}
 		r.Decode(&in)
@@ -542,13 +578,40 @@ func workersData(s *Server) {
 			d = &workersDemo{}
 		}
 		hours, requests, failed := d.numbers(in.Variables.From, in.Variables.To)
-		total := []map[string]any{}
-		if requests > 0 {
-			total = append(total, map[string]any{"sum": map[string]any{"requests": requests, "errors": failed, "subrequests": requests * 2}, "quantiles": map[string]any{"cpuTimeP50": 2140.0, "cpuTimeP99": 18730.0}})
+		// group is runs that take a little longer the more of them there are.
+		group := func(dimensions map[string]any, requests, failed int, slower float64) map[string]any {
+			return map[string]any{"dimensions": dimensions, "sum": map[string]any{"requests": requests, "errors": failed, "subrequests": requests * 2},
+				"quantiles": map[string]any{"cpuTimeP50": 2140 * slower, "cpuTimeP99": 18730 * slower, "wallTimeP50": 23600 * slower, "wallTimeP99": 412000 * slower}}
 		}
-		return workersGraph(map[string]any{"total": total, "hours": hours})
+		total, parts, outcomes := []map[string]any{}, []map[string]any{}, []map[string]any{}
+		if requests > 0 {
+			total = append(total, group(nil, requests, failed, 1))
+			// Those whose client left count as neither.
+			left := requests / 900
+			for status, n := range map[string]int{"success": requests - failed - left, "clientDisconnected": left, "scriptThrewException": failed - failed/7, "exceededResources": failed / 7} {
+				if n > 0 {
+					outcomes = append(outcomes, map[string]any{"dimensions": map[string]any{"status": status}, "sum": map[string]any{"requests": n}})
+				}
+			}
+		}
+		most := 1
+		for _, h := range hours {
+			sum := h["sum"].(map[string]any)
+			at, n, bad := h["dimensions"].(map[string]any)["datetimeHour"].(time.Time).Format(time.RFC3339), sum["requests"].(int), sum["errors"].(int)
+			if strings.Contains(in.Query, "time: date }") {
+				at = at[:len(time.DateOnly)]
+			}
+			if last := len(parts) - 1; last >= 0 && parts[last]["dimensions"].(map[string]any)["time"] == at {
+				had := parts[last]["sum"].(map[string]any)
+				n, bad, parts = n+had["requests"].(int), bad+had["errors"].(int), parts[:last]
+			}
+			most = max(most, n)
+			parts = append(parts, group(map[string]any{"time": at}, n, bad, 0.8+0.3*float64(n)/float64(most)))
+		}
+		return workersGraph(map[string]any{"total": total, "parts": parts, "outcomes": outcomes})
 	})
 	workersCronRuns(s, find)
+	workersBuilds(s)
 	// The account's usage asks for both kinds of requests at once.
 	s.HandleGraphQL("pagesFunctionsInvocationsAdaptiveGroups", func(r *Request) Response {
 		var in struct {
@@ -605,6 +668,9 @@ type workersMetadata struct {
 	CompatibilityFlags []string         `json:"compatibility_flags"`
 	Bindings           []map[string]any `json:"bindings"`
 	Assets             *struct{ JWT string }
+	KeepAssets         bool              `json:"keep_assets"`
+	Annotations        map[string]string `json:"annotations"`
+	Exports            map[string]any    `json:"exports"`
 }
 
 // workersBindings are those an upload asks for, with the inherited ones as d, which it replaces, has them.
@@ -756,7 +822,9 @@ func (d *workersDemo) numbers(from, to string) (hours []map[string]any, requests
 
 // workersSocket is a tail's connection: the runs that are due when it is read.
 type workersSocket struct {
-	host   string
+	host string
+	// runs are told over and over.
+	runs   []func(host string) map[string]any
 	sent   int
 	closed chan struct{}
 }
@@ -769,7 +837,7 @@ type stream = interface {
 	Close() error
 }
 
-// DialSocket opens the socket of a tail, or of a connector's log, which tells of a few runs or lines at once and of another every few seconds, so a demo's live log moves without a network. The clients of packages workers and tunnels find it on their session's transport.
+// DialSocket opens the socket of a script's or a Pages deployment's tail, or of a connector's log, which tells of a few runs or lines at once and of another every few seconds, so a demo's live log moves without a network. The clients of packages workers, pages and tunnels find it on their session's transport.
 func (s *Server) DialSocket(ctx context.Context, address, protocol string) (stream, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -781,17 +849,21 @@ func (s *Server) DialSocket(ctx context.Context, address, protocol string) (stre
 	if err != nil || protocol != "trace-v1" {
 		return nil, fmt.Errorf("cftest: no socket at %s for %q", address, protocol)
 	}
+	if u.Host == pagesTailHost {
+		host, _, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
+		return &workersSocket{host: host, runs: pagesRuns, closed: make(chan struct{})}, nil
+	}
 	script, _, _ := strings.Cut(strings.TrimPrefix(u.Path, "/"), "/")
 	host := script + ".acme-labs.workers.dev"
 	if script == "acme-api" {
 		host = "api.example.com"
 	}
-	return &workersSocket{host: host, closed: make(chan struct{})}, nil
+	return &workersSocket{host: host, runs: workersRuns, closed: make(chan struct{})}, nil
 }
 
 func (w *workersSocket) Read(ctx context.Context) ([]byte, error) {
 	wait := time.Duration(0)
-	if w.sent >= len(workersRuns) {
+	if w.sent >= len(w.runs) {
 		wait = 2500 * time.Millisecond
 	}
 	select {
@@ -801,9 +873,9 @@ func (w *workersSocket) Read(ctx context.Context) ([]byte, error) {
 		return nil, net.ErrClosed
 	case <-time.After(wait):
 	}
-	run := workersRuns[w.sent%len(workersRuns)](w.host)
+	run := w.runs[w.sent%len(w.runs)](w.host)
 	// The first ones are from just before.
-	at := time.Now().Add(-time.Duration(max(len(workersRuns)-w.sent, 0)) * 1300 * time.Millisecond).UnixMilli()
+	at := time.Now().Add(-time.Duration(max(len(w.runs)-w.sent, 0)) * 1300 * time.Millisecond).UnixMilli()
 	w.sent++
 	run["eventTimestamp"], run["truncated"], run["scriptVersion"] = at, false, map[string]any{"id": "0b1e6a4c"}
 	for _, key := range []string{"logs", "exceptions"} {

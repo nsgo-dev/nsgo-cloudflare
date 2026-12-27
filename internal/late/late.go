@@ -2,6 +2,7 @@
 package late
 
 import (
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -16,6 +17,8 @@ type Server struct {
 	*cftest.Server
 	mu   sync.Mutex
 	held []*Answer
+	// passed are the requests whose answers wait for nothing.
+	passed []*Answer
 }
 
 // New returns s with nothing held back.
@@ -24,7 +27,7 @@ func New(s *cftest.Server) *Server { return &Server{Server: s} }
 // Answer is one that waits. The server has done what the request asked, and the answer is of that time.
 type Answer struct {
 	method, suffix string
-	every          bool
+	every, body    bool
 	once           sync.Once
 	given, free    chan struct{}
 }
@@ -37,6 +40,18 @@ func (s *Server) Hold(method, suffix string) *Answer {
 // HoldEvery is Hold for all such requests until Arrive, for a view that may make one of its own first.
 func (s *Server) HoldEvery(method, suffix string) *Answer {
 	return s.hold(&Answer{method: method, suffix: suffix, every: true})
+}
+
+// Pass lets through the answers to all requests of method whose path ends in suffix, whatever else is held back.
+func (s *Server) Pass(method, suffix string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.passed = append(s.passed, &Answer{method: method, suffix: suffix})
+}
+
+// HoldBody is Hold for an answer that is all there but its reading: giving its request up comes too late, and it succeeds. Its kind of JSON is one that the session leaves for the SDK to read, which last looks at whether the request goes on before that.
+func (s *Server) HoldBody(method, suffix string) *Answer {
+	return s.hold(&Answer{method: method, suffix: suffix, body: true})
 }
 
 func (s *Server) hold(a *Answer) *Answer {
@@ -65,8 +80,9 @@ func (s *Server) take(r *http.Request) *Answer {
 			return false
 		}
 	})
-	i := slices.IndexFunc(s.held, func(a *Answer) bool { return a.method == r.Method && strings.HasSuffix(r.URL.Path, a.suffix) })
-	if i < 0 {
+	is := func(a *Answer) bool { return a.method == r.Method && strings.HasSuffix(r.URL.Path, a.suffix) }
+	i := slices.IndexFunc(s.held, is)
+	if i < 0 || slices.ContainsFunc(s.passed, is) {
 		return nil
 	}
 	a := s.held[i]
@@ -83,6 +99,11 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	if a == nil {
 		return resp, err
 	}
+	if a.body && err == nil {
+		resp.Header.Set("Content-Type", "application/late+json")
+		resp.Body = &body{ReadCloser: resp.Body, answer: a}
+		return resp, nil
+	}
 	a.once.Do(func() { close(a.given) })
 	select {
 	case <-a.free:
@@ -90,6 +111,18 @@ func (s *Server) RoundTrip(r *http.Request) (*http.Response, error) {
 	case <-r.Context().Done():
 		return nil, r.Context().Err()
 	}
+}
+
+// body waits when it is first read, whatever became of the request.
+type body struct {
+	io.ReadCloser
+	answer *Answer
+}
+
+func (b *body) Read(p []byte) (int, error) {
+	b.answer.once.Do(func() { close(b.answer.given) })
+	<-b.answer.free
+	return b.ReadCloser.Read(p)
 }
 
 // Session is the server's, with its answers as late as they are.

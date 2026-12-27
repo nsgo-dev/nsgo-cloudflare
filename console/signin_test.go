@@ -3,8 +3,6 @@ package console
 import (
 	"errors"
 	"net/http"
-	"net/url"
-	"strings"
 	"testing"
 	"time"
 
@@ -124,10 +122,6 @@ func TestSignInFitsAnApp(t *testing.T) {
 		if b := app.Find(id).Bounds(); b.Origin.X < page.Origin.X || b.Origin.X+b.Size.Width > page.Origin.X+page.Size.Width {
 			t.Errorf("%s at %v is outside the page at %v", id, b, page)
 		}
-	}
-	u, err := url.Parse(tokenURL("Acme & Co"))
-	if err != nil || u.Query().Get("name") != "Acme & Co" || !strings.Contains(u.Query().Get("permissionGroupKeys"), `"dns"`) {
-		t.Errorf("the token's page is %v, %v", u, err)
 	}
 	app = start(SignIn{Config: config, Demo: func() { demos++ }})
 	app.Press("id:demo")

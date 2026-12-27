@@ -59,7 +59,7 @@ func (l *ruleList) view(cx *core.Scope) core.Node {
 		Then: func(cx *core.Scope, get func() Ruleset) core.Node {
 			index := func(r Rule) int { return slices.IndexFunc(get().Rules, func(o Rule) bool { return o.ID == r.ID }) }
 			table := kit.Table[Rule]{TestID: testID, Label: label, Rows: func() []Rule { return get().Rules }, Key: func(r Rule) string { return r.ID },
-				OnOpen: func(r Rule) { l.nav.Push(route{l.phase, r}) }, Name: func(r Rule) string { return l.called(cx, r) },
+				OnOpen: func(r Rule) { l.nav.Push(route{phase: l.phase, rule: r}) }, Name: func(r Rule) string { return l.called(cx, r) },
 				Acts: func(r Rule) []kit.Act {
 					acts := kit.Acts(l.ruleItems(cx, func() Rule { return r }, get, index)...)
 					if !l.task.Busy() {
@@ -117,7 +117,7 @@ func (l *ruleList) ruleItems(cx *core.Scope, row func() Rule, get func() Ruleset
 	}
 	const end = 1 << 20
 	return []core.Node{
-		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { l.nav.Push(route{l.phase, rule()}) }, TestID: "rule-edit"},
+		ui.MenuItem{Text: locales.Edit(cx), Icon: lucide.Pencil, OnSelect: func() { l.nav.Push(route{phase: l.phase, rule: rule()}) }, TestID: "rule-edit"},
 		ui.MenuSeparator{},
 		ui.MenuItem{Text: locales.MoveTop(cx), Icon: lucide.ArrowUpToLine, Disabled: first, OnSelect: to(-end), TestID: "rule-top"},
 		ui.MenuItem{Text: locales.MoveUp(cx), Icon: lucide.ArrowUp, Disabled: first, OnSelect: to(-1), TestID: "rule-up"},
@@ -337,6 +337,14 @@ func (f *rulePage) leave() {
 	f.confirm.Ask(locales.DiscardTitle(f.page.cx), "", locales.Discard(f.page.cx), func(context.Context) error { return nil }, out)
 }
 
+// zone is the zone's name, or an example of one.
+func (p *page) zone() string {
+	if p.ZoneName == "" {
+		return "example.com"
+	}
+	return p.ZoneName
+}
+
 func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 	title := locales.AddRule(cx)
 	var actions []core.Node
@@ -345,14 +353,10 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() { f.remove(f.confirm, f.old, func() { f.nav.Pop(1) }) }, TestID: "form-delete"})
 	}
 	actions = append(actions, ui.Button{Text: kit.SaveLabel(cx), Busy: f.saving.Busy, Disabled: func() bool { return !f.valid() }, OnPress: f.save, TestID: "form-save"})
-	zone := f.ZoneName
-	if zone == "" {
-		zone = "example.com"
-	}
 	actionsOf := func() []string {
 		return []string{ManagedChallenge, NonInteractive, InteractiveChallenge, Block, SkipRules, Log}
 	}
-	example, names := `http.host eq "`+zone+`" and http.request.uri.path eq "/login"`, func() []string { return fields }
+	example, names := `http.host eq "`+f.zone()+`" and http.request.uri.path eq "/login"`, func() []string { return fields }
 	if f.limit != nil {
 		// The Free plan's limits can ask about little more than the path.
 		example, names = `http.request.uri.path eq "/login"`, f.limit.fields
@@ -376,6 +380,7 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 		core.Show{When: func() bool { return f.saving.Err() != nil }, Then: func(cx *core.Scope) core.Node {
 			return core.Text{ContentFunc: func() string { return kit.Explain(cx, f.saving.Err()) }, Role: core.RoleAlert, Style: ui.TypeBody.Merge(core.Style{Color: core.ColorDanger}), TestID: "form-error"}
 		}},
+		core.Show{When: func() bool { return f.old.ID == "" }, Then: f.templates},
 		kit.TextField(locales.Name(cx), f.name, ui.Input{AutoFocus: f.old.ID == "", TestID: "form-name"}),
 		kit.Field{Label: locales.Expression(cx), Control: expressionEditor(cx, f.expression, locales.Expression(cx), example, "expression", names)},
 		core.Show{When: func() bool { return f.limit != nil }, Then: func(cx *core.Scope) core.Node { return f.limit.count(cx) }},

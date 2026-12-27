@@ -2,15 +2,11 @@
 //
 //	CLOUDFLARE_LIVE_TOKEN=… go test -count=1 -v ./internal/live
 //
-// It changes nothing: guard refuses every request that could. It prints counts and Cloudflare's refusals, never names, IDs or contents. Without the variable it reads cftest's account, so that the check itself stays right.
+// It changes nothing: its session is read-only, which refuses every request that could. It prints counts and Cloudflare's refusals, never names, IDs or contents. Without the variable it reads cftest's account, so that the check itself stays right.
 package live
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
-	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -41,100 +37,6 @@ import (
 
 // few is how many things of a list are opened.
 const few = 2
-
-// errWrite is a request that guard kept from being sent.
-var errWrite = errors.New("live: refused to send a request that may change something")
-
-// sqlPath is D1's query endpoint, which takes reads as POST.
-var sqlPath = regexp.MustCompile(`/d1/database/[^/]+/(query|raw)$`)
-
-// searchPath is Vectorize's search, which takes its vector as POST.
-var searchPath = regexp.MustCompile(`/vectorize/v2/indexes/[^/]+/(query|get_by_ids)$`)
-
-// quoted is a name or a text in SQL, whose semicolons end no statement.
-var quoted = regexp.MustCompile(`"[^"]*"|'[^']*'`)
-
-// onlyReads reports whether each statement of a query to D1 is one that cannot write: a SELECT, or a PRAGMA that sets nothing.
-func onlyReads(body []byte) bool {
-	var query struct{ SQL string }
-	if json.Unmarshal(body, &query) != nil {
-		return false
-	}
-	found := false
-	for statement := range strings.SplitSeq(quoted.ReplaceAllString(query.SQL, "x"), ";") {
-		if statement = strings.ToUpper(strings.TrimSpace(statement)); statement == "" {
-			continue
-		}
-		if !strings.HasPrefix(statement, "SELECT ") && (!strings.HasPrefix(statement, "PRAGMA TABLE_") || strings.Contains(statement, "=")) {
-			return false
-		}
-		found = true
-	}
-	return found
-}
-
-// guard sends reads alone: GET, GraphQL queries, D1 statements that write nothing, and searches of vectors.
-type guard struct{ next http.RoundTripper }
-
-func (g guard) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Method == http.MethodGet || r.Method == http.MethodHead {
-		return g.next.RoundTrip(r)
-	}
-	if r.Method != http.MethodPost || r.Body == nil {
-		return nil, errWrite
-	}
-	body, err := io.ReadAll(r.Body)
-	r.Body.Close()
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case strings.HasSuffix(r.URL.Path, "/graphql") && !bytes.Contains(body, []byte("mutation")):
-	case sqlPath.MatchString(r.URL.Path) && onlyReads(body):
-	case searchPath.MatchString(r.URL.Path):
-	default:
-		return nil, errWrite
-	}
-	r = r.Clone(r.Context())
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	return g.next.RoundTrip(r)
-}
-
-func TestGuard(t *testing.T) {
-	sent := 0
-	client := http.Client{Transport: guard{next: roundTrip(func(*http.Request) (*http.Response, error) {
-		sent++
-		return &http.Response{StatusCode: 200, Body: http.NoBody}, nil
-	})}}
-	for _, c := range []struct {
-		method, path, body string
-		ok                 bool
-	}{
-		{"GET", "/zones", "", true},
-		{"POST", "/graphql", `{"query":"query { viewer { zones { id } } }"}`, true},
-		{"POST", "/graphql", `{"query":"mutation { x }"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT * FROM users"}`, true},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"DELETE FROM users"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT 1; DROP TABLE users"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT '; DROP' FROM \"a;=\"\"b\""}`, true},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"SELECT 'it''s'; DROP TABLE users"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"sql":"PRAGMA user_version = 2"}`, false},
-		{"POST", "/accounts/a/d1/database/b/query", `{"batch":[{"sql":"DELETE FROM users"}]}`, false},
-		{"POST", "/accounts/a/d1/database", `{"name":"x"}`, false},
-		{"POST", "/accounts/a/d1/database/b/export", `{}`, false},
-		{"PUT", "/graphql", `{}`, false}, {"PATCH", "/zones/z", `{}`, false}, {"DELETE", "/zones/z", "", false},
-	} {
-		before := sent
-		r, err := http.NewRequest(c.method, "https://api.example.com"+c.path, strings.NewReader(c.body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = client.Do(r)
-		if ok := err == nil && sent == before+1; ok != c.ok {
-			t.Errorf("%s %s %s sent: %v, want %v", c.method, c.path, c.body, ok, c.ok)
-		}
-	}
-}
 
 type roundTrip func(*http.Request) (*http.Response, error)
 
@@ -171,12 +73,11 @@ var reads = map[string]func(*testing.T, context.Context, *session.Session, strin
 }
 
 func TestRead(t *testing.T) {
-	s := cftest.Demo().Session()
-	if token := os.Getenv("CLOUDFLARE_LIVE_TOKEN"); token != "" {
-		s = session.New(session.Credentials{Token: token}, session.Config{HTTPClient: &http.Client{Transport: guard{next: http.DefaultTransport}}})
-	} else {
-		s = session.New(session.Credentials{Token: cftest.Token}, session.Config{HTTPClient: &http.Client{Transport: guard{next: s.HTTPClient().Transport}}})
+	credentials, config := session.Credentials{Token: os.Getenv("CLOUDFLARE_LIVE_TOKEN")}, session.Config{ReadOnly: true}
+	if credentials.Token == "" {
+		credentials.Token, config.HTTPClient = cftest.Token, cftest.Demo().Session().HTTPClient()
 	}
+	s := session.New(credentials, config)
 	ctx := t.Context()
 	accounts := report(t, "accounts", many[session.Account])(s.Accounts(ctx))
 	if len(accounts) == 0 {
@@ -205,16 +106,31 @@ func readZones(t *testing.T, ctx context.Context, s *session.Session, account st
 		}
 		report(t, "records", many[dns.Record])(dns.NewClient(s).List(ctx, z.ID))
 		report[firewall.Ruleset](t, "custom rules", nil)(f.CustomRules(ctx, z.ID))
+		managed := report(t, "managed rules", func(m firewall.Managed) int { return len(m.Sets) })(f.Managed(ctx, z.ID))
+		for _, set := range first(managed.Sets) {
+			report(t, "rules of a managed ruleset", many[firewall.ManagedRule])(f.RulesOf(ctx, z.ID, set.ID))
+		}
+		report[bool](t, "leaked credentials", nil)(f.LeakedCredentials(ctx, z.ID))
 		report[firewall.Ruleset](t, "rate limits", nil)(f.RateLimits(ctx, z.ID))
 		report(t, "access rules", many[firewall.AccessRule])(f.AccessRules(ctx, z.ID))
 		q := firewall.EventQuery{Since: now.Add(-23 * time.Hour), Until: now}
 		report(t, "events", many[firewall.Event])(f.Events(ctx, z.ID, q))
-		counts, err := f.EventCounts(ctx, z.ID, q)
-		if err != nil && strings.Contains(err.Error(), "does not have access to the path") {
-			// The Free plan has no counts, and the view tallies the events instead.
-			err = nil
+		// The Free plan has no counts, and the view tallies the events instead.
+		counted := func(err error) error {
+			if err != nil && strings.Contains(err.Error(), "does not have access to the path") {
+				return nil
+			}
+			return err
 		}
-		report(t, "event counts", many[firewall.ActionCount])(counts, err)
+		counts, err := f.EventCounts(ctx, z.ID, q)
+		report(t, "event counts", many[firewall.ActionCount])(counts, counted(err))
+		for _, by := range firewall.EventParts {
+			top, err := f.TopEvents(ctx, z.ID, q, by)
+			report(t, "events by "+string(by), many[firewall.EventShare])(top, counted(err))
+			if len(top) > 0 {
+				report(t, "events with one "+string(by), many[firewall.Event])(f.Events(ctx, z.ID, q.With(by, top[0].Value)))
+			}
+		}
 	}
 }
 
@@ -223,7 +139,7 @@ func readWorkers(t *testing.T, ctx context.Context, s *session.Session, account 
 	for _, w := range first(report(t, "scripts", many[workers.Script])(c.List(ctx, account))) {
 		report[workers.Settings](t, "settings", nil)(c.Settings(ctx, account, w.Name))
 		report[workers.WorkersDev](t, "workers.dev", nil)(c.WorkersDev(ctx, account, w.Name))
-		report[workers.Metrics](t, "metrics", nil)(c.Metrics(ctx, account, w.Name, 24))
+		report[workers.Metrics](t, "metrics", nil)(c.Metrics(ctx, account, w.Name, workers.Last24Hours))
 		report(t, "secrets", many[workers.Secret])(c.Secrets(ctx, account, w.Name))
 		report(t, "domains", many[workers.Domain])(c.Domains(ctx, account, w.Name))
 		report(t, "routes", many[workers.Route])(c.Routes(ctx, account, w.Name))

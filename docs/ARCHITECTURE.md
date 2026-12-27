@@ -26,7 +26,7 @@ services/
 
 `session.New` signs requests with an API token or an email and global key. A service's client gives `Session.Options()` to the SDK's per-service constructors; the SDK's root client, which reads the environment, is never made. `Do`, `JSON` and `GraphQL` cover what the SDK does not: streams, raw bodies, analytics. `Credential` says what the session signs with, as Cloudflare knows it. `KindOf` and `Message` turn either's errors into what a user can act on.
 
-The library stores nothing. Flaredeck keeps the credentials in the system's keychain through `Scope.Secrets`, and the last account, service and appearance in `Scope.Storage`, beside the list of its sign-ins: each has the name of its keychain entry and what Cloudflare calls it, and never the credentials.
+The library stores nothing. Flaredeck keeps the credentials in the system's keychain through `Scope.Secrets`, and the last account and service and what the settings choose in `Scope.Storage`, beside the list of its sign-ins: each has the name of its keychain entry and what Cloudflare calls it, and never the credentials. A proxy of the settings has its address there too, and its user name and password in the keychain.
 
 ## Views
 
@@ -36,7 +36,9 @@ A view's `Render` calls `kit.Root`, which adds toasts and builds the view again 
 
 Work that leaving would lose holds the console: a page with unsaved fields (`kit.Page.Unsaved`), an upload under way, SQL not yet run. The console asks before it switches the service or the account. A view says so with `kit.Hold`, an app's own with `console.Hold`.
 
-The SDK sends a request again after a conflict, a server error or a lost answer, creations included. `session.Once()` stops that for what must not happen twice, and `session.Gone(err)` takes a deletion that finds nothing as done. A refusal that asks for a wait of more than ten seconds, such as the five minutes after too many requests, is returned at once rather than slept through.
+The SDK sends a request again after a conflict, a server error or a lost answer, creations included. `session.Once()` stops that for what must not happen twice, and `session.Gone(err)` takes a deletion that finds nothing as done. A refusal that asks for a wait of more than ten seconds, such as the five minutes after too many requests, is returned at once rather than slept through. `Do`, `JSON` and `GraphQL` repeat only what reads, after 502, 503, 504 and a broken connection.
+
+Every request, each attempt of the SDK's included, passes `Session.exchange` before it leaves, where it waits for its turn with a `Config.Pace`. With `Config.ReadOnly` it goes no further unless `onlyReads` is sure that it changes nothing: a new endpoint that reads by POST belongs in that list. `console.View` tells its views by `kit.ReadOnlyKey`, for `kit.New`, `kit.Form` and `kit.Confirm`; a form that only reads says `Reads`.
 
 ## cftest
 

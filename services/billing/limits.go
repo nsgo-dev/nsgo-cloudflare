@@ -134,9 +134,15 @@ func (c *Client) CreateLimit(ctx context.Context, accountID string, l Limit) err
 
 // UpdateLimit makes the limit with l's ID the way l is, or returns ErrChanged when Cloudflare has another version of it than l's. More than what the period has cost, or a limit that is not enabled, lets a stopped product work again.
 func (c *Client) UpdateLimit(ctx context.Context, accountID string, l Limit) error {
+	_, err := c.updateLimit(ctx, accountID, l)
+	return err
+}
+
+// updateLimit is UpdateLimit, and returns the version it made.
+func (c *Client) updateLimit(ctx context.Context, accountID string, l Limit) (int64, error) {
 	n, err := l.Amount.cents()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	params := cfbilling.SpendPolicyUpdateParams{AccountID: cloudflare.F(accountID), IfMatch: cloudflare.F(strconv.FormatInt(l.Version, 10)), Action: cloudflare.F(cfbilling.SpendPolicyUpdateParamsAction(actionOf(l))), Enabled: cloudflare.F(l.Enabled), Name: cloudflare.F(l.Name),
 		ProductID: cloudflare.F(cfbilling.SpendPolicyUpdateParamsProductID(l.Product)), ThresholdCents: cloudflare.F(n)}
@@ -144,8 +150,11 @@ func (c *Client) UpdateLimit(ctx context.Context, accountID string, l Limit) err
 		params.NotificationEmail = cloudflare.F(l.Email)
 	}
 	// Sent again after its answer was lost, it would meet the version it made itself.
-	_, err = c.limits.Update(ctx, l.ID, params, session.Once())
-	return changed(err)
+	saved, err := c.limits.Update(ctx, l.ID, params, session.Once())
+	if err != nil {
+		return 0, changed(err)
+	}
+	return saved.Version, nil
 }
 
 // DeleteLimit deletes l, or returns ErrChanged when Cloudflare has another version of it than l's. A product it stopped works again.

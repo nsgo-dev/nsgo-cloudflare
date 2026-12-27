@@ -85,7 +85,7 @@ func (d *appPage) menu(cx *core.Scope) core.Node {
 					kit.Notify(d.page.cx, locales.AppDeleted(d.page.cx))
 					d.apps.Refetch()
 					d.policies.Refetch()
-					d.nav.Pop(1)
+					d.nav.Remove(func(r route) bool { return r.app != nil && r.app.ID == d.id || r.form != nil && r.form.ID == d.id })
 				})
 		}},
 	)
