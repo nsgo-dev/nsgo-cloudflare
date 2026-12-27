@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/alerting"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -257,13 +257,13 @@ func (c *Client) Update(ctx context.Context, accountID, id string, change func(*
 
 // Delete removes the policy: nobody is told any more.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	_, err := c.policies.Delete(ctx, id, alerting.PolicyDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.policies.Delete(ctx, id, alerting.PolicyDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Test sends a test message to all the policy tells.
 func (c *Client) Test(ctx context.Context, accountID, id string) error {
-	_, err := c.policies.Test(ctx, id, alerting.PolicyTestParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.policies.Test(ctx, id, alerting.PolicyTestParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }
 
@@ -342,7 +342,7 @@ func (c *Client) Eligible(ctx context.Context, accountID string) (map[string]boo
 
 // Webhooks returns the account's webhooks by name.
 func (c *Client) Webhooks(ctx context.Context, accountID string) ([]Webhook, error) {
-	found, err := session.All(ctx, c.webhooks.ListAutoPaging(ctx, alerting.DestinationWebhookListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.webhooks.ListAutoPaging(ctx, alerting.DestinationWebhookListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -355,9 +355,9 @@ func (c *Client) Webhooks(ctx context.Context, accountID string) ([]Webhook, err
 
 // AddWebhook adds a webhook and returns its ID. Cloudflare posts a test message to address first, and adds nothing when that is refused. The secret may be empty; Cloudflare sends it along to prove who posts.
 func (c *Client) AddWebhook(ctx context.Context, accountID, name, address, secret string) (string, error) {
-	params := alerting.DestinationWebhookNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name), URL: cloudflare.F(address)}
+	params := alerting.DestinationWebhookNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name), URL: sdk.String(address)}
 	if secret != "" {
-		params.Secret = cloudflare.F(secret)
+		params.Secret = sdk.String(secret)
 	}
 	made, err := c.webhooks.New(ctx, params, session.Once())
 	if err != nil {
@@ -368,19 +368,19 @@ func (c *Client) AddWebhook(ctx context.Context, accountID, name, address, secre
 
 // RenameWebhook gives the webhook another name. Its address and secret cannot change: that takes a new one.
 func (c *Client) RenameWebhook(ctx context.Context, accountID, id, name string) error {
-	_, err := c.webhooks.Update(ctx, id, alerting.DestinationWebhookUpdateParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)})
+	_, err := c.webhooks.Update(ctx, id, alerting.DestinationWebhookUpdateParams{AccountID: sdk.String(accountID), Name: sdk.String(name)})
 	return err
 }
 
 // DeleteWebhook removes the webhook.
 func (c *Client) DeleteWebhook(ctx context.Context, accountID, id string) error {
-	_, err := c.webhooks.Delete(ctx, id, alerting.DestinationWebhookDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.webhooks.Delete(ctx, id, alerting.DestinationWebhookDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // PagerDuty returns the PagerDuty services connected to the account by name.
 func (c *Client) PagerDuty(ctx context.Context, accountID string) ([]Service, error) {
-	found, err := session.All(ctx, c.pagerDuty.GetAutoPaging(ctx, alerting.DestinationPagerdutyGetParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.pagerDuty.GetAutoPaging(ctx, alerting.DestinationPagerdutyGetParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +393,7 @@ func (c *Client) PagerDuty(ctx context.Context, accountID string) ([]Service, er
 
 // DisconnectPagerDuty removes every PagerDuty service from the account and from the policies that tell them.
 func (c *Client) DisconnectPagerDuty(ctx context.Context, accountID string) error {
-	_, err := c.pagerDuty.Delete(ctx, alerting.DestinationPagerdutyDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.pagerDuty.Delete(ctx, alerting.DestinationPagerdutyDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -440,19 +440,21 @@ func Listed(key string) bool {
 func (c *Client) Choices(ctx context.Context, accountID, key string) ([]Choice, error) {
 	var list []Choice
 	var err error
-	account := cloudflare.F(accountID)
+	account := sdk.String(accountID)
 	switch key {
 	case FilterZones:
-		list, err = choices(ctx, cfzones.NewZoneService(c.s.Options()...).ListAutoPaging(ctx, cfzones.ZoneListParams{Account: cloudflare.F(cfzones.ZoneListParamsAccount{ID: account}), PerPage: cloudflare.F(50.0)}),
+		params := cfzones.ZoneListParams{PerPage: sdk.Float(50.0)}
+		params.Account.Value, params.Account.Present = cfzones.ZoneListParamsAccount{ID: account}, true
+		list, err = choices(ctx, cfzones.NewZoneService(c.s.Options()...).ListAutoPaging(ctx, params),
 			func(z cfzones.Zone) Choice { return Choice{z.ID, z.Name} })
 	case FilterTunnels:
-		list, err = choices(ctx, zero_trust.NewTunnelCloudflaredService(c.s.Options()...).ListAutoPaging(ctx, zero_trust.TunnelCloudflaredListParams{AccountID: account, IsDeleted: cloudflare.F(false), PerPage: cloudflare.F(100.0)}),
+		list, err = choices(ctx, zero_trust.NewTunnelCloudflaredService(c.s.Options()...).ListAutoPaging(ctx, zero_trust.TunnelCloudflaredListParams{AccountID: account, IsDeleted: sdk.Bool(false), PerPage: sdk.Float(100.0)}),
 			func(t shared.CloudflareTunnel) Choice { return Choice{t.ID, t.Name} })
 	case FilterTokens:
-		list, err = choices(ctx, zero_trust.NewAccessServiceTokenService(c.s.Options()...).ListAutoPaging(ctx, zero_trust.AccessServiceTokenListParams{AccountID: account, PerPage: cloudflare.F(int64(100))}),
+		list, err = choices(ctx, zero_trust.NewAccessServiceTokenService(c.s.Options()...).ListAutoPaging(ctx, zero_trust.AccessServiceTokenListParams{AccountID: account, PerPage: sdk.Int(int64(100))}),
 			func(t zero_trust.ServiceToken) Choice { return Choice{t.ID, t.Name} })
 	case FilterProjects:
-		list, err = choices(ctx, cfpages.NewProjectService(c.s.Options()...).ListAutoPaging(ctx, cfpages.ProjectListParams{AccountID: account, PerPage: cloudflare.F(int64(10))}),
+		list, err = choices(ctx, cfpages.NewProjectService(c.s.Options()...).ListAutoPaging(ctx, cfpages.ProjectListParams{AccountID: account, PerPage: sdk.Int(int64(10))}),
 			func(p cfpages.Project) Choice { return Choice{p.ID, p.Name} })
 	}
 	return byName(list, func(c Choice) string { return c.Name }), err

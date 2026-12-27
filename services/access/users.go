@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // User is someone who signed in to the account's applications or devices. Names and addresses are personal data: nothing here logs or keeps them.
@@ -34,7 +34,7 @@ const userPage = 1000
 // Users returns everyone who signed in to the account, by address, with those who take no seat any more.
 func (c *Client) Users(ctx context.Context, accountID string) ([]User, error) {
 	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.users.List(ctx, zero_trust.AccessUserListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(userPage)), Page: cloudflare.F(page)}, option.WithResponseBodyInto(dst))
+		_, err := c.users.List(ctx, zero_trust.AccessUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(userPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {

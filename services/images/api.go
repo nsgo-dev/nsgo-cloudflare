@@ -18,10 +18,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfimages "github.com/cloudflare/cloudflare-go/v7/images"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -129,15 +129,16 @@ func imageOf(i cfimages.Image) Image {
 
 // List returns the images that q chooses, the newest first, from where after says on; an empty one begins.
 func (c *Client) List(ctx context.Context, accountID string, q Query, after string) (Page, error) {
-	params := cfimages.V2ListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(1000.0), SortOrder: cloudflare.F(cfimages.V2ListParamsSortOrderDesc)}
+	params := cfimages.V2ListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(1000.0)}
+	params.SortOrder.Value, params.SortOrder.Present = cfimages.V2ListParamsSortOrderDesc, true
 	if q.Oldest {
-		params.SortOrder = cloudflare.F(cfimages.V2ListParamsSortOrderAsc)
+		params.SortOrder.Value, params.SortOrder.Present = cfimages.V2ListParamsSortOrderAsc, true
 	}
 	if q.Creator != "" {
-		params.Creator = cloudflare.F(q.Creator)
+		params.Creator = sdk.String(q.Creator)
 	}
 	if after != "" {
-		params.ContinuationToken = cloudflare.F(after)
+		params.ContinuationToken = sdk.String(after)
 	}
 	var filter []option.RequestOption
 	if q.Field != "" {
@@ -157,7 +158,7 @@ func (c *Client) List(ctx context.Context, accountID string, q Query, after stri
 
 // Usage returns how many images the account stores.
 func (c *Client) Usage(ctx context.Context, accountID string) (Usage, error) {
-	u, err := c.images.Stats.Get(ctx, cfimages.V1StatGetParams{AccountID: cloudflare.F(accountID)})
+	u, err := c.images.Stats.Get(ctx, cfimages.V1StatGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Usage{}, err
 	}
@@ -169,7 +170,7 @@ func (c *Client) Usage(ctx context.Context, accountID string) (Usage, error) {
 
 // Get returns an image.
 func (c *Client) Get(ctx context.Context, accountID, id string) (Image, error) {
-	i, err := c.images.Get(ctx, url.PathEscape(id), cfimages.V1GetParams{AccountID: cloudflare.F(accountID)})
+	i, err := c.images.Get(ctx, url.PathEscape(id), cfimages.V1GetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Image{}, err
 	}
@@ -264,13 +265,13 @@ func (c *Client) Edit(ctx context.Context, accountID, id string, change Change) 
 
 // Delete removes an image, and what Cloudflare's caches have of it.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	_, err := c.images.Delete(ctx, url.PathEscape(id), cfimages.V1DeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.images.Delete(ctx, url.PathEscape(id), cfimages.V1DeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Original opens the file as it was uploaded, which the caller closes.
 func (c *Client) Original(ctx context.Context, accountID, id string) (io.ReadCloser, error) {
-	resp, err := c.images.Blobs.Get(ctx, url.PathEscape(id), cfimages.V1BlobGetParams{AccountID: cloudflare.F(accountID)})
+	resp, err := c.images.Blobs.Get(ctx, url.PathEscape(id), cfimages.V1BlobGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}

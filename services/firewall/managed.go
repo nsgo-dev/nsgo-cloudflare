@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strconv"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/leaked_credential_checks"
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -312,7 +312,7 @@ func (c *Client) Managed(ctx context.Context, zoneID string) (Managed, error) {
 	if err != nil {
 		return Managed{}, err
 	}
-	catalogue, err := session.All(ctx, c.sets.ListAutoPaging(ctx, rulesets.RulesetListParams{ZoneID: cloudflare.F(zoneID)}))
+	catalogue, err := session.All(ctx, c.sets.ListAutoPaging(ctx, rulesets.RulesetListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return Managed{}, err
 	}
@@ -446,7 +446,7 @@ func (c *Client) editManaged(ctx context.Context, zoneID, phase, id string, chan
 
 // LeakedCredentials reports whether Cloudflare looks for leaked passwords in the zone's requests. By itself that does nothing to a request: a custom rule can ask for what it finds, such as cf.waf.credential_check.password_leaked.
 func (c *Client) LeakedCredentials(ctx context.Context, zoneID string) (bool, error) {
-	now, err := c.leaked.Get(ctx, leaked_credential_checks.LeakedCredentialCheckGetParams{ZoneID: cloudflare.F(zoneID)})
+	now, err := c.leaked.Get(ctx, leaked_credential_checks.LeakedCredentialCheckGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return false, err
 	}
@@ -455,6 +455,6 @@ func (c *Client) LeakedCredentials(ctx context.Context, zoneID string) (bool, er
 
 // SetLeakedCredentials turns that on or off.
 func (c *Client) SetLeakedCredentials(ctx context.Context, zoneID string, on bool) error {
-	_, err := c.leaked.New(ctx, leaked_credential_checks.LeakedCredentialCheckNewParams{ZoneID: cloudflare.F(zoneID), Enabled: cloudflare.F(on)})
+	_, err := c.leaked.New(ctx, leaked_credential_checks.LeakedCredentialCheckNewParams{ZoneID: sdk.String(zoneID), Enabled: sdk.Bool(on)})
 	return err
 }

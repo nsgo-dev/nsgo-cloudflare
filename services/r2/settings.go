@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -28,7 +28,7 @@ type DevDomain struct {
 
 // DevDomain returns the bucket's r2.dev address and whether it is on.
 func (c *Client) DevDomain(ctx context.Context, accountID string, bucket Ref) (DevDomain, error) {
-	got, err := c.buckets.Domains.Managed.List(ctx, bucket.path(), cfr2.BucketDomainManagedListParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+	got, err := c.buckets.Domains.Managed.List(ctx, bucket.path(), cfr2.BucketDomainManagedListParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 	if err != nil {
 		return DevDomain{}, err
 	}
@@ -37,7 +37,7 @@ func (c *Client) DevDomain(ctx context.Context, accountID string, bucket Ref) (D
 
 // SetDevDomain turns the bucket's r2.dev address on or off.
 func (c *Client) SetDevDomain(ctx context.Context, accountID string, bucket Ref, enabled bool) (DevDomain, error) {
-	got, err := c.buckets.Domains.Managed.Update(ctx, bucket.path(), cfr2.BucketDomainManagedUpdateParams{AccountID: cloudflare.F(accountID), Enabled: cloudflare.F(enabled)}, in(bucket.Jurisdiction)...)
+	got, err := c.buckets.Domains.Managed.Update(ctx, bucket.path(), cfr2.BucketDomainManagedUpdateParams{AccountID: sdk.String(accountID), Enabled: sdk.Bool(enabled)}, in(bucket.Jurisdiction)...)
 	if err != nil {
 		return DevDomain{}, err
 	}
@@ -58,7 +58,7 @@ type Domain struct {
 
 // Domains returns the bucket's custom domains.
 func (c *Client) Domains(ctx context.Context, accountID string, bucket Ref) ([]Domain, error) {
-	got, err := c.buckets.Domains.Custom.List(ctx, bucket.path(), cfr2.BucketDomainCustomListParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+	got, err := c.buckets.Domains.Custom.List(ctx, bucket.path(), cfr2.BucketDomainCustomListParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (c *Client) AddDomain(ctx context.Context, accountID string, bucket Ref, do
 			return err
 		}
 	}
-	_, err := c.buckets.Domains.Custom.New(ctx, bucket.path(), cfr2.BucketDomainCustomNewParams{AccountID: cloudflare.F(accountID), Domain: cloudflare.F(domain), Enabled: cloudflare.F(true), ZoneID: cloudflare.F(zoneID)},
+	_, err := c.buckets.Domains.Custom.New(ctx, bucket.path(), cfr2.BucketDomainCustomNewParams{AccountID: sdk.String(accountID), Domain: sdk.String(domain), Enabled: sdk.Bool(true), ZoneID: sdk.String(zoneID)},
 		in(bucket.Jurisdiction, session.Once())...)
 	return err
 }
@@ -89,7 +89,9 @@ func (c *Client) AddDomain(ctx context.Context, accountID string, bucket Ref, do
 // zoneOf finds the zone of the account that domain is in, the closest one when zones nest.
 func (c *Client) zoneOf(ctx context.Context, accountID, domain string) (string, error) {
 	for name := domain; strings.Contains(name, "."); _, name, _ = strings.Cut(name, ".") {
-		page, err := c.zones.List(ctx, zones.ZoneListParams{Name: cloudflare.F(name), Account: cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)})})
+		params := zones.ZoneListParams{Name: sdk.String(name)}
+		params.Account.Value, params.Account.Present = zones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
+		page, err := c.zones.List(ctx, params)
 		if err != nil {
 			return "", err
 		}
@@ -104,7 +106,7 @@ func (c *Client) zoneOf(ctx context.Context, accountID, domain string) (string, 
 
 // SetDomainEnabled lets the bucket answer at a domain of its, or not, keeping the domain.
 func (c *Client) SetDomainEnabled(ctx context.Context, accountID string, bucket Ref, domain string, enabled bool) error {
-	_, err := c.buckets.Domains.Custom.Update(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomUpdateParams{AccountID: cloudflare.F(accountID), Enabled: cloudflare.F(enabled)}, in(bucket.Jurisdiction)...)
+	_, err := c.buckets.Domains.Custom.Update(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomUpdateParams{AccountID: sdk.String(accountID), Enabled: sdk.Bool(enabled)}, in(bucket.Jurisdiction)...)
 	return err
 }
 
@@ -113,13 +115,15 @@ var TLSVersions = []string{"1.0", "1.1", "1.2", "1.3"}
 
 // SetDomainTLS turns away who reads the domain with a version of TLS before least, keeping its other settings.
 func (c *Client) SetDomainTLS(ctx context.Context, accountID string, bucket Ref, domain, least string) error {
-	_, err := c.buckets.Domains.Custom.Update(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomUpdateParams{AccountID: cloudflare.F(accountID), MinTLS: cloudflare.F(cfr2.BucketDomainCustomUpdateParamsMinTLS(least))}, in(bucket.Jurisdiction)...)
+	params := cfr2.BucketDomainCustomUpdateParams{AccountID: sdk.String(accountID)}
+	params.MinTLS.Value, params.MinTLS.Present = cfr2.BucketDomainCustomUpdateParamsMinTLS(least), true
+	_, err := c.buckets.Domains.Custom.Update(ctx, bucket.path(), url.PathEscape(domain), params, in(bucket.Jurisdiction)...)
 	return err
 }
 
 // RemoveDomain takes a domain off the bucket.
 func (c *Client) RemoveDomain(ctx context.Context, accountID string, bucket Ref, domain string) error {
-	_, err := c.buckets.Domains.Custom.Delete(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+	_, err := c.buckets.Domains.Custom.Delete(ctx, bucket.path(), url.PathEscape(domain), cfr2.BucketDomainCustomDeleteParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 	return goneFrom(err)
 }
 
@@ -239,7 +243,7 @@ func goneFrom(err error) error {
 // CORS returns the bucket's CORS rules.
 func (c *Client) CORS(ctx context.Context, accountID string, bucket Ref) (Rules[CORSRule], error) {
 	var got rulesJSON
-	_, err := c.buckets.CORS.Get(ctx, bucket.path(), cfr2.BucketCORSGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...)
+	_, err := c.buckets.CORS.Get(ctx, bucket.path(), cfr2.BucketCORSGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...)
 	if e, ok := session.AsAPIError(err); ok && e.Status == http.StatusNotFound && (len(e.Problems) == 0 || e.Problems[0].Code != noSuchBucket) {
 		return parseRules[CORSRule](nil)
 	}
@@ -256,17 +260,17 @@ func (c *Client) SetCORS(ctx context.Context, accountID string, bucket Ref, rule
 		return err
 	}
 	if n == 0 {
-		_, err = c.buckets.CORS.Delete(ctx, bucket.path(), cfr2.BucketCORSDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+		_, err = c.buckets.CORS.Delete(ctx, bucket.path(), cfr2.BucketCORSDeleteParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 		return goneFrom(err)
 	}
-	_, err = c.buckets.CORS.Update(ctx, bucket.path(), cfr2.BucketCORSUpdateParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
+	_, err = c.buckets.CORS.Update(ctx, bucket.path(), cfr2.BucketCORSUpdateParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 	return err
 }
 
 // Lifecycle returns the bucket's lifecycle rules.
 func (c *Client) Lifecycle(ctx context.Context, accountID string, bucket Ref) (Rules[LifecycleRule], error) {
 	var got rulesJSON
-	if _, err := c.buckets.Lifecycle.Get(ctx, bucket.path(), cfr2.BucketLifecycleGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
+	if _, err := c.buckets.Lifecycle.Get(ctx, bucket.path(), cfr2.BucketLifecycleGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
 		return Rules[LifecycleRule]{}, err
 	}
 	return parseRules[LifecycleRule](got.Result.Rules)
@@ -278,6 +282,6 @@ func (c *Client) SetLifecycle(ctx context.Context, accountID string, bucket Ref,
 	if err != nil {
 		return err
 	}
-	_, err = c.buckets.Lifecycle.Update(ctx, bucket.path(), cfr2.BucketLifecycleUpdateParams{AccountID: cloudflare.F(accountID)}, c.checked(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
+	_, err = c.buckets.Lifecycle.Update(ctx, bucket.path(), cfr2.BucketLifecycleUpdateParams{AccountID: sdk.String(accountID)}, c.checked(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 	return catalogError(err)
 }

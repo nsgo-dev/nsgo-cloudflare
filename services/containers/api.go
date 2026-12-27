@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/containers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -180,7 +180,7 @@ type watched struct {
 
 // Applications returns the account's applications by name.
 func (c *Client) Applications(ctx context.Context, accountID string) ([]Application, error) {
-	found, err := session.All(ctx, c.apps.ListAutoPaging(ctx, containers.ApplicationListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.apps.ListAutoPaging(ctx, containers.ApplicationListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +194,7 @@ func (c *Client) Applications(ctx context.Context, accountID string) ([]Applicat
 
 // Application returns the application id.
 func (c *Client) Application(ctx context.Context, accountID, id string) (Application, error) {
-	a, err := c.apps.Get(ctx, id, containers.ApplicationGetParams{AccountID: cloudflare.F(accountID)})
+	a, err := c.apps.Get(ctx, id, containers.ApplicationGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Application{}, err
 	}
@@ -203,7 +203,7 @@ func (c *Client) Application(ctx context.Context, accountID, id string) (Applica
 
 // SetLimit changes how many instances of a Scheduled application may run. The next deployment sets what its configuration file says.
 func (c *Client) SetLimit(ctx context.Context, accountID, id string, limit int) (Application, error) {
-	a, err := c.apps.Edit(ctx, id, containers.ApplicationEditParams{AccountID: cloudflare.F(accountID), MaxInstances: cloudflare.F(int64(limit))})
+	a, err := c.apps.Edit(ctx, id, containers.ApplicationEditParams{AccountID: sdk.String(accountID), MaxInstances: sdk.Int(int64(limit))})
 	if err != nil {
 		return Application{}, err
 	}
@@ -212,7 +212,7 @@ func (c *Client) SetLimit(ctx context.Context, accountID, id string, limit int) 
 
 // Instances returns the application's instances, those started last first.
 func (c *Client) Instances(ctx context.Context, accountID, id string) ([]Instance, error) {
-	found, err := session.All(ctx, c.apps.Instances.ListAutoPaging(ctx, id, containers.ApplicationInstanceListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.apps.Instances.ListAutoPaging(ctx, id, containers.ApplicationInstanceListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (c *Client) Instances(ctx context.Context, accountID, id string) ([]Instanc
 
 // Versions returns the application's versions, the newest first.
 func (c *Client) Versions(ctx context.Context, accountID, id string) ([]Version, error) {
-	found, err := session.All(ctx, c.apps.Versions.ListAutoPaging(ctx, id, containers.ApplicationVersionListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.apps.Versions.ListAutoPaging(ctx, id, containers.ApplicationVersionListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}

@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -495,7 +495,7 @@ func path(accountID, kind string, id ...string) string {
 // Apps returns the account's applications by name.
 func (c *Client) Apps(ctx context.Context, accountID string) ([]App, error) {
 	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(dst))
+		_, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {
@@ -582,12 +582,12 @@ func (c *Client) UpdateApp(ctx context.Context, accountID, id string, change fun
 
 // DeleteApp removes the application id and the policies that are its own. What it guarded is open to everyone who can reach it.
 func (c *Client) DeleteApp(ctx context.Context, accountID, id string) error {
-	_, err := c.apps.Delete(ctx, id, zero_trust.AccessApplicationDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.apps.Delete(ctx, id, zero_trust.AccessApplicationDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // RevokeSessions signs everyone out of the application id.
 func (c *Client) RevokeSessions(ctx context.Context, accountID, id string) error {
-	_, err := c.apps.RevokeTokens(ctx, id, zero_trust.AccessApplicationRevokeTokensParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.apps.RevokeTokens(ctx, id, zero_trust.AccessApplicationRevokeTokensParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }

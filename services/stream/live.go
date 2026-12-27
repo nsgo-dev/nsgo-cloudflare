@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfstream "github.com/cloudflare/cloudflare-go/v7/stream"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -198,5 +198,5 @@ func (c *Client) RotateKeys(ctx context.Context, accountID, id string) (Input, e
 
 // DeleteInput removes a live input.
 func (c *Client) DeleteInput(ctx context.Context, accountID, id string) error {
-	return session.Gone(c.videos.LiveInputs.Delete(ctx, url.PathEscape(id), cfstream.LiveInputDeleteParams{AccountID: cloudflare.F(accountID)}))
+	return session.Gone(c.videos.LiveInputs.Delete(ctx, url.PathEscape(id), cfstream.LiveInputDeleteParams{AccountID: sdk.String(accountID)}))
 }

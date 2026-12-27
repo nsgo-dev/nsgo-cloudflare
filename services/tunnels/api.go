@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
@@ -23,6 +22,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -288,7 +288,7 @@ func tunnelOf(t *shared.CloudflareTunnel) Tunnel {
 
 // List returns the account's tunnels by name, without the deleted ones.
 func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
-	found, err := session.All(ctx, c.tunnels.ListAutoPaging(ctx, zero_trust.TunnelCloudflaredListParams{AccountID: cloudflare.F(accountID), IsDeleted: cloudflare.F(false), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, c.tunnels.ListAutoPaging(ctx, zero_trust.TunnelCloudflaredListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), PerPage: sdk.Float(100.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +302,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
 
 // Get returns the tunnel id.
 func (c *Client) Get(ctx context.Context, accountID, id string) (Tunnel, error) {
-	t, err := c.tunnels.Get(ctx, id, zero_trust.TunnelCloudflaredGetParams{AccountID: cloudflare.F(accountID)})
+	t, err := c.tunnels.Get(ctx, id, zero_trust.TunnelCloudflaredGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Tunnel{}, err
 	}
@@ -311,8 +311,9 @@ func (c *Client) Get(ctx context.Context, accountID, id string) (Tunnel, error) 
 
 // Create adds a tunnel whose configuration Cloudflare keeps. It carries nothing until a connector runs with its Token.
 func (c *Client) Create(ctx context.Context, accountID, name string) (Tunnel, error) {
-	t, err := c.tunnels.New(ctx, zero_trust.TunnelCloudflaredNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name),
-		ConfigSrc: cloudflare.F(zero_trust.TunnelCloudflaredNewParamsConfigSrcCloudflare)}, session.Once())
+	params := zero_trust.TunnelCloudflaredNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}
+	params.ConfigSrc.Value, params.ConfigSrc.Present = zero_trust.TunnelCloudflaredNewParamsConfigSrcCloudflare, true
+	t, err := c.tunnels.New(ctx, params, session.Once())
 	if err != nil {
 		return Tunnel{}, err
 	}
@@ -321,13 +322,13 @@ func (c *Client) Create(ctx context.Context, accountID, name string) (Tunnel, er
 
 // Rename changes the tunnel's name, which only people read.
 func (c *Client) Rename(ctx context.Context, accountID, id, name string) error {
-	_, err := c.tunnels.Edit(ctx, id, zero_trust.TunnelCloudflaredEditParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}, session.Once())
+	_, err := c.tunnels.Edit(ctx, id, zero_trust.TunnelCloudflaredEditParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}, session.Once())
 	return err
 }
 
 // Token returns the secret a connector of the tunnel runs with. Whoever has it can run the tunnel.
 func (c *Client) Token(ctx context.Context, accountID, id string) (string, error) {
-	token, err := c.tunnels.Token.Get(ctx, id, zero_trust.TunnelCloudflaredTokenGetParams{AccountID: cloudflare.F(accountID)})
+	token, err := c.tunnels.Token.Get(ctx, id, zero_trust.TunnelCloudflaredTokenGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return "", err
 	}
@@ -341,25 +342,25 @@ func (c *Client) Token(ctx context.Context, accountID, id string) (string, error
 func (c *Client) RotateToken(ctx context.Context, accountID, id string) error {
 	secret := make([]byte, 32)
 	_, _ = rand.Read(secret)
-	_, err := c.tunnels.Edit(ctx, id, zero_trust.TunnelCloudflaredEditParams{AccountID: cloudflare.F(accountID), TunnelSecret: cloudflare.F(base64.StdEncoding.EncodeToString(secret))})
+	_, err := c.tunnels.Edit(ctx, id, zero_trust.TunnelCloudflaredEditParams{AccountID: sdk.String(accountID), TunnelSecret: sdk.String(base64.StdEncoding.EncodeToString(secret))})
 	return err
 }
 
 // Disconnect ends every connection of the tunnel. A connector whose token still holds connects again by itself.
 func (c *Client) Disconnect(ctx context.Context, accountID, id string) error {
-	_, err := c.tunnels.Connections.Delete(ctx, id, zero_trust.TunnelCloudflaredConnectionDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.tunnels.Connections.Delete(ctx, id, zero_trust.TunnelCloudflaredConnectionDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Delete removes the tunnel. Cloudflare refuses while it has connections, which Disconnect ends.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	_, err := c.tunnels.Delete(ctx, id, zero_trust.TunnelCloudflaredDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.tunnels.Delete(ctx, id, zero_trust.TunnelCloudflaredDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Connectors returns the connectors running the tunnel now, the oldest first.
 func (c *Client) Connectors(ctx context.Context, accountID, id string) ([]Connector, error) {
-	found, err := session.All(ctx, c.tunnels.Connections.GetAutoPaging(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.tunnels.Connections.GetAutoPaging(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +427,9 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.zones.List(ctx, zones.ZoneListParams{Account: cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)}), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+		params := zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}
+		params.Account.Value, params.Account.Present = zones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
+		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -496,8 +499,10 @@ func (c *Client) routes(ctx context.Context, zoneID, hostname, id string) ([]cna
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.records.List(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Name: cloudflare.F(cfdns.RecordListParamsName{Exact: cloudflare.F(hostname)}),
-			Type: cloudflare.F(cfdns.RecordListParamsTypeCNAME), Page: cloudflare.F(float64(pageNum))}, option.WithResponseBodyInto(&page)); err != nil {
+		params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum))}
+		params.Name.Value, params.Name.Present = cfdns.RecordListParamsName{Exact: sdk.String(hostname)}, true
+		params.Type.Value, params.Type.Present = cfdns.RecordListParamsTypeCNAME, true
+		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		added := 0
@@ -528,12 +533,18 @@ func (c *Client) Route(ctx context.Context, zoneID, hostname, id string) error {
 		if r.Proxied {
 			return nil
 		}
-		_, err := c.records.Edit(ctx, r.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
-			Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}})
+		param := cfdns.CNAMERecordParam{Name: sdk.String(hostname),
+			Content: sdk.String(Address(id)), Proxied: sdk.Bool(true)}
+		param.Type.Value, param.Type.Present = cfdns.CNAMERecordTypeCNAME, true
+		param.TTL.Value, param.TTL.Present = cfdns.TTL1, true
+		_, err := c.records.Edit(ctx, r.ID, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: param})
 		return err
 	}
-	_, err = c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.CNAMERecordParam{Type: cloudflare.F(cfdns.CNAMERecordTypeCNAME), Name: cloudflare.F(hostname),
-		Content: cloudflare.F(Address(id)), TTL: cloudflare.F(cfdns.TTL1), Proxied: cloudflare.F(true)}}, session.Once())
+	params := cfdns.CNAMERecordParam{Name: sdk.String(hostname),
+		Content: sdk.String(Address(id)), Proxied: sdk.Bool(true)}
+	params.Type.Value, params.Type.Present = cfdns.CNAMERecordTypeCNAME, true
+	params.TTL.Value, params.TTL.Present = cfdns.TTL1, true
+	_, err = c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: params}, session.Once())
 	return err
 }
 
@@ -550,7 +561,7 @@ func (c *Client) Unroute(ctx context.Context, zoneID, hostname, id string) error
 		return err
 	}
 	for _, r := range found {
-		_, err := c.records.Delete(ctx, r.ID, cfdns.RecordDeleteParams{ZoneID: cloudflare.F(zoneID)})
+		_, err := c.records.Delete(ctx, r.ID, cfdns.RecordDeleteParams{ZoneID: sdk.String(zoneID)})
 		if err := session.Gone(err); err != nil {
 			return err
 		}

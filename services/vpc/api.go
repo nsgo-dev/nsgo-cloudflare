@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/connectivity"
 	cfmtls "github.com/cloudflare/cloudflare-go/v7/mtls_certificates"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -336,12 +336,14 @@ func (c *Client) Update(ctx context.Context, accountID, id string, change func(*
 
 // Delete removes the service. Workers and Hyperdrive configurations that use it no longer reach the host.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	return session.Gone(c.services.Delete(ctx, id, connectivity.DirectoryServiceDeleteParams{AccountID: cloudflare.F(accountID)}))
+	return session.Gone(c.services.Delete(ctx, id, connectivity.DirectoryServiceDeleteParams{AccountID: sdk.String(accountID)}))
 }
 
 // Certificates returns the certificates uploaded to the account, by name. It needs the permission to read them, which is not Workers VPC's.
 func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certificate, error) {
-	found, err := session.All(ctx, c.certificates.ListAutoPaging(ctx, cfmtls.MTLSCertificateListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](100), Type: cloudflare.F([]cfmtls.MTLSCertificateListParamsType{cfmtls.MTLSCertificateListParamsTypeCustom})}))
+	params := cfmtls.MTLSCertificateListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(100)}
+	params.Type.Value, params.Type.Present = []cfmtls.MTLSCertificateListParamsType{cfmtls.MTLSCertificateListParamsTypeCustom}, true
+	found, err := session.All(ctx, c.certificates.ListAutoPaging(ctx, params))
 	if err != nil {
 		return nil, err
 	}

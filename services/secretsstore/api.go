@@ -10,10 +10,10 @@ import (
 	"time"
 	"unicode"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/secrets_store"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -111,7 +111,7 @@ const perPage = 100
 
 // Stores returns the account's stores, oldest first.
 func (c *Client) Stores(ctx context.Context, accountID string) ([]Store, error) {
-	found, err := session.All(ctx, c.stores.ListAutoPaging(ctx, secrets_store.StoreListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(perPage))}))
+	found, err := session.All(ctx, c.stores.ListAutoPaging(ctx, secrets_store.StoreListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(perPage))}))
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (c *Client) Stores(ctx context.Context, accountID string) ([]Store, error) 
 
 // CreateStore adds a store. Cloudflare refuses a second one, see HasStore.
 func (c *Client) CreateStore(ctx context.Context, accountID, name string) (Store, error) {
-	s, err := c.stores.New(ctx, secrets_store.StoreNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}, session.Once())
+	s, err := c.stores.New(ctx, secrets_store.StoreNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}, session.Once())
 	if err != nil {
 		return Store{}, err
 	}
@@ -134,7 +134,7 @@ func (c *Client) CreateStore(ctx context.Context, accountID, name string) (Store
 
 // DeleteStore removes a store with the secrets in it, which stop working wherever they are used.
 func (c *Client) DeleteStore(ctx context.Context, accountID, storeID string) error {
-	_, err := c.stores.Delete(ctx, storeID, secrets_store.StoreDeleteParams{AccountID: cloudflare.F(accountID), Force: cloudflare.F(true)})
+	_, err := c.stores.Delete(ctx, storeID, secrets_store.StoreDeleteParams{AccountID: sdk.String(accountID), Force: sdk.Bool(true)})
 	return gone(err, saysNoStore)
 }
 
@@ -156,7 +156,7 @@ func secretOf(storeID, raw string) Secret {
 
 // List returns the store's secrets by name.
 func (c *Client) List(ctx context.Context, accountID, storeID string) ([]Secret, error) {
-	found, err := session.All(ctx, c.stores.Secrets.ListAutoPaging(ctx, storeID, secrets_store.StoreSecretListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(perPage))}))
+	found, err := session.All(ctx, c.stores.Secrets.ListAutoPaging(ctx, storeID, secrets_store.StoreSecretListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(perPage))}))
 	if err != nil {
 		return nil, err
 	}
@@ -170,7 +170,7 @@ func (c *Client) List(ctx context.Context, accountID, storeID string) ([]Secret,
 
 // Get returns the secret id.
 func (c *Client) Get(ctx context.Context, accountID, storeID, id string) (Secret, error) {
-	s, err := c.stores.Secrets.Get(ctx, storeID, id, secrets_store.StoreSecretGetParams{AccountID: cloudflare.F(accountID)})
+	s, err := c.stores.Secrets.Get(ctx, storeID, id, secrets_store.StoreSecretGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Secret{}, err
 	}
@@ -199,14 +199,14 @@ func madeOf(storeID, raw string) (Secret, error) {
 
 // Create adds a secret to the store by the name, comment and scopes of s. Cloudflare refuses a name the account has already, see NameTaken.
 func (c *Client) Create(ctx context.Context, accountID, storeID string, s Secret, value string) (Secret, error) {
-	body := secrets_store.StoreSecretNewParamsBody{Name: cloudflare.F(s.Name), Value: cloudflare.F(value)}
+	body := secrets_store.StoreSecretNewParamsBody{Name: sdk.String(s.Name), Value: sdk.String(value)}
 	if s.Comment != "" {
-		body.Comment = cloudflare.F(s.Comment)
+		body.Comment = sdk.String(s.Comment)
 	}
 	if s.Scopes != nil {
-		body.Scopes = cloudflare.F(scopesOf[secrets_store.StoreSecretNewParamsBodyScope](s.Scopes))
+		body.Scopes.Value, body.Scopes.Present = scopesOf[secrets_store.StoreSecretNewParamsBodyScope](s.Scopes), true
 	}
-	made, err := c.stores.Secrets.New(ctx, storeID, secrets_store.StoreSecretNewParams{AccountID: cloudflare.F(accountID), Body: []secrets_store.StoreSecretNewParamsBody{body}}, session.Once())
+	made, err := c.stores.Secrets.New(ctx, storeID, secrets_store.StoreSecretNewParams{AccountID: sdk.String(accountID), Body: []secrets_store.StoreSecretNewParamsBody{body}}, session.Once())
 	if err != nil {
 		return Secret{}, err
 	}
@@ -218,12 +218,12 @@ func (c *Client) Create(ctx context.Context, accountID, storeID string, s Secret
 
 // Duplicate adds a secret with the value of the secret id, by the name, comment and scopes of s.
 func (c *Client) Duplicate(ctx context.Context, accountID, storeID, id string, s Secret) (Secret, error) {
-	params := secrets_store.StoreSecretDuplicateParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(s.Name)}
+	params := secrets_store.StoreSecretDuplicateParams{AccountID: sdk.String(accountID), Name: sdk.String(s.Name)}
 	if s.Comment != "" {
-		params.Comment = cloudflare.F(s.Comment)
+		params.Comment = sdk.String(s.Comment)
 	}
 	if s.Scopes != nil {
-		params.Scopes = cloudflare.F(scopesOf[secrets_store.StoreSecretDuplicateParamsScope](s.Scopes))
+		params.Scopes.Value, params.Scopes.Present = scopesOf[secrets_store.StoreSecretDuplicateParamsScope](s.Scopes), true
 	}
 	made, err := c.stores.Secrets.Duplicate(ctx, storeID, id, params, session.Once())
 	if err != nil {
@@ -243,14 +243,14 @@ func (c *Client) Update(ctx context.Context, accountID, storeID, id string, chan
 	if err := change(&next); err != nil {
 		return Secret{}, err
 	}
-	params := secrets_store.StoreSecretEditParams{AccountID: cloudflare.F(accountID)}
+	params := secrets_store.StoreSecretEditParams{AccountID: sdk.String(accountID)}
 	if next.Comment != now.Comment {
-		params.Comment = cloudflare.F(next.Comment)
+		params.Comment = sdk.String(next.Comment)
 	}
 	if !SameScopes(next.Scopes, now.Scopes) {
-		params.Scopes = cloudflare.F(scopesOf[secrets_store.StoreSecretEditParamsScope](next.Scopes))
+		params.Scopes.Value, params.Scopes.Present = scopesOf[secrets_store.StoreSecretEditParamsScope](next.Scopes), true
 		if next.Scopes == nil {
-			params.Scopes = cloudflare.Null[[]secrets_store.StoreSecretEditParamsScope]()
+			params.Scopes.Null, params.Scopes.Present = true, true
 		}
 	}
 	if !params.Comment.Present && !params.Scopes.Present {
@@ -261,7 +261,7 @@ func (c *Client) Update(ctx context.Context, accountID, storeID, id string, chan
 
 // Rotate gives the secret id another value, which all that use it get from then on.
 func (c *Client) Rotate(ctx context.Context, accountID, storeID, id, value string) (Secret, error) {
-	return c.edit(ctx, storeID, id, secrets_store.StoreSecretEditParams{AccountID: cloudflare.F(accountID), Value: cloudflare.F(value)}, session.Once())
+	return c.edit(ctx, storeID, id, secrets_store.StoreSecretEditParams{AccountID: sdk.String(accountID), Value: sdk.String(value)}, session.Once())
 }
 
 func (c *Client) edit(ctx context.Context, storeID, id string, params secrets_store.StoreSecretEditParams, options ...option.RequestOption) (Secret, error) {
@@ -274,13 +274,13 @@ func (c *Client) edit(ctx context.Context, storeID, id string, params secrets_st
 
 // Delete removes the secret id, which stops working wherever it is used.
 func (c *Client) Delete(ctx context.Context, accountID, storeID, id string) error {
-	_, err := c.stores.Secrets.Delete(ctx, storeID, id, secrets_store.StoreSecretDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.stores.Secrets.Delete(ctx, storeID, id, secrets_store.StoreSecretDeleteParams{AccountID: sdk.String(accountID)})
 	return gone(err, saysNoSecret)
 }
 
 // Quota returns how many secrets the account has of those it may have.
 func (c *Client) Quota(ctx context.Context, accountID string) (Quota, error) {
-	q, err := c.quota.Get(ctx, secrets_store.QuotaGetParams{AccountID: cloudflare.F(accountID)})
+	q, err := c.quota.Get(ctx, secrets_store.QuotaGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Quota{}, err
 	}

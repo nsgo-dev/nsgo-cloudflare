@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -99,7 +99,7 @@ func (c *Client) identity(ctx context.Context, accountID, script string) (string
 
 // devHost is the script's address on workers.dev, empty while the account has no subdomain.
 func (c *Client) devHost(ctx context.Context, accountID, script string) (string, error) {
-	account, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	account, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: sdk.String(accountID)})
 	if session.KindOf(err) == session.KindNotFound {
 		return "", nil
 	}

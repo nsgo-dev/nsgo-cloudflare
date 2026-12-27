@@ -3,10 +3,10 @@ package dns
 import (
 	"context"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -32,31 +32,31 @@ func (c *Client) Batch(ctx context.Context, zoneID string, deletes []string, cha
 
 // batch is Batch, and returns the records it changed.
 func (c *Client) batch(ctx context.Context, zoneID string, deletes []string, changes []Change) ([]Record, error) {
-	params := cfdns.RecordBatchParams{ZoneID: cloudflare.F(zoneID)}
+	params := cfdns.RecordBatchParams{ZoneID: sdk.String(zoneID)}
 	if len(deletes) > 0 {
 		gone := make([]cfdns.RecordBatchParamsDelete, len(deletes))
 		for i, id := range deletes {
-			gone[i].ID = cloudflare.F(id)
+			gone[i].ID = sdk.String(id)
 		}
-		params.Deletes = cloudflare.F(gone)
+		params.Deletes.Value, params.Deletes.Present = gone, true
 	}
 	if len(changes) > 0 {
 		patches := make([]cfdns.BatchPatchUnionParam, len(changes))
 		for i, one := range changes {
 			// The SDK has a type for each type of record, which differ in nothing of this.
-			patch := cfdns.BatchPatchARecordParam{ID: cloudflare.F(one.ID)}
+			patch := cfdns.BatchPatchARecordParam{ID: sdk.String(one.ID)}
 			if one.Proxied != nil {
-				patch.Proxied = cloudflare.F(*one.Proxied)
+				patch.Proxied = sdk.Bool(*one.Proxied)
 			}
 			if one.TTL != nil {
-				patch.TTL = cloudflare.F(cfdns.TTL(*one.TTL))
+				patch.TTL.Value, patch.TTL.Present = cfdns.TTL(*one.TTL), true
 			}
 			if one.Content != nil {
-				patch.Content = cloudflare.F(*one.Content)
+				patch.Content = sdk.String(*one.Content)
 			}
 			patches[i] = patch
 		}
-		params.Patches = cloudflare.F(patches)
+		params.Patches.Value, params.Patches.Present = patches, true
 	}
 	// Sent again after a lost answer, it would be refused for the records the first one deleted.
 	var done struct {

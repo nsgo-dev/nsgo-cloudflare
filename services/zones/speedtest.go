@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/speed"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -119,7 +119,7 @@ func SpeedAddress(typed string) (address, host string) {
 
 // SpeedQuota returns what the zone may still test.
 func (c *Client) SpeedQuota(ctx context.Context, zoneID string) (SpeedQuota, error) {
-	a, err := c.speed.Availabilities.List(ctx, speed.AvailabilityListParams{ZoneID: cloudflare.F(zoneID)})
+	a, err := c.speed.Availabilities.List(ctx, speed.AvailabilityListParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return SpeedQuota{}, err
 	}
@@ -132,7 +132,7 @@ func (c *Client) SpeedQuota(ctx context.Context, zoneID string) (SpeedQuota, err
 
 // TestedPages returns the zone's pages that were tested, a page once for each region.
 func (c *Client) TestedPages(ctx context.Context, zoneID string) ([]TestedPage, error) {
-	list, err := session.All(ctx, c.speed.Pages.ListAutoPaging(ctx, speed.PageListParams{ZoneID: cloudflare.F(zoneID)}))
+	list, err := session.All(ctx, c.speed.Pages.ListAutoPaging(ctx, speed.PageListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,9 @@ const speedTestsPerPage = 50
 // SpeedTests returns the tests of the page address from region, the newest first, 50 for each number from 1 on; more reports whether others may follow.
 func (c *Client) SpeedTests(ctx context.Context, zoneID, address, region string, number int) (tests []SpeedTest, more bool, err error) {
 	// The SDK puts the address into the path as it is.
-	found, err := c.speed.Pages.Tests.List(ctx, url.PathEscape(address), speed.PageTestListParams{ZoneID: cloudflare.F(zoneID), Region: cloudflare.F(speed.PageTestListParamsRegion(region)), Page: cloudflare.F(int64(number)), PerPage: cloudflare.F(int64(speedTestsPerPage))})
+	params := speed.PageTestListParams{ZoneID: sdk.String(zoneID), Page: sdk.Int(int64(number)), PerPage: sdk.Int(int64(speedTestsPerPage))}
+	params.Region.Value, params.Region.Present = speed.PageTestListParamsRegion(region), true
+	found, err := c.speed.Pages.Tests.List(ctx, url.PathEscape(address), params)
 	if err != nil {
 		return nil, false, err
 	}
@@ -158,7 +160,9 @@ func (c *Client) SpeedTests(ctx context.Context, zoneID, address, region string,
 
 // TestSpeed starts a test of the page address from region, which takes a minute or so and counts against the plan's.
 func (c *Client) TestSpeed(ctx context.Context, zoneID, address, region string) (SpeedTest, error) {
-	t, err := c.speed.Pages.Tests.New(ctx, url.PathEscape(address), speed.PageTestNewParams{ZoneID: cloudflare.F(zoneID), Region: cloudflare.F(speed.PageTestNewParamsRegion(region))}, session.Once())
+	params := speed.PageTestNewParams{ZoneID: sdk.String(zoneID)}
+	params.Region.Value, params.Region.Present = speed.PageTestNewParamsRegion(region), true
+	t, err := c.speed.Pages.Tests.New(ctx, url.PathEscape(address), params, session.Once())
 	if err != nil {
 		return SpeedTest{}, err
 	}
@@ -167,7 +171,10 @@ func (c *Client) TestSpeed(ctx context.Context, zoneID, address, region string) 
 
 // RepeatSpeedTest has Cloudflare test the page address from region every day or week, and returns the first of those tests.
 func (c *Client) RepeatSpeedTest(ctx context.Context, zoneID, address, region, every string) (SpeedTest, error) {
-	s, err := c.speed.Schedule.New(ctx, url.PathEscape(address), speed.ScheduleNewParams{ZoneID: cloudflare.F(zoneID), Region: cloudflare.F(speed.ScheduleNewParamsRegion(region)), Frequency: cloudflare.F(speed.ScheduleNewParamsFrequency(every))}, session.Once())
+	params := speed.ScheduleNewParams{ZoneID: sdk.String(zoneID)}
+	params.Region.Value, params.Region.Present = speed.ScheduleNewParamsRegion(region), true
+	params.Frequency.Value, params.Frequency.Present = speed.ScheduleNewParamsFrequency(every), true
+	s, err := c.speed.Schedule.New(ctx, url.PathEscape(address), params, session.Once())
 	if err != nil {
 		return SpeedTest{}, err
 	}
@@ -176,6 +183,8 @@ func (c *Client) RepeatSpeedTest(ctx context.Context, zoneID, address, region, e
 
 // StopSpeedTest ends what RepeatSpeedTest began. The tests so far stay.
 func (c *Client) StopSpeedTest(ctx context.Context, zoneID, address, region string) error {
-	_, err := c.speed.Schedule.Delete(ctx, url.PathEscape(address), speed.ScheduleDeleteParams{ZoneID: cloudflare.F(zoneID), Region: cloudflare.F(speed.ScheduleDeleteParamsRegion(region))})
+	params := speed.ScheduleDeleteParams{ZoneID: sdk.String(zoneID)}
+	params.Region.Value, params.Region.Present = speed.ScheduleDeleteParamsRegion(region), true
+	_, err := c.speed.Schedule.Delete(ctx, url.PathEscape(address), params)
 	return session.Gone(err)
 }

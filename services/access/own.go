@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -49,7 +49,7 @@ func (c *Client) UpdateAppPolicy(ctx context.Context, accountID, appID, id strin
 
 // DeleteAppPolicy removes the policy id that belongs to the application appID.
 func (c *Client) DeleteAppPolicy(ctx context.Context, accountID, appID, id string) error {
-	_, err := c.own.Delete(ctx, appID, id, zero_trust.AccessApplicationPolicyDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.own.Delete(ctx, appID, id, zero_trust.AccessApplicationPolicyDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

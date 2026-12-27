@@ -16,9 +16,9 @@ import (
 	"path"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // Assets are the files a Worker serves as they are, such as a site's pages, styles and images.
@@ -188,7 +188,9 @@ func (c *Client) uploadAssets(ctx context.Context, accountID, script string, a *
 			return "", err
 		}
 		// The SDK's own form leaves out the files' types.
-		done, err := service.New(ctx, cfworkers.AssetUploadNewParams{AccountID: cloudflare.F(accountID), Base64: cloudflare.F(cfworkers.AssetUploadNewParamsBase64True)}, option.WithRequestBody(contentType, body))
+		params := cfworkers.AssetUploadNewParams{AccountID: sdk.String(accountID)}
+		params.Base64.Value, params.Base64.Present = cfworkers.AssetUploadNewParamsBase64True, true
+		done, err := service.New(ctx, params, option.WithRequestBody(contentType, body))
 		if err != nil {
 			return "", err
 		}

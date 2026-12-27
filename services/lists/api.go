@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfrules "github.com/cloudflare/cloudflare-go/v7/rules"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -204,30 +204,32 @@ func itemOf(raw string) Item {
 
 // body is i as Cloudflare takes it into a list of kind.
 func (i Item) body(kind Kind) cfrules.ListItemNewParamsBody {
-	b := cfrules.ListItemNewParamsBody{Comment: cloudflare.F(i.Comment)}
+	b := cfrules.ListItemNewParamsBody{Comment: sdk.String(i.Comment)}
 	switch kind {
 	case IPs:
-		b.IP = cloudflare.F(i.Value)
+		b.IP = sdk.String(i.Value)
 	case ASNs:
 		n, _ := strconv.ParseInt(i.Value, 10, 64)
-		b.ASN = cloudflare.F(n)
+		b.ASN = sdk.Int(n)
 	case Hostnames:
-		h := cfrules.HostnameParam{URLHostname: cloudflare.F(i.Value)}
+		h := cfrules.HostnameParam{URLHostname: sdk.String(i.Value)}
 		if strings.HasPrefix(i.Value, "*.") {
-			h.ExcludeExactHostname = cloudflare.F(!i.Apex)
+			h.ExcludeExactHostname = sdk.Bool(!i.Apex)
 		}
-		b.Hostname = cloudflare.F(h)
+		b.Hostname.Value, b.Hostname.Present = h, true
 	case Redirects:
 		r := i.Redirect
-		b.Redirect = cloudflare.F(cfrules.RedirectParam{SourceURL: cloudflare.F(i.Value), TargetURL: cloudflare.F(r.Target), StatusCode: cloudflare.F(cfrules.RedirectStatusCode(r.Status)),
-			PreserveQueryString: cloudflare.F(r.KeepQuery), IncludeSubdomains: cloudflare.F(r.Subdomains), SubpathMatching: cloudflare.F(r.Subpaths), PreservePathSuffix: cloudflare.F(r.KeepPath)})
+		param := cfrules.RedirectParam{SourceURL: sdk.String(i.Value), TargetURL: sdk.String(r.Target),
+			PreserveQueryString: sdk.Bool(r.KeepQuery), IncludeSubdomains: sdk.Bool(r.Subdomains), SubpathMatching: sdk.Bool(r.Subpaths), PreservePathSuffix: sdk.Bool(r.KeepPath)}
+		param.StatusCode.Value, param.StatusCode.Present = cfrules.RedirectStatusCode(r.Status), true
+		b.Redirect.Value, b.Redirect.Present = param, true
 	}
 	return b
 }
 
 // Lists returns every list of the account, by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
-	found, err := session.All(ctx, c.lists.ListAutoPaging(ctx, cfrules.ListListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.lists.ListAutoPaging(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +243,9 @@ func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
 
 // Create makes an empty list with l's name, kind and description.
 func (c *Client) Create(ctx context.Context, accountID string, l List) (List, error) {
-	made, err := c.lists.New(ctx, cfrules.ListNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(l.Name), Kind: cloudflare.F(cfrules.ListNewParamsKind(l.Kind)), Description: cloudflare.F(l.Description)}, session.Once())
+	params := cfrules.ListNewParams{AccountID: sdk.String(accountID), Name: sdk.String(l.Name), Description: sdk.String(l.Description)}
+	params.Kind.Value, params.Kind.Present = cfrules.ListNewParamsKind(l.Kind), true
+	made, err := c.lists.New(ctx, params, session.Once())
 	if err != nil {
 		return List{}, err
 	}
@@ -250,13 +254,13 @@ func (c *Client) Create(ctx context.Context, accountID string, l List) (List, er
 
 // Describe changes a list's description, which is all of a list that can be changed beside its items.
 func (c *Client) Describe(ctx context.Context, accountID, listID, description string) error {
-	_, err := c.lists.Update(ctx, listID, cfrules.ListUpdateParams{AccountID: cloudflare.F(accountID), Description: cloudflare.F(description)})
+	_, err := c.lists.Update(ctx, listID, cfrules.ListUpdateParams{AccountID: sdk.String(accountID), Description: sdk.String(description)})
 	return err
 }
 
 // Delete removes a list with its items. Cloudflare refuses that while a rule names the list, even one that is off.
 func (c *Client) Delete(ctx context.Context, accountID, listID string) error {
-	_, err := c.lists.Delete(ctx, listID, cfrules.ListDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.lists.Delete(ctx, listID, cfrules.ListDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -264,12 +268,12 @@ func (c *Client) Delete(ctx context.Context, accountID, listID string) error {
 func (c *Client) Items(ctx context.Context, accountID, listID string, q Query) (Page, error) {
 	page := Page{Items: []Item{}, Cursor: q.Cursor}
 	for {
-		params := cfrules.ListItemListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](MaxPage)}
+		params := cfrules.ListItemListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(MaxPage)}
 		if q.Search != "" {
-			params.Search = cloudflare.F(q.Search)
+			params.Search = sdk.String(q.Search)
 		}
 		if page.Cursor != "" {
-			params.Cursor = cloudflare.F(page.Cursor)
+			params.Cursor = sdk.String(page.Cursor)
 		}
 		r, err := c.lists.Items.List(ctx, listID, params)
 		if err != nil {
@@ -295,7 +299,7 @@ func (c *Client) Add(ctx context.Context, accountID, listID string, kind Kind, i
 	for i := range items {
 		body[i] = items[i].body(kind)
 	}
-	op, err := c.lists.Items.New(ctx, listID, cfrules.ListItemNewParams{AccountID: cloudflare.F(accountID), Body: body}, session.Once())
+	op, err := c.lists.Items.New(ctx, listID, cfrules.ListItemNewParams{AccountID: sdk.String(accountID), Body: body}, session.Once())
 	if err != nil {
 		return err
 	}
@@ -307,7 +311,7 @@ var errNoItem = errors.New("Cloudflare's answer cannot be read: it leaves out th
 
 // Update reads the item id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays. Its Value names it to Cloudflare and stays too. An error of change saves nothing.
 func (c *Client) Update(ctx context.Context, accountID, listID string, kind Kind, id string, change func(*Item) error) error {
-	now, err := c.lists.Items.Get(ctx, listID, id, cfrules.ListItemGetParams{AccountID: cloudflare.F(accountID)})
+	now, err := c.lists.Items.Get(ctx, listID, id, cfrules.ListItemGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return err
 	}
@@ -327,9 +331,11 @@ func (c *Client) Update(ctx context.Context, accountID, listID string, kind Kind
 func (c *Client) Remove(ctx context.Context, accountID, listID string, ids []string) error {
 	items := make([]cfrules.ListItemDeleteParamsItem, len(ids))
 	for i, id := range ids {
-		items[i].ID = cloudflare.F(id)
+		items[i].ID = sdk.String(id)
 	}
-	op, err := c.lists.Items.Delete(ctx, listID, cfrules.ListItemDeleteParams{AccountID: cloudflare.F(accountID), Items: cloudflare.F(items)}, session.Once())
+	params := cfrules.ListItemDeleteParams{AccountID: sdk.String(accountID)}
+	params.Items.Value, params.Items.Present = items, true
+	op, err := c.lists.Items.Delete(ctx, listID, params, session.Once())
 	if err != nil {
 		return session.Gone(err)
 	}
@@ -345,7 +351,7 @@ const (
 // wait returns once the bulk operation id has ended, with an *OperationError when it failed or how it ended cannot be learned.
 func (c *Client) wait(ctx context.Context, accountID, id string) error {
 	for pause := firstPause; ; pause = min(pause*2, lastPause) {
-		op, err := c.lists.BulkOperations.Get(ctx, id, cfrules.ListBulkOperationGetParams{AccountID: cloudflare.F(accountID)})
+		op, err := c.lists.BulkOperations.Get(ctx, id, cfrules.ListBulkOperationGetParams{AccountID: sdk.String(accountID)})
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}

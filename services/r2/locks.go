@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // What the Type of a Retention can be.
@@ -50,7 +50,7 @@ var (
 // Locks returns the bucket's lock rules.
 func (c *Client) Locks(ctx context.Context, accountID string, bucket Ref) (Rules[LockRule], error) {
 	var got rulesJSON
-	if _, err := c.buckets.Locks.Get(ctx, bucket.path(), cfr2.BucketLockGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
+	if _, err := c.buckets.Locks.Get(ctx, bucket.path(), cfr2.BucketLockGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
 		return Rules[LockRule]{}, err
 	}
 	return parseRules[LockRule](got.Result.Rules)
@@ -62,7 +62,7 @@ func (c *Client) SetLocks(ctx context.Context, accountID string, bucket Ref, rul
 	if err != nil {
 		return err
 	}
-	_, err = c.buckets.Locks.Update(ctx, bucket.path(), cfr2.BucketLockUpdateParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
+	_, err = c.buckets.Locks.Update(ctx, bucket.path(), cfr2.BucketLockUpdateParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 	return err
 }
 

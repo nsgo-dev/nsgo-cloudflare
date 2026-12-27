@@ -13,9 +13,9 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -115,8 +115,9 @@ func (c *Client) Logs(ctx context.Context, accountID, id string, o LogOptions, o
 
 // follow makes one connection and yields its lines until it drops.
 func (c *Client) follow(ctx context.Context, accountID, id string, o LogOptions, live func(), yield func(LogLine) bool) error {
-	token, err := c.tunnels.Management.New(ctx, id, zero_trust.TunnelCloudflaredManagementNewParams{AccountID: cloudflare.F(accountID),
-		Resources: cloudflare.F([]zero_trust.TunnelCloudflaredManagementNewParamsResource{zero_trust.TunnelCloudflaredManagementNewParamsResourceLogs})})
+	params := zero_trust.TunnelCloudflaredManagementNewParams{AccountID: sdk.String(accountID)}
+	params.Resources.Value, params.Resources.Present = []zero_trust.TunnelCloudflaredManagementNewParamsResource{zero_trust.TunnelCloudflaredManagementNewParamsResourceLogs}, true
+	token, err := c.tunnels.Management.New(ctx, id, params)
 	if err != nil {
 		return err
 	}

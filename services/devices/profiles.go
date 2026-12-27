@@ -11,12 +11,12 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/order"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -116,7 +116,7 @@ func changes(old, next map[string]any) map[string]any {
 
 // Profiles returns the account's profiles in the order a device tries them, the default one last.
 func (c *Client) Profiles(ctx context.Context, accountID string) ([]Profile, error) {
-	found, err := keep.All(ctx, c.profiles.ListAutoPaging(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: cloudflare.F(accountID)}), "policy_id", func(p zero_trust.SettingsPolicy) string { return p.JSON.RawJSON() })
+	found, err := keep.All(ctx, c.profiles.ListAutoPaging(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}), "policy_id", func(p zero_trust.SettingsPolicy) string { return p.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +261,7 @@ func (c *Client) DeleteProfile(ctx context.Context, accountID, id string) error 
 	if id == "" {
 		return errors.New("devices: the default profile cannot be deleted")
 	}
-	_, err := c.profiles.Delete(ctx, id, zero_trust.DevicePolicyCustomDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.profiles.Delete(ctx, id, zero_trust.DevicePolicyCustomDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

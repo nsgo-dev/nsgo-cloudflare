@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	cfauth "github.com/cloudflare/cloudflare-go/v7/email_auth"
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
@@ -20,6 +19,7 @@ import (
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -183,22 +183,22 @@ func settingsOf(s *cfemail.Settings, err error) (Settings, error) {
 
 // Settings returns the state of the zone's Email Routing.
 func (c *Client) Settings(ctx context.Context, zoneID string) (Settings, error) {
-	return settingsOf(c.routing.Get(ctx, cfemail.EmailRoutingGetParams{ZoneID: cloudflare.F(zoneID)}))
+	return settingsOf(c.routing.Get(ctx, cfemail.EmailRoutingGetParams{ZoneID: sdk.String(zoneID)}))
 }
 
 // Enable turns Email Routing on: it adds the DNS records that are missing and locks them all. On a zone that has it on already, it does so again. Cloudflare refuses while the zone has the MX records of another provider, and leaves an SPF record that is there as it is.
 func (c *Client) Enable(ctx context.Context, zoneID string) (Settings, error) {
-	return settingsOf(c.routing.DNS.New(ctx, cfemail.DNSNewParams{ZoneID: cloudflare.F(zoneID)}, session.Once()))
+	return settingsOf(c.routing.DNS.New(ctx, cfemail.DNSNewParams{ZoneID: sdk.String(zoneID)}, session.Once()))
 }
 
 // Disable turns Email Routing off and deletes the DNS records it added, also those edited since to name another provider, after which no mail arrives until others take their place.
 func (c *Client) Disable(ctx context.Context, zoneID string) (Settings, error) {
-	return settingsOf(c.routing.DNS.Delete(ctx, cfemail.DNSDeleteParams{ZoneID: cloudflare.F(zoneID)}))
+	return settingsOf(c.routing.DNS.Delete(ctx, cfemail.DNSDeleteParams{ZoneID: sdk.String(zoneID)}))
 }
 
 // Unlock lets the routing's DNS records be edited and deleted, as for a move to another provider. Enable locks them again.
 func (c *Client) Unlock(ctx context.Context, zoneID string) (Settings, error) {
-	return settingsOf(c.routing.DNS.Edit(ctx, cfemail.DNSEditParams{ZoneID: cloudflare.F(zoneID)}))
+	return settingsOf(c.routing.DNS.Edit(ctx, cfemail.DNSEditParams{ZoneID: sdk.String(zoneID)}))
 }
 
 func ruleOf(r *cfemail.EmailRoutingRule) Rule {
@@ -225,7 +225,7 @@ func (c *Client) Rules(ctx context.Context, zoneID string) (Rules, error) {
 	if err != nil {
 		return Rules{}, err
 	}
-	found, err := session.All(ctx, c.routing.Rules.ListAutoPaging(ctx, cfemail.RuleListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F[float64](perPage)}))
+	found, err := session.All(ctx, c.routing.Rules.ListAutoPaging(ctx, cfemail.RuleListParams{ZoneID: sdk.String(zoneID), PerPage: sdk.Float(perPage)}))
 	if err != nil {
 		return Rules{}, err
 	}
@@ -241,27 +241,32 @@ func (c *Client) Rules(ctx context.Context, zoneID string) (Rules, error) {
 
 // CreateRule adds r, whose ID and Source are ignored, and returns it as Cloudflare keeps it. An address r forwards to must be verified.
 func (c *Client) CreateRule(ctx context.Context, zoneID string, r Rule) (Rule, error) {
-	p := cfemail.RuleNewParams{ZoneID: cloudflare.F(zoneID), Enabled: cloudflare.F(cfemail.RuleNewParamsEnabled(r.Enabled)), Priority: cloudflare.F(float64(r.Priority))}
+	p := cfemail.RuleNewParams{ZoneID: sdk.String(zoneID), Priority: sdk.Float(float64(r.Priority))}
+	p.Enabled.Value, p.Enabled.Present = cfemail.RuleNewParamsEnabled(r.Enabled), true
 	if r.Name != "" {
-		p.Name = cloudflare.F(r.Name)
+		p.Name = sdk.String(r.Name)
 	}
 	var matchers []cfemail.MatcherParam
 	for _, m := range r.Matchers {
-		one := cfemail.MatcherParam{Type: cloudflare.F(cfemail.MatcherType(m.Type))}
+		one := cfemail.MatcherParam{}
+		one.Type.Value, one.Type.Present = cfemail.MatcherType(m.Type), true
 		if m.Type == MatchLiteral {
-			one.Field, one.Value = cloudflare.F(cfemail.MatcherField(m.Field)), cloudflare.F(m.Value)
+			one.Field.Value, one.Field.Present = cfemail.MatcherField(m.Field), true
+			one.Value = sdk.String(m.Value)
 		}
 		matchers = append(matchers, one)
 	}
 	var actions []cfemail.ActionParam
 	for _, a := range r.Actions {
-		one := cfemail.ActionParam{Type: cloudflare.F(cfemail.ActionType(a.Type))}
+		one := cfemail.ActionParam{}
+		one.Type.Value, one.Type.Present = cfemail.ActionType(a.Type), true
 		if len(a.Value) > 0 {
-			one.Value = cloudflare.F(a.Value)
+			one.Value.Value, one.Value.Present = a.Value, true
 		}
 		actions = append(actions, one)
 	}
-	p.Matchers, p.Actions = cloudflare.F(matchers), cloudflare.F(actions)
+	p.Matchers.Value, p.Matchers.Present = matchers, true
+	p.Actions.Value, p.Actions.Present = actions, true
 	made, err := c.routing.Rules.New(ctx, p, session.Once())
 	if err != nil {
 		return Rule{}, err
@@ -275,7 +280,7 @@ func rulesPath(zoneID, id string) string {
 
 // UpdateRule reads the rule id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Rule does not hold. An error of change saves nothing.
 func (c *Client) UpdateRule(ctx context.Context, zoneID, id string, change func(*Rule) error) (Rule, error) {
-	now, err := c.routing.Rules.Get(ctx, id, cfemail.RuleGetParams{ZoneID: cloudflare.F(zoneID)})
+	now, err := c.routing.Rules.Get(ctx, id, cfemail.RuleGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return Rule{}, err
 	}
@@ -284,7 +289,7 @@ func (c *Client) UpdateRule(ctx context.Context, zoneID, id string, change func(
 
 // catchAll returns the catch-all rule, and it as Cloudflare wrote it.
 func (c *Client) catchAll(ctx context.Context, zoneID string) (Rule, string, error) {
-	now, err := c.routing.Rules.CatchAlls.Get(ctx, cfemail.RuleCatchAllGetParams{ZoneID: cloudflare.F(zoneID)})
+	now, err := c.routing.Rules.CatchAlls.Get(ctx, cfemail.RuleCatchAllGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return Rule{}, "", err
 	}
@@ -352,7 +357,7 @@ func (c *Client) save(ctx context.Context, path string, old Rule, raw string, ch
 
 // DeleteRule removes the rule id, whose mail the catch-all rule then takes.
 func (c *Client) DeleteRule(ctx context.Context, zoneID, id string) error {
-	_, err := c.routing.Rules.Delete(ctx, id, cfemail.RuleDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.routing.Rules.Delete(ctx, id, cfemail.RuleDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 
@@ -362,7 +367,9 @@ func (c *Client) Addresses(ctx context.Context, accountID string) ([]Address, er
 	index := map[string]int{}
 	// Left out, the filter means the verified ones, says the documentation. The others come first: one confirmed between the two requests is then in both answers rather than in none.
 	for _, verified := range []bool{false, true} {
-		found, err := session.All(ctx, c.addresses.ListAutoPaging(ctx, cfemail.AddressListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[float64](perPage), Verified: cloudflare.F(cfemail.AddressListParamsVerified(verified))}))
+		params := cfemail.AddressListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}
+		params.Verified.Value, params.Verified.Present = cfemail.AddressListParamsVerified(verified), true
+		found, err := session.All(ctx, c.addresses.ListAutoPaging(ctx, params))
 		if err != nil {
 			return nil, err
 		}
@@ -388,7 +395,7 @@ func addressOf(a *cfemail.Address) Address {
 
 // AddAddress adds a destination address to the account. Cloudflare mails it a link, and rules can forward to it once that is followed.
 func (c *Client) AddAddress(ctx context.Context, accountID, email string) (Address, error) {
-	made, err := c.addresses.New(ctx, cfemail.AddressNewParams{AccountID: cloudflare.F(accountID), Email: cloudflare.F(email)}, session.Once())
+	made, err := c.addresses.New(ctx, cfemail.AddressNewParams{AccountID: sdk.String(accountID), Email: sdk.String(email)}, session.Once())
 	if err != nil {
 		return Address{}, err
 	}
@@ -397,7 +404,7 @@ func (c *Client) AddAddress(ctx context.Context, accountID, email string) (Addre
 
 // DeleteAddress removes the destination address id from the account. Cloudflare disables the rules that forward to it, in every zone, and refuses while the address is some minutes old.
 func (c *Client) DeleteAddress(ctx context.Context, accountID, id string) error {
-	_, err := c.addresses.Delete(ctx, id, cfemail.AddressDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.addresses.Delete(ctx, id, cfemail.AddressDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -409,7 +416,7 @@ func (c *Client) Scripts(ctx context.Context, accountID string) ([]Script, error
 			Handlers []string `json:"handlers"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
 	list := make([]Script, len(page.Result))

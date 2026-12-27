@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/custom_certificates"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -43,7 +43,7 @@ func customCertificateOf(c *custom_certificates.CustomCertificate) CustomCertifi
 
 // CustomCertificates returns the certificates uploaded to the zone, those that expire first at the top. Only the Business and Enterprise plans take any.
 func (c *Client) CustomCertificates(ctx context.Context, zoneID string) ([]CustomCertificate, error) {
-	found, err := session.All(ctx, c.custom.ListAutoPaging(ctx, custom_certificates.CustomCertificateListParams{ZoneID: cloudflare.F(zoneID)}))
+	found, err := session.All(ctx, c.custom.ListAutoPaging(ctx, custom_certificates.CustomCertificateListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -115,6 +115,6 @@ func onlyKey(text string) string {
 
 // DeleteCustomCertificate removes an uploaded certificate: its hosts get another one that covers them, or HTTPS fails for them.
 func (c *Client) DeleteCustomCertificate(ctx context.Context, zoneID, id string) error {
-	_, err := c.custom.Delete(ctx, id, custom_certificates.CustomCertificateDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.custom.Delete(ctx, id, custom_certificates.CustomCertificateDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }

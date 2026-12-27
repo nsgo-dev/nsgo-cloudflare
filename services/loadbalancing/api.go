@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/load_balancers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -332,19 +332,19 @@ func (m Monitor) wire(raw object) object {
 
 // Balancers returns the zone's load balancers by name.
 func (c *Client) Balancers(ctx context.Context, zoneID string) ([]Balancer, error) {
-	found, err := session.All(ctx, c.balancers.ListAutoPaging(ctx, load_balancers.LoadBalancerListParams{ZoneID: cloudflare.F(zoneID)}))
+	found, err := session.All(ctx, c.balancers.ListAutoPaging(ctx, load_balancers.LoadBalancerListParams{ZoneID: sdk.String(zoneID)}))
 	return listOf(found, balancerOf, func(b Balancer) string { return b.Name }, err)
 }
 
 // Pools returns the account's pools by name.
 func (c *Client) Pools(ctx context.Context, accountID string) ([]Pool, error) {
-	found, err := session.All(ctx, c.pools.ListAutoPaging(ctx, load_balancers.PoolListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.pools.ListAutoPaging(ctx, load_balancers.PoolListParams{AccountID: sdk.String(accountID)}))
 	return listOf(found, poolOf, func(p Pool) string { return p.Name }, err)
 }
 
 // Monitors returns the account's monitors by description.
 func (c *Client) Monitors(ctx context.Context, accountID string) ([]Monitor, error) {
-	found, err := session.All(ctx, c.monitors.ListAutoPaging(ctx, load_balancers.MonitorListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.monitors.ListAutoPaging(ctx, load_balancers.MonitorListParams{AccountID: sdk.String(accountID)}))
 	return listOf(found, monitorOf, func(m Monitor) string { return m.Description }, err)
 }
 
@@ -424,7 +424,7 @@ func (c *Client) UpdateBalancer(ctx context.Context, zoneID, id string, change f
 
 // DeleteBalancer removes the load balancer id. Its pools stay.
 func (c *Client) DeleteBalancer(ctx context.Context, zoneID, id string) error {
-	_, err := c.balancers.Delete(ctx, id, load_balancers.LoadBalancerDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.balancers.Delete(ctx, id, load_balancers.LoadBalancerDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 
@@ -440,7 +440,7 @@ func (c *Client) UpdatePool(ctx context.Context, accountID, id string, change fu
 
 // DeletePool removes the pool id. Cloudflare refuses while a load balancer uses it.
 func (c *Client) DeletePool(ctx context.Context, accountID, id string) error {
-	_, err := c.pools.Delete(ctx, id, load_balancers.PoolDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.pools.Delete(ctx, id, load_balancers.PoolDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -456,7 +456,7 @@ func (c *Client) UpdateMonitor(ctx context.Context, accountID, id string, change
 
 // DeleteMonitor removes the monitor id. Cloudflare refuses while a pool uses it.
 func (c *Client) DeleteMonitor(ctx context.Context, accountID, id string) error {
-	_, err := c.monitors.Delete(ctx, id, load_balancers.MonitorDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.monitors.Delete(ctx, id, load_balancers.MonitorDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

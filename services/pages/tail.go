@@ -7,9 +7,9 @@ import (
 	"iter"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -81,7 +81,9 @@ func (c *Client) Tail(ctx context.Context, accountID, project, deploymentID stri
 	return func(yield func(Run, error) bool) {
 		source := tail.Source{
 			New: func(ctx context.Context) (tail.Made, error) {
-				made, err := c.projects.Deployments.Tails.New(ctx, project, deploymentID, cfpages.ProjectDeploymentTailNewParams{AccountID: cloudflare.F(accountID), Filters: cloudflare.F([]map[string]any{})}, session.Once())
+				params := cfpages.ProjectDeploymentTailNewParams{AccountID: sdk.String(accountID)}
+				params.Filters.Value, params.Filters.Present = []map[string]any{}, true
+				made, err := c.projects.Deployments.Tails.New(ctx, project, deploymentID, params, session.Once())
 				if err != nil {
 					return tail.Made{}, err
 				}
@@ -94,7 +96,7 @@ func (c *Client) Tail(ctx context.Context, accountID, project, deploymentID stri
 				return tail.Made{ID: made.ID, URL: made.URL, Expires: expires}, nil
 			},
 			Delete: func(ctx context.Context, id string) error {
-				_, err := c.projects.Deployments.Tails.Delete(ctx, project, deploymentID, id, cfpages.ProjectDeploymentTailDeleteParams{AccountID: cloudflare.F(accountID)})
+				_, err := c.projects.Deployments.Tails.Delete(ctx, project, deploymentID, id, cfpages.ProjectDeploymentTailDeleteParams{AccountID: sdk.String(accountID)})
 				return err
 			},
 			Dial: c.Dial, Upkeep: c.upkeep,

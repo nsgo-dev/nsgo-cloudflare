@@ -6,10 +6,10 @@ import (
 	"errors"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -85,7 +85,7 @@ func (c *Client) Tokens(ctx context.Context, accountID string) ([]ServiceToken, 
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(&page)); err != nil {
+		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -123,7 +123,7 @@ var errNoSecret = errors.New("Cloudflare returned no secret")
 
 // CreateToken adds a service token that is good for duration, such as "8760h" or Forever.
 func (c *Client) CreateToken(ctx context.Context, accountID, name, duration string) (Secret, error) {
-	made, err := c.tokens.New(ctx, zero_trust.AccessServiceTokenNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name), Duration: cloudflare.F(duration)}, session.Once())
+	made, err := c.tokens.New(ctx, zero_trust.AccessServiceTokenNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name), Duration: sdk.String(duration)}, session.Once())
 	if err != nil {
 		return Secret{}, err
 	}
@@ -135,9 +135,9 @@ func (c *Client) CreateToken(ctx context.Context, accountID, name, duration stri
 
 // RotateToken gives the service token id another secret. The old one works for keep longer, or stops at once when it is 0; Cloudflare refuses to keep one that Leaked.
 func (c *Client) RotateToken(ctx context.Context, accountID, id string, keep time.Duration) (Secret, error) {
-	p := zero_trust.AccessServiceTokenRotateParams{AccountID: cloudflare.F(accountID)}
+	p := zero_trust.AccessServiceTokenRotateParams{AccountID: sdk.String(accountID)}
 	if keep > 0 {
-		p.PreviousClientSecretExpiresAt = cloudflare.F(time.Now().Add(keep).UTC())
+		p.PreviousClientSecretExpiresAt.Value, p.PreviousClientSecretExpiresAt.Present = time.Now().Add(keep).UTC(), true
 	}
 	made, err := c.tokens.Rotate(ctx, id, p, session.Once())
 	if err != nil {
@@ -151,7 +151,7 @@ func (c *Client) RotateToken(ctx context.Context, accountID, id string, keep tim
 
 // RefreshToken makes the service token id good for its Duration from now on.
 func (c *Client) RefreshToken(ctx context.Context, accountID, id string) (ServiceToken, error) {
-	t, err := c.tokens.Refresh(ctx, id, zero_trust.AccessServiceTokenRefreshParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	t, err := c.tokens.Refresh(ctx, id, zero_trust.AccessServiceTokenRefreshParams{AccountID: sdk.String(accountID)}, session.Once())
 	if err != nil {
 		return ServiceToken{}, err
 	}
@@ -160,14 +160,14 @@ func (c *Client) RefreshToken(ctx context.Context, accountID, id string) (Servic
 
 // EnableToken lets the service token id in again, or keeps it out while on is false. Cloudflare refuses to enable one that Leaked.
 func (c *Client) EnableToken(ctx context.Context, accountID, id string, on bool) (ServiceToken, error) {
-	now, err := c.tokens.Get(ctx, id, zero_trust.AccessServiceTokenGetParams{AccountID: cloudflare.F(accountID)})
+	now, err := c.tokens.Get(ctx, id, zero_trust.AccessServiceTokenGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return ServiceToken{}, err
 	}
 	// Leaving out the name clears it, and sending the duration would make the token last that long from now. The tags let the token into applications.
-	p := zero_trust.AccessServiceTokenUpdateParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(now.Name), Enabled: cloudflare.F(on)}
+	p := zero_trust.AccessServiceTokenUpdateParams{AccountID: sdk.String(accountID), Name: sdk.String(now.Name), Enabled: sdk.Bool(on)}
 	if len(now.Tags) > 0 {
-		p.Tags = cloudflare.F(now.Tags)
+		p.Tags.Value, p.Tags.Present = now.Tags, true
 	}
 	t, err := c.tokens.Update(ctx, id, p)
 	if err != nil {
@@ -178,7 +178,7 @@ func (c *Client) EnableToken(ctx context.Context, accountID, id string, on bool)
 
 // DeleteToken removes the service token id. Cloudflare refuses while a policy names it, see InUse.
 func (c *Client) DeleteToken(ctx context.Context, accountID, id string) error {
-	_, err := c.tokens.Delete(ctx, id, zero_trust.AccessServiceTokenDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.tokens.Delete(ctx, id, zero_trust.AccessServiceTokenDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -217,13 +217,15 @@ type LoginQuery struct {
 
 // Logins returns a page of the account's login log. Fewer than LoginLimit are the last ones.
 func (c *Client) Logins(ctx context.Context, accountID string, q LoginQuery) ([]Login, error) {
-	p := zero_trust.AccessLogAccessRequestListParams{AccountID: cloudflare.F(accountID), Direction: cloudflare.F(zero_trust.AccessLogAccessRequestListParamsDirectionDesc),
-		Page: cloudflare.F(int64(max(q.Page, 1))), PerPage: cloudflare.F(int64(LoginLimit))}
+	p := zero_trust.AccessLogAccessRequestListParams{AccountID: sdk.String(accountID),
+		Page: sdk.Int(int64(max(q.Page, 1))), PerPage: sdk.Int(int64(LoginLimit))}
+	p.Direction.Value, p.Direction.Present = zero_trust.AccessLogAccessRequestListParamsDirectionDesc, true
 	if q.Email != "" {
-		p.Email, p.EmailOp = cloudflare.F(q.Email), cloudflare.F(zero_trust.AccessLogAccessRequestListParamsEmailOpContains)
+		p.Email = sdk.String(q.Email)
+		p.EmailOp.Value, p.EmailOp.Present = zero_trust.AccessLogAccessRequestListParamsEmailOpContains, true
 	}
 	if !q.Until.IsZero() {
-		p.Until = cloudflare.F(q.Until.UTC())
+		p.Until.Value, p.Until.Present = q.Until.UTC(), true
 	}
 	found, err := c.logs.List(ctx, p)
 	if err != nil || found == nil {
