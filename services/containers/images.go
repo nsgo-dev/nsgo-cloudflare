@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/containers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -46,7 +46,9 @@ const (
 
 // signIn makes a password that may do what can says, and returns what asks the registry with it.
 func (c *Client) signIn(ctx context.Context, accountID string, can ...permission) (func(method, address string) (*http.Response, []byte, error), error) {
-	made, err := c.login.Generate(ctx, registry, containers.RegistryCredentialGenerateParams{AccountID: cloudflare.F(accountID), ExpirationMinutes: cloudflare.F(int64(loginMinutes)), Permissions: cloudflare.F(can)})
+	params := containers.RegistryCredentialGenerateParams{AccountID: sdk.String(accountID), ExpirationMinutes: sdk.Int(int64(loginMinutes))}
+	params.Permissions.Value, params.Permissions.Present = can, true
+	made, err := c.login.Generate(ctx, registry, params)
 	if err != nil {
 		return nil, err
 	}

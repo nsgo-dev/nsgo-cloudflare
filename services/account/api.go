@@ -7,12 +7,12 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/memberships"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/user"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -103,7 +103,7 @@ func accountOf(a *accounts.Account) Account {
 
 // Account returns the account id with its settings.
 func (c *Client) Account(ctx context.Context, id string) (Account, error) {
-	a, err := c.accounts.Get(ctx, accounts.AccountGetParams{AccountID: cloudflare.F(id)})
+	a, err := c.accounts.Get(ctx, accounts.AccountGetParams{AccountID: sdk.String(id)})
 	if err != nil {
 		return Account{}, err
 	}
@@ -121,11 +121,13 @@ func (c *Client) UpdateAccount(ctx context.Context, id string, change func(*Acco
 		return Account{}, err
 	}
 	// A rule the request leaves out goes back to its default, which is off.
-	settings := accounts.AccountSettingsParam{EnforceTwofactor: cloudflare.F(a.TwoFactor)}
+	settings := accounts.AccountSettingsParam{EnforceTwofactor: sdk.Bool(a.TwoFactor)}
 	if a.AbuseContact != "" || old.AbuseContact != "" {
-		settings.AbuseContactEmail = cloudflare.F(a.AbuseContact)
+		settings.AbuseContactEmail = sdk.String(a.AbuseContact)
 	}
-	saved, err := c.accounts.Update(ctx, accounts.AccountUpdateParams{AccountID: cloudflare.F(id), Account: accounts.AccountParam{ID: cloudflare.F(id), Name: cloudflare.F(a.Name), Settings: cloudflare.F(settings)}})
+	param := accounts.AccountParam{ID: sdk.String(id), Name: sdk.String(a.Name)}
+	param.Settings.Value, param.Settings.Present = settings, true
+	saved, err := c.accounts.Update(ctx, accounts.AccountUpdateParams{AccountID: sdk.String(id), Account: param})
 	if err != nil {
 		return Account{}, err
 	}
@@ -162,7 +164,7 @@ func (c *Client) UpdateProfile(ctx context.Context, old, next Profile) (Profile,
 
 // Memberships returns the accounts the signed-in user is in, and the invitations they have not answered, both by the accounts' names.
 func (c *Client) Memberships(ctx context.Context) ([]Membership, []Invitation, error) {
-	found, err := session.All(ctx, c.memberships.ListAutoPaging(ctx, memberships.MembershipListParams{PerPage: cloudflare.F(50.0)}))
+	found, err := session.All(ctx, c.memberships.ListAutoPaging(ctx, memberships.MembershipListParams{PerPage: sdk.Float(50.0)}))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -213,14 +215,18 @@ func (c *Client) Answer(ctx context.Context, i Invitation, accept bool) error {
 		if accept {
 			status = memberships.MembershipUpdateParamsStatusAccepted
 		}
-		_, err := c.memberships.Update(ctx, i.membership, memberships.MembershipUpdateParams{Status: cloudflare.F(status)})
+		params := memberships.MembershipUpdateParams{}
+		params.Status.Value, params.Status.Present = status, true
+		_, err := c.memberships.Update(ctx, i.membership, params)
 		return err
 	}
 	status := user.InviteEditParamsStatusRejected
 	if accept {
 		status = user.InviteEditParamsStatusAccepted
 	}
-	_, err := c.invites.Edit(ctx, i.invite, user.InviteEditParams{Status: cloudflare.F(status)})
+	req := user.InviteEditParams{}
+	req.Status.Value, req.Status.Present = status, true
+	_, err := c.invites.Edit(ctx, i.invite, req)
 	return err
 }
 

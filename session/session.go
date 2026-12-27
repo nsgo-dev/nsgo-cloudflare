@@ -16,12 +16,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // DefaultBaseURL is Cloudflare's API.
@@ -242,7 +242,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := svc.List(ctx, accounts.AccountListParams{Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+		if _, err := svc.List(ctx, accounts.AccountListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -287,7 +287,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 					TotalPages int `json:"total_pages"`
 				} `json:"result_info"`
 			}
-			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
 				if KindOf(err) == KindForbidden {
 					break
 				}

@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -70,7 +70,7 @@ func usable(f fields) bool {
 
 // Categories returns the subjects a policy can match, by name.
 func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, error) {
-	found, err := keep.All(ctx, c.categories.ListAutoPaging(ctx, zero_trust.GatewayCategoryListParams{AccountID: cloudflare.F(accountID)}), "id", func(c zero_trust.Category) string { return c.JSON.RawJSON() })
+	found, err := keep.All(ctx, c.categories.ListAutoPaging(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}), "id", func(c zero_trust.Category) string { return c.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, 
 // Apps returns the services a policy can match and their types, both by name.
 func (c *Client) Apps(ctx context.Context, accountID string) (Apps, error) {
 	var out Apps
-	p := session.Until(ctx, session.Pager[zero_trust.AppType](c.apps.ListAutoPaging(ctx, zero_trust.GatewayAppTypeListParams{AccountID: cloudflare.F(accountID)})))
+	p := session.Until(ctx, session.Pager[zero_trust.AppType](c.apps.ListAutoPaging(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)})))
 	for p.Next() {
 		var f fields
 		if err := json.Unmarshal([]byte(p.Current().JSON.RawJSON()), &f); err != nil {

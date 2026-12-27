@@ -3,8 +3,8 @@ package dns
 import (
 	"context"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // The kinds of name servers a zone can have.
@@ -52,7 +52,7 @@ type SOA struct {
 
 // Settings returns the DNS settings of a zone.
 func (c *Client) Settings(ctx context.Context, zoneID string) (Settings, error) {
-	r, err := c.settings.Get(ctx, cfdns.SettingZoneGetParams{ZoneID: cloudflare.F(zoneID)})
+	r, err := c.settings.Get(ctx, cfdns.SettingZoneGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return Settings{}, err
 	}
@@ -62,12 +62,12 @@ func (c *Client) Settings(ctx context.Context, zoneID string) (Settings, error) 
 
 // SetFlattenAll turns the flattening of every CNAME record on or off, and leaves the other settings as they are.
 func (c *Client) SetFlattenAll(ctx context.Context, zoneID string, on bool) error {
-	_, err := c.settings.Edit(ctx, cfdns.SettingZoneEditParams{ZoneID: cloudflare.F(zoneID), FlattenAllCNAMEs: cloudflare.F(on)})
+	_, err := c.settings.Edit(ctx, cfdns.SettingZoneEditParams{ZoneID: sdk.String(zoneID), FlattenAllCNAMEs: sdk.Bool(on)})
 	return err
 }
 
 // SetMultiProvider has the zone keep other providers' name servers or not, and leaves the other settings as they are. With DNSSEC, every provider has to sign with keys that the others know.
 func (c *Client) SetMultiProvider(ctx context.Context, zoneID string, on bool) error {
-	_, err := c.settings.Edit(ctx, cfdns.SettingZoneEditParams{ZoneID: cloudflare.F(zoneID), MultiProvider: cloudflare.F(on)})
+	_, err := c.settings.Edit(ctx, cfdns.SettingZoneEditParams{ZoneID: sdk.String(zoneID), MultiProvider: sdk.Bool(on)})
 	return err
 }

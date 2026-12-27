@@ -19,12 +19,12 @@ import (
 	"sync"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/access"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -129,7 +129,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 			LastDeployedFrom  string    `json:"last_deployed_from"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
 	list, tags := make([]Script, len(page.Result)), make(map[string]string, len(page.Result))
@@ -150,9 +150,9 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 
 // Delete removes the script with its deployments, secrets and triggers. Cloudflare refuses while other Workers are bound to it unless force, which breaks their bindings and deletes the Durable Objects the script implements. A script that is not there counts as deleted.
 func (c *Client) Delete(ctx context.Context, accountID, script string, force bool) error {
-	params := cfworkers.ScriptDeleteParams{AccountID: cloudflare.F(accountID)}
+	params := cfworkers.ScriptDeleteParams{AccountID: sdk.String(accountID)}
 	if force {
-		params.Force = cloudflare.F(true)
+		params.Force = sdk.Bool(true)
 	}
 	_, err := c.scripts.Delete(ctx, script, params)
 	return session.Gone(err)
@@ -313,7 +313,7 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 
 // hasAssets reports whether the script serves static assets, which only the list of scripts tells of one without a binding to them.
 func (c *Client) hasAssets(ctx context.Context, accountID, script string) (bool, error) {
-	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}))
 	return slices.ContainsFunc(found, func(s cfworkers.ScriptListResponse) bool { return s.ID == script && s.HasAssets }), err
 }
 
@@ -522,7 +522,7 @@ func (c *Client) Secrets(ctx context.Context, accountID, script string) ([]Secre
 			Type string `json:"type"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.Secrets.List(ctx, script, cfworkers.ScriptSecretListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	if _, err := c.scripts.Secrets.List(ctx, script, cfworkers.ScriptSecretListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
 	list := make([]Secret, len(page.Result))
@@ -550,8 +550,10 @@ func (c *Client) AddSecret(ctx context.Context, accountID, script, name, value s
 
 // PutSecret adds the secret name or replaces its value, and deploys the script with it.
 func (c *Client) PutSecret(ctx context.Context, accountID, script, name, value string) error {
-	_, err := c.scripts.Secrets.Update(ctx, script, cfworkers.ScriptSecretUpdateParams{AccountID: cloudflare.F(accountID), Body: cfworkers.ScriptSecretUpdateParamsBodyWorkersBindingKindSecretText{
-		Name: cloudflare.F(name), Text: cloudflare.F(value), Type: cloudflare.F(cfworkers.ScriptSecretUpdateParamsBodyWorkersBindingKindSecretTextTypeSecretText)}})
+	text := cfworkers.ScriptSecretUpdateParamsBodyWorkersBindingKindSecretText{
+		Name: sdk.String(name), Text: sdk.String(value)}
+	text.Type.Value, text.Type.Present = cfworkers.ScriptSecretUpdateParamsBodyWorkersBindingKindSecretTextTypeSecretText, true
+	_, err := c.scripts.Secrets.Update(ctx, script, cfworkers.ScriptSecretUpdateParams{AccountID: sdk.String(accountID), Body: text})
 	return err
 }
 
@@ -564,10 +566,10 @@ func (c *Client) DeleteSecret(ctx context.Context, accountID, script, name strin
 	if name == "" || name == "." || name == ".." {
 		return errSecretName
 	}
-	params := cfworkers.ScriptSecretDeleteParams{AccountID: cloudflare.F(accountID)}
+	params := cfworkers.ScriptSecretDeleteParams{AccountID: sdk.String(accountID)}
 	escaped := url.PathEscape(name)
 	if escaped != name {
-		params.URLEncoded = cloudflare.F(true)
+		params.URLEncoded = sdk.Bool(true)
 	}
 	_, err := c.scripts.Secrets.Delete(ctx, script, escaped, params)
 	return session.Gone(err)

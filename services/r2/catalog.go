@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/basin_catalog"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -43,7 +43,7 @@ const catalogPageSize = 1000
 
 // Catalog returns the bucket's catalog. One that was never on is off. The API has no way to name a jurisdiction, so the bucket is one without: what Cloudflare documents for buckets held to FedRAMP, in beta, is out of reach.
 func (c *Client) Catalog(ctx context.Context, accountID, bucket string) (Catalog, error) {
-	got, err := c.catalogs.Get(ctx, url.PathEscape(bucket), basin_catalog.BasinCatalogGetParams{AccountID: cloudflare.F(accountID)})
+	got, err := c.catalogs.Get(ctx, url.PathEscape(bucket), basin_catalog.BasinCatalogGetParams{AccountID: sdk.String(accountID)})
 	if session.KindOf(err) == session.KindNotFound {
 		return Catalog{}, nil
 	}
@@ -56,17 +56,17 @@ func (c *Client) Catalog(ctx context.Context, accountID, bucket string) (Catalog
 // SetCatalog turns the bucket's catalog on or off. Off, engines no longer reach its tables, whose files stay in the bucket and which are back when it is on again.
 func (c *Client) SetCatalog(ctx context.Context, accountID, bucket string, on bool) error {
 	if on {
-		_, err := c.catalogs.Enable(ctx, url.PathEscape(bucket), basin_catalog.BasinCatalogEnableParams{AccountID: cloudflare.F(accountID)})
+		_, err := c.catalogs.Enable(ctx, url.PathEscape(bucket), basin_catalog.BasinCatalogEnableParams{AccountID: sdk.String(accountID)})
 		return err
 	}
-	return c.catalogs.Disable(ctx, url.PathEscape(bucket), basin_catalog.BasinCatalogDisableParams{AccountID: cloudflare.F(accountID)})
+	return c.catalogs.Disable(ctx, url.PathEscape(bucket), basin_catalog.BasinCatalogDisableParams{AccountID: sdk.String(accountID)})
 }
 
 // Namespaces returns the paths of the namespaces directly in parent, or of those in none when parent is nil.
 func (c *Client) Namespaces(ctx context.Context, accountID, bucket string, parent []string) ([][]string, error) {
-	params := basin_catalog.NamespaceListParams{AccountID: cloudflare.F(accountID), PageSize: cloudflare.F(int64(catalogPageSize))}
+	params := basin_catalog.NamespaceListParams{AccountID: sdk.String(accountID), PageSize: sdk.Int(int64(catalogPageSize))}
 	if len(parent) > 0 {
-		params.Parent = cloudflare.F(joinNamespace(parent))
+		params.Parent = sdk.String(joinNamespace(parent))
 	}
 	var list [][]string
 	for {
@@ -78,13 +78,13 @@ func (c *Client) Namespaces(ctx context.Context, accountID, bucket string, paren
 		if page.NextPageToken == "" {
 			return list, nil
 		}
-		params.PageToken = cloudflare.F(page.NextPageToken)
+		params.PageToken = sdk.String(page.NextPageToken)
 	}
 }
 
 // Tables returns the tables directly in the namespace at a path.
 func (c *Client) Tables(ctx context.Context, accountID, bucket string, namespace []string) ([]CatalogTable, error) {
-	params := basin_catalog.NamespaceTableListParams{AccountID: cloudflare.F(accountID), PageSize: cloudflare.F(int64(catalogPageSize)), ReturnDetails: cloudflare.F(true)}
+	params := basin_catalog.NamespaceTableListParams{AccountID: sdk.String(accountID), PageSize: sdk.Int(int64(catalogPageSize)), ReturnDetails: sdk.Bool(true)}
 	var list []CatalogTable
 	for {
 		page, err := c.catalogs.Namespaces.Tables.List(ctx, url.PathEscape(bucket), url.PathEscape(joinNamespace(namespace)), params)
@@ -102,7 +102,7 @@ func (c *Client) Tables(ctx context.Context, accountID, bucket string, namespace
 		if page.NextPageToken == "" {
 			return list, nil
 		}
-		params.PageToken = cloudflare.F(page.NextPageToken)
+		params.PageToken = sdk.String(page.NextPageToken)
 	}
 }
 

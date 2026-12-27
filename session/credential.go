@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/user"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // TokenStatus is whether Cloudflare takes a token.
@@ -64,7 +64,7 @@ func (s *Session) Credential(ctx context.Context, accountID string) (Credential,
 	if !refused(err) || accountID == "" {
 		return Credential{}, err
 	}
-	theirs, otherErr := accounts.NewTokenService(s.options...).Verify(ctx, accounts.TokenVerifyParams{AccountID: cloudflare.F(accountID)})
+	theirs, otherErr := accounts.NewTokenService(s.options...).Verify(ctx, accounts.TokenVerifyParams{AccountID: sdk.String(accountID)})
 	if otherErr != nil {
 		if refused(otherErr) {
 			// Neither knows it: what the user's side says is about the token, not about the account.

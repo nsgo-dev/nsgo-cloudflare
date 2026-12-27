@@ -17,9 +17,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkflows "github.com/cloudflare/cloudflare-go/v7/workflows"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -283,7 +283,7 @@ func at(account string, parts ...string) string {
 
 // List returns the account's workflows.
 func (c *Client) List(ctx context.Context, account string) ([]Workflow, error) {
-	found, err := session.All(ctx, cfworkflows.NewWorkflowService(c.session.Options()...).ListAutoPaging(ctx, cfworkflows.WorkflowListParams{AccountID: cloudflare.F(account), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, cfworkflows.NewWorkflowService(c.session.Options()...).ListAutoPaging(ctx, cfworkflows.WorkflowListParams{AccountID: sdk.String(account), PerPage: sdk.Float(100.0)}))
 	list := make([]Workflow, len(found))
 	for i, w := range found {
 		list[i] = Workflow{ID: w.ID, Name: w.Name, Script: w.ScriptName, Class: w.ClassName, ScriptDeleted: w.ScriptDeleted, Jurisdiction: string(w.Jurisdiction), Instances: counts(w.Instances), Created: w.CreatedOn, Modified: w.ModifiedOn, Triggered: w.TriggeredOn}
@@ -296,7 +296,7 @@ func (c *Client) List(ctx context.Context, account string) ([]Workflow, error) {
 
 // Get returns the workflow called name.
 func (c *Client) Get(ctx context.Context, account, name string) (Workflow, error) {
-	w, err := cfworkflows.NewWorkflowService(c.session.Options()...).Get(ctx, name, cfworkflows.WorkflowGetParams{AccountID: cloudflare.F(account)})
+	w, err := cfworkflows.NewWorkflowService(c.session.Options()...).Get(ctx, name, cfworkflows.WorkflowGetParams{AccountID: sdk.String(account)})
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -322,7 +322,7 @@ func schedule(cron, next string) Schedule {
 
 // Delete deletes a workflow with its instances, and stops those still running, which may take minutes. Its Worker stays, and deploying that again makes the workflow anew.
 func (c *Client) Delete(ctx context.Context, account, name string) error {
-	_, err := cfworkflows.NewWorkflowService(c.session.Options()...).Delete(ctx, name, cfworkflows.WorkflowDeleteParams{AccountID: cloudflare.F(account)})
+	_, err := cfworkflows.NewWorkflowService(c.session.Options()...).Delete(ctx, name, cfworkflows.WorkflowDeleteParams{AccountID: sdk.String(account)})
 	return session.Gone(err)
 }
 
@@ -668,7 +668,7 @@ func (c *Client) SendEvent(ctx context.Context, account, workflow, id, kind, pay
 
 // Versions returns a workflow's versions, the newest first.
 func (c *Client) Versions(ctx context.Context, account, workflow string) ([]Version, error) {
-	found, err := session.All(ctx, cfworkflows.NewVersionService(c.session.Options()...).ListAutoPaging(ctx, workflow, cfworkflows.VersionListParams{AccountID: cloudflare.F(account), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, cfworkflows.NewVersionService(c.session.Options()...).ListAutoPaging(ctx, workflow, cfworkflows.VersionListParams{AccountID: sdk.String(account), PerPage: sdk.Float(100.0)}))
 	list := make([]Version, len(found))
 	for i, v := range found {
 		list[i] = Version{ID: v.ID, Class: v.ClassName, Language: string(v.Language), Created: v.CreatedOn, Modified: v.ModifiedOn, Concurrency: int(v.Concurrency.Limit), Steps: int(v.Limits.Steps),

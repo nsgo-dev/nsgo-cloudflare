@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfqueues "github.com/cloudflare/cloudflare-go/v7/queues"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -161,7 +161,7 @@ func subscriptionPath(accountID string, id ...string) string {
 
 // Subscriptions returns the subscriptions that send to a queue, by name.
 func (c *Client) Subscriptions(ctx context.Context, accountID, queueID string) ([]Subscription, error) {
-	found, err := session.All(ctx, c.queues.Subscriptions.ListAutoPaging(ctx, cfqueues.SubscriptionListParams{AccountID: cloudflare.F(accountID), QueueID: cloudflare.F(queueID), PerPage: cloudflare.F(int64(100))}))
+	found, err := session.All(ctx, c.queues.Subscriptions.ListAutoPaging(ctx, cfqueues.SubscriptionListParams{AccountID: sdk.String(accountID), QueueID: sdk.String(queueID), PerPage: sdk.Int(int64(100))}))
 	if err != nil {
 		return nil, err
 	}

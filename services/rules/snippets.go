@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/snippets"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -121,7 +121,7 @@ func (c *Client) changeSnippetRules(ctx context.Context, zoneID string, change f
 
 func (c *Client) snippetsByName(ctx context.Context, zoneID string) (map[string]*Snippet, error) {
 	byName := map[string]*Snippet{}
-	pager := session.Until(ctx, c.snippets.ListAutoPaging(ctx, snippets.SnippetListParams{ZoneID: cloudflare.F(zoneID)}))
+	pager := session.Until(ctx, c.snippets.ListAutoPaging(ctx, snippets.SnippetListParams{ZoneID: sdk.String(zoneID)}))
 	for pager.Next() {
 		s := pager.Current()
 		if byName[s.SnippetName] != nil {

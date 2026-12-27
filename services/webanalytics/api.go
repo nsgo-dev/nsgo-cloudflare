@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/rum"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -117,7 +117,7 @@ func siteOf(s *rum.Site) Site {
 
 // List returns the account's sites by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Site, error) {
-	found, err := session.All(ctx, c.sites.ListAutoPaging(ctx, rum.SiteInfoListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, c.sites.ListAutoPaging(ctx, rum.SiteInfoListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(100.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Site, error) {
 
 // Get returns the site id.
 func (c *Client) Get(ctx context.Context, accountID, id string) (Site, error) {
-	s, err := c.sites.Get(ctx, id, rum.SiteInfoGetParams{AccountID: cloudflare.F(accountID)})
+	s, err := c.sites.Get(ctx, id, rum.SiteInfoGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Site{}, err
 	}
@@ -140,11 +140,11 @@ func (c *Client) Get(ctx context.Context, accountID, id string) (Site, error) {
 
 // Create adds a site, and returns it with its snippet.
 func (c *Client) Create(ctx context.Context, accountID string, n NewSite) (Site, error) {
-	params := rum.SiteInfoNewParams{AccountID: cloudflare.F(accountID), AutoInstall: cloudflare.F(n.Automatic && n.ZoneID != "")}
+	params := rum.SiteInfoNewParams{AccountID: sdk.String(accountID), AutoInstall: sdk.Bool(n.Automatic && n.ZoneID != "")}
 	if n.ZoneID != "" {
-		params.ZoneTag = cloudflare.F(n.ZoneID)
+		params.ZoneTag = sdk.String(n.ZoneID)
 	} else {
-		params.Host = cloudflare.F(n.Host)
+		params.Host = sdk.String(n.Host)
 	}
 	s, err := c.sites.New(ctx, params, session.Once())
 	if err != nil {
@@ -155,7 +155,7 @@ func (c *Client) Create(ctx context.Context, accountID string, n NewSite) (Site,
 
 // Delete removes the site with its rules. Snippets that still stand in pages report to nobody.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	_, err := c.sites.Delete(ctx, id, rum.SiteInfoDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.sites.Delete(ctx, id, rum.SiteInfoDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -165,7 +165,7 @@ func ruleOf(r rum.RUMRule) Rule {
 
 // Rules returns the rules of a site's RulesetID.
 func (c *Client) Rules(ctx context.Context, accountID, rulesetID string) ([]Rule, error) {
-	found, err := c.rules.List(ctx, rulesetID, rum.RuleListParams{AccountID: cloudflare.F(accountID)})
+	found, err := c.rules.List(ctx, rulesetID, rum.RuleListParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}
@@ -178,7 +178,9 @@ func (c *Client) Rules(ctx context.Context, accountID, rulesetID string) ([]Rule
 
 // CreateRule adds r. Cloudflare refuses it beyond what the website's plan has, which is none on the free one.
 func (c *Client) CreateRule(ctx context.Context, accountID, rulesetID string, r Rule) (Rule, error) {
-	made, err := c.rules.New(ctx, rulesetID, rum.RuleNewParams{AccountID: cloudflare.F(accountID), Host: cloudflare.F(r.Host), Paths: cloudflare.F(r.Paths), Inclusive: cloudflare.F(!r.Exclude), IsPaused: cloudflare.F(r.Paused)}, session.Once())
+	params := rum.RuleNewParams{AccountID: sdk.String(accountID), Host: sdk.String(r.Host), Inclusive: sdk.Bool(!r.Exclude), IsPaused: sdk.Bool(r.Paused)}
+	params.Paths.Value, params.Paths.Present = r.Paths, true
+	made, err := c.rules.New(ctx, rulesetID, params, session.Once())
 	if err != nil {
 		return Rule{}, err
 	}
@@ -202,7 +204,9 @@ func (c *Client) UpdateRule(ctx context.Context, accountID, rulesetID, id string
 	if err := change(&r); err != nil {
 		return Rule{}, err
 	}
-	changed, err := c.rules.Update(ctx, rulesetID, id, rum.RuleUpdateParams{AccountID: cloudflare.F(accountID), Host: cloudflare.F(r.Host), Paths: cloudflare.F(r.Paths), Inclusive: cloudflare.F(!r.Exclude), IsPaused: cloudflare.F(r.Paused)})
+	params := rum.RuleUpdateParams{AccountID: sdk.String(accountID), Host: sdk.String(r.Host), Inclusive: sdk.Bool(!r.Exclude), IsPaused: sdk.Bool(r.Paused)}
+	params.Paths.Value, params.Paths.Present = r.Paths, true
+	changed, err := c.rules.Update(ctx, rulesetID, id, params)
 	if err != nil {
 		return Rule{}, err
 	}
@@ -211,13 +215,15 @@ func (c *Client) UpdateRule(ctx context.Context, accountID, rulesetID, id string
 
 // DeleteRule removes the rule.
 func (c *Client) DeleteRule(ctx context.Context, accountID, rulesetID, id string) error {
-	_, err := c.rules.Delete(ctx, rulesetID, id, rum.RuleDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.rules.Delete(ctx, rulesetID, id, rum.RuleDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Zones returns the account's websites, by name.
 func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
-	found, err := session.All(ctx, c.zones.ListAutoPaging(ctx, cfzones.ZoneListParams{Account: cloudflare.F(cfzones.ZoneListParamsAccount{ID: cloudflare.F(accountID)}), PerPage: cloudflare.F(50.0)}))
+	params := cfzones.ZoneListParams{PerPage: sdk.Float(50.0)}
+	params.Account.Value, params.Account.Present = cfzones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
+	found, err := session.All(ctx, c.zones.ListAutoPaging(ctx, params))
 	if err != nil {
 		return nil, err
 	}

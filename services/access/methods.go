@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -133,7 +133,7 @@ func (m LoginMethod) body(secret string) fields {
 // LoginMethods returns the account's identity providers by name.
 func (c *Client) LoginMethods(ctx context.Context, accountID string) ([]LoginMethod, error) {
 	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.providers.List(ctx, zero_trust.IdentityProviderListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize)), Page: cloudflare.F(page)}, option.WithResponseBodyInto(dst))
+		_, err := c.providers.List(ctx, zero_trust.IdentityProviderListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(pageSize)), Page: sdk.Int(page)}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {
@@ -204,6 +204,6 @@ func origin(address string) string {
 
 // DeleteLoginMethod removes the identity provider id. Nobody can sign in with it any more.
 func (c *Client) DeleteLoginMethod(ctx context.Context, accountID, id string) error {
-	_, err := c.providers.Delete(ctx, id, zero_trust.IdentityProviderDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.providers.Delete(ctx, id, zero_trust.IdentityProviderDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -71,7 +71,7 @@ func bodies(items []Item) []itemBody {
 
 // Lists returns the account's lists by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
-	found, err := keep.All(ctx, c.lists.ListAutoPaging(ctx, zero_trust.GatewayListListParams{AccountID: cloudflare.F(accountID)}), "id", func(l zero_trust.GatewayList) string { return l.JSON.RawJSON() })
+	found, err := keep.All(ctx, c.lists.ListAutoPaging(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}), "id", func(l zero_trust.GatewayList) string { return l.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func (c *Client) List(ctx context.Context, accountID, id string) (List, error) {
 
 // Items returns every value of the list id by value.
 func (c *Client) Items(ctx context.Context, accountID, id string) ([]Item, error) {
-	found, err := keep.All(ctx, c.items.ListAutoPaging(ctx, id, zero_trust.GatewayListItemListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(100))}), "value", func(i zero_trust.GatewayItem) string { return i.JSON.RawJSON() })
+	found, err := keep.All(ctx, c.items.ListAutoPaging(ctx, id, zero_trust.GatewayListItemListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(100))}), "value", func(i zero_trust.GatewayItem) string { return i.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +148,7 @@ func (c *Client) RemoveItems(ctx context.Context, accountID, id string, values .
 
 // DeleteList removes the list id with its values.
 func (c *Client) DeleteList(ctx context.Context, accountID, id string) error {
-	_, err := c.lists.Delete(ctx, id, zero_trust.GatewayListDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.lists.Delete(ctx, id, zero_trust.GatewayListDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

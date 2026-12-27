@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfhyperdrive "github.com/cloudflare/cloudflare-go/v7/hyperdrive"
 	cfmtls "github.com/cloudflare/cloudflare-go/v7/mtls_certificates"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -332,7 +332,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Config, error) {
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.configs.List(ctx, cfhyperdrive.ConfigListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F[int64](100)}, option.WithResponseBodyInto(&page)); err != nil {
+		if _, err := c.configs.List(ctx, cfhyperdrive.ConfigListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(100)}, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -372,7 +372,7 @@ func (c *Client) Get(ctx context.Context, accountID, id string) (Config, error) 
 	var got struct {
 		Result rawConfig `json:"result"`
 	}
-	if _, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&got)); err != nil {
+	if _, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&got)); err != nil {
 		return Config{}, err
 	}
 	return got.Result.config(), nil
@@ -388,40 +388,43 @@ func (c *Client) Create(ctx context.Context, accountID string, config Config, se
 		off    = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginCachingDisabled
 		mtls   = cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginMTLS
 	)
-	o := origin{Scheme: cloudflare.F(scheme(config.Kind)), Database: cloudflare.F(config.Database), User: cloudflare.F(config.User), Password: cloudflare.F(secrets.Password)}
+	o := origin{Database: sdk.String(config.Database), User: sdk.String(config.User), Password: sdk.String(secrets.Password)}
+	o.Scheme.Value, o.Scheme.Present = scheme(config.Kind), true
 	switch at := config.Origin; {
 	case at.Service != "":
-		o.ServiceID = cloudflare.F(at.Service)
+		o.ServiceID = sdk.String(at.Service)
 	case at.AccessClientID != "":
-		o.Host, o.AccessClientID, o.AccessClientSecret = cloudflare.F(at.Host), cloudflare.F(at.AccessClientID), cloudflare.F(secrets.AccessClientSecret)
+		o.Host, o.AccessClientID, o.AccessClientSecret = sdk.String(at.Host), sdk.String(at.AccessClientID), sdk.String(secrets.AccessClientSecret)
 	default:
-		o.Host, o.Port = cloudflare.F(at.Host), cloudflare.F(int64(cmp.Or(at.Port, config.Kind.Port())))
+		o.Host, o.Port = sdk.String(at.Host), sdk.Int(int64(cmp.Or(at.Port, config.Kind.Port())))
 	}
-	b := body{Name: cloudflare.F(config.Name), Origin: cloudflare.F[cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginOriginUnion](o)}
+	b := body{Name: sdk.String(config.Name)}
+	b.Origin.Value, b.Origin.Present = o, true
 	if config.Caching.Off || config.Caching.MaxAge > 0 {
-		k := cached{Disabled: cloudflare.F(off(config.Caching.Off))}
+		k := cached{}
+		k.Disabled.Value, k.Disabled.Present = off(config.Caching.Off), true
 		if !config.Caching.Off {
-			k.MaxAge, k.StaleWhileRevalidate = cloudflare.F(seconds(config.Caching.MaxAge)), cloudflare.F(seconds(config.Caching.Stale))
+			k.MaxAge, k.StaleWhileRevalidate = sdk.Int(seconds(config.Caching.MaxAge)), sdk.Int(seconds(config.Caching.Stale))
 		}
-		b.Caching = cloudflare.F[cfhyperdrive.ConfigNewParamsBodyHyperdriveHyperdriveConfigCreateWithOriginCachingUnion](k)
+		b.Caching.Value, b.Caching.Present = k, true
 	}
 	if t := config.TLS; t != (TLS{}) && t != (TLS{Mode: TLSRequire}) {
-		m := mtls{Sslmode: cloudflare.F(cmp.Or(t.Mode, TLSRequire).wire(config.Kind))}
+		m := mtls{Sslmode: sdk.String(cmp.Or(t.Mode, TLSRequire).wire(config.Kind))}
 		if t.CA != "" {
-			m.CACertificateID = cloudflare.F(t.CA)
+			m.CACertificateID = sdk.String(t.CA)
 		}
 		if t.Client != "" {
-			m.MTLSCertificateID = cloudflare.F(t.Client)
+			m.MTLSCertificateID = sdk.String(t.Client)
 		}
-		b.MTLS = cloudflare.F(m)
+		b.MTLS.Value, b.MTLS.Present = m, true
 	}
 	if config.ConnectionLimit > 0 {
-		b.OriginConnectionLimit = cloudflare.F(int64(config.ConnectionLimit))
+		b.OriginConnectionLimit = sdk.Int(int64(config.ConnectionLimit))
 	}
 	var made struct {
 		Result rawConfig `json:"result"`
 	}
-	if _, err := c.configs.New(ctx, cfhyperdrive.ConfigNewParams{AccountID: cloudflare.F(accountID), Body: b}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
+	if _, err := c.configs.New(ctx, cfhyperdrive.ConfigNewParams{AccountID: sdk.String(accountID), Body: b}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
 		return Config{}, err
 	}
 	return made.Result.config(), nil
@@ -442,63 +445,67 @@ func (c *Client) Update(ctx context.Context, accountID, id string, secrets Secre
 	if err := change(&now); err != nil {
 		return Config{}, err
 	}
-	body := cfhyperdrive.ConfigEditParams{AccountID: cloudflare.F(accountID)}
+	body := cfhyperdrive.ConfigEditParams{AccountID: sdk.String(accountID)}
 	some := false
 	if now.Name != old.Name {
-		body.Name, some = cloudflare.F(now.Name), true
+		body.Name, some = sdk.String(now.Name), true
 	}
 	var o cfhyperdrive.ConfigEditParamsOrigin
 	connects := false
 	if now.Kind != old.Kind {
-		o.Scheme, connects = cloudflare.F(cfhyperdrive.ConfigEditParamsOriginScheme(now.Kind)), true
+		o.Scheme.Value, o.Scheme.Present = cfhyperdrive.ConfigEditParamsOriginScheme(now.Kind), true
+		connects = true
 	}
 	if now.Database != old.Database {
-		o.Database, connects = cloudflare.F(now.Database), true
+		o.Database, connects = sdk.String(now.Database), true
 	}
 	if now.User != old.User {
-		o.User, connects = cloudflare.F(now.User), true
+		o.User, connects = sdk.String(now.User), true
 	}
 	if secrets.Password != "" {
-		o.Password, connects = cloudflare.F(secrets.Password), true
+		o.Password, connects = sdk.String(secrets.Password), true
 	}
 	at := now.Origin
 	if at != old.Origin || at.AccessClientID != "" && secrets.AccessClientSecret != "" {
 		connects = true
 		switch {
 		case at.Service != "":
-			o.ServiceID = cloudflare.F(at.Service)
+			o.ServiceID = sdk.String(at.Service)
 		case at.AccessClientID != "":
 			if secrets.AccessClientSecret == "" {
 				return Config{}, ErrAccessSecret
 			}
-			o.Host, o.AccessClientID, o.AccessClientSecret = cloudflare.F(at.Host), cloudflare.F(at.AccessClientID), cloudflare.F(secrets.AccessClientSecret)
+			o.Host, o.AccessClientID, o.AccessClientSecret = sdk.String(at.Host), sdk.String(at.AccessClientID), sdk.String(secrets.AccessClientSecret)
 		default:
-			o.Host, o.Port = cloudflare.F(at.Host), cloudflare.F(int64(cmp.Or(at.Port, now.Kind.Port())))
+			o.Host, o.Port = sdk.String(at.Host), sdk.Int(int64(cmp.Or(at.Port, now.Kind.Port())))
 		}
 	}
 	if connects {
-		body.Origin, some = cloudflare.F[cfhyperdrive.ConfigEditParamsOriginUnion](o), true
+		body.Origin.Value, body.Origin.Present = o, true
+		some = true
 	}
 	if k := now.Caching; k != old.Caching && !(k.Off && old.Caching.Off) {
-		params := cfhyperdrive.ConfigEditParamsCaching{Disabled: cloudflare.F(k.Off)}
+		caching := cfhyperdrive.ConfigEditParamsCaching{Disabled: sdk.Bool(k.Off)}
 		if !k.Off {
-			params.MaxAge, params.StaleWhileRevalidate = cloudflare.F(seconds(k.MaxAge)), cloudflare.F(seconds(k.Stale))
+			caching.MaxAge, caching.StaleWhileRevalidate = sdk.Int(seconds(k.MaxAge)), sdk.Int(seconds(k.Stale))
 		}
-		body.Caching, some = cloudflare.F[cfhyperdrive.ConfigEditParamsCachingUnion](params), true
+		body.Caching.Value, body.Caching.Present = caching, true
+		some = true
 	}
 	// The two kinds of database have names of their own for one mode, and Cloudflare may keep the other's even of the mode it uses by itself. A service has TLS of its own.
 	if t := now.TLS; t != old.TLS || now.Kind != old.Kind && now.Origin.Service == "" {
-		m := cfhyperdrive.ConfigEditParamsMTLS{Sslmode: cloudflare.F(t.Mode.wire(now.Kind))}
+		m := cfhyperdrive.ConfigEditParamsMTLS{Sslmode: sdk.String(t.Mode.wire(now.Kind))}
 		if t.CA != "" {
-			m.CACertificateID = cloudflare.F(t.CA)
+			m.CACertificateID = sdk.String(t.CA)
 		}
 		if t.Client != "" {
-			m.MTLSCertificateID = cloudflare.F(t.Client)
+			m.MTLSCertificateID = sdk.String(t.Client)
 		}
-		body.MTLS, some = cloudflare.F(m), true
+		body.MTLS.Value, body.MTLS.Present = m, true
+		some = true
 	}
 	if now.ConnectionLimit != old.ConnectionLimit {
-		body.OriginConnectionLimit, some = cloudflare.F(int64(now.ConnectionLimit)), true
+		body.OriginConnectionLimit, some = sdk.Int(int64(now.ConnectionLimit)), true
 	}
 	if !some {
 		return old, nil
@@ -517,7 +524,7 @@ func (c *Client) Restart(ctx context.Context, accountID, id string) (Config, err
 	var got struct {
 		Result rawConfig `json:"result"`
 	}
-	if _, err := c.configs.Restart(ctx, id, cfhyperdrive.ConfigRestartParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&got), session.Once()); err != nil {
+	if _, err := c.configs.Restart(ctx, id, cfhyperdrive.ConfigRestartParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&got), session.Once()); err != nil {
 		return Config{}, err
 	}
 	return got.Result.config(), nil
@@ -525,13 +532,15 @@ func (c *Client) Restart(ctx context.Context, accountID, id string) (Config, err
 
 // Delete removes the configuration. The database stays, and Workers bound to the configuration no longer reach it.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	_, err := c.configs.Delete(ctx, id, cfhyperdrive.ConfigDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.configs.Delete(ctx, id, cfhyperdrive.ConfigDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Certificates returns the certificates uploaded to the account, by name. It needs the permission to read them, which is not Hyperdrive's.
 func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certificate, error) {
-	found, err := session.All(ctx, c.certificates.ListAutoPaging(ctx, cfmtls.MTLSCertificateListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](100), Type: cloudflare.F([]cfmtls.MTLSCertificateListParamsType{cfmtls.MTLSCertificateListParamsTypeCustom})}))
+	params := cfmtls.MTLSCertificateListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(100)}
+	params.Type.Value, params.Type.Present = []cfmtls.MTLSCertificateListParamsType{cfmtls.MTLSCertificateListParamsTypeCustom}, true
+	found, err := session.All(ctx, c.certificates.ListAutoPaging(ctx, params))
 	if err != nil {
 		return nil, err
 	}
@@ -545,12 +554,12 @@ func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certific
 
 // UploadCertificate uploads a certificate to the account and enables it for Hyperdrive, which takes no other. When only the second fails, it returns the certificate as well as the error, for EnableCertificate. It needs the permission to change certificates.
 func (c *Client) UploadCertificate(ctx context.Context, accountID string, u Upload) (Certificate, error) {
-	p := cfmtls.MTLSCertificateNewParams{AccountID: cloudflare.F(accountID), CA: cloudflare.F(u.CA), Certificates: cloudflare.F(u.PEM)}
+	p := cfmtls.MTLSCertificateNewParams{AccountID: sdk.String(accountID), CA: sdk.Bool(u.CA), Certificates: sdk.String(u.PEM)}
 	if u.Name != "" {
-		p.Name = cloudflare.F(u.Name)
+		p.Name = sdk.String(u.Name)
 	}
 	if !u.CA {
-		p.PrivateKey = cloudflare.F(u.Key)
+		p.PrivateKey = sdk.String(u.Key)
 	}
 	made, err := c.certificates.New(ctx, p, session.Once())
 	if err != nil {
@@ -561,6 +570,6 @@ func (c *Client) UploadCertificate(ctx context.Context, accountID string, u Uplo
 
 // EnableCertificate lets configurations use an uploaded certificate, which Cloudflare then takes to its network.
 func (c *Client) EnableCertificate(ctx context.Context, accountID, id string) error {
-	_, err := c.enabled.Bind(ctx, cfhyperdrive.MTLSBindParams{AccountID: cloudflare.F(accountID), MTLSCertificateID: cloudflare.F(id), Enabled: cloudflare.F(true)})
+	_, err := c.enabled.Bind(ctx, cfhyperdrive.MTLSBindParams{AccountID: sdk.String(accountID), MTLSCertificateID: sdk.String(id), Enabled: sdk.Bool(true)})
 	return err
 }

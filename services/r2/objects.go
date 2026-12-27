@@ -3,6 +3,7 @@ package r2
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -15,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -97,15 +98,15 @@ type objectJSON struct {
 
 // Objects lists the part of a bucket q asks for.
 func (c *Client) Objects(ctx context.Context, accountID string, bucket Ref, q Query) (Listing, error) {
-	params := cfr2.BucketObjectListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(cmp.Or(q.Limit, 1000)))}
+	params := cfr2.BucketObjectListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(cmp.Or(q.Limit, 1000)))}
 	if q.Prefix != "" {
-		params.Prefix = cloudflare.F(q.Prefix)
+		params.Prefix = sdk.String(q.Prefix)
 	}
 	if q.Delimiter != "" {
-		params.Delimiter = cloudflare.F(q.Delimiter)
+		params.Delimiter = sdk.String(q.Delimiter)
 	}
 	if q.Cursor != "" {
-		params.Cursor = cloudflare.F(q.Cursor)
+		params.Cursor = sdk.String(q.Cursor)
 	}
 	// The SDK's own page leaves out the folders.
 	var page struct {
@@ -182,9 +183,9 @@ func (c *Client) Upload(ctx context.Context, accountID string, bucket Ref, u Upl
 	if u.Size > 0 {
 		body = &progressReader{r: u.Body, report: u.Progress}
 	}
-	params := cfr2.BucketObjectUploadParams{AccountID: cloudflare.F(accountID)}
+	params := cfr2.BucketObjectUploadParams{AccountID: sdk.String(accountID)}
 	if u.StorageClass != "" {
-		params.CfR2StorageClass = cloudflare.F(cfr2.BucketObjectUploadParamsCfR2StorageClass(u.StorageClass))
+		params.CfR2StorageClass.Value, params.CfR2StorageClass.Present = cfr2.BucketObjectUploadParamsCfR2StorageClass(u.StorageClass), true
 	}
 	opts := c.checked(bucket.Jurisdiction, option.WithHeader("Content-Type", kind), session.Once(),
 		// The SDK sends a reader in chunks, which Cloudflare refuses: it wants the length first.
@@ -250,7 +251,7 @@ func (c *Client) Download(ctx context.Context, accountID string, bucket Ref, key
 		return nil, err
 	}
 	// Compressing on the way would hide the size and hand out another content than was stored.
-	res, err := c.buckets.Objects.Get(ctx, bucket.path(), escaped, cfr2.BucketObjectGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithHeader("Accept-Encoding", "identity"))...)
+	res, err := c.buckets.Objects.Get(ctx, bucket.path(), escaped, cfr2.BucketObjectGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithHeader("Accept-Encoding", "identity"))...)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +264,7 @@ func (c *Client) DeleteObject(ctx context.Context, accountID string, bucket Ref,
 	if err != nil {
 		return err
 	}
-	_, err = c.buckets.Objects.Delete(ctx, bucket.path(), escaped, cfr2.BucketObjectDeleteParams{AccountID: cloudflare.F(accountID)}, c.checked(bucket.Jurisdiction)...)
+	_, err = c.buckets.Objects.Delete(ctx, bucket.path(), escaped, cfr2.BucketObjectDeleteParams{AccountID: sdk.String(accountID)}, c.checked(bucket.Jurisdiction)...)
 	return goneFrom(catalogError(err))
 }
 
@@ -275,12 +276,14 @@ const noSuchKey = 10007
 
 // DeleteObjects removes objects, a thousand with each request, and returns how many are gone, among them those that were not there. Of a thousand Cloudflare deletes what it can, without naming the keys it had to leave; after such a failure no more are asked for. DeleteFolder is the way for a whole folder.
 func (c *Client) DeleteObjects(ctx context.Context, accountID string, bucket Ref, keys []string) (int, error) {
-	// The SDK's own method takes one key, and Cloudflare 1,200 requests in five minutes.
-	api := &cloudflare.Client{Options: c.session.Options()}
-	at := "accounts/" + url.PathEscape(accountID) + "/r2/buckets/" + bucket.path() + "/objects"
 	gone := 0
 	for some := range slices.Chunk(keys, maxDelete) {
-		err := api.Execute(ctx, http.MethodDelete, at, some, nil, c.checked(bucket.Jurisdiction)...)
+		body, err := json.Marshal(some)
+		if err != nil {
+			return gone, err
+		}
+		// The SDK's method for objects takes one key, and Cloudflare 1,200 requests in five minutes. The one for a bucket sends the same request to a path of ours.
+		_, err = c.buckets.Delete(ctx, bucket.path()+"/objects", cfr2.BucketDeleteParams{AccountID: sdk.String(accountID)}, c.checked(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 		if err == nil {
 			gone += len(some)
 			continue
@@ -353,8 +356,9 @@ func (j jobJSON) job() Job {
 
 func (c *Client) deletePrefix(ctx context.Context, accountID string, bucket Ref, prefix string) (Job, error) {
 	var made jobJSON
-	_, err := c.buckets.Jobs.New(ctx, bucket.path(), cfr2.BucketJobNewParams{AccountID: cloudflare.F(accountID), Body: cfr2.BucketJobNewParamsBodyR2CreatePrefixDeleteJobRequest{
-		JobType: cloudflare.F(cfr2.BucketJobNewParamsBodyR2CreatePrefixDeleteJobRequestJobTypePrefixDelete), Prefix: cloudflare.F(prefix)}},
+	request := cfr2.BucketJobNewParamsBodyR2CreatePrefixDeleteJobRequest{Prefix: sdk.String(prefix)}
+	request.JobType.Value, request.JobType.Present = cfr2.BucketJobNewParamsBodyR2CreatePrefixDeleteJobRequestJobTypePrefixDelete, true
+	_, err := c.buckets.Jobs.New(ctx, bucket.path(), cfr2.BucketJobNewParams{AccountID: sdk.String(accountID), Body: request},
 		c.checked(bucket.Jurisdiction, option.WithResponseBodyInto(&made), session.Once())...)
 	if err != nil {
 		return Job{}, catalogError(err)
@@ -365,7 +369,7 @@ func (c *Client) deletePrefix(ctx context.Context, accountID string, bucket Ref,
 // Job returns how a job of the bucket goes.
 func (c *Client) Job(ctx context.Context, accountID string, bucket Ref, id string) (Job, error) {
 	var got jobJSON
-	if _, err := c.buckets.Jobs.Get(ctx, bucket.path(), url.PathEscape(id), cfr2.BucketJobGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
+	if _, err := c.buckets.Jobs.Get(ctx, bucket.path(), url.PathEscape(id), cfr2.BucketJobGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
 		return Job{}, err
 	}
 	return got.job(), nil

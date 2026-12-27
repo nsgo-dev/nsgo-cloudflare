@@ -5,9 +5,9 @@ import (
 	"iter"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -103,14 +103,14 @@ type Dialer func(ctx context.Context, url, protocol string) (Socket, error)
 func (c *Client) Tail(ctx context.Context, accountID, script string, onState func(TailState)) iter.Seq2[Event, error] {
 	source := tail.Source{
 		New: func(ctx context.Context) (tail.Made, error) {
-			made, err := c.scripts.Tail.New(ctx, script, cfworkers.ScriptTailNewParams{AccountID: cloudflare.F(accountID)}, session.Once())
+			made, err := c.scripts.Tail.New(ctx, script, cfworkers.ScriptTailNewParams{AccountID: sdk.String(accountID)}, session.Once())
 			if err != nil {
 				return tail.Made{}, err
 			}
 			return tail.Made{ID: made.ID, URL: made.URL, Expires: made.ExpiresAt}, nil
 		},
 		Delete: func(ctx context.Context, id string) error {
-			_, err := c.scripts.Tail.Delete(ctx, script, id, cfworkers.ScriptTailDeleteParams{AccountID: cloudflare.F(accountID)})
+			_, err := c.scripts.Tail.Delete(ctx, script, id, cfworkers.ScriptTailDeleteParams{AccountID: sdk.String(accountID)})
 			return err
 		},
 		Dial: c.Dial, Upkeep: c.upkeep,

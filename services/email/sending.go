@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfsending "github.com/cloudflare/cloudflare-go/v7/email_sending"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -28,7 +28,7 @@ func sendingDomainOf(id, name string, enabled bool, created time.Time) SendingDo
 
 // SendingDomains returns the zone's sending domains, the zone's own first.
 func (c *Client) SendingDomains(ctx context.Context, zoneID string) ([]SendingDomain, error) {
-	found, err := session.All(ctx, c.domains.ListAutoPaging(ctx, cfsending.SubdomainListParams{ZoneID: cloudflare.F(zoneID)}))
+	found, err := session.All(ctx, c.domains.ListAutoPaging(ctx, cfsending.SubdomainListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func labels(name string) []string {
 
 // AddSendingDomain sets the domain name up for sending, or turns sending on again for one that has it off. Cloudflare adds the DNS records it needs, and a DMARC record that has receivers reject what fails it where there is none.
 func (c *Client) AddSendingDomain(ctx context.Context, zoneID, name string) (SendingDomain, error) {
-	d, err := c.domains.New(ctx, cfsending.SubdomainNewParams{ZoneID: cloudflare.F(zoneID), Name: cloudflare.F(name)}, session.Once())
+	d, err := c.domains.New(ctx, cfsending.SubdomainNewParams{ZoneID: sdk.String(zoneID), Name: sdk.String(name)}, session.Once())
 	if err != nil {
 		return SendingDomain{}, err
 	}
@@ -59,13 +59,13 @@ func (c *Client) AddSendingDomain(ctx context.Context, zoneID, name string) (Sen
 
 // DeleteSendingDomain stops sending from the domain id and deletes the DNS records Cloudflare added for it, but for DMARC.
 func (c *Client) DeleteSendingDomain(ctx context.Context, zoneID, id string) error {
-	_, err := c.domains.Delete(ctx, id, cfsending.SubdomainDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.domains.Delete(ctx, id, cfsending.SubdomainDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 
 // SendingRecords returns the records the sending domain id needs, compared with those of its zone, whose domain is zoneName. Any DMARC record will do for the one it needs.
 func (c *Client) SendingRecords(ctx context.Context, zoneID, zoneName, id string) (DNS, error) {
-	needed, err := session.All(ctx, c.domains.DNS.GetAutoPaging(ctx, id, cfsending.SubdomainDNSGetParams{ZoneID: cloudflare.F(zoneID)}))
+	needed, err := session.All(ctx, c.domains.DNS.GetAutoPaging(ctx, id, cfsending.SubdomainDNSGetParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return DNS{}, err
 	}
@@ -198,8 +198,11 @@ type Sent struct {
 
 // Send sends a message, once: it is not tried again when the answer is lost, for it may have gone out.
 func (c *Client) Send(ctx context.Context, accountID string, m Outgoing) (Sent, error) {
-	r, err := c.sending.Send(ctx, cfsending.EmailSendingSendParams{AccountID: cloudflare.F(accountID), From: cloudflare.F[cfsending.EmailSendingSendParamsFromUnion](shared.UnionString(m.From)), To: cloudflare.F[cfsending.EmailSendingSendParamsToUnion](shared.UnionString(m.To)),
-		Subject: cloudflare.F(m.Subject), Text: cloudflare.F(m.Text)}, session.Once())
+	params := cfsending.EmailSendingSendParams{AccountID: sdk.String(accountID),
+		Subject: sdk.String(m.Subject), Text: sdk.String(m.Text)}
+	params.From.Value, params.From.Present = shared.UnionString(m.From), true
+	params.To.Value, params.To.Present = shared.UnionString(m.To), true
+	r, err := c.sending.Send(ctx, params, session.Once())
 	if err != nil {
 		return Sent{}, err
 	}

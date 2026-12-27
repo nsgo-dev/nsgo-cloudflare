@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // Variable is a text a script finds in its env by Name.
@@ -138,9 +138,12 @@ func (c *Client) SetVariables(ctx context.Context, accountID, script string, all
 	}
 	secrets := map[string]cfworkers.ScriptSecretBulkUpdateParamsSecretsUnion{}
 	for _, v := range all {
-		secrets[v.Name] = cfworkers.ScriptSecretBulkUpdateParamsSecretsWorkersBindingKindSecretText{Name: cloudflare.F(v.Name), Text: cloudflare.F(v.Value),
-			Type: cloudflare.F(cfworkers.ScriptSecretBulkUpdateParamsSecretsWorkersBindingKindSecretTextTypeSecretText)}
+		text := cfworkers.ScriptSecretBulkUpdateParamsSecretsWorkersBindingKindSecretText{Name: sdk.String(v.Name), Text: sdk.String(v.Value)}
+		text.Type.Value, text.Type.Present = cfworkers.ScriptSecretBulkUpdateParamsSecretsWorkersBindingKindSecretTextTypeSecretText, true
+		secrets[v.Name] = text
 	}
-	_, err = c.scripts.Secrets.BulkUpdate(ctx, script, cfworkers.ScriptSecretBulkUpdateParams{AccountID: cloudflare.F(accountID), Secrets: cloudflare.F(secrets)})
+	params := cfworkers.ScriptSecretBulkUpdateParams{AccountID: sdk.String(accountID)}
+	params.Secrets.Value, params.Secrets.Present = secrets, true
+	_, err = c.scripts.Secrets.BulkUpdate(ctx, script, params)
 	return err
 }

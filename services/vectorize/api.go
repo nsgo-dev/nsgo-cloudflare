@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfvectorize "github.com/cloudflare/cloudflare-go/v7/vectorize"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -190,7 +190,7 @@ func indexOf(i *cfvectorize.CreateIndex) Index {
 
 // Indexes returns the account's indexes, by name.
 func (c *Client) Indexes(ctx context.Context, accountID string) ([]Index, error) {
-	found, err := session.All(ctx, c.indexes.ListAutoPaging(ctx, cfvectorize.IndexListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.indexes.ListAutoPaging(ctx, cfvectorize.IndexListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -207,16 +207,19 @@ func (c *Client) Create(ctx context.Context, accountID string, i Index) (Index, 
 	if err := CheckName(i.Name); err != nil {
 		return Index{}, err
 	}
-	params := cfvectorize.IndexNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(i.Name)}
+	params := cfvectorize.IndexNewParams{AccountID: sdk.String(accountID), Name: sdk.String(i.Name)}
 	if i.Preset != "" {
-		params.Config = cloudflare.F[cfvectorize.IndexNewParamsConfigUnion](cfvectorize.IndexNewParamsConfigVectorizeIndexPresetConfiguration{
-			Preset: cloudflare.F(cfvectorize.IndexNewParamsConfigVectorizeIndexPresetConfigurationPreset(i.Preset))})
+		configuration := cfvectorize.IndexNewParamsConfigVectorizeIndexPresetConfiguration{}
+		configuration.Preset.Value, configuration.Preset.Present = cfvectorize.IndexNewParamsConfigVectorizeIndexPresetConfigurationPreset(i.Preset), true
+		params.Config.Value, params.Config.Present = configuration, true
 	} else {
-		params.Config = cloudflare.F[cfvectorize.IndexNewParamsConfigUnion](cfvectorize.IndexDimensionConfigurationParam{
-			Dimensions: cloudflare.F(int64(i.Dimensions)), Metric: cloudflare.F(cfvectorize.IndexDimensionConfigurationMetric(cmp.Or(i.Metric, Cosine)))})
+		param := cfvectorize.IndexDimensionConfigurationParam{
+			Dimensions: sdk.Int(int64(i.Dimensions))}
+		param.Metric.Value, param.Metric.Present = cfvectorize.IndexDimensionConfigurationMetric(cmp.Or(i.Metric, Cosine)), true
+		params.Config.Value, params.Config.Present = param, true
 	}
 	if i.Description != "" {
-		params.Description = cloudflare.F(i.Description)
+		params.Description = sdk.String(i.Description)
 	}
 	made, err := c.indexes.New(ctx, params, session.Once())
 	if err != nil {
@@ -227,7 +230,7 @@ func (c *Client) Create(ctx context.Context, accountID string, i Index) (Index, 
 
 // Get returns an index.
 func (c *Client) Get(ctx context.Context, accountID, index string) (Index, error) {
-	i, err := c.indexes.Get(ctx, url.PathEscape(index), cfvectorize.IndexGetParams{AccountID: cloudflare.F(accountID)})
+	i, err := c.indexes.Get(ctx, url.PathEscape(index), cfvectorize.IndexGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Index{}, err
 	}
@@ -236,7 +239,7 @@ func (c *Client) Get(ctx context.Context, accountID, index string) (Index, error
 
 // Info counts an index's vectors, and says which write it has taken in last.
 func (c *Client) Info(ctx context.Context, accountID, index string) (Info, error) {
-	i, err := c.indexes.Info(ctx, url.PathEscape(index), cfvectorize.IndexInfoParams{AccountID: cloudflare.F(accountID)})
+	i, err := c.indexes.Info(ctx, url.PathEscape(index), cfvectorize.IndexInfoParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Info{}, err
 	}
@@ -245,7 +248,7 @@ func (c *Client) Info(ctx context.Context, accountID, index string) (Info, error
 
 // Delete removes an index with all its vectors.
 func (c *Client) Delete(ctx context.Context, accountID, index string) error {
-	_, err := c.indexes.Delete(ctx, url.PathEscape(index), cfvectorize.IndexDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.indexes.Delete(ctx, url.PathEscape(index), cfvectorize.IndexDeleteParams{AccountID: sdk.String(accountID)})
 	if missing(err) {
 		return nil
 	}
@@ -260,7 +263,7 @@ func missing(err error) bool {
 
 // MetadataIndexes returns the properties an index's queries can filter by, by name.
 func (c *Client) MetadataIndexes(ctx context.Context, accountID, index string) ([]MetadataIndex, error) {
-	r, err := c.indexes.MetadataIndex.List(ctx, url.PathEscape(index), cfvectorize.IndexMetadataIndexListParams{AccountID: cloudflare.F(accountID)})
+	r, err := c.indexes.MetadataIndex.List(ctx, url.PathEscape(index), cfvectorize.IndexMetadataIndexListParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}
@@ -275,8 +278,10 @@ func (c *Client) MetadataIndexes(ctx context.Context, accountID, index string) (
 
 // AddMetadataIndex lets queries filter by a property. Vectors already in the index are not found by it until they are written again.
 func (c *Client) AddMetadataIndex(ctx context.Context, accountID, index string, m MetadataIndex) (mutation string, err error) {
-	r, err := c.indexes.MetadataIndex.New(ctx, url.PathEscape(index), cfvectorize.IndexMetadataIndexNewParams{AccountID: cloudflare.F(accountID),
-		PropertyName: cloudflare.F(m.Property), IndexType: cloudflare.F(cfvectorize.IndexMetadataIndexNewParamsIndexType(m.Type))}, session.Once())
+	params := cfvectorize.IndexMetadataIndexNewParams{AccountID: sdk.String(accountID),
+		PropertyName: sdk.String(m.Property)}
+	params.IndexType.Value, params.IndexType.Present = cfvectorize.IndexMetadataIndexNewParamsIndexType(m.Type), true
+	r, err := c.indexes.MetadataIndex.New(ctx, url.PathEscape(index), params, session.Once())
 	if err != nil {
 		return "", err
 	}
@@ -285,7 +290,7 @@ func (c *Client) AddMetadataIndex(ctx context.Context, accountID, index string, 
 
 // DeleteMetadataIndex ends filtering by a property, which the vectors keep. The mutation is empty when there was no such index.
 func (c *Client) DeleteMetadataIndex(ctx context.Context, accountID, index, property string) (mutation string, err error) {
-	r, err := c.indexes.MetadataIndex.Delete(ctx, url.PathEscape(index), cfvectorize.IndexMetadataIndexDeleteParams{AccountID: cloudflare.F(accountID), PropertyName: cloudflare.F(property)})
+	r, err := c.indexes.MetadataIndex.Delete(ctx, url.PathEscape(index), cfvectorize.IndexMetadataIndexDeleteParams{AccountID: sdk.String(accountID), PropertyName: sdk.String(property)})
 	if err != nil {
 		return "", session.Gone(err)
 	}
@@ -294,9 +299,9 @@ func (c *Client) DeleteMetadataIndex(ctx context.Context, accountID, index, prop
 
 // List returns a page of the index's vectors, in no order to rely on, and the ones after cursor when it is a Page's. The pages after the first show the index as it was at the first.
 func (c *Client) List(ctx context.Context, accountID, index, cursor string) (Page, error) {
-	params := cfvectorize.IndexListVectorsParams{AccountID: cloudflare.F(accountID), Count: cloudflare.F(int64(MaxPage))}
+	params := cfvectorize.IndexListVectorsParams{AccountID: sdk.String(accountID), Count: sdk.Int(int64(MaxPage))}
 	if cursor != "" {
-		params.Cursor = cloudflare.F(cursor)
+		params.Cursor = sdk.String(cursor)
 	}
 	r, err := c.indexes.ListVectors(ctx, url.PathEscape(index), params)
 	if err != nil {
@@ -320,7 +325,9 @@ const maxGet, maxDelete = 20, 100
 func (c *Client) Vectors(ctx context.Context, accountID, index string, ids ...string) ([]Vector, error) {
 	list := make([]Vector, 0, len(ids))
 	for some := range slices.Chunk(ids, maxGet) {
-		r, err := c.indexes.GetByIDs(ctx, url.PathEscape(index), cfvectorize.IndexGetByIDsParams{AccountID: cloudflare.F(accountID), IDs: cloudflare.F(some)})
+		params := cfvectorize.IndexGetByIDsParams{AccountID: sdk.String(accountID)}
+		params.IDs.Value, params.IDs.Present = some, true
+		r, err := c.indexes.GetByIDs(ctx, url.PathEscape(index), params)
 		if err != nil {
 			return nil, err
 		}
@@ -346,7 +353,9 @@ func metadataOf(raw json.RawMessage) json.RawMessage {
 // DeleteVectors removes the vectors with these IDs, however many. After an error, mutation is that of the ones on their way out all the same, if any.
 func (c *Client) DeleteVectors(ctx context.Context, accountID, index string, ids ...string) (mutation string, err error) {
 	for some := range slices.Chunk(ids, maxDelete) {
-		r, err := c.indexes.DeleteByIDs(ctx, url.PathEscape(index), cfvectorize.IndexDeleteByIDsParams{AccountID: cloudflare.F(accountID), IDs: cloudflare.F(some)})
+		params := cfvectorize.IndexDeleteByIDsParams{AccountID: sdk.String(accountID)}
+		params.IDs.Value, params.IDs.Present = some, true
+		r, err := c.indexes.DeleteByIDs(ctx, url.PathEscape(index), params)
 		if err != nil {
 			return mutation, err
 		}

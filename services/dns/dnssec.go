@@ -3,8 +3,8 @@ package dns
 import (
 	"context"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // The states of DNSSEC.
@@ -42,7 +42,7 @@ func dnssecOf(d *cfdns.DNSSEC) DNSSEC {
 
 // DNSSEC returns the state of the zone's.
 func (c *Client) DNSSEC(ctx context.Context, zoneID string) (DNSSEC, error) {
-	d, err := c.dnssec.Get(ctx, cfdns.DNSSECGetParams{ZoneID: cloudflare.F(zoneID)})
+	d, err := c.dnssec.Get(ctx, cfdns.DNSSECGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return DNSSEC{}, err
 	}
@@ -55,7 +55,9 @@ func (c *Client) SetDNSSEC(ctx context.Context, zoneID string, on bool) (DNSSEC,
 	if on {
 		status = cfdns.DNSSECEditParamsStatusActive
 	}
-	d, err := c.dnssec.Edit(ctx, cfdns.DNSSECEditParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(status)})
+	params := cfdns.DNSSECEditParams{ZoneID: sdk.String(zoneID)}
+	params.Status.Value, params.Status.Present = status, true
+	d, err := c.dnssec.Edit(ctx, params)
 	if err != nil {
 		return DNSSEC{}, err
 	}

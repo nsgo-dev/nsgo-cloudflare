@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/alerting"
 	cfbilling "github.com/cloudflare/cloudflare-go/v7/billing"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -92,7 +92,7 @@ func dollars(s string, decimals int) (Money, bool) {
 
 // Limits returns the account's limits, by name. Of an account that Cloudflare has not given them yet, it answers as if it asked for one that is not there: session.KindNotFound.
 func (c *Client) Limits(ctx context.Context, accountID string) ([]Limit, error) {
-	found, err := session.All(ctx, c.limits.ListAutoPaging(ctx, cfbilling.SpendPolicyListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.limits.ListAutoPaging(ctx, cfbilling.SpendPolicyListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -123,10 +123,11 @@ func (c *Client) CreateLimit(ctx context.Context, accountID string, l Limit) err
 	if err != nil {
 		return err
 	}
-	params := cfbilling.SpendPolicyNewParams{AccountID: cloudflare.F(accountID), Action: cloudflare.F(cfbilling.SpendPolicyNewParamsAction(actionOf(l))), Enabled: cloudflare.F(l.Enabled), Name: cloudflare.F(l.Name),
-		ProductID: cloudflare.F(cfbilling.SpendPolicyNewParamsProductID(l.Product)), ThresholdCents: cloudflare.F(n)}
+	params := cfbilling.SpendPolicyNewParams{AccountID: sdk.String(accountID), Enabled: sdk.Bool(l.Enabled), Name: sdk.String(l.Name), ThresholdCents: sdk.Int(n)}
+	params.Action.Value, params.Action.Present = cfbilling.SpendPolicyNewParamsAction(actionOf(l)), true
+	params.ProductID.Value, params.ProductID.Present = cfbilling.SpendPolicyNewParamsProductID(l.Product), true
 	if l.Email != "" {
-		params.NotificationEmail = cloudflare.F(l.Email)
+		params.NotificationEmail = sdk.String(l.Email)
 	}
 	_, err = c.limits.New(ctx, params, session.Once())
 	return err
@@ -144,10 +145,11 @@ func (c *Client) updateLimit(ctx context.Context, accountID string, l Limit) (in
 	if err != nil {
 		return 0, err
 	}
-	params := cfbilling.SpendPolicyUpdateParams{AccountID: cloudflare.F(accountID), IfMatch: cloudflare.F(strconv.FormatInt(l.Version, 10)), Action: cloudflare.F(cfbilling.SpendPolicyUpdateParamsAction(actionOf(l))), Enabled: cloudflare.F(l.Enabled), Name: cloudflare.F(l.Name),
-		ProductID: cloudflare.F(cfbilling.SpendPolicyUpdateParamsProductID(l.Product)), ThresholdCents: cloudflare.F(n)}
+	params := cfbilling.SpendPolicyUpdateParams{AccountID: sdk.String(accountID), IfMatch: sdk.String(strconv.FormatInt(l.Version, 10)), Enabled: sdk.Bool(l.Enabled), Name: sdk.String(l.Name), ThresholdCents: sdk.Int(n)}
+	params.Action.Value, params.Action.Present = cfbilling.SpendPolicyUpdateParamsAction(actionOf(l)), true
+	params.ProductID.Value, params.ProductID.Present = cfbilling.SpendPolicyUpdateParamsProductID(l.Product), true
 	if l.Email != "" {
-		params.NotificationEmail = cloudflare.F(l.Email)
+		params.NotificationEmail = sdk.String(l.Email)
 	}
 	// Sent again after its answer was lost, it would meet the version it made itself.
 	saved, err := c.limits.Update(ctx, l.ID, params, session.Once())
@@ -159,13 +161,13 @@ func (c *Client) updateLimit(ctx context.Context, accountID string, l Limit) (in
 
 // DeleteLimit deletes l, or returns ErrChanged when Cloudflare has another version of it than l's. A product it stopped works again.
 func (c *Client) DeleteLimit(ctx context.Context, accountID string, l Limit) error {
-	_, err := c.limits.Delete(ctx, l.ID, cfbilling.SpendPolicyDeleteParams{AccountID: cloudflare.F(accountID), IfMatch: cloudflare.F(strconv.FormatInt(l.Version, 10))})
+	_, err := c.limits.Delete(ctx, l.ID, cfbilling.SpendPolicyDeleteParams{AccountID: sdk.String(accountID), IfMatch: sdk.String(strconv.FormatInt(l.Version, 10))})
 	return changed(session.Gone(err))
 }
 
 // changed is err, or ErrChanged for Cloudflare's answer to an outdated version.
 func changed(err error) error {
-	if refused, ok := errors.AsType[*cloudflare.Error](err); ok && refused.StatusCode == http.StatusPreconditionFailed {
+	if refused, ok := errors.AsType[*cfbilling.Error](err); ok && refused.StatusCode == http.StatusPreconditionFailed {
 		return ErrChanged
 	}
 	return err
@@ -186,7 +188,7 @@ func budgetOf(p *alerting.Policy) Budget {
 
 // Budgets returns the account's budget alerts, by name. They are among its notifications, and need their permission rather than that of billing.
 func (c *Client) Budgets(ctx context.Context, accountID string) ([]Budget, error) {
-	found, err := session.All(ctx, c.alerts.ListAutoPaging(ctx, alerting.PolicyListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.alerts.ListAutoPaging(ctx, alerting.PolicyListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -202,52 +204,63 @@ func (c *Client) Budgets(ctx context.Context, accountID string) ([]Budget, error
 
 // filter is b's amount as an alert has it.
 func (b Budget) filter() alerting.PolicyFilterParam {
-	return alerting.PolicyFilterParam{TotalSpendDollars: cloudflare.F([]string{b.Amount.decimal()})}
+	param := alerting.PolicyFilterParam{}
+	param.TotalSpendDollars.Value, param.TotalSpendDollars.Present = []string{b.Amount.decimal()}, true
+	return param
 }
 
 func (b Budget) emails() []alerting.MechanismEmailParam {
 	list := make([]alerting.MechanismEmailParam, len(b.Emails))
 	for i, address := range b.Emails {
-		list[i].ID = cloudflare.F(address)
+		list[i].ID = sdk.String(address)
 	}
 	return list
 }
 
 // CreateBudget makes b, whose ID does not matter.
 func (c *Client) CreateBudget(ctx context.Context, accountID string, b Budget) error {
-	_, err := c.alerts.New(ctx, alerting.PolicyNewParams{AccountID: cloudflare.F(accountID), AlertType: cloudflare.F(alerting.PolicyNewParamsAlertType(budgetAlert)), Name: cloudflare.F(b.Name), Enabled: cloudflare.F(b.Enabled),
-		Filters: cloudflare.F(b.filter()), Mechanisms: cloudflare.F(alerting.MechanismParam{Email: cloudflare.F(b.emails())})}, session.Once())
+	params := alerting.PolicyNewParams{AccountID: sdk.String(accountID), Name: sdk.String(b.Name), Enabled: sdk.Bool(b.Enabled)}
+	params.AlertType.Value, params.AlertType.Present = alerting.PolicyNewParamsAlertType(budgetAlert), true
+	params.Filters.Value, params.Filters.Present = b.filter(), true
+	param := alerting.MechanismParam{}
+	param.Email.Value, param.Email.Present = b.emails(), true
+	params.Mechanisms.Value, params.Mechanisms.Present = param, true
+	_, err := c.alerts.New(ctx, params, session.Once())
 	return err
 }
 
 // UpdateBudget makes the budget that was old the way next is, or returns ErrChanged when it is not as old anymore. What else the alert has stays, such as its description and the webhooks it calls.
 func (c *Client) UpdateBudget(ctx context.Context, accountID string, old, next Budget) error {
-	now, err := c.alerts.Get(ctx, old.ID, alerting.PolicyGetParams{AccountID: cloudflare.F(accountID)})
+	now, err := c.alerts.Get(ctx, old.ID, alerting.PolicyGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return err
 	}
 	if b := budgetOf(now); b.Name != old.Name || b.Amount != old.Amount || b.Enabled != old.Enabled || !slices.Equal(b.Emails, old.Emails) {
 		return ErrChanged
 	}
-	told := alerting.MechanismParam{Email: cloudflare.F(next.emails())}
+	told := alerting.MechanismParam{}
+	told.Email.Value, told.Email.Present = next.emails(), true
 	if list := now.Mechanisms.Webhooks; len(list) > 0 {
 		hooks := make([]alerting.MechanismWebhookParam, len(list))
 		for i := range list {
-			hooks[i].ID = cloudflare.F(list[i].ID)
+			hooks[i].ID = sdk.String(list[i].ID)
 		}
-		told.Webhooks = cloudflare.F(hooks)
+		told.Webhooks.Value, told.Webhooks.Present = hooks, true
 	}
 	if list := now.Mechanisms.Pagerduty; len(list) > 0 {
 		services := make([]alerting.MechanismPagerdutyParam, len(list))
 		for i := range list {
-			services[i].ID = cloudflare.F(list[i].ID)
+			services[i].ID = sdk.String(list[i].ID)
 		}
-		told.Pagerduty = cloudflare.F(services)
+		told.Pagerduty.Value, told.Pagerduty.Present = services, true
 	}
-	params := alerting.PolicyUpdateParams{AccountID: cloudflare.F(accountID), AlertType: cloudflare.F(alerting.PolicyUpdateParamsAlertType(budgetAlert)), Name: cloudflare.F(next.Name), Description: cloudflare.F(now.Description),
-		Enabled: cloudflare.F(next.Enabled), Filters: cloudflare.F(next.filter()), Mechanisms: cloudflare.F(told)}
+	params := alerting.PolicyUpdateParams{AccountID: sdk.String(accountID), Name: sdk.String(next.Name), Description: sdk.String(now.Description),
+		Enabled: sdk.Bool(next.Enabled)}
+	params.AlertType.Value, params.AlertType.Present = alerting.PolicyUpdateParamsAlertType(budgetAlert), true
+	params.Filters.Value, params.Filters.Present = next.filter(), true
+	params.Mechanisms.Value, params.Mechanisms.Present = told, true
 	if now.AlertInterval != "" {
-		params.AlertInterval = cloudflare.F(now.AlertInterval)
+		params.AlertInterval = sdk.String(now.AlertInterval)
 	}
 	_, err = c.alerts.Update(ctx, old.ID, params)
 	return err
@@ -255,6 +268,6 @@ func (c *Client) UpdateBudget(ctx context.Context, accountID string, old, next B
 
 // DeleteBudget deletes a budget.
 func (c *Client) DeleteBudget(ctx context.Context, accountID, id string) error {
-	_, err := c.alerts.Delete(ctx, id, alerting.PolicyDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.alerts.Delete(ctx, id, alerting.PolicyDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

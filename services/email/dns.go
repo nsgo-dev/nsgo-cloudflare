@@ -5,12 +5,12 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	cfemail "github.com/cloudflare/cloudflare-go/v7/email_routing"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -56,7 +56,7 @@ func (c *Client) DNS(ctx context.Context, zoneID, zoneName string) (DNS, error) 
 	if err != nil {
 		return DNS{}, err
 	}
-	needed, err := c.routing.DNS.Get(ctx, cfemail.DNSGetParams{ZoneID: cloudflare.F(zoneID)})
+	needed, err := c.routing.DNS.Get(ctx, cfemail.DNSGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return DNS{}, err
 	}
@@ -116,7 +116,9 @@ func (c *Client) compared(ctx context.Context, zoneID, zoneName string, needed [
 					TotalPages int `json:"total_pages"`
 				} `json:"result_info"`
 			}
-			_, err := c.records.List(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(500.0), Type: cloudflare.F(cfdns.RecordListParamsType(t))}, option.WithResponseBodyInto(&page))
+			params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(500.0)}
+			params.Type.Value, params.Type.Present = cfdns.RecordListParamsType(t), true
+			_, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page))
 			if kind := session.KindOf(err); kind == session.KindForbidden || kind == session.KindSignedOut {
 				return d, nil, nil
 			}

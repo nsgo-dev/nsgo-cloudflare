@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/custom_hostnames"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -212,9 +212,9 @@ func (w wire) hostname() Hostname {
 
 // List returns page number of the zone's hostnames whose names hold search, all when it is empty, in Cloudflare's order.
 func (c *Client) List(ctx context.Context, zoneID, search string, number int) (Page, error) {
-	params := custom_hostnames.CustomHostnameListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(number)), PerPage: cloudflare.F(float64(PerPage))}
+	params := custom_hostnames.CustomHostnameListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(number)), PerPage: sdk.Float(float64(PerPage))}
 	if search != "" {
-		params.Hostname = cloudflare.F(custom_hostnames.CustomHostnameListParamsHostname{Contain: cloudflare.F(search)})
+		params.Hostname.Value, params.Hostname.Present = custom_hostnames.CustomHostnameListParamsHostname{Contain: sdk.String(search)}, true
 	}
 	found, err := c.hosts.List(ctx, params)
 	if err != nil {
@@ -361,7 +361,7 @@ func (c *Client) patch(ctx context.Context, zoneID, id string, body map[string]a
 
 // Delete removes the hostname id with its certificates: visitors no longer reach it here.
 func (c *Client) Delete(ctx context.Context, zoneID, id string) error {
-	_, err := c.hosts.Delete(ctx, id, custom_hostnames.CustomHostnameDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.hosts.Delete(ctx, id, custom_hostnames.CustomHostnameDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 

@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/browser_rendering"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -352,7 +352,7 @@ const sessionsAtOnce = 100
 
 // Sessions returns the browser sessions after those in have.
 func (c *Client) Sessions(ctx context.Context, accountID string, have []Session) (SessionPage, error) {
-	got, err := c.sessions.List(ctx, browser_rendering.DevtoolSessionListParams{AccountID: cloudflare.F(accountID), Limit: cloudflare.F(float64(sessionsAtOnce)), Offset: cloudflare.F(float64(len(have)))})
+	got, err := c.sessions.List(ctx, browser_rendering.DevtoolSessionListParams{AccountID: sdk.String(accountID), Limit: sdk.Float(float64(sessionsAtOnce)), Offset: sdk.Float(float64(len(have)))})
 	if err != nil || got == nil {
 		return SessionPage{}, err
 	}
@@ -378,6 +378,6 @@ func (c *Client) Sessions(ctx context.Context, accountID string, have []Session)
 
 // CloseSession ends a browser session, whatever drives it.
 func (c *Client) CloseSession(ctx context.Context, accountID, id string) error {
-	_, err := c.browsers.Delete(ctx, id, browser_rendering.DevtoolBrowserDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.browsers.Delete(ctx, id, browser_rendering.DevtoolBrowserDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

@@ -16,10 +16,10 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfengine "github.com/cloudflare/cloudflare-go/v7/analytics_engine"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -81,7 +81,7 @@ func (c *Client) Query(ctx context.Context, accountID, sql string) (Result, erro
 	sql = format.ReplaceAllString(sql, "") + "\nFORMAT JSON"
 	var body []byte
 	// The SDK would write the text as a JSON string, which the engine takes for a literal.
-	_, err := c.sql.Query(ctx, cfengine.SqlQueryParams{AccountID: cloudflare.F(accountID)},
+	_, err := c.sql.Query(ctx, cfengine.SqlQueryParams{AccountID: sdk.String(accountID)},
 		option.WithRequestBody("text/plain", []byte(sql)), option.WithResponseBodyInto(&body), option.WithMiddleware(enveloped))
 	if err != nil {
 		return Result{}, err

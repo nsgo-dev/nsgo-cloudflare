@@ -39,6 +39,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
       - name: Check
         run: go tool nsgo check
+      - name: Keep the SDK's root package out
+        # It links the types of every Cloudflare service into an app that embeds a view.
+        run: |
+          deps=$(go list -deps ./...)
+          if grep -qx github.com/cloudflare/cloudflare-go/v7 <<<"$deps"; then
+            echo "::error::A package imports the root package of cloudflare-go. Use internal/sdk and the packages of the services."
+            go list -f '{{range .Imports}}{{if eq . "github.com/cloudflare/cloudflare-go/v7"}}{{$.ImportPath}}{{end}}{{end}}' ./... | sort -u
+            exit 1
+          fi
+      - name: Report Flaredeck's size
+        run: |
+          CGO_ENABLED=0 go build -trimpath -tags nsgo_release -ldflags='-s -w' -o "$RUNNER_TEMP/flaredeck" ./apps/flaredeck
+          echo "Flaredeck for Linux: $(stat -c %s "$RUNNER_TEMP/flaredeck") bytes, $(gzip -c "$RUNNER_TEMP/flaredeck" | wc -c) compressed" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Test
         run: go tool nsgo test
       - name: Test on Linux

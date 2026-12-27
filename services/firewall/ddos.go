@@ -6,9 +6,9 @@ import (
 	"errors"
 	"slices"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -69,7 +69,7 @@ func (c *Client) DDoS(ctx context.Context, zoneID string) (DDoS, error) {
 	if d.Set != "" {
 		return d, nil
 	}
-	catalogue, err := session.All(ctx, c.sets.ListAutoPaging(ctx, rulesets.RulesetListParams{ZoneID: cloudflare.F(zoneID)}))
+	catalogue, err := session.All(ctx, c.sets.ListAutoPaging(ctx, rulesets.RulesetListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return DDoS{}, err
 	}

@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/client_certificates"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -59,7 +59,9 @@ func clientCertificateOf(c *client_certificates.ClientCertificate) ClientCertifi
 
 // ClientCertificates returns the zone's client certificates by name, the revoked ones, which Cloudflare never forgets, at the end.
 func (c *Client) ClientCertificates(ctx context.Context, zoneID string) ([]ClientCertificate, error) {
-	found, err := session.All(ctx, c.clients.ListAutoPaging(ctx, client_certificates.ClientCertificateListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(client_certificates.ClientCertificateListParamsStatusAll)}))
+	params := client_certificates.ClientCertificateListParams{ZoneID: sdk.String(zoneID)}
+	params.Status.Value, params.Status.Present = client_certificates.ClientCertificateListParamsStatusAll, true
+	found, err := session.All(ctx, c.clients.ListAutoPaging(ctx, params))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +98,7 @@ func (c *Client) CreateClientCertificate(ctx context.Context, zoneID, name, key 
 	if err != nil {
 		return ClientCertificate{}, "", err
 	}
-	answer, err := c.clients.New(ctx, client_certificates.ClientCertificateNewParams{ZoneID: cloudflare.F(zoneID), Csr: cloudflare.F(encoded("CERTIFICATE REQUEST", csr)), ValidityDays: cloudflare.F(int64(days))}, session.Once())
+	answer, err := c.clients.New(ctx, client_certificates.ClientCertificateNewParams{ZoneID: sdk.String(zoneID), Csr: sdk.String(encoded("CERTIFICATE REQUEST", csr)), ValidityDays: sdk.Int(int64(days))}, session.Once())
 	if err != nil {
 		return ClientCertificate{}, "", err
 	}
@@ -112,13 +114,13 @@ func (c *Client) CreateClientCertificate(ctx context.Context, zoneID, name, key 
 
 // RevokeClientCertificate ends the certificate id until it is restored. A firewall rule that only asks whether there is a certificate goes on taking it: it has to ask whether that is revoked too.
 func (c *Client) RevokeClientCertificate(ctx context.Context, zoneID, id string) error {
-	_, err := c.clients.Delete(ctx, id, client_certificates.ClientCertificateDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.clients.Delete(ctx, id, client_certificates.ClientCertificateDeleteParams{ZoneID: sdk.String(zoneID)})
 	return err
 }
 
 // RestoreClientCertificate makes the revoked certificate id good again.
 func (c *Client) RestoreClientCertificate(ctx context.Context, zoneID, id string) error {
-	_, err := c.clients.Edit(ctx, id, client_certificates.ClientCertificateEditParams{ZoneID: cloudflare.F(zoneID), Reactivate: cloudflare.F(true)})
+	_, err := c.clients.Edit(ctx, id, client_certificates.ClientCertificateEditParams{ZoneID: sdk.String(zoneID), Reactivate: sdk.Bool(true)})
 	return err
 }
 

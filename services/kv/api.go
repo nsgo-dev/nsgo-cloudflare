@@ -16,11 +16,11 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfkv "github.com/cloudflare/cloudflare-go/v7/kv"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -108,7 +108,7 @@ func namespaceOf(n *cfkv.Namespace) Namespace {
 
 // Namespaces returns every namespace of the account, by title.
 func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace, error) {
-	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, cfkv.NamespaceListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, cfkv.NamespaceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(100.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 
 // CreateNamespace adds an empty namespace. It is not tried again by itself: when only the answer is lost, the namespace is there, and a second try would be refused for having its title.
 func (c *Client) CreateNamespace(ctx context.Context, accountID, title string) (Namespace, error) {
-	n, err := c.namespaces.New(ctx, cfkv.NamespaceNewParams{AccountID: cloudflare.F(accountID), Title: cloudflare.F(title)}, session.Once())
+	n, err := c.namespaces.New(ctx, cfkv.NamespaceNewParams{AccountID: sdk.String(accountID), Title: sdk.String(title)}, session.Once())
 	if err != nil {
 		return Namespace{}, err
 	}
@@ -133,13 +133,13 @@ func (c *Client) CreateNamespace(ctx context.Context, accountID, title string) (
 
 // RenameNamespace changes a namespace's title. Workers bind it by ID, so they go on working.
 func (c *Client) RenameNamespace(ctx context.Context, accountID, namespaceID, title string) error {
-	_, err := c.namespaces.Update(ctx, namespaceID, cfkv.NamespaceUpdateParams{AccountID: cloudflare.F(accountID), Title: cloudflare.F(title)})
+	_, err := c.namespaces.Update(ctx, namespaceID, cfkv.NamespaceUpdateParams{AccountID: sdk.String(accountID), Title: sdk.String(title)})
 	return err
 }
 
 // DeleteNamespace removes a namespace with all its keys.
 func (c *Client) DeleteNamespace(ctx context.Context, accountID, namespaceID string) error {
-	_, err := c.namespaces.Delete(ctx, namespaceID, cfkv.NamespaceDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.namespaces.Delete(ctx, namespaceID, cfkv.NamespaceDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -147,12 +147,12 @@ func (c *Client) DeleteNamespace(ctx context.Context, accountID, namespaceID str
 func (c *Client) List(ctx context.Context, accountID, namespaceID string, q Query) (Page, error) {
 	page := Page{Keys: []Key{}, Cursor: q.Cursor}
 	for {
-		params := cfkv.NamespaceKeyListParams{AccountID: cloudflare.F(accountID), Limit: cloudflare.F(float64(cmp.Or(q.Limit, MaxPage)))}
+		params := cfkv.NamespaceKeyListParams{AccountID: sdk.String(accountID), Limit: sdk.Float(float64(cmp.Or(q.Limit, MaxPage)))}
 		if q.Prefix != "" {
-			params.Prefix = cloudflare.F(q.Prefix)
+			params.Prefix = sdk.String(q.Prefix)
 		}
 		if page.Cursor != "" {
-			params.Cursor = cloudflare.F(page.Cursor)
+			params.Cursor = sdk.String(page.Cursor)
 		}
 		var r struct {
 			Result []struct {
@@ -308,7 +308,7 @@ func (c *Client) Delete(ctx context.Context, accountID, namespaceID, name string
 	if err := CheckKey(name); err != nil {
 		return err
 	}
-	_, err := c.namespaces.Values.Delete(ctx, namespaceID, escape(name), cfkv.NamespaceValueDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.namespaces.Values.Delete(ctx, namespaceID, escape(name), cfkv.NamespaceValueDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -318,7 +318,7 @@ const maxBulk = 10000
 // DeleteAll removes the named keys, however many, and returns those Cloudflare could not delete, to try again. After an error some may be gone.
 func (c *Client) DeleteAll(ctx context.Context, accountID, namespaceID string, names []string) (failed []string, err error) {
 	for some := range slices.Chunk(names, maxBulk) {
-		r, err := c.namespaces.BulkDelete(ctx, namespaceID, cfkv.NamespaceBulkDeleteParams{AccountID: cloudflare.F(accountID), Body: some})
+		r, err := c.namespaces.BulkDelete(ctx, namespaceID, cfkv.NamespaceBulkDeleteParams{AccountID: sdk.String(accountID), Body: some})
 		if err != nil {
 			return failed, err
 		}

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -119,7 +119,7 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		params := cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F[float64](perPage)}
+		params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(perPage)}
 		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
@@ -177,29 +177,30 @@ func sorted(list []Record) []Record {
 
 // Create adds r, whose ID is ignored, and returns it as Cloudflare keeps it.
 func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, error) {
-	body := cfdns.RecordNewParamsBody{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordNewParamsBodyType(r.Type)),
-		TTL: cloudflare.F(cfdns.TTL(cmp.Or(r.TTL, Automatic))), Comment: cloudflare.F(r.Comment)}
+	body := cfdns.RecordNewParamsBody{Name: sdk.String(r.Name), Comment: sdk.String(r.Comment)}
+	body.Type.Value, body.Type.Present = cfdns.RecordNewParamsBodyType(r.Type), true
+	body.TTL.Value, body.TTL.Present = cfdns.TTL(cmp.Or(r.TTL, Automatic)), true
 	if structured(r.Type) {
-		body.Data = cloudflare.F(r.Data)
+		body.Data.Value, body.Data.Present = r.Data, true
 	} else {
-		body.Content = cloudflare.F(r.Content)
+		body.Content = sdk.String(r.Content)
 	}
 	if CanProxy(r.Type) {
-		body.Proxied = cloudflare.F(r.Proxied)
+		body.Proxied = sdk.Bool(r.Proxied)
 	}
 	if prioritized(r.Type) {
-		body.Priority = cloudflare.F(float64(r.Priority))
+		body.Priority = sdk.Float(float64(r.Priority))
 	}
 	if len(r.Tags) > 0 {
-		body.Tags = cloudflare.F[any](r.Tags)
+		body.Tags.Value, body.Tags.Present = r.Tags, true
 	}
 	if settings, some := r.settings(Record{}, nil); some {
-		body.Settings = cloudflare.F[any](settings)
+		body.Settings.Value, body.Settings.Present = settings, true
 	}
 	var made struct {
 		Result recordJSON `json:"result"`
 	}
-	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: body}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
+	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
 		return Record{}, err
 	}
 	return made.Result.record(), nil
@@ -210,7 +211,7 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	var now struct {
 		Result recordJSON `json:"result"`
 	}
-	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: cloudflare.F(zoneID)}, option.WithResponseBodyInto(&now)); err != nil {
+	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&now)); err != nil {
 		return Record{}, err
 	}
 	was := now.Result.record()
@@ -219,30 +220,31 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	if err := change(&r); err != nil {
 		return Record{}, err
 	}
-	body := cfdns.RecordEditParamsBody{Name: cloudflare.F(r.Name), Type: cloudflare.F(cfdns.RecordEditParamsBodyType(r.Type)),
-		TTL: cloudflare.F(cfdns.TTL(cmp.Or(r.TTL, Automatic))), Comment: cloudflare.F(r.Comment)}
+	body := cfdns.RecordEditParamsBody{Name: sdk.String(r.Name), Comment: sdk.String(r.Comment)}
+	body.Type.Value, body.Type.Present = cfdns.RecordEditParamsBodyType(r.Type), true
+	body.TTL.Value, body.TTL.Present = cfdns.TTL(cmp.Or(r.TTL, Automatic)), true
 	if structured(r.Type) {
-		body.Data = cloudflare.F(r.Data)
+		body.Data.Value, body.Data.Present = r.Data, true
 	} else {
-		body.Content = cloudflare.F(r.Content)
+		body.Content = sdk.String(r.Content)
 	}
 	if CanProxy(r.Type) {
-		body.Proxied = cloudflare.F(r.Proxied)
+		body.Proxied = sdk.Bool(r.Proxied)
 	}
 	if prioritized(r.Type) {
-		body.Priority = cloudflare.F(float64(r.Priority))
+		body.Priority = sdk.Float(float64(r.Priority))
 	}
 	// Only what changes: the free plan has neither, and refuses them.
 	if !sameTags(r.Tags, was.Tags) {
-		body.Tags = cloudflare.F[any](append([]string{}, r.Tags...))
+		body.Tags.Value, body.Tags.Present = append([]string{}, r.Tags...), true
 	}
 	if settings, some := r.settings(was, now.Result.Settings); some {
-		body.Settings = cloudflare.F[any](settings)
+		body.Settings.Value, body.Settings.Present = settings, true
 	}
 	var changed struct {
 		Result recordJSON `json:"result"`
 	}
-	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: body}, option.WithResponseBodyInto(&changed)); err != nil {
+	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&changed)); err != nil {
 		return Record{}, err
 	}
 	return changed.Result.record(), nil
@@ -271,13 +273,13 @@ func sameTags(a, b []string) bool {
 
 // Delete removes the record id.
 func (c *Client) Delete(ctx context.Context, zoneID, id string) error {
-	_, err := c.records.Delete(ctx, id, cfdns.RecordDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.records.Delete(ctx, id, cfdns.RecordDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 
 // Export returns the zone's records as a BIND file.
 func (c *Client) Export(ctx context.Context, zoneID string) (string, error) {
-	text, err := c.records.Export(ctx, cfdns.RecordExportParams{ZoneID: cloudflare.F(zoneID)})
+	text, err := c.records.Export(ctx, cfdns.RecordExportParams{ZoneID: sdk.String(zoneID)})
 	if err != nil || text == nil {
 		return "", err
 	}
@@ -290,7 +292,7 @@ func (c *Client) Import(ctx context.Context, zoneID, bind string, proxied bool) 
 	if proxied {
 		flag = "true"
 	}
-	r, err := c.records.Import(ctx, cfdns.RecordImportParams{ZoneID: cloudflare.F(zoneID), File: cloudflare.F(bind), Proxied: cloudflare.F(flag)})
+	r, err := c.records.Import(ctx, cfdns.RecordImportParams{ZoneID: sdk.String(zoneID), File: sdk.String(bind), Proxied: sdk.String(flag)})
 	if err != nil {
 		return 0, err
 	}

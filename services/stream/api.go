@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfstream "github.com/cloudflare/cloudflare-go/v7/stream"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -171,16 +171,16 @@ func named(meta map[string]json.RawMessage, name string) map[string]json.RawMess
 
 // List returns the videos that q chooses and that come after have, the newest first; without any it begins.
 func (c *Client) List(ctx context.Context, accountID string, q Query, have []Video) (Page, error) {
-	params := cfstream.StreamListParams{AccountID: cloudflare.F(accountID), Limit: cloudflare.F(int64(perPage))}
+	params := cfstream.StreamListParams{AccountID: sdk.String(accountID), Limit: sdk.Int(int64(perPage))}
 	if q.Search != "" {
-		params.Search = cloudflare.F(q.Search)
+		params.Search = sdk.String(q.Search)
 	}
 	if q.Input != "" {
-		params.LiveInputID = cloudflare.F(q.Input)
+		params.LiveInputID = sdk.String(q.Input)
 	}
 	if len(have) > 0 {
 		// The time goes out in whole seconds, so this asks again for those of the last one's second.
-		params.End = cloudflare.F(have[len(have)-1].Created.Add(time.Second))
+		params.End.Value, params.End.Present = have[len(have)-1].Created.Add(time.Second), true
 	}
 	found, err := c.videos.List(ctx, params)
 	if err != nil {
@@ -202,7 +202,7 @@ func (c *Client) List(ctx context.Context, accountID string, q Query, have []Vid
 
 // Storage returns how much the account stores.
 func (c *Client) Storage(ctx context.Context, accountID string) (Storage, error) {
-	u, err := c.videos.Videos.StorageUsage(ctx, cfstream.VideoStorageUsageParams{AccountID: cloudflare.F(accountID)})
+	u, err := c.videos.Videos.StorageUsage(ctx, cfstream.VideoStorageUsageParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Storage{}, err
 	}
@@ -211,7 +211,7 @@ func (c *Client) Storage(ctx context.Context, accountID string) (Storage, error)
 
 // Get returns a video.
 func (c *Client) Get(ctx context.Context, accountID, id string) (Video, error) {
-	v, err := c.videos.Get(ctx, url.PathEscape(id), cfstream.StreamGetParams{AccountID: cloudflare.F(accountID)})
+	v, err := c.videos.Get(ctx, url.PathEscape(id), cfstream.StreamGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Video{}, err
 	}
@@ -227,7 +227,10 @@ func (c *Client) Edit(ctx context.Context, accountID, id string, change func(*Vi
 	if err := change(&v); err != nil {
 		return Video{}, err
 	}
-	saved, err := c.videos.Edit(ctx, url.PathEscape(id), cfstream.StreamEditParams{AccountID: cloudflare.F(accountID), Meta: cloudflare.F[any](named(v.meta, v.Name)), RequireSignedURLs: cloudflare.F(v.Signed), AllowedOrigins: cloudflare.F(append([]cfstream.AllowedOriginsParam{}, v.Origins...))})
+	params := cfstream.StreamEditParams{AccountID: sdk.String(accountID), RequireSignedURLs: sdk.Bool(v.Signed)}
+	params.Meta.Value, params.Meta.Present = named(v.meta, v.Name), true
+	params.AllowedOrigins.Value, params.AllowedOrigins.Present = append([]cfstream.AllowedOriginsParam{}, v.Origins...), true
+	saved, err := c.videos.Edit(ctx, url.PathEscape(id), params)
 	if err != nil {
 		return Video{}, err
 	}
@@ -239,7 +242,7 @@ func (c *Client) Edit(ctx context.Context, accountID, id string, change func(*Vi
 
 // Delete removes a video.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	return session.Gone(c.videos.Delete(ctx, url.PathEscape(id), cfstream.StreamDeleteParams{AccountID: cloudflare.F(accountID)}))
+	return session.Gone(c.videos.Delete(ctx, url.PathEscape(id), cfstream.StreamDeleteParams{AccountID: sdk.String(accountID)}))
 }
 
 // ErrTooLarge is a file over MaxFile.
@@ -290,9 +293,8 @@ func (c *Client) Upload(ctx context.Context, accountID string, u Upload) (Video,
 	var made struct {
 		Result cfstream.Video `json:"result"`
 	}
-	// The SDK's own method begins an upload with tus. A reader goes out in chunks unless the request says how long it is.
-	client := cloudflare.Client{Options: c.session.Options()}
-	err := client.Post(ctx, streamPath(accountID), nil, &made, session.Once(), option.WithRequestBody(form.FormDataContentType(), body), option.WithMiddleware(func(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	// The SDK means its method for uploads with tus, which these options undo. A reader goes out in chunks unless the request says how long it is.
+	err := c.videos.New(ctx, cfstream.StreamNewParams{AccountID: sdk.String(accountID)}, session.Once(), option.WithResponseBodyInto(&made), option.WithRequestBody(form.FormDataContentType(), body), option.WithMiddleware(func(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
 		req.ContentLength = size
 		return next(req)
 	}))
@@ -311,12 +313,12 @@ type Fetch struct {
 
 // Fetch has Cloudflare get a video from an address.
 func (c *Client) Fetch(ctx context.Context, accountID string, f Fetch) (Video, error) {
-	params := cfstream.CopyNewParams{AccountID: cloudflare.F(accountID), URL: cloudflare.F(f.Address), RequireSignedURLs: cloudflare.F(f.Signed)}
+	params := cfstream.CopyNewParams{AccountID: sdk.String(accountID), URL: sdk.String(f.Address), RequireSignedURLs: sdk.Bool(f.Signed)}
 	if f.Name != "" {
-		params.Meta = cloudflare.F[any](map[string]string{"name": f.Name})
+		params.Meta.Value, params.Meta.Present = map[string]string{"name": f.Name}, true
 	}
 	if len(f.Origins) > 0 {
-		params.AllowedOrigins = cloudflare.F(f.Origins)
+		params.AllowedOrigins.Value, params.AllowedOrigins.Present = f.Origins, true
 	}
 	v, err := c.videos.Copy.New(ctx, params, session.Once())
 	if err != nil {
@@ -327,7 +329,7 @@ func (c *Client) Fetch(ctx context.Context, accountID string, f Fetch) (Video, e
 
 // Token returns what stands in the place of the ID in the addresses of a video or live input that only signed ones show, and works until then, a day from now at most. downloads has it open the downloads too.
 func (c *Client) Token(ctx context.Context, accountID, id string, until time.Time, downloads bool) (string, error) {
-	t, err := c.videos.Token.New(ctx, url.PathEscape(id), cfstream.TokenNewParams{AccountID: cloudflare.F(accountID), Exp: cloudflare.F(until.Unix()), Downloadable: cloudflare.F(downloads)}, session.Once())
+	t, err := c.videos.Token.New(ctx, url.PathEscape(id), cfstream.TokenNewParams{AccountID: sdk.String(accountID), Exp: sdk.Int(until.Unix()), Downloadable: sdk.Bool(downloads)}, session.Once())
 	if err != nil {
 		return "", err
 	}
@@ -378,7 +380,7 @@ func captionOf(c cfstream.Caption) Caption {
 
 // Captions returns the captions of a video.
 func (c *Client) Captions(ctx context.Context, accountID, id string) ([]Caption, error) {
-	found, err := c.videos.Captions.Get(ctx, url.PathEscape(id), cfstream.CaptionGetParams{AccountID: cloudflare.F(accountID)})
+	found, err := c.videos.Captions.Get(ctx, url.PathEscape(id), cfstream.CaptionGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +393,7 @@ func (c *Client) Captions(ctx context.Context, accountID, id string) ([]Caption,
 
 // Generate has a model write captions in the language spoken in the video. Ones in that language must be deleted first.
 func (c *Client) Generate(ctx context.Context, accountID, id, language string) error {
-	_, err := c.videos.Captions.Language.New(ctx, url.PathEscape(id), url.PathEscape(language), cfstream.CaptionLanguageNewParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.videos.Captions.Language.New(ctx, url.PathEscape(id), url.PathEscape(language), cfstream.CaptionLanguageNewParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }
 
@@ -432,7 +434,7 @@ func (c *Client) CaptionFile(ctx context.Context, accountID, id, language string
 
 // DeleteCaptions removes the captions in language.
 func (c *Client) DeleteCaptions(ctx context.Context, accountID, id, language string) error {
-	_, err := c.videos.Captions.Language.Delete(ctx, url.PathEscape(id), url.PathEscape(language), cfstream.CaptionLanguageDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.videos.Captions.Language.Delete(ctx, url.PathEscape(id), url.PathEscape(language), cfstream.CaptionLanguageDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

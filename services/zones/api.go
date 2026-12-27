@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/cache"
 	"github.com/cloudflare/cloudflare-go/v7/client_certificates"
 	"github.com/cloudflare/cloudflare-go/v7/custom_certificates"
@@ -19,6 +18,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/ssl"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -121,14 +121,15 @@ func zoneOf(z *cfzones.Zone) Zone {
 
 // List returns every zone of the account by name, or of every account the session reaches when accountID is empty.
 func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
-	params := cfzones.ZoneListParams{PerPage: cloudflare.F(50.0), Order: cloudflare.F(cfzones.ZoneListParamsOrderName)}
+	params := cfzones.ZoneListParams{PerPage: sdk.Float(50.0)}
+	params.Order.Value, params.Order.Present = cfzones.ZoneListParamsOrderName, true
 	if accountID != "" {
-		params.Account = cloudflare.F(cfzones.ZoneListParamsAccount{ID: cloudflare.F(accountID)})
+		params.Account.Value, params.Account.Present = cfzones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
 	}
 	var list []Zone
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
-		params.Page = cloudflare.F(float64(pageNum))
+		params.Page = sdk.Float(float64(pageNum))
 		var page struct {
 			Result []zoneJSON `json:"result"`
 			Info   struct {
@@ -189,7 +190,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
 
 // Get returns the zone id.
 func (c *Client) Get(ctx context.Context, id string) (Zone, error) {
-	z, err := c.zones.Get(ctx, cfzones.ZoneGetParams{ZoneID: cloudflare.F(id)})
+	z, err := c.zones.Get(ctx, cfzones.ZoneGetParams{ZoneID: sdk.String(id)})
 	if err != nil {
 		return Zone{}, err
 	}
@@ -198,8 +199,11 @@ func (c *Client) Get(ctx context.Context, id string) (Zone, error) {
 
 // Create adds the domain name to the account. The zone is pending until the domain's registrar names its NameServers.
 func (c *Client) Create(ctx context.Context, accountID, name string) (Zone, error) {
-	z, err := c.zones.New(ctx, cfzones.ZoneNewParams{Account: cloudflare.F(cfzones.ZoneNewParamsAccount{ID: cloudflare.F(accountID)}),
-		Name: cloudflare.F(name), Type: cloudflare.F(cfzones.TypeFull)}, session.Once())
+	params := cfzones.ZoneNewParams{
+		Name: sdk.String(name)}
+	params.Account.Value, params.Account.Present = cfzones.ZoneNewParamsAccount{ID: sdk.String(accountID)}, true
+	params.Type.Value, params.Type.Present = cfzones.TypeFull, true
+	z, err := c.zones.New(ctx, params, session.Once())
 	if err != nil {
 		return Zone{}, err
 	}
@@ -208,13 +212,13 @@ func (c *Client) Create(ctx context.Context, accountID, name string) (Zone, erro
 
 // Delete removes the zone with its DNS records and settings.
 func (c *Client) Delete(ctx context.Context, id string) error {
-	_, err := c.zones.Delete(ctx, cfzones.ZoneDeleteParams{ZoneID: cloudflare.F(id)})
+	_, err := c.zones.Delete(ctx, cfzones.ZoneDeleteParams{ZoneID: sdk.String(id)})
 	return session.Gone(err)
 }
 
 // SetPaused sends the zone's requests straight to its origin while paused, answering its DNS only.
 func (c *Client) SetPaused(ctx context.Context, id string, paused bool) (Zone, error) {
-	z, err := c.zones.Edit(ctx, cfzones.ZoneEditParams{ZoneID: cloudflare.F(id), Paused: cloudflare.F(paused)})
+	z, err := c.zones.Edit(ctx, cfzones.ZoneEditParams{ZoneID: sdk.String(id), Paused: sdk.Bool(paused)})
 	if err != nil {
 		return Zone{}, err
 	}
@@ -223,13 +227,13 @@ func (c *Client) SetPaused(ctx context.Context, id string, paused bool) (Zone, e
 
 // CheckActivation asks Cloudflare to look at a pending zone's name servers again. Cloudflare takes one such request every 5 minutes, or every hour on the free plan, and changes the zone's status some time later.
 func (c *Client) CheckActivation(ctx context.Context, id string) error {
-	_, err := c.checks.Trigger(ctx, cfzones.ActivationCheckTriggerParams{ZoneID: cloudflare.F(id)}, session.Once())
+	_, err := c.checks.Trigger(ctx, cfzones.ActivationCheckTriggerParams{ZoneID: sdk.String(id)}, session.Once())
 	return err
 }
 
 // PurgeEverything drops everything cached for the zone.
 func (c *Client) PurgeEverything(ctx context.Context, zoneID string) error {
-	return c.purge(ctx, zoneID, cache.CachePurgeParamsBodyCachePurgeEverything{PurgeEverything: cloudflare.F(true)})
+	return c.purge(ctx, zoneID, cache.CachePurgeParamsBodyCachePurgeEverything{PurgeEverything: sdk.Bool(true)})
 }
 
 // Purge says what to drop from a zone's cache.
@@ -254,16 +258,24 @@ func (c *Client) Purge(ctx context.Context, zoneID string, p Purge) error {
 		body  func(names []string) cache.CachePurgeParamsBodyUnion
 	}{
 		{p.URLs, func(n []string) cache.CachePurgeParamsBodyUnion {
-			return cache.CachePurgeParamsBodyCachePurgeSingleFile{Files: cloudflare.F(n)}
+			file := cache.CachePurgeParamsBodyCachePurgeSingleFile{}
+			file.Files.Value, file.Files.Present = n, true
+			return file
 		}},
 		{p.Prefixes, func(n []string) cache.CachePurgeParamsBodyUnion {
-			return cache.CachePurgeParamsBodyCachePurgeFlexPurgeByPrefixes{Prefixes: cloudflare.F(n)}
+			prefixes := cache.CachePurgeParamsBodyCachePurgeFlexPurgeByPrefixes{}
+			prefixes.Prefixes.Value, prefixes.Prefixes.Present = n, true
+			return prefixes
 		}},
 		{p.Hosts, func(n []string) cache.CachePurgeParamsBodyUnion {
-			return cache.CachePurgeParamsBodyCachePurgeFlexPurgeByHostnames{Hosts: cloudflare.F(n)}
+			hostnames := cache.CachePurgeParamsBodyCachePurgeFlexPurgeByHostnames{}
+			hostnames.Hosts.Value, hostnames.Hosts.Present = n, true
+			return hostnames
 		}},
 		{p.Tags, func(n []string) cache.CachePurgeParamsBodyUnion {
-			return cache.CachePurgeParamsBodyCachePurgeFlexPurgeByTags{Tags: cloudflare.F(n)}
+			tags := cache.CachePurgeParamsBodyCachePurgeFlexPurgeByTags{}
+			tags.Tags.Value, tags.Tags.Present = n, true
+			return tags
 		}},
 	}
 	for _, k := range kinds {
@@ -277,7 +289,7 @@ func (c *Client) Purge(ctx context.Context, zoneID string, p Purge) error {
 }
 
 func (c *Client) purge(ctx context.Context, zoneID string, body cache.CachePurgeParamsBodyUnion) error {
-	_, err := c.cache.Purge(ctx, cache.CachePurgeParams{ZoneID: cloudflare.F(zoneID), Body: body})
+	_, err := c.cache.Purge(ctx, cache.CachePurgeParams{ZoneID: sdk.String(zoneID), Body: body})
 	return err
 }
 
@@ -301,7 +313,9 @@ type Certificate struct {
 
 // Certificates returns the zone's edge certificates of every status, the active ones first.
 func (c *Client) Certificates(ctx context.Context, zoneID string) ([]Certificate, error) {
-	pager := session.Until(ctx, c.packs.ListAutoPaging(ctx, ssl.CertificatePackListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(ssl.CertificatePackListParamsStatusAll)}))
+	params := ssl.CertificatePackListParams{ZoneID: sdk.String(zoneID)}
+	params.Status.Value, params.Status.Present = ssl.CertificatePackListParamsStatusAll, true
+	pager := session.Until(ctx, c.packs.ListAutoPaging(ctx, params))
 	list := []Certificate{}
 	seen := map[string]bool{}
 	for pager.Next() {
@@ -352,12 +366,12 @@ func (c Certificate) Retriable() bool {
 // RetryCertificate asks for the validation of a Retriable certificate's domain again, by the method it has. Cloudflare may do so some time later, and takes four such requests a minute for a zone.
 func (c *Client) RetryCertificate(ctx context.Context, zoneID string, of Certificate) error {
 	if of.Status == validationTimedOut && of.Type != "universal" {
-		_, err := c.packs.Edit(ctx, of.ID, ssl.CertificatePackEditParams{ZoneID: cloudflare.F(zoneID)}, session.Once())
+		_, err := c.packs.Edit(ctx, of.ID, ssl.CertificatePackEditParams{ZoneID: sdk.String(zoneID)}, session.Once())
 		return err
 	}
-	params := ssl.VerificationEditParams{ZoneID: cloudflare.F(zoneID)}
+	params := ssl.VerificationEditParams{ZoneID: sdk.String(zoneID)}
 	if of.Validation != "" {
-		params.ValidationMethod = cloudflare.F(ssl.VerificationEditParamsValidationMethod(of.Validation))
+		params.ValidationMethod.Value, params.ValidationMethod.Present = ssl.VerificationEditParamsValidationMethod(of.Validation), true
 	}
 	_, err := c.validations.Edit(ctx, of.ID, params, session.Once())
 	return err
@@ -365,7 +379,7 @@ func (c *Client) RetryCertificate(ctx context.Context, zoneID string, of Certifi
 
 // UniversalSSL reports whether Cloudflare gives the zone a certificate for its domain and the hosts one level under it, and renews it.
 func (c *Client) UniversalSSL(ctx context.Context, zoneID string) (bool, error) {
-	s, err := c.universal.Get(ctx, ssl.UniversalSettingGetParams{ZoneID: cloudflare.F(zoneID)})
+	s, err := c.universal.Get(ctx, ssl.UniversalSettingGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return false, err
 	}
@@ -374,6 +388,6 @@ func (c *Client) UniversalSSL(ctx context.Context, zoneID string) (bool, error) 
 
 // SetUniversalSSL turns UniversalSSL on, which orders a new certificate, or off, which removes the one there is: HTTPS then fails for every host that no other certificate covers.
 func (c *Client) SetUniversalSSL(ctx context.Context, zoneID string, on bool) error {
-	_, err := c.universal.Edit(ctx, ssl.UniversalSettingEditParams{ZoneID: cloudflare.F(zoneID), UniversalSSLSettings: ssl.UniversalSSLSettingsParam{Enabled: cloudflare.F(on)}})
+	_, err := c.universal.Edit(ctx, ssl.UniversalSettingEditParams{ZoneID: sdk.String(zoneID), UniversalSSLSettings: ssl.UniversalSSLSettingsParam{Enabled: sdk.Bool(on)}})
 	return err
 }

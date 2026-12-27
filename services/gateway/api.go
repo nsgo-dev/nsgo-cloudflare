@@ -10,11 +10,11 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/order"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -184,7 +184,7 @@ func OfKind(list []Policy, kind string) []Policy {
 
 // Policies returns the account's policies of every kind, each kind in the order it runs in.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
-	found, err := keep.All(ctx, c.rules.ListAutoPaging(ctx, zero_trust.GatewayRuleListParams{AccountID: cloudflare.F(accountID)}), "id", func(r zero_trust.GatewayRule) string { return r.JSON.RawJSON() })
+	found, err := keep.All(ctx, c.rules.ListAutoPaging(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}), "id", func(r zero_trust.GatewayRule) string { return r.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
 	}
@@ -288,6 +288,6 @@ const step = 1000
 
 // DeletePolicy removes the policy id.
 func (c *Client) DeletePolicy(ctx context.Context, accountID, id string) error {
-	_, err := c.rules.Delete(ctx, id, zero_trust.GatewayRuleDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.rules.Delete(ctx, id, zero_trust.GatewayRuleDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

@@ -10,10 +10,10 @@ import (
 	"time"
 	"unicode"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfturnstile "github.com/cloudflare/cloudflare-go/v7/turnstile"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -151,7 +151,7 @@ func widgetOf(w *cfturnstile.Widget) Widget {
 
 // List returns the account's widgets by name, without their secrets.
 func (c *Client) List(ctx context.Context, accountID string) ([]Widget, error) {
-	found, err := session.All(ctx, c.widgets.ListAutoPaging(ctx, cfturnstile.WidgetListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, c.widgets.ListAutoPaging(ctx, cfturnstile.WidgetListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(100.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Widget, error) {
 
 // Get returns the widget sitekey with its secret.
 func (c *Client) Get(ctx context.Context, accountID, sitekey string) (Widget, error) {
-	w, err := c.widgets.Get(ctx, sitekey, cfturnstile.WidgetGetParams{AccountID: cloudflare.F(accountID)})
+	w, err := c.widgets.Get(ctx, sitekey, cfturnstile.WidgetGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Widget{}, err
 	}
@@ -174,10 +174,12 @@ func (c *Client) Get(ctx context.Context, accountID, sitekey string) (Widget, er
 
 // Create adds w by its name, domains, mode, clearance and region, and returns it with its sitekey and secret.
 func (c *Client) Create(ctx context.Context, accountID string, w Widget) (Widget, error) {
-	params := cfturnstile.WidgetNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(w.Name), Domains: cloudflare.F(w.Domains), Mode: cloudflare.F(cfturnstile.WidgetNewParamsMode(cmp.Or(w.Mode, Managed))),
-		ClearanceLevel: cloudflare.F(cfturnstile.WidgetNewParamsClearanceLevel(cmp.Or(w.Clearance, NoClearance)))}
+	params := cfturnstile.WidgetNewParams{AccountID: sdk.String(accountID), Name: sdk.String(w.Name)}
+	params.Domains.Value, params.Domains.Present = w.Domains, true
+	params.Mode.Value, params.Mode.Present = cfturnstile.WidgetNewParamsMode(cmp.Or(w.Mode, Managed)), true
+	params.ClearanceLevel.Value, params.ClearanceLevel.Present = cfturnstile.WidgetNewParamsClearanceLevel(cmp.Or(w.Clearance, NoClearance)), true
 	if w.Region != "" {
-		params.Region = cloudflare.F(cfturnstile.WidgetNewParamsRegion(w.Region))
+		params.Region.Value, params.Region.Present = cfturnstile.WidgetNewParamsRegion(w.Region), true
 	}
 	made, err := c.widgets.New(ctx, params, session.Once())
 	if err != nil {
@@ -189,7 +191,7 @@ func (c *Client) Create(ctx context.Context, accountID string, w Widget) (Widget
 // Update reads the widget again, has change edit its name, domains, mode and clearance and saves the result, so what was changed elsewhere in the meantime stays, as do the settings Widget does not hold, such as hiding Cloudflare's name. An error of change saves nothing.
 func (c *Client) Update(ctx context.Context, accountID, sitekey string, change func(*Widget) error) (Widget, error) {
 	// The request replaces the whole widget, so what it does not name would fall back to its default.
-	now, err := c.widgets.Get(ctx, sitekey, cfturnstile.WidgetGetParams{AccountID: cloudflare.F(accountID)})
+	now, err := c.widgets.Get(ctx, sitekey, cfturnstile.WidgetGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Widget{}, err
 	}
@@ -197,9 +199,12 @@ func (c *Client) Update(ctx context.Context, accountID, sitekey string, change f
 	if err := change(&w); err != nil {
 		return Widget{}, err
 	}
-	changed, err := c.widgets.Update(ctx, sitekey, cfturnstile.WidgetUpdateParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(w.Name), Domains: cloudflare.F(w.Domains),
-		Mode: cloudflare.F(cfturnstile.WidgetUpdateParamsMode(w.Mode)), ClearanceLevel: cloudflare.F(cfturnstile.WidgetUpdateParamsClearanceLevel(cmp.Or(w.Clearance, NoClearance))),
-		BotFightMode: cloudflare.F(now.BotFightMode), EphemeralID: cloudflare.F(now.EphemeralID), Offlabel: cloudflare.F(now.Offlabel)})
+	params := cfturnstile.WidgetUpdateParams{AccountID: sdk.String(accountID), Name: sdk.String(w.Name),
+		BotFightMode: sdk.Bool(now.BotFightMode), EphemeralID: sdk.Bool(now.EphemeralID), Offlabel: sdk.Bool(now.Offlabel)}
+	params.Domains.Value, params.Domains.Present = w.Domains, true
+	params.Mode.Value, params.Mode.Present = cfturnstile.WidgetUpdateParamsMode(w.Mode), true
+	params.ClearanceLevel.Value, params.ClearanceLevel.Present = cfturnstile.WidgetUpdateParamsClearanceLevel(cmp.Or(w.Clearance, NoClearance)), true
+	changed, err := c.widgets.Update(ctx, sitekey, params)
 	if err != nil {
 		return Widget{}, err
 	}
@@ -208,7 +213,7 @@ func (c *Client) Update(ctx context.Context, accountID, sitekey string, change f
 
 // RotateSecret gives the widget a new secret and returns the widget with it. The old one keeps working for two hours, or stops at once with now.
 func (c *Client) RotateSecret(ctx context.Context, accountID, sitekey string, now bool) (Widget, error) {
-	w, err := c.widgets.RotateSecret(ctx, sitekey, cfturnstile.WidgetRotateSecretParams{AccountID: cloudflare.F(accountID), InvalidateImmediately: cloudflare.F(now)}, session.Once())
+	w, err := c.widgets.RotateSecret(ctx, sitekey, cfturnstile.WidgetRotateSecretParams{AccountID: sdk.String(accountID), InvalidateImmediately: sdk.Bool(now)}, session.Once())
 	if err != nil {
 		return Widget{}, err
 	}
@@ -217,6 +222,6 @@ func (c *Client) RotateSecret(ctx context.Context, accountID, sitekey string, no
 
 // Delete removes the widget. Pages that still show it no longer get tokens.
 func (c *Client) Delete(ctx context.Context, accountID, sitekey string) error {
-	_, err := c.widgets.Delete(ctx, sitekey, cfturnstile.WidgetDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.widgets.Delete(ctx, sitekey, cfturnstile.WidgetDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

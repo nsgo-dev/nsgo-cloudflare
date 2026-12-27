@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfd1 "github.com/cloudflare/cloudflare-go/v7/d1"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -68,7 +68,7 @@ func databaseOf(d *cfd1.D1) Database {
 
 // List returns every database of the account, by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Database, error) {
-	found, err := session.All(ctx, c.databases.ListAutoPaging(ctx, cfd1.DatabaseListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(100.0)}))
+	found, err := session.All(ctx, c.databases.ListAutoPaging(ctx, cfd1.DatabaseListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(100.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Database, error)
 
 // Get returns the database databaseID.
 func (c *Client) Get(ctx context.Context, accountID, databaseID string) (Database, error) {
-	d, err := c.databases.Get(ctx, databaseID, cfd1.DatabaseGetParams{AccountID: cloudflare.F(accountID)})
+	d, err := c.databases.Get(ctx, databaseID, cfd1.DatabaseGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Database{}, err
 	}
@@ -93,11 +93,11 @@ func (c *Client) Get(ctx context.Context, accountID, databaseID string) (Databas
 
 // Create makes an empty database called name. It is not tried again by itself: when only the answer is lost, the database is there, and a second try would be refused for having its name.
 func (c *Client) Create(ctx context.Context, accountID, name string, at Location) (Database, error) {
-	p := cfd1.DatabaseNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}
+	p := cfd1.DatabaseNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}
 	if at.Jurisdiction != "" {
-		p.Jurisdiction = cloudflare.F(cfd1.DatabaseNewParamsJurisdiction(at.Jurisdiction))
+		p.Jurisdiction.Value, p.Jurisdiction.Present = cfd1.DatabaseNewParamsJurisdiction(at.Jurisdiction), true
 	} else if at.Hint != "" {
-		p.PrimaryLocationHint = cloudflare.F(cfd1.DatabaseNewParamsPrimaryLocationHint(at.Hint))
+		p.PrimaryLocationHint.Value, p.PrimaryLocationHint.Present = cfd1.DatabaseNewParamsPrimaryLocationHint(at.Hint), true
 	}
 	d, err := c.databases.New(ctx, p, session.Once())
 	if err != nil {
@@ -108,7 +108,7 @@ func (c *Client) Create(ctx context.Context, accountID, name string, at Location
 
 // Delete removes a database with all it holds, which Undelete brings back for UndeleteFor.
 func (c *Client) Delete(ctx context.Context, accountID, databaseID string) error {
-	_, err := c.databases.Delete(ctx, databaseID, cfd1.DatabaseDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.databases.Delete(ctx, databaseID, cfd1.DatabaseDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -128,9 +128,9 @@ func (c *Client) Undelete(ctx context.Context, accountID, id, name string) (Data
 	if !ValidDatabaseID(id) {
 		return Database{}, ErrDatabaseID
 	}
-	p := cfd1.DatabaseUndeleteParams{AccountID: cloudflare.F(accountID)}
+	p := cfd1.DatabaseUndeleteParams{AccountID: sdk.String(accountID)}
 	if name != "" {
-		p.NewName = cloudflare.F(name)
+		p.NewName = sdk.String(name)
 	}
 	d, err := c.databases.Undelete(ctx, id, p)
 	if err != nil {
@@ -145,15 +145,19 @@ func (c *Client) SetReplication(ctx context.Context, accountID, databaseID strin
 	if on {
 		mode = cfd1.DatabaseEditParamsReadReplicationModeAuto
 	}
-	_, err := c.databases.Edit(ctx, databaseID, cfd1.DatabaseEditParams{AccountID: cloudflare.F(accountID), ReadReplication: cloudflare.F(cfd1.DatabaseEditParamsReadReplication{Mode: cloudflare.F(mode)})})
+	params := cfd1.DatabaseEditParams{AccountID: sdk.String(accountID)}
+	replication := cfd1.DatabaseEditParamsReadReplication{}
+	replication.Mode.Value, replication.Mode.Present = mode, true
+	params.ReadReplication.Value, params.ReadReplication.Present = replication, true
+	_, err := c.databases.Edit(ctx, databaseID, params)
 	return err
 }
 
 // Bookmark returns the name of the database's state at a time, the nearest one before it, or of its state now for the zero time. Cloudflare keeps 30 days, 7 on the free plan.
 func (c *Client) Bookmark(ctx context.Context, accountID, databaseID string, at time.Time) (string, error) {
-	p := cfd1.DatabaseTimeTravelGetBookmarkParams{AccountID: cloudflare.F(accountID)}
+	p := cfd1.DatabaseTimeTravelGetBookmarkParams{AccountID: sdk.String(accountID)}
 	if !at.IsZero() {
-		p.Timestamp = cloudflare.F(at.UTC())
+		p.Timestamp.Value, p.Timestamp.Present = at.UTC(), true
 	}
 	b, err := c.databases.TimeTravel.GetBookmark(ctx, databaseID, p)
 	if err != nil {
@@ -167,7 +171,7 @@ func (c *Client) Restore(ctx context.Context, accountID, databaseID, bookmark st
 	if bookmark == "" {
 		return "", errors.New("d1: no bookmark to restore")
 	}
-	r, err := c.databases.TimeTravel.Restore(ctx, databaseID, cfd1.DatabaseTimeTravelRestoreParams{AccountID: cloudflare.F(accountID), Bookmark: cloudflare.F(bookmark)}, session.Once())
+	r, err := c.databases.TimeTravel.Restore(ctx, databaseID, cfd1.DatabaseTimeTravelRestoreParams{AccountID: sdk.String(accountID), Bookmark: sdk.String(bookmark)}, session.Once())
 	if err != nil {
 		return "", err
 	}
@@ -192,8 +196,11 @@ var (
 
 // Export writes the database to w as SQL that makes it again. The database answers nothing else while Cloudflare collects it, and one with virtual tables cannot be exported.
 func (c *Client) Export(ctx context.Context, accountID, databaseID string, w io.Writer, o ExportOptions) error {
-	p := cfd1.DatabaseExportParams{AccountID: cloudflare.F(accountID), OutputFormat: cloudflare.F(cfd1.DatabaseExportParamsOutputFormatPolling),
-		DumpOptions: cloudflare.F(cfd1.DatabaseExportParamsDumpOptions{NoData: cloudflare.F(o.NoData), NoSchema: cloudflare.F(o.NoSchema), Tables: cloudflare.F(append([]string{}, o.Tables...))})}
+	options := cfd1.DatabaseExportParamsDumpOptions{NoData: sdk.Bool(o.NoData), NoSchema: sdk.Bool(o.NoSchema)}
+	options.Tables.Value, options.Tables.Present = append([]string{}, o.Tables...), true
+	p := cfd1.DatabaseExportParams{AccountID: sdk.String(accountID)}
+	p.OutputFormat.Value, p.OutputFormat.Present = cfd1.DatabaseExportParamsOutputFormatPolling, true
+	p.DumpOptions.Value, p.DumpOptions.Present = options, true
 	for {
 		r, err := c.databases.Export(ctx, databaseID, p)
 		if err != nil {
@@ -215,7 +222,7 @@ func (c *Client) Export(ctx context.Context, accountID, databaseID string, w io.
 		case r.AtBookmark == "":
 			return ErrExportStopped
 		}
-		p.CurrentBookmark = cloudflare.F(r.AtBookmark)
+		p.CurrentBookmark = sdk.String(r.AtBookmark)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()

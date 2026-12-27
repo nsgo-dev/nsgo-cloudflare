@@ -8,9 +8,9 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -158,18 +158,19 @@ func (c *Client) Deployments(ctx context.Context, accountID, script string, page
 
 // Deploy gives the script's traffic to versions, whose percentages add up to 100: one older version at 100 rolls back to it. What the script is bound to, such as a database, stays as it is. Cloudflare takes only the 100 newest versions, and refuses one older than a change of a secret, which SecretsChanged tells, unless force.
 func (c *Client) Deploy(ctx context.Context, accountID, script string, versions []Share, message string, force bool) error {
-	deployment := cfworkers.DeploymentParam{Strategy: cloudflare.F(cfworkers.DeploymentStrategyPercentage)}
+	deployment := cfworkers.DeploymentParam{}
+	deployment.Strategy.Value, deployment.Strategy.Present = cfworkers.DeploymentStrategyPercentage, true
 	shares := make([]cfworkers.DeploymentVersionParam, len(versions))
 	for i, v := range versions {
-		shares[i] = cfworkers.DeploymentVersionParam{VersionID: cloudflare.F(v.VersionID), Percentage: cloudflare.F(v.Percentage)}
+		shares[i] = cfworkers.DeploymentVersionParam{VersionID: sdk.String(v.VersionID), Percentage: sdk.Float(v.Percentage)}
 	}
-	deployment.Versions = cloudflare.F(shares)
+	deployment.Versions.Value, deployment.Versions.Present = shares, true
 	if message != "" {
-		deployment.Annotations = cloudflare.F(cfworkers.DeploymentAnnotationsParam{WorkersMessage: cloudflare.F(message)})
+		deployment.Annotations.Value, deployment.Annotations.Present = cfworkers.DeploymentAnnotationsParam{WorkersMessage: sdk.String(message)}, true
 	}
-	params := cfworkers.ScriptDeploymentNewParams{AccountID: cloudflare.F(accountID), Deployment: deployment}
+	params := cfworkers.ScriptDeploymentNewParams{AccountID: sdk.String(accountID), Deployment: deployment}
 	if force {
-		params.Force = cloudflare.F(true)
+		params.Force = sdk.Bool(true)
 	}
 	_, err := c.scripts.Deployments.New(ctx, script, params, session.Once())
 	return err

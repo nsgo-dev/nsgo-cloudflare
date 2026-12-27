@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/security_center"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -151,7 +151,7 @@ func compare(a, b Insight) int {
 
 // SetDismissed archives the insight, or brings it back. It changes no setting of the account: what was found still holds.
 func (c *Client) SetDismissed(ctx context.Context, accountID, id string, dismissed bool) error {
-	_, err := c.insights.Dismiss(ctx, id, security_center.InsightDismissParams{AccountID: cloudflare.F(accountID), Dismiss: cloudflare.F(dismissed)})
+	_, err := c.insights.Dismiss(ctx, id, security_center.InsightDismissParams{AccountID: sdk.String(accountID), Dismiss: sdk.Bool(dismissed)})
 	return err
 }
 

@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfpipelines "github.com/cloudflare/cloudflare-go/v7/pipelines"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -263,7 +263,7 @@ func listed[E, W, T any](ctx context.Context, p session.Pager[E], raw func(E) st
 
 // Pipelines returns the account's pipelines by name, without their Tables, what of them is Outdated and why one failed, which only Pipeline has.
 func (c *Client) Pipelines(ctx context.Context, accountID string) ([]Pipeline, error) {
-	return listed(ctx, c.pipelines.ListV1AutoPaging(ctx, cfpipelines.PipelineListV1Params{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(perPage)}),
+	return listed(ctx, c.pipelines.ListV1AutoPaging(ctx, cfpipelines.PipelineListV1Params{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}),
 		func(p cfpipelines.PipelineListV1Response) string { return p.JSON.RawJSON() }, pipelineJSON.pipeline, func(p Pipeline) string { return p.Name })
 }
 
@@ -297,7 +297,7 @@ func (c *Client) delete(ctx context.Context, accountID, kind, id string) error {
 
 // Streams returns the account's streams by name.
 func (c *Client) Streams(ctx context.Context, accountID string) ([]Stream, error) {
-	return listed(ctx, c.pipelines.Streams.ListAutoPaging(ctx, cfpipelines.StreamListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(perPage)}),
+	return listed(ctx, c.pipelines.Streams.ListAutoPaging(ctx, cfpipelines.StreamListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}),
 		func(s cfpipelines.StreamListResponse) string { return s.JSON.RawJSON() }, streamJSON.stream, func(s Stream) string { return s.Name })
 }
 
@@ -333,7 +333,7 @@ func (c *Client) DeleteStream(ctx context.Context, accountID, id string) error {
 
 // Sinks returns the account's sinks by name.
 func (c *Client) Sinks(ctx context.Context, accountID string) ([]Sink, error) {
-	return listed(ctx, c.pipelines.Sinks.ListAutoPaging(ctx, cfpipelines.SinkListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(perPage)}),
+	return listed(ctx, c.pipelines.Sinks.ListAutoPaging(ctx, cfpipelines.SinkListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}),
 		func(s cfpipelines.SinkListResponse) string { return s.JSON.RawJSON() }, sinkJSON.sink, func(s Sink) string { return s.Name })
 }
 

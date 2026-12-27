@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -96,16 +96,18 @@ func deviceOf(f keep.Object) Device {
 
 // Devices returns the devices of q that follow cursor, a Page's, or the first ones when it is empty: those seen last are in front.
 func (c *Client) Devices(ctx context.Context, accountID string, q Query, cursor string) (Page, error) {
-	params := zero_trust.DeviceDeviceListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(PageSize)), Include: cloudflare.F(withProfile), ActiveRegistrations: cloudflare.F(zero_trust.DeviceDeviceListParamsActiveRegistrationsInclude),
-		SortBy: cloudflare.F(zero_trust.DeviceDeviceListParamsSortByLastSeenAt), SortOrder: cloudflare.F(zero_trust.DeviceDeviceListParamsSortOrderDesc)}
+	params := zero_trust.DeviceDeviceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(PageSize)), Include: sdk.String(withProfile)}
+	params.ActiveRegistrations.Value, params.ActiveRegistrations.Present = zero_trust.DeviceDeviceListParamsActiveRegistrationsInclude, true
+	params.SortBy.Value, params.SortBy.Present = zero_trust.DeviceDeviceListParamsSortByLastSeenAt, true
+	params.SortOrder.Value, params.SortOrder.Present = zero_trust.DeviceDeviceListParamsSortOrderDesc, true
 	if q.Access != "" {
-		params.ActiveRegistrations = cloudflare.F(zero_trust.DeviceDeviceListParamsActiveRegistrations(q.Access))
+		params.ActiveRegistrations.Value, params.ActiveRegistrations.Present = zero_trust.DeviceDeviceListParamsActiveRegistrations(q.Access), true
 	}
 	if q.Search != "" {
-		params.Search = cloudflare.F(q.Search)
+		params.Search = sdk.String(q.Search)
 	}
 	if cursor != "" {
-		params.Cursor = cloudflare.F(cursor)
+		params.Cursor = sdk.String(cursor)
 	}
 	got, err := c.devices.List(ctx, params)
 	if err != nil {
@@ -136,7 +138,9 @@ func (c *Client) Device(ctx context.Context, accountID, id string) (Device, erro
 
 // Registrations returns the registrations of a device, the revoked ones too, the newest first.
 func (c *Client) Registrations(ctx context.Context, accountID, deviceID string) ([]Registration, error) {
-	params := zero_trust.DeviceRegistrationListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(PageSize)), Include: cloudflare.F("policy"), Status: cloudflare.F(zero_trust.DeviceRegistrationListParamsStatusAll), Device: cloudflare.F(zero_trust.DeviceRegistrationListParamsDevice{ID: cloudflare.F(deviceID)})}
+	params := zero_trust.DeviceRegistrationListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(PageSize)), Include: sdk.String("policy")}
+	params.Status.Value, params.Status.Present = zero_trust.DeviceRegistrationListParamsStatusAll, true
+	params.Device.Value, params.Device.Present = zero_trust.DeviceRegistrationListParamsDevice{ID: sdk.String(deviceID)}, true
 	found, err := keep.All(ctx, c.registrations.ListAutoPaging(ctx, params), "id", func(r zero_trust.DeviceRegistrationListResponse) string { return r.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
@@ -165,7 +169,7 @@ func (c *Client) Restore(ctx context.Context, accountID string, registrations ..
 
 // DeleteDevice removes the device id with its registrations, which frees their addresses. It comes back when somebody who may enroll a device signs in on it.
 func (c *Client) DeleteDevice(ctx context.Context, accountID, id string) error {
-	_, err := c.devices.Delete(ctx, id, zero_trust.DeviceDeviceDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.devices.Delete(ctx, id, zero_trust.DeviceDeviceDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

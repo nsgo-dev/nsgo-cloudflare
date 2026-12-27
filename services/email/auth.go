@@ -8,11 +8,11 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
 	cfauth "github.com/cloudflare/cloudflare-go/v7/email_auth"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -67,7 +67,9 @@ type standing struct {
 }
 
 func (c *Client) standing(ctx context.Context, zoneID, name string) (at []standing, err error) {
-	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, cfdns.RecordListParams{ZoneID: cloudflare.F(zoneID), PerPage: cloudflare.F(500.0), Name: cloudflare.F(cfdns.RecordListParamsName{Exact: cloudflare.F(name)})}))
+	params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), PerPage: sdk.Float(500.0)}
+	params.Name.Value, params.Name.Present = cfdns.RecordListParamsName{Exact: sdk.String(name)}, true
+	found, err := session.All(ctx, c.records.ListAutoPaging(ctx, params))
 	for _, r := range found {
 		if strings.EqualFold(r.Name, name) {
 			at = append(at, standing{TXT{ID: r.ID, Name: r.Name, Content: plain(string(r.Type), r.Content)}, string(r.Type)})
@@ -97,20 +99,26 @@ func (c *Client) saveAuthentication(ctx context.Context, zoneID string, was TXT,
 		}) {
 			return TXT{}, ErrChanged
 		}
-		made, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.RecordNewParamsBody{Name: cloudflare.F(was.Name), Type: cloudflare.F(cfdns.RecordNewParamsBodyTypeTXT), Content: cloudflare.F(quoted(content)), TTL: cloudflare.F(cfdns.TTL1)}}, session.Once())
+		body := cfdns.RecordNewParamsBody{Name: sdk.String(was.Name), Content: sdk.String(quoted(content))}
+		body.Type.Value, body.Type.Present = cfdns.RecordNewParamsBodyTypeTXT, true
+		body.TTL.Value, body.TTL.Present = cfdns.TTL1, true
+		made, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: body}, session.Once())
 		if err != nil {
 			return TXT{}, err
 		}
 		return TXT{ID: made.ID, Name: made.Name, Content: plain("TXT", made.Content)}, nil
 	}
-	now, err := c.records.Get(ctx, was.ID, cfdns.RecordGetParams{ZoneID: cloudflare.F(zoneID)})
+	now, err := c.records.Get(ctx, was.ID, cfdns.RecordGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return TXT{}, err
 	}
 	if now == nil || now.Type != cfdns.RecordResponseTypeTXT || !strings.EqualFold(now.Name, was.Name) || plain("TXT", now.Content) != was.Content {
 		return TXT{}, ErrChanged
 	}
-	saved, err := c.records.Edit(ctx, was.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.RecordEditParamsBody{Name: cloudflare.F(now.Name), Type: cloudflare.F(cfdns.RecordEditParamsBodyTypeTXT), Content: cloudflare.F(quoted(content)), TTL: cloudflare.F(cmp.Or(now.TTL, cfdns.TTL1))}})
+	params := cfdns.RecordEditParamsBody{Name: sdk.String(now.Name), Content: sdk.String(quoted(content))}
+	params.Type.Value, params.Type.Present = cfdns.RecordEditParamsBodyTypeTXT, true
+	params.TTL.Value, params.TTL.Present = cmp.Or(now.TTL, cfdns.TTL1), true
+	saved, err := c.records.Edit(ctx, was.ID, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: params})
 	if err != nil {
 		return TXT{}, err
 	}
@@ -307,7 +315,7 @@ type SPFProblem struct{ Code, Domain, Message string }
 
 // CheckSPF has Cloudflare follow the zone's SPF record recordID.
 func (c *Client) CheckSPF(ctx context.Context, zoneID, recordID string) (check SPFCheck, err error) {
-	r, err := c.spf.Get(ctx, cfauth.SPFInspectGetParams{ZoneID: cloudflare.F(zoneID), ID: cloudflare.F(recordID)})
+	r, err := c.spf.Get(ctx, cfauth.SPFInspectGetParams{ZoneID: sdk.String(zoneID), ID: sdk.String(recordID)})
 	if err != nil || r == nil {
 		return SPFCheck{}, err
 	}
@@ -337,7 +345,7 @@ const (
 
 // DMARCReports returns whether Cloudflare gets the zone's DMARC reports.
 func (c *Client) DMARCReports(ctx context.Context, zoneID string) (DMARCReports, error) {
-	r, err := c.reports.Get(ctx, cfauth.DMARCReportGetParams{ZoneID: cloudflare.F(zoneID)})
+	r, err := c.reports.Get(ctx, cfauth.DMARCReportGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil || r == nil {
 		return DMARCReports{}, err
 	}
@@ -346,7 +354,7 @@ func (c *Client) DMARCReports(ctx context.Context, zoneID string) (DMARCReports,
 
 // SetDMARCReports has Cloudflare get the zone's DMARC reports, or not. On also puts Cloudflare's address into the zone's DMARC record, or makes a record with it.
 func (c *Client) SetDMARCReports(ctx context.Context, zoneID string, on bool) (DMARCReports, error) {
-	r, err := c.reports.Edit(ctx, cfauth.DMARCReportEditParams{ZoneID: cloudflare.F(zoneID), Enabled: cloudflare.F(on)})
+	r, err := c.reports.Edit(ctx, cfauth.DMARCReportEditParams{ZoneID: sdk.String(zoneID), Enabled: sdk.Bool(on)})
 	if err != nil || r == nil {
 		return DMARCReports{Enabled: on}, err
 	}
