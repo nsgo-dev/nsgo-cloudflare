@@ -113,12 +113,7 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 	})
 	body := core.VStack(ui.FillRest,
 		core.View{Style: core.Style{Padding: core.Edges{Top: 10, Left: kit.Gutter, Right: kit.Gutter}, FlexShrink: core.NoShrink}, Children: []core.Node{p.fallbackRow(cx)}},
-		kit.Bar(kit.Search(cx, p.query, locales.Search(cx)), core.Spacer(), core.Show{When: func() bool { _, ok := p.quota.Get(); return ok && !p.off() && p.quota.Err() == nil }, Then: func(cx *core.Scope) core.Node {
-			return core.Text{TestID: "quota", MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink}), ContentFunc: func() string {
-				q, _ := p.quota.Get()
-				return locales.Used(cx, kit.Count(cx, float64(q.Used)), kit.Count(cx, float64(q.Allocated)))
-			}}
-		}}),
+		core.Show{When: func() bool { return !p.off() }, Then: p.bar},
 		kit.Async[Page]{Resource: p.list, IsEmpty: func(l Page) bool { return len(l.Hostnames) == 0 }, Empty: empty, Then: func(cx *core.Scope, get func() Page) core.Node {
 			return kit.Table[Hostname]{TestID: "hostname", Label: locales.Title(cx), Rows: func() []Hostname { return get().Hostnames }, Key: func(h Hostname) string { return h.ID }, OnOpen: func(h Hostname) { p.nav.Push(h) }, OnLoadMore: p.loadMore,
 				Columns: []kit.Column[Hostname]{
@@ -132,6 +127,17 @@ func (p *page) screen(cx *core.Scope) base.NavPage {
 		}})
 	return kit.Page{Title: locales.Title(cx), TestID: "customhostnames", Body: core.Group{body, p.fallbackForm(cx)},
 		Actions: []core.Node{kit.Refresh(cx, p.list.Loading, p.refresh), kit.DashboardMenu(cx, dash), add}}.Screen(cx)
+}
+
+// bar has the search, which takes a phone's width, and how many hostnames the zone has of those it may.
+func (p *page) bar(cx *core.Scope) core.Node {
+	wide := core.Show{When: func() bool { return cx.Env().Window().Width >= kit.CompactWidth }, Then: func(*core.Scope) core.Node { return core.Spacer() }}
+	return kit.Bar(kit.Search(cx, p.query, locales.Search(cx)), wide, core.Show{When: func() bool { _, ok := p.quota.Get(); return ok && p.quota.Err() == nil }, Then: func(cx *core.Scope) core.Node {
+		return core.Text{TestID: "quota", MaxLines: 1, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink}), ContentFunc: func() string {
+			q, _ := p.quota.Get()
+			return locales.Used(cx, kit.Count(cx, float64(q.Used)), kit.Count(cx, float64(q.Allocated)))
+		}}
+	}})
 }
 
 // loadMore adds the page after the last one.

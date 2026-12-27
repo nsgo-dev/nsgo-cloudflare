@@ -38,12 +38,25 @@ func (p *page) sessionText(cx *core.Scope, s Session) (string, ui.BadgeVariant) 
 	return locales.Idle(cx), ui.BadgeAccent
 }
 
+// reasonText is why a session ended, in Cloudflare's own word where that is none of those known.
+func reasonText(cx *core.Scope, reason string) string {
+	switch reason {
+	case "NormalClosure":
+		return locales.ReasonNormal(cx)
+	case "BrowserIdle":
+		return locales.ReasonIdle(cx)
+	case "ChromiumCrashed":
+		return locales.ReasonCrashed(cx)
+	}
+	return reason
+}
+
 func (p *page) sessionList(cx *core.Scope) core.Node {
 	// The open ones are what takes up the account's browsers.
 	rows := func() []Session {
 		l, _ := p.sessions.Get()
 		q := p.query.Get()
-		all := slices.DeleteFunc(slices.Clone(l.Sessions), func(s Session) bool { return !kit.Matches(q, s.ID, s.Reason) })
+		all := slices.DeleteFunc(slices.Clone(l.Sessions), func(s Session) bool { return !kit.Matches(q, s.ID, s.Reason, reasonText(cx, s.Reason)) })
 		slices.SortStableFunc(all, func(a, b Session) int {
 			if a.Open() != b.Open() {
 				if a.Open() {
@@ -70,11 +83,11 @@ func (p *page) sessionList(cx *core.Scope) core.Node {
 						}
 						return length(cx, s.Ended.Sub(s.Started))
 					}},
-					{Title: locales.Reason(cx), Flex: 2, Text: func(s Session) string { return s.Reason }},
+					{Title: locales.Reason(cx), Flex: 2, Text: func(s Session) string { return reasonText(cx, s.Reason) }},
 					{Title: locales.State(cx), Width: 100, Trailing: true, Text: func(s Session) string { text, _ := p.sessionText(cx, s); return text }, Cell: func(cx *core.Scope, row func() Session) core.Node {
 						return ui.Badge{TextFunc: func() string { text, _ := p.sessionText(cx, row()); return text }, VariantFunc: func() ui.BadgeVariant { _, v := p.sessionText(cx, row()); return v }, TestID: "state"}
 					}},
-					{Width: 28, Trailing: true, Cell: func(cx *core.Scope, row func() Session) core.Node {
+					{Width: 28, Trailing: true, Blank: func(s Session) bool { return !can(s) }, Cell: func(cx *core.Scope, row func() Session) core.Node {
 						return core.Show{When: func() bool { return can(row()) }, Then: func(cx *core.Scope) core.Node {
 							return ui.IconButton{Icon: lucide.X, LabelFunc: func() string { return locales.CloseSession(cx) + ": " + row().ID }, TestID: "close-session", OnPress: func() { p.closeSession(core.Untracked(cx, row)) }}
 						}}

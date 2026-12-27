@@ -208,7 +208,8 @@ func statusText(cx *core.Scope, status string) string {
 }
 
 func statusBadge(cx *core.Scope, status func() string) core.Node {
-	return ui.Badge{Style: core.Style{AlignSelf: core.AlignCenter, FlexShrink: core.NoShrink}, TextFunc: func() string { return statusText(cx, status()) }, VariantFunc: func() ui.BadgeVariant {
+	// In a view of its own the badge stands in the middle of its row, which it does not by itself.
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{ui.Badge{TextFunc: func() string { return statusText(cx, status()) }, VariantFunc: func() ui.BadgeVariant {
 		switch status() {
 		case Running:
 			return ui.BadgeSuccess
@@ -216,7 +217,7 @@ func statusBadge(cx *core.Scope, status func() string) core.Node {
 			return ui.BadgeDanger
 		}
 		return ui.BadgeNeutral
-	}}
+	}}}}
 }
 
 func (p *page) streamsView(cx *core.Scope) core.Node {

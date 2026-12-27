@@ -905,7 +905,7 @@ Search tables
 Metadata file
 Turn off
 Query engines and pipelines no longer reach its tables, at once. Their files stay in the bucket, and the tables are back when the catalog is on again.
-Data migration
+Migrations
 New migration
 No migrations
 Start
@@ -5545,7 +5545,7 @@ func CatalogOffText(cx *core.Scope) string { return textFor(cx, textCatalogOffTe
 // CatalogOffText is the package's CatalogOffText in the language of msgs.
 func (msgs Messages) CatalogOffText() string { return msgs.text(textCatalogOffText) }
 
-// Migrations says "Data migration"
+// Migrations says "Migrations"
 // in the language the app shows under cx.
 func Migrations(cx *core.Scope) string { return textFor(cx, textMigrations) }
 

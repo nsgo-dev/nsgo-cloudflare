@@ -195,7 +195,7 @@ func TestMarksNamed(t *testing.T) {
 	search(app, "")
 	app.WaitFor(named("api · Workers"), wait)
 	app.WaitFor(named("api · Queues"), wait)
-	app.WaitFor("id:finder-failed", wait)
+	app.WaitFor("id:finder-refused", wait)
 	app.Type("id:finder", "5e1f3c6f")
 	app.WaitFor(named("api"), wait)
 }

@@ -73,7 +73,7 @@ func (d *detail) sections(cx *core.Scope) core.Node {
 		ui.FormSection{Children: []core.Node{
 			long(cx, locales.Id(cx), func() string { return d.now().ID }),
 			core.Show{When: func() bool { return d.now().Creator != "" }, Then: func(cx *core.Scope) core.Node {
-				return ui.FormRow{Title: locales.Creator(cx), DetailFunc: func() string { return d.now().Creator }}
+				return ui.FormRow{Title: locales.Creator(cx), Value: func() string { return d.now().Creator }}
 			}},
 			ui.FormRow{Title: locales.UploadedAt(cx), Value: func() string { return kit.Time(cx, d.now().Uploaded) }},
 			ui.FormRow{Title: locales.Private(cx), Value: func() string { return kit.OnOff(cx, d.now().Private) }},
@@ -203,7 +203,7 @@ func (d *detail) form(cx *core.Scope) core.Node {
 				kit.TextField(locales.Creator(cx), d.creator, ui.Input{AutoFocus: true, TestID: "image-creator"}),
 				kit.Field{Label: locales.Metadata(cx), Rule: locales.MetadataRule(cx, MaxMetadata), Invalid: func() bool { _, ok := object(d.metadata.Get()); return !ok },
 					Control: ui.Input{Value: d.metadata.Get, OnChange: d.metadata.Set, Multiline: true, Label: locales.Metadata(cx), Placeholder: `{"album": "2026"}`, NoAutoCorrect: true, AutoCapitalize: core.AutoCapitalizeNone, TestID: "image-metadata", Style: core.Style{FontFamily: ui.Mono, FontSize: 12, MinHeight: core.Pt(96), MaxHeight: core.Pt(240)}}},
-				ui.FormRow{Title: locales.Private(cx), Detail: locales.PrivateText(cx), Control: ui.Switch{Label: locales.Private(cx), Checked: d.private.Get, OnChange: d.private.Set, TestID: "image-private"}},
+				kit.Toggle{Title: locales.Private(cx), Detail: locales.PrivateText(cx), Value: d.private, TestID: "image-private"},
 				core.Show{When: func() bool { return d.private.Get() != old.Private }, Then: func(cx *core.Scope) core.Node {
 					return core.Text{Content: locales.NewId(cx), Role: core.RoleStatus, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "new-id"}
 				}},

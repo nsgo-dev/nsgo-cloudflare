@@ -99,7 +99,7 @@ func (t table) sortMenu(cx *core.Scope) core.Node {
 			items = append(items, ui.MenuItem{Text: c.title, Checked: func() bool { by := t.order.Get(); return by == i+1 || by == -i-1 }, Trailing: t.arrow(i + 1), OnSelect: func() { t.sortBy(cx, i+1) }})
 		}
 	}
-	return core.HStack(core.Style{Padding: core.Edges{Right: Gutter, Bottom: 4, Left: Gutter - 8}, FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine},
+	return core.HStack(core.Style{Padding: core.Edges{Top: 4, Right: Gutter, Bottom: 4, Left: Gutter - 8}, FlexShrink: core.NoShrink, Borders: core.Edges{Bottom: 1}, BorderColor: ui.ColorLine},
 		ui.Menu{Open: open.Get, OnOpenChange: func(o bool, _ base.Reason) { open.Set(o) }, Label: locales.Sort(cx), TestID: "sort-menu", Placement: core.PlaceBottom, Align: core.AlignStart, Children: items,
 			Trigger: ui.Button{TextFunc: func() string { return cmp.Or(t.sorted(cx), locales.Sort(cx)) }, Icon: sortIcon, Variant: ui.ButtonGhost, Size: ui.SizeSmall}})
 }

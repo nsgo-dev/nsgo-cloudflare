@@ -315,7 +315,7 @@ func TestHistory(t *testing.T) {
 	app := open(t, cftest.Demo().Session(), checkout)
 	press(app, "id:tab-history")
 	app.WaitFor("id:change-0 >> text:Rules changed", wait)
-	app.WaitFor("id:change-1 >> text:Turned on, Rules changed", wait)
+	app.WaitFor("id:change-1 >> text:Turned on · Rules changed", wait)
 	app.WaitFor("id:change-2 >> text:Created", wait)
 	press(app, "id:tab-flag", "id:enabled")
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:enabled") })

@@ -94,7 +94,8 @@ func (v *view) migrationsPage(cx *core.Scope) base.NavPage {
 }
 
 func migrationBadge(cx *core.Scope, status func() string, testID string) core.Node {
-	return ui.Badge{TestID: testID, Style: core.Style{AlignSelf: core.AlignCenter}, TextFunc: func() string { text, _ := migrationStatus(cx, status()); return text }, VariantFunc: func() ui.BadgeVariant { _, variant := migrationStatus(cx, status()); return variant }}
+	// In a view of its own the badge stands in the middle of its row, which it does not by itself.
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{ui.Badge{TestID: testID, TextFunc: func() string { text, _ := migrationStatus(cx, status()); return text }, VariantFunc: func() ui.BadgeVariant { _, variant := migrationStatus(cx, status()); return variant }}}}
 }
 
 // migrationPage shows how far a migration is, and follows it while it runs and the page is on top.
@@ -434,9 +435,9 @@ func (v *view) keyFields(cx *core.Scope) (fields []core.Node, fill func(typed bo
 	}, func() (S3Key, bool) { return pair(), !badID() && !badSecret() }
 }
 
-// heading parts a form's fields.
-func heading(text string) core.Node {
-	return core.Text{Content: text, Role: core.RoleHeader, Style: ui.TypeTitle}
+// heading parts a form's fields, with above more room over it. It is smaller than the dialog's title, which the first one stands right under.
+func heading(text string, above core.Points) core.Node {
+	return core.Text{Content: text, Role: core.RoleHeader, Style: ui.TypeLabel.Merge(core.Style{Margin: core.Edges{Top: above}})}
 }
 
 // migrationForm starts a migration.
@@ -484,8 +485,8 @@ func (v *view) migrationForm(cx *core.Scope, open *core.Signal[bool]) core.Node 
 			bump(v.migrations)
 			v.nav.Push(route{Page: pageMigration, Migration: made})
 		},
-		Fields: append(append(append([]core.Node{heading(locales.From(cx))}, from.fields(cx)...),
-			heading(locales.Into(cx)), v.bucketField(cx, into, "target-bucket")), append(keys,
+		Fields: append(append(append([]core.Node{heading(locales.From(cx), 0)}, from.fields(cx)...),
+			heading(locales.Into(cx), 8), v.bucketField(cx, into, "target-bucket")), append(keys,
 			ui.Checkbox{Text: locales.Overwrite(cx), Checked: overwrite.Get, OnChange: overwrite.Set, TestID: "overwrite"})...)}
 }
 
@@ -532,27 +533,35 @@ func (p *settings) sippyForm(cx *core.Scope, open *core.Signal[bool], sippy *cor
 		fill(o)
 	})
 	var with S3Key
-	return kit.Form{Open: open, Title: locales.OnDemand(cx), Action: locales.TurnOn(cx), TestID: "sippy-form", Reload: sippy.Refetch,
-		Unsaved: func() bool { return from.keyID.Get()+from.serviceAccount.Get()+from.accountKey.Get() != "" },
-		Valid: func() bool {
-			_, _, whole := from.filled()
-			_, writes := key()
-			return whole && writes
-		},
-		Submit: func() func(ctx context.Context) error {
-			var source Source
-			var reads SourceKey
-			cx.Untrack(func() {
-				source, reads, _ = from.filled()
-				with, _ = key()
-			})
-			return func(ctx context.Context) error {
-				return p.client.TurnOnSippy(ctx, p.AccountID, p.bucket.Ref, source, reads, with)
-			}
-		},
-		Done: func() {
-			p.s3 = with
-			sippy.Refetch()
-		},
-		Fields: append(append([]core.Node{heading(locales.From(cx))}, from.fields(cx)...), append([]core.Node{heading(locales.Into(cx) + ": " + p.bucket.Name)}, keys...)...)}
+	on := core.NewMemo(cx, func() bool { now, _ := sippy.Get(); return now.On })
+	return core.Dynamic(func(cx *core.Scope) core.Node {
+		action := locales.TurnOn(cx)
+		if on.Get() {
+			// Only the source changes, which the form calls Save.
+			action = ""
+		}
+		return kit.Form{Open: open, Title: locales.OnDemand(cx), Action: action, TestID: "sippy-form", Reload: sippy.Refetch,
+			Unsaved: func() bool { return from.keyID.Get()+from.serviceAccount.Get()+from.accountKey.Get() != "" },
+			Valid: func() bool {
+				_, _, whole := from.filled()
+				_, writes := key()
+				return whole && writes
+			},
+			Submit: func() func(ctx context.Context) error {
+				var source Source
+				var reads SourceKey
+				cx.Untrack(func() {
+					source, reads, _ = from.filled()
+					with, _ = key()
+				})
+				return func(ctx context.Context) error {
+					return p.client.TurnOnSippy(ctx, p.AccountID, p.bucket.Ref, source, reads, with)
+				}
+			},
+			Done: func() {
+				p.s3 = with
+				sippy.Refetch()
+			},
+			Fields: append(append([]core.Node{heading(locales.From(cx), 0)}, from.fields(cx)...), append([]core.Node{heading(locales.Into(cx)+": "+p.bucket.Name, 8)}, keys...)...)}
+	})
 }

@@ -314,7 +314,7 @@ turnOff: "Turn off"
 catalogOffTitle:
   message: "Turn off the catalog of {bucket}?"
 catalogOffText: "Query engines and pipelines no longer reach its tables, at once. Their files stay in the bucket, and the tables are back when the catalog is on again."
-migrations: "Data migration"
+migrations: "Migrations"
 newMigration: "New migration"
 noMigrations: "No migrations"
 startMigration: "Start"

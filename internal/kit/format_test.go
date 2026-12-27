@@ -104,6 +104,8 @@ func TestSentences(t *testing.T) {
 		{[]string{"第一句。", "第二句。"}, "第一句。第二句。"},
 		{[]string{"第一句。", "Cloudflare said no."}, "第一句。Cloudflare said no."},
 		{[]string{"Cloudflare said no.", "第二句。"}, "Cloudflare said no. 第二句。"},
+		{[]string{"dial tcp: network is unreachable", "Two."}, "dial tcp: network is unreachable. Two."},
+		{[]string{"没有句号", "第二句。"}, "没有句号。第二句。"},
 	} {
 		if got := kit.Sentences(c.parts...); got != c.want {
 			t.Errorf("%q make %q, not %q", c.parts, got, c.want)

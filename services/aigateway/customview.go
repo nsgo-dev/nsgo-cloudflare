@@ -44,8 +44,15 @@ func (p *customsPage) remove(one CustomProvider) {
 }
 
 func (p *customsPage) page(cx *core.Scope, back func()) base.NavPage {
+	// Beside the whole words a phone cuts the page's own name.
+	text := func() string {
+		if cx.Env().Window().Width < kit.CompactWidth {
+			return locales.AddShort(cx)
+		}
+		return locales.AddProvider(cx)
+	}
 	return kit.Page{Title: locales.CustomProviders(cx), Back: back, TestID: "customs-page",
-		Actions: []core.Node{kit.Refresh(cx, p.customs.Loading, p.customs.Refetch), kit.DashboardMenu(cx, kit.DashAIGateway.In(p.client.accountID)), kit.New(ui.Button{Text: locales.AddProvider(cx), Icon: lucide.Plus, OnPress: p.add, TestID: "add-provider"})},
+		Actions: []core.Node{kit.Refresh(cx, p.customs.Loading, p.customs.Refetch), kit.DashboardMenu(cx, kit.DashAIGateway.In(p.client.accountID)), kit.New(ui.Button{TextFunc: text, Label: locales.AddProvider(cx), Icon: lucide.Plus, OnPress: p.add, TestID: "add-provider"})},
 		Body: core.Group{kit.Async[[]CustomProvider]{Resource: p.customs, IsEmpty: func(l []CustomProvider) bool { return len(l) == 0 },
 			Empty: kit.Blank{Icon: lucide.Plug, Title: locales.NoCustoms(cx), TestID: "no-customs"}, Then: func(cx *core.Scope, get func() []CustomProvider) core.Node {
 				return kit.Scroll(core.Dynamic(func(cx *core.Scope) core.Node {

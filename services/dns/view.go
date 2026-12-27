@@ -346,12 +346,10 @@ func (p *page) form(cx *core.Scope) core.Node {
 					// A proxied record always has Cloudflare's own time.
 					Disabled: func() bool { return CanProxy(p.typ.Get()) && p.proxied.Get() }}},
 				core.Show{When: func() bool { return CanProxy(p.typ.Get()) }, Then: func(cx *core.Scope) core.Node {
-					return core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween}, core.Text{Content: locales.Proxy(cx), Style: ui.TypeBody},
-						ui.Switch{Label: locales.Proxy(cx), Checked: p.proxied.Get, OnChange: p.proxied.Set, TestID: "record-proxied"})
+					return kit.Toggle{Title: locales.Proxy(cx), Value: p.proxied, TestID: "record-proxied"}
 				}},
 				core.Show{When: func() bool { return p.canFlatten(r) }, Then: func(cx *core.Scope) core.Node {
-					return core.HStack(core.Style{JustifyContent: core.JustifySpaceBetween, Gap: 12}, core.Text{Content: locales.Flatten(cx), Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1)})},
-						ui.Switch{Label: locales.Flatten(cx), Checked: p.flatten.Get, OnChange: p.flatten.Set, TestID: "record-flatten"})
+					return kit.Toggle{Title: locales.Flatten(cx), Value: p.flatten, TestID: "record-flatten"}
 				}},
 				core.Show{When: func() bool { return CanProxy(p.typ.Get()) && p.proxied.Get() }, Then: func(cx *core.Scope) core.Node {
 					families := []ui.Option[string]{{Value: bothFamilies, Label: locales.BothFamilies(cx)}, {Value: onlyIPv4, Label: locales.OnlyIpv4(cx)}, {Value: onlyIPv6, Label: locales.OnlyIpv6(cx)}}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
@@ -89,11 +90,7 @@ func (e entries) changeText(cx *core.Scope, i int) string {
 	if len(parts) == 0 {
 		return locales.WasChanged(cx)
 	}
-	text := parts[0]
-	for _, p := range parts[1:] {
-		text = locales.ListTwo(cx, text, p)
-	}
-	return text
+	return strings.Join(parts, " · ")
 }
 
 func (h *history) view(cx *core.Scope) core.Node {

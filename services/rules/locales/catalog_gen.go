@@ -333,6 +333,12 @@ const (
 	textTraceMissed
 	textTraceNone
 	textTraceOther
+	textActionRedirect
+	textActionRewrite
+	textActionBlock
+	textActionLog
+	textActionSkip
+	textActionExecute
 	textPhaseFirewall
 	textPhaseManaged
 	textPhaseLimits
@@ -578,6 +584,12 @@ var keyOfText = [numTexts]string{
 	"traceMissed",
 	"traceNone",
 	"traceOther",
+	"actionRedirect",
+	"actionRewrite",
+	"actionBlock",
+	"actionLog",
+	"actionSkip",
+	"actionExecute",
 	"phaseFirewall",
 	"phaseManaged",
 	"phaseLimits",
@@ -821,6 +833,12 @@ Show what did not match
 No match
 Nothing matched this request.
 Others
+Redirect
+Rewrite
+Block
+Log
+Skip
+Run ruleset
 Custom rules
 Managed rules
 Rate limiting rules
@@ -1064,6 +1082,12 @@ WAF 质询
 未匹配
 没有规则匹配此请求。
 其他
+重定向
+重写
+阻止
+记录
+跳过
+运行规则集
 自定义规则
 托管规则
 速率限制规则
@@ -3636,6 +3660,50 @@ func TraceOther(cx *core.Scope) string { return textFor(cx, textTraceOther) }
 
 // TraceOther is the package's TraceOther in the language of msgs.
 func (msgs Messages) TraceOther() string { return msgs.text(textTraceOther) }
+
+// ActionRedirect says "Redirect"
+// in the language the app shows under cx.
+func ActionRedirect(cx *core.Scope) string { return textFor(cx, textActionRedirect) }
+
+// ActionRedirect is the package's ActionRedirect in the language of msgs.
+func (msgs Messages) ActionRedirect() string { return msgs.text(textActionRedirect) }
+
+// ActionRewrite says "Rewrite"
+// in the language the app shows under cx.
+func ActionRewrite(cx *core.Scope) string { return textFor(cx, textActionRewrite) }
+
+// ActionRewrite is the package's ActionRewrite in the language of msgs.
+func (msgs Messages) ActionRewrite() string { return msgs.text(textActionRewrite) }
+
+// ActionBlock says "Block"
+// in the language the app shows under cx.
+func ActionBlock(cx *core.Scope) string { return textFor(cx, textActionBlock) }
+
+// ActionBlock is the package's ActionBlock in the language of msgs.
+func (msgs Messages) ActionBlock() string { return msgs.text(textActionBlock) }
+
+// ActionLog says "Log"
+// in the language the app shows under cx.
+func ActionLog(cx *core.Scope) string { return textFor(cx, textActionLog) }
+
+// ActionLog is the package's ActionLog in the language of msgs.
+func (msgs Messages) ActionLog() string { return msgs.text(textActionLog) }
+
+// ActionSkip says "Skip"
+// in the language the app shows under cx.
+func ActionSkip(cx *core.Scope) string { return textFor(cx, textActionSkip) }
+
+// ActionSkip is the package's ActionSkip in the language of msgs.
+func (msgs Messages) ActionSkip() string { return msgs.text(textActionSkip) }
+
+// ActionExecute says "Run ruleset"
+// in the language the app shows under cx.
+//
+// What a rule does that has the rules of another set run, such as Cloudflare's managed ones.
+func ActionExecute(cx *core.Scope) string { return textFor(cx, textActionExecute) }
+
+// ActionExecute is the package's ActionExecute in the language of msgs.
+func (msgs Messages) ActionExecute() string { return msgs.text(textActionExecute) }
 
 // PhaseFirewall says "Custom rules"
 // in the language the app shows under cx.

@@ -141,6 +141,25 @@ func (e Entry) Render(cx *core.Scope) core.Node {
 	return in
 }
 
+// Toggle is a switch among the fields of a form, flush with them. A ui.FormRow has the padding of the card it belongs in, which a dialog's fields have none of.
+type Toggle struct {
+	Title, Detail string
+	Value         *core.Signal[bool]
+	Disabled      func() bool
+	TestID        string
+}
+
+// Render implements core.Node.
+func (t Toggle) Render(*core.Scope) core.Node {
+	words := []core.Node{core.Text{Content: t.Title, Style: ui.TypeBody}}
+	if t.Detail != "" {
+		words = append(words, core.Text{Content: t.Detail, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})})
+	}
+	return core.HStack(core.Style{Gap: 12, AlignItems: core.AlignCenter, JustifyContent: core.JustifySpaceBetween},
+		core.VStack(core.Style{Gap: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)}, words...),
+		ui.Switch{Label: t.Title, Checked: t.Value.Get, OnChange: t.Value.Set, Disabled: t.Disabled, TestID: t.TestID})
+}
+
 // Field is a labelled control of a Form: the label above it, so long names and narrow windows both fit.
 type Field struct {
 	Label   string

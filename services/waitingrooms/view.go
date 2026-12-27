@@ -78,7 +78,7 @@ func (p *page) table(cx *core.Scope, get func() []Room) core.Node {
 		Columns: []kit.Column[Room]{
 			{Title: locales.Name(cx), Flex: 2, Compare: kit.ByText(func(r Room) string { return r.Name }), Text: func(r Room) string { return r.Name }},
 			{Title: locales.Address(cx), Flex: 3, Mono: true, Compare: kit.ByText(func(r Room) string { return r.Host + r.Path }), Text: func(r Room) string { return r.Host + r.Path }},
-			{Title: locales.Admits(cx), Flex: 2, Text: func(r Room) string {
+			{Title: locales.Admits(cx), Flex: 2, Wide: true, Text: func(r Room) string {
 				if r.QueueAll {
 					return locales.NobodyNew(cx)
 				}
@@ -186,7 +186,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 		toggle := func(title, detail string, value *core.Signal[bool], id string) core.Node {
 			return ui.FormRow{Title: title, Detail: detail, Control: ui.Switch{Label: title, Checked: value.Get, OnChange: value.Set, TestID: id}}
 		}
-		f := kit.Form{Open: p.open, Title: title, TestID: "room-form", Reload: p.rooms.Refetch, Valid: func() bool { _, ok := p.read(old); return ok },
+		f := kit.Form{Open: p.open, Title: title, TestID: "room-form", Reload: p.rooms.Refetch, Valid: func() bool { next, ok := p.read(old); return ok && (old.ID == "" || next != old) },
 			Unsaved: func() bool { next, _ := p.read(old); return next != old },
 			Submit:  func() func(ctx context.Context) error { return p.submit(old) },
 			Done: func() {

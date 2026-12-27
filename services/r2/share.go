@@ -119,7 +119,7 @@ func (p *folder) publicRow(cx *core.Scope, o Object, row func(value ...core.Node
 		return p.client.PublicHost(ctx, p.AccountID, p.bucket.Ref)
 	})
 	say := func(text string, color core.Color) core.Node {
-		return core.Text{Content: text, TestID: "public-none", Style: ui.TypeBody.Merge(core.Style{Color: color, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}
+		return core.Text{Content: text, TestID: "public-none", Style: ui.TypeBody.Merge(core.Style{Color: color, Margin: core.Symmetric(besideButton, 0), FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}
 	}
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		if err := host.Err(); err != nil {
@@ -128,7 +128,7 @@ func (p *folder) publicRow(cx *core.Scope, o Object, row func(value ...core.Node
 		at, ok := host.Get()
 		switch {
 		case !ok:
-			return row(ui.Skeleton{Lines: 1, Style: core.Style{FlexGrow: 1}})
+			return row(ui.Skeleton{Lines: 1, Style: core.Style{FlexGrow: 1, AlignSelf: core.AlignCenter}})
 		case at == "":
 			return row(say(locales.NotPublic(cx), core.ColorTextMuted))
 		}
@@ -136,7 +136,7 @@ func (p *folder) publicRow(cx *core.Scope, o Object, row func(value ...core.Node
 		if err != nil {
 			return row(say(locales.NoLink(cx), core.ColorTextMuted))
 		}
-		return row(core.Text{Content: link, Selectable: core.SelectableOn, TestID: "public-url", Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
+		return row(core.Text{Content: link, Selectable: core.SelectableOn, TestID: "public-url", Style: ui.TypeCode.Merge(core.Style{Margin: core.Symmetric(besideButton, 0), FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
 			kit.Shared(cx, locales.PublicLink(cx), func() string { return link }))
 	})
 }

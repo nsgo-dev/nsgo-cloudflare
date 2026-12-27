@@ -41,10 +41,6 @@ func beside(fields ...core.Node) core.Node {
 	return core.View{Style: core.Style{Direction: core.Row, Wrap: core.Wrap, Gap: 12, AlignItems: core.AlignEnd}, Children: fields}
 }
 
-func toggle(label string, value *core.Signal[bool], id string) core.Node {
-	return core.HStack(core.Style{Gap: 12, JustifyContent: core.JustifySpaceBetween}, core.Text{Content: label, Style: ui.TypeBody.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}, ui.Switch{Label: label, Checked: value.Get, OnChange: value.Set, TestID: id})
-}
-
 func choice(label string, value *core.Signal[string], options []ui.Option[string], id string) core.Node {
 	return kit.Field{Label: label, Control: ui.Select[string]{Options: options, Value: value.Get, OnChange: value.Set, Label: label, Style: full, TestID: id}}
 }
@@ -155,7 +151,7 @@ func (f *balancerForm) render(cx *core.Scope) core.Node {
 			f.poolsField(cx),
 			kit.Field{Label: locales.Fallback(cx), Control: ui.Select[string]{OptionsFunc: fallbacks, Value: f.fallback.Get, OnChange: f.fallback.Set, Label: locales.Fallback(cx), Style: full, TestID: "balancer-fallback"}},
 			choice(locales.Steering(cx), f.steering, steerings(cx, old.Steering, SteerOff, SteerRandom, SteerFastest, SteerRequests, SteerConnections), "balancer-steering"),
-			toggle(locales.Proxied(cx), f.proxied, "balancer-proxied"),
+			kit.Toggle{Title: locales.Proxied(cx), Value: f.proxied, TestID: "balancer-proxied"},
 			core.Show{When: f.proxied.Get, Then: func(cx *core.Scope) core.Node {
 				return choice(locales.Affinity(cx), f.affinity, affinities, "balancer-affinity")
 			}},

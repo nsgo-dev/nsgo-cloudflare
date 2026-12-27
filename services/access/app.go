@@ -154,7 +154,7 @@ func (d *appPage) sections(cx *core.Scope) core.Node {
 		}
 		sections = append(sections, d.policyList(cx, a))
 		if list := a.Settings(); len(list) > 0 {
-			sections = append(sections, kept(cx, list))
+			sections = append(sections, keptCard(cx, list))
 		}
 		return kit.Scroll(sections...)
 	})
@@ -173,14 +173,22 @@ func long(cx *core.Scope, title, value string) core.Node {
 	return ui.FormRow{Title: title, Detail: value, DetailStyle: core.Style{FontFamily: ui.Mono}, Control: kit.CopyButton(cx, title, func() string { return value })}
 }
 
-// kept is a box of the settings that show but are edited elsewhere.
+// kept is a form's box of the settings that show but are edited elsewhere.
 func kept(cx *core.Scope, list []Setting) core.Node {
+	return kit.Field{Label: locales.Kept(cx), Control: core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(8, 10)}, Children: []core.Node{keptText(list)}}}
+}
+
+// keptCard is kept on a page, whose other sections are cards.
+func keptCard(cx *core.Scope, list []Setting) core.Node {
+	return ui.FormSection{Title: locales.Kept(cx), Children: []core.Node{core.View{Style: core.Style{Padding: core.Symmetric(10, 12)}, Children: []core.Node{keptText(list)}}}}
+}
+
+func keptText(list []Setting) core.Node {
 	lines := make([]string, len(list))
 	for i, s := range list {
 		lines[i] = s.Name + ": " + s.Value
 	}
-	return kit.Field{Label: locales.Kept(cx), Control: core.View{Style: core.Style{Background: ui.ColorInset, CornerRadius: ui.RadiusControl, Padding: core.Symmetric(8, 10)}, Children: []core.Node{
-		core.Text{Content: strings.Join(lines, "\n"), Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "kept"}}}}
+	return core.Text{Content: strings.Join(lines, "\n"), Selectable: core.SelectableOn, Style: ui.TypeCode.Merge(core.Style{Color: core.ColorTextMuted}), TestID: "kept"}
 }
 
 // policyList is the application's policies in the order they are tried, each with its rules. They open, but for those of an application whose own cannot be edited here.

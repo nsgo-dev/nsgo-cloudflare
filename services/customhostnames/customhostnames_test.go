@@ -364,6 +364,9 @@ func TestOff(t *testing.T) {
 	if app.Exists("id:add") {
 		t.Error("a hostname can be added where none can be")
 	}
+	if app.Exists("id:search") {
+		t.Error("there is a search over nothing")
+	}
 	app.Press("id:open-dashboard")
 	if len(app.OpenedURLs) != 1 || !strings.HasSuffix(app.OpenedURLs[0], "/acme-shop.example/ssl-tls/custom-hostnames") {
 		t.Errorf("opened %v", app.OpenedURLs)

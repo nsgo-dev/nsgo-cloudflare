@@ -98,6 +98,9 @@ findLoading:
 findFailed:
   message: "Could not load {names}"
   description: "names are services, such as Workers and Queues."
+findRefused:
+  message: "No access to {names}"
+  description: "names are services that the credentials may not read, such as Workers and Queues."
 openAddress:
   message: "Open {name}"
   description: "name is that of a service or of something in one, such as acme-api."

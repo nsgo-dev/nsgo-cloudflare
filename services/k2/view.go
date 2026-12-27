@@ -177,7 +177,17 @@ func (d *detail) sections(cx *core.Scope, get func() Stream) core.Node {
 			ui.FormRow{Title: "Workers", Value: func() string { return kit.OnOff(cx, get().Workers) }},
 			ui.FormRow{Title: "HTTP", TestID: "http", Value: func() string { return accessText(cx, get().HTTP) }},
 			core.Show{When: func() bool { return get().HTTP.Enabled }, Then: func(cx *core.Scope) core.Node {
-				return ui.FormRow{Title: locales.Origins(cx), DetailFunc: func() string { return originsText(cx, get().HTTP.Origins) }}
+				// A word stands at the end as the other rows' do; addresses take the room under the title.
+				word := func() bool { o := get().HTTP.Origins; return len(o) == 0 || slices.Contains(o, "*") }
+				shown := func(here func() bool) func() string {
+					return func() string {
+						if !here() {
+							return ""
+						}
+						return originsText(cx, get().HTTP.Origins)
+					}
+				}
+				return ui.FormRow{Title: locales.Origins(cx), Value: shown(word), DetailFunc: shown(func() bool { return !word() })}
 			}},
 		}},
 		ui.FormSection{Children: []core.Node{
@@ -345,7 +355,7 @@ func (f *form) Render(cx *core.Scope) core.Node {
 func (f *form) fields(cx *core.Scope, old Stream) []core.Node {
 	full, caption := core.Style{Width: core.Pct(100)}, ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted})
 	toggle := func(title string, on *core.Signal[bool], testID string) core.Node {
-		return ui.FormRow{Title: title, Control: ui.Switch{Label: title, Checked: on.Get, OnChange: on.Set, TestID: testID}}
+		return kit.Toggle{Title: title, Value: on, TestID: testID}
 	}
 	var fields []core.Node
 	if old.ID == "" {
