@@ -365,7 +365,7 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 			core.Dynamic(func(cx *core.Scope) core.Node {
 				switch p.tab.Get() {
 				case tabLogs:
-					return kit.Refresh(cx, p.first.Loading, func() { p.first.Refetch(); p.gateways.Refetch() })
+					return kit.Refresh(cx, func() bool { return p.first.Loading() || p.gateways.Loading() }, func() { p.first.Refetch(); p.gateways.Refetch() })
 				case tabUsage:
 					return kit.Refresh(cx, p.history.usage.Loading, p.history.usage.Refetch)
 				case tabKeys:

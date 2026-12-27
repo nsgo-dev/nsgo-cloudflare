@@ -400,8 +400,7 @@ func TestUnderAttack(t *testing.T) {
 	open(t, app, "")
 	level := func() string { v, _ := c.Setting(t.Context(), cftest.ZoneID, zones.SecurityLevel); return v.Value }
 	app.Press("id:security_level")
-	app.WaitUntil(5*time.Second, func() bool { return level() == zones.UnderAttack })
-	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool { return level() == zones.UnderAttack && app.Enabled("id:security_level") })
 	app.Press("id:security_level")
 	app.WaitUntil(5*time.Second, func() bool { return level() == "high" })
 }
@@ -824,15 +823,14 @@ func TestSpeed(t *testing.T) {
 		// An order that Workers give comes back as it was.
 		{zones.HTTP2Priorities, zones.Off}, {zones.HTTP2Priorities, "custom"}} {
 		app.Press("id:" + change.id)
-		app.WaitUntil(5*time.Second, func() bool { return value(change.id) == change.want })
-		app.Settle()
+		app.WaitUntil(5*time.Second, func() bool { return value(change.id) == change.want && app.Enabled("id:"+change.id) })
 	}
 	app.Press("id:pseudo_ipv4")
 	app.Press("role:option Overwrite headers")
 	app.WaitUntil(5*time.Second, func() bool { return value(zones.PseudoIPv4) == "overwrite_header" })
 	app.Press("id:polish")
 	app.Press("role:option Lossy")
-	app.WaitUntil(5*time.Second, func() bool { return value(zones.Polish) == "lossy" })
+	app.WaitUntil(5*time.Second, func() bool { return value(zones.Polish) == "lossy" && app.Enabled("id:polish") })
 	app.Press("id:polish")
 	app.Press("role:option Off")
 	app.WaitForGone("id:webp", 5*time.Second)
