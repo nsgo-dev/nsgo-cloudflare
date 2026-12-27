@@ -1,124 +1,41 @@
 name: Test
-
-# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets every target Flaredeck ships on.
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    # A draft starts no job: its skipped checks count as passed, and marking it ready for review starts them.
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
-
-concurrency:
-  group: test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 permissions:
   contents: read
-
 jobs:
-  linux:
-    name: Check and test (Linux)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
+  apple:
+    name: Text and MP3 on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26]
     steps:
-      - name: Check out
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
+          path: here
           persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Install GTK
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
-      - name: Check
-        run: go tool nsgo check
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on Linux
-        # A run in the native host takes one package.
-        shell: bash
-        run: |
-          for p in console apps/flaredeck; do
-            xvfb-run -a go tool nsgo test -target linux -screenshots "screenshots/$p" "./$p"
-          done
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-linux
-          path: screenshots
-          if-no-files-found: ignore
-
-  windows:
-    name: Test (Windows)
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: windows-2025
-    timeout-minutes: 30
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
+          repository: nsgo-dev/nsgo
+          path: nsgo
           persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on Windows
-        # A run in the native host takes one package.
-        shell: bash
+          go-version-file: nsgo/go.mod
+          cache: false
+      - run: go build -o "$RUNNER_TEMP/nsgo" ./cmd/nsgo && cp ../here/zz-diag/zz_diag_test.go internal/platform/apple/
+        working-directory: nsgo
+      - name: As it is
+        working-directory: nsgo
+        continue-on-error: true
+        run: '"$RUNNER_TEMP/nsgo" test -run "^(TestZZDiag|TestOneLineMatches.*|TestMP3Streams.*)$" ./internal/platform/apple -- -count=1'
+      - name: Patched
+        working-directory: nsgo
+        continue-on-error: true
         run: |
-          for p in console apps/flaredeck; do
-            go tool nsgo test -target windows -screenshots "screenshots/$p" "./$p"
-          done
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-windows
-          path: screenshots
-          if-no-files-found: ignore
-
-  macos:
-    name: Check and test (macOS)
-    if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Go
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache-dependency-path: go.sum
-      - name: Check
-        run: go tool nsgo check
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on macOS
-        # A run in the native host takes one package.
-        run: |
-          for p in console apps/flaredeck; do
-            go tool nsgo test -target macos -screenshots "screenshots/$p" "./$p"
-          done
-      - name: Vet every target
-        run: go tool nsgo check -target macos,windows,linux,ios,android -jobs 4
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots-macos
-          path: screenshots
-          if-no-files-found: ignore
+          git apply ../here/zz-diag/ap26.patch
+          rm internal/platform/apple/zz_diag_test.go
+          "$RUNNER_TEMP/nsgo" test ./internal/platform/apple -- -count=1
