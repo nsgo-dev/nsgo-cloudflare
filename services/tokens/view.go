@@ -135,6 +135,20 @@ func (p *page) refetch(owner Owner) {
 	}
 }
 
+// put is kit.Put for the tokens of owner.
+func (p *page) put(owner Owner, saved Token) {
+	list := p.mine
+	if owner != User {
+		list = p.theirs
+	}
+	now := core.Untracked(p.cx, func() listing { l, _ := list.Get(); return l })
+	if i := slices.IndexFunc(now.tokens, func(o Token) bool { return o.ID == saved.ID }); i >= 0 {
+		now.tokens = slices.Clone(now.tokens)
+		now.tokens[i] = saved
+		list.Mutate(now)
+	}
+}
+
 // dashboard is the address of owner's tokens in Cloudflare's dashboard.
 func dashboard(owner Owner) string {
 	if owner == User {

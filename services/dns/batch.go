@@ -5,6 +5,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdns "github.com/cloudflare/cloudflare-go/v7/dns"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -25,6 +26,12 @@ type Change struct {
 
 // Batch removes the records whose IDs are deletes and then changes others, all of it or, when Cloudflare refuses one of them, nothing. Its answers for the records reach the world one by one, however.
 func (c *Client) Batch(ctx context.Context, zoneID string, deletes []string, changes []Change) error {
+	_, err := c.batch(ctx, zoneID, deletes, changes)
+	return err
+}
+
+// batch is Batch, and returns the records it changed.
+func (c *Client) batch(ctx context.Context, zoneID string, deletes []string, changes []Change) ([]Record, error) {
 	params := cfdns.RecordBatchParams{ZoneID: cloudflare.F(zoneID)}
 	if len(deletes) > 0 {
 		gone := make([]cfdns.RecordBatchParamsDelete, len(deletes))
@@ -52,6 +59,17 @@ func (c *Client) Batch(ctx context.Context, zoneID string, deletes []string, cha
 		params.Patches = cloudflare.F(patches)
 	}
 	// Sent again after a lost answer, it would be refused for the records the first one deleted.
-	_, err := c.records.Batch(ctx, params, session.Once())
-	return err
+	var done struct {
+		Result struct {
+			Patches []recordJSON `json:"patches"`
+		} `json:"result"`
+	}
+	if _, err := c.records.Batch(ctx, params, option.WithResponseBodyInto(&done), session.Once()); err != nil {
+		return nil, err
+	}
+	changed := make([]Record, len(done.Result.Patches))
+	for i := range changed {
+		changed[i] = done.Result.Patches[i].record()
+	}
+	return changed, nil
 }

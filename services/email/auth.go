@@ -81,28 +81,40 @@ var ErrChanged = errors.New("email: the record was changed elsewhere")
 
 // SaveAuthentication has content, the text of an SPF or DMARC record, in the place of the record was, whose TTL, comment and tags stay. A was without an ID is a new record at its Name. It saves nothing and returns ErrChanged when the record is no longer as was has it, or when there is one of its kind already.
 func (c *Client) SaveAuthentication(ctx context.Context, zoneID string, was TXT, content string) error {
+	_, err := c.saveAuthentication(ctx, zoneID, was, content)
+	return err
+}
+
+// saveAuthentication is SaveAuthentication, and returns the record it made of was.
+func (c *Client) saveAuthentication(ctx context.Context, zoneID string, was TXT, content string) (TXT, error) {
 	if was.ID == "" {
 		at, err := c.standing(ctx, zoneID, was.Name)
 		if err != nil {
-			return err
+			return TXT{}, err
 		}
 		if slices.ContainsFunc(at, func(r standing) bool {
 			return r.Type == "TXT" && txtKind(r.Content) == txtKind(content) || r.Type == "CNAME" && isDMARC(content)
 		}) {
-			return ErrChanged
+			return TXT{}, ErrChanged
 		}
-		_, err = c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.RecordNewParamsBody{Name: cloudflare.F(was.Name), Type: cloudflare.F(cfdns.RecordNewParamsBodyTypeTXT), Content: cloudflare.F(quoted(content)), TTL: cloudflare.F(cfdns.TTL1)}}, session.Once())
-		return err
+		made, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.RecordNewParamsBody{Name: cloudflare.F(was.Name), Type: cloudflare.F(cfdns.RecordNewParamsBodyTypeTXT), Content: cloudflare.F(quoted(content)), TTL: cloudflare.F(cfdns.TTL1)}}, session.Once())
+		if err != nil {
+			return TXT{}, err
+		}
+		return TXT{ID: made.ID, Name: made.Name, Content: plain("TXT", made.Content)}, nil
 	}
 	now, err := c.records.Get(ctx, was.ID, cfdns.RecordGetParams{ZoneID: cloudflare.F(zoneID)})
 	if err != nil {
-		return err
+		return TXT{}, err
 	}
 	if now == nil || now.Type != cfdns.RecordResponseTypeTXT || !strings.EqualFold(now.Name, was.Name) || plain("TXT", now.Content) != was.Content {
-		return ErrChanged
+		return TXT{}, ErrChanged
 	}
-	_, err = c.records.Edit(ctx, was.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.RecordEditParamsBody{Name: cloudflare.F(now.Name), Type: cloudflare.F(cfdns.RecordEditParamsBodyTypeTXT), Content: cloudflare.F(quoted(content)), TTL: cloudflare.F(cmp.Or(now.TTL, cfdns.TTL1))}})
-	return err
+	saved, err := c.records.Edit(ctx, was.ID, cfdns.RecordEditParams{ZoneID: cloudflare.F(zoneID), Body: cfdns.RecordEditParamsBody{Name: cloudflare.F(now.Name), Type: cloudflare.F(cfdns.RecordEditParamsBodyTypeTXT), Content: cloudflare.F(quoted(content)), TTL: cloudflare.F(cmp.Or(now.TTL, cfdns.TTL1))}})
+	if err != nil {
+		return TXT{}, err
+	}
+	return TXT{ID: saved.ID, Name: saved.Name, Content: plain("TXT", saved.Content)}, nil
 }
 
 // quoted is a text as a TXT record holds it. Cloudflare splits a long one.

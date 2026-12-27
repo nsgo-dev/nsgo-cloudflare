@@ -167,6 +167,7 @@ func (d *listDialogs) render(cx *core.Scope) core.Node {
 			},
 			Done: func() {
 				kit.Notify(d.p.cx, locales.Saved(d.p.cx))
+				kit.Put(d.p.cx, d.p.lists, now, func(l List) string { return l.ID })
 				d.p.lists.Refetch()
 				d.done(now)
 			}}

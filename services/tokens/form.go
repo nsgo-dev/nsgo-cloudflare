@@ -447,6 +447,7 @@ func (f *form) send() {
 		})
 		return err
 	}, func() {
+		f.put(f.owner, made)
 		f.refetch(f.owner)
 		f.close()
 		// Cloudflare's documentation has two names for the limits, and a token without them works from anywhere.

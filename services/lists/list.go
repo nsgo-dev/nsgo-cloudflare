@@ -289,6 +289,16 @@ func (l *listPage) loadMore() {
 	})
 }
 
+// put is kit.Put for the items, which are loaded a page at a time.
+func (l *listPage) put(saved Item) {
+	now := core.Untracked(l.cx, func() Page { p, _ := l.first.Get(); return p })
+	if i := slices.IndexFunc(now.Items, func(o Item) bool { return o.ID == saved.ID }); i >= 0 {
+		now.Items = slices.Clone(now.Items)
+		now.Items[i] = saved
+		l.first.Mutate(now)
+	}
+}
+
 // gone takes deleted items off the table, which keeps the others that were loaded. Without a table to change, or with nothing left in it but more to come, the items load again.
 func (l *listPage) gone(items map[string]string) {
 	l.selected.Set(map[string]string{})

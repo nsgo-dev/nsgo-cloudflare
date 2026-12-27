@@ -300,6 +300,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 			ttlOptions[i] = ui.Option[string]{Value: strconv.Itoa(t), Label: p.ttlText(t)}
 		}
 		full := core.Style{Width: core.Pct(100)}
+		var saved Record
 		f := kit.Form{Open: p.open, Title: title, TestID: "record-form",
 			Reload: p.records.Refetch,
 			Valid: func() bool {
@@ -315,9 +316,13 @@ func (p *page) form(cx *core.Scope) core.Node {
 				}
 				return strings.TrimSpace(p.content.Get()) != ""
 			},
-			Submit: p.submit,
+			Submit: func() func(ctx context.Context) error {
+				send := p.submit()
+				return func(ctx context.Context) (err error) { saved, err = send(ctx); return err }
+			},
 			Done: func() {
 				kit.Notify(p.cx, locales.Saved(p.cx))
+				kit.Put(p.cx, p.records, saved, func(r Record) string { return r.ID })
 				p.records.Refetch()
 			},
 			Fields: []core.Node{
@@ -380,7 +385,7 @@ func (p *page) deleteButton(cx *core.Scope, r Record) core.Node {
 }
 
 // submit reads the dialog's fields into the request that saves them.
-func (p *page) submit() func(ctx context.Context) error {
+func (p *page) submit() func(ctx context.Context) (Record, error) {
 	old := p.editing.GetUntracked()
 	r := old
 	r.Type = p.typ.GetUntracked()
@@ -416,18 +421,16 @@ func (p *page) submit() func(ctx context.Context) error {
 	}
 	r.Tags = core.Untracked(p.cx, p.tags.Get)
 	changed := locales.Changed(p.cx)
-	return func(ctx context.Context) error {
+	return func(ctx context.Context) (Record, error) {
 		if r.ID == "" {
-			_, err := p.client.Create(ctx, p.ZoneID, r)
-			return err
+			return p.client.Create(ctx, p.ZoneID, r)
 		}
-		_, err := p.client.Update(ctx, p.ZoneID, r.ID, func(now *Record) error {
+		return p.client.Update(ctx, p.ZoneID, r.ID, func(now *Record) error {
 			if !merge(now, old, r) {
 				return errors.New(changed)
 			}
 			return nil
 		})
-		return err
 	}
 }
 

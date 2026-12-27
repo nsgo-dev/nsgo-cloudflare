@@ -264,10 +264,15 @@ func (p *health) form(cx *core.Scope) core.Node {
 			numbers(number(locales.CheckFails(cx), p.fails, "check-fails"), number(locales.CheckSuccesses(cx), p.successes, "check-successes")),
 			p.places(cx),
 		)
-		f := kit.Form{Open: p.open, Title: title, TestID: "check-form", Reload: p.list.Refetch, Valid: func() bool { _, ok := p.read(old); return ok }, Submit: func() func(ctx context.Context) error { return p.submit(old) },
+		var saved HealthCheck
+		f := kit.Form{Open: p.open, Title: title, TestID: "check-form", Reload: p.list.Refetch, Valid: func() bool { _, ok := p.read(old); return ok }, Submit: func() func(ctx context.Context) error {
+			send := p.submit(old)
+			return func(ctx context.Context) (err error) { saved, err = send(ctx); return err }
+		},
 			Unsaved: func() bool { next, _ := p.read(old); return !next.same(old) },
 			Done: func() {
 				kit.Notify(p.cx, locales.CheckSaved(p.cx))
+				kit.Put(p.cx, p.list, saved, func(h HealthCheck) string { return h.ID })
 				p.list.Refetch()
 			},
 			Fields: []core.Node{core.Scroll{TestID: "check-fields", Style: core.Style{FlexShrink: core.Shrink(1), Margin: core.All(-2)}, Children: []core.Node{core.VStack(core.Style{Gap: 12, Padding: core.All(2)}, fields...)}}}}
@@ -304,23 +309,21 @@ func (p *health) places(cx *core.Scope) core.Node {
 }
 
 // submit reads the dialog into the request that saves it.
-func (p *health) submit(old HealthCheck) func(ctx context.Context) error {
+func (p *health) submit(old HealthCheck) func(ctx context.Context) (HealthCheck, error) {
 	var next HealthCheck
 	p.cx.Untrack(func() { next, _ = p.read(old) })
 	changed := errors.New(locales.CheckChanged(p.cx))
-	return func(ctx context.Context) error {
+	return func(ctx context.Context) (HealthCheck, error) {
 		if old.ID == "" {
-			_, err := p.client.CreateHealthCheck(ctx, p.ZoneID, next)
-			return err
+			return p.client.CreateHealthCheck(ctx, p.ZoneID, next)
 		}
-		_, err := p.client.UpdateHealthCheck(ctx, p.ZoneID, old.ID, func(now *HealthCheck) error {
+		return p.client.UpdateHealthCheck(ctx, p.ZoneID, old.ID, func(now *HealthCheck) error {
 			if !now.same(old) {
 				return changed
 			}
 			*now = next
 			return nil
 		})
-		return err
 	}
 }
 

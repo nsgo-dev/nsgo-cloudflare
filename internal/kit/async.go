@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"slices"
+
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
@@ -84,6 +86,18 @@ func Settle[T any](cx *core.Scope, r *core.Resource[T], v T) {
 	if loading {
 		r.Refetch()
 	}
+}
+
+// Put shows v, which a change answered with, in the place of what r has under the same key, and does nothing when r has none. The caller then loads r again: who opens v before that answer comes would otherwise start from what it was, and be told that somebody else changed it.
+func Put[T any, K comparable](cx *core.Scope, r *core.Resource[[]T], v T, key func(T) K) {
+	list := core.Untracked(cx, func() []T { list, _ := r.Get(); return list })
+	i := slices.IndexFunc(list, func(o T) bool { return key(o) == key(v) })
+	if i < 0 {
+		return
+	}
+	list = slices.Clone(list)
+	list[i] = v
+	r.Mutate(list)
 }
 
 // Failure says why a load failed, with a button to try again.

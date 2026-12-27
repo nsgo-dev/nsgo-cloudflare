@@ -164,19 +164,23 @@ func (f *policyForm) save() {
 		return
 	}
 	next, changed := core.Untracked(f.cx, f.next), locales.Changed(f.cx)
-	f.saving.RunQuiet(func(ctx context.Context) error {
+	var saved Policy
+	f.saving.RunQuiet(func(ctx context.Context) (err error) {
 		if f.old.ID == "" {
-			_, err := f.client.Create(ctx, f.AccountID, next)
+			_, err = f.client.Create(ctx, f.AccountID, next)
 			return err
 		}
-		_, err := f.client.Update(ctx, f.AccountID, f.old.ID, func(now *Policy) error {
+		saved, err = f.client.Update(ctx, f.AccountID, f.old.ID, func(now *Policy) error {
 			if !merge(now, f.old, next) {
 				return errors.New(changed)
 			}
 			return nil
 		})
 		return err
-	}, func() { f.close(locales.Saved(f.page.cx)) })
+	}, func() {
+		kit.Put(f.page.cx, f.policies, saved, func(p Policy) string { return p.ID })
+		f.close(locales.Saved(f.page.cx))
+	})
 }
 
 // close goes back to the list, which loads again, and says what was done.
