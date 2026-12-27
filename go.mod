@@ -6,7 +6,7 @@ require (
 	github.com/cloudflare/cloudflare-go/v7 v7.16.0
 	github.com/coder/websocket v1.8.17
 	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261226.0.20261226135409-38feb506f6df
-	golang.org/x/net v0.64.0
+	golang.org/x/net v0.65.0
 )
 
 require (
