@@ -159,3 +159,19 @@ choose: "Choose…"
 loadingBuckets: "Loading…"
 noBuckets: "This account has no buckets"
 retry: "Retry"
+widgetName:
+  message: "Last 24 hours"
+  description: "The widget's name in the system's list, and what its numbers are of."
+widgetAbout: "Requests, errors and tunnels that are down"
+websites: "Websites"
+workers: "Workers"
+requestsAnd:
+  message: "{n, plural, one {request} other {requests}} · {errors}"
+  description: "Under the number of requests, n. errors is a number too, such as 3 errors."
+errors:
+  message: "{n, plural, one {# error} other {# errors}}"
+  description: "Of the account's Workers."
+serverErrors:
+  message: "{n, plural, one {# server error} other {# server errors}}"
+  description: "Requests to a website that were answered with a status of 500 or above."
+tunnelsUp: "No tunnel is down"

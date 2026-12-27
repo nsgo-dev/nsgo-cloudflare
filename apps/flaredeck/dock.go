@@ -74,10 +74,13 @@ func (s *state) pins() []console.Mark {
 }
 
 // lasting reports whether the pins may be in a list that the system shows while the app does not run: not those of a sign-in that ends with the app, and not where a lock is to keep their names from others.
-func (s *state) lasting() bool {
+func (s *state) lasting() bool { return s.staying() && s.lock.after.Get() == 0 }
+
+// staying reports whether the sign-in in use is there at the next launch.
+func (s *state) staying() bool {
 	l := s.logins.Get()
 	i := l.index(s.using())
-	return i >= 0 && !l.All[i].passing && s.lock.after.Get() == 0
+	return i >= 0 && !l.All[i].passing
 }
 
 // pinItems open pins, in the window in front.

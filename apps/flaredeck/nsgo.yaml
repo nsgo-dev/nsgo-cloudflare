@@ -16,6 +16,14 @@ android:
   # What other apps share goes to R2, which takes any file.
   share_types: ['*/*']
 
+widgets:
+  # The name and the description are of locales/. An iPhone's widgets read what the app says from an App Group, which a build without a provisioning profile cannot have.
+  - kind: account
+    name: widgetName
+    description: widgetAbout
+    families: [medium]
+    platforms: [macos, android]
+
 dev:
   target: native
 
