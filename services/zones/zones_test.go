@@ -271,8 +271,7 @@ func TestUnderAttack(t *testing.T) {
 	open(t, app, "")
 	level := func() string { v, _ := c.Setting(t.Context(), cftest.ZoneID, zones.SecurityLevel); return v.Value }
 	app.Press("id:security_level")
-	app.WaitUntil(5*time.Second, func() bool { return level() == zones.UnderAttack })
-	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool { return level() == zones.UnderAttack && app.Enabled("id:security_level") })
 	app.Press("id:security_level")
 	app.WaitUntil(5*time.Second, func() bool { return level() == "high" })
 }
