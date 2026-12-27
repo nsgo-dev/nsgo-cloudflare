@@ -278,6 +278,7 @@ func (f *snippetPage) save() {
 		was, _ := f.code.Get()
 		return form{strings.TrimSpace(f.name.Get()), was, f.next(), f.rule(), f.ruleChanged(), f.made.Get()}
 	})
+	saved := *f.old
 	taken, changed, gone := locales.SnippetTaken(f.cx), locales.SnippetChanged(f.cx), locales.SnippetGone(f.cx)
 	f.saving.RunQuiet(func(ctx context.Context) error {
 		switch {
@@ -315,6 +316,7 @@ func (f *snippetPage) save() {
 					return errors.New(changed)
 				}
 				*now = next.rule
+				saved.Rule = &next.rule
 				return nil
 			}
 			if now.Expression == "" {
@@ -323,10 +325,13 @@ func (f *snippetPage) save() {
 			if !set(&now.Description, f.old.Rule.Description, next.rule.Description) || !set(&now.Expression, f.old.Rule.Expression, next.rule.Expression) || !set(&now.Enabled, f.old.Rule.Enabled, next.rule.Enabled) {
 				return errors.New(changed)
 			}
+			rule := *now
+			saved.Rule = &rule
 			return nil
 		}), gone)
 	}, func() {
 		kit.Notify(f.page.cx, locales.SnippetSaved(f.page.cx))
+		kit.Put(f.page.cx, f.snippets, saved, func(s Snippet) string { return s.Name })
 		f.snippets.Refetch()
 		f.close()
 	})

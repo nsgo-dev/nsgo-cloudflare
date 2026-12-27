@@ -133,6 +133,7 @@ func (t *errorPagesTab) form(cx *core.Scope) core.Node {
 					ui.Button{Text: locales.CopyAgain(cx), Icon: lucide.RefreshCw, Variant: ui.ButtonSecondary, Busy: t.task.Busy, TestID: "error-page-again", OnPress: func() { t.copyAgain(old) }})
 			}})
 		}
+		var saved ErrorPage
 		return kit.Form{Open: t.open, Title: errorPageName(cx, old), Fields: fields, TestID: "error-page-form", Reload: t.pages.Refetch,
 			Valid: func() bool {
 				if t.own.Get() && !webPage(next()) {
@@ -141,10 +142,14 @@ func (t *errorPagesTab) form(cx *core.Scope) core.Node {
 				return t.own.Get() != old.Custom || next() != old.URL && old.Custom
 			},
 			Submit: func() func(ctx context.Context) error {
-				return t.set(old, core.Untracked(cx, next))
+				url := core.Untracked(cx, next)
+				saved = old
+				saved.Custom, saved.URL = url != "", url
+				return t.set(old, url)
 			},
 			Done: func() {
 				kit.Notify(t.cx, locales.PageSaved(t.cx))
+				kit.Put(t.cx, t.pages, saved, func(p ErrorPage) string { return p.ID })
 				t.pages.Refetch()
 			}}
 	})

@@ -91,6 +91,7 @@ func (d *detail) ruleDialog(cx *core.Scope) core.Node {
 		if old.ID == "" {
 			title = locales.AddRule(cx)
 		}
+		var saved Rule
 		form := kit.Form{Open: f.open, Title: title, TestID: "rule-form", Reload: d.rules.Refetch,
 			Valid: func() bool {
 				r := f.result()
@@ -106,12 +107,12 @@ func (d *detail) ruleDialog(cx *core.Scope) core.Node {
 			Submit: func() func(ctx context.Context) error {
 				next, ruleset := core.Untracked(d.cx, f.result), core.Untracked(d.cx, d.now).RulesetID
 				gone, changed := locales.RuleGone(d.cx), locales.RuleChanged(d.cx)
-				return func(ctx context.Context) error {
+				return func(ctx context.Context) (err error) {
 					if next.ID == "" {
-						_, err := d.client.CreateRule(ctx, d.AccountID, ruleset, next)
+						saved, err = d.client.CreateRule(ctx, d.AccountID, ruleset, next)
 						return err
 					}
-					_, err := d.client.UpdateRule(ctx, d.AccountID, ruleset, next.ID, func(now *Rule) error {
+					saved, err = d.client.UpdateRule(ctx, d.AccountID, ruleset, next.ID, func(now *Rule) error {
 						if !now.Same(old) && !now.Same(next) {
 							return errors.New(changed)
 						}
@@ -126,6 +127,7 @@ func (d *detail) ruleDialog(cx *core.Scope) core.Node {
 			},
 			Done: func() {
 				kit.Notify(d.page.cx, locales.RuleSaved(d.page.cx))
+				kit.Put(d.cx, d.rules, saved, func(r Rule) string { return r.ID })
 				d.rules.Refetch()
 			}}
 		if old.ID != "" {

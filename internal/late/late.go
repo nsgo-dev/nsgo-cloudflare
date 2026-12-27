@@ -16,6 +16,8 @@ type Server struct {
 	*cftest.Server
 	mu   sync.Mutex
 	held []*Answer
+	// passed are the requests whose answers wait for nothing.
+	passed []*Answer
 }
 
 // New returns s with nothing held back.
@@ -37,6 +39,13 @@ func (s *Server) Hold(method, suffix string) *Answer {
 // HoldEvery is Hold for all such requests until Arrive, for a view that may make one of its own first.
 func (s *Server) HoldEvery(method, suffix string) *Answer {
 	return s.hold(&Answer{method: method, suffix: suffix, every: true})
+}
+
+// Pass lets through the answers to all requests of method whose path ends in suffix, whatever else is held back.
+func (s *Server) Pass(method, suffix string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.passed = append(s.passed, &Answer{method: method, suffix: suffix})
 }
 
 func (s *Server) hold(a *Answer) *Answer {
@@ -65,8 +74,9 @@ func (s *Server) take(r *http.Request) *Answer {
 			return false
 		}
 	})
-	i := slices.IndexFunc(s.held, func(a *Answer) bool { return a.method == r.Method && strings.HasSuffix(r.URL.Path, a.suffix) })
-	if i < 0 {
+	is := func(a *Answer) bool { return a.method == r.Method && strings.HasSuffix(r.URL.Path, a.suffix) }
+	i := slices.IndexFunc(s.held, is)
+	if i < 0 || slices.ContainsFunc(s.passed, is) {
 		return nil
 	}
 	a := s.held[i]

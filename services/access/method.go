@@ -207,20 +207,24 @@ func (f *methodForm) request() (func(ctx context.Context) error, func()) {
 	if f.old.ID == "" {
 		next.Name = cmp.Or(next.Name, methodType(f.cx, next.Type))
 	}
-	return func(ctx context.Context) error {
-		if f.old.ID == "" {
-			_, err := f.client.CreateLoginMethod(ctx, f.AccountID, next, secret)
-			return err
-		}
-		_, err := f.client.UpdateLoginMethod(ctx, f.AccountID, f.old.ID, secret, func(now *LoginMethod) error {
-			// A secret that was typed is for the client and the server the form shows, not for others set meanwhile.
-			if !mergeMethod(now, f.old, next) || secret != "" && (now.ClientID != next.ClientID || now.TokenURL != next.TokenURL) {
-				return errors.New(changed)
+	var saved LoginMethod
+	return func(ctx context.Context) (err error) {
+			if f.old.ID == "" {
+				saved, err = f.client.CreateLoginMethod(ctx, f.AccountID, next, secret)
+				return err
 			}
-			return nil
-		})
-		return err
-	}, f.methods.Refetch
+			saved, err = f.client.UpdateLoginMethod(ctx, f.AccountID, f.old.ID, secret, func(now *LoginMethod) error {
+				// A secret that was typed is for the client and the server the form shows, not for others set meanwhile.
+				if !mergeMethod(now, f.old, next) || secret != "" && (now.ClientID != next.ClientID || now.TokenURL != next.TokenURL) {
+					return errors.New(changed)
+				}
+				return nil
+			})
+			return err
+		}, func() {
+			kit.Put(f.page.cx, f.methods, saved, func(m LoginMethod) string { return m.ID })
+			f.methods.Refetch()
+		}
 }
 
 func (f *methodForm) screen(cx *core.Scope) base.NavPage {

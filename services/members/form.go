@@ -136,6 +136,7 @@ func (f *form) send() {
 		})
 		return err
 	}, func() {
+		kit.Put(cx, f.members, member, func(m Member) string { return m.ID })
 		f.members.Refetch()
 		f.close()
 		if f.old.ID == "" {

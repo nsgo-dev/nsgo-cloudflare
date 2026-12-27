@@ -249,6 +249,7 @@ func (p *page) bulkEdit(cx *core.Scope) core.Node {
 		times = append(times, ui.Option[string]{Value: strconv.Itoa(t), Label: p.ttlText(t)})
 	}
 	full := core.Style{Width: core.Pct(100)}
+	var saved []Record
 	return kit.Form{Open: f.open, Title: locales.EditMany(cx), TestID: "bulk-form", Reload: p.records.Refetch,
 		Valid: func() bool { return len(changed()) > 0 },
 		Submit: func() func(ctx context.Context) error {
@@ -271,12 +272,16 @@ func (p *page) bulkEdit(cx *core.Scope) core.Node {
 					}
 					changes[i] = r.change()
 				}
-				return p.client.Batch(ctx, p.ZoneID, nil, changes)
+				saved, err = p.client.batch(ctx, p.ZoneID, nil, changes)
+				return err
 			}
 		},
 		Done: func() {
 			kit.Notify(p.cx, locales.SavedMany(p.cx))
 			p.unpick()
+			for _, r := range saved {
+				kit.Put(p.cx, p.records, r, func(r Record) string { return r.ID })
+			}
 			p.records.Refetch()
 		},
 		// As the form of one record, for a phone with its keyboard up.

@@ -276,6 +276,7 @@ func (t *limitsTab) limitForm(cx *core.Scope) core.Node {
 	choice := func(text string, stop bool, testID string) core.Node {
 		return ui.Radio{Text: text, Checked: func() bool { return t.stop.Get() == stop }, OnChange: func(bool) { t.stop.Set(stop) }, TestID: testID}
 	}
+	var saved Limit
 	products := []ui.Option[string]{{Value: Workers, Label: productText(cx, Workers)}, {Value: DurableObjects, Label: productText(cx, DurableObjects)}}
 	return kit.Form{Open: t.limitOpen, Title: title, Action: action, Danger: danger, TestID: "limit-form", Reload: t.limits.Refetch,
 		Valid: func() bool {
@@ -297,15 +298,21 @@ func (t *limitsTab) limitForm(cx *core.Scope) core.Node {
 			l := old
 			l.Name, l.Product, l.Stop, l.Email, l.Enabled = strings.TrimSpace(t.name.GetUntracked()), t.productID.GetUntracked(), t.stop.GetUntracked(), strings.TrimSpace(input.Narrow(t.limitEmail.GetUntracked())), t.enabled.GetUntracked()
 			l.Amount, _ = t.typed(old.Amount)
-			return t.told(func(ctx context.Context) error {
+			if l.Product != old.Product {
+				l.Spent = nil
+			}
+			return t.told(func(ctx context.Context) (err error) {
 				if isNew {
 					return t.client.CreateLimit(ctx, t.AccountID, l)
 				}
-				return t.client.UpdateLimit(ctx, t.AccountID, l)
+				saved = l
+				saved.Version, err = t.client.updateLimit(ctx, t.AccountID, l)
+				return err
 			})
 		},
 		Done: func() {
 			kit.Notify(t.cx, locales.Saved(t.cx))
+			kit.Put(t.cx, t.limits, saved, func(l Limit) string { return l.ID })
 			t.limits.Refetch()
 		}}
 }
@@ -320,6 +327,7 @@ func (t *limitsTab) budgetForm(cx *core.Scope) core.Node {
 	if !isNew {
 		danger = t.remove(t.budgetOpen, old.Name, "", func(ctx context.Context) error { return t.client.DeleteBudget(ctx, t.AccountID, old.ID) }, t.budgets.Refetch)
 	}
+	var saved Budget
 	return kit.Form{Open: t.budgetOpen, Title: title, Action: action, Danger: danger, TestID: "budget-form", Reload: t.budgets.Refetch,
 		Valid: func() bool {
 			_, ok := t.typed(old.Amount)
@@ -342,11 +350,13 @@ func (t *limitsTab) budgetForm(cx *core.Scope) core.Node {
 				if isNew {
 					return t.client.CreateBudget(ctx, t.AccountID, b)
 				}
+				saved = b
 				return t.client.UpdateBudget(ctx, t.AccountID, old, b)
 			})
 		},
 		Done: func() {
 			kit.Notify(t.cx, locales.Saved(t.cx))
+			kit.Put(t.cx, t.budgets, saved, func(b Budget) string { return b.ID })
 			t.budgets.Refetch()
 		}}
 }

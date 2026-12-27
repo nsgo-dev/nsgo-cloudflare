@@ -210,6 +210,7 @@ func (p *page) form(cx *core.Scope) core.Node {
 				}
 			},
 			Done: func() {
+				kit.Put(p.cx, p.widgets, result, func(w Widget) string { return w.Sitekey })
 				p.widgets.Refetch()
 				p.saved(result)
 			}}

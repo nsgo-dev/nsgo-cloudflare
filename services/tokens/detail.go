@@ -81,7 +81,7 @@ func (d *detail) now() Token {
 
 func (d *detail) screen(cx *core.Scope) base.NavPage {
 	edit := ui.Button{Text: locales.EditShort(cx), Variant: ui.ButtonSecondary, TestID: "edit", OnPress: func() {
-		d.nav.Push(route{owner: d.owner, token: core.Untracked(cx, d.now), edit: true, saved: d.token.Mutate})
+		d.nav.Push(route{owner: d.owner, token: core.Untracked(cx, d.now), edit: true, saved: func(t Token) { kit.Settle(d.cx, d.token, t) }})
 	}}
 	body := kit.Async[Token]{Resource: d.token, Then: func(cx *core.Scope, _ func() Token) core.Node { return d.sections(cx) }}
 	return kit.Page{TitleFunc: func() string { return d.now().Name }, Body: body, Back: func() { d.nav.Pop(1) }, TestID: "token-page",
