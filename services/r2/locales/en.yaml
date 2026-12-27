@@ -60,6 +60,9 @@ uploadTo:
 readingFolder: "Reading the folder…"
 folderHas:
   message: "{n, plural, one {# file} other {# files}}, {size}"
+folderHasAtLeast:
+  message: "{n, plural, one {# file} other {# files}}, at least {size}"
+  description: "Nobody says how large some of the files are."
 nothingToUpload: "There is nothing to upload."
 sameName: "Two of the folders have the same name."
 filesToUpload: "Files to upload"

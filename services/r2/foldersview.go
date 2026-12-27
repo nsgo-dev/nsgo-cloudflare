@@ -4,10 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"net/url"
-	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -19,27 +16,12 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/services/r2/locales"
 )
 
-// folderFromURL is the folder a file: URL of a drop names, if it names one.
-func folderFromURL(uri string) (core.Directory, bool) {
-	u, err := url.Parse(uri)
-	if err != nil || u.Scheme != "file" {
-		return core.Directory{}, false
+// sizeOf is how large f is, or nothing when nobody knows.
+func sizeOf(cx *core.Scope, f FolderFile) string {
+	if f.Size < 0 {
+		return ""
 	}
-	path := filepath.FromSlash(u.Path)
-	if runtime.GOOS == "windows" {
-		if u.Host != "" && u.Host != "localhost" {
-			path = `\\` + u.Host + path
-		} else {
-			// The URL of C:\site is file:///C:/site.
-			path = strings.TrimPrefix(path, `\`)
-		}
-	}
-	path = filepath.Clean(path)
-	info, err := os.Stat(path)
-	if err != nil || !info.IsDir() {
-		return core.Directory{}, false
-	}
-	return core.Directory{Name: filepath.Base(path), Path: path}, true
+	return kit.Bytes(cx, float64(f.Size))
 }
 
 // choice is folders to ask about, and the keys that uploads were on their way to when the user chose them.
@@ -193,11 +175,14 @@ func (f *folderUpload) about(cx *core.Scope, sending func() []FolderFile) core.N
 		rows = append(rows, core.Text{Content: locales.NothingToUpload(cx), TestID: "folder-nothing", Style: ui.TypeBody})
 	} else {
 		rows = append(rows, core.Text{TestID: "folder-size", Style: ui.TypeLabel, ContentFunc: func() string {
-			size, list := int64(0), sending()
+			size, has, list := int64(0), locales.FolderHas, sending()
 			for _, file := range list {
-				size += file.Size
+				size += max(file.Size, 0)
+				if file.Size < 0 {
+					has = locales.FolderHasAtLeast
+				}
 			}
-			return locales.FolderHas(cx, len(list), kit.Bytes(cx, float64(size)))
+			return has(cx, len(list), kit.Bytes(cx, float64(size)))
 		}}, fileList(cx, sending))
 	}
 	if taken > 0 {
@@ -230,7 +215,7 @@ func fileList(cx *core.Scope, files func() []FolderFile) core.Node {
 			}
 			return core.HStack(core.Style{Gap: 12, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0), JustifyContent: core.JustifySpaceBetween},
 				core.Text{ContentFunc: func() string { return one().Path }, MaxLines: 1, EllipsizeMode: core.EllipsizeMiddle, Style: ui.TypeCaption.Merge(core.Style{FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})},
-				core.Text{ContentFunc: func() string { return kit.Bytes(cx, float64(one().Size)) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink})})
+				core.Text{ContentFunc: func() string { return sizeOf(cx, one()) }, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexShrink: core.NoShrink})})
 		}}
 }
 
@@ -286,7 +271,7 @@ func (b *batch) send(ctx context.Context, c *Client, accountID string, bucket Re
 	for _, p := range b.parts {
 		before.Of += len(p.Files)
 		for _, f := range p.Files {
-			size += f.Size
+			size += max(f.Size, 0)
 		}
 	}
 	b.now.Store(&before)
@@ -297,7 +282,7 @@ func (b *batch) send(ctx context.Context, c *Client, accountID string, bucket Re
 		start := b.progress()
 		p.Progress = func(now FolderProgress) {
 			b.now.Store(&batchProgress{FolderProgress{start.Files + now.Files, start.Failed + now.Failed, start.Sent + now.Sent}, start.Of})
-			report(start.Sent+now.Sent, size)
+			report(start.Sent+now.Sent, max(size, start.Sent+now.Sent))
 		}
 		err := c.UploadFolder(ctx, accountID, bucket, *p)
 		left, some := errors.AsType[*FolderError](err)

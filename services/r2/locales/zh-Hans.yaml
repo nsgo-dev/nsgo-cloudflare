@@ -60,6 +60,8 @@ uploadTo:
 readingFolder: "正在读取文件夹…"
 folderHas:
   message: "{n, number} 个文件，{size}"
+folderHasAtLeast:
+  message: "{n, number} 个文件，至少 {size}"
 nothingToUpload: "没有可上传的文件。"
 sameName: "其中有两个文件夹同名。"
 filesToUpload: "要上传的文件"

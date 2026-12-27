@@ -18,6 +18,7 @@ import (
 // FolderFile is a file of a folder, by its path in there with slashes.
 type FolderFile struct {
 	Path string
+	// Size is -1 when nobody knows it, as on Android when the app that provides the file does not say.
 	Size int64
 }
 
@@ -187,7 +188,10 @@ func (c *Client) UploadFolder(ctx context.Context, accountID string, bucket Ref,
 		mu.Lock()
 		defer mu.Unlock()
 		over = true
-		if now.Sent += f.Size - sent; err == nil {
+		if f.Size >= 0 {
+			now.Sent += f.Size - sent
+		}
+		if err == nil {
 			now.Files++
 		} else {
 			now.Failed++
@@ -237,8 +241,8 @@ func (c *Client) uploadFrom(ctx context.Context, accountID string, bucket Ref, u
 		return err
 	}
 	size := info.Size()
-	if size == 0 {
-		// Android calls a file empty whose size its provider does not say. It is read once to know, or an empty object would take its place.
+	if size < 0 {
+		// Cloudflare wants the size first, so a file of unknown size is read once to know.
 		if size, err = io.Copy(io.Discard, io.LimitReader(f, MaxUpload+1)); err != nil {
 			return err
 		}
