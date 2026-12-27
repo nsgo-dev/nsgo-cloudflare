@@ -194,7 +194,7 @@ func (p *gatewayPage) page(cx *core.Scope, back func()) base.NavPage {
 	return kit.Page{Title: id, Back: back, TestID: "gateway-page",
 		Actions: []core.Node{
 			core.Show{When: func() bool { return !p.urls.Get() }, Then: func(cx *core.Scope) core.Node {
-				return kit.Refresh(cx, p.first.Loading, func() { p.first.Refetch(); p.gateways.Refetch() })
+				return kit.Refresh(cx, func() bool { return p.first.Loading() || p.gateways.Loading() }, func() { p.first.Refetch(); p.gateways.Refetch() })
 			}},
 			ui.IconButton{Icon: lucide.Pencil, Label: locales.Edit(cx), OnPress: func() { p.form.edit(p.gateway.GetUntracked()) }, TestID: "edit"},
 			kit.More(menu, locales.More(cx), ui.MenuItem{Text: locales.Delete(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, OnSelect: remove, TestID: "delete"}),
