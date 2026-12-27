@@ -19,6 +19,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/ai_gateway"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -270,13 +271,32 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 	if !q.Until.IsZero() {
 		params.EndDate = cloudflare.F(q.Until)
 	}
-	answer, err := c.logs.List(ctx, url.PathEscape(id), params)
-	if err != nil {
+	var answer struct {
+		Result []struct {
+			ID                string    `json:"id"`
+			CreatedAt         time.Time `json:"created_at"`
+			Provider          string    `json:"provider"`
+			Model             string    `json:"model"`
+			Path              string    `json:"path"`
+			Success           bool      `json:"success"`
+			Cached            bool      `json:"cached"`
+			StatusCode        int64     `json:"status_code"`
+			Duration          int64     `json:"duration"`
+			TokensIn          int64     `json:"tokens_in"`
+			TokensOut         int64     `json:"tokens_out"`
+			Cost              float64   `json:"cost"`
+			Metadata          string    `json:"metadata"`
+			CollectLogPayload *bool     `json:"collect_log_payload"`
+		} `json:"result"`
+	}
+	if _, err := c.logs.List(ctx, url.PathEscape(id), params, option.WithResponseBodyInto(&answer)); err != nil {
 		return LogPage{}, err
 	}
 	out := LogPage{Logs: make([]Log, len(answer.Result))}
-	for i, l := range answer.Result {
-		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, l.CollectLogPayload, !l.JSON.CollectLogPayload.IsNull())
+	for i := range answer.Result {
+		l := &answer.Result[i]
+		stored := l.CollectLogPayload != nil && *l.CollectLogPayload
+		out.Logs[i] = logOf(l.ID, l.CreatedAt, l.Provider, l.Model, l.Path, l.Success, l.Cached, l.StatusCode, l.Duration, l.TokensIn, l.TokensOut, l.Cost, l.Metadata, stored, l.CollectLogPayload != nil)
 	}
 	if len(out.Logs) == logsPage {
 		out.Next = page + 1

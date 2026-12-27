@@ -73,22 +73,49 @@ func (s *Session) JSON(ctx context.Context, method, path string, query url.Value
 		}
 		return nil
 	}
-	var answer envelope
+	if method == http.MethodGet && single(out) {
+		var answer struct {
+			Result presentResult `json:"result"`
+		}
+		answer.Result.out = out
+		if err := Read(resp, &answer); err != nil {
+			return givenUp(ctx, err)
+		}
+		if !answer.Result.present {
+			return errNoResult
+		}
+		return nil
+	}
+	answer := struct {
+		Result any `json:"result"`
+	}{Result: out}
 	if err := Read(resp, &answer); err != nil {
 		return givenUp(ctx, err)
 	}
-	if none := answer.Result == nil || string(answer.Result) == "null"; none && method == http.MethodGet && single(out) {
-		return errNoResult
-	} else if none {
+	if raw, ok := out.(*json.RawMessage); ok && bytes.Equal(bytes.TrimSpace(*raw), []byte("null")) {
+		*raw = nil
+	}
+	return nil
+}
+
+// presentResult decodes a non-null JSON result directly into out and records whether one was present.
+type presentResult struct {
+	out     any
+	present bool
+}
+
+func (p *presentResult) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		return nil
 	}
-	return json.Unmarshal(answer.Result, out)
+	p.present = true
+	return json.Unmarshal(data, p.out)
 }
 
 // Read decodes the whole answer of Do into out, unless nil, and closes it. It is for an answer whose envelope says more than JSON returns, and like JSON returns an *APIError for a refusal whatever its status.
 func Read(resp *http.Response, out any) error {
 	defer resp.Body.Close()
-	data, err := io.ReadAll(resp.Body)
+	data, err := readBody(resp)
 	// Some deletions answer with nothing at all.
 	if err == nil && (len(data) > 0 || out != nil) {
 		if err := refusal(resp.StatusCode, data); err != nil {

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -51,15 +52,69 @@ func tokenOf(raw string) ServiceToken {
 	return t
 }
 
+type tokenJSON struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	ClientID string    `json:"client_id"`
+	Duration string    `json:"duration"`
+	Enabled  *bool     `json:"enabled"`
+	Expires  time.Time `json:"expires_at"`
+	Created  time.Time `json:"created_at"`
+	Used     time.Time `json:"last_seen_at"`
+	Leaked   time.Time `json:"leak_reported_at"`
+}
+
+func (j *tokenJSON) token() ServiceToken {
+	t := ServiceToken{ID: j.ID, Name: j.Name, ClientID: j.ClientID, Duration: j.Duration,
+		Expires: j.Expires, Created: j.Created, Used: j.Used, Leaked: j.Leaked, Disabled: j.Enabled != nil && !*j.Enabled}
+	if t.Duration == Forever {
+		t.Expires = time.Time{}
+	}
+	return t
+}
+
 // Tokens returns the account's service tokens by name, without their secrets.
 func (c *Client) Tokens(ctx context.Context, accountID string) ([]ServiceToken, error) {
-	found, err := session.All(ctx, c.tokens.ListAutoPaging(ctx, zero_trust.AccessServiceTokenListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(pageSize))}))
-	if err != nil {
-		return nil, err
+	var list []ServiceToken
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		var page struct {
+			Result []tokenJSON `json:"result"`
+			Info   struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]ServiceToken, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			t := page.Result[i].token()
+			if seen != nil {
+				if _, dup := seen[t.ID]; dup {
+					continue
+				}
+				seen[t.ID] = struct{}{}
+			}
+			list = append(list, t)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]ServiceToken, len(found))
-	for i, t := range found {
-		list[i] = tokenOf(t.JSON.RawJSON())
+	if list == nil {
+		list = []ServiceToken{}
 	}
 	return byName(list, func(t ServiceToken) string { return t.Name }), nil
 }

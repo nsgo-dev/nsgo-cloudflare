@@ -28,7 +28,7 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 	if kind != "application/json" && kind != "text/html" && kind != "" {
 		return resp, nil
 	}
-	data, err := io.ReadAll(resp.Body)
+	data, err := readBody(resp)
 	_ = resp.Body.Close()
 	if err != nil {
 		err = &url.Error{Op: req.Method, URL: req.URL.String(), Err: err}
@@ -50,14 +50,32 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 		}
 	}
 	resp.Body = io.NopCloser(bytes.NewReader(data))
+	resp.ContentLength = int64(len(data))
 	return resp, nil
 }
 
-// envelope is what the API wraps its answers in.
-type envelope struct {
-	Success *bool           `json:"success"`
-	Errors  []Problem       `json:"errors"`
-	Result  json.RawMessage `json:"result"`
+// maxPrealloc caps upfront buffer allocation from Content-Length against bogus headers.
+const maxPrealloc = 64 << 20
+
+// readBody reads resp.Body, sizing the buffer from ContentLength when known to avoid repeated slice growth.
+func readBody(resp *http.Response) ([]byte, error) {
+	if n := resp.ContentLength; n > 0 && n <= maxPrealloc {
+		buf := make([]byte, 0, n+1)
+		for {
+			if len(buf) == cap(buf) {
+				buf = append(buf, 0)[:len(buf)]
+			}
+			read, err := resp.Body.Read(buf[len(buf):cap(buf)])
+			buf = buf[:len(buf)+read]
+			if err != nil {
+				if err == io.EOF {
+					return buf, nil
+				}
+				return buf, err
+			}
+		}
+	}
+	return io.ReadAll(resp.Body)
 }
 
 // refusalEnvelope omits Result so error inspection avoids copying the payload.

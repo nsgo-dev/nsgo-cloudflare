@@ -124,29 +124,99 @@ type Account struct {
 
 // Accounts returns the accounts the credentials reach, by name.
 func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
-	found, err := All(ctx, accounts.NewAccountService(s.options...).ListAutoPaging(ctx, accounts.AccountListParams{PerPage: cloudflare.F(50.0)}))
-	if err != nil {
-		return nil, err
-	}
-	list := make([]Account, 0, len(found))
-	for _, a := range found {
-		list = append(list, Account{ID: a.ID, Name: a.Name})
+	svc := accounts.NewAccountService(s.options...)
+	var list []Account
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"result"`
+			Info struct {
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := svc.List(ctx, accounts.AccountListParams{Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum > 1 && seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for _, a := range list {
+				seen[a.ID] = struct{}{}
+			}
+		}
+		added := 0
+		for _, a := range page.Result {
+			if seen != nil {
+				if _, dup := seen[a.ID]; dup {
+					continue
+				}
+				seen[a.ID] = struct{}{}
+			}
+			list = append(list, Account{ID: a.ID, Name: a.Name})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
 	if len(list) == 0 {
 		// A token for zones alone lists no account, yet each zone names its own.
-		reached, err := All(ctx, zones.NewZoneService(s.options...).ListAutoPaging(ctx, zones.ZoneListParams{PerPage: cloudflare.F(50.0)}))
-		if err != nil && KindOf(err) != KindForbidden {
-			return nil, err
-		}
-		seen := make(map[string]struct{}, len(reached))
-		for _, z := range reached {
-			if a := z.Account; a.ID != "" {
-				if _, ok := seen[a.ID]; !ok {
-					seen[a.ID] = struct{}{}
-					list = append(list, Account{ID: a.ID, Name: cmp.Or(a.Name, a.ID)})
+		zsvc := zones.NewZoneService(s.options...)
+		seenAccounts := map[string]struct{}{}
+		var seenZones map[string]struct{}
+		for pageNum := 1; ; pageNum++ {
+			var page struct {
+				Result []struct {
+					ID      string `json:"id"`
+					Account struct {
+						ID   string `json:"id"`
+						Name string `json:"name"`
+					} `json:"account"`
+				} `json:"result"`
+				Info struct {
+					TotalPages int `json:"total_pages"`
+				} `json:"result_info"`
+			}
+			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+				if KindOf(err) == KindForbidden {
+					break
+				}
+				return nil, err
+			}
+			if len(page.Result) == 0 {
+				break
+			}
+			if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+				seenZones = make(map[string]struct{}, len(page.Result))
+			}
+			added := 0
+			for _, z := range page.Result {
+				if seenZones != nil {
+					if _, dup := seenZones[z.ID]; dup {
+						continue
+					}
+					seenZones[z.ID] = struct{}{}
+				}
+				added++
+				if a := z.Account; a.ID != "" {
+					if _, ok := seenAccounts[a.ID]; !ok {
+						seenAccounts[a.ID] = struct{}{}
+						list = append(list, Account{ID: a.ID, Name: cmp.Or(a.Name, a.ID)})
+					}
 				}
 			}
+			if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+				break
+			}
 		}
+	}
+	if list == nil {
+		list = []Account{}
 	}
 	slices.SortFunc(list, func(a, b Account) int {
 		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.ID, b.ID))

@@ -14,6 +14,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/user"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
@@ -299,34 +300,51 @@ const pageSize = 50
 // List returns every token of owner, the expired ones Cloudflare still has among them, by name. A user only sees the account's tokens they made, unless they are a super administrator.
 func (c *Client) List(ctx context.Context, owner Owner) ([]Token, error) {
 	var list []Token
-	add := func(raw string) error {
-		var w wire
-		if err := json.Unmarshal([]byte(raw), &w); err != nil {
-			return err
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []wire `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
 		}
-		t, err := w.token()
-		list = append(list, t)
-		return err
-	}
-	if owner == User {
-		found, err := session.All(ctx, c.users.ListAutoPaging(ctx, user.TokenListParams{PerPage: cloudflare.F(float64(pageSize)), IncludeExpired: cloudflare.F(true)}))
+		var err error
+		if owner == User {
+			_, err = c.users.List(ctx, user.TokenListParams{Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(float64(pageSize)), IncludeExpired: cloudflare.F(true)}, option.WithResponseBodyInto(&page))
+		} else {
+			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: cloudflare.F(owner.AccountID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(float64(pageSize)), IncludeExpired: cloudflare.F(true)}, option.WithResponseBodyInto(&page))
+		}
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range found {
-			if err := add(t.JSON.RawJSON()); err != nil {
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Token, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			w := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[w.ID]; dup {
+					continue
+				}
+				seen[w.ID] = struct{}{}
+			}
+			t, err := w.token()
+			if err != nil {
 				return nil, err
 			}
+			list = append(list, t)
+			added++
 		}
-	} else {
-		found, err := session.All(ctx, c.accounts.ListAutoPaging(ctx, accounts.TokenListParams{AccountID: cloudflare.F(owner.AccountID), PerPage: cloudflare.F(float64(pageSize)), IncludeExpired: cloudflare.F(true)}))
-		if err != nil {
-			return nil, err
-		}
-		for _, t := range found {
-			if err := add(t.JSON.RawJSON()); err != nil {
-				return nil, err
-			}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
 		}
 	}
 	slices.SortStableFunc(list, func(a, b Token) int {
@@ -503,13 +521,53 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Place, error) {
 	if accountID != "" {
 		q.Account = cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)})
 	}
-	found, err := session.All(ctx, zones.NewZoneService(c.s.Options()...).ListAutoPaging(ctx, q))
-	if err != nil {
-		return nil, err
+	svc := zones.NewZoneService(c.s.Options()...)
+	var list []Place
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		q.Page = cloudflare.F(float64(pageNum))
+		var page struct {
+			Result []struct {
+				ID      string `json:"id"`
+				Name    string `json:"name"`
+				Account struct {
+					Name string `json:"name"`
+				} `json:"account"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if _, err := svc.List(ctx, q, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Place, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for _, z := range page.Result {
+			if seen != nil {
+				if _, dup := seen[z.ID]; dup {
+					continue
+				}
+				seen[z.ID] = struct{}{}
+			}
+			list = append(list, Place{ID: z.ID, Name: z.Name, Account: z.Account.Name})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Place, len(found))
-	for i, z := range found {
-		list[i] = Place{ID: z.ID, Name: z.Name, Account: z.Account.Name}
+	if list == nil {
+		list = []Place{}
 	}
 	slices.SortStableFunc(list, func(a, b Place) int { return strings.Compare(a.Name, b.Name) })
 	return list, nil

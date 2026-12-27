@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"math/bits"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -77,22 +78,61 @@ func (m Matcher) MatchOne(field string) bool {
 	if m.query == "" {
 		return true
 	}
-	if m.ascii && isASCII(field) {
-		return containsFoldASCII(field, m.query)
+	if m.ascii {
+		// ASCII bytes never appear inside multi-byte UTF-8 sequences, so a direct ASCII match is valid without checking isASCII first.
+		if containsFoldASCII(field, m.query) {
+			return true
+		}
+		if isASCII(field) {
+			return false
+		}
 	}
 	return strings.Contains(strings.ToLower(input.Narrow(field)), m.query)
 }
 
-// Filter returns the elements of items that match query according to keep, or items itself when query is empty.
+// Filter returns the elements of items that match query according to keep, or items itself when query is empty or every item matches.
 func Filter[T any](items []T, query string, keep func(Matcher, T) bool) []T {
 	m := NewMatcher(query)
 	if m.Empty() {
 		return items
 	}
-	var out []T
-	for _, item := range items {
-		if keep(m, item) {
-			out = append(out, item)
+	return FilterFunc(items, func(item T) bool { return keep(m, item) })
+}
+
+// FilterFunc returns the elements of items for which keep reports true, reusing items with zero allocations when every element matches and allocating an exact-sized slice otherwise.
+func FilterFunc[T any](items []T, keep func(T) bool) []T {
+	n := len(items)
+	if n == 0 {
+		return items
+	}
+	words := (n + 63) >> 6
+	var stackBits [64]uint64
+	var mask []uint64
+	if words <= len(stackBits) {
+		mask = stackBits[:words]
+	} else {
+		mask = make([]uint64, words)
+	}
+	matched := 0
+	for i := range items {
+		if keep(items[i]) {
+			mask[i>>6] |= 1 << (uint(i) & 63)
+			matched++
+		}
+	}
+	if matched == 0 {
+		return nil
+	}
+	if matched == n {
+		return items
+	}
+	out := make([]T, 0, matched)
+	for w, word := range mask {
+		base := w << 6
+		for word != 0 {
+			tz := bits.TrailingZeros64(word)
+			out = append(out, items[base+tz])
+			word &= word - 1
 		}
 	}
 	return out
@@ -107,7 +147,13 @@ func Matches(query string, fields ...string) bool {
 }
 
 func isASCII(s string) bool {
-	for i := 0; i < len(s); i++ {
+	i := 0
+	for ; i+8 <= len(s); i += 8 {
+		if (s[i] | s[i+1] | s[i+2] | s[i+3] | s[i+4] | s[i+5] | s[i+6] | s[i+7]) >= 0x80 {
+			return false
+		}
+	}
+	for ; i < len(s); i++ {
 		if s[i] >= 0x80 {
 			return false
 		}

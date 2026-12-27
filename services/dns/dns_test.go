@@ -1,12 +1,15 @@
 package dns_test
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +20,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/dns"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
@@ -359,4 +363,165 @@ func TestTypedWide(t *testing.T) {
 	}
 	app.Type("id:search", "Bücher")
 	app.WaitFor("text:xn--bcher-kva", 5*time.Second)
+}
+
+// TestListDirectDecodeVariants verifies every DNS record type decodes with exact field semantics and sorting.
+func TestListDirectDecodeVariants(t *testing.T) {
+	ts := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	items := []map[string]any{
+		{"id": "r-a", "type": "A", "name": "example.com", "content": "192.0.2.10", "ttl": 300, "proxied": true, "proxiable": true, "comment": "apex", "tags": []string{"prod"}, "modified_on": ts, "settings": map[string]any{"ipv4_only": false}, "meta": map[string]any{"auto_added": false}},
+		{"id": "r-aaaa", "type": "AAAA", "name": "example.com", "content": "2001:db8::1", "ttl": 1, "proxied": true, "proxiable": true, "comment": "", "modified_on": ts},
+		{"id": "r-cname", "type": "CNAME", "name": "www.example.com", "content": "example.com", "ttl": 1, "proxied": false, "proxiable": true, "comment": "web", "modified_on": ts},
+		{"id": "r-mx0", "type": "MX", "name": "example.com", "content": "mx0.example.com", "ttl": 3600, "priority": 0, "proxied": false, "proxiable": false, "modified_on": ts},
+		{"id": "r-mx10", "type": "MX", "name": "example.com", "content": "mx10.example.com", "ttl": 3600.0, "priority": 10.0, "proxied": false, "proxiable": false, "comment": "primary", "modified_on": ts},
+		{"id": "r-mxnull", "type": "MX", "name": "mail.example.com", "content": "mx-null.example.com", "ttl": 1, "priority": nil, "proxied": false, "proxiable": false},
+		{"id": "r-txt", "type": "TXT", "name": "example.com", "content": `"v=spf1 include:_spf.example.net ~all"`, "ttl": 600, "comment": "spf", "modified_on": ts},
+		{"id": "r-ns", "type": "NS", "name": "sub.example.com", "content": "ns1.example.net", "ttl": 86400, "modified_on": ts},
+		{"id": "r-ptr", "type": "PTR", "name": "10.2.0.192.in-addr.arpa", "content": "example.com", "ttl": 3600},
+		{"id": "r-srv", "type": "SRV", "name": "_sip._tcp.example.com", "content": "5 5060 sip.example.com", "ttl": 1, "data": map[string]any{"priority": 10, "weight": 5, "port": 5060, "target": "sip.example.com"}, "modified_on": ts},
+		{"id": "r-caa", "type": "CAA", "name": "example.com", "content": `0 issue "letsencrypt.org"`, "ttl": 1, "data": map[string]any{"flags": 0, "tag": "issue", "value": "letsencrypt.org"}},
+		{"id": "r-https", "type": "HTTPS", "name": "example.com", "content": `1 . alpn="h2,h3"`, "ttl": 1, "data": map[string]any{"priority": 1, "target": ".", "value": `alpn="h2,h3"`}},
+		{"id": "r-svcb", "type": "SVCB", "name": "_dns.example.com", "content": `1 dns.example.com alpn="dot"`, "ttl": 300, "data": map[string]any{"priority": 1, "target": "dns.example.com"}},
+		{"id": "r-tlsa", "type": "TLSA", "name": "_443._tcp.example.com", "content": "3 1 1 deadbeef", "ttl": 300, "data": map[string]any{"usage": 3, "selector": 1, "matching_type": 1, "certificate": "deadbeef"}},
+		{"id": "r-uri", "type": "URI", "name": "_http._tcp.example.com", "content": "10 https://example.com", "priority": 20, "ttl": 300, "data": map[string]any{"weight": 10, "target": "https://example.com"}},
+		{"id": "r-cert", "type": "CERT", "name": "cert.example.com", "content": "1 123 1 AQID", "ttl": 300, "data": map[string]any{"type": 1, "key_tag": 123, "algorithm": 1, "certificate": "AQID"}},
+		{"id": "r-dnskey", "type": "DNSKEY", "name": "example.com", "content": "256 3 13 AQID", "ttl": 300, "data": map[string]any{"flags": 256, "protocol": 3, "algorithm": 13, "public_key": "AQID"}},
+		{"id": "r-ds", "type": "DS", "name": "sub.example.com", "content": "12345 13 2 deadbeef", "ttl": 300, "data": map[string]any{"key_tag": 12345, "algorithm": 13, "digest_type": 2, "digest": "deadbeef"}},
+		{"id": "r-loc", "type": "LOC", "name": "loc.example.com", "content": "37 46 30.000 N 122 25 10.000 W 0.00m", "ttl": 300, "data": map[string]any{"lat_degrees": 37}},
+		{"id": "r-naptr", "type": "NAPTR", "name": "naptr.example.com", "content": `100 10 "u" "E2U+sip" "" .`, "ttl": 300, "data": map[string]any{"order": 100, "preference": 10}},
+		{"id": "r-smimea", "type": "SMIMEA", "name": "user._smimecert.example.com", "content": "3 0 1 deadbeef", "ttl": 300, "data": map[string]any{"usage": 3}},
+		{"id": "r-sshfp", "type": "SSHFP", "name": "ssh.example.com", "content": "1 1 deadbeef", "ttl": 300, "data": map[string]any{"algorithm": 1, "type": 1, "fingerprint": "deadbeef"}},
+		{"id": "r-openpgpkey", "type": "OPENPGPKEY", "name": "user._openpgpkey.example.com", "content": "AQID", "ttl": 300},
+	}
+	s := cftest.New()
+	s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response { return cftest.Page(r, items) })
+	got, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID)
+	if err != nil {
+		t.Fatalf("List error: %v", err)
+	}
+	if len(got) != len(items) {
+		t.Fatalf("List returned %d records, want %d", len(got), len(items))
+	}
+	byID := make(map[string]dns.Record, len(got))
+	for i, r := range got {
+		byID[r.ID] = r
+		if i > 0 {
+			prev := got[i-1]
+			if prev.Name > r.Name || (prev.Name == r.Name && prev.Type > r.Type) || (prev.Name == r.Name && prev.Type == r.Type && prev.Content > r.Content) {
+				t.Errorf("records out of order at %d: %+v before %+v", i, prev, r)
+			}
+		}
+	}
+	if r := byID["r-a"]; r.Type != "A" || r.Content != "192.0.2.10" || r.TTL != 300 || !r.Proxied || !r.Proxiable || r.Comment != "apex" || !r.Modified.Equal(ts) {
+		t.Errorf("A record = %+v", r)
+	}
+	if r := byID["r-mx0"]; r.Priority != 0 || r.TTL != 3600 {
+		t.Errorf("MX0 record = %+v", r)
+	}
+	if r := byID["r-mx10"]; r.Priority != 10 || r.Comment != "primary" || r.TTL != 3600 {
+		t.Errorf("MX10 record = %+v", r)
+	}
+	if r := byID["r-mxnull"]; r.Priority != 0 || !r.Modified.IsZero() {
+		t.Errorf("MX null priority record = %+v", r)
+	}
+	if r := byID["r-uri"]; r.Type != "URI" || r.Priority != 20 || r.Content != "10 https://example.com" {
+		t.Errorf("URI record = %+v", r)
+	}
+	if r := byID["r-srv"]; r.Type != "SRV" || r.Content != "5 5060 sip.example.com" {
+		t.Errorf("SRV record = %+v", r)
+	}
+	if n := len(s.Requests()); n != 1 {
+		t.Errorf("single-page List sent %d requests, want 1", n)
+	}
+}
+
+// TestListPaginationAndEdgeCases checks multi-page reading, shifted-item dedup, stuck endpoints, refusals, empty zones, and cancellation.
+func TestListPaginationAndEdgeCases(t *testing.T) {
+	t.Run("multi-page and shifted dedup", func(t *testing.T) {
+		s := cftest.New()
+		pages := map[string][]map[string]any{
+			"1": {{"id": "1", "type": "A", "name": "a.example.com", "content": "192.0.2.1", "ttl": 1}, {"id": "2", "type": "A", "name": "b.example.com", "content": "192.0.2.2", "ttl": 1}},
+			"2": {{"id": "2", "type": "A", "name": "b.example.com", "content": "192.0.2.2", "ttl": 1}, {"id": "3", "type": "A", "name": "c.example.com", "content": "192.0.2.3", "ttl": 1}},
+			"3": {{"id": "4", "type": "A", "name": "d.example.com", "content": "192.0.2.4", "ttl": 1}},
+		}
+		s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response {
+			p := r.URL.Query().Get("page")
+			if p == "" {
+				p = "1"
+			}
+			n, _ := strconv.Atoi(p)
+			return cftest.Raw("application/json", []byte(fmt.Sprintf(`{"success":true,"errors":[],"messages":[],"result":%s,"result_info":{"page":%d,"per_page":2,"total_count":4,"total_pages":3}}`, mustJSON(t, pages[p]), n)))
+		})
+		got, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID)
+		if err != nil || len(got) != 4 {
+			t.Fatalf("List = %d, %v", len(got), err)
+		}
+		if len(s.Requests()) != 3 {
+			t.Errorf("sent %d requests, want 3 (no extra empty page)", len(s.Requests()))
+		}
+	})
+
+	t.Run("stuck endpoint repeating page without total_pages", func(t *testing.T) {
+		s := cftest.New()
+		s.Handle("GET /zones/{zone}/dns_records", func(*cftest.Request) cftest.Response {
+			return cftest.Result([]map[string]any{{"id": "1", "type": "A", "name": "a.example.com", "content": "192.0.2.1", "ttl": 1}})
+		})
+		got, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID)
+		if err != nil || len(got) != 1 {
+			t.Fatalf("List = %+v, %v", got, err)
+		}
+		if len(s.Requests()) != 2 {
+			t.Errorf("stuck endpoint sent %d requests, want 2", len(s.Requests()))
+		}
+	})
+
+	t.Run("empty zone", func(t *testing.T) {
+		s := cftest.New()
+		s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response { return cftest.Page(r, []any{}) })
+		got, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID)
+		if err != nil || got == nil || len(got) != 0 {
+			t.Fatalf("empty List = %#v, %v", got, err)
+		}
+	})
+
+	t.Run("HTTP 200 refusal and 403 refusal", func(t *testing.T) {
+		s := cftest.New()
+		s.Handle("GET /zones/{zone}/dns_records", func(*cftest.Request) cftest.Response {
+			return cftest.Refuse(http.StatusOK, 9109, "Unauthorized to access requested resource")
+		})
+		if _, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID); err == nil || !strings.Contains(session.Message(err), "Unauthorized") {
+			t.Fatalf("HTTP 200 refusal = %v", err)
+		}
+		s.Handle("GET /zones/{zone}/dns_records", func(*cftest.Request) cftest.Response {
+			return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+		})
+		if _, err := dns.NewClient(s.Session()).List(t.Context(), cftest.ZoneID); session.KindOf(err) != session.KindForbidden {
+			t.Fatalf("HTTP 403 refusal = %v", err)
+		}
+	})
+
+	t.Run("context cancellation mid-pagination", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		s := cftest.New()
+		s.Handle("GET /zones/{zone}/dns_records", func(r *cftest.Request) cftest.Response {
+			cancel()
+			return cftest.Raw("application/json", []byte(`{"success":true,"errors":[],"result":[{"id":"1","type":"A","name":"a.example.com","content":"192.0.2.1","ttl":1}],"result_info":{"page":1,"per_page":1,"total_count":2,"total_pages":2}}`))
+		})
+		if got, err := dns.NewClient(s.Session()).List(ctx, cftest.ZoneID); !errors.Is(err, context.Canceled) || got != nil {
+			t.Fatalf("canceled List = %v, %v", got, err)
+		}
+		if len(s.Requests()) != 1 {
+			t.Errorf("canceled mid-pagination sent %d requests, want 1", len(s.Requests()))
+		}
+	})
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

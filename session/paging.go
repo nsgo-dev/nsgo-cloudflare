@@ -104,7 +104,7 @@ func collectAll[T any](ctx context.Context, p Pager[T]) ([]T, error) {
 
 func collectAllDirectJSON[T any](ctx context.Context, p Pager[T], fieldIdx int) ([]T, error) {
 	var all []T
-	seen := map[string]int{}
+	seen := map[string]uint8{}
 	// Reuse a single slot and pre-bound interface to read RawJSON without per-item reflection or boxing.
 	slot := new(T)
 	getter := reflect.ValueOf(slot).Elem().Field(fieldIdx).Addr().Interface().(rawJSONer)

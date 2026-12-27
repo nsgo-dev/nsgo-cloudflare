@@ -18,6 +18,7 @@ import (
 
 	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfkv "github.com/cloudflare/cloudflare-go/v7/kv"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -153,12 +154,25 @@ func (c *Client) List(ctx context.Context, accountID, namespaceID string, q Quer
 		if page.Cursor != "" {
 			params.Cursor = cloudflare.F(page.Cursor)
 		}
-		r, err := c.namespaces.Keys.List(ctx, namespaceID, params)
-		if err != nil {
+		var r struct {
+			Result []struct {
+				Name       string          `json:"name"`
+				Expiration float64         `json:"expiration"`
+				Metadata   json.RawMessage `json:"metadata"`
+			} `json:"result"`
+			ResultInfo struct {
+				Cursor string `json:"cursor"`
+			} `json:"result_info"`
+		}
+		if _, err := c.namespaces.Keys.List(ctx, namespaceID, params, option.WithResponseBodyInto(&r)); err != nil {
 			return Page{}, err
 		}
-		for _, k := range r.Result {
-			key := Key{Name: k.Name, Metadata: metadataOf(json.RawMessage(k.JSON.Metadata.Raw()))}
+		if len(r.Result) > 0 && cap(page.Keys) < len(page.Keys)+len(r.Result) {
+			page.Keys = slices.Grow(page.Keys, len(r.Result))
+		}
+		for i := range r.Result {
+			k := &r.Result[i]
+			key := Key{Name: k.Name, Metadata: metadataOf(k.Metadata)}
 			if k.Expiration > 0 {
 				key.Expires = time.Unix(int64(k.Expiration), 0)
 			}
