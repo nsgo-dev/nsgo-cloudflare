@@ -496,7 +496,7 @@ func TestRecordings(t *testing.T) {
 	app.WaitFor("text:1:30:00", wait)
 }
 
-// TestOlder goes on from the thousand broadcasts that one request brings.
+// TestOlder goes on from the hundred broadcasts that one request brings.
 func TestOlder(t *testing.T) {
 	s := cftest.Demo()
 	s.Handle("GET /accounts/{account}/stream", func(r *cftest.Request) cftest.Response {
@@ -508,9 +508,12 @@ func TestOlder(t *testing.T) {
 		if q.Get("end") != "" {
 			return cftest.Result([]any{map[string]any{"uid": "first", "created": at.Add(-time.Hour)}})
 		}
-		list := make([]any, 1000)
+		if q.Get("limit") != "100" {
+			t.Errorf("it asks for %q broadcasts", q.Get("limit"))
+		}
+		list := make([]any, 100)
 		for i := range list {
-			list[i] = map[string]any{"uid": fmt.Sprint("b", i), "created": at.Add(time.Duration(1000-i) * time.Minute)}
+			list[i] = map[string]any{"uid": fmt.Sprint("b", i), "created": at.Add(time.Duration(100-i) * time.Minute)}
 		}
 		return cftest.Result(list)
 	})
