@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/cloudflare/cloudflare-go/v7 v7.16.0
 	github.com/coder/websocket v1.8.17
-	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261226.0.20261226135409-38feb506f6df
+	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261227.0.20261228002120-cb0e515d0fc0
 	golang.org/x/net v0.65.0
 )
 

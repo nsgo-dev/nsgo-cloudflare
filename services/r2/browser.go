@@ -217,7 +217,7 @@ func (p *folder) dropZone(cx *core.Scope, children ...core.Node) core.Node {
 			var files []core.File
 			var dirs []core.Directory
 			for _, uri := range uris {
-				if d, ok := folderFromURL(uri); ok {
+				if d, err := core.DirectoryFromURL(uri); err == nil {
 					dirs = append(dirs, d)
 					continue
 				}

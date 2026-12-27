@@ -62,6 +62,7 @@ var Parameters = map[string][]string{
 	"LoadedSoFar":             {"n"},
 	"UploadTo":                {"place"},
 	"FolderHas":               {"n", "size"},
+	"FolderHasAtLeast":        {"n", "size"},
 	"AlreadyThere":            {"n"},
 	"TooLargeLeft":            {"limit"},
 	"LinksLeft":               {"name"},
@@ -132,6 +133,7 @@ type Translation struct {
 	LoadedSoFar             func(n int) string
 	UploadTo                func(place string) string
 	FolderHas               func(n int, size string) string
+	FolderHasAtLeast        func(n int, size string) string
 	AlreadyThere            func(n int) string
 	TooLargeLeft            func(limit string) string
 	LinksLeft               func(name string) string
@@ -1300,6 +1302,7 @@ func init() {
 		i18n.MessageSpec{Key: "loadedSoFar", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "uploadTo", Params: []i18n.Param{{Name: "place", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "folderHas", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "folderHasAtLeast", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "size", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "alreadyThere", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "tooLargeLeft", Params: []i18n.Param{{Name: "limit", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "linksLeft", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
@@ -1408,6 +1411,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FolderHas != nil {
 		s.FolderHas = t.FolderHas
+	}
+	if t.FolderHasAtLeast != nil {
+		s.FolderHasAtLeast = t.FolderHasAtLeast
 	}
 	if t.AlreadyThere != nil {
 		s.AlreadyThere = t.AlreadyThere
@@ -2225,6 +2231,64 @@ func (msgs Messages) FolderHas(n int, size string) string {
 			return b.String()
 		case "zh-Hans":
 			return i18n.FormatNumber("zh-Hans", float64(n)) + " 个文件，" + size
+		}
+	}
+}
+
+// FolderHasAtLeast says "{n, plural, one {# file} other {# files}}, at least {size}"
+// in the language the app shows under cx.
+//
+// Nobody says how large some of the files are.
+func FolderHasAtLeast(cx *core.Scope, n int, size string) string {
+	return For(cx).FolderHasAtLeast(n, size)
+}
+
+// FolderHasAtLeast is the package's FolderHasAtLeast in the language of msgs.
+func (msgs Messages) FolderHasAtLeast(n int, size string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FolderHasAtLeast(n, size))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "folderHasAtLeast", n, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FolderHasAtLeast; f != nil {
+					return f(n, size)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "folderHasAtLeast", n, size); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FolderHasAtLeast; f != nil {
+					return f(n, size)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" file")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" files")
+			}
+			b.WriteString(", at least ")
+			b.WriteString(msgs.arg(size))
+			return b.String()
+		case "zh-Hans":
+			return i18n.FormatNumber("zh-Hans", float64(n)) + " 个文件，至少 " + size
 		}
 	}
 }
