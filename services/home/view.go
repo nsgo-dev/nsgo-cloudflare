@@ -29,8 +29,8 @@ type View struct {
 // most is how many items a part names before it says how many more there are.
 const most = 5
 
-// counted is how many websites have their numbers asked for, ten to a request.
-const counted = 50
+// Counted is how many websites have their numbers asked for, ten to a request.
+const Counted = 50
 
 // Render implements core.Node.
 func (v View) Render(cx *core.Scope) core.Node { return kit.Root(cx, v.build) }
@@ -164,7 +164,7 @@ func (v View) websites(cx *core.Scope, client *Client, p *part) {
 	traffic := core.NewResource(cx, func() ([]Website, bool) {
 		l, ok := all.Get()
 		l = active(l)
-		return l[:min(len(l), counted)], ok && len(l) > 0
+		return l[:min(len(l), Counted)], ok && len(l) > 0
 	}, func(ctx context.Context, l []Website, _ core.ResourceInfo) (Load, error) {
 		return client.Traffic(ctx, l)
 	})
@@ -181,8 +181,8 @@ func (v View) websites(cx *core.Scope, client *Client, p *part) {
 			s.note = failure(traffic)()
 			if load, ok := traffic.Get(); ok && s.note == nil {
 				s.line, s.items = day(cx, load.Total, locales.ServerErrors), failing(cx, load, locales.ServerErrors)
-				if n > counted {
-					s.line += " · " + locales.FirstOnly(cx, strconv.Itoa(counted))
+				if n > Counted {
+					s.line += " · " + locales.FirstOnly(cx, strconv.Itoa(Counted))
 				}
 			} else if s.note == nil {
 				s.line = locales.Loading(cx)

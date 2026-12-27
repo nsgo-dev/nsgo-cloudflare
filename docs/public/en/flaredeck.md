@@ -111,6 +111,14 @@ The menu of Flaredeck's own icon in the Dock or the taskbar has what you pinned 
 
 Hold Flaredeck's icon for **Go to** and the first three things you pinned. Whoever holds the phone can see them, so they are there only while you are signed in with a saved sign-in and **Lock when away** is off.
 
+## The widget
+
+On Android and macOS, the widget **Last 24 hours** shows how many requests the websites and Workers of the account in use got, how many failed, which tunnels lost connections, and how old those numbers are. They are counted as on the home page, of the services in the sidebar and the first 50 websites. Flaredeck asks for them while it is in front, at most every 15 minutes and when you switch the account, so open it for new ones. With **Lock when away** on, the widget has the numbers without the names of the account and the tunnels. It is empty while you are signed out, and with a sign-in that is not saved.
+
+On a Mac the widget needs a signed package. `go tool nsgo build -target macos_arm64 -sign -` signs one without a certificate, for the Mac that builds it.
+
+A widget on an iPhone or iPad reads what the app tells it from an App Group, and a build without a provisioning profile cannot have one, so Flaredeck has none there.
+
 ## Share files to R2
 
 On Android, Flaredeck is among the apps that a photo or a file can be shared to. It asks for the bucket and the folder, and for the account when the sign-in reaches several, then opens that folder and uploads as if you had chosen the files there: it asks before it replaces an object, and each file can have up to 300 MB. While Flaredeck is locked or signed out, the files wait until you are in.

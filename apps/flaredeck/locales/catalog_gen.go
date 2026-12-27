@@ -77,6 +77,9 @@ var Parameters = map[string][]string{
 	"DeploymentsFailed": {"n"},
 	"PurgeTitle":        {"name"},
 	"Purged":            {"name"},
+	"RequestsAnd":       {"n", "errors"},
+	"Errors":            {"n"},
+	"ServerErrors":      {"n"},
 }
 
 // Translation is a language's messages another package supplies:
@@ -102,6 +105,9 @@ type Translation struct {
 	DeploymentsFailed func(n int) string
 	PurgeTitle        func(name string) string
 	Purged            func(name string) string
+	RequestsAnd       func(n int, errors string) string
+	Errors            func(n int) string
+	ServerErrors      func(n int) string
 }
 
 var supplyMu sync.Mutex
@@ -218,6 +224,11 @@ const (
 	textLoadingBuckets
 	textNoBuckets
 	textRetry
+	textWidgetName
+	textWidgetAbout
+	textWebsites
+	textWorkers
+	textTunnelsUp
 	numTexts
 )
 
@@ -332,6 +343,11 @@ var keyOfText = [numTexts]string{
 	"loadingBuckets",
 	"noBuckets",
 	"retry",
+	"widgetName",
+	"widgetAbout",
+	"websites",
+	"workers",
+	"tunnelsUp",
 }
 
 // textsEn are the messages without arguments in en, one a line.
@@ -444,6 +460,11 @@ Choose…
 Loading…
 This account has no buckets
 Retry
+Last 24 hours
+Requests, errors and tunnels that are down
+Websites
+Workers
+No tunnel is down
 `)
 
 // textsZhHans are the messages without arguments in zh-Hans, one a line.
@@ -556,6 +577,11 @@ Flaredeck 只接收文件，这次分享的内容里没有文件。
 正在加载…
 这个账户没有存储桶
 重试
+最近 24 小时
+请求数、错误数和断开的隧道
+网站
+Workers
+没有断开的隧道
 `)
 
 // texts returns the messages without arguments in lang, nil for a
@@ -645,6 +671,9 @@ func init() {
 		i18n.MessageSpec{Key: "deploymentsFailed", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 		i18n.MessageSpec{Key: "purgeTitle", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "purged", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "requestsAnd", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}, {Name: "errors", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "errors", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
+		i18n.MessageSpec{Key: "serverErrors", Params: []i18n.Param{{Name: "n", Kind: i18n.ParamInt}}},
 	)
 }
 
@@ -728,6 +757,15 @@ func Supply(lang string, t Translation) {
 	}
 	if t.Purged != nil {
 		s.Purged = t.Purged
+	}
+	if t.RequestsAnd != nil {
+		s.RequestsAnd = t.RequestsAnd
+	}
+	if t.Errors != nil {
+		s.Errors = t.Errors
+	}
+	if t.ServerErrors != nil {
+		s.ServerErrors = t.ServerErrors
 	}
 	next[lang] = s
 	supplied.Store(&next)
@@ -2359,3 +2397,221 @@ func Retry(cx *core.Scope) string { return textFor(cx, textRetry) }
 
 // Retry is the package's Retry in the language of msgs.
 func (msgs Messages) Retry() string { return msgs.text(textRetry) }
+
+// WidgetName says "Last 24 hours"
+// in the language the app shows under cx.
+//
+// The widget's name in the system's list, and what its numbers are of.
+func WidgetName(cx *core.Scope) string { return textFor(cx, textWidgetName) }
+
+// WidgetName is the package's WidgetName in the language of msgs.
+func (msgs Messages) WidgetName() string { return msgs.text(textWidgetName) }
+
+// WidgetAbout says "Requests, errors and tunnels that are down"
+// in the language the app shows under cx.
+func WidgetAbout(cx *core.Scope) string { return textFor(cx, textWidgetAbout) }
+
+// WidgetAbout is the package's WidgetAbout in the language of msgs.
+func (msgs Messages) WidgetAbout() string { return msgs.text(textWidgetAbout) }
+
+// Websites says "Websites"
+// in the language the app shows under cx.
+func Websites(cx *core.Scope) string { return textFor(cx, textWebsites) }
+
+// Websites is the package's Websites in the language of msgs.
+func (msgs Messages) Websites() string { return msgs.text(textWebsites) }
+
+// Workers says "Workers"
+// in the language the app shows under cx.
+func Workers(cx *core.Scope) string { return textFor(cx, textWorkers) }
+
+// Workers is the package's Workers in the language of msgs.
+func (msgs Messages) Workers() string { return msgs.text(textWorkers) }
+
+// RequestsAnd says "{n, plural, one {request} other {requests}} · {errors}"
+// in the language the app shows under cx.
+//
+// Under the number of requests, n. errors is a number too, such as 3 errors.
+func RequestsAnd(cx *core.Scope, n int, errors string) string { return For(cx).RequestsAnd(n, errors) }
+
+// RequestsAnd is the package's RequestsAnd in the language of msgs.
+func (msgs Messages) RequestsAnd(n int, errors string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.RequestsAnd(n, errors))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "requestsAnd", n, errors); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].RequestsAnd; f != nil {
+					return f(n, errors)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "requestsAnd", n, errors); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].RequestsAnd; f != nil {
+					return f(n, errors)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString("request")
+			default:
+				b.WriteString("requests")
+			}
+			b.WriteString(" · ")
+			b.WriteString(msgs.arg(errors))
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString("次请求")
+			}
+			b.WriteString(" · ")
+			b.WriteString(errors)
+			return b.String()
+		}
+	}
+}
+
+// Errors says "{n, plural, one {# error} other {# errors}}"
+// in the language the app shows under cx.
+//
+// Of the account's Workers.
+func Errors(cx *core.Scope, n int) string { return For(cx).Errors(n) }
+
+// Errors is the package's Errors in the language of msgs.
+func (msgs Messages) Errors(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.Errors(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "errors", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].Errors; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "errors", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].Errors; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" error")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" errors")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个错误")
+			}
+			return b.String()
+		}
+	}
+}
+
+// ServerErrors says "{n, plural, one {# server error} other {# server errors}}"
+// in the language the app shows under cx.
+//
+// Requests to a website that were answered with a status of 500 or above.
+func ServerErrors(cx *core.Scope, n int) string { return For(cx).ServerErrors(n) }
+
+// ServerErrors is the package's ServerErrors in the language of msgs.
+func (msgs Messages) ServerErrors(n int) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.ServerErrors(n))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "serverErrors", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].ServerErrors; f != nil {
+					return f(n)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "serverErrors", n); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].ServerErrors; f != nil {
+					return f(n)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			var b strings.Builder
+			switch i18n.Cardinal("en", float64(n)) {
+			case i18n.One:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" server error")
+			default:
+				b.WriteString(msgs.arg(i18n.FormatNumber("en", float64(n))))
+				b.WriteString(" server errors")
+			}
+			return b.String()
+		case "zh-Hans":
+			var b strings.Builder
+			switch i18n.Cardinal("zh-Hans", float64(n)) {
+			default:
+				b.WriteString(i18n.FormatNumber("zh-Hans", float64(n)))
+				b.WriteString(" 个服务器错误")
+			}
+			return b.String()
+		}
+	}
+}
+
+// TunnelsUp says "No tunnel is down"
+// in the language the app shows under cx.
+func TunnelsUp(cx *core.Scope) string { return textFor(cx, textTunnelsUp) }
+
+// TunnelsUp is the package's TunnelsUp in the language of msgs.
+func (msgs Messages) TunnelsUp() string { return msgs.text(textTunnelsUp) }
