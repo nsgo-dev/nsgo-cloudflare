@@ -142,7 +142,7 @@ func (d *detail) remove() {
 	d.confirm.Ask(locales.DeleteTitle(cx, d.name()), d.warn(locales.DeleteText(cx), d.id), kit.DeleteLabel(cx), func(ctx context.Context) error { return d.client.Delete(ctx, d.owner, d.id) }, func() {
 		kit.Notify(cx, locales.Deleted(cx))
 		d.refetch(d.owner)
-		d.nav.Pop(1)
+		d.nav.Remove(func(r route) bool { return r.token.ID == d.id })
 	})
 }
 

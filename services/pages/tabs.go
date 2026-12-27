@@ -380,7 +380,7 @@ func (p *projectPage) settingsTab(cx *core.Scope, get func() Project) core.Node 
 					func() {
 						kit.Notify(p.cx, locales.ProjectDeleted(p.cx))
 						p.projects.Refetch()
-						p.nav.Pop(1)
+						p.nav.Remove(func(r route) bool { return r.Project == p.name })
 					})
 			}},
 		}},

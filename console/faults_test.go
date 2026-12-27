@@ -46,11 +46,15 @@ func startView(t *testing.T, s *session.Session, id string) *nsgotest.App {
 	return nil
 }
 
-// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first, and what starts with gone is waited for to go.
+// walk presses each selector of steps once it is there and can be pressed, and types what follows an arrow. What starts with below is scrolled to first, what starts with see is only waited for, and what starts with gone is waited for to go.
 func walk(app *nsgotest.App, steps ...string) {
 	for _, step := range steps {
 		if selector, gone := strings.CutPrefix(step, "gone "); gone {
 			app.WaitForGone(selector, wait)
+			continue
+		}
+		if seen, ok := strings.CutPrefix(step, "see "); ok {
+			app.WaitFor(seen, wait)
 			continue
 		}
 		step, below := strings.CutPrefix(step, "below ")
