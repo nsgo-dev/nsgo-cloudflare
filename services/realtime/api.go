@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/calls"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -59,7 +59,7 @@ func whole(m Made) (Made, error) {
 
 // Apps returns the account's SFU applications by name.
 func (c *Client) Apps(ctx context.Context, accountID string) ([]Item, error) {
-	found, err := session.All(ctx, c.apps.ListAutoPaging(ctx, calls.SFUListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.apps.ListAutoPaging(ctx, calls.SFUListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (c *Client) Apps(ctx context.Context, accountID string) ([]Item, error) {
 
 // CreateApp adds an SFU application.
 func (c *Client) CreateApp(ctx context.Context, accountID, name string) (Made, error) {
-	a, err := c.apps.New(ctx, calls.SFUNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}, session.Once())
+	a, err := c.apps.New(ctx, calls.SFUNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}, session.Once())
 	if err != nil {
 		return Made{}, err
 	}
@@ -82,19 +82,19 @@ func (c *Client) CreateApp(ctx context.Context, accountID, name string) (Made, e
 
 // RenameApp gives the SFU application id another name.
 func (c *Client) RenameApp(ctx context.Context, accountID, id, name string) error {
-	_, err := c.apps.Update(ctx, id, calls.SFUUpdateParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)})
+	_, err := c.apps.Update(ctx, id, calls.SFUUpdateParams{AccountID: sdk.String(accountID), Name: sdk.String(name)})
 	return err
 }
 
 // DeleteApp removes the SFU application id. Its secret no longer works.
 func (c *Client) DeleteApp(ctx context.Context, accountID, id string) error {
-	_, err := c.apps.Delete(ctx, id, calls.SFUDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.apps.Delete(ctx, id, calls.SFUDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // TURNKeys returns the account's TURN keys by name.
 func (c *Client) TURNKeys(ctx context.Context, accountID string) ([]Item, error) {
-	found, err := session.All(ctx, c.keys.ListAutoPaging(ctx, calls.TURNListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, c.keys.ListAutoPaging(ctx, calls.TURNListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (c *Client) TURNKeys(ctx context.Context, accountID string) ([]Item, error)
 
 // CreateTURNKey adds a TURN key, with which a server makes the credentials of each caller.
 func (c *Client) CreateTURNKey(ctx context.Context, accountID, name string) (Made, error) {
-	k, err := c.keys.New(ctx, calls.TURNNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}, session.Once())
+	k, err := c.keys.New(ctx, calls.TURNNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}, session.Once())
 	if err != nil {
 		return Made{}, err
 	}
@@ -117,12 +117,12 @@ func (c *Client) CreateTURNKey(ctx context.Context, accountID, name string) (Mad
 
 // RenameTURNKey gives the TURN key id another name.
 func (c *Client) RenameTURNKey(ctx context.Context, accountID, id, name string) error {
-	_, err := c.keys.Update(ctx, id, calls.TURNUpdateParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)})
+	_, err := c.keys.Update(ctx, id, calls.TURNUpdateParams{AccountID: sdk.String(accountID), Name: sdk.String(name)})
 	return err
 }
 
 // DeleteTURNKey removes the TURN key id. The credentials made with it stop working too, though not at once.
 func (c *Client) DeleteTURNKey(ctx context.Context, accountID, id string) error {
-	_, err := c.keys.Delete(ctx, id, calls.TURNDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.keys.Delete(ctx, id, calls.TURNDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

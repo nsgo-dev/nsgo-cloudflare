@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfd1 "github.com/cloudflare/cloudflare-go/v7/d1"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -76,7 +76,9 @@ func (c *Client) Import(ctx context.Context, accountID, databaseID string, open 
 		return Imported{}, err
 	}
 	// Neither is sent again by itself: both may start the import.
-	r, err := c.importStep(ctx, accountID, databaseID, cfd1.DatabaseImportParamsBodyInit{Action: cloudflare.F(cfd1.DatabaseImportParamsBodyInitActionInit), Etag: cloudflare.F(sum)}, session.Once())
+	init := cfd1.DatabaseImportParamsBodyInit{Etag: sdk.String(sum)}
+	init.Action.Value, init.Action.Present = cfd1.DatabaseImportParamsBodyInitActionInit, true
+	r, err := c.importStep(ctx, accountID, databaseID, init, session.Once())
 	if err != nil {
 		if unsure(err) {
 			// The file may be there from before, and then runs although the answer was lost.
@@ -89,7 +91,9 @@ func (c *Client) Import(ctx context.Context, accountID, databaseID string, open 
 			return Imported{}, err
 		}
 		progress(ImportProgress{Stage: ImportRunning, Size: size})
-		r, err = c.importStep(ctx, accountID, databaseID, cfd1.DatabaseImportParamsBodyIngest{Action: cloudflare.F(cfd1.DatabaseImportParamsBodyIngestActionIngest), Etag: cloudflare.F(sum), Filename: cloudflare.F(r.Filename)}, session.Once())
+		ingest := cfd1.DatabaseImportParamsBodyIngest{Etag: sdk.String(sum), Filename: sdk.String(r.Filename)}
+		ingest.Action.Value, ingest.Action.Present = cfd1.DatabaseImportParamsBodyIngestActionIngest, true
+		r, err = c.importStep(ctx, accountID, databaseID, ingest, session.Once())
 		if err != nil {
 			return Imported{}, err
 		}
@@ -114,7 +118,9 @@ func (c *Client) Import(ctx context.Context, accountID, databaseID string, open 
 			return Imported{}, ctx.Err()
 		case <-time.After(c.pollEvery):
 		}
-		if r, err = c.importStep(ctx, accountID, databaseID, cfd1.DatabaseImportParamsBodyPoll{Action: cloudflare.F(cfd1.DatabaseImportParamsBodyPollActionPoll), CurrentBookmark: cloudflare.F(at)}); err != nil {
+		poll := cfd1.DatabaseImportParamsBodyPoll{CurrentBookmark: sdk.String(at)}
+		poll.Action.Value, poll.Action.Present = cfd1.DatabaseImportParamsBodyPollActionPoll, true
+		if r, err = c.importStep(ctx, accountID, databaseID, poll); err != nil {
 			return Imported{}, err
 		}
 	}
@@ -126,7 +132,7 @@ type ImportError struct{ Message string }
 func (e *ImportError) Error() string { return e.Message }
 
 func (c *Client) importStep(ctx context.Context, accountID, databaseID string, step cfd1.DatabaseImportParamsBodyUnion, opts ...option.RequestOption) (*cfd1.DatabaseImportResponse, error) {
-	r, err := c.databases.Import(ctx, databaseID, cfd1.DatabaseImportParams{AccountID: cloudflare.F(accountID), Body: step}, opts...)
+	r, err := c.databases.Import(ctx, databaseID, cfd1.DatabaseImportParams{AccountID: sdk.String(accountID), Body: step}, opts...)
 	switch {
 	case err != nil:
 		return nil, err

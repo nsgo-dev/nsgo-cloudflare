@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -292,7 +292,7 @@ func (g Group) body() fields {
 // Policies returns the account's reusable policies by name.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
 	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(dst))
+		_, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {
@@ -342,14 +342,14 @@ func (c *Client) UpdatePolicy(ctx context.Context, accountID, id string, change 
 
 // DeletePolicy removes the reusable policy id.
 func (c *Client) DeletePolicy(ctx context.Context, accountID, id string) error {
-	_, err := c.policies.Delete(ctx, id, zero_trust.AccessPolicyDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.policies.Delete(ctx, id, zero_trust.AccessPolicyDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Groups returns the account's Access groups by name.
 func (c *Client) Groups(ctx context.Context, accountID string) ([]Group, error) {
 	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(pageSize))}, option.WithResponseBodyInto(dst))
+		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {
@@ -399,6 +399,6 @@ func (c *Client) UpdateGroup(ctx context.Context, accountID, id string, change f
 
 // DeleteGroup removes the Access group id.
 func (c *Client) DeleteGroup(ctx context.Context, accountID, id string) error {
-	_, err := c.groups.Delete(ctx, id, zero_trust.AccessGroupDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.groups.Delete(ctx, id, zero_trust.AccessGroupDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

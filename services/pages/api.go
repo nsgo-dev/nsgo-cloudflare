@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -324,7 +324,7 @@ func (c *Client) Projects(ctx context.Context, accountID string) ([]Project, err
 	list, listed := []Project{}, map[string]bool{}
 	// The SDK's own pager drops ctx after the first page.
 	for page := int64(1); ; page++ {
-		got, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(page), PerPage: cloudflare.F(int64(projectsPerPage))})
+		got, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))})
 		if err != nil {
 			return nil, err
 		}
@@ -346,7 +346,7 @@ func (c *Client) Projects(ctx context.Context, accountID string) ([]Project, err
 
 // Project returns the project called name.
 func (c *Client) Project(ctx context.Context, accountID, name string) (Project, error) {
-	p, err := c.projects.Get(ctx, name, cfpages.ProjectGetParams{AccountID: cloudflare.F(accountID)})
+	p, err := c.projects.Get(ctx, name, cfpages.ProjectGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Project{}, err
 	}
@@ -355,13 +355,13 @@ func (c *Client) Project(ctx context.Context, accountID, name string) (Project, 
 
 // DeleteProject removes the project with all its deployments. One that is not there counts as deleted.
 func (c *Client) DeleteProject(ctx context.Context, accountID, name string) error {
-	_, err := c.projects.Delete(ctx, name, cfpages.ProjectDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.projects.Delete(ctx, name, cfpages.ProjectDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // PurgeBuildCache has the next build start without what earlier ones kept.
 func (c *Client) PurgeBuildCache(ctx context.Context, accountID, name string) error {
-	_, err := c.projects.PurgeBuildCache(ctx, name, cfpages.ProjectPurgeBuildCacheParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.projects.PurgeBuildCache(ctx, name, cfpages.ProjectPurgeBuildCacheParams{AccountID: sdk.String(accountID)})
 	return err
 }
 
@@ -497,9 +497,9 @@ const deploymentsPerPage = 25
 
 // Deployments returns a page of the project's deployments, the first being 1. An empty env takes both environments.
 func (c *Client) Deployments(ctx context.Context, accountID, project string, env Environment, page int) (DeploymentPage, error) {
-	params := cfpages.ProjectDeploymentListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(int64(max(page, 1))), PerPage: cloudflare.F(int64(deploymentsPerPage))}
+	params := cfpages.ProjectDeploymentListParams{AccountID: sdk.String(accountID), Page: sdk.Int(int64(max(page, 1))), PerPage: sdk.Int(int64(deploymentsPerPage))}
 	if env != "" {
-		params.Env = cloudflare.F(cfpages.ProjectDeploymentListParamsEnv(env))
+		params.Env.Value, params.Env.Present = cfpages.ProjectDeploymentListParamsEnv(env), true
 	}
 	got, err := c.projects.Deployments.List(ctx, project, params)
 	if err != nil {
@@ -514,7 +514,7 @@ func (c *Client) Deployments(ctx context.Context, accountID, project string, env
 
 // Deployment returns the deployment id.
 func (c *Client) Deployment(ctx context.Context, accountID, project, id string) (Deployment, error) {
-	d, err := c.projects.Deployments.Get(ctx, project, id, cfpages.ProjectDeploymentGetParams{AccountID: cloudflare.F(accountID)})
+	d, err := c.projects.Deployments.Get(ctx, project, id, cfpages.ProjectDeploymentGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Deployment{}, err
 	}
@@ -523,9 +523,9 @@ func (c *Client) Deployment(ctx context.Context, accountID, project, id string) 
 
 // Deploy builds the head of branch, the production branch when empty. The project needs a Source.
 func (c *Client) Deploy(ctx context.Context, accountID, project, branch string) (Deployment, error) {
-	params := cfpages.ProjectDeploymentNewParams{AccountID: cloudflare.F(accountID)}
+	params := cfpages.ProjectDeploymentNewParams{AccountID: sdk.String(accountID)}
 	if branch != "" {
-		params.Branch = cloudflare.F(branch)
+		params.Branch = sdk.String(branch)
 	}
 	d, err := c.projects.Deployments.New(ctx, project, params, session.Once())
 	if err != nil {
@@ -536,7 +536,7 @@ func (c *Client) Deploy(ctx context.Context, accountID, project, branch string) 
 
 // Retry builds the commit of the deployment id again, as a new deployment.
 func (c *Client) Retry(ctx context.Context, accountID, project, id string) (Deployment, error) {
-	d, err := c.projects.Deployments.Retry(ctx, project, id, cfpages.ProjectDeploymentRetryParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	d, err := c.projects.Deployments.Retry(ctx, project, id, cfpages.ProjectDeploymentRetryParams{AccountID: sdk.String(accountID)}, session.Once())
 	if err != nil {
 		return Deployment{}, err
 	}
@@ -545,15 +545,15 @@ func (c *Client) Retry(ctx context.Context, accountID, project, id string) (Depl
 
 // Rollback has production serve the deployment id, which must be a Production one that is Deployed.
 func (c *Client) Rollback(ctx context.Context, accountID, project, id string) error {
-	_, err := c.projects.Deployments.Rollback(ctx, project, id, cfpages.ProjectDeploymentRollbackParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.projects.Deployments.Rollback(ctx, project, id, cfpages.ProjectDeploymentRollbackParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }
 
 // DeleteDeployment removes the deployment id. Cloudflare never deletes the live one, and a preview that an alias reaches only with force. One that is not there counts as deleted.
 func (c *Client) DeleteDeployment(ctx context.Context, accountID, project, id string, force bool) error {
-	params := cfpages.ProjectDeploymentDeleteParams{AccountID: cloudflare.F(accountID)}
+	params := cfpages.ProjectDeploymentDeleteParams{AccountID: sdk.String(accountID)}
 	if force {
-		params.Force = cloudflare.F(true)
+		params.Force = sdk.Bool(true)
 	}
 	_, err := c.projects.Deployments.Delete(ctx, project, id, params)
 	return session.Gone(err)
@@ -561,7 +561,7 @@ func (c *Client) DeleteDeployment(ctx context.Context, accountID, project, id st
 
 // Log returns what the build of the deployment id has printed so far.
 func (c *Client) Log(ctx context.Context, accountID, project, id string) (Log, error) {
-	got, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: cloudflare.F(accountID)})
+	got, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Log{}, err
 	}

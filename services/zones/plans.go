@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo/base"
@@ -18,6 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo/ui"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/zones/locales"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -53,7 +53,7 @@ type Subscription struct {
 
 // Plans returns the plans of the zone, the cheapest first. To change it is the dashboard's: that charges the account.
 func (c *Client) Plans(ctx context.Context, zoneID string) ([]Plan, error) {
-	list, err := session.All(ctx, c.plans.ListAutoPaging(ctx, cfzones.PlanListParams{ZoneID: cloudflare.F(zoneID)}))
+	list, err := session.All(ctx, c.plans.ListAutoPaging(ctx, cfzones.PlanListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (p Plan) unpriced() bool { return p.Contract || p.Price.Amount == 0 && p.ID
 
 // Subscription returns what the zone's plan is paid by, which is empty for one on the free plan.
 func (c *Client) Subscription(ctx context.Context, zoneID string) (Subscription, error) {
-	s, err := c.subscriptions.Get(ctx, cfzones.SubscriptionGetParams{ZoneID: cloudflare.F(zoneID)})
+	s, err := c.subscriptions.Get(ctx, cfzones.SubscriptionGetParams{ZoneID: sdk.String(zoneID)})
 	if session.KindOf(err) == session.KindNotFound {
 		return Subscription{}, nil
 	}

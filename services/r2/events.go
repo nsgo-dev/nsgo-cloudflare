@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -41,7 +41,7 @@ var ErrNotification = errors.New("the notification has no ID")
 
 // Notifications returns whom the bucket tells of what happens to its objects, by the queue's name.
 func (c *Client) Notifications(ctx context.Context, accountID string, bucket Ref) ([]Notification, error) {
-	got, err := c.buckets.EventNotifications.List(ctx, bucket.path(), cfr2.BucketEventNotificationListParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+	got, err := c.buckets.EventNotifications.List(ctx, bucket.path(), cfr2.BucketEventNotificationListParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 	if err != nil {
 		if goneFrom(err) == nil {
 			// It never had any.
@@ -73,17 +73,19 @@ func (c *Client) AddNotification(ctx context.Context, accountID string, bucket R
 	for _, a := range n.Actions {
 		actions = append(actions, cfr2.BucketEventNotificationUpdateParamsRulesAction(a))
 	}
-	rule.Actions = cloudflare.F(actions)
+	rule.Actions.Value, rule.Actions.Present = actions, true
 	if n.Prefix != "" {
-		rule.Prefix = cloudflare.F(n.Prefix)
+		rule.Prefix = sdk.String(n.Prefix)
 	}
 	if n.Suffix != "" {
-		rule.Suffix = cloudflare.F(n.Suffix)
+		rule.Suffix = sdk.String(n.Suffix)
 	}
 	if n.Description != "" {
-		rule.Description = cloudflare.F(n.Description)
+		rule.Description = sdk.String(n.Description)
 	}
-	_, err := c.buckets.EventNotifications.Update(ctx, bucket.path(), n.QueueID, cfr2.BucketEventNotificationUpdateParams{AccountID: cloudflare.F(accountID), Rules: cloudflare.F([]cfr2.BucketEventNotificationUpdateParamsRule{rule})},
+	params := cfr2.BucketEventNotificationUpdateParams{AccountID: sdk.String(accountID)}
+	params.Rules.Value, params.Rules.Present = []cfr2.BucketEventNotificationUpdateParamsRule{rule}, true
+	_, err := c.buckets.EventNotifications.Update(ctx, bucket.path(), n.QueueID, params,
 		in(bucket.Jurisdiction, session.Once())...)
 	return err
 }
@@ -98,7 +100,7 @@ func (c *Client) RemoveNotification(ctx context.Context, accountID string, bucke
 	if err != nil {
 		return err
 	}
-	_, err = c.buckets.EventNotifications.Delete(ctx, bucket.path(), n.QueueID, cfr2.BucketEventNotificationDeleteParams{AccountID: cloudflare.F(accountID)},
+	_, err = c.buckets.EventNotifications.Delete(ctx, bucket.path(), n.QueueID, cfr2.BucketEventNotificationDeleteParams{AccountID: sdk.String(accountID)},
 		// The SDK has no field for the IDs.
 		in(bucket.Jurisdiction, option.WithRequestBody("application/json", body))...)
 	return goneFrom(err)

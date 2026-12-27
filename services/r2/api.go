@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/basin_catalog"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -192,7 +192,7 @@ func (c *Client) Bucket(ctx context.Context, accountID string, bucket Ref) (Buck
 	var got struct {
 		Result bucketJSON `json:"result"`
 	}
-	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
+	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
 		return Bucket{}, err
 	}
 	return got.Result.bucket(bucket.Jurisdiction), nil
@@ -207,9 +207,9 @@ func refused(err error) bool {
 func (c *Client) bucketsIn(ctx context.Context, accountID, jurisdiction string) ([]Bucket, error) {
 	var list []Bucket
 	for cursor := ""; ; {
-		params := cfr2.BucketListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(1000.0)}
+		params := cfr2.BucketListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(1000.0)}
 		if cursor != "" {
-			params.Cursor = cloudflare.F(cursor)
+			params.Cursor = sdk.String(cursor)
 		}
 		// The SDK's own answer leaves out the cursor.
 		var page struct {
@@ -238,9 +238,10 @@ func (c *Client) CreateBucket(ctx context.Context, accountID string, b NewBucket
 	if !ValidBucketName(b.Name) {
 		return Bucket{}, ErrBucketName
 	}
-	params := cfr2.BucketNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(b.Name), StorageClass: cloudflare.F(cfr2.BucketNewParamsStorageClass(cmp.Or(b.StorageClass, Standard)))}
+	params := cfr2.BucketNewParams{AccountID: sdk.String(accountID), Name: sdk.String(b.Name)}
+	params.StorageClass.Value, params.StorageClass.Present = cfr2.BucketNewParamsStorageClass(cmp.Or(b.StorageClass, Standard)), true
 	if b.Location != "" {
-		params.LocationHint = cloudflare.F(cfr2.BucketNewParamsLocationHint(b.Location))
+		params.LocationHint.Value, params.LocationHint.Present = cfr2.BucketNewParamsLocationHint(b.Location), true
 	}
 	var made struct {
 		Result bucketJSON `json:"result"`
@@ -255,13 +256,15 @@ func (c *Client) CreateBucket(ctx context.Context, accountID string, b NewBucket
 // DeleteBucket removes a bucket, which Cloudflare refuses while there are objects or unfinished uploads in it.
 func (c *Client) DeleteBucket(ctx context.Context, accountID string, bucket Ref) error {
 	// A bucket that is not empty answers 409, which the SDK would send again.
-	_, err := c.buckets.Delete(ctx, bucket.path(), cfr2.BucketDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction, session.Once())...)
+	_, err := c.buckets.Delete(ctx, bucket.path(), cfr2.BucketDeleteParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, session.Once())...)
 	return err
 }
 
 // SetStorageClass changes what new objects of the bucket get. Those in it keep theirs.
 func (c *Client) SetStorageClass(ctx context.Context, accountID string, bucket Ref, class string) error {
-	_, err := c.buckets.Edit(ctx, bucket.path(), cfr2.BucketEditParams{AccountID: cloudflare.F(accountID), StorageClass: cloudflare.F(cfr2.BucketEditParamsCfR2StorageClass(class))}, in(bucket.Jurisdiction)...)
+	params := cfr2.BucketEditParams{AccountID: sdk.String(accountID)}
+	params.StorageClass.Value, params.StorageClass.Present = cfr2.BucketEditParamsCfR2StorageClass(class), true
+	_, err := c.buckets.Edit(ctx, bucket.path(), params, in(bucket.Jurisdiction)...)
 	return err
 }
 

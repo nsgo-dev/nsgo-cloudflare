@@ -8,10 +8,10 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/ai_gateway"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -55,7 +55,7 @@ func (q LogQuery) filters() []filter {
 
 // count returns how many logs params find.
 func (c *Client) count(ctx context.Context, id string, params ai_gateway.LogListParams) (int, error) {
-	params.PerPage = cloudflare.F(int64(1))
+	params.PerPage = sdk.Int(int64(1))
 	answer, err := c.logs.List(ctx, url.PathEscape(id), params)
 	if err != nil {
 		return 0, err
@@ -77,7 +77,7 @@ func (c *Client) DeleteLogs(ctx context.Context, id string, q LogQuery) error {
 	if q.Search != "" {
 		return errors.New("logs cannot be deleted by a search")
 	}
-	params := ai_gateway.LogDeleteParams{AccountID: cloudflare.F(c.accountID)}
+	params := ai_gateway.LogDeleteParams{AccountID: sdk.String(c.accountID)}
 	var same []ai_gateway.LogListParamsFilter
 	var by []ai_gateway.LogDeleteParamsFilter
 	for _, f := range q.filters() {
@@ -88,18 +88,28 @@ func (c *Client) DeleteLogs(ctx context.Context, id string, q LogQuery) error {
 		case string:
 			list, remove = shared.UnionString(v), shared.UnionString(v)
 		}
-		same = append(same, ai_gateway.LogListParamsFilter{Key: cloudflare.F(ai_gateway.LogListParamsFiltersKey(f.key)), Operator: cloudflare.F(ai_gateway.LogListParamsFiltersOperator(f.operator)), Value: cloudflare.F([]ai_gateway.LogListParamsFiltersValueUnion{list})})
-		by = append(by, ai_gateway.LogDeleteParamsFilter{Key: cloudflare.F(ai_gateway.LogDeleteParamsFiltersKey(f.key)), Operator: cloudflare.F(ai_gateway.LogDeleteParamsFiltersOperator(f.operator)), Value: cloudflare.F([]ai_gateway.LogDeleteParamsFiltersValueUnion{remove})})
+		filter := ai_gateway.LogListParamsFilter{}
+		filter.Key.Value, filter.Key.Present = ai_gateway.LogListParamsFiltersKey(f.key), true
+		filter.Operator.Value, filter.Operator.Present = ai_gateway.LogListParamsFiltersOperator(f.operator), true
+		filter.Value.Value, filter.Value.Present = []ai_gateway.LogListParamsFiltersValueUnion{list}, true
+		same = append(same, filter)
+		req := ai_gateway.LogDeleteParamsFilter{}
+		req.Key.Value, req.Key.Present = ai_gateway.LogDeleteParamsFiltersKey(f.key), true
+		req.Operator.Value, req.Operator.Present = ai_gateway.LogDeleteParamsFiltersOperator(f.operator), true
+		req.Value.Value, req.Value.Present = []ai_gateway.LogDeleteParamsFiltersValueUnion{remove}, true
+		by = append(by, req)
 	}
 	found := 0
 	if len(by) > 0 {
 		// A filter that Cloudflare passed over would delete every log there is. The listing takes the same ones, and tells: it finds as many as the parameters that have shown these logs. It is asked first, since more may come in between.
-		filtered, err := c.count(ctx, id, ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Filters: cloudflare.F(same)})
+		req := ai_gateway.LogListParams{AccountID: sdk.String(c.accountID)}
+		req.Filters.Value, req.Filters.Present = same, true
+		filtered, err := c.count(ctx, id, req)
 		if err != nil {
 			return err
 		}
 		found = filtered
-		params.Filters = cloudflare.F(by)
+		params.Filters.Value, params.Filters.Present = by, true
 	}
 	total, err := c.count(ctx, id, c.logParams(q))
 	if err != nil {
@@ -111,7 +121,7 @@ func (c *Client) DeleteLogs(ctx context.Context, id string, q LogQuery) error {
 		return ErrNoFilter
 	}
 	for ; found > 0; found -= deletedAtOnce {
-		params.Limit = cloudflare.F(int64(min(found, deletedAtOnce)))
+		params.Limit = sdk.Int(int64(min(found, deletedAtOnce)))
 		if _, err := c.logs.Delete(ctx, url.PathEscape(id), params, session.Once()); err != nil {
 			return err
 		}
@@ -130,11 +140,11 @@ const (
 
 // Rate keeps with a log of the gateway called id what someone thinks of its answer. A log in Workers Logs takes none.
 func (c *Client) Rate(ctx context.Context, id, logID string, r Rating) error {
-	feedback := cloudflare.F(float64(r))
+	feedback := sdk.Float(float64(r))
 	if r == Unrated {
-		feedback = cloudflare.Null[float64]()
+		feedback.Null, feedback.Present = true, true
 	}
-	_, err := c.logs.Edit(ctx, url.PathEscape(id), url.PathEscape(logID), ai_gateway.LogEditParams{AccountID: cloudflare.F(c.accountID), Feedback: feedback})
+	_, err := c.logs.Edit(ctx, url.PathEscape(id), url.PathEscape(logID), ai_gateway.LogEditParams{AccountID: sdk.String(c.accountID), Feedback: feedback})
 	return err
 }
 
@@ -142,7 +152,7 @@ func (c *Client) Rate(ctx context.Context, id, logID string, r Rating) error {
 func (c *Client) Rating(ctx context.Context, id string, l Log) (Rating, error) {
 	for _, r := range []Rating{Good, Bad} {
 		params := c.logParams(LogQuery{Since: l.Time.Add(-time.Second), Until: l.Time.Add(time.Second)})
-		params.Feedback = cloudflare.F(ai_gateway.LogListParamsFeedback(r))
+		params.Feedback.Value, params.Feedback.Present = ai_gateway.LogListParamsFeedback(r), true
 		answer, err := c.logs.List(ctx, url.PathEscape(id), params)
 		if err != nil {
 			return Unrated, err

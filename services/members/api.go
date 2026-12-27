@@ -9,13 +9,13 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/iam"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 	"github.com/cloudflare/cloudflare-go/v7/user"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -182,7 +182,7 @@ func memberOf(m *shared.Member) Member {
 
 // List returns everyone in the account and everyone invited to it, by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Member, error) {
-	found, err := session.All(ctx, c.members.ListAutoPaging(ctx, accounts.MemberListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(50.0)}))
+	found, err := session.All(ctx, c.members.ListAutoPaging(ctx, accounts.MemberListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(50.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +196,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Member, error) {
 
 // Get returns the member id.
 func (c *Client) Get(ctx context.Context, accountID, id string) (Member, error) {
-	m, err := c.members.Get(ctx, id, accounts.MemberGetParams{AccountID: cloudflare.F(accountID)})
+	m, err := c.members.Get(ctx, id, accounts.MemberGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Member{}, err
 	}
@@ -217,7 +217,7 @@ func (c *Client) Me(ctx context.Context) (string, error) {
 
 // Roles returns what a member of the account can be allowed on all of it, by name. Roles that are for single domains or other parts of it, such as an Access application, are not among them: Cloudflare gives a role on its own kind of scope alone.
 func (c *Client) Roles(ctx context.Context, accountID string) ([]Role, error) {
-	found, err := session.All(ctx, iam.NewPermissionGroupService(c.s.Options()...).ListAutoPaging(ctx, iam.PermissionGroupListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(50.0)}))
+	found, err := session.All(ctx, iam.NewPermissionGroupService(c.s.Options()...).ListAutoPaging(ctx, iam.PermissionGroupListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(50.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +234,7 @@ func (c *Client) Roles(ctx context.Context, accountID string) ([]Role, error) {
 // whole returns the scope that is the whole account, which every account has.
 func (c *Client) whole(ctx context.Context, accountID string) (Scope, error) {
 	name := accountKey + "." + accountID
-	found, err := session.All(ctx, iam.NewResourceGroupService(c.s.Options()...).ListAutoPaging(ctx, iam.ResourceGroupListParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name)}))
+	found, err := session.All(ctx, iam.NewResourceGroupService(c.s.Options()...).ListAutoPaging(ctx, iam.ResourceGroupListParams{AccountID: sdk.String(accountID), Name: sdk.String(name)}))
 	if err != nil {
 		return Scope{}, err
 	}
@@ -276,7 +276,9 @@ func (c *Client) Invite(ctx context.Context, accountID, email string, roles []Ro
 }
 
 func (c *Client) invite(ctx context.Context, accountID, email string, policies []Policy) (Member, error) {
-	m, err := c.members.New(ctx, accounts.MemberNewParams{AccountID: cloudflare.F(accountID), Body: accounts.MemberNewParamsBody{Email: cloudflare.F(email), Policies: cloudflare.F[any](body(policies))}}, session.Once())
+	params := accounts.MemberNewParamsBody{Email: sdk.String(email)}
+	params.Policies.Value, params.Policies.Present = body(policies), true
+	m, err := c.members.New(ctx, accounts.MemberNewParams{AccountID: sdk.String(accountID), Body: params}, session.Once())
 	if err != nil {
 		return Member{}, err
 	}
@@ -350,7 +352,9 @@ func (c *Client) SetRoles(ctx context.Context, accountID, id string, change func
 		}
 		policies = append(policies, Policy{Roles: roles, Scopes: []Scope{whole}})
 	}
-	m, err := c.members.Update(ctx, id, accounts.MemberUpdateParams{AccountID: cloudflare.F(accountID), Body: accounts.MemberUpdateParamsBody{Policies: cloudflare.F[any](body(policies))}})
+	params := accounts.MemberUpdateParamsBody{}
+	params.Policies.Value, params.Policies.Present = body(policies), true
+	m, err := c.members.Update(ctx, id, accounts.MemberUpdateParams{AccountID: sdk.String(accountID), Body: params})
 	if err != nil {
 		return Member{}, err
 	}
@@ -359,13 +363,13 @@ func (c *Client) SetRoles(ctx context.Context, accountID, id string, change func
 
 // Remove takes the member out of the account, or withdraws their invitation.
 func (c *Client) Remove(ctx context.Context, accountID, id string) error {
-	_, err := c.members.Delete(ctx, id, accounts.MemberDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.members.Delete(ctx, id, accounts.MemberDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // ZoneName returns what the domain id is called.
 func (c *Client) ZoneName(ctx context.Context, id string) (string, error) {
-	z, err := zones.NewZoneService(c.s.Options()...).Get(ctx, zones.ZoneGetParams{ZoneID: cloudflare.F(id)})
+	z, err := zones.NewZoneService(c.s.Options()...).Get(ctx, zones.ZoneGetParams{ZoneID: sdk.String(id)})
 	if err != nil {
 		return "", err
 	}

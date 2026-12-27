@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cloudflare/cloudflare-go/v7"
 	cfk2 "github.com/cloudflare/cloudflare-go/v7/k2"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -181,7 +181,7 @@ func (h HTTP) body(had map[string]json.RawMessage) map[string]any {
 
 // Streams returns every stream of the account, by name.
 func (c *Client) Streams(ctx context.Context, accountID string) ([]Stream, error) {
-	found, err := session.All(ctx, cfk2.NewStreamService(c.session.Options()...).ListAutoPaging(ctx, cfk2.StreamListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, cfk2.NewStreamService(c.session.Options()...).ListAutoPaging(ctx, cfk2.StreamListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -244,13 +244,13 @@ func (c *Client) Update(ctx context.Context, accountID, id string, change func(*
 
 // Delete removes the stream with its records and subscriptions. Cloudflare takes the deletion of one that is not there for done.
 func (c *Client) Delete(ctx context.Context, accountID, id string) error {
-	_, err := cfk2.NewStreamService(c.session.Options()...).Delete(ctx, id, cfk2.StreamDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := cfk2.NewStreamService(c.session.Options()...).Delete(ctx, id, cfk2.StreamDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Subscriptions returns every subscription of the stream, the oldest first.
 func (c *Client) Subscriptions(ctx context.Context, accountID, id string) ([]Subscription, error) {
-	found, err := session.All(ctx, cfk2.NewStreamSubscriptionService(c.session.Options()...).ListAutoPaging(ctx, id, cfk2.StreamSubscriptionListParams{AccountID: cloudflare.F(accountID)}))
+	found, err := session.All(ctx, cfk2.NewStreamSubscriptionService(c.session.Options()...).ListAutoPaging(ctx, id, cfk2.StreamSubscriptionListParams{AccountID: sdk.String(accountID)}))
 	if err != nil {
 		return nil, err
 	}

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
+	"github.com/cloudflare/cloudflare-go/v7/zones"
 )
 
 // Problem is one error Cloudflare gives for a refused request.
@@ -61,7 +61,7 @@ func AsAPIError(err error) (*APIError, bool) {
 	if own, ok := errors.AsType[*APIError](err); ok {
 		return own, true
 	}
-	sdk, ok := errors.AsType[*cloudflare.Error](err)
+	sdk, ok := errors.AsType[*zones.Error](err)
 	if !ok {
 		return nil, false
 	}

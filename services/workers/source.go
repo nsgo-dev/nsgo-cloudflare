@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // Module is a file of a script's code.
@@ -36,7 +36,7 @@ const maxSource = 128 << 20
 
 // Source returns the code of the script as uploaded, so bundled when a tool did that: its modules, the main one first. A script of static assets alone has none.
 func (c *Client) Source(ctx context.Context, accountID, script string) ([]Module, error) {
-	resp, err := c.scripts.Content.Get(ctx, script, cfworkers.ScriptContentGetParams{AccountID: cloudflare.F(accountID)})
+	resp, err := c.scripts.Content.Get(ctx, script, cfworkers.ScriptContentGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}

@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -146,7 +146,7 @@ func (l Location) body() fields {
 
 // Locations returns the account's DNS locations by name, the default one first.
 func (c *Client) Locations(ctx context.Context, accountID string) ([]Location, error) {
-	found, err := keep.All(ctx, c.locations.ListAutoPaging(ctx, zero_trust.GatewayLocationListParams{AccountID: cloudflare.F(accountID)}), "id", func(l zero_trust.Location) string { return l.JSON.RawJSON() })
+	found, err := keep.All(ctx, c.locations.ListAutoPaging(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}), "id", func(l zero_trust.Location) string { return l.JSON.RawJSON() })
 	if err != nil {
 		return nil, err
 	}
@@ -204,6 +204,6 @@ func (c *Client) UpdateLocation(ctx context.Context, accountID, id string, chang
 
 // DeleteLocation removes the location id. Its addresses stop answering, and a new location gets others.
 func (c *Client) DeleteLocation(ctx context.Context, accountID, id string) error {
-	_, err := c.locations.Delete(ctx, id, zero_trust.GatewayLocationDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.locations.Delete(ctx, id, zero_trust.GatewayLocationDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }

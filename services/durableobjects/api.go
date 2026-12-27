@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfdo "github.com/cloudflare/cloudflare-go/v7/durable_objects"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -81,7 +81,7 @@ func NewClient(s *session.Session) *Client {
 
 // Namespaces returns every namespace of the account, by name.
 func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace, error) {
-	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, cfdo.NamespaceListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(1000))}))
+	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, cfdo.NamespaceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(1000))}))
 	if err != nil {
 		return nil, err
 	}
@@ -99,12 +99,12 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 func (c *Client) Objects(ctx context.Context, accountID, namespaceID, cursor string, limit int) (Page, error) {
 	page := Page{Objects: []Object{}, Cursor: cursor}
 	for {
-		params := cfdo.NamespaceObjectListParams{AccountID: cloudflare.F(accountID)}
+		params := cfdo.NamespaceObjectListParams{AccountID: sdk.String(accountID)}
 		if limit > 0 {
-			params.Limit = cloudflare.F(float64(limit))
+			params.Limit = sdk.Float(float64(limit))
 		}
 		if page.Cursor != "" {
-			params.Cursor = cloudflare.F(page.Cursor)
+			params.Cursor = sdk.String(page.Cursor)
 		}
 		r, err := c.namespaces.Objects.List(ctx, namespaceID, params)
 		if err != nil {

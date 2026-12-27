@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/custom_pages"
 	"github.com/cloudflare/cloudflare-go/v7/managed_transforms"
 	"github.com/cloudflare/cloudflare-go/v7/page_rules"
 	"github.com/cloudflare/cloudflare-go/v7/snippets"
 	"github.com/cloudflare/cloudflare-go/v7/url_normalization"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -1046,7 +1046,7 @@ type ManagedTransform struct {
 
 // ManagedTransforms returns the managed transforms the zone's plan has.
 func (c *Client) ManagedTransforms(ctx context.Context, zoneID string) ([]ManagedTransform, error) {
-	found, err := c.transforms.List(ctx, managed_transforms.ManagedTransformListParams{ZoneID: cloudflare.F(zoneID)})
+	found, err := c.transforms.List(ctx, managed_transforms.ManagedTransformListParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return nil, err
 	}
@@ -1055,11 +1055,13 @@ func (c *Client) ManagedTransforms(ctx context.Context, zoneID string) ([]Manage
 
 // SetManagedTransform turns t on or off, and returns all the zone's managed transforms as they then are.
 func (c *Client) SetManagedTransform(ctx context.Context, zoneID string, t ManagedTransform, on bool) ([]ManagedTransform, error) {
-	params := managed_transforms.ManagedTransformEditParams{ZoneID: cloudflare.F(zoneID), ManagedRequestHeaders: cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedRequestHeader{}), ManagedResponseHeaders: cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedResponseHeader{})}
+	params := managed_transforms.ManagedTransformEditParams{ZoneID: sdk.String(zoneID)}
+	params.ManagedRequestHeaders.Value, params.ManagedRequestHeaders.Present = []managed_transforms.ManagedTransformEditParamsManagedRequestHeader{}, true
+	params.ManagedResponseHeaders.Value, params.ManagedResponseHeaders.Present = []managed_transforms.ManagedTransformEditParamsManagedResponseHeader{}, true
 	if t.Response {
-		params.ManagedResponseHeaders = cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedResponseHeader{{ID: cloudflare.F(t.ID), Enabled: cloudflare.F(on)}})
+		params.ManagedResponseHeaders.Value, params.ManagedResponseHeaders.Present = []managed_transforms.ManagedTransformEditParamsManagedResponseHeader{{ID: sdk.String(t.ID), Enabled: sdk.Bool(on)}}, true
 	} else {
-		params.ManagedRequestHeaders = cloudflare.F([]managed_transforms.ManagedTransformEditParamsManagedRequestHeader{{ID: cloudflare.F(t.ID), Enabled: cloudflare.F(on)}})
+		params.ManagedRequestHeaders.Value, params.ManagedRequestHeaders.Present = []managed_transforms.ManagedTransformEditParamsManagedRequestHeader{{ID: sdk.String(t.ID), Enabled: sdk.Bool(on)}}, true
 	}
 	now, err := c.transforms.Edit(ctx, params)
 	if err != nil {
@@ -1100,7 +1102,7 @@ type Normalization struct {
 
 // Normalization returns the zone's URL normalization.
 func (c *Client) Normalization(ctx context.Context, zoneID string) (Normalization, error) {
-	n, err := c.normalization.Get(ctx, url_normalization.URLNormalizationGetParams{ZoneID: cloudflare.F(zoneID)})
+	n, err := c.normalization.Get(ctx, url_normalization.URLNormalizationGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return Normalization{}, err
 	}
@@ -1109,8 +1111,10 @@ func (c *Client) Normalization(ctx context.Context, zoneID string) (Normalizatio
 
 // SetNormalization changes the zone's URL normalization to n, and returns it as it then is.
 func (c *Client) SetNormalization(ctx context.Context, zoneID string, n Normalization) (Normalization, error) {
-	now, err := c.normalization.Update(ctx, url_normalization.URLNormalizationUpdateParams{ZoneID: cloudflare.F(zoneID),
-		Type: cloudflare.F(url_normalization.URLNormalizationUpdateParamsType(n.Type)), Scope: cloudflare.F(url_normalization.URLNormalizationUpdateParamsScope(n.Scope))})
+	params := url_normalization.URLNormalizationUpdateParams{ZoneID: sdk.String(zoneID)}
+	params.Type.Value, params.Type.Present = url_normalization.URLNormalizationUpdateParamsType(n.Type), true
+	params.Scope.Value, params.Scope.Present = url_normalization.URLNormalizationUpdateParamsScope(n.Scope), true
+	now, err := c.normalization.Update(ctx, params)
 	if err != nil {
 		return Normalization{}, err
 	}
@@ -1137,7 +1141,9 @@ func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, erro
 	var found []page_rules.PageRule
 	// Cloudflare's reference says that a list without a status has the disabled ones alone.
 	for _, status := range []page_rules.PageRuleListParamsStatus{page_rules.PageRuleListParamsStatusActive, page_rules.PageRuleListParamsStatusDisabled} {
-		some, err := c.pageRules.List(ctx, page_rules.PageRuleListParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(status)})
+		params := page_rules.PageRuleListParams{ZoneID: sdk.String(zoneID)}
+		params.Status.Value, params.Status.Present = status, true
+		some, err := c.pageRules.List(ctx, params)
 		if err != nil {
 			return nil, err
 		}
@@ -1185,7 +1191,7 @@ func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, erro
 
 // DeletePageRule removes the page rule id. One that is gone already is no failure.
 func (c *Client) DeletePageRule(ctx context.Context, zoneID, id string) error {
-	_, err := c.pageRules.Delete(ctx, id, page_rules.PageRuleDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.pageRules.Delete(ctx, id, page_rules.PageRuleDeleteParams{ZoneID: sdk.String(zoneID)})
 	if err = pageRuleGone(err); errors.Is(err, ErrGone) {
 		return nil
 	}
@@ -1207,7 +1213,9 @@ func (c *Client) EnablePageRule(ctx context.Context, zoneID, id string, on bool)
 	if on {
 		status = page_rules.PageRuleEditParamsStatusActive
 	}
-	_, err := c.pageRules.Edit(ctx, id, page_rules.PageRuleEditParams{ZoneID: cloudflare.F(zoneID), Status: cloudflare.F(status)})
+	params := page_rules.PageRuleEditParams{ZoneID: sdk.String(zoneID)}
+	params.Status.Value, params.Status.Present = status, true
+	_, err := c.pageRules.Edit(ctx, id, params)
 	return pageRuleGone(err)
 }
 
@@ -1238,7 +1246,7 @@ func (c *Client) MovePageRule(ctx context.Context, zoneID, id, before string) er
 			continue
 		}
 		list[i].Priority = list[i+1].Priority + 1
-		if _, err := c.pageRules.Edit(ctx, list[i].ID, page_rules.PageRuleEditParams{ZoneID: cloudflare.F(zoneID), Priority: cloudflare.F(int64(list[i].Priority))}); err != nil {
+		if _, err := c.pageRules.Edit(ctx, list[i].ID, page_rules.PageRuleEditParams{ZoneID: sdk.String(zoneID), Priority: sdk.Int(int64(list[i].Priority))}); err != nil {
 			return pageRuleGone(err)
 		}
 	}

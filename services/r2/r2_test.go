@@ -336,6 +336,31 @@ func TestDeleteMany(t *testing.T) {
 	}
 }
 
+// TestDeleteManyAgain has Cloudflare out of reach once: the same request goes again, for the bucket's jurisdiction and with the check of its catalog.
+func TestDeleteManyAgain(t *testing.T) {
+	s := cftest.Demo()
+	keys := []string{"a b/c?.txt", "d.txt"}
+	var tries int
+	s.Handle("DELETE /accounts/{account}/r2/buckets/{bucket}/objects", func(r *cftest.Request) cftest.Response {
+		tries++
+		var got []string
+		r.Decode(&got)
+		if !slices.Equal(got, keys) || r.Header.Get("Content-Type") != "application/json" || r.PathValue("bucket") != records.Name ||
+			r.Header.Get("cf-r2-jurisdiction") != "eu" || r.Header.Get("cf-r2-data-catalog-check") != "true" {
+			t.Errorf("request %d is %s of %s with %v", tries, r.URL.Path, r.Body, r.Header)
+		}
+		if tries == 1 {
+			down := cftest.Refuse(http.StatusServiceUnavailable, 10001, "We encountered an internal error. Please try again.")
+			down.Header = http.Header{"Retry-After-Ms": {"1"}}
+			return down
+		}
+		return cftest.Result([]any{})
+	})
+	if n, err := r2.NewClient(s.Session()).DeleteObjects(t.Context(), account, records, keys); n != 2 || err != nil || tries != 2 {
+		t.Errorf("DeleteObjects = %d, %v after %d requests", n, err, tries)
+	}
+}
+
 // TestDeleteWhatIsGone deletes what somebody else did meanwhile: Cloudflare refuses each key that is not there, and the rest have to go all the same.
 func TestDeleteWhatIsGone(t *testing.T) {
 	c := r2.NewClient(cftest.Demo().Session())

@@ -16,15 +16,15 @@ import (
 	"path"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // CreateProject makes a project that takes uploads, by Upload or by Wrangler, and whose deployments of branch are Production. It can never be connected to a repository.
 func (c *Client) CreateProject(ctx context.Context, accountID, name, branch string) (Project, error) {
-	p, err := c.projects.New(ctx, cfpages.ProjectNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(name), ProductionBranch: cloudflare.F(branch)}, session.Once())
+	p, err := c.projects.New(ctx, cfpages.ProjectNewParams{AccountID: sdk.String(accountID), Name: sdk.String(name), ProductionBranch: sdk.String(branch)}, session.Once())
 	if err != nil {
 		return Project{}, err
 	}

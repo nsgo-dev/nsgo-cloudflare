@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/healthchecks"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -102,7 +102,7 @@ func healthOf(h *healthchecks.Healthcheck) HealthCheck {
 
 // HealthChecks returns the zone's checks by name. The free plan has none.
 func (c *Client) HealthChecks(ctx context.Context, zoneID string) ([]HealthCheck, error) {
-	found, err := session.All(ctx, c.health.ListAutoPaging(ctx, healthchecks.HealthcheckListParams{ZoneID: cloudflare.F(zoneID)}))
+	found, err := session.All(ctx, c.health.ListAutoPaging(ctx, healthchecks.HealthcheckListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +206,7 @@ func (c *Client) UpdateHealthCheck(ctx context.Context, zoneID, id string, chang
 
 // DeleteHealthCheck removes the check id.
 func (c *Client) DeleteHealthCheck(ctx context.Context, zoneID, id string) error {
-	_, err := c.health.Delete(ctx, id, healthchecks.HealthcheckDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.health.Delete(ctx, id, healthchecks.HealthcheckDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 

@@ -14,13 +14,13 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cffirewall "github.com/cloudflare/cloudflare-go/v7/firewall"
 	"github.com/cloudflare/cloudflare-go/v7/leaked_credential_checks"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -506,7 +506,7 @@ func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, 
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: cloudflare.F(zoneID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(100.0)}, option.WithResponseBodyInto(&page)); err != nil {
+		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -544,14 +544,18 @@ func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, 
 
 // AddAccess adds r to the zone by its mode, target, value and notes.
 func (c *Client) AddAccess(ctx context.Context, zoneID string, r AccessRule) error {
-	_, err := c.access.New(ctx, cffirewall.AccessRuleNewParams{ZoneID: cloudflare.F(zoneID), Mode: cloudflare.F(cffirewall.AccessRuleNewParamsMode(r.Mode)), Notes: cloudflare.F(r.Notes),
-		Configuration: cloudflare.F[cffirewall.AccessRuleNewParamsConfigurationUnion](cffirewall.AccessRuleNewParamsConfiguration{Target: cloudflare.F(cffirewall.AccessRuleNewParamsConfigurationTarget(r.Target)), Value: cloudflare.F(r.Value)})}, session.Once())
+	params := cffirewall.AccessRuleNewParams{ZoneID: sdk.String(zoneID), Notes: sdk.String(r.Notes)}
+	params.Mode.Value, params.Mode.Present = cffirewall.AccessRuleNewParamsMode(r.Mode), true
+	configuration := cffirewall.AccessRuleNewParamsConfiguration{Value: sdk.String(r.Value)}
+	configuration.Target.Value, configuration.Target.Present = cffirewall.AccessRuleNewParamsConfigurationTarget(r.Target), true
+	params.Configuration.Value, params.Configuration.Present = configuration, true
+	_, err := c.access.New(ctx, params, session.Once())
 	return err
 }
 
 // EditAccess reads the zone's rule id again, has change edit its mode and notes and saves the result, so what was changed elsewhere in the meantime stays. Whom it is about stays too: that takes another rule. An error of change saves nothing.
 func (c *Client) EditAccess(ctx context.Context, zoneID, id string, change func(*AccessRule) error) error {
-	now, err := c.access.Get(ctx, id, cffirewall.AccessRuleGetParams{ZoneID: cloudflare.F(zoneID)})
+	now, err := c.access.Get(ctx, id, cffirewall.AccessRuleGetParams{ZoneID: sdk.String(zoneID)})
 	if err != nil {
 		return err
 	}
@@ -559,14 +563,18 @@ func (c *Client) EditAccess(ctx context.Context, zoneID, id string, change func(
 	if err := change(&r); err != nil {
 		return err
 	}
-	_, err = c.access.Edit(ctx, id, cffirewall.AccessRuleEditParams{ZoneID: cloudflare.F(zoneID), Mode: cloudflare.F(cffirewall.AccessRuleEditParamsMode(r.Mode)), Notes: cloudflare.F(r.Notes),
-		Configuration: cloudflare.F[cffirewall.AccessRuleEditParamsConfigurationUnion](cffirewall.AccessRuleEditParamsConfiguration{Target: cloudflare.F(cffirewall.AccessRuleEditParamsConfigurationTarget(now.Configuration.Target)), Value: cloudflare.F(now.Configuration.Value)})})
+	params := cffirewall.AccessRuleEditParams{ZoneID: sdk.String(zoneID), Notes: sdk.String(r.Notes)}
+	params.Mode.Value, params.Mode.Present = cffirewall.AccessRuleEditParamsMode(r.Mode), true
+	configuration := cffirewall.AccessRuleEditParamsConfiguration{Value: sdk.String(now.Configuration.Value)}
+	configuration.Target.Value, configuration.Target.Present = cffirewall.AccessRuleEditParamsConfigurationTarget(now.Configuration.Target), true
+	params.Configuration.Value, params.Configuration.Present = configuration, true
+	_, err = c.access.Edit(ctx, id, params)
 	return err
 }
 
 // DeleteAccess removes the zone's IP access rule id.
 func (c *Client) DeleteAccess(ctx context.Context, zoneID, id string) error {
-	_, err := c.access.Delete(ctx, id, cffirewall.AccessRuleDeleteParams{ZoneID: cloudflare.F(zoneID)})
+	_, err := c.access.Delete(ctx, id, cffirewall.AccessRuleDeleteParams{ZoneID: sdk.String(zoneID)})
 	return session.Gone(err)
 }
 

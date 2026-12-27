@@ -9,9 +9,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/url_scanner"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -98,12 +98,13 @@ type Report struct {
 
 // Scan begins a scan and returns its ID.
 func (c *Client) Scan(ctx context.Context, accountID string, r Request) (string, error) {
-	in := url_scanner.ScanNewParams{AccountID: cloudflare.F(accountID), URL: cloudflare.F(r.Address), Visibility: cloudflare.F(url_scanner.ScanNewParamsVisibilityUnlisted)}
+	in := url_scanner.ScanNewParams{AccountID: sdk.String(accountID), URL: sdk.String(r.Address)}
+	in.Visibility.Value, in.Visibility.Present = url_scanner.ScanNewParamsVisibilityUnlisted, true
 	if r.Public {
-		in.Visibility = cloudflare.F(url_scanner.ScanNewParamsVisibilityPublic)
+		in.Visibility.Value, in.Visibility.Present = url_scanner.ScanNewParamsVisibilityPublic, true
 	}
 	if r.Screen != "" {
-		in.ScreenshotsResolutions = cloudflare.F([]url_scanner.ScanNewParamsScreenshotsResolution{url_scanner.ScanNewParamsScreenshotsResolution(r.Screen)})
+		in.ScreenshotsResolutions.Value, in.ScreenshotsResolutions.Present = []url_scanner.ScanNewParamsScreenshotsResolution{url_scanner.ScanNewParamsScreenshotsResolution(r.Screen)}, true
 	}
 	got, err := c.scans.New(ctx, in, session.Once())
 	if err != nil {
@@ -120,7 +121,7 @@ const Most = 100
 
 // Scans returns the latest scans made with the session's credentials, public and not. How far back they go depends on the account's plan.
 func (c *Client) Scans(ctx context.Context, accountID string) ([]Scan, error) {
-	got, err := c.scans.List(ctx, url_scanner.ScanListParams{AccountID: cloudflare.F(accountID), Q: cloudflare.F("apikey:me"), Size: cloudflare.F(int64(Most))})
+	got, err := c.scans.List(ctx, url_scanner.ScanListParams{AccountID: sdk.String(accountID), Q: sdk.String("apikey:me"), Size: sdk.Int(int64(Most))})
 	if err != nil || got == nil {
 		return nil, err
 	}
@@ -149,7 +150,7 @@ func when(text string) time.Time {
 
 // Report returns what a scan found, or ErrUnfinished while it goes on, which takes some ten seconds and more.
 func (c *Client) Report(ctx context.Context, accountID, id string) (Report, error) {
-	got, err := c.scans.Get(ctx, id, url_scanner.ScanGetParams{AccountID: cloudflare.F(accountID)})
+	got, err := c.scans.Get(ctx, id, url_scanner.ScanGetParams{AccountID: sdk.String(accountID)})
 	if session.KindOf(err) == session.KindNotFound {
 		return Report{}, ErrUnfinished
 	} else if err != nil {
@@ -203,7 +204,9 @@ const maxPicture = 20 << 20
 
 // Screenshot returns the PNG that a scan took on screen, one of its report's.
 func (c *Client) Screenshot(ctx context.Context, accountID, id string, screen Screen) ([]byte, error) {
-	resp, err := c.scans.Screenshot(ctx, id, url_scanner.ScanScreenshotParams{AccountID: cloudflare.F(accountID), Resolution: cloudflare.F(url_scanner.ScanScreenshotParamsResolution(screen))})
+	params := url_scanner.ScanScreenshotParams{AccountID: sdk.String(accountID)}
+	params.Resolution.Value, params.Resolution.Present = url_scanner.ScanScreenshotParamsResolution(screen), true
+	resp, err := c.scans.Screenshot(ctx, id, params)
 	if err != nil {
 		return nil, err
 	}

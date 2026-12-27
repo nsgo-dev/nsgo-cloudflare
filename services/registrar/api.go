@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfregistrar "github.com/cloudflare/cloudflare-go/v7/registrar"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -121,7 +121,7 @@ func domainOf(r *cfregistrar.Registration) Domain {
 
 // List returns the account's domains, the next to expire first.
 func (c *Client) List(ctx context.Context, accountID string) ([]Domain, error) {
-	found, err := session.All(ctx, c.registrar.Registrations.ListAutoPaging(ctx, cfregistrar.RegistrationListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(50))}))
+	found, err := session.All(ctx, c.registrar.Registrations.ListAutoPaging(ctx, cfregistrar.RegistrationListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(50))}))
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Domain, error) {
 
 // Get returns the domain name.
 func (c *Client) Get(ctx context.Context, accountID, name string) (Domain, error) {
-	r, err := c.registrar.Registrations.Get(ctx, name, cfregistrar.RegistrationGetParams{AccountID: cloudflare.F(accountID)})
+	r, err := c.registrar.Registrations.Get(ctx, name, cfregistrar.RegistrationGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Domain{}, err
 	}
@@ -144,10 +144,10 @@ func (c *Client) Get(ctx context.Context, accountID, name string) (Domain, error
 
 // SetAutoRenew has Cloudflare renew the domain by itself, or not, and returns the domain once that is so. Turning it on lets Cloudflare charge the account, at the price of that day. A change that takes longer than about half a minute returns ErrPending, and one Cloudflare could not make a *Failure.
 func (c *Client) SetAutoRenew(ctx context.Context, accountID, name string, on bool) (Domain, error) {
-	w, err := c.registrar.Registrations.Edit(ctx, name, cfregistrar.RegistrationEditParams{AccountID: cloudflare.F(accountID), AutoRenew: cloudflare.F(on)})
+	w, err := c.registrar.Registrations.Edit(ctx, name, cfregistrar.RegistrationEditParams{AccountID: sdk.String(accountID), AutoRenew: sdk.Bool(on)})
 	if err == nil {
 		w, err = settled(ctx, w, func() (*cfregistrar.WorkflowStatus, error) {
-			return c.registrar.UpdateStatus.Get(ctx, name, cfregistrar.UpdateStatusGetParams{AccountID: cloudflare.F(accountID)})
+			return c.registrar.UpdateStatus.Get(ctx, name, cfregistrar.UpdateStatusGetParams{AccountID: sdk.String(accountID)})
 		})
 	}
 	switch {
@@ -233,7 +233,7 @@ const (
 
 // Search suggests up to 50 domains for a word, a phrase or a domain, the best first. Cloudflare answers from what it knew a while ago, and leaves out the extensions its API does not sell: Check says what holds now.
 func (c *Client) Search(ctx context.Context, accountID, query string) ([]Offer, error) {
-	found, err := c.registrar.Search(ctx, cfregistrar.RegistrarSearchParams{AccountID: cloudflare.F(accountID), Q: cloudflare.F(query), Limit: cloudflare.F(int64(50))})
+	found, err := c.registrar.Search(ctx, cfregistrar.RegistrarSearchParams{AccountID: sdk.String(accountID), Q: sdk.String(query), Limit: sdk.Int(int64(50))})
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +249,9 @@ const codeNoDomains = 1008
 
 // Check asks the registries whether up to MaxCheck domains can be registered now, and for how much. It registers none. A name that is no domain's is missing from the answer.
 func (c *Client) Check(ctx context.Context, accountID string, names ...string) ([]Offer, error) {
-	found, err := c.registrar.Check(ctx, cfregistrar.RegistrarCheckParams{AccountID: cloudflare.F(accountID), Domains: cloudflare.F(names)})
+	params := cfregistrar.RegistrarCheckParams{AccountID: sdk.String(accountID)}
+	params.Domains.Value, params.Domains.Present = names, true
+	found, err := c.registrar.Check(ctx, params)
 	if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == codeNoDomains }) {
 		return nil, nil
 	}

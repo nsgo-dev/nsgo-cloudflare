@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/origin_ca_certificates"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 	"github.com/cloudflare/cloudflare-go/v7/ssl"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -65,7 +65,7 @@ func originCertificateOf(c *origin_ca_certificates.OriginCACertificate) OriginCe
 
 // OriginCertificates returns the certificates for the zone's hosts that are not revoked, those that expire first at the top.
 func (c *Client) OriginCertificates(ctx context.Context, zoneID string) ([]OriginCertificate, error) {
-	found, err := session.All(ctx, c.origin.ListAutoPaging(ctx, origin_ca_certificates.OriginCACertificateListParams{ZoneID: cloudflare.F(zoneID)}))
+	found, err := session.All(ctx, c.origin.ListAutoPaging(ctx, origin_ca_certificates.OriginCACertificateListParams{ZoneID: sdk.String(zoneID)}))
 	if err != nil {
 		return nil, err
 	}
@@ -96,8 +96,11 @@ func (c *Client) CreateOriginCertificate(ctx context.Context, hosts []string, ke
 	if err != nil {
 		return OriginCertificate{}, "", err
 	}
-	answer, err := c.origin.New(ctx, origin_ca_certificates.OriginCACertificateNewParams{Csr: cloudflare.F(encoded("CERTIFICATE REQUEST", csr)), Hostnames: cloudflare.F(hosts),
-		RequestType: cloudflare.F(shared.CertificateRequestType(key)), RequestedValidity: cloudflare.F(ssl.RequestValidity(days))}, session.Once())
+	params := origin_ca_certificates.OriginCACertificateNewParams{Csr: sdk.String(encoded("CERTIFICATE REQUEST", csr))}
+	params.Hostnames.Value, params.Hostnames.Present = hosts, true
+	params.RequestType.Value, params.RequestType.Present = shared.CertificateRequestType(key), true
+	params.RequestedValidity.Value, params.RequestedValidity.Present = ssl.RequestValidity(days), true
+	answer, err := c.origin.New(ctx, params, session.Once())
 	if err != nil {
 		return OriginCertificate{}, "", err
 	}

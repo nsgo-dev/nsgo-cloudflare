@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -65,11 +65,11 @@ func matching(exact bool) option.RequestOption {
 
 // PrivateRoutes returns the private routes of the tunnel tunnelID: those to networks by address, then those to hostnames by name.
 func (c *Client) PrivateRoutes(ctx context.Context, accountID, tunnelID string) ([]PrivateRoute, error) {
-	found, err := session.All(ctx, c.networks.routes.ListAutoPaging(ctx, zero_trust.NetworkRouteListParams{AccountID: cloudflare.F(accountID), TunnelID: cloudflare.F(tunnelID), IsDeleted: cloudflare.F(false), PerPage: cloudflare.F(1000.0)}))
+	found, err := session.All(ctx, c.networks.routes.ListAutoPaging(ctx, zero_trust.NetworkRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), PerPage: sdk.Float(1000.0)}))
 	if err != nil {
 		return nil, err
 	}
-	named, err := session.All(ctx, c.networks.hostnames.ListAutoPaging(ctx, zero_trust.NetworkHostnameRouteListParams{AccountID: cloudflare.F(accountID), TunnelID: cloudflare.F(tunnelID), IsDeleted: cloudflare.F(false), PerPage: cloudflare.F(1000.0)}))
+	named, err := session.All(ctx, c.networks.hostnames.ListAutoPaging(ctx, zero_trust.NetworkHostnameRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), PerPage: sdk.Float(1000.0)}))
 	if err != nil {
 		return nil, err
 	}
@@ -98,15 +98,15 @@ func (c *Client) AddPrivateRoute(ctx context.Context, accountID, tunnelID string
 		if r.Exact {
 			options = append(options, matching(true))
 		}
-		made, err := c.networks.hostnames.New(ctx, zero_trust.NetworkHostnameRouteNewParams{AccountID: cloudflare.F(accountID), TunnelID: cloudflare.F(tunnelID), Hostname: cloudflare.F(r.Hostname), Comment: cloudflare.F(r.Comment)}, options...)
+		made, err := c.networks.hostnames.New(ctx, zero_trust.NetworkHostnameRouteNewParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), Hostname: sdk.String(r.Hostname), Comment: sdk.String(r.Comment)}, options...)
 		if err != nil {
 			return PrivateRoute{}, err
 		}
 		return hostnameRoute(made), nil
 	}
-	params := zero_trust.NetworkRouteNewParams{AccountID: cloudflare.F(accountID), TunnelID: cloudflare.F(tunnelID), Network: cloudflare.F(r.Network), Comment: cloudflare.F(r.Comment)}
+	params := zero_trust.NetworkRouteNewParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), Network: sdk.String(r.Network), Comment: sdk.String(r.Comment)}
 	if r.VirtualNetworkID != "" {
-		params.VirtualNetworkID = cloudflare.F(r.VirtualNetworkID)
+		params.VirtualNetworkID = sdk.String(r.VirtualNetworkID)
 	}
 	made, err := c.networks.routes.New(ctx, params, session.Once())
 	if err != nil {
@@ -118,12 +118,12 @@ func (c *Client) AddPrivateRoute(ctx context.Context, accountID, tunnelID string
 // ChangePrivateRoute makes the route old what next says, sending only what differs. A route to a network stays one, as does one to a hostname.
 func (c *Client) ChangePrivateRoute(ctx context.Context, accountID string, old, next PrivateRoute) error {
 	if old.Hostname != "" {
-		params := zero_trust.NetworkHostnameRouteEditParams{AccountID: cloudflare.F(accountID)}
+		params := zero_trust.NetworkHostnameRouteEditParams{AccountID: sdk.String(accountID)}
 		if next.Hostname != old.Hostname {
-			params.Hostname = cloudflare.F(next.Hostname)
+			params.Hostname = sdk.String(next.Hostname)
 		}
 		if next.Comment != old.Comment {
-			params.Comment = cloudflare.F(next.Comment)
+			params.Comment = sdk.String(next.Comment)
 		}
 		options := []option.RequestOption{session.Once()}
 		if next.Exact != old.Exact {
@@ -132,15 +132,15 @@ func (c *Client) ChangePrivateRoute(ctx context.Context, accountID string, old, 
 		_, err := c.networks.hostnames.Edit(ctx, old.ID, params, options...)
 		return err
 	}
-	params := zero_trust.NetworkRouteEditParams{AccountID: cloudflare.F(accountID)}
+	params := zero_trust.NetworkRouteEditParams{AccountID: sdk.String(accountID)}
 	if next.Network != old.Network {
-		params.Network = cloudflare.F(next.Network)
+		params.Network = sdk.String(next.Network)
 	}
 	if next.VirtualNetworkID != old.VirtualNetworkID {
-		params.VirtualNetworkID = cloudflare.F(next.VirtualNetworkID)
+		params.VirtualNetworkID = sdk.String(next.VirtualNetworkID)
 	}
 	if next.Comment != old.Comment {
-		params.Comment = cloudflare.F(next.Comment)
+		params.Comment = sdk.String(next.Comment)
 	}
 	_, err := c.networks.routes.Edit(ctx, old.ID, params, session.Once())
 	return err
@@ -150,9 +150,9 @@ func (c *Client) ChangePrivateRoute(ctx context.Context, accountID string, old, 
 func (c *Client) DeletePrivateRoute(ctx context.Context, accountID string, r PrivateRoute) error {
 	var err error
 	if r.Hostname != "" {
-		_, err = c.networks.hostnames.Delete(ctx, r.ID, zero_trust.NetworkHostnameRouteDeleteParams{AccountID: cloudflare.F(accountID)})
+		_, err = c.networks.hostnames.Delete(ctx, r.ID, zero_trust.NetworkHostnameRouteDeleteParams{AccountID: sdk.String(accountID)})
 	} else {
-		_, err = c.networks.routes.Delete(ctx, r.ID, zero_trust.NetworkRouteDeleteParams{AccountID: cloudflare.F(accountID)})
+		_, err = c.networks.routes.Delete(ctx, r.ID, zero_trust.NetworkRouteDeleteParams{AccountID: sdk.String(accountID)})
 	}
 	return session.Gone(err)
 }
@@ -163,7 +163,7 @@ func virtualNetworkOf(n *zero_trust.VirtualNetwork) VirtualNetwork {
 
 // VirtualNetworks returns the account's virtual networks, the default one first and the others by name.
 func (c *Client) VirtualNetworks(ctx context.Context, accountID string) ([]VirtualNetwork, error) {
-	found, err := session.All(ctx, c.networks.virtual.ListAutoPaging(ctx, zero_trust.NetworkVirtualNetworkListParams{AccountID: cloudflare.F(accountID), IsDeleted: cloudflare.F(false), PerPage: cloudflare.F(int64(1000))}))
+	found, err := session.All(ctx, c.networks.virtual.ListAutoPaging(ctx, zero_trust.NetworkVirtualNetworkListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), PerPage: sdk.Int(int64(1000))}))
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func (c *Client) VirtualNetworks(ctx context.Context, accountID string) ([]Virtu
 
 // AddVirtualNetwork makes the virtual network n, which takes the place of the default one when n is Default.
 func (c *Client) AddVirtualNetwork(ctx context.Context, accountID string, n VirtualNetwork) (VirtualNetwork, error) {
-	made, err := c.networks.virtual.New(ctx, zero_trust.NetworkVirtualNetworkNewParams{AccountID: cloudflare.F(accountID), Name: cloudflare.F(n.Name), Comment: cloudflare.F(n.Comment), IsDefaultNetwork: cloudflare.F(n.Default)}, session.Once())
+	made, err := c.networks.virtual.New(ctx, zero_trust.NetworkVirtualNetworkNewParams{AccountID: sdk.String(accountID), Name: sdk.String(n.Name), Comment: sdk.String(n.Comment), IsDefaultNetwork: sdk.Bool(n.Default)}, session.Once())
 	if err != nil {
 		return VirtualNetwork{}, err
 	}
@@ -194,15 +194,15 @@ func (c *Client) AddVirtualNetwork(ctx context.Context, accountID string, n Virt
 
 // ChangeVirtualNetwork makes the virtual network old what next says, sending only what differs. The default one stays so until another is made the default.
 func (c *Client) ChangeVirtualNetwork(ctx context.Context, accountID string, old, next VirtualNetwork) error {
-	params := zero_trust.NetworkVirtualNetworkEditParams{AccountID: cloudflare.F(accountID)}
+	params := zero_trust.NetworkVirtualNetworkEditParams{AccountID: sdk.String(accountID)}
 	if next.Name != old.Name {
-		params.Name = cloudflare.F(next.Name)
+		params.Name = sdk.String(next.Name)
 	}
 	if next.Comment != old.Comment {
-		params.Comment = cloudflare.F(next.Comment)
+		params.Comment = sdk.String(next.Comment)
 	}
 	if next.Default != old.Default {
-		params.IsDefaultNetwork = cloudflare.F(next.Default)
+		params.IsDefaultNetwork = sdk.Bool(next.Default)
 	}
 	_, err := c.networks.virtual.Edit(ctx, old.ID, params, session.Once())
 	return err
@@ -210,7 +210,7 @@ func (c *Client) ChangeVirtualNetwork(ctx context.Context, accountID string, old
 
 // DeleteVirtualNetwork removes the virtual network id. Cloudflare refuses while routes are in it.
 func (c *Client) DeleteVirtualNetwork(ctx context.Context, accountID, id string) error {
-	_, err := c.networks.virtual.Delete(ctx, id, zero_trust.NetworkVirtualNetworkDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.networks.virtual.Delete(ctx, id, zero_trust.NetworkVirtualNetworkDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 

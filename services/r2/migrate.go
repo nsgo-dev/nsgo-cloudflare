@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfr2 "github.com/cloudflare/cloudflare-go/v7/r2"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -103,7 +103,7 @@ const noSippy = 10007
 
 // Sippy returns whether the bucket copies objects as they are read.
 func (c *Client) Sippy(ctx context.Context, accountID string, bucket Ref) (Sippy, error) {
-	got, err := c.buckets.Sippy.Get(ctx, bucket.path(), cfr2.BucketSippyGetParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+	got, err := c.buckets.Sippy.Get(ctx, bucket.path(), cfr2.BucketSippyGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 	if e, ok := session.AsAPIError(err); ok && slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return p.Code == noSippy }) {
 		return Sippy{}, nil
 	}
@@ -128,16 +128,16 @@ func (c *Client) TurnOnSippy(ctx context.Context, accountID string, bucket Ref, 
 	case S3:
 		source["bucketUrl"] = from.Endpoint
 	}
-	_, err := c.buckets.Sippy.Update(ctx, bucket.path(), cfr2.BucketSippyUpdateParams{AccountID: cloudflare.F(accountID), Body: cfr2.BucketSippyUpdateParamsBody{
-		Source:      cloudflare.F[any](source),
-		Destination: cloudflare.F[any](map[string]any{"provider": string(R2), "accessKeyId": into.ID, "secretAccessKey": into.Secret}),
-	}}, in(bucket.Jurisdiction)...)
+	body := cfr2.BucketSippyUpdateParamsBody{}
+	body.Source.Value, body.Source.Present = source, true
+	body.Destination.Value, body.Destination.Present = map[string]any{"provider": string(R2), "accessKeyId": into.ID, "secretAccessKey": into.Secret}, true
+	_, err := c.buckets.Sippy.Update(ctx, bucket.path(), cfr2.BucketSippyUpdateParams{AccountID: sdk.String(accountID), Body: body}, in(bucket.Jurisdiction)...)
 	return err
 }
 
 // TurnOffSippy has the bucket answer with its own objects alone. Those it copied stay.
 func (c *Client) TurnOffSippy(ctx context.Context, accountID string, bucket Ref) error {
-	_, err := c.buckets.Sippy.Delete(ctx, bucket.path(), cfr2.BucketSippyDeleteParams{AccountID: cloudflare.F(accountID)}, in(bucket.Jurisdiction)...)
+	_, err := c.buckets.Sippy.Delete(ctx, bucket.path(), cfr2.BucketSippyDeleteParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction)...)
 	return err
 }
 
@@ -209,7 +209,7 @@ const migrationPage = 50
 func (c *Client) Migrations(ctx context.Context, accountID string) ([]Migration, error) {
 	list, seen := []Migration{}, map[string]bool{}
 	for offset := 0; ; {
-		page, err := c.slurper.Jobs.List(ctx, cfr2.SuperSlurperJobListParams{AccountID: cloudflare.F(accountID), Limit: cloudflare.F[int64](migrationPage), Offset: cloudflare.F(int64(offset))})
+		page, err := c.slurper.Jobs.List(ctx, cfr2.SuperSlurperJobListParams{AccountID: sdk.String(accountID), Limit: sdk.Int(migrationPage), Offset: sdk.Int(int64(offset))})
 		if err != nil {
 			return nil, err
 		}
@@ -236,7 +236,7 @@ func (c *Client) Migrations(ctx context.Context, accountID string) ([]Migration,
 
 // Migration returns one of the account's migrations.
 func (c *Client) Migration(ctx context.Context, accountID, id string) (Migration, error) {
-	got, err := c.slurper.Jobs.Get(ctx, url.PathEscape(id), cfr2.SuperSlurperJobGetParams{AccountID: cloudflare.F(accountID)})
+	got, err := c.slurper.Jobs.Get(ctx, url.PathEscape(id), cfr2.SuperSlurperJobGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Migration{}, err
 	}
@@ -249,7 +249,7 @@ func (c *Client) Migration(ctx context.Context, accountID, id string) (Migration
 
 // Progress returns how far a migration is.
 func (c *Client) Progress(ctx context.Context, accountID, id string) (Progress, error) {
-	got, err := c.slurper.Jobs.Progress(ctx, url.PathEscape(id), cfr2.SuperSlurperJobProgressParams{AccountID: cloudflare.F(accountID)})
+	got, err := c.slurper.Jobs.Progress(ctx, url.PathEscape(id), cfr2.SuperSlurperJobProgressParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Progress{}, err
 	}
@@ -270,28 +270,37 @@ func (c *Client) Migrate(ctx context.Context, accountID string, m Migration, key
 	if m.From.Provider == AWS {
 		vendor = string(S3)
 	}
-	check := cfr2.SuperSlurperConnectivityPrecheckSourceParamsBody{Vendor: cloudflare.F(cfr2.SuperSlurperConnectivityPrecheckSourceParamsBodyVendor(vendor)), Bucket: cloudflare.F(m.From.Bucket), Secret: cloudflare.F[any](secret)}
-	source := cfr2.SuperSlurperJobNewParamsSource{Vendor: cloudflare.F(cfr2.SuperSlurperJobNewParamsSourceVendor(vendor)), Bucket: cloudflare.F(m.From.Bucket), Secret: cloudflare.F[any](secret)}
+	check := cfr2.SuperSlurperConnectivityPrecheckSourceParamsBody{Bucket: sdk.String(m.From.Bucket)}
+	check.Vendor.Value, check.Vendor.Present = cfr2.SuperSlurperConnectivityPrecheckSourceParamsBodyVendor(vendor), true
+	check.Secret.Value, check.Secret.Present = secret, true
+	source := cfr2.SuperSlurperJobNewParamsSource{Bucket: sdk.String(m.From.Bucket)}
+	source.Vendor.Value, source.Vendor.Present = cfr2.SuperSlurperJobNewParamsSourceVendor(vendor), true
+	source.Secret.Value, source.Secret.Present = secret, true
 	if e := m.From.Endpoint; e != "" {
-		check.Endpoint, source.Endpoint = cloudflare.F(e), cloudflare.F(e)
+		check.Endpoint, source.Endpoint = sdk.String(e), sdk.String(e)
 	}
 	if r := m.From.Region; r != "" {
-		check.Region, source.Region = cloudflare.F(r), cloudflare.F(r)
+		check.Region, source.Region = sdk.String(r), sdk.String(r)
 	}
 	if p := m.From.Prefix; p != "" {
-		check.PathPrefix, source.PathPrefix = cloudflare.F(p), cloudflare.F(p)
+		check.PathPrefix, source.PathPrefix = sdk.String(p), sdk.String(p)
 	}
 	if j := m.From.Jurisdiction; j != "" {
-		check.Jurisdiction, source.Jurisdiction = cloudflare.F(cfr2.SuperSlurperConnectivityPrecheckSourceParamsBodyJurisdiction(j)), cloudflare.F(cfr2.SuperSlurperJobNewParamsSourceJurisdiction(j))
+		check.Jurisdiction.Value, check.Jurisdiction.Present = cfr2.SuperSlurperConnectivityPrecheckSourceParamsBodyJurisdiction(j), true
+		source.Jurisdiction.Value, source.Jurisdiction.Present = cfr2.SuperSlurperJobNewParamsSourceJurisdiction(j), true
 	}
-	target := cfr2.SuperSlurperConnectivityPrecheckTargetParams{AccountID: cloudflare.F(accountID), Vendor: cloudflare.F(cfr2.ProviderR2), Bucket: cloudflare.F(m.Into.Name),
-		Secret: cloudflare.F(cfr2.SuperSlurperConnectivityPrecheckTargetParamsSecret{AccessKeyID: cloudflare.F(into.ID), SecretAccessKey: cloudflare.F(into.Secret)})}
-	job := cfr2.SuperSlurperJobNewParamsTarget{Vendor: cloudflare.F(cfr2.ProviderR2), Bucket: cloudflare.F(m.Into.Name), Secret: cloudflare.F(cfr2.SuperSlurperJobNewParamsTargetSecret{AccessKeyID: cloudflare.F(into.ID), SecretAccessKey: cloudflare.F(into.Secret)})}
+	target := cfr2.SuperSlurperConnectivityPrecheckTargetParams{AccountID: sdk.String(accountID), Bucket: sdk.String(m.Into.Name)}
+	target.Vendor.Value, target.Vendor.Present = cfr2.ProviderR2, true
+	target.Secret.Value, target.Secret.Present = cfr2.SuperSlurperConnectivityPrecheckTargetParamsSecret{AccessKeyID: sdk.String(into.ID), SecretAccessKey: sdk.String(into.Secret)}, true
+	job := cfr2.SuperSlurperJobNewParamsTarget{Bucket: sdk.String(m.Into.Name)}
+	job.Vendor.Value, job.Vendor.Present = cfr2.ProviderR2, true
+	job.Secret.Value, job.Secret.Present = cfr2.SuperSlurperJobNewParamsTargetSecret{AccessKeyID: sdk.String(into.ID), SecretAccessKey: sdk.String(into.Secret)}, true
 	if j := m.Into.Jurisdiction; j != "" {
-		target.Jurisdiction, job.Jurisdiction = cloudflare.F(cfr2.SuperSlurperConnectivityPrecheckTargetParamsJurisdiction(j)), cloudflare.F(cfr2.SuperSlurperJobNewParamsTargetJurisdiction(j))
+		target.Jurisdiction.Value, target.Jurisdiction.Present = cfr2.SuperSlurperConnectivityPrecheckTargetParamsJurisdiction(j), true
+		job.Jurisdiction.Value, job.Jurisdiction.Present = cfr2.SuperSlurperJobNewParamsTargetJurisdiction(j), true
 	}
 
-	if ok, err := c.slurper.ConnectivityPrecheck.Source(ctx, cfr2.SuperSlurperConnectivityPrecheckSourceParams{AccountID: cloudflare.F(accountID), Body: check}); err != nil {
+	if ok, err := c.slurper.ConnectivityPrecheck.Source(ctx, cfr2.SuperSlurperConnectivityPrecheckSourceParams{AccountID: sdk.String(accountID), Body: check}); err != nil {
 		return "", err
 	} else if ok.ConnectivityStatus == cfr2.SuperSlurperConnectivityPrecheckSourceResponseConnectivityStatusError {
 		return "", ErrSource
@@ -301,7 +310,10 @@ func (c *Client) Migrate(ctx context.Context, accountID string, m Migration, key
 	} else if ok.ConnectivityStatus == cfr2.SuperSlurperConnectivityPrecheckTargetResponseConnectivityStatusError {
 		return "", ErrTarget
 	}
-	made, err := c.slurper.Jobs.New(ctx, cfr2.SuperSlurperJobNewParams{AccountID: cloudflare.F(accountID), Overwrite: cloudflare.F(m.Overwrite), Source: cloudflare.F[cfr2.SuperSlurperJobNewParamsSourceUnion](source), Target: cloudflare.F(job)}, session.Once())
+	params := cfr2.SuperSlurperJobNewParams{AccountID: sdk.String(accountID), Overwrite: sdk.Bool(m.Overwrite)}
+	params.Source.Value, params.Source.Present = source, true
+	params.Target.Value, params.Target.Present = job, true
+	made, err := c.slurper.Jobs.New(ctx, params, session.Once())
 	if err != nil {
 		return "", err
 	}
@@ -310,19 +322,19 @@ func (c *Client) Migrate(ctx context.Context, accountID string, m Migration, key
 
 // PauseMigration stops a running migration for a while.
 func (c *Client) PauseMigration(ctx context.Context, accountID, id string) error {
-	_, err := c.slurper.Jobs.Pause(ctx, url.PathEscape(id), cfr2.SuperSlurperJobPauseParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.slurper.Jobs.Pause(ctx, url.PathEscape(id), cfr2.SuperSlurperJobPauseParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }
 
 // ResumeMigration goes on with a paused migration.
 func (c *Client) ResumeMigration(ctx context.Context, accountID, id string) error {
-	_, err := c.slurper.Jobs.Resume(ctx, url.PathEscape(id), cfr2.SuperSlurperJobResumeParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.slurper.Jobs.Resume(ctx, url.PathEscape(id), cfr2.SuperSlurperJobResumeParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }
 
 // AbortMigration ends a migration for good. What it copied stays, and the objects it is copying now are finished.
 func (c *Client) AbortMigration(ctx context.Context, accountID, id string) error {
-	_, err := c.slurper.Jobs.Abort(ctx, url.PathEscape(id), cfr2.SuperSlurperJobAbortParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	_, err := c.slurper.Jobs.Abort(ctx, url.PathEscape(id), cfr2.SuperSlurperJobAbortParams{AccountID: sdk.String(accountID)}, session.Once())
 	return err
 }
 

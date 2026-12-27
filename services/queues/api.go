@@ -16,10 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfqueues "github.com/cloudflare/cloudflare-go/v7/queues"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -277,7 +277,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Queue, error) {
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: cloudflare.F(accountID), Page: cloudflare.F(pageNum), PerPage: cloudflare.F(int64(100))}, option.WithResponseBodyInto(&page)); err != nil {
+		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(100))}, option.WithResponseBodyInto(&page)); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -325,7 +325,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Queue, error) {
 
 // Get returns a queue with its producers and consumers.
 func (c *Client) Get(ctx context.Context, accountID, queueID string) (Queue, error) {
-	q, err := c.queues.Get(ctx, queueID, cfqueues.QueueGetParams{AccountID: cloudflare.F(accountID)})
+	q, err := c.queues.Get(ctx, queueID, cfqueues.QueueGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Queue{}, err
 	}
@@ -334,16 +334,16 @@ func (c *Client) Get(ctx context.Context, accountID, queueID string) (Queue, err
 
 // Create adds a queue. A request of its own pauses it when s says so; when that one fails, the queue is there and comes with the error.
 func (c *Client) Create(ctx context.Context, accountID, name string, s Settings) (Queue, error) {
-	params := cfqueues.QueueNewParams{AccountID: cloudflare.F(accountID), QueueName: cloudflare.F(name)}
+	params := cfqueues.QueueNewParams{AccountID: sdk.String(accountID), QueueName: sdk.String(name)}
 	if s.DeliveryDelay != nil || s.Retention != nil {
 		var settings cfqueues.QueueNewParamsSettings
 		if s.DeliveryDelay != nil {
-			settings.DeliveryDelay = cloudflare.F(int64(s.DeliveryDelay.Seconds()))
+			settings.DeliveryDelay = sdk.Int(int64(s.DeliveryDelay.Seconds()))
 		}
 		if s.Retention != nil {
-			settings.MessageRetentionPeriod = cloudflare.F(int64(s.Retention.Seconds()))
+			settings.MessageRetentionPeriod = sdk.Int(int64(s.Retention.Seconds()))
 		}
-		params.Settings = cloudflare.F(settings)
+		params.Settings.Value, params.Settings.Present = settings, true
 	}
 	made, err := c.queues.New(ctx, params, session.Once())
 	if err != nil {
@@ -363,22 +363,22 @@ func (c *Client) Create(ctx context.Context, accountID, name string, s Settings)
 func (c *Client) Update(ctx context.Context, accountID, queueID string, s Settings) (Queue, error) {
 	var q cfqueues.QueueParam
 	if s.Name != nil {
-		q.QueueName = cloudflare.F(*s.Name)
+		q.QueueName = sdk.String(*s.Name)
 	}
 	if s.DeliveryDelay != nil || s.Retention != nil || s.Paused != nil {
 		var settings cfqueues.QueueSettingsParam
 		if s.DeliveryDelay != nil {
-			settings.DeliveryDelay = cloudflare.F(s.DeliveryDelay.Seconds())
+			settings.DeliveryDelay = sdk.Float(s.DeliveryDelay.Seconds())
 		}
 		if s.Retention != nil {
-			settings.MessageRetentionPeriod = cloudflare.F(s.Retention.Seconds())
+			settings.MessageRetentionPeriod = sdk.Float(s.Retention.Seconds())
 		}
 		if s.Paused != nil {
-			settings.DeliveryPaused = cloudflare.F(*s.Paused)
+			settings.DeliveryPaused = sdk.Bool(*s.Paused)
 		}
-		q.Settings = cloudflare.F(settings)
+		q.Settings.Value, q.Settings.Present = settings, true
 	}
-	r, err := c.queues.Edit(ctx, queueID, cfqueues.QueueEditParams{AccountID: cloudflare.F(accountID), Queue: q}, session.Once())
+	r, err := c.queues.Edit(ctx, queueID, cfqueues.QueueEditParams{AccountID: sdk.String(accountID), Queue: q}, session.Once())
 	if err != nil {
 		return Queue{}, err
 	}
@@ -387,19 +387,19 @@ func (c *Client) Update(ctx context.Context, accountID, queueID string, s Settin
 
 // Delete removes a queue with its messages. One that is not there counts as deleted.
 func (c *Client) Delete(ctx context.Context, accountID, queueID string) error {
-	_, err := c.queues.Delete(ctx, queueID, cfqueues.QueueDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.queues.Delete(ctx, queueID, cfqueues.QueueDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
 // Purge deletes every message of a queue for good.
 func (c *Client) Purge(ctx context.Context, accountID, queueID string) error {
-	_, err := c.queues.Purge.Start(ctx, queueID, cfqueues.PurgeStartParams{AccountID: cloudflare.F(accountID), DeleteMessagesPermanently: cloudflare.F(true)}, session.Once())
+	_, err := c.queues.Purge.Start(ctx, queueID, cfqueues.PurgeStartParams{AccountID: sdk.String(accountID), DeleteMessagesPermanently: sdk.Bool(true)}, session.Once())
 	return err
 }
 
 // Metrics returns how much waits in a queue.
 func (c *Client) Metrics(ctx context.Context, accountID, queueID string) (Metrics, error) {
-	m, err := c.queues.GetMetrics(ctx, queueID, cfqueues.QueueGetMetricsParams{AccountID: cloudflare.F(accountID)})
+	m, err := c.queues.GetMetrics(ctx, queueID, cfqueues.QueueGetMetricsParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Metrics{}, err
 	}

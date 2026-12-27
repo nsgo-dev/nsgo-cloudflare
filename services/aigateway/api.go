@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/ai_gateway"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -327,28 +327,29 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 
 // logParams ask Cloudflare for q.
 func (c *Client) logParams(q LogQuery) ai_gateway.LogListParams {
-	params := ai_gateway.LogListParams{AccountID: cloudflare.F(c.accountID), Page: cloudflare.F(int64(max(q.Page, 1))), PerPage: cloudflare.F(int64(logsPage)),
-		OrderBy: cloudflare.F(ai_gateway.LogListParamsOrderByCreatedAt), OrderByDirection: cloudflare.F(ai_gateway.LogListParamsOrderByDirectionDesc)}
+	params := ai_gateway.LogListParams{AccountID: sdk.String(c.accountID), Page: sdk.Int(int64(max(q.Page, 1))), PerPage: sdk.Int(int64(logsPage))}
+	params.OrderBy.Value, params.OrderBy.Present = ai_gateway.LogListParamsOrderByCreatedAt, true
+	params.OrderByDirection.Value, params.OrderByDirection.Present = ai_gateway.LogListParamsOrderByDirectionDesc, true
 	if q.Provider != "" {
-		params.Provider = cloudflare.F(q.Provider)
+		params.Provider = sdk.String(q.Provider)
 	}
 	if q.Model != "" {
-		params.Model = cloudflare.F(q.Model)
+		params.Model = sdk.String(q.Model)
 	}
 	if q.Success != nil {
-		params.Success = cloudflare.F(*q.Success)
+		params.Success = sdk.Bool(*q.Success)
 	}
 	if q.Cached != nil {
-		params.Cached = cloudflare.F(*q.Cached)
+		params.Cached = sdk.Bool(*q.Cached)
 	}
 	if q.Search != "" {
-		params.Search = cloudflare.F(q.Search)
+		params.Search = sdk.String(q.Search)
 	}
 	if !q.Since.IsZero() {
-		params.StartDate = cloudflare.F(q.Since)
+		params.StartDate.Value, params.StartDate.Present = q.Since, true
 	}
 	if !q.Until.IsZero() {
-		params.EndDate = cloudflare.F(q.Until)
+		params.EndDate.Value, params.EndDate.Present = q.Until, true
 	}
 	return params
 }

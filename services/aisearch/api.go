@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/ai_search"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -196,7 +196,7 @@ const (
 
 // Namespaces returns the account's namespaces by name, DefaultNamespace first.
 func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace, error) {
-	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, ai_search.NamespaceListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(perPage))}))
+	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, ai_search.NamespaceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(perPage))}))
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +257,7 @@ const noJurisdiction = "default"
 
 // Instances returns the namespace's instances by ID.
 func (c *Client) Instances(ctx context.Context, accountID, namespace string) ([]Instance, error) {
-	found, err := session.All(ctx, c.namespaces.Instances.ListAutoPaging(ctx, namespace, ai_search.NamespaceInstanceListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(perPage))}))
+	found, err := session.All(ctx, c.namespaces.Instances.ListAutoPaging(ctx, namespace, ai_search.NamespaceInstanceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(perPage))}))
 	if err != nil {
 		return nil, err
 	}
@@ -271,7 +271,7 @@ func (c *Client) Instances(ctx context.Context, accountID, namespace string) ([]
 
 // Get returns an instance.
 func (c *Client) Get(ctx context.Context, accountID string, r Ref) (Instance, error) {
-	i, err := c.namespaces.Instances.Read(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceReadParams{AccountID: cloudflare.F(accountID)})
+	i, err := c.namespaces.Instances.Read(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceReadParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Instance{}, err
 	}
@@ -280,16 +280,20 @@ func (c *Client) Get(ctx context.Context, accountID string, r Ref) (Instance, er
 
 // Create adds an instance by the Ref, Type, Source, Jurisdiction and Discovery of i, and leaves the rest to Cloudflare, which starts to index at once. A bucket is read with the service token registered last, see HasToken.
 func (c *Client) Create(ctx context.Context, accountID string, i Instance) (Instance, error) {
-	params := ai_search.NamespaceInstanceNewParams{AccountID: cloudflare.F(accountID), ID: cloudflare.F(i.ID)}
+	params := ai_search.NamespaceInstanceNewParams{AccountID: sdk.String(accountID), ID: sdk.String(i.ID)}
 	if i.Type != "" {
-		params.Type, params.Source = cloudflare.F(ai_search.NamespaceInstanceNewParamsType(i.Type)), cloudflare.F(i.Source)
+		params.Type.Value, params.Type.Present = ai_search.NamespaceInstanceNewParamsType(i.Type), true
+		params.Source = sdk.String(i.Source)
 	}
 	switch {
 	case i.Type == R2 && i.Jurisdiction != "":
-		params.SourceParams = cloudflare.F(ai_search.NamespaceInstanceNewParamsSourceParams{R2Jurisdiction: cloudflare.F(i.Jurisdiction)})
+		params.SourceParams.Value, params.SourceParams.Present = ai_search.NamespaceInstanceNewParamsSourceParams{R2Jurisdiction: sdk.String(i.Jurisdiction)}, true
 	case i.Type == Website && i.Discovery != "":
-		params.SourceParams = cloudflare.F(ai_search.NamespaceInstanceNewParamsSourceParams{WebCrawler: cloudflare.F(ai_search.NamespaceInstanceNewParamsSourceParamsWebCrawler{
-			ParseType: cloudflare.F(ai_search.NamespaceInstanceNewParamsSourceParamsWebCrawlerParseType(i.Discovery))})})
+		req := ai_search.NamespaceInstanceNewParamsSourceParams{}
+		crawler := ai_search.NamespaceInstanceNewParamsSourceParamsWebCrawler{}
+		crawler.ParseType.Value, crawler.ParseType.Present = ai_search.NamespaceInstanceNewParamsSourceParamsWebCrawlerParseType(i.Discovery), true
+		req.WebCrawler.Value, req.WebCrawler.Present = crawler, true
+		params.SourceParams.Value, params.SourceParams.Present = req, true
 	}
 	made, err := c.namespaces.Instances.New(ctx, i.Namespace, params, session.Once())
 	if err != nil {
@@ -303,7 +307,7 @@ func (c *Client) Create(ctx context.Context, accountID string, i Instance) (Inst
 
 // Delete removes an instance with its index and the files uploaded to it. Its source stays.
 func (c *Client) Delete(ctx context.Context, accountID string, r Ref) error {
-	_, err := c.namespaces.Instances.Delete(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.namespaces.Instances.Delete(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceDeleteParams{AccountID: sdk.String(accountID)})
 	if codeOf(err) == codeNotFound {
 		return nil
 	}
@@ -312,13 +316,13 @@ func (c *Client) Delete(ctx context.Context, accountID string, r Ref) error {
 
 // HasToken reports whether the account has a service token for AI Search to read buckets with. The dashboard registers one with the first instance made there from a bucket.
 func (c *Client) HasToken(ctx context.Context, accountID string) (bool, error) {
-	list, err := session.All(ctx, c.tokens.ListAutoPaging(ctx, ai_search.TokenListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(perPage))}))
+	list, err := session.All(ctx, c.tokens.ListAutoPaging(ctx, ai_search.TokenListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(perPage))}))
 	return len(list) > 0, err
 }
 
 // Stats counts the instance's items.
 func (c *Client) Stats(ctx context.Context, accountID string, r Ref) (Stats, error) {
-	s, err := c.namespaces.Instances.Stats(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceStatsParams{AccountID: cloudflare.F(accountID)})
+	s, err := c.namespaces.Instances.Stats(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceStatsParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return Stats{}, err
 	}
@@ -371,7 +375,9 @@ func (c *Client) Items(ctx context.Context, accountID string, r Ref, q ItemQuery
 
 // Reindex has Cloudflare read the item again and put it in the index anew.
 func (c *Client) Reindex(ctx context.Context, accountID string, r Ref, itemID string) error {
-	_, err := c.namespaces.Instances.Items.Sync(ctx, r.Namespace, r.ID, itemID, ai_search.NamespaceInstanceItemSyncParams{AccountID: cloudflare.F(accountID), NextAction: cloudflare.F(ai_search.NamespaceInstanceItemSyncParamsNextActionIndex)})
+	params := ai_search.NamespaceInstanceItemSyncParams{AccountID: sdk.String(accountID)}
+	params.NextAction.Value, params.NextAction.Present = ai_search.NamespaceInstanceItemSyncParamsNextActionIndex, true
+	_, err := c.namespaces.Instances.Items.Sync(ctx, r.Namespace, r.ID, itemID, params)
 	return err
 }
 
@@ -467,7 +473,7 @@ func (c *Client) Job(ctx context.Context, accountID string, r Ref, jobID string)
 
 // Sync starts to look through the instance's source for what changed. Cloudflare refuses a second one within 30 seconds, see TooSoon.
 func (c *Client) Sync(ctx context.Context, accountID string, r Ref) (Job, error) {
-	made, err := c.namespaces.Instances.Jobs.New(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceJobNewParams{AccountID: cloudflare.F(accountID)}, session.Once())
+	made, err := c.namespaces.Instances.Jobs.New(ctx, r.Namespace, r.ID, ai_search.NamespaceInstanceJobNewParams{AccountID: sdk.String(accountID)}, session.Once())
 	if err != nil {
 		return Job{}, err
 	}

@@ -9,12 +9,12 @@ import (
 	"slices"
 	"strings"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -46,12 +46,12 @@ func (w WorkersDev) VersionHost(script, id string) string {
 
 // WorkersDev returns the script's state on workers.dev.
 func (c *Client) WorkersDev(ctx context.Context, accountID, script string) (WorkersDev, error) {
-	state, err := c.scripts.Subdomain.Get(ctx, script, cfworkers.ScriptSubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	state, err := c.scripts.Subdomain.Get(ctx, script, cfworkers.ScriptSubdomainGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return WorkersDev{}, err
 	}
 	w := WorkersDev{Enabled: state.Enabled, Previews: state.PreviewsEnabled}
-	account, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	account, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: sdk.String(accountID)})
 	switch {
 	case err == nil:
 		w.Subdomain = account.Subdomain
@@ -73,7 +73,7 @@ func (c *Client) SetWorkersDev(ctx context.Context, accountID, script string, en
 	if previews != nil {
 		w.Previews = *previews
 	}
-	_, err = c.scripts.Subdomain.New(ctx, script, cfworkers.ScriptSubdomainNewParams{AccountID: cloudflare.F(accountID), Enabled: cloudflare.F(w.Enabled), PreviewsEnabled: cloudflare.F(w.Previews)})
+	_, err = c.scripts.Subdomain.New(ctx, script, cfworkers.ScriptSubdomainNewParams{AccountID: sdk.String(accountID), Enabled: sdk.Bool(w.Enabled), PreviewsEnabled: sdk.Bool(w.Previews)})
 	if err != nil {
 		return WorkersDev{}, err
 	}
@@ -82,7 +82,7 @@ func (c *Client) SetWorkersDev(ctx context.Context, accountID, script string, en
 
 // RegisterSubdomain gives an account that has none its name before ".workers.dev", which all its scripts share.
 func (c *Client) RegisterSubdomain(ctx context.Context, accountID, name string) error {
-	_, err := c.subdomain.Update(ctx, cfworkers.SubdomainUpdateParams{AccountID: cloudflare.F(accountID), Subdomain: cloudflare.F(name)})
+	_, err := c.subdomain.Update(ctx, cfworkers.SubdomainUpdateParams{AccountID: sdk.String(accountID), Subdomain: sdk.String(name)})
 	return err
 }
 
@@ -104,7 +104,7 @@ func ValidSubdomain(name string) bool { return subdomainName.MatchString(name) }
 //
 // Cloudflare's reference does not say whether a name can be replaced, and accounts have been refused with "already has an associated subdomain". So this asks for the replacement first. After that refusal it makes sure that name is free, deletes was and registers name, and registers was again when that fails after all. The error is ErrSubdomainLost when the account has no name after that, or none that can be read.
 func (c *Client) ChangeSubdomain(ctx context.Context, accountID, was, name string) error {
-	now, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	now, err := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (c *Client) ChangeSubdomain(ctx context.Context, accountID, was, name strin
 	}
 	// Leaving the page must not stop this between the two names.
 	ctx = context.WithoutCancel(ctx)
-	if err := session.Gone(c.subdomain.Delete(ctx, cfworkers.SubdomainDeleteParams{AccountID: cloudflare.F(accountID)})); err != nil {
+	if err := session.Gone(c.subdomain.Delete(ctx, cfworkers.SubdomainDeleteParams{AccountID: sdk.String(accountID)})); err != nil {
 		// Any other failure may have come after the deletion, which the rest settles.
 		if refused, ok := session.AsAPIError(err); ok && refused.Status < http.StatusInternalServerError {
 			return err
@@ -131,7 +131,7 @@ func (c *Client) ChangeSubdomain(ctx context.Context, accountID, was, name strin
 		return nil
 	}
 	_ = c.RegisterSubdomain(ctx, accountID, was)
-	now, readErr := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: cloudflare.F(accountID)})
+	now, readErr := c.subdomain.Get(ctx, cfworkers.SubdomainGetParams{AccountID: sdk.String(accountID)})
 	switch {
 	case readErr != nil || now.Subdomain == "":
 		return errors.Join(ErrSubdomainLost, err)
@@ -171,7 +171,7 @@ func (c *Client) Domains(ctx context.Context, accountID, script string) ([]Domai
 			PreviewsEnabled bool   `json:"previews_enabled"`
 		} `json:"result"`
 	}
-	if _, err := c.domains.List(ctx, cfworkers.DomainListParams{AccountID: cloudflare.F(accountID), Service: cloudflare.F(script)}, option.WithResponseBodyInto(&page)); err != nil {
+	if _, err := c.domains.List(ctx, cfworkers.DomainListParams{AccountID: sdk.String(accountID), Service: sdk.String(script)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
 	list := make([]Domain, len(page.Result))
@@ -195,8 +195,8 @@ func (c *Client) AttachDomain(ctx context.Context, accountID, script, hostname s
 		return Domain{}, err
 	}
 	previews := slices.ContainsFunc(now, func(d Domain) bool { return d.Hostname == hostname && d.Previews })
-	d, err := c.domains.Update(ctx, cfworkers.DomainUpdateParams{AccountID: cloudflare.F(accountID), Hostname: cloudflare.F(hostname), Service: cloudflare.F(script),
-		Enabled: cloudflare.F(true), PreviewsEnabled: cloudflare.F(previews), ZoneID: cloudflare.F(z.ID), ZoneName: cloudflare.F(z.Name)})
+	d, err := c.domains.Update(ctx, cfworkers.DomainUpdateParams{AccountID: sdk.String(accountID), Hostname: sdk.String(hostname), Service: sdk.String(script),
+		Enabled: sdk.Bool(true), PreviewsEnabled: sdk.Bool(previews), ZoneID: sdk.String(z.ID), ZoneName: sdk.String(z.Name)})
 	if err != nil {
 		return Domain{}, err
 	}
@@ -205,7 +205,7 @@ func (c *Client) AttachDomain(ctx context.Context, accountID, script, hostname s
 
 // DetachDomain removes the custom domain id from its script, with its DNS record. Its certificate stays in the zone. A domain that is not there counts as removed.
 func (c *Client) DetachDomain(ctx context.Context, accountID, id string) error {
-	_, err := c.domains.Delete(ctx, id, cfworkers.DomainDeleteParams{AccountID: cloudflare.F(accountID)})
+	_, err := c.domains.Delete(ctx, id, cfworkers.DomainDeleteParams{AccountID: sdk.String(accountID)})
 	return session.Gone(err)
 }
 
@@ -226,7 +226,7 @@ func (c *Client) Routes(ctx context.Context, accountID, script string) ([]Route,
 			} `json:"routes"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
 	var list []Route
@@ -251,7 +251,7 @@ func (c *Client) AddRoute(ctx context.Context, accountID, script, pattern string
 	if err != nil {
 		return err
 	}
-	_, err = c.routes.New(ctx, cfworkers.RouteNewParams{ZoneID: cloudflare.F(z.ID), Pattern: cloudflare.F(pattern), Script: cloudflare.F(script)}, session.Once())
+	_, err = c.routes.New(ctx, cfworkers.RouteNewParams{ZoneID: sdk.String(z.ID), Pattern: sdk.String(pattern), Script: sdk.String(script)}, session.Once())
 	return err
 }
 
@@ -261,7 +261,7 @@ func (c *Client) DeleteRoute(ctx context.Context, accountID string, r Route) err
 	if err != nil {
 		return err
 	}
-	_, err = c.routes.Delete(ctx, r.ID, cfworkers.RouteDeleteParams{ZoneID: cloudflare.F(z.ID)})
+	_, err = c.routes.Delete(ctx, r.ID, cfworkers.RouteDeleteParams{ZoneID: sdk.String(z.ID)})
 	return session.Gone(err)
 }
 
@@ -284,7 +284,9 @@ type zone struct{ ID, Name string }
 // zoneOf finds the account's zone that holds host, asking for it, for its parent and so on, so that an account of thousands of zones costs a few requests.
 func (c *Client) zoneOf(ctx context.Context, accountID, host string) (zone, error) {
 	for name := host; strings.Contains(name, "."); _, name, _ = strings.Cut(name, ".") {
-		page, err := c.zones.List(ctx, cfzones.ZoneListParams{Account: cloudflare.F(cfzones.ZoneListParamsAccount{ID: cloudflare.F(accountID)}), Name: cloudflare.F(name)})
+		params := cfzones.ZoneListParams{Name: sdk.String(name)}
+		params.Account.Value, params.Account.Present = cfzones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
+		page, err := c.zones.List(ctx, params)
 		if err != nil {
 			return zone{}, err
 		}
@@ -299,7 +301,7 @@ func (c *Client) zoneOf(ctx context.Context, accountID, host string) (zone, erro
 
 // Crons returns the script's cron triggers, such as "*/30 * * * *", in UTC.
 func (c *Client) Crons(ctx context.Context, accountID, script string) ([]string, error) {
-	got, err := c.scripts.Schedules.Get(ctx, script, cfworkers.ScriptScheduleGetParams{AccountID: cloudflare.F(accountID)})
+	got, err := c.scripts.Schedules.Get(ctx, script, cfworkers.ScriptScheduleGetParams{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}
@@ -314,9 +316,9 @@ func (c *Client) Crons(ctx context.Context, accountID, script string) ([]string,
 func (c *Client) SetCrons(ctx context.Context, accountID, script string, crons []string) error {
 	body := make([]cfworkers.ScriptScheduleUpdateParamsBody, len(crons))
 	for i, cron := range crons {
-		body[i] = cfworkers.ScriptScheduleUpdateParamsBody{Cron: cloudflare.F(cron)}
+		body[i] = cfworkers.ScriptScheduleUpdateParamsBody{Cron: sdk.String(cron)}
 	}
-	_, err := c.scripts.Schedules.Update(ctx, script, cfworkers.ScriptScheduleUpdateParams{AccountID: cloudflare.F(accountID), Body: body})
+	_, err := c.scripts.Schedules.Update(ctx, script, cfworkers.ScriptScheduleUpdateParams{AccountID: sdk.String(accountID), Body: body})
 	return err
 }
 

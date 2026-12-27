@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/alerting"
 	cfbilling "github.com/cloudflare/cloudflare-go/v7/billing"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -114,7 +114,7 @@ func NewClient(s *session.Session) *Client {
 
 // Periods returns the billing periods to read Usage of, the current one first, or none for an account whose usage Cloudflare does not report, such as one with an Enterprise contract. Of an account that replaced its subscription they are the newer one's.
 func (c *Client) Periods(ctx context.Context, accountID string) ([]Period, error) {
-	info, err := c.usage.GetAccountUsageInfoV1(ctx, cfbilling.UsageGetAccountUsageInfoV1Params{AccountID: cloudflare.F(accountID)})
+	info, err := c.usage.GetAccountUsageInfoV1(ctx, cfbilling.UsageGetAccountUsageInfoV1Params{AccountID: sdk.String(accountID)})
 	if err != nil {
 		return nil, err
 	}
@@ -163,13 +163,14 @@ func periods(anchor, first, last time.Time) []Period {
 
 // Usage returns what was used in p, one of Periods.
 func (c *Client) Usage(ctx context.Context, accountID string, p Period) (Usage, error) {
-	params := cfbilling.UsageGetAccountUsageV1Params{AccountID: cloudflare.F(accountID)}
+	params := cfbilling.UsageGetAccountUsageV1Params{AccountID: sdk.String(accountID)}
 	now := time.Now().UTC()
 	last := now.Truncate(day)
 	// Without dates it is the current period, by Cloudflare's own count.
 	if !p.Start.IsZero() && !p.End.After(now) {
 		last = p.End.Add(-day)
-		params.From, params.To = cloudflare.F(p.Start), cloudflare.F(last)
+		params.From.Value, params.From.Present = p.Start, true
+		params.To.Value, params.To.Present = last, true
 	}
 	rows, err := c.usage.GetAccountUsageV1(ctx, params)
 	if err != nil {
@@ -242,7 +243,7 @@ func (c *Client) Subscriptions(ctx context.Context, accountID string) ([]Subscri
 	list, seen := []Subscription{}, map[string]bool{}
 	for page := 1; ; page++ {
 		// The SDK takes the list for one without pages, which has 25 unless asked for more: fewer than an account has with a plan for each website.
-		found, err := c.subscriptions.Get(ctx, accounts.SubscriptionGetParams{AccountID: cloudflare.F(accountID)}, option.WithQuery("page", strconv.Itoa(page)), option.WithQuery("per_page", strconv.Itoa(subscriptionsPage)))
+		found, err := c.subscriptions.Get(ctx, accounts.SubscriptionGetParams{AccountID: sdk.String(accountID)}, option.WithQuery("page", strconv.Itoa(page)), option.WithQuery("per_page", strconv.Itoa(subscriptionsPage)))
 		if err != nil {
 			return nil, err
 		}
@@ -281,7 +282,7 @@ const historyPage = 50
 
 // History returns the account's whole billing history, the latest entry first.
 func (c *Client) History(ctx context.Context, accountID string) ([]Entry, error) {
-	found, err := session.All(ctx, c.history.ListAutoPaging(ctx, cfbilling.HistoryListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F[int64](historyPage)}))
+	found, err := session.All(ctx, c.history.ListAutoPaging(ctx, cfbilling.HistoryListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(historyPage)}))
 	if err != nil {
 		return nil, err
 	}

@@ -3,9 +3,9 @@ package access
 import (
 	"context"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // The types of lists rules can be about.
@@ -32,7 +32,7 @@ func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
 		if page > 1 {
 			return nil // Cloudflare gives all of them at once.
 		}
-		_, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(dst))
+		_, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {
@@ -61,7 +61,7 @@ func (c *Client) Postures(ctx context.Context, accountID string) ([]Posture, err
 		if page > 1 {
 			return nil // Cloudflare gives all of them at once.
 		}
-		_, err := c.postures.List(ctx, zero_trust.DevicePostureListParams{AccountID: cloudflare.F(accountID)}, option.WithResponseBodyInto(dst))
+		_, err := c.postures.List(ctx, zero_trust.DevicePostureListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(dst))
 		return err
 	})
 	if err != nil {

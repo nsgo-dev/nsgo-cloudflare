@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/user"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -311,9 +311,9 @@ func (c *Client) List(ctx context.Context, owner Owner) ([]Token, error) {
 		}
 		var err error
 		if owner == User {
-			_, err = c.users.List(ctx, user.TokenListParams{Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(float64(pageSize)), IncludeExpired: cloudflare.F(true)}, option.WithResponseBodyInto(&page))
+			_, err = c.users.List(ctx, user.TokenListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&page))
 		} else {
-			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: cloudflare.F(owner.AccountID), Page: cloudflare.F(float64(pageNum)), PerPage: cloudflare.F(float64(pageSize)), IncludeExpired: cloudflare.F(true)}, option.WithResponseBodyInto(&page))
+			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: sdk.String(owner.AccountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&page))
 		}
 		if err != nil {
 			return nil, err
@@ -402,7 +402,7 @@ func (c *Client) Roll(ctx context.Context, owner Owner, id string) (string, erro
 	if owner == User {
 		value, err = c.users.Value.Update(ctx, id, session.Once())
 	} else {
-		value, err = c.accounts.Value.Update(ctx, id, accounts.TokenValueUpdateParams{AccountID: cloudflare.F(owner.AccountID)}, session.Once())
+		value, err = c.accounts.Value.Update(ctx, id, accounts.TokenValueUpdateParams{AccountID: sdk.String(owner.AccountID)}, session.Once())
 	}
 	if err != nil {
 		return "", err
@@ -419,7 +419,7 @@ func (c *Client) Delete(ctx context.Context, owner Owner, id string) error {
 	if owner == User {
 		_, err = c.users.Delete(ctx, id)
 	} else {
-		_, err = c.accounts.Delete(ctx, id, accounts.TokenDeleteParams{AccountID: cloudflare.F(owner.AccountID)})
+		_, err = c.accounts.Delete(ctx, id, accounts.TokenDeleteParams{AccountID: sdk.String(owner.AccountID)})
 	}
 	return session.Gone(err)
 }
@@ -460,7 +460,7 @@ func (c *Client) Own(ctx context.Context, accountID string) (string, error) {
 	if !refused(err) {
 		return "", err
 	}
-	theirs, err := c.accounts.Verify(ctx, accounts.TokenVerifyParams{AccountID: cloudflare.F(accountID)})
+	theirs, err := c.accounts.Verify(ctx, accounts.TokenVerifyParams{AccountID: sdk.String(accountID)})
 	if err == nil {
 		return theirs.ID, nil
 	}
@@ -517,15 +517,15 @@ func (c *Client) Accounts(ctx context.Context) ([]Place, error) {
 
 // Zones returns the zones of the account, or with no ID every zone the session reaches, by name.
 func (c *Client) Zones(ctx context.Context, accountID string) ([]Place, error) {
-	q := zones.ZoneListParams{PerPage: cloudflare.F(50.0)}
+	q := zones.ZoneListParams{PerPage: sdk.Float(50.0)}
 	if accountID != "" {
-		q.Account = cloudflare.F(zones.ZoneListParamsAccount{ID: cloudflare.F(accountID)})
+		q.Account.Value, q.Account.Present = zones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
 	}
 	svc := zones.NewZoneService(c.s.Options()...)
 	var list []Place
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
-		q.Page = cloudflare.F(float64(pageNum))
+		q.Page = sdk.Float(float64(pageNum))
 		var page struct {
 			Result []struct {
 				ID      string `json:"id"`
@@ -575,7 +575,7 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Place, error) {
 
 // Zone returns one zone.
 func (c *Client) Zone(ctx context.Context, id string) (Place, error) {
-	z, err := zones.NewZoneService(c.s.Options()...).Get(ctx, zones.ZoneGetParams{ZoneID: cloudflare.F(id)})
+	z, err := zones.NewZoneService(c.s.Options()...).Get(ctx, zones.ZoneGetParams{ZoneID: sdk.String(id)})
 	if err != nil {
 		return Place{}, err
 	}

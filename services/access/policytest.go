@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // PolicyTest is what a policy does with the people who signed in to the account's applications before.
@@ -61,7 +61,7 @@ func (c *Client) TestPolicy(ctx context.Context, accountID string, p Policy, pro
 		}
 		if t.Status != "processing" {
 			found, err := allFields(ctx, func(page int64, dst any) error {
-				_, err := c.tested.List(ctx, id, zero_trust.AccessApplicationPolicyTestUserListParams{AccountID: cloudflare.F(accountID), PerPage: cloudflare.F(int64(testedPage)), Page: cloudflare.F(page)}, option.WithResponseBodyInto(dst))
+				_, err := c.tested.List(ctx, id, zero_trust.AccessApplicationPolicyTestUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(testedPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(dst))
 				return err
 			})
 			if err != nil {

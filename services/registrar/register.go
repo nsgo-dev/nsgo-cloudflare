@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	cloudflare "github.com/cloudflare/cloudflare-go/v7"
 	cfregistrar "github.com/cloudflare/cloudflare-go/v7/registrar"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -31,7 +31,7 @@ type Terms struct {
 func (c *Client) Terms(ctx context.Context, accountID, name string) (Terms, error) {
 	usual := Terms{MinYears: 1, MaxYears: 10}
 	_, extension, _ := strings.Cut(name, ".")
-	found, err := c.registrar.Extensions.Get(ctx, extension, cfregistrar.ExtensionGetParams{AccountID: cloudflare.F(accountID)})
+	found, err := c.registrar.Extensions.Get(ctx, extension, cfregistrar.ExtensionGetParams{AccountID: sdk.String(accountID)})
 	switch {
 	case session.KindOf(err) == session.KindNotFound:
 		return usual, nil
@@ -149,9 +149,9 @@ func (c *Client) Register(ctx context.Context, accountID string, o Order) (Purch
 	case now[0] != o.Offer || !o.Offer.Available || o.Total() == "":
 		return Purchase{}, &ChangedError{now[0]}
 	}
-	params := cfregistrar.RegistrationNewParams{AccountID: cloudflare.F(accountID), DomainName: cloudflare.F(o.Offer.Name), Years: cloudflare.F(int64(o.Years)), AutoRenew: cloudflare.F(o.AutoRenew)}
+	params := cfregistrar.RegistrationNewParams{AccountID: sdk.String(accountID), DomainName: sdk.String(o.Offer.Name), Years: sdk.Int(int64(o.Years)), AutoRenew: sdk.Bool(o.AutoRenew)}
 	if o.Public {
-		params.PrivacyMode = cloudflare.F(cfregistrar.RegistrationNewParamsPrivacyModeOff)
+		params.PrivacyMode.Value, params.PrivacyMode.Present = cfregistrar.RegistrationNewParamsPrivacyModeOff, true
 	}
 	w, err := c.registrar.Registrations.New(ctx, params, session.Once())
 	if err == nil {
@@ -228,7 +228,7 @@ func (c *Client) Underway(ctx context.Context, accountID, name string) (*Purchas
 
 // registration is the last registration of name, nil when there was none.
 func (c *Client) registration(ctx context.Context, accountID, name string) (*cfregistrar.WorkflowStatus, error) {
-	w, err := c.registrar.RegistrationStatus.Get(ctx, name, cfregistrar.RegistrationStatusGetParams{AccountID: cloudflare.F(accountID)})
+	w, err := c.registrar.RegistrationStatus.Get(ctx, name, cfregistrar.RegistrationStatusGetParams{AccountID: sdk.String(accountID)})
 	// The API's reference has the words of this refusal and not its status.
 	if e, ok := session.AsAPIError(err); ok && (e.Status == http.StatusNotFound || slices.ContainsFunc(e.Problems, func(p session.Problem) bool { return strings.HasPrefix(p.Message, "No workflow found") })) {
 		return nil, nil
