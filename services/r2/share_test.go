@@ -208,6 +208,9 @@ func TestLinkPhone(t *testing.T) {
 
 // TestLookShare hands the public link of an object to another app on a phone, and saves how the button looks, as TestLook does.
 func TestLookShare(t *testing.T) {
+	if on := nsgotest.Target(); on != "" && on != "ios" && on != "android" {
+		t.Skip("only a phone has the button")
+	}
 	app := start(t, cftest.Demo(), 360, func(e *core.Environment) { e.OS, e.Idiom = core.OSIOS, core.IdiomPhone })
 	app.WaitFor("id:bucket-acme-assets", 5*time.Second)
 	app.Press("id:bucket-acme-assets")
