@@ -303,7 +303,7 @@ func (f *flagForm) fields(cx *core.Scope, old Flag) []core.Node {
 			return list
 		}}})
 	if old.Key == "" {
-		fields = append(fields, ui.FormRow{Title: locales.Enabled(cx), Control: ui.Switch{Label: locales.Enabled(cx), Checked: f.enabled.Get, OnChange: f.enabled.Set, TestID: "flag-on"}})
+		fields = append(fields, kit.Toggle{Title: locales.Enabled(cx), Value: f.enabled, TestID: "flag-on"})
 	}
 	return fields
 }

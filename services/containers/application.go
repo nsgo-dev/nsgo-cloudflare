@@ -121,6 +121,8 @@ func (d *detail) screen(cx *core.Scope) base.NavPage {
 func (d *detail) overview(cx *core.Scope) core.Node {
 	return kit.Async[Application]{Resource: d.app, Then: func(cx *core.Scope, get func() Application) core.Node {
 		row := func(title string, value func() string) core.Node { return ui.FormRow{Title: title, Value: value} }
+		// Its processors, memory and disk are too long to stand beside the title on a phone.
+		size := func() string { a := get(); return sizeText(cx, a.Type, a.CPU, a.Memory, a.Disk) }
 		return kit.Scroll(
 			core.Show{When: func() bool { return len(get().Problems) > 0 }, Then: func(cx *core.Scope) core.Node {
 				return core.Dynamic(func(cx *core.Scope) core.Node { return problems(cx, get().Problems) })
@@ -135,7 +137,9 @@ func (d *detail) overview(cx *core.Scope) core.Node {
 				core.Show{When: func() bool { return get().Version > 0 }, Then: func(cx *core.Scope) core.Node {
 					return row(locales.Version(cx), func() string { return kit.Count(cx, float64(get().Version)) })
 				}},
-				ui.FormRow{Title: locales.Size(cx), DetailFunc: func() string { a := get(); return sizeText(cx, a.Type, a.CPU, a.Memory, a.Disk) }},
+				core.Show{When: func() bool { a := get(); return a.CPU == 0 && a.Memory == 0 && a.Disk == 0 }, Then: func(*core.Scope) core.Node {
+					return row(locales.Size(cx), size)
+				}, Else: func(*core.Scope) core.Node { return ui.FormRow{Title: locales.Size(cx), DetailFunc: size} }},
 				row(locales.Logs(cx), func() string { return kit.OnOff(cx, get().Logs) }),
 				row(locales.Created(cx), func() string { return kit.Time(cx, get().Created) }),
 				row(locales.Changed(cx), func() string { return kit.Time(cx, get().Updated) }),

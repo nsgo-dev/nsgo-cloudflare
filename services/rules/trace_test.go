@@ -74,6 +74,7 @@ func TestTrace(t *testing.T) {
 		app.Clear("id:trace-country")
 		app.Press("id:trace-run")
 		app.WaitFor("id:trace-step >> text:Careers moved", wait)
+		app.Find("id:trace-step >> text:Redirect")
 		app.Find("id:trace-group >> text:Request headers")
 		if app.Exists("text:Old shop to the new one") || app.Exists("text:Lost pages") {
 			t.Error("rules that did not match show")

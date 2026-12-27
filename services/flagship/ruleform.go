@@ -263,7 +263,7 @@ func (f *ruleForm) fields(cx *core.Scope) []core.Node {
 	portion.Rule = locales.BadShare(cx)
 	return []core.Node{kit.Field{Label: locales.When(cx), Control: conditions},
 		kit.Field{Label: locales.Serve(cx), Control: ui.Select[string]{Options: serves, Value: f.serve.Get, OnChange: f.serve.Set, Label: locales.Serve(cx), Placeholder: locales.ChooseVariation(cx), Style: wide, TestID: "rule-serve"}},
-		ui.FormRow{Title: locales.OnlyPart(cx), Control: ui.Switch{Label: locales.OnlyPart(cx), Checked: f.part.Get, OnChange: f.part.Set, TestID: "rule-part"}},
+		kit.Toggle{Title: locales.OnlyPart(cx), Value: f.part, TestID: "rule-part"},
 		core.Show{When: f.part.Get, Then: func(cx *core.Scope) core.Node {
 			fields := []core.Node{core.HStack(core.Style{Gap: 12, AlignItems: core.AlignStart}, core.VStack(share(2), portion), core.VStack(share(3), kit.TextField(locales.ShareBy(cx), f.by, ui.Input{Placeholder: TargetingKey, TestID: "rule-by"})))}
 			// The shares of an experiment's rules add up, which one rule alone does not show.

@@ -88,6 +88,9 @@ regionSeas: "Southeast Asia"
 regionNeas: "Northeast Asia"
 regionOc: "Oceania"
 regionAll: "All data centers (Enterprise)"
+comma:
+  message: ", "
+  description: "Stands between the regions of a list."
 asks: "Request"
 interval: "Interval"
 everySeconds:

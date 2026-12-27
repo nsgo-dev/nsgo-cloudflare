@@ -98,10 +98,10 @@ func TestFindRequests(t *testing.T) {
 
 // TestFindFailed names what could not be read, finds the rest all the same, and tries again when asked.
 func TestFindFailed(t *testing.T) {
-	s, refuse := cftest.Demo(), true
+	s, fail := cftest.Demo(), true
 	s.Handle("GET /accounts/{account}/queues", func(r *cftest.Request) cftest.Response {
-		if refuse {
-			return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+		if fail {
+			return cftest.Refuse(http.StatusBadRequest, 8000000, "An unknown error occurred")
 		}
 		return cftest.Page(r, []map[string]any{{"queue_id": "5e1f3c6f0e5c4c5a9d1b7a2f8c3e4d5a", "queue_name": "late-queue"}})
 	})
@@ -111,13 +111,29 @@ func TestFindFailed(t *testing.T) {
 	if text := app.WaitFor("id:finder-failed", wait).Text; text != "Could not load Queues" {
 		t.Errorf("it says %q", text)
 	}
-	app.Post(func() { refuse = false })
+	app.Post(func() { fail = false })
 	app.Press("id:finder-retry")
 	app.WaitForGone("id:finder-failed", wait)
 	app.Back()
 	app.WaitForGone("id:finder", wait)
 	search(app, "late")
 	app.WaitFor("role:option late-queue", wait)
+}
+
+// TestFindRefused names what the token may not read, without offering to try again.
+func TestFindRefused(t *testing.T) {
+	s := cftest.Demo()
+	s.Handle("GET /accounts/{account}/queues", func(*cftest.Request) cftest.Response {
+		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
+	})
+	app := start(t, 360, console.View{Session: s.Session(), Services: console.Services()})
+	search(app, "acme-api")
+	if text := app.WaitFor("id:finder-refused", wait).Text; text != "No access to Queues" {
+		t.Errorf("it says %q", text)
+	}
+	if app.Exists("id:finder-failed") || app.Exists("id:finder-retry") {
+		t.Error("a refusal can be tried again")
+	}
 }
 
 // TestFindElsewhere switches to the account of a pasted address, and says so when that is out of reach.

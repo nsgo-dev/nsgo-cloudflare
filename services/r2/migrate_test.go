@@ -205,6 +205,7 @@ func TestSippySettings(t *testing.T) {
 		app.ScrollIntoView("id:sippy-on")
 		app.Press("id:sippy-on")
 		app.WaitFor("id:sippy-form", 5*time.Second)
+		app.Find("id:sippy-form-submit >> text:Turn on")
 		app.Press("id:from-provider")
 		app.WaitFor("id:provider-gcs", 5*time.Second)
 		if app.Exists("id:provider-r2") {
@@ -245,6 +246,7 @@ func TestSippySettings(t *testing.T) {
 		if app.Find("id:from-service-account").Text != "" || app.Find("id:from-bucket").Text != "acme-old" {
 			t.Error("the form does not start with the source alone")
 		}
+		app.Find("id:sippy-form-submit >> text:Save")
 		app.Press("id:sippy-form-cancel")
 		app.WaitForGone("id:sippy-form", 5*time.Second)
 		app.ScrollIntoView("id:sippy-off")

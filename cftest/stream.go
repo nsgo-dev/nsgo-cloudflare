@@ -95,7 +95,7 @@ func streamData(s *Server) {
 	broken := begin(add("holiday-photos.zip", 0, demoTime.Add(-9*24*time.Hour)), "error")
 	broken["status"] = object{"state": "error", "step": "encoding", "pctComplete": "", "errorReasonCode": "ERR_NON_VIDEO", "errorReasonText": "The file was not recognized as a valid video file."}
 	broken["thumbnail"], broken["size"] = "", 48_200_000
-	recorded := add("Studio A 17 Dec 26 09:02 UTC", 5400, demoTime.Add(-6*24*time.Hour))
+	recorded := add("Studio A 25 Nov 26 09:02 UTC", 5400, demoTime.Add(-6*24*time.Hour))
 	recorded["liveInput"] = studio["uid"]
 	launch := add("Product launch", 96.5, demoTime.Add(-30*time.Hour))
 	launch["meta"].(object)["campaign"] = "winter"

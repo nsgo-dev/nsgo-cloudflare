@@ -144,7 +144,7 @@ func (c *clientCertificates) info(cx *core.Scope, one ClientCertificate) core.No
 	if one.PEM != "" {
 		sections = append(sections, pemText(cx, c.cx, locales.Certificate(cx), "client-pem", kit.FileName(one.Name, "client")+".pem", func() string { return one.PEM }, kit.CopyButton(cx, locales.Certificate(cx), func() string { return one.PEM })))
 	}
-	info := kit.Info{Open: c.open, Title: clientName(cx, one), TestID: "client", Children: sections}
+	info := kit.Info{Open: c.open, Title: clientName(cx, one), Width: pemWidth, TestID: "client", Children: sections}
 	if one.Status == ClientRevoked {
 		info.Children = append(info.Children, ui.Button{Text: locales.Restore(cx), Variant: ui.ButtonSecondary, Busy: c.restoring.Busy, TestID: "restore-client", OnPress: func() {
 			c.restoring.Run(func(ctx context.Context) error { return c.client.RestoreClientCertificate(ctx, c.zoneID, one.ID) }, func() {

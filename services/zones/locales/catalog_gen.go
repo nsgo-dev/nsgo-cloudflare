@@ -1042,7 +1042,7 @@ Upload certificate
 Upload
 Replace certificate
 Certificate chain
-Completed for the most browsers
+Completed for most browsers
 Completed, as short as possible
 Served as uploaded
 A certificate as PEM text that is valid for 14 more days
@@ -1054,7 +1054,7 @@ HTTPS fails for its hosts unless another certificate covers them.
 Client certificates
 Client certificate
 Only a firewall rule turns away requests without a valid one.
-Hosts that ask for one
+Hosts that ask for a certificate
 None
 Names of this website without a wildcard, such as api.example.com
 These hosts were changed elsewhere. Refresh, then try again.
@@ -1324,7 +1324,7 @@ IPv6 兼容
 Tor 洋葱路由
 健康检查
 没有健康检查
-健康检查需要付费计划
+健康检查需要付费套餐
 添加检查
 编辑检查
 地址
@@ -1452,11 +1452,11 @@ AI 搜索
 速度指数
 可交互时间
 首字节时间
-计划
-Cloudflare 没有给出此网站可用的计划
-当前计划
+套餐
+Cloudflare 没有给出此网站可用的套餐
+当前套餐
 下次扣款
-在 Cloudflare 控制台更改计划
+在 Cloudflare 控制台更改套餐
 更改会向账户收费
 此网站不能选择
 按合同
@@ -4012,7 +4012,7 @@ func Chain(cx *core.Scope) string { return textFor(cx, textChain) }
 // Chain is the package's Chain in the language of msgs.
 func (msgs Messages) Chain() string { return msgs.text(textChain) }
 
-// BundleCompatible says "Completed for the most browsers"
+// BundleCompatible says "Completed for most browsers"
 // in the language the app shows under cx.
 func BundleCompatible(cx *core.Scope) string { return textFor(cx, textBundleCompatible) }
 
@@ -4184,7 +4184,7 @@ func ClientFooter(cx *core.Scope) string { return textFor(cx, textClientFooter) 
 // ClientFooter is the package's ClientFooter in the language of msgs.
 func (msgs Messages) ClientFooter() string { return msgs.text(textClientFooter) }
 
-// ClientHosts says "Hosts that ask for one"
+// ClientHosts says "Hosts that ask for a certificate"
 // in the language the app shows under cx.
 func ClientHosts(cx *core.Scope) string { return textFor(cx, textClientHosts) }
 

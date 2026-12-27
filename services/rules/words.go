@@ -39,6 +39,41 @@ func phaseName(cx *core.Scope, p Phase) string {
 	return string(p)
 }
 
+// actionText is what a rule that ran does, in Cloudflare's own word for an action this package does not know.
+func actionText(cx *core.Scope, action string) string {
+	switch action {
+	case actionRedirect:
+		return locales.ActionRedirect(cx)
+	case actionRewrite:
+		return locales.ActionRewrite(cx)
+	case actionRoute:
+		return locales.Origin(cx)
+	case actionCache:
+		return locales.Cache(cx)
+	case actionConfigure:
+		return locales.Configuration(cx)
+	case actionCompress:
+		return locales.Compression(cx)
+	case actionAnswer:
+		return locales.CustomErrors(cx)
+	case "block":
+		return locales.ActionBlock(cx)
+	case "managed_challenge":
+		return locales.PageManaged(cx)
+	case "js_challenge":
+		return locales.PageNonInteractive(cx)
+	case "challenge":
+		return locales.PageInteractive(cx)
+	case "log":
+		return locales.ActionLog(cx)
+	case "skip":
+		return locales.ActionSkip(cx)
+	case "execute":
+		return locales.ActionExecute(cx)
+	}
+	return strings.ReplaceAll(action, "_", " ")
+}
+
 // configName is what a setting of configuration rules is called.
 func configName(cx *core.Scope, name string) string {
 	switch name {

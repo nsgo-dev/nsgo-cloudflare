@@ -295,7 +295,8 @@ const secretExpiry = 5 * time.Minute
 // secret is the dialog with a new item's secret, and forgets it when the user is done. Only its button closes it, for a stray Escape would lose the secret for good.
 func (p *page) secret(cx *core.Scope) core.Node {
 	line := func(label, testID string, text func() string, copy core.Node) core.Node {
-		return kit.Field{Label: label, Control: core.HStack(core.Style{Gap: 8, Padding: core.Edges{Left: 10, Right: 4, Top: 4, Bottom: 4}, Background: ui.ColorInset, CornerRadius: ui.RadiusControl},
+		// Any more room at the sides would break the 32 characters of an ID on a phone.
+		return kit.Field{Label: label, Control: core.HStack(core.Style{Gap: 4, Padding: core.Edges{Left: 8, Right: 4, Top: 4, Bottom: 4}, Background: ui.ColorInset, CornerRadius: ui.RadiusControl},
 			core.Text{ContentFunc: text, Label: label, Selectable: core.SelectableOn, TestID: testID, Style: ui.TypeCode.Merge(core.Style{FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}, copy)}
 	}
 	id := func() string { return p.made.Get().ID }

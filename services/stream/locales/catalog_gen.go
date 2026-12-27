@@ -416,7 +416,7 @@ Connected
 Reconnecting
 Disconnected
 Broadcast to it
-Who has a key can broadcast.
+Anyone with a key can broadcast.
 Show keys
 Hide keys
 Copied
@@ -1885,14 +1885,14 @@ func Broadcast(cx *core.Scope) string { return textFor(cx, textBroadcast) }
 // Broadcast is the package's Broadcast in the language of msgs.
 func (msgs Messages) Broadcast() string { return msgs.text(textBroadcast) }
 
-// Keys says "Who has a key can broadcast."
+// Keys says "Anyone with a key can broadcast."
 // in the language the app shows under cx.
 func Keys(cx *core.Scope) string { return textFor(cx, textKeys) }
 
 // Keys is the package's Keys in the language of msgs.
 func (msgs Messages) Keys() string { return msgs.text(textKeys) }
 
-// KeysFrom says "Who has a key can broadcast. Rotated {time}."
+// KeysFrom says "Anyone with a key can broadcast. Rotated {time}."
 // in the language the app shows under cx.
 func KeysFrom(cx *core.Scope, time_ string) string { return For(cx).KeysFrom(time_) }
 
@@ -1928,7 +1928,7 @@ func (msgs Messages) KeysFrom(time_ string) string {
 		}
 		switch lang {
 		case "", "en":
-			return "Who has a key can broadcast. Rotated " + msgs.arg(time_) + "."
+			return "Anyone with a key can broadcast. Rotated " + msgs.arg(time_) + "."
 		case "zh-Hans":
 			return "持有密钥的人都可以推流。上次轮换：" + time_ + "。"
 		}

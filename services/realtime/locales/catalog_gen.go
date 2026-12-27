@@ -147,8 +147,8 @@ var textsEn = i18n.NewTextLines(`
 Realtime
 SFU apps
 TURN keys
-Filter SFU apps
-Filter TURN keys
+Search SFU apps
+Search TURN keys
 No SFU apps yet
 No TURN keys yet
 Nothing matches
@@ -182,8 +182,8 @@ var textsZhHans = i18n.NewTextLines(`
 Realtime
 SFU 应用
 TURN 密钥
-筛选 SFU 应用
-筛选 TURN 密钥
+搜索 SFU 应用
+搜索 TURN 密钥
 尚无 SFU 应用
 尚无 TURN 密钥
 没有匹配项
@@ -354,14 +354,14 @@ func Keys(cx *core.Scope) string { return textFor(cx, textKeys) }
 // Keys is the package's Keys in the language of msgs.
 func (msgs Messages) Keys() string { return msgs.text(textKeys) }
 
-// FilterApps says "Filter SFU apps"
+// FilterApps says "Search SFU apps"
 // in the language the app shows under cx.
 func FilterApps(cx *core.Scope) string { return textFor(cx, textFilterApps) }
 
 // FilterApps is the package's FilterApps in the language of msgs.
 func (msgs Messages) FilterApps() string { return msgs.text(textFilterApps) }
 
-// FilterKeys says "Filter TURN keys"
+// FilterKeys says "Search TURN keys"
 // in the language the app shows under cx.
 func FilterKeys(cx *core.Scope) string { return textFor(cx, textFilterKeys) }
 

@@ -417,7 +417,7 @@ func (p *page) addresses(cx *core.Scope, of func() watching) (section, dialog co
 	dialog = kit.Form{Open: open, Title: locales.Sign(cx), Action: locales.Create(cx), TestID: "sign-form",
 		Fields: []core.Node{
 			kit.Field{Label: locales.WorksFor(cx), Control: ui.Select[time.Duration]{Options: options, Value: life.Get, OnChange: life.Set, Label: locales.WorksFor(cx), Style: core.Style{Width: core.Pct(100)}, TestID: "sign-life"}},
-			ui.FormRow{Title: locales.OpensDownloads(cx), Control: ui.Switch{Label: locales.OpensDownloads(cx), Checked: downloads.Get, OnChange: downloads.Set, TestID: "sign-downloads"}},
+			kit.Toggle{Title: locales.OpensDownloads(cx), Value: downloads, TestID: "sign-downloads"},
 		},
 		Submit: func() func(ctx context.Context) error {
 			id, until, too := core.Untracked(cx, of).id, time.Now().Add(min(life.GetUntracked(), 24*time.Hour-time.Minute)), downloads.GetUntracked()

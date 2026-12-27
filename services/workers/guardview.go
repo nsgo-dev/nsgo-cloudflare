@@ -62,7 +62,7 @@ func (g *guard) section(cx *core.Scope, line core.Style) core.Node {
 			}), core.Show{When: func() bool { return !own() }, Then: func(cx *core.Scope) core.Node {
 				return ui.FormRow{Title: locales.RequireSignIn(cx), Variant: ui.FormRowAccent, OnPress: g.show, TestID: "add-guard"}
 			}}}
-		}}
+		}}.Render(cx)
 	})}}
 }
 

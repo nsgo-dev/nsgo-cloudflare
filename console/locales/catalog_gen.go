@@ -57,6 +57,7 @@ var Parameters = map[string][]string{
 	"NotAccepted": {"detail"},
 	"FindLoading": {"names"},
 	"FindFailed":  {"names"},
+	"FindRefused": {"names"},
 	"OpenAddress": {"name"},
 }
 
@@ -69,6 +70,7 @@ type Translation struct {
 	NotAccepted func(detail string) string
 	FindLoading func(names string) string
 	FindFailed  func(names string) string
+	FindRefused func(names string) string
 	OpenAddress func(name string) string
 }
 
@@ -547,6 +549,7 @@ func init() {
 		i18n.MessageSpec{Key: "notAccepted", Params: []i18n.Param{{Name: "detail", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "findLoading", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "findFailed", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
+		i18n.MessageSpec{Key: "findRefused", Params: []i18n.Param{{Name: "names", Kind: i18n.ParamString}}},
 		i18n.MessageSpec{Key: "openAddress", Params: []i18n.Param{{Name: "name", Kind: i18n.ParamString}}},
 	)
 }
@@ -589,6 +592,9 @@ func Supply(lang string, t Translation) {
 	}
 	if t.FindFailed != nil {
 		s.FindFailed = t.FindFailed
+	}
+	if t.FindRefused != nil {
+		s.FindRefused = t.FindRefused
 	}
 	if t.OpenAddress != nil {
 		s.OpenAddress = t.OpenAddress
@@ -1363,6 +1369,51 @@ func (msgs Messages) FindFailed(names string) string {
 			return "Could not load " + msgs.arg(names)
 		case "zh-Hans":
 			return "加载失败：" + names
+		}
+	}
+}
+
+// FindRefused says "No access to {names}"
+// in the language the app shows under cx.
+//
+// names are services that the credentials may not read, such as Workers and Queues.
+func FindRefused(cx *core.Scope, names string) string { return For(cx).FindRefused(names) }
+
+// FindRefused is the package's FindRefused in the language of msgs.
+func (msgs Messages) FindRefused(names string) string {
+	if i18n.IsPseudo(msgs.lang) {
+		return i18n.Pseudo(msgs.lang, Messages{lang: Source, mark: true}.FindRefused(names))
+	}
+	s := supplied.Load()
+	for lang := msgs.lang; ; lang = i18n.Parent(lang) {
+		if lang != "" {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(lang, msgs.hc, "findRefused", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[lang].FindRefused; f != nil {
+					return f(names)
+				}
+			}
+		} else {
+			if msgs.overlay != nil {
+				if t, ok := msgs.overlay.Format(Source, msgs.hc, "findRefused", names); ok {
+					return t
+				}
+			}
+			if s != nil {
+				if f := (*s)[Source].FindRefused; f != nil {
+					return f(names)
+				}
+			}
+		}
+		switch lang {
+		case "", "en":
+			return "No access to " + msgs.arg(names)
+		case "zh-Hans":
+			return "无权访问：" + names
 		}
 	}
 }

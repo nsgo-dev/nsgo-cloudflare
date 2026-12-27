@@ -226,7 +226,15 @@ func (f *finder) Render(cx *core.Scope) core.Node {
 			OnSelect: func(id string) { core.Untracked(cx, func() bool { f.choose(id); return true }) }}}
 }
 
-// footer says which lists are still on their way, and which could not be read.
+// denied reports whether Cloudflare refused the list, which asking again does not change.
+func (l list) denied() bool {
+	kind := session.KindOf(l.err)
+	return l.err != nil && (kind == session.KindForbidden || kind == session.KindSignedOut)
+}
+
+func (l list) failed() bool { return l.err != nil && !l.denied() }
+
+// footer says which lists are still on their way, which Cloudflare refused, and which could not be read.
 func (f *finder) footer(cx *core.Scope) core.Node {
 	names := func(which func(list) bool) string {
 		var names []string
@@ -238,7 +246,7 @@ func (f *finder) footer(cx *core.Scope) core.Node {
 		return i18n.FormatList(cx.Env().Language(), names, i18n.Conjunction, i18n.ShortWidth)
 	}
 	loading := func() string { return names(func(l list) bool { return l.loading }) }
-	failed := func() string { return names(func(l list) bool { return l.err != nil }) }
+	denied, failed := func() string { return names(list.denied) }, func() string { return names(list.failed) }
 	line := func(text func() string, id string, children ...core.Node) core.Node {
 		return core.HStack(core.Style{Gap: 8, AlignItems: core.AlignCenter, Padding: core.Symmetric(8, 18), Borders: core.Edges{Top: 1}, BorderColor: ui.ColorLine, FlexShrink: core.NoShrink},
 			append([]core.Node{core.Text{ContentFunc: text, TestID: id, MaxLines: 2, LiveRegion: core.LiveRegionPolite, Style: ui.TypeCaption.Merge(core.Style{Color: core.ColorTextMuted, FlexGrow: 1, FlexShrink: core.Shrink(1), MinWidth: core.Pt(0)})}}, children...)...)
@@ -247,9 +255,12 @@ func (f *finder) footer(cx *core.Scope) core.Node {
 		core.Show{When: func() bool { return loading() != "" }, Then: func(cx *core.Scope) core.Node {
 			return line(func() string { return locales.FindLoading(cx, loading()) }, "finder-loading")
 		}},
+		core.Show{When: func() bool { return denied() != "" }, Then: func(cx *core.Scope) core.Node {
+			return line(func() string { return locales.FindRefused(cx, denied()) }, "finder-refused")
+		}},
 		core.Show{When: func() bool { return failed() != "" }, Then: func(cx *core.Scope) core.Node {
 			return line(func() string { return locales.FindFailed(cx, failed()) }, "finder-failed", ui.Button{Text: locales.Retry(cx), Variant: ui.ButtonGhost, TestID: "finder-retry", OnPress: func() {
-				f.load(core.Untracked(cx, f.account).ID, func(l list, _ bool) bool { return l.err != nil })
+				f.load(core.Untracked(cx, f.account).ID, func(l list, _ bool) bool { return l.failed() })
 			}})
 		}})
 }

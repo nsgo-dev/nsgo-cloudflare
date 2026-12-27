@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -153,7 +154,7 @@ func (d *detail) sections(cx *core.Scope, addresses core.Node, file func(address
 			ui.FormRow{Title: locales.State(cx), Control: stateBadge(cx, d.now), DetailFunc: func() string { return d.now().Problem }},
 			while(func(v Video) bool { return v.Length > 0 }, locales.Length(cx), func(v Video) string { return clock(v.Length) }),
 			while(func(v Video) bool { return v.Width > 0 && v.Height > 0 }, locales.Dimensions(cx), func(v Video) string {
-				return kit.Count(cx, float64(v.Width)) + " × " + kit.Count(cx, float64(v.Height))
+				return strconv.Itoa(v.Width) + " × " + strconv.Itoa(v.Height)
 			}),
 			while(func(v Video) bool { return v.Size > 0 }, locales.Size(cx), func(v Video) string { return kit.Bytes(cx, float64(v.Size)) }),
 			while(func(v Video) bool { return true }, locales.Created(cx), func(v Video) string { return kit.Time(cx, v.Created) }),
@@ -236,7 +237,7 @@ func (d *detail) form(cx *core.Scope) core.Node {
 		return kit.Form{Open: d.editing, Title: locales.EditVideo(cx), TestID: "video-form", Reload: d.video.Refetch,
 			Fields: []core.Node{
 				kit.TextField(locales.Name(cx), d.name, ui.Input{AutoFocus: true, TestID: "video-name"}),
-				ui.FormRow{Title: locales.SignedOnly(cx), Detail: locales.SignedText(cx), Control: ui.Switch{Label: locales.SignedOnly(cx), Checked: d.signed.Get, OnChange: d.signed.Set, TestID: "video-signed"}},
+				kit.Toggle{Title: locales.SignedOnly(cx), Detail: locales.SignedText(cx), Value: d.signed, TestID: "video-signed"},
 				originsField(cx, d.origins, "video-origins"),
 			},
 			Valid: func() bool {

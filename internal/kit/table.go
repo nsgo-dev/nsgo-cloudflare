@@ -29,6 +29,8 @@ type Column[T any] struct {
 	Lines int
 	// Trailing keeps the column at the row's end when the row stacks, as for a status; the others go under the first one, on one line.
 	Trailing bool
+	// Blank says that Cell has nothing for an item, so that a Trailing column takes no room at the end of its stacked row.
+	Blank func(T) bool
 	// Wide leaves the column out when the row stacks.
 	Wide bool
 	// Compare, when set, lets the user sort the rows by the column, and is negative where a comes before b: ByText, ByNumber and ByTime make one. It is for a table whose rows are all there, and whose own order means nothing.
@@ -146,6 +148,9 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 	}
 	for _, c := range t.Columns {
 		to := column{title: c.Title, lines: max(c.Lines, 1), width: c.Width, flex: c.Flex, mono: c.Mono, end: c.End, trailing: c.Trailing, wide: c.Wide, sorts: c.Compare != nil}
+		if c.Blank != nil {
+			to.blank = func(i int) bool { return c.Blank(at(i)) }
+		}
 		if c.Text != nil {
 			to.text = func(i int) string { return c.Text(at(i)) }
 		}
@@ -161,7 +166,7 @@ func (t Table[T]) Render(cx *core.Scope) core.Node {
 type table struct {
 	columns []column
 	count   func() int
-	// key, open, name, acts and a column's text and draw are for the row at an index, and read the rows; they are nil where the Table has none.
+	// key, open, name, acts and a column's text, draw and blank are for the row at an index, and read the rows; they are nil where the Table has none.
 	key           func(i int) string
 	open          func(i int)
 	name          func(i int) string
@@ -178,6 +183,7 @@ type column struct {
 	title                     string
 	text                      func(i int) string
 	draw                      func(cx *core.Scope, index func() int) core.Node
+	blank                     func(i int) bool
 	width                     core.Points
 	flex                      float32
 	lines                     int
@@ -449,7 +455,9 @@ func (t table) stackedRow(cx *core.Scope, index func() int) []core.Node {
 		case c.wide:
 		case c.trailing:
 			// A badge aligns itself to its line's start; the box puts it in the row's middle.
-			end = append(end, core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{c.cell(cx, index, muted)}})
+			end = append(end, core.Show{When: func() bool { return c.blank == nil || !c.blank(index()) }, Then: func(cx *core.Scope) core.Node {
+				return core.View{Style: core.Style{FlexShrink: core.NoShrink}, Children: []core.Node{c.cell(cx, index, muted)}}
+			}})
 		case c.draw != nil:
 			under = append(under, c.draw(cx, index))
 		default:

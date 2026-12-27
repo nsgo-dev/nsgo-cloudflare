@@ -164,6 +164,3 @@ defaultNow:
 variationsChanged: "Variants changed"
 rulesChanged: "Rules changed"
 descriptionChanged: "Description changed"
-listTwo:
-  message: "{a}, {b}"
-  description: "Several changes made at once, such as: Turned on, Rules changed."

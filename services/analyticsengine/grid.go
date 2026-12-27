@@ -22,6 +22,9 @@ type grid struct {
 // cellPadding is the room at a cell's sides, both together.
 const cellPadding core.Points = 24
 
+// slack is what a column gets over the estimate of its text, which would lose its end for a fraction of a point.
+const slack core.Points = 4
+
 // Render implements core.Node.
 func (g grid) Render(cx *core.Scope) core.Node {
 	width := core.NewSignal(cx, core.Points(0))
@@ -87,7 +90,7 @@ func (g grid) layout(total core.Points) []datatable.Column {
 			width = max(width, textWidth(line(row[i])))
 		}
 		// A query may answer two columns of one name.
-		columns[i] = datatable.Column{Key: strconv.Itoa(i), Title: column.Name, Width: min(max(width+cellPadding, 72), 300), FitPadding: cellPadding}
+		columns[i] = datatable.Column{Key: strconv.Itoa(i), Title: column.Name, Width: min(max(width+cellPadding+slack, 72), 300), FitPadding: cellPadding}
 		if column.Numeric() {
 			columns[i].Align = datatable.AlignEndColumn
 		}

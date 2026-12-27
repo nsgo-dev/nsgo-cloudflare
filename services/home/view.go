@@ -190,25 +190,25 @@ func (v View) websites(cx *core.Scope, client *Client, p *part) {
 		}
 		for _, w := range l {
 			if !w.Active() {
-				s.items = append(s.items, item{id: w.ID, name: w.Name, why: status(cx, w), variant: ui.BadgeWarn})
+				why, variant := status(cx, w)
+				s.items = append(s.items, item{id: w.ID, name: w.Name, why: why, variant: variant})
 			}
 		}
 		return s, ok
 	}
 }
 
-func status(cx *core.Scope, w Website) string {
-	switch w.Status {
-	case zones.StatusInitializing:
-		return locales.Initializing(cx)
-	case zones.StatusPending:
-		return locales.Pending(cx)
-	case zones.StatusMoved:
-		return locales.Moved(cx)
-	case zones.StatusActive:
-		return locales.Paused(cx)
+// status is what the badge of a website says that is not active, as the list of websites has it.
+func status(cx *core.Scope, w Website) (string, ui.BadgeVariant) {
+	switch {
+	case w.Status == zones.StatusMoved:
+		return locales.Moved(cx), ui.BadgeDanger
+	case w.Paused:
+		return locales.Paused(cx), ui.BadgeWarn
+	case w.Status == zones.StatusPending, w.Status == zones.StatusInitializing:
+		return locales.Pending(cx), ui.BadgeAccent
 	}
-	return w.Status
+	return w.Status, ui.BadgeNeutral
 }
 
 // day is n in a line, with errors in the words for them.

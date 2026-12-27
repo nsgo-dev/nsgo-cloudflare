@@ -246,5 +246,5 @@ func deliveryText(cx *core.Scope, d Destination) string {
 	case d.Delivered.IsZero():
 		return locales.NeverDelivered(cx)
 	}
-	return kit.Ago(cx, d.Delivered)
+	return locales.Delivered(cx, kit.Ago(cx, d.Delivered))
 }

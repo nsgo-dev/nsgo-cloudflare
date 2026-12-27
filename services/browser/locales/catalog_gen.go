@@ -152,6 +152,9 @@ const (
 	textSearchSessions
 	textLasted
 	textReason
+	textReasonNormal
+	textReasonIdle
+	textReasonCrashed
 	textConnected
 	textIdle
 	textClosing
@@ -232,6 +235,9 @@ var keyOfText = [numTexts]string{
 	"searchSessions",
 	"lasted",
 	"reason",
+	"reasonNormal",
+	"reasonIdle",
+	"reasonCrashed",
 	"connected",
 	"idle",
 	"closing",
@@ -310,6 +316,9 @@ No browser sessions
 Filter sessions
 Lasted
 Reason
+Closed normally
+Idle too long
+Browser crashed
 In use
 Idle
 Closing
@@ -388,6 +397,9 @@ robots.txt 不允许
 筛选会话
 持续时间
 原因
+正常关闭
+空闲过久
+浏览器崩溃
 使用中
 空闲
 关闭中
@@ -1339,6 +1351,27 @@ func Reason(cx *core.Scope) string { return textFor(cx, textReason) }
 
 // Reason is the package's Reason in the language of msgs.
 func (msgs Messages) Reason() string { return msgs.text(textReason) }
+
+// ReasonNormal says "Closed normally"
+// in the language the app shows under cx.
+func ReasonNormal(cx *core.Scope) string { return textFor(cx, textReasonNormal) }
+
+// ReasonNormal is the package's ReasonNormal in the language of msgs.
+func (msgs Messages) ReasonNormal() string { return msgs.text(textReasonNormal) }
+
+// ReasonIdle says "Idle too long"
+// in the language the app shows under cx.
+func ReasonIdle(cx *core.Scope) string { return textFor(cx, textReasonIdle) }
+
+// ReasonIdle is the package's ReasonIdle in the language of msgs.
+func (msgs Messages) ReasonIdle() string { return msgs.text(textReasonIdle) }
+
+// ReasonCrashed says "Browser crashed"
+// in the language the app shows under cx.
+func ReasonCrashed(cx *core.Scope) string { return textFor(cx, textReasonCrashed) }
+
+// ReasonCrashed is the package's ReasonCrashed in the language of msgs.
+func (msgs Messages) ReasonCrashed() string { return msgs.text(textReasonCrashed) }
 
 // Connected says "In use"
 // in the language the app shows under cx.

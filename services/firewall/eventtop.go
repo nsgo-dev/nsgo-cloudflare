@@ -54,19 +54,13 @@ func (e *eventsTab) partText(cx *core.Scope, by EventPart, value string) string 
 
 // parts choose between the list of the events and their counts by a part.
 func (e *eventsTab) parts(cx *core.Scope) core.Node {
-	labels := map[EventPart]*core.Ref{}
 	option := func(by EventPart, label, id string) ui.Option[EventPart] {
-		labels[by] = &core.Ref{}
-		return ui.Option[EventPart]{Value: by, Label: label, TestID: id, Content: core.Text{Content: label, MaxLines: 1, Ref: labels[by]}}
+		return ui.Option[EventPart]{Value: by, Label: label, TestID: id}
 	}
 	tabs := ui.Tabs[EventPart]{Size: ui.SizeSmall, Label: locales.EventsBy(cx), TestID: "events-by", Value: e.by.Get, OnChange: e.by.Set, Options: []ui.Option[EventPart]{
 		option("", locales.Newest(cx), "by-none"), option(ByIP, locales.TopIps(cx), "by-ip"), option(ByCountry, locales.TopCountries(cx), "by-country"),
 		option(ByPath, locales.TopPaths(cx), "by-path"), option(ByHost, locales.TopHosts(cx), "by-host"), option(ByRule, locales.TopRules(cx), "by-rule")}}
-	cx.Effect(func() {
-		labels[e.by.Get()].Reveal(core.RevealOptions{Horizontal: core.ScrollAlignCenter, Animated: true})
-	})
-	// They scroll sideways where they do not fit, as on a phone.
-	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}}, Children: []core.Node{core.Scroll{Horizontal: true, HideIndicator: true, Children: []core.Node{tabs}}}}
+	return core.View{Style: core.Style{FlexShrink: core.NoShrink, Padding: core.Edges{Right: kit.Gutter, Bottom: 8, Left: kit.Gutter}}, Children: []core.Node{kit.Strip(cx, tabs)}}
 }
 
 // topSource is what a load of the counts by a part depends on.

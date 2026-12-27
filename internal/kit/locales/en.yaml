@@ -13,6 +13,9 @@ loading: "Loading"
 shownFrom:
   message: "What you see is from {ago}."
   description: "Follows why Cloudflare cannot be reached, above what was read before; ago is how long ago that was, such as 5 min. ago."
+shownMomentAgo:
+  message: "What you see is from a moment ago."
+  description: "The same for less than a minute."
 loadMore: "Load more"
 search: "Search"
 sort: "Sort"

@@ -3,6 +3,7 @@ package images
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/nsgo/core"
@@ -38,7 +39,7 @@ func (p *page) variantList(cx *core.Scope) core.Node {
 }
 
 func sizeText(cx *core.Scope, v Variant) string {
-	return kit.Count(cx, float64(v.Width)) + " × " + kit.Count(cx, float64(v.Height))
+	return strconv.Itoa(v.Width) + " × " + strconv.Itoa(v.Height)
 }
 
 func fitText(cx *core.Scope, f Fit) string {
@@ -115,7 +116,7 @@ func (f *variantForm) render(cx *core.Scope) core.Node {
 			core.HStack(core.Style{Gap: 12}, side(locales.Width(cx), f.width, "variant-width"), side(locales.Height(cx), f.height, "variant-height")),
 			kit.Field{Label: locales.FileMetadata(cx), Control: ui.Select[Keep]{Options: []ui.Option[Keep]{{Value: KeepNone, Label: locales.KeepNone(cx)}, {Value: KeepCopyright, Label: locales.KeepCopyright(cx)}, {Value: KeepAll, Label: locales.KeepAll(cx)}},
 				Value: f.keep.Get, OnChange: f.keep.Set, Label: locales.FileMetadata(cx), Style: full, TestID: "variant-metadata"}},
-			ui.FormRow{Title: locales.AlwaysPublic(cx), Detail: locales.AlwaysPublicText(cx), Control: ui.Switch{Label: locales.AlwaysPublic(cx), Checked: f.public.Get, OnChange: f.public.Set, TestID: "variant-open"}},
+			kit.Toggle{Title: locales.AlwaysPublic(cx), Detail: locales.AlwaysPublicText(cx), Value: f.public, TestID: "variant-open"},
 		}
 		form := kit.Form{Open: f.open, Title: old.ID, TestID: "variant-form", Reload: f.variants.Refetch, Fields: fields,
 			Valid: func() bool { return !same(old, f.filled()) },

@@ -125,7 +125,7 @@ func (f *inputForm) render(cx *core.Scope) core.Node {
 	return core.Dynamic(func(cx *core.Scope) core.Node {
 		old := f.old.Get()
 		toggle := func(title, detail string, s *core.Signal[bool], id string) core.Node {
-			return ui.FormRow{Title: title, Detail: detail, Control: ui.Switch{Label: title, Checked: s.Get, OnChange: s.Set, TestID: id}}
+			return kit.Toggle{Title: title, Detail: detail, Value: s, TestID: id}
 		}
 		var saved Input
 		form := kit.Form{Open: f.open, Title: locales.EditInput(cx), TestID: "input-form",

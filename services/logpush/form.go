@@ -179,7 +179,7 @@ func (f *form) controls(cx *core.Scope) []core.Node {
 				return core.VStack(core.Style{Gap: 14},
 					ruled(locales.BucketName(cx), f.bucket, badBucket, locales.BadBucket(cx), ui.Input{AutoFocus: true, TestID: "job-bucket"}),
 					kit.TextField(locales.Path(cx), f.path, ui.Input{Placeholder: "logs/http", TestID: "job-path"}),
-					ui.FormRow{Title: locales.Daily(cx), Control: ui.Switch{Label: locales.Daily(cx), Checked: f.daily.Get, OnChange: f.daily.Set, TestID: "job-daily"}},
+					kit.Toggle{Title: locales.Daily(cx), Value: f.daily, TestID: "job-daily"},
 					kit.TextField(locales.AccessKey(cx), f.key, ui.Input{AutoComplete: core.AutoCompleteOff, TestID: "job-key"}),
 					hidden(locales.SecretKey(cx), f.secret, "job-secret"),
 					core.Text{Content: locales.KeyNote(cx), Style: caption})

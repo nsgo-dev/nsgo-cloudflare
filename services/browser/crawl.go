@@ -147,16 +147,18 @@ func crawlText(cx *core.Scope, s CrawlState) (string, ui.BadgeVariant) {
 }
 
 func (p *page) crawlList(cx *core.Scope) core.Node {
-	return core.VStack(ui.FillRest,
-		kit.Table[job]{TestID: "crawl", Label: locales.Crawls(cx), Rows: p.jobs.Get, Key: func(j job) string { return j.ID }, OnOpen: func(j job) { p.push(route{crawl: j.ID}) },
-			Empty: kit.Blank{Icon: lucide.Waypoints, Title: locales.NoCrawls(cx), TestID: "no-crawls"},
-			Columns: []kit.Column[job]{
-				{Title: locales.Address(cx), Flex: 3, Compare: kit.ByText(func(j job) string { return j.Address }), Text: func(j job) string { return j.Address }},
-				{Title: locales.Started(cx), Width: 130, Compare: kit.ByTime(func(j job) time.Time { return j.Started }), Text: func(j job) string { return kit.Ago(cx, j.Started) }},
-				{Title: locales.State(cx), Width: 130, Trailing: true, Text: func(j job) string { text, _ := crawlText(cx, j.State); return text }, Cell: func(cx *core.Scope, row func() job) core.Node {
-					return crawlBadge(cx, func() CrawlState { return row().State })
-				}},
+	table := kit.Table[job]{TestID: "crawl", Label: locales.Crawls(cx), Rows: p.jobs.Get, Key: func(j job) string { return j.ID }, OnOpen: func(j job) { p.push(route{crawl: j.ID}) },
+		Columns: []kit.Column[job]{
+			{Title: locales.Address(cx), Flex: 3, Compare: kit.ByText(func(j job) string { return j.Address }), Text: func(j job) string { return j.Address }},
+			{Title: locales.Started(cx), Width: 130, Compare: kit.ByTime(func(j job) time.Time { return j.Started }), Text: func(j job) string { return kit.Ago(cx, j.Started) }},
+			{Title: locales.State(cx), Width: 130, Trailing: true, Text: func(j job) string { text, _ := crawlText(cx, j.State); return text }, Cell: func(cx *core.Scope, row func() job) core.Node {
+				return crawlBadge(cx, func() CrawlState { return row().State })
 			}},
+		}}
+	return core.VStack(ui.FillRest,
+		core.Show{When: func() bool { return len(p.jobs.Get()) > 0 }, Then: func(*core.Scope) core.Node { return table }, Else: func(cx *core.Scope) core.Node {
+			return kit.Blank{Icon: lucide.Waypoints, Title: locales.NoCrawls(cx), TestID: "no-crawls"}
+		}},
 		kit.Trouble(cx, p.checking.Err, p.check))
 }
 
@@ -186,8 +188,8 @@ func (p *page) crawlForm(cx *core.Scope) core.Node {
 			limit,
 			kit.Field{Label: locales.Output(cx), Control: ui.Tabs[Format]{Variant: ui.TabsSegmented, Equal: true, Label: locales.Output(cx), Value: format.Get, OnChange: format.Set, TestID: "crawl-format", Options: []ui.Option[Format]{
 				{Value: AsMarkdown, Label: "Markdown", TestID: "crawl-markdown"}, {Value: AsHTML, Label: "HTML", TestID: "crawl-html"}}}},
-			ui.FormRow{Title: locales.RunScripts(cx), Control: ui.Switch{Label: locales.RunScripts(cx), Checked: scripts.Get, OnChange: scripts.Set, TestID: "crawl-scripts"}},
-			ui.FormRow{Title: locales.Subdomains(cx), Control: ui.Switch{Label: locales.Subdomains(cx), Checked: subdomains.Get, OnChange: subdomains.Set, TestID: "crawl-subdomains"}},
+			kit.Toggle{Title: locales.RunScripts(cx), Value: scripts, TestID: "crawl-scripts"},
+			kit.Toggle{Title: locales.Subdomains(cx), Value: subdomains, TestID: "crawl-subdomains"},
 		},
 		Valid: func() bool { _, ok := pageCount(pages.Get()); return ok && webAddress(address.Get()) != "" },
 		Submit: func() func(ctx context.Context) error {

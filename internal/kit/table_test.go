@@ -110,6 +110,37 @@ func TestEmptyBesideFull(t *testing.T) {
 	}
 }
 
+// TestBlankTrailing puts a badge at the end of a stacked row whose button has nothing to do, and in the row's own place beside one that has.
+func TestBlankTrailing(t *testing.T) {
+	app := nsgotest.Start(t, func(*core.Scope) core.Node {
+		ended := func(s string) bool { return s == "a" }
+		return kit.Table[string]{Rows: func() []string { return []string{"a", "b"} }, Key: func(s string) string { return s }, TestID: "row", Columns: []kit.Column[string]{
+			{Title: "Name", Text: func(s string) string { return "name " + s }},
+			{Title: "State", Trailing: true, Text: func(s string) string { return "state " + s }},
+			{Trailing: true, Width: 28, Blank: ended, Cell: func(cx *core.Scope, row func() string) core.Node {
+				return core.Show{When: func() bool { return !ended(row()) }, Then: func(*core.Scope) core.Node { return ui.Button{Text: "x", Label: "Close"} }}
+			}},
+		}}
+	}, nsgotest.Size(360, 600))
+	if b := app.Find("text:state a").Bounds(); b.Origin.X+b.Size.Width != 360-kit.Gutter {
+		t.Errorf("the state that ends its row is at %+v", b)
+	}
+	if state, button := app.Find("text:state b").Bounds(), app.Find("label:Close").Bounds(); state.Origin.X+state.Size.Width > button.Origin.X {
+		t.Errorf("the state at %+v is under the button at %+v", state, button)
+	}
+}
+
+// TestBlankAction keeps the button of an empty page under its words, in the middle, also one that aligns itself.
+func TestBlankAction(t *testing.T) {
+	app := start(t, func(cx *core.Scope) core.Node {
+		return kit.Blank{Title: "Not turned on", Action: kit.DashboardButton(cx, "https://dash.cloudflare.com/")}
+	})
+	middle := func(b core.Bounds) core.Points { return b.Origin.X + b.Size.Width/2 }
+	if words, button := middle(app.Find("text:Not turned on").Bounds()), middle(app.Find("id:open-dashboard").Bounds()); max(words-button, button-words) > 1 {
+		t.Errorf("the button's middle is at %v, that of the words at %v", button, words)
+	}
+}
+
 // server is a row whose name changes while its ID stays.
 type server struct{ id, name string }
 

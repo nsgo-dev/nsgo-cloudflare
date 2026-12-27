@@ -170,6 +170,7 @@ const (
 	textRegionNeas
 	textRegionOc
 	textRegionAll
+	textComma
 	textAsks
 	textInterval
 	textType
@@ -282,6 +283,7 @@ var keyOfText = [numTexts]string{
 	"regionNeas",
 	"regionOc",
 	"regionAll",
+	"comma",
 	"asks",
 	"interval",
 	"type",
@@ -392,6 +394,7 @@ Southeast Asia
 Northeast Asia
 Oceania
 All data centers (Enterprise)
+", "
 Request
 Interval
 Protocol
@@ -502,6 +505,7 @@ Host 标头
 东北亚
 大洋洲
 所有数据中心（Enterprise）
+、
 请求
 间隔
 协议
@@ -1479,6 +1483,15 @@ func RegionAll(cx *core.Scope) string { return textFor(cx, textRegionAll) }
 
 // RegionAll is the package's RegionAll in the language of msgs.
 func (msgs Messages) RegionAll() string { return msgs.text(textRegionAll) }
+
+// Comma says ", "
+// in the language the app shows under cx.
+//
+// Stands between the regions of a list.
+func Comma(cx *core.Scope) string { return textFor(cx, textComma) }
+
+// Comma is the package's Comma in the language of msgs.
+func (msgs Messages) Comma() string { return msgs.text(textComma) }
 
 // Asks says "Request"
 // in the language the app shows under cx.

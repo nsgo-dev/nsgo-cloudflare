@@ -98,7 +98,6 @@ const (
 	textTunnelsUp
 	textNoProjects
 	textDeployed
-	textInitializing
 	textPending
 	textMoved
 	textPaused
@@ -124,7 +123,6 @@ var keyOfText = [numTexts]string{
 	"tunnelsUp",
 	"noProjects",
 	"deployed",
-	"initializing",
 	"pending",
 	"moved",
 	"paused",
@@ -148,7 +146,6 @@ No tunnels
 No tunnel is down
 No projects
 No latest deployment failed
-Setting up
 Pending
 Moved
 Paused
@@ -172,8 +169,7 @@ Pages
 没有断开的隧道
 没有项目
 最近的部署都没有失败
-正在设置
-待处理
+待激活
 已移走
 已暂停
 已断开
@@ -814,13 +810,6 @@ func (msgs Messages) NotDeployed(n int) string {
 		}
 	}
 }
-
-// Initializing says "Setting up"
-// in the language the app shows under cx.
-func Initializing(cx *core.Scope) string { return textFor(cx, textInitializing) }
-
-// Initializing is the package's Initializing in the language of msgs.
-func (msgs Messages) Initializing() string { return msgs.text(textInitializing) }
 
 // Pending says "Pending"
 // in the language the app shows under cx.

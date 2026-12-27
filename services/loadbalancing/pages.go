@@ -186,7 +186,7 @@ func (p *page) poolSections(cx *core.Scope, get func() Pool) core.Node {
 				if len(names) == 0 {
 					return locales.RegionAll(cx)
 				}
-				return strings.Join(names, ", ")
+				return strings.Join(names, locales.Comma(cx))
 			}},
 		}},
 	)
