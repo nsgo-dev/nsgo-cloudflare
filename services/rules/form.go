@@ -246,7 +246,9 @@ func (f *rulePage) screen(cx *core.Scope) base.NavPage {
 	var actions []core.Node
 	if f.old.ID != "" {
 		title = locales.EditRule(cx)
-		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() { f.remove(f.old, func() { f.nav.Pop(1) }) }, TestID: "form-delete"})
+		actions = append(actions, ui.IconButton{Icon: lucide.Trash, Label: kit.DeleteLabel(cx), OnPress: func() {
+			f.remove(f.old, func() { f.nav.Remove(func(r route) bool { return r.phase == f.phase && r.rule.ID == f.old.ID }) })
+		}, TestID: "form-delete"})
 	}
 	actions = append(actions, ui.Button{Text: kit.SaveLabel(cx), Busy: f.saving.Busy, Disabled: func() bool { return !f.valid() }, OnPress: f.save, TestID: "form-save"})
 	fields := []core.Node{

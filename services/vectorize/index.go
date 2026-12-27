@@ -320,7 +320,7 @@ func (x *indexPage) remove() {
 		func() {
 			kit.Notify(x.page.cx, locales.IndexDeleted(x.page.cx))
 			x.writing.Set(nil)
-			x.nav.PopToRoot()
+			x.nav.Remove(func(r route) bool { return r.index.Name == name })
 			x.indexes.Refetch()
 		})
 }

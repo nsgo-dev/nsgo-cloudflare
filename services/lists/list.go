@@ -139,7 +139,7 @@ func (l *listPage) menu(cx *core.Scope) core.Node {
 			l.confirm.AskTyped(l.list.Name, locales.DeleteTitle(l.page.cx, l.list.Name), text, locales.DeleteList(l.page.cx),
 				func(ctx context.Context) error { return l.client.Delete(ctx, l.AccountID, l.list.ID) }, func() {
 					kit.Notify(l.page.cx, locales.Deleted(l.page.cx))
-					l.nav.PopToRoot()
+					l.nav.Remove(func(o List) bool { return o.ID == l.list.ID })
 					l.lists.Refetch()
 				})
 		}})...)

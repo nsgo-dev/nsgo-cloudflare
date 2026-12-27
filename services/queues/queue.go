@@ -102,7 +102,7 @@ func (q *queuePage) remove() {
 		func() {
 			kit.Notify(q.page.cx, locales.Deleted(q.page.cx))
 			q.held.Set(nil)
-			q.nav.PopToRoot()
+			q.nav.Remove(func(r route) bool { return r.id == q.id || r.in != nil && r.in.id == q.id })
 			q.queues.Refetch()
 		})
 }

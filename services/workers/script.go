@@ -201,7 +201,7 @@ func (s *scriptPage) delete() {
 	done := func() {
 		kit.Notify(s.page.cx, locales.Deleted(s.cx))
 		s.scripts.Refetch()
-		s.nav.Pop(1)
+		s.nav.Remove(func(r route) bool { return r.script == s.name })
 	}
 	s.confirm.AskTyped(s.name, locales.DeleteTitle(s.cx, s.name), locales.DeleteText(s.cx), kit.DeleteLabel(s.cx), func(ctx context.Context) error {
 		err := s.client.Delete(ctx, s.AccountID, s.name, false)

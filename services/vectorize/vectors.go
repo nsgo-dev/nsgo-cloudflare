@@ -250,7 +250,9 @@ func (x *indexPage) vectorPage(cx *core.Scope, id string) base.NavPage {
 						cx.SetClipboard(core.Untracked(cx, text))
 						kit.Notify(x.page.cx, locales.Copied(x.page.cx))
 					}},
-					ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-vector", OnSelect: func() { x.removeVectors([]string{id}, x.back) }}),
+					ui.MenuItem{Text: kit.DeleteLabel(cx), Icon: lucide.Trash, Variant: ui.MenuItemDanger, TestID: "delete-vector", OnSelect: func() {
+						x.removeVectors([]string{id}, func() { x.nav.Remove(func(r route) bool { return r.index.Name == x.index.Name && r.vector == id }) })
+					}}),
 				ui.Button{Text: locales.FindSimilar(cx), Icon: lucide.Radar, TestID: "find-similar", OnPress: func() {
 					x.tab.Set(tabQuery)
 					x.back()

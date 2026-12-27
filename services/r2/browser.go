@@ -531,7 +531,11 @@ func (p *folder) deleteFolder() {
 	name := displayName(p.prefix)
 	work, done := p.deletion(p.confirm, p.bucket.Ref, locales.DeletingFolder(cx, name), func(ctx context.Context, c *Client) (Job, error) {
 		return c.DeleteFolder(ctx, p.AccountID, p.bucket.Ref, p.prefix)
-	}, p.back)
+	}, func() {
+		p.nav.Remove(func(r route) bool {
+			return r.Page == pageObjects && r.Bucket.Ref == p.bucket.Ref && strings.HasPrefix(r.Prefix, p.prefix)
+		})
+	})
 	p.confirm.AskTyped(name, locales.DeleteFolderTitle(cx, name), locales.DeleteFolderText(cx, p.prefix), kit.DeleteLabel(cx), work, done)
 }
 

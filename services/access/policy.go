@@ -68,7 +68,9 @@ func newPolicyForm(p *page, cx *core.Scope, o Policy) *policyForm {
 			p.confirm.Ask(locales.DeleteTitle(p.cx, o.Name), text, kit.DeleteLabel(p.cx), func(ctx context.Context) error { return p.client.DeletePolicy(ctx, p.AccountID, o.ID) }, func() {
 				kit.Notify(p.cx, locales.Deleted(p.cx))
 				p.policies.Refetch()
-				p.nav.Pop(1)
+				p.nav.Remove(func(r route) bool {
+					return r.policy != nil && r.policy.ID == o.ID || r.test != nil && r.test.ID == o.ID
+				})
 			})
 		}
 	}
@@ -144,7 +146,7 @@ func newGroupForm(p *page, cx *core.Scope, g Group) *groupForm {
 			p.confirm.Ask(locales.DeleteTitle(p.cx, g.Name), "", kit.DeleteLabel(p.cx), func(ctx context.Context) error { return p.client.DeleteGroup(ctx, p.AccountID, g.ID) }, func() {
 				kit.Notify(p.cx, locales.Deleted(p.cx))
 				p.groups.Refetch()
-				p.nav.Pop(1)
+				p.nav.Remove(func(r route) bool { return r.group != nil && r.group.ID == g.ID })
 			})
 		}
 	}

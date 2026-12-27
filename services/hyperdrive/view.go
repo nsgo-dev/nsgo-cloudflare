@@ -170,7 +170,7 @@ func (d *detail) menu(cx *core.Scope) core.Node {
 				func(ctx context.Context) error { return d.client.Delete(ctx, d.AccountID, d.id) }, func() {
 					kit.Notify(d.page.cx, locales.Deleted(d.page.cx))
 					d.configs.Refetch()
-					d.nav.Pop(1)
+					d.nav.Remove(func(r route) bool { return r.config.ID == d.id })
 				})
 		}},
 	)

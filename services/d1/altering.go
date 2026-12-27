@@ -50,7 +50,10 @@ func (p *tablePage) drop(table Table) {
 	}, func() {
 		kit.Notify(p.cx, done)
 		p.tables.Refetch()
-		p.pop()
+		// The page of its columns may lie over the table's.
+		p.nav.Remove(func(r route) bool {
+			return r.columns == p || r.table != nil && r.table.from == p.databasePage && r.table.table.Name == table.Name
+		})
 	})
 }
 

@@ -114,7 +114,7 @@ func (p *deploymentPage) retry() {
 		return err
 	}, func() {
 		// The new deployment takes this one's place, so back leads to the list.
-		p.nav.Pop(1)
+		p.leave()
 		p.started(d)
 	})
 }
@@ -142,8 +142,13 @@ func (p *deploymentPage) remove() {
 		func() {
 			kit.Notify(p.cx, locales.DeploymentDeleted(p.cx))
 			p.changed()
-			p.nav.Pop(1)
+			p.leave()
 		})
+}
+
+// leave takes off the deployment's page, and the live log that may lie over it.
+func (p *deploymentPage) leave() {
+	p.nav.Remove(func(r route) bool { return r.Project == p.name && r.Deployment == p.id })
 }
 
 // host is a URL without the scheme every one here has.

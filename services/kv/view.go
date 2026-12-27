@@ -232,7 +232,7 @@ func (p *page) keys(cx *core.Scope, ns Namespace) base.NavPage {
 					func(ctx context.Context) error { return p.client.DeleteNamespace(ctx, p.AccountID, ns.ID) },
 					func() {
 						kit.Notify(p.cx, locales.NamespaceDeleted(p.cx))
-						p.nav.PopToRoot()
+						p.nav.Remove(func(r route) bool { return r.ns != nil && r.ns.ID == ns.ID })
 						p.namespaces.Refetch()
 					})
 			}}),
