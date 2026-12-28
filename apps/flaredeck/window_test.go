@@ -155,6 +155,7 @@ func TestWindowFirstCloses(t *testing.T) {
 
 // TestWindowsLocked locks and opens all windows at once.
 func TestWindowsLocked(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricSuccess}
 	app := guarded(t, d, &counted{people: twoPeople()}, oneSaved(), map[string]string{"lock": stores("5")}, 1120, core.OSWindows)
 	inUse(app, "Acme Labs")
@@ -185,6 +186,7 @@ func TestWindowsLocked(t *testing.T) {
 
 // TestWindowAlone offers no second window on a phone, which shows one, and on a Mac, whose menu bar would not know which one it is for.
 func TestWindowAlone(t *testing.T) {
+	onlyHeadless(t)
 	t.Setenv(tokenVariable, "")
 	for os, idiom := range map[core.OS]core.Idiom{core.OSIOS: core.IdiomPhone, core.OSMacOS: core.IdiomDesktop} {
 		app := nsgotest.StartApp(t, alone, nsgotest.Size(360, 720), nsgotest.Environment(core.Environment{OS: os, Idiom: idiom, Locale: "en-US"}))
@@ -221,6 +223,7 @@ func TestLookWindow(t *testing.T) {
 
 // TestWindowMenus has each window's own menu act on it, where a window has one.
 func TestWindowMenus(t *testing.T) {
+	onlyHeadless(t)
 	for _, os := range []core.OS{core.OSWindows, core.OSLinux} {
 		app := desktopApp(t, os, 1120)
 		app.WaitFor("id:connect", 5*time.Second)

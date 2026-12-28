@@ -76,6 +76,7 @@ func blank(app *nsgotest.App) {
 
 // TestWidget has the numbers of the home page with their age, without names where the app locks, and nothing once the user has signed out.
 func TestWidget(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricSuccess}
 	app := glanced(t, d, twoPeople(), oneSaved(), nil)
 	names := []string{"Acme Labs", "home-lab, staging"}
@@ -110,6 +111,7 @@ func TestWidget(t *testing.T) {
 
 // TestWidgetAsks asks while the app is in front and open, and no more often than every quarter of an hour.
 func TestWidgetAsks(t *testing.T) {
+	onlyHeadless(t)
 	d, r := &doorman{answer: core.BiometricCancelled}, &asked{people: twoPeople()}
 	app := glanced(t, d, r, oneSaved(), map[string]string{"lock": stores("5")})
 	app.WaitFor("id:unlock", 5*time.Second)
@@ -141,6 +143,7 @@ func TestWidgetAsks(t *testing.T) {
 
 // TestWidgetHidden leaves out what the user has not in the sidebar, as the home page does.
 func TestWidgetHidden(t *testing.T) {
+	onlyHeadless(t)
 	r := &asked{people: twoPeople()}
 	app := glanced(t, &doorman{}, r, oneSaved(), map[string]string{"sidebar": stores(`{"hidden":["tunnels","zones"]}`)})
 	text := reads(t, app, "Acme Labs", "Workers")
@@ -151,6 +154,7 @@ func TestWidgetHidden(t *testing.T) {
 
 // TestWidgetRefused says what is missing, keeps the old numbers when there are no new ones, and has none of another account.
 func TestWidgetRefused(t *testing.T) {
+	onlyHeadless(t)
 	p, refuse := twoPeople(), func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	}

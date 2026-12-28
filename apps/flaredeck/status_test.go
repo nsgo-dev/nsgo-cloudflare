@@ -63,6 +63,7 @@ func watching(t *testing.T, p *page, k keychain, stored map[string]string, width
 
 // TestIncident names what Cloudflare works on, until the user closes it or it is over.
 func TestIncident(t *testing.T) {
+	onlyHeadless(t)
 	for _, width := range []core.Points{1120, 360} {
 		p := &page{}
 		p.says(http.StatusOK, oneIncident)
@@ -106,6 +107,7 @@ func TestIncidents(t *testing.T) {
 
 // TestStatusSilent says nothing when the page cannot be reached or read, and keeps what it said before.
 func TestStatusSilent(t *testing.T) {
+	onlyHeadless(t)
 	p := &page{}
 	app := watching(t, p, oneSaved(), nil, 1120)
 	inUse(app, "Acme Labs")
@@ -135,6 +137,7 @@ func TestStatusSilent(t *testing.T) {
 
 // TestStatusInFront asks only while the app is in front, and not behind its lock.
 func TestStatusInFront(t *testing.T) {
+	onlyHeadless(t)
 	p := &page{}
 	p.says(http.StatusOK, `{"incidents":[]}`)
 	app := watching(t, p, oneSaved(), nil, 1120)
@@ -166,6 +169,7 @@ func TestStatusInFront(t *testing.T) {
 
 // TestStatusWaits asks once the keychain has answered, without which a proxy would refuse, and the next time is five minutes off.
 func TestStatusWaits(t *testing.T) {
+	onlyHeadless(t)
 	p := &page{}
 	p.says(http.StatusOK, oneIncident)
 	k := slow{memory: oneSaved(), key: secretAccount, answer: make(chan struct{})}
@@ -180,6 +184,7 @@ func TestStatusWaits(t *testing.T) {
 
 // TestBarsSafeArea keeps the room of a phone's camera free once, over the first bar, and not again under it.
 func TestBarsSafeArea(t *testing.T) {
+	onlyHeadless(t)
 	p := &page{}
 	p.says(http.StatusOK, oneIncident)
 	t.Setenv(tokenVariable, "")

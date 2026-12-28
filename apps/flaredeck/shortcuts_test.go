@@ -67,6 +67,7 @@ func TestShortcutsNameless(t *testing.T) {
 
 // TestShortcutsGone empties them with the sign-in, for the sample account and while the app locks.
 func TestShortcutsGone(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricSuccess}
 	app := phone(t, d, twoPeople(), nil)
 	all := []string{"Go to…", "example.com · DNS", "acme-api", "example.com"}

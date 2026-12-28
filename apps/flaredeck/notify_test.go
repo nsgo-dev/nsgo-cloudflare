@@ -48,6 +48,7 @@ func TestNotify(t *testing.T) {
 
 // TestNotified shows a build's end only while the window is not in front, and goes back to it from there.
 func TestNotified(t *testing.T) {
+	onlyHeadless(t)
 	env := core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}
 	be := func(app *nsgotest.App, l core.Lifecycle) {
 		env.Lifecycle = l
@@ -100,6 +101,7 @@ func press(app *nsgotest.App, service string) {
 
 // TestPressedOverForm leaves a window alone in which a form is open, and goes to the place once it is not.
 func TestPressedOverForm(t *testing.T) {
+	onlyHeadless(t)
 	app, _ := windowed(t)
 	app.Press("id:service-queues")
 	app.WaitFor("id:create", 5*time.Second)
@@ -119,6 +121,7 @@ func TestPressedOverForm(t *testing.T) {
 
 // TestPressedLocked goes to the place once the user has opened the lock.
 func TestPressedLocked(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricCancelled}
 	app := guarded(t, d, &counted{people: twoPeople()}, oneSaved(), map[string]string{"lock": stores("5")}, 1120)
 	app.WaitFor("id:unlock", 5*time.Second)
