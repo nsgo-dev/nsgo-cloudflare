@@ -1,6 +1,7 @@
 package console_test
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,11 +17,17 @@ import (
 // TestReader goes through every service's first page, and through the page and the tabs of the first row there, as a screen reader does: what can be pressed has a name, which says all that shows inside it and tells it from the others. VoiceOver on a phone takes a pressable view as one thing, so that one also offers what the controls inside it do.
 func TestReader(t *testing.T) {
 	for _, width := range []core.Points{1000, 390} {
+		t.Run(strconv.Itoa(int(width)), func(t *testing.T) {
+			t.Parallel()
+			app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
+			app.WaitFor("id:services", wait)
+			read(t, app, "the sidebar")
+		})
 		for _, s := range console.Services() {
 			t.Run(strconv.Itoa(int(width))+"/"+s.ID, func(t *testing.T) {
 				t.Parallel()
-				app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
-				app.WaitFor("id:service-"+s.ID, 5*time.Second)
+				app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: only(s.ID)})
+				app.WaitFor("id:service-"+s.ID, wait)
 				app.Press("id:service-" + s.ID)
 				read(t, app, s.ID)
 				row := firstRow(app)
@@ -35,12 +42,12 @@ func TestReader(t *testing.T) {
 		for _, page := range []string{"dns", "email", "caching", "ssl", "security", "speed", "speedtests", "health", "crawlers", "rules", "firewall", "loadbalancing", "customhostnames", "zaraz", "waitingrooms", "logpush"} {
 			t.Run(strconv.Itoa(int(width))+"/zones/"+page, func(t *testing.T) {
 				t.Parallel()
-				app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
-				app.WaitFor("id:service-zones", 5*time.Second)
+				app := start(t, width, console.View{Session: cftest.Demo().Session(), Services: only("zones")})
+				app.WaitFor("id:service-zones", wait)
 				app.Press("id:service-zones")
-				app.WaitFor("id:zone-"+cftest.ZoneID, 5*time.Second)
+				app.WaitFor("id:zone-"+cftest.ZoneID, wait)
 				app.Press("id:zone-" + cftest.ZoneID)
-				app.WaitFor("id:page-"+page, 5*time.Second)
+				app.WaitFor("id:page-"+page, wait)
 				app.ScrollIntoView("id:page-" + page)
 				app.Press("id:page-" + page)
 				read(t, app, page)
@@ -48,6 +55,11 @@ func TestReader(t *testing.T) {
 			})
 		}
 	}
+}
+
+// only returns the services with those IDs: a sidebar with all of them is laid out with every step, which a test of one page need not pay for.
+func only(ids ...string) []console.Service {
+	return slices.DeleteFunc(console.Services(), func(s console.Service) bool { return !slices.Contains(ids, s.ID) })
 }
 
 // TestReaderForms is TestReader for forms and pages further in, where the same words stand in several places.
@@ -64,11 +76,11 @@ func TestReaderForms(t *testing.T) {
 	} {
 		t.Run(way[0], func(t *testing.T) {
 			t.Parallel()
-			app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
-			app.WaitFor("id:service-"+way[0], 5*time.Second)
+			app := start(t, 1000, console.View{Session: cftest.Demo().Session(), Services: only(way[0])})
+			app.WaitFor("id:service-"+way[0], wait)
 			app.Press("id:service-" + way[0])
 			for _, press := range way[1:] {
-				app.WaitUntil(5*time.Second, func() bool { return app.Exists(press) && app.Enabled(press) })
+				app.WaitUntil(wait, func() bool { return app.Exists(press) && app.Enabled(press) })
 				app.Press(press)
 			}
 			read(t, app, strings.Join(way, ", "))
@@ -96,7 +108,7 @@ func readTabs(t *testing.T, app *nsgotest.App, page string) {
 func read(t *testing.T, app *nsgotest.App, page string) {
 	t.Helper()
 	app.Advance(time.Second)
-	app.WaitForGone("id:loading", 5*time.Second)
+	app.WaitForGone("id:loading", wait)
 	seen := map[string]bool{}
 	for _, v := range reachable(app) {
 		if !v.Events.Has(nsgotest.EventPress) && v.Kind != nsgotest.KindInput {
