@@ -372,6 +372,9 @@ func choose(app *nsgotest.App, field, option string) {
 	app.Settle()
 }
 
+// alone reports whether one view matches selector: the form that a template begins takes the place of the one before it, which is there for a moment longer.
+func alone(app *nsgotest.App, selector string) bool { return len(app.Query(selector)) == 1 }
+
 func saved(app *nsgotest.App) {
 	app.Press("id:form-save")
 	app.WaitForGone("id:rule-page", wait)

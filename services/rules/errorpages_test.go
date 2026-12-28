@@ -216,7 +216,7 @@ func TestErrorRule(t *testing.T) {
 	app.Press("id:templates")
 	app.WaitFor("id:template-missing", wait)
 	app.Press("id:template-missing")
-	app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+	app.WaitUntil(wait, func() bool { return alone(app, "id:form-save") && app.Enabled("id:form-save") })
 	app.Press("id:form-save")
 	app.WaitFor("text:/maximum number of rules/", wait)
 }

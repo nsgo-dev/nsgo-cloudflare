@@ -212,6 +212,9 @@ func TestAddRule(t *testing.T) {
 	}
 }
 
+// alone reports whether one view matches selector: the form that a template begins takes the place of the one before it, which is there for a moment longer.
+func alone(app *nsgotest.App, selector string) bool { return len(app.Query(selector)) == 1 }
+
 // TestTemplates starts a rule from each template: Cloudflare takes it as it stands, and the form asks before a template replaces what was typed.
 func TestTemplates(t *testing.T) {
 	s := cftest.Demo()
@@ -223,7 +226,7 @@ func TestTemplates(t *testing.T) {
 		app.Press("id:templates")
 		app.WaitFor("id:template-"+id, wait)
 		app.Press("id:template-" + id)
-		app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+		app.WaitUntil(wait, func() bool { return alone(app, "id:form-save") && app.Enabled("id:form-save") })
 		app.Press("id:form-save")
 		app.WaitForGone("id:rule-page", wait)
 		if got := rules(t, s, otherZone).Rules; len(got) != i+1 || got[i].Description == "" || got[i].Action == "" {
@@ -255,7 +258,7 @@ func TestTemplates(t *testing.T) {
 	app.Press("id:templates")
 	app.WaitFor("id:template-login", wait)
 	app.Press("id:template-login")
-	app.WaitUntil(wait, func() bool { return app.Exists("id:form-save") && app.Enabled("id:form-save") })
+	app.WaitUntil(wait, func() bool { return alone(app, "id:form-save") && app.Enabled("id:form-save") })
 	app.Press("id:form-save")
 	app.WaitForGone("id:rule-page", wait)
 	app.WaitFor("text:Limit login attempts", wait)

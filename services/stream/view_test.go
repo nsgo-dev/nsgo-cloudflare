@@ -271,7 +271,8 @@ func TestDrop(t *testing.T) {
 	app := start(t, s.Session(), 900, "en-US", false)
 	app.WaitFor(launch, wait)
 	f := write(t, "dropped.mp4", "moving pictures")
-	app.DropFiles("id:drop", (&url.URL{Scheme: "file", Path: filepath.ToSlash(f.Path)}).String())
+	// A path of Windows begins with its drive, and its URL's with a slash before that.
+	app.DropFiles("id:drop", (&url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(f.Path), "/")}).String())
 	app.WaitFor("text:/^dropped.mp4, /", wait)
 	app.Press("id:upload-form-submit")
 	app.WaitFor("id:video >> label:/^dropped.mp4/", wait)
