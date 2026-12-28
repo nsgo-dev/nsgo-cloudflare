@@ -1,12 +1,14 @@
 package main
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -196,11 +198,17 @@ func TestProxyOther(t *testing.T) {
 	before := len(given)
 	mu.Unlock()
 	next := throughProxy(t, k, storedBy(app), 1120)
-	next.WaitUntil(5*time.Second, func() bool { mu.Lock(); defer mu.Unlock(); return len(given) > before })
+	// The app that runs still goes on with the password that was typed there, which nothing kept for the next launch.
+	typed := "Basic " + base64.StdEncoding.EncodeToString([]byte("ada:other"))
+	next.WaitUntil(5*time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.ContainsFunc(given[before:], func(g string) bool { return g != typed })
+	})
 	mu.Lock()
 	defer mu.Unlock()
 	for _, g := range given[before:] {
-		if g != "" {
+		if g != "" && g != typed {
 			t.Fatalf("the next launch gives the proxy %q", g)
 		}
 	}

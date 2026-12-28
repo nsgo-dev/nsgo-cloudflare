@@ -172,6 +172,8 @@ func TestItemCrawl(t *testing.T) {
 	walk(app, "id:service-browser", "id:tab-crawls", "id:add", "id:crawl-address <- https://shop.example.com", "id:crawl-form-submit")
 	app.WaitFor("id:crawl-page", wait)
 	app.WaitUntil(wait, func() bool { return place.Service == "browser" && place.Item != "" })
+	// The form takes Back until it has gone.
+	app.WaitForGone("id:crawl-form", wait)
 	crawl := place
 	app.Back()
 	app.WaitUntil(wait, func() bool { return place == console.Place{Service: "browser"} })
