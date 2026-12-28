@@ -142,7 +142,7 @@ func TestLargeAccount(t *testing.T) {
 			typed := time.Since(began)
 			app.Clear("id:search")
 			app.Type("id:search", last)
-			app.WaitFor("id:"+c.row+" >> text:"+last, 5*time.Second)
+			app.WaitFor("id:"+c.row+" >> text:"+last, wait)
 			t.Logf("%s: %d rows opened in %v with %d requests, scrolled in %v, a key took %v", service, c.n, opened, asked, scrolled, typed)
 		})
 	}

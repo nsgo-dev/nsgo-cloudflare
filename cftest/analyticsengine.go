@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -345,11 +346,12 @@ func engineRun(sets map[string][]enginePoint, sql string, now time.Time) (Respon
 
 // analyticsEngineData answers the SQL of Workers Analytics Engine, as much of it as its examples need: one table, conditions joined by AND, sums and groups.
 func analyticsEngineData(s *Server) {
-	sets := engineData(time.Now())
+	// Hundreds of rows, which few that start a server ask for.
+	sets := sync.OnceValue(func() map[string][]enginePoint { return engineData(time.Now()) })
 	s.Handle("POST /accounts/{account}/analytics_engine/sql", func(r *Request) Response {
-		now := sets
-		if r.PathValue("account") != AccountID {
-			now = nil
+		var now map[string][]enginePoint
+		if r.PathValue("account") == AccountID {
+			now = sets()
 		}
 		sql := strings.Join(strings.Fields(engineComment.ReplaceAllString(string(r.Body), "")), " ")
 		sql, asked := strings.CutSuffix(sql, " FORMAT JSON")
