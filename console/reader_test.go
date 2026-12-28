@@ -16,6 +16,7 @@ import (
 
 // TestReader goes through every service's first page, and through the page and the tabs of the first row there, as a screen reader does: what can be pressed has a name, which says all that shows inside it and tells it from the others. VoiceOver on a phone takes a pressable view as one thing, so that one also offers what the controls inside it do.
 func TestReader(t *testing.T) {
+	headless(t)
 	for _, width := range []core.Points{1000, 390} {
 		t.Run(strconv.Itoa(int(width)), func(t *testing.T) {
 			t.Parallel()
@@ -64,6 +65,7 @@ func only(ids ...string) []console.Service {
 
 // TestReaderForms is TestReader for forms and pages further in, where the same words stand in several places.
 func TestReaderForms(t *testing.T) {
+	headless(t)
 	for _, way := range [][]string{
 		{"access", "id:tab-policies", "text:Contractors, approved"},
 		{"members", "text:Sam Ortiz", "id:edit"},

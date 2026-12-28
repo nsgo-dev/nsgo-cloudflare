@@ -17,12 +17,13 @@ concurrency:
 permissions:
   contents: read
 
+# The times leave room for a run without a build cache, which setup-go keeps only of a job that passed.
 jobs:
   linux:
     name: Check and test (Linux)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -73,7 +74,7 @@ jobs:
     name: Test (Windows)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -105,7 +106,7 @@ jobs:
     name: Check and test (macOS)
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Check out
         uses: actions/checkout@v7

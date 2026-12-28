@@ -112,6 +112,7 @@ func TestItems(t *testing.T) {
 
 // TestItemsFar opens items that the list a service starts with does not have: a bucket held to the European Union, an instance of another namespace, and the account's own token.
 func TestItemsFar(t *testing.T) {
+	headless(t)
 	for _, c := range []struct {
 		service string
 		steps   []string
@@ -172,6 +173,8 @@ func TestItemCrawl(t *testing.T) {
 	walk(app, "id:service-browser", "id:tab-crawls", "id:add", "id:crawl-address <- https://shop.example.com", "id:crawl-form-submit")
 	app.WaitFor("id:crawl-page", wait)
 	app.WaitUntil(wait, func() bool { return place.Service == "browser" && place.Item != "" })
+	// Going back is the form's until it is gone.
+	app.WaitForGone("id:crawl-form", wait)
 	crawl := place
 	app.Back()
 	app.WaitUntil(wait, func() bool { return place == console.Place{Service: "browser"} })

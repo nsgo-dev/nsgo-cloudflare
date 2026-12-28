@@ -35,6 +35,7 @@ func grow(t *testing.T, s *cftest.Server, path string, n int, id, name string) [
 
 // TestLargeAccount opens each service's list in an account that has far more than the demo: every item is there, only the rows in view are built, and no request is made for each row.
 func TestLargeAccount(t *testing.T) {
+	headless(t)
 	const account = "/accounts/{account}/"
 	// page is how many items a request brings, 0 for an endpoint that has no pages.
 	for service, c := range map[string]struct {

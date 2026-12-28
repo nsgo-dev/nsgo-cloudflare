@@ -35,6 +35,7 @@ func opens(t *testing.T, app *nsgotest.App, menu, want string) {
 
 // TestDashboard leads from each service's first page to the same place in Cloudflare's dashboard, wide and on a phone.
 func TestDashboard(t *testing.T) {
+	headless(t)
 	want := map[string]string{
 		"home": dash + "home", "zones": dash + "domains/overview", "workers": dash + "workers-and-pages", "durableobjects": dash + "workers/durable-objects", "workflows": dash + "workers/workflows", "containers": dash + "workers/containers", "pages": dash + "workers-and-pages",
 		"queues": dash + "workers/queues", "flagship": dash + "flagship", "browser": dash + "workers/browser-run", "r2": dash + "r2/overview", "d1": dash + "workers/d1", "kv": dash + "workers/kv/namespaces", "hyperdrive": dash + "workers/hyperdrive", "vectorize": dash + "ai/vectorize", "analyticsengine": dash + "workers/analytics-engine", "pipelines": dash + "pipelines/overview",
@@ -128,6 +129,7 @@ func TestParseDashboardURL(t *testing.T) {
 
 // TestDashboardDetail does the same from the page of one thing.
 func TestDashboardDetail(t *testing.T) {
+	headless(t)
 	const id = `[0-9a-f-]{32,36}`
 	for _, c := range []struct{ service, row, menu, want string }{
 		{"zones", "id:zone-" + cftest.ZoneID, "id:zone-page >> id:more", dash + `example\.com`},
@@ -181,6 +183,7 @@ func TestDashboardDetail(t *testing.T) {
 
 // TestDashboardTabs follows the tabs of the services whose parts have places of their own in Cloudflare's dashboard, and what they open.
 func TestDashboardTabs(t *testing.T) {
+	headless(t)
 	for _, c := range []struct {
 		service    string
 		steps      []string
@@ -215,6 +218,7 @@ func TestDashboardTabs(t *testing.T) {
 
 // TestDashboardZonePages names the account and the website, which a page of a website knows from the website itself.
 func TestDashboardZonePages(t *testing.T) {
+	headless(t)
 	app := start(t, 360, console.View{Session: cftest.Demo().Session(), Services: console.Services()})
 	app.WaitFor("id:service-zones", 5*time.Second)
 	app.Press("id:service-zones")

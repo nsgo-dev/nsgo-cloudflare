@@ -91,6 +91,7 @@ func TestDeploymentEnds(t *testing.T) {
 
 // TestTunnelEnds hears of a tunnel that goes down while the user is elsewhere, and asks for the tunnels then alone, and only when it is to hear.
 func TestTunnelEnds(t *testing.T) {
+	headless(t)
 	for _, watching := range []bool{true, false} {
 		s := faulty.New(cftest.Demo())
 		list := faulty.At(http.MethodGet, "/cfd_tunnel")
@@ -142,6 +143,7 @@ func TestVideoEnds(t *testing.T) {
 
 // TestCrawlEnds hears of the end of a crawl on its page, and in the view that the user left for another app, and nothing of one that was cancelled.
 func TestCrawlEnds(t *testing.T) {
+	headless(t)
 	begin := func(t *testing.T) (app *nsgotest.App, told *[]console.Ended, be func(core.Lifecycle)) {
 		app, told, be = follow(t, faulty.New(cftest.Demo()), "browser", true)
 		walk(app, "id:tab-crawls", "id:add", "id:crawl-address <- https://shop.example.com", "id:crawl-form-submit")

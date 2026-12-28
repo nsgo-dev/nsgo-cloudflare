@@ -72,7 +72,7 @@ func walk(app *nsgotest.App, steps ...string) {
 	}
 }
 
-// headless leaves a test of every page's requests to the runs without a window: what a page makes of an answer is the same on every platform, and a window for each of a hundred cases takes longer than a run may.
+// headless leaves a test of every page's requests, names or links to the runs without a window: what a page makes of an answer is the same on every platform, and a window for each of a hundred cases takes longer than a run may.
 func headless(t *testing.T) {
 	t.Helper()
 	if nsgotest.Target() != "" {

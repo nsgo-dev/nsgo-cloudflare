@@ -26,6 +26,7 @@ const refused = "text:/Read-only: nothing can be changed here/"
 
 // TestReadOnly reads every service with a session that may change nothing: each loads all it shows, and offers nothing new.
 func TestReadOnly(t *testing.T) {
+	headless(t)
 	for _, width := range []core.Points{1000, 360} {
 		app := start(t, width, console.View{Session: readOnly(cftest.Demo()), Services: console.Services()})
 		for _, s := range console.Services() {

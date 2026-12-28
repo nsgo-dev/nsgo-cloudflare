@@ -111,6 +111,8 @@ func TestFindFailed(t *testing.T) {
 	if text := app.WaitFor("id:finder-failed", wait).Text; text != "Could not load Queues" {
 		t.Errorf("it says %q", text)
 	}
+	// The line above it moves the button as it goes.
+	app.WaitForGone("id:finder-loading", wait)
 	app.Post(func() { fail = false })
 	app.Press("id:finder-retry")
 	app.WaitForGone("id:finder-failed", wait)
