@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -146,12 +146,14 @@ func (l Location) body() fields {
 
 // Locations returns the account's DNS locations by name, the default one first.
 func (c *Client) Locations(ctx context.Context, accountID string) ([]Location, error) {
-	found, err := keep.All(ctx, c.locations.ListAutoPaging(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}), "id", func(l zero_trust.Location) string { return l.JSON.RawJSON() })
-	if err != nil {
+	var page struct {
+		Result []fields `json:"result"`
+	}
+	if _, err := c.locations.List(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Location, len(found))
-	for i, f := range found {
+	list := make([]Location, len(page.Result))
+	for i, f := range page.Result {
 		list[i] = locationOf(f)
 	}
 	list = byName(list, func(l Location) string { return cmp.Or(l.Name, l.ID) })

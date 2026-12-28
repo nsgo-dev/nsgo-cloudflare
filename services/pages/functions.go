@@ -97,15 +97,23 @@ const (
 
 // named returns what e has under key, by name.
 func (e envConfig) named(key string) map[string]map[string]any {
+	raw, ok := e[key]
+	if !ok || len(raw) == 0 {
+		return nil
+	}
 	var all map[string]map[string]any
 	// What is not such a map has nothing that could be shown or changed here.
-	_ = json.Unmarshal(e[key], &all)
+	_ = json.Unmarshal(raw, &all)
 	return all
 }
 
 func (e envConfig) text(key string) string {
+	raw, ok := e[key]
+	if !ok || len(raw) == 0 {
+		return ""
+	}
 	var s string
-	_ = json.Unmarshal(e[key], &s)
+	_ = json.Unmarshal(raw, &s)
 	return s
 }
 
@@ -156,9 +164,20 @@ func (e envConfig) runtime() Runtime {
 		CPU float64 `json:"cpu_ms"`
 	}
 	var placement struct{ Mode string }
-	for key, to := range map[string]any{"always_use_latest_compatibility_date": &r.LatestDate, "compatibility_flags": &r.CompatibilityFlags, "fail_open": &r.FailOpen, "limits": &limits, "placement": &placement} {
-		// A setting that is missing or null is off.
-		_ = json.Unmarshal(e[key], to)
+	if raw, ok := e["always_use_latest_compatibility_date"]; ok && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.LatestDate)
+	}
+	if raw, ok := e["compatibility_flags"]; ok && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.CompatibilityFlags)
+	}
+	if raw, ok := e["fail_open"]; ok && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &r.FailOpen)
+	}
+	if raw, ok := e["limits"]; ok && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &limits)
+	}
+	if raw, ok := e["placement"]; ok && len(raw) > 0 {
+		_ = json.Unmarshal(raw, &placement)
 	}
 	// Some projects have the date with a time.
 	r.CompatibilityDate, _, _ = strings.Cut(e.text("compatibility_date"), "T")

@@ -2,7 +2,6 @@ package audit
 
 import (
 	"encoding/json"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -66,7 +65,10 @@ func state(e Entry) (v map[string]string, whole bool) {
 }
 
 func compare(old, new map[string]string, whole bool) []Change {
-	paths := slices.Sorted(maps.Keys(old))
+	paths := make([]string, 0, len(old)+len(new))
+	for path := range old {
+		paths = append(paths, path)
+	}
 	for path := range new {
 		if _, ok := old[path]; !ok {
 			paths = append(paths, path)
@@ -86,22 +88,30 @@ func compare(old, new map[string]string, whole bool) []Change {
 
 // values are the plain values in a JSON object or list by path.
 func values(s string) (map[string]string, bool) {
-	if strings.TrimSpace(s) == "" {
+	trimmed := strings.TrimSpace(s)
+	if trimmed == "" {
 		return map[string]string{}, true
 	}
-	d := json.NewDecoder(strings.NewReader(s))
+	if first := trimmed[0]; first != '{' && first != '[' && trimmed != "null" {
+		return nil, false
+	}
+	d := json.NewDecoder(strings.NewReader(trimmed))
 	d.UseNumber()
 	var v any
 	if d.Decode(&v) != nil {
 		return nil, false
 	}
-	out := map[string]string{}
+	out := make(map[string]string, 16)
 	var walk func(path string, v any)
 	walk = func(path string, v any) {
 		switch v := v.(type) {
 		case map[string]any:
 			for key, value := range v {
-				walk(strings.TrimPrefix(path+"."+key, "."), value)
+				next := key
+				if path != "" {
+					next = path + "." + key
+				}
+				walk(next, value)
 			}
 		case []any:
 			for i, value := range v {

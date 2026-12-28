@@ -175,7 +175,7 @@ func parseStored(raw json.RawMessage) StoredLog {
 		Workers struct {
 			EventType, ScriptName, Outcome, Entrypoint, RequestID string
 			CPUTimeMs, WallTimeMs                                 float64
-			Event                                                 json.RawMessage
+			Event                                                 tail.EventData
 			ScriptVersion                                         struct{ ID string }
 		} `json:"$workers"`
 	}
@@ -183,40 +183,79 @@ func parseStored(raw json.RawMessage) StoredLog {
 	_ = json.Unmarshal(raw, &in)
 	m, w := in.Metadata, in.Workers
 	l := StoredLog{ID: m.ID, Time: time.UnixMilli(int64(in.Timestamp)), Script: cmp.Or(m.Service, w.ScriptName), Level: m.Level, Run: m.Type == invocationLine, Request: cmp.Or(m.RequestID, w.RequestID), Ray: m.RayID, Version: w.ScriptVersion.ID, Raw: raw}
-	var source struct {
-		Message   json.RawMessage
-		Level     any
-		Exception *struct {
-			Name, Stack string
-			Message     json.RawMessage
-			Timestamp   float64
+
+	var sourceFields map[string]json.RawMessage
+	var sourceMessage json.RawMessage
+	var sourceException *struct {
+		Name, Stack string
+		Message     json.RawMessage
+		Timestamp   float64
+	}
+	srcTrimmed := bytes.TrimSpace(in.Source)
+	if len(srcTrimmed) > 0 && srcTrimmed[0] == '{' && json.Unmarshal(srcTrimmed, &sourceFields) == nil {
+		if msg, ok := sourceFields["message"]; ok {
+			sourceMessage = msg
+		} else {
+			for k, v := range sourceFields {
+				if strings.EqualFold(k, "message") {
+					sourceMessage = v
+					break
+				}
+			}
+		}
+		if l.Level == "" {
+			if lv, ok := sourceFields["level"]; ok {
+				var level string
+				if json.Unmarshal(lv, &level) == nil {
+					l.Level = level
+				}
+			} else {
+				for k, v := range sourceFields {
+					if strings.EqualFold(k, "level") {
+						var level string
+						if json.Unmarshal(v, &level) == nil {
+							l.Level = level
+						}
+						break
+					}
+				}
+			}
+		}
+		if ex, ok := sourceFields["exception"]; ok {
+			_ = json.Unmarshal(ex, &sourceException)
+		} else {
+			for k, v := range sourceFields {
+				if strings.EqualFold(k, "exception") {
+					_ = json.Unmarshal(v, &sourceException)
+					break
+				}
+			}
 		}
 	}
-	_ = json.Unmarshal(in.Source, &source)
-	if level, ok := source.Level.(string); ok {
-		l.Level = cmp.Or(l.Level, level)
-	}
 	l.Text = cmp.Or(m.Message, m.Error)
-	if l.Text == "" && len(source.Message) > 0 {
-		l.Text = tail.Printed(source.Message)
+	if l.Text == "" && len(sourceMessage) > 0 {
+		l.Text = tail.Printed(sourceMessage)
 	}
-	if l.Text == "" && len(in.Source) > 0 && string(in.Source) != "null" {
-		l.Text = tail.Printed(in.Source)
+	if l.Text == "" && len(srcTrimmed) > 0 && !bytes.Equal(srcTrimmed, []byte("null")) {
+		l.Text = tail.Printed(srcTrimmed)
 	}
 
 	ms := func(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
 	run := tail.Event{Time: l.Time, Outcome: w.Outcome, CPU: ms(w.CPUTimeMs), Wall: ms(w.WallTimeMs)}
-	run.Tell(w.Event, w.Entrypoint)
+	run.TellData(&w.Event, w.Entrypoint)
 	l.Event = eventOf(run)
 	// The type says what the event's own fields may not.
 	if t, ok := storedTriggers[w.EventType]; ok && t != l.Event.Trigger {
 		l.Event.Trigger, l.Event.Subject = t, ""
 	}
-	if l.Run && l.Event.Subject == "" && slices.Contains([]Trigger{TriggerCron, TriggerQueue, TriggerEmail, TriggerRPC}, l.Event.Trigger) {
-		l.Event.Subject = m.Message
+	if l.Run && l.Event.Subject == "" {
+		switch l.Event.Trigger {
+		case TriggerCron, TriggerQueue, TriggerEmail, TriggerRPC:
+			l.Event.Subject = m.Message
+		}
 	}
 	l.Event.Status = cmp.Or(l.Event.Status, m.StatusCode)
-	switch x := source.Exception; {
+	switch x := sourceException; {
 	case x != nil:
 		at := l.Time
 		if x.Timestamp > 0 {
@@ -229,7 +268,7 @@ func parseStored(raw json.RawMessage) StoredLog {
 		l.Event.Exceptions = []Exception{one}
 		l.Text = one.text()
 	case !l.Run:
-		l.Event.Logs = []Log{{Time: l.Time, Level: l.Level, Text: whole(l.Text, in.Source)}}
+		l.Event.Logs = []Log{{Time: l.Time, Level: l.Level, Text: wholeFields(l.Text, sourceFields)}}
 	}
 	return l
 }
@@ -237,11 +276,10 @@ func parseStored(raw json.RawMessage) StoredLog {
 // storedTriggers are Cloudflare's types of events that this package has a word for.
 var storedTriggers = map[string]Trigger{"fetch": TriggerRequest, "scheduled": TriggerCron, "cron": TriggerCron, "alarm": TriggerAlarm, "queue": TriggerQueue, "email": TriggerEmail, "rpc": TriggerRPC, "jsrpc": TriggerRPC, "tail": TriggerTail}
 
-// whole is a line with the fields the script logged beside its message, which the text alone leaves out.
-func whole(text string, source json.RawMessage) string {
-	var fields map[string]json.RawMessage
+// wholeFields is a line with the fields the script logged beside its message, which the text alone leaves out.
+func wholeFields(text string, fields map[string]json.RawMessage) string {
 	// Without a message the text is the object itself.
-	if json.Unmarshal(source, &fields) != nil || strings.HasPrefix(text, "{") {
+	if len(fields) == 0 || strings.HasPrefix(text, "{") {
 		return text
 	}
 	delete(fields, "level")

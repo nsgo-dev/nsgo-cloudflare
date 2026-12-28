@@ -77,13 +77,29 @@ func (f *finder) put(of listed, l list) {
 func (f *finder) load(account string, wanted func(l list, known bool) bool) {
 	var ctx context.Context
 	f.cx.Run(func() { ctx = f.cx.Context() })
+	cur := f.lists.GetUntracked()
+	var toLoad []Service
 	for _, s := range core.Untracked(f.cx, f.view.ServicesFunc) {
 		of := listed{account, s.ID}
-		l, known := f.lists.GetUntracked()[of]
+		l, known := cur[of]
 		if s.items == nil || !wanted(l, known) {
 			continue
 		}
-		f.put(of, list{loading: true})
+		toLoad = append(toLoad, s)
+	}
+	if len(toLoad) == 0 {
+		return
+	}
+	lists := make(map[listed]list, len(cur)+len(toLoad))
+	for k, v := range cur {
+		lists[k] = v
+	}
+	for _, s := range toLoad {
+		lists[listed{account, s.ID}] = list{loading: true}
+	}
+	f.lists.Set(lists)
+	for _, s := range toLoad {
+		of := listed{account, s.ID}
 		go func() {
 			items, err := s.items(ctx, f.view.Session, account)
 			f.cx.Post(func() {
@@ -113,41 +129,230 @@ func (f *finder) found() []base.CommandItem {
 	if account, place, ok := ParseDashboardURL(query); ok {
 		return f.address(account, place)
 	}
-	var services, marks []base.CommandItem
+	allServices := f.view.ServicesFunc()
+	services := make([]base.CommandItem, 0, len(allServices))
+	var marks []base.CommandItem
 	// A website has so many pages that they would keep what the other services have out of sight.
 	var rest, last [][]base.CommandItem
 	account := f.account().ID
-	for i, s := range f.view.ServicesFunc() {
+	servicesGroup := locales.Services(f.cx)
+	var allLists map[listed]list
+	var websitePagesGroup string
+	var unloadedMarks []Mark
+	var marksLoaded bool
+	var terms []string
+	var termASCII []bool
+	if query != "" {
+		allLists = f.lists.Get()
+		websitePagesGroup = locales.WebsitePages(f.cx)
+		terms = strings.Fields(strings.ToLower(query))
+		termASCII = make([]bool, len(terms))
+		for i, t := range terms {
+			termASCII[i] = isASCII(t)
+		}
+	}
+	for i, s := range allServices {
 		name := s.Title(f.cx)
 		var icon *core.SVG
 		if s.Icon != nil {
 			icon = s.Icon()
 		}
-		if query != "" && f.lists.Get()[listed{account, s.ID}].items == nil {
-			// Its list may not be read before its view is, but what the user had open there can be found.
-			all := f.marks.marks()
-			for _, m := range known([]Service{s}, slices.Concat(all.Pinned, all.others())) {
-				marks = append(marks, base.CommandItem{ID: m.id(), Label: title(f.cx, s, m.Mark), Icon: icon, Group: name, Keywords: []string{m.Item, name}})
-			}
-		}
-		services = append(services, base.CommandItem{ID: Place{Service: s.ID}.id(), Label: name, Icon: icon, Group: locales.Services(f.cx), Shortcut: ServiceShortcut(i)})
+		services = append(services, base.CommandItem{ID: Place{Service: s.ID}.id(), Label: name, Icon: icon, Group: servicesGroup, Shortcut: ServiceShortcut(i)})
 		if query == "" {
 			continue
 		}
-		var items, pages []base.CommandItem
-		for _, item := range f.lists.Get()[listed{account, s.ID}].items {
-			items = append(items, base.CommandItem{ID: Place{Service: s.ID, Item: item.ID}.id(), Label: item.Name, Icon: icon, Group: name, Keywords: []string{item.ID, name}})
-			for _, p := range s.pages {
-				page := p.Title(f.cx)
-				pages = append(pages, base.CommandItem{ID: Place{Service: s.ID, Item: item.ID, Page: p.ID}.id(), Label: item.Name + " · " + page, Icon: p.Icon(), Group: locales.WebsitePages(f.cx)})
+		listedItems := allLists[listed{account, s.ID}].items
+		if listedItems == nil {
+			// Its list may not be read before its view is, but what the user had open there can be found.
+			if !marksLoaded {
+				all := f.marks.marks()
+				unloadedMarks = slices.Concat(all.Pinned, all.others())
+				marksLoaded = true
+			}
+			for _, m := range known([]Service{s}, unloadedMarks) {
+				marks = append(marks, base.CommandItem{ID: m.id(), Label: title(f.cx, s, m.Mark), Icon: icon, Group: name, Keywords: []string{m.Item, name}})
+			}
+			continue
+		}
+		if len(listedItems) == 0 {
+			continue
+		}
+		// Score and keep at most `most` matching items per service before constructing CommandItem structs.
+		nameHas := make([]bool, len(terms))
+		for ti, t := range terms {
+			nameHas[ti] = containsLower(name, t, termASCII[ti])
+		}
+		maxItemScore := 3 * len(terms)
+		itemBuckets := make([][]int, maxItemScore+1)
+		// cutoff is the worst score that can still enter the top `most` results.
+		cutoff := maxItemScore
+		for idx, item := range listedItems {
+			score := 0
+			matched := true
+			for ti, t := range terms {
+				ascii := termASCII[ti]
+				switch {
+				case equalLower(item.Name, t, ascii):
+				case hasPrefixLower(item.Name, t, ascii):
+					score++
+				case containsLower(item.Name, t, ascii):
+					score += 2
+				case nameHas[ti] || containsLower(item.ID, t, ascii):
+					score += 3
+				default:
+					matched = false
+				}
+				if !matched || score > cutoff {
+					matched = false
+					break
+				}
+			}
+			if !matched {
+				continue
+			}
+			if len(itemBuckets[score]) < most {
+				itemBuckets[score] = append(itemBuckets[score], idx)
+				if score <= cutoff {
+					total := 0
+					for sc := 0; sc <= cutoff; sc++ {
+						total += len(itemBuckets[sc])
+						if total >= most {
+							cutoff = sc - 1
+							break
+						}
+					}
+				}
+			}
+			if cutoff < 0 {
+				break
 			}
 		}
-		rest, last = append(rest, items), append(last, pages)
+		var items []base.CommandItem
+		for sc := 0; sc <= maxItemScore && len(items) < most; sc++ {
+			for _, idx := range itemBuckets[sc] {
+				if len(items) >= most {
+					break
+				}
+				item := listedItems[idx]
+				items = append(items, base.CommandItem{ID: Place{Service: s.ID, Item: item.ID}.id(), Label: item.Name, Icon: icon, Group: name, Keywords: []string{item.ID, name}})
+			}
+		}
+		if len(items) > 0 {
+			rest = append(rest, items)
+		}
+		if len(s.pages) > 0 {
+			type pageMeta struct {
+				id           string
+				title        string
+				icon         *core.SVG
+				missingTerms []int
+			}
+			meta := make([]pageMeta, len(s.pages))
+			inAnyPage := make([]bool, len(terms))
+			for ti, t := range terms {
+				if t == "·" {
+					inAnyPage[ti] = true
+				}
+			}
+			for k, p := range s.pages {
+				pt := p.Title(f.cx)
+				meta[k] = pageMeta{id: p.ID, title: pt, icon: p.Icon()}
+				for ti, t := range terms {
+					if t == "·" || containsLower(pt, t, termASCII[ti]) {
+						inAnyPage[ti] = true
+					} else {
+						meta[k].missingTerms = append(meta[k].missingTerms, ti)
+					}
+				}
+			}
+			var mustInItem []int
+			for ti, ok := range inAnyPage {
+				if !ok {
+					mustInItem = append(mustInItem, ti)
+				}
+			}
+			// Page labels always contain " · ", so no whitespace-free term can equal the whole label; scores are in [len(terms), 2*len(terms)].
+			minPageScore := len(terms)
+			maxPageScore := 2 * len(terms)
+			type pageMatch struct {
+				itemIdx int
+				pageIdx int
+			}
+			pageBuckets := make([][]pageMatch, maxPageScore+1)
+			pageCutoff := maxPageScore
+			for idx, item := range listedItems {
+				ok := true
+				for _, ti := range mustInItem {
+					if !containsLower(item.Name, terms[ti], termASCII[ti]) {
+						ok = false
+						break
+					}
+				}
+				if !ok {
+					continue
+				}
+				// Every page of this item shares the same prefix match count against item.Name.
+				score := maxPageScore
+				for ti, t := range terms {
+					if hasPrefixLower(item.Name, t, termASCII[ti]) {
+						score--
+					}
+				}
+				if score > pageCutoff {
+					continue
+				}
+				for k := range meta {
+					pm := &meta[k]
+					pageOK := true
+					for _, ti := range pm.missingTerms {
+						if !containsLower(item.Name, terms[ti], termASCII[ti]) {
+							pageOK = false
+							break
+						}
+					}
+					if !pageOK {
+						continue
+					}
+					if len(pageBuckets[score]) < most {
+						pageBuckets[score] = append(pageBuckets[score], pageMatch{idx, k})
+						total := 0
+						for sc := minPageScore; sc <= pageCutoff; sc++ {
+							total += len(pageBuckets[sc])
+							if total >= most {
+								pageCutoff = sc - 1
+								break
+							}
+						}
+					}
+					if score > pageCutoff {
+						break
+					}
+				}
+				if pageCutoff < minPageScore {
+					break
+				}
+			}
+			var pages []base.CommandItem
+			for sc := minPageScore; sc <= maxPageScore && len(pages) < most; sc++ {
+				for _, pm := range pageBuckets[sc] {
+					if len(pages) >= most {
+						break
+					}
+					item := listedItems[pm.itemIdx]
+					p := &meta[pm.pageIdx]
+					pages = append(pages, base.CommandItem{ID: s.ID + "\n" + item.ID + "\n" + p.id, Label: item.Name + " · " + p.title, Icon: p.icon, Group: websitePagesGroup})
+				}
+			}
+			if len(pages) > 0 {
+				last = append(last, pages)
+			}
+		}
 	}
 	if query == "" {
 		all := f.marks.marks()
-		pinned, lately := known(f.view.ServicesFunc(), all.Pinned), known(f.view.ServicesFunc(), all.others())
+		pinned, lately := known(allServices, all.Pinned), known(allServices, all.others())
 		called := titles(f.cx, slices.Concat(pinned, lately))
+		marks = make([]base.CommandItem, 0, len(pinned)+len(lately))
 		for _, m := range pinned {
 			marks = append(marks, mark(m, called(m), locales.Pinned(f.cx)))
 		}
@@ -157,9 +362,15 @@ func (f *finder) found() []base.CommandItem {
 		return append(marks, services...)
 	}
 	all := base.FilterCommands(services, query)
-	for _, part := range slices.Concat(rest, [][]base.CommandItem{marks}, last) {
-		part = base.FilterCommands(part, query)
+	for _, part := range rest {
+		all = append(all, part...)
+	}
+	if len(marks) > 0 {
+		part := base.FilterCommands(marks, query)
 		all = append(all, part[:min(len(part), most)]...)
+	}
+	for _, part := range last {
+		all = append(all, part...)
 	}
 	return all
 }
@@ -170,6 +381,100 @@ func mark(m marked, name, group string) base.CommandItem {
 		item.Icon = m.service.Icon()
 	}
 	return item
+}
+
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// equalLower reports whether strings.ToLower(s) == lowerSub without allocating for ASCII inputs.
+func equalLower(s, lowerSub string, subASCII bool) bool {
+	if subASCII {
+		if len(s) == len(lowerSub) && matchFoldTailASCII(s, lowerSub) {
+			return true
+		}
+		if isASCII(s) {
+			return false
+		}
+	}
+	return strings.ToLower(s) == lowerSub
+}
+
+// hasPrefixLower reports whether strings.HasPrefix(strings.ToLower(s), lowerSub) without allocating for ASCII inputs.
+func hasPrefixLower(s, lowerSub string, subASCII bool) bool {
+	if subASCII {
+		if len(s) >= len(lowerSub) && matchFoldTailASCII(s[:len(lowerSub)], lowerSub) {
+			return true
+		}
+		if isASCII(s) {
+			return false
+		}
+	}
+	return strings.HasPrefix(strings.ToLower(s), lowerSub)
+}
+
+// containsLower reports whether strings.ToLower(s) contains already-lowercased sub without allocating for ASCII inputs.
+func containsLower(s, lowerSub string, subASCII bool) bool {
+	n := len(lowerSub)
+	if n == 0 {
+		return true
+	}
+	if subASCII {
+		if n <= len(s) && containsFoldASCII(s, lowerSub) {
+			return true
+		}
+		if isASCII(s) {
+			return false
+		}
+	}
+	return strings.Contains(strings.ToLower(s), lowerSub)
+}
+
+func containsFoldASCII(s, lowerSub string) bool {
+	n := len(lowerSub)
+	c0 := lowerSub[0]
+	limit := len(s) - n
+	if c0 < 'a' || c0 > 'z' {
+		for i := 0; i <= limit; {
+			off := strings.IndexByte(s[i:limit+1], c0)
+			if off < 0 {
+				return false
+			}
+			i += off
+			if matchFoldTailASCII(s[i+1:i+n], lowerSub[1:]) {
+				return true
+			}
+			i++
+		}
+		return false
+	}
+	for i := 0; i <= limit; i++ {
+		if (s[i] | 0x20) != c0 {
+			continue
+		}
+		if matchFoldTailASCII(s[i+1:i+n], lowerSub[1:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchFoldTailASCII(s, lowerSub string) bool {
+	for i := 0; i < len(lowerSub); i++ {
+		b := s[i]
+		if b >= 'A' && b <= 'Z' {
+			b += 'a' - 'A'
+		}
+		if b != lowerSub[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // address is what the dialog offers for a pasted address of Cloudflare's dashboard.

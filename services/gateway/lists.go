@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
-	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -69,15 +69,28 @@ func bodies(items []Item) []itemBody {
 	return list
 }
 
+type gatewayListJSON struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Description string    `json:"description"`
+	Type        string    `json:"type"`
+	Count       int       `json:"count"`
+	Created     time.Time `json:"created_at"`
+	Updated     time.Time `json:"updated_at"`
+}
+
 // Lists returns the account's lists by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
-	found, err := keep.All(ctx, c.lists.ListAutoPaging(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}), "id", func(l zero_trust.GatewayList) string { return l.JSON.RawJSON() })
-	if err != nil {
+	var page struct {
+		Result []gatewayListJSON `json:"result"`
+	}
+	if _, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	lists := make([]List, len(found))
-	for i, f := range found {
-		lists[i] = listOf(f)
+	lists := make([]List, len(page.Result))
+	for i := range page.Result {
+		l := &page.Result[i]
+		lists[i] = List{ID: l.ID, Name: l.Name, Description: l.Description, Type: l.Type, Count: l.Count, Created: l.Created, Updated: l.Updated}
 	}
 	return byName(lists, func(l List) string { return cmp.Or(l.Name, l.ID) }), nil
 }
@@ -91,15 +104,68 @@ func (c *Client) List(ctx context.Context, accountID, id string) (List, error) {
 	return listOf(f), nil
 }
 
+type gatewayItemJSON struct {
+	Value       string    `json:"value"`
+	Description string    `json:"description"`
+	Created     time.Time `json:"created_at"`
+}
+
 // Items returns every value of the list id by value.
 func (c *Client) Items(ctx context.Context, accountID, id string) ([]Item, error) {
-	found, err := keep.All(ctx, c.items.ListAutoPaging(ctx, id, zero_trust.GatewayListItemListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(100))}), "value", func(i zero_trust.GatewayItem) string { return i.JSON.RawJSON() })
-	if err != nil {
-		return nil, err
+	var items []Item
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []gatewayItemJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := zero_trust.GatewayListItemListParams{AccountID: sdk.String(accountID), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(100))}
+		if _, err := c.items.List(ctx, id, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			items = make([]Item, len(page.Result), capHint)
+			for i := range page.Result {
+				it := &page.Result[i]
+				items[i] = Item{Value: it.Value, Description: it.Description, Created: it.Created}
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(items)+len(page.Result))
+			for i := range items {
+				seen[items[i].Value] = struct{}{}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			it := &page.Result[i]
+			if _, dup := seen[it.Value]; dup {
+				continue
+			}
+			seen[it.Value] = struct{}{}
+			items = append(items, Item{Value: it.Value, Description: it.Description, Created: it.Created})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	items := make([]Item, len(found))
-	for i, f := range found {
-		items[i] = Item{Value: f.Text("value"), Description: f.Text("description"), Created: f.Time("created_at")}
+	if items == nil {
+		items = []Item{}
 	}
 	return byName(items, func(i Item) string { return i.Value }), nil
 }

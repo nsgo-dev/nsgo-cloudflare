@@ -68,3 +68,101 @@ func BenchmarkList1000Scripts(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkStoredLogs2000(b *testing.B) {
+	const total = 2000
+	events := make([]map[string]any, total)
+	for i := range events {
+		if i%3 == 0 {
+			events[i] = map[string]any{
+				"timestamp": float64(1764581400000 + i*10),
+				"$metadata": map[string]any{
+					"id":         fmt.Sprintf("ev-%06d", i),
+					"requestId":  fmt.Sprintf("req-%06d", i),
+					"rayId":      fmt.Sprintf("8f%014x-NRT", i),
+					"service":    "acme-api",
+					"level":      "info",
+					"message":    fmt.Sprintf("GET https://api.example.com/v1/orders/%d", i),
+					"type":       "cf-worker-event",
+					"statusCode": 200,
+				},
+				"$workers": map[string]any{
+					"eventType":     "fetch",
+					"scriptName":    "acme-api",
+					"outcome":       "ok",
+					"cpuTimeMs":     1.4,
+					"wallTimeMs":    18.2,
+					"scriptVersion": map[string]any{"id": "ver-001"},
+					"event": map[string]any{
+						"request":  map[string]any{"method": "GET", "url": fmt.Sprintf("https://api.example.com/v1/orders/%d", i)},
+						"response": map[string]any{"status": 200},
+					},
+				},
+			}
+		} else {
+			events[i] = map[string]any{
+				"timestamp": float64(1764581400000 + i*10),
+				"source": map[string]any{
+					"message": fmt.Sprintf("processed order %d", i),
+					"level":   "info",
+					"orderId": i,
+					"region":  "nrt",
+				},
+				"$metadata": map[string]any{
+					"id":        fmt.Sprintf("ev-%06d", i),
+					"requestId": fmt.Sprintf("req-%06d", i-1),
+					"service":   "acme-api",
+					"level":     "info",
+					"message":   fmt.Sprintf("processed order %d", i),
+					"type":      "cf-worker",
+				},
+				"$workers": map[string]any{
+					"eventType":  "fetch",
+					"scriptName": "acme-api",
+					"outcome":    "ok",
+					"event": map[string]any{
+						"request": map[string]any{"method": "GET", "url": "https://api.example.com/v1/orders"},
+					},
+				},
+			}
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"success":  true,
+		"errors":   []any{},
+		"messages": []any{},
+		"result": map[string]any{
+			"events": map[string]any{
+				"events": events,
+			},
+		},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	client := workers.NewClient(s)
+	q := workers.LogQuery{
+		From:   time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		To:     time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC),
+		Script: "acme-api",
+	}
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := client.StoredLogs(ctx, account, q, total, "")
+		if err != nil || len(got.Lines) != total {
+			b.Fatalf("StoredLogs = %d, %v", len(got.Lines), err)
+		}
+	}
+}

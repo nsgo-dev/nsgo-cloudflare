@@ -108,6 +108,7 @@ type Session struct {
 	// globalKey says that sign adds a user's global key rather than a token.
 	globalKey bool
 	baseURL   string
+	basePath  string
 	http      *http.Client
 	guarded   *http.Client
 	readOnly  bool
@@ -124,6 +125,9 @@ func New(c Credentials, config Config) *Session {
 	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest, writes: new(atomic.Int64)}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
+	}
+	if base, err := url.Parse(s.baseURL); err == nil {
+		s.basePath = base.EscapedPath()
 	}
 	if s.http == nil {
 		s.http = ownClient()
@@ -212,11 +216,7 @@ func (b broken) Read([]byte) (int, error) { return 0, b.err }
 
 // path is where req goes, relative to the API's base.
 func (s *Session) path(req *http.Request) string {
-	p := req.URL.EscapedPath()
-	if base, err := url.Parse(s.baseURL); err == nil {
-		p = strings.TrimPrefix(p, base.EscapedPath())
-	}
-	return p
+	return strings.TrimPrefix(req.URL.EscapedPath(), s.basePath)
 }
 
 // HTTPClient is the client the session sends requests with, for what goes past the SDK, such as a WebSocket's handshake.

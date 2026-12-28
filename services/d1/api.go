@@ -15,6 +15,7 @@ import (
 	"time"
 
 	cfd1 "github.com/cloudflare/cloudflare-go/v7/d1"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -66,15 +67,78 @@ func databaseOf(d *cfd1.D1) Database {
 	return Database{ID: d.UUID, Name: d.Name, Version: d.Version, Size: int64(d.FileSize), Created: d.CreatedAt, Jurisdiction: string(d.Jurisdiction), Replicated: d.ReadReplication.Mode == cfd1.D1ReadReplicationModeAuto}
 }
 
+type databaseJSON struct {
+	UUID         string    `json:"uuid"`
+	Name         string    `json:"name"`
+	Version      string    `json:"version"`
+	FileSize     float64   `json:"file_size"`
+	CreatedAt    time.Time `json:"created_at"`
+	Jurisdiction string    `json:"jurisdiction"`
+}
+
+func (d *databaseJSON) database() Database {
+	return Database{ID: d.UUID, Name: d.Name, Version: d.Version, Size: int64(d.FileSize), Created: d.CreatedAt, Jurisdiction: d.Jurisdiction}
+}
+
 // List returns every database of the account, by name.
 func (c *Client) List(ctx context.Context, accountID string) ([]Database, error) {
-	found, err := session.All(ctx, c.databases.ListAutoPaging(ctx, cfd1.DatabaseListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(100.0)}))
-	if err != nil {
-		return nil, err
+	var list []Database
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []databaseJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := cfd1.DatabaseListParams{AccountID: sdk.String(accountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
+		if _, err := c.databases.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]Database, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].database()
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			d := page.Result[i].database()
+			if d.ID != "" {
+				if _, dup := seen[d.ID]; dup {
+					continue
+				}
+				seen[d.ID] = struct{}{}
+			}
+			list = append(list, d)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Database, 0, len(found))
-	for _, d := range found {
-		list = append(list, Database{ID: d.UUID, Name: d.Name, Version: d.Version, Size: int64(d.FileSize), Created: d.CreatedAt, Jurisdiction: string(d.Jurisdiction)})
+	if list == nil {
+		list = []Database{}
 	}
 	slices.SortFunc(list, func(a, b Database) int {
 		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.ID, b.ID))

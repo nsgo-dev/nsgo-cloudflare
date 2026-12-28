@@ -106,15 +106,72 @@ func namespaceOf(n *cfkv.Namespace) Namespace {
 	return Namespace{ID: n.ID, Title: n.Title, Jurisdiction: string(n.Jurisdiction)}
 }
 
+type namespaceJSON struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	Jurisdiction string `json:"jurisdiction"`
+}
+
 // Namespaces returns every namespace of the account, by title.
 func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace, error) {
-	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, cfkv.NamespaceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(100.0)}))
-	if err != nil {
-		return nil, err
+	var list []Namespace
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []namespaceJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := cfkv.NamespaceListParams{AccountID: sdk.String(accountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
+		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]Namespace, len(page.Result), capHint)
+			for i := range page.Result {
+				n := &page.Result[i]
+				list[i] = Namespace{ID: n.ID, Title: n.Title, Jurisdiction: n.Jurisdiction}
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			n := &page.Result[i]
+			if n.ID != "" {
+				if _, dup := seen[n.ID]; dup {
+					continue
+				}
+				seen[n.ID] = struct{}{}
+			}
+			list = append(list, Namespace{ID: n.ID, Title: n.Title, Jurisdiction: n.Jurisdiction})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Namespace, 0, len(found))
-	for _, n := range found {
-		list = append(list, namespaceOf(&n))
+	if list == nil {
+		list = []Namespace{}
 	}
 	slices.SortFunc(list, func(a, b Namespace) int {
 		return cmp.Or(input.CompareFold(a.Title, b.Title), strings.Compare(a.ID, b.ID))

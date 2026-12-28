@@ -183,14 +183,19 @@ func single(out any) bool {
 	return kind == reflect.Struct || kind == reflect.Map
 }
 
+type graphqlRequest struct {
+	Query     string         `json:"query"`
+	Variables map[string]any `json:"variables"`
+}
+
 // GraphQL runs a query of Cloudflare's analytics, which the SDK does not cover, and decodes its data into out. It is sent again after a failure that passes, as a GET is.
 func (s *Session) GraphQL(ctx context.Context, query string, variables map[string]any, out any) error {
-	data, err := json.Marshal(map[string]any{"query": query, "variables": variables})
+	data, err := json.Marshal(graphqlRequest{Query: query, Variables: variables})
 	if err != nil {
 		return err
 	}
-	var answer struct {
-		Data   json.RawMessage `json:"data"`
+	answer := struct {
+		Data   any `json:"data"`
 		Errors []struct {
 			Message string `json:"message"`
 			Path    []any  `json:"path"`
@@ -199,7 +204,7 @@ func (s *Session) GraphQL(ctx context.Context, query string, variables map[strin
 				Code string `json:"code"`
 			} `json:"extensions"`
 		} `json:"errors"`
-	}
+	}{Data: out}
 	if err := s.ask(ctx, http.MethodPost, "graphql", nil, data, onlyAsks(query), &answer); err != nil {
 		return err
 	}
@@ -210,5 +215,5 @@ func (s *Session) GraphQL(ctx context.Context, query string, variables map[strin
 		}
 		return errors.New(first.Message)
 	}
-	return json.Unmarshal(answer.Data, out)
+	return nil
 }

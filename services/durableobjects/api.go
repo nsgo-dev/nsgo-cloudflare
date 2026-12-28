@@ -4,13 +4,13 @@ package durableobjects
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"slices"
 	"strings"
 
 	cfdo "github.com/cloudflare/cloudflare-go/v7/durable_objects"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -79,15 +79,77 @@ func NewClient(s *session.Session) *Client {
 	return &Client{session: s, namespaces: cfdo.NewNamespaceService(s.Options()...)}
 }
 
+type namespaceJSON struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Script    string `json:"script"`
+	Class     string `json:"class"`
+	UseSqlite bool   `json:"use_sqlite"`
+}
+
+func (n *namespaceJSON) namespace() Namespace {
+	return Namespace{ID: n.ID, Name: n.Name, Script: n.Script, Class: n.Class, SQLite: n.UseSqlite}
+}
+
 // Namespaces returns every namespace of the account, by name.
 func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace, error) {
-	found, err := session.All(ctx, c.namespaces.ListAutoPaging(ctx, cfdo.NamespaceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(1000))}))
-	if err != nil {
-		return nil, err
+	var list []Namespace
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []namespaceJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := cfdo.NamespaceListParams{AccountID: sdk.String(accountID), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(1000))}
+		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]Namespace, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].namespace()
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			ns := page.Result[i].namespace()
+			if ns.ID != "" {
+				if _, dup := seen[ns.ID]; dup {
+					continue
+				}
+				seen[ns.ID] = struct{}{}
+			}
+			list = append(list, ns)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Namespace, len(found))
-	for i, n := range found {
-		list[i] = Namespace{ID: n.ID, Name: n.Name, Script: n.Script, Class: n.Class, SQLite: n.UseSqlite}
+	if list == nil {
+		list = []Namespace{}
 	}
 	slices.SortFunc(list, func(a, b Namespace) int {
 		return cmp.Or(input.CompareFold(a.Name, b.Name), strings.Compare(a.ID, b.ID))
@@ -106,17 +168,30 @@ func (c *Client) Objects(ctx context.Context, accountID, namespaceID, cursor str
 		if page.Cursor != "" {
 			params.Cursor = sdk.String(page.Cursor)
 		}
-		r, err := c.namespaces.Objects.List(ctx, namespaceID, params)
-		if err != nil {
+		// Decode directly: the API uses result_info.cursor while the SDK expects result_info.cursors.after.
+		var r struct {
+			Result []struct {
+				ID            string `json:"id"`
+				HasStoredData bool   `json:"hasStoredData"`
+			} `json:"result"`
+			Info struct {
+				Cursor  string `json:"cursor"`
+				Cursors struct {
+					After string `json:"after"`
+				} `json:"cursors"`
+			} `json:"result_info"`
+		}
+		if _, err := c.namespaces.Objects.List(ctx, namespaceID, params, option.WithResponseBodyInto(&r)); err != nil {
 			return Page{}, err
 		}
-		for _, o := range r.Result {
-			page.Objects = append(page.Objects, Object{ID: o.ID, Stored: o.HasStoredData})
+		if len(r.Result) > 0 {
+			page.Objects = slices.Grow(page.Objects, len(r.Result))
+			for i := range r.Result {
+				page.Objects = append(page.Objects, Object{ID: r.Result[i].ID, Stored: r.Result[i].HasStoredData})
+			}
 		}
 		last := page.Cursor
-		if page.Cursor, err = cursorOf(r.JSON.RawJSON()); err != nil {
-			return Page{}, err
-		}
+		page.Cursor = cmp.Or(r.Info.Cursor, r.Info.Cursors.After)
 		if len(page.Objects) > 0 || page.Cursor == "" || page.Cursor == last {
 			if len(page.Objects) == 0 {
 				page.Cursor = ""
@@ -124,22 +199,6 @@ func (c *Client) Objects(ctx context.Context, accountID, namespaceID, cursor str
 			return page, nil
 		}
 	}
-}
-
-// cursorOf reads where a list goes on. The API's reference has it as result_info.cursor, where the SDK looks for result_info.cursors.after and would take the first page for all.
-func cursorOf(answer string) (string, error) {
-	var a struct {
-		Info struct {
-			Cursor  string `json:"cursor"`
-			Cursors struct {
-				After string `json:"after"`
-			} `json:"cursors"`
-		} `json:"result_info"`
-	}
-	if err := json.Unmarshal([]byte(answer), &a); err != nil {
-		return "", fmt.Errorf("reading Cloudflare's answer: %w", err)
-	}
-	return cmp.Or(a.Info.Cursor, a.Info.Cursors.After), nil
 }
 
 // path is where a namespace's own endpoints are, those the SDK lacks.
