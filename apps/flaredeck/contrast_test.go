@@ -16,6 +16,7 @@ import (
 
 // TestContrast holds the words of every service's first page, and of the first row there, to WCAG's 4.5:1 against what they stand on, in the app's colours by day and by night.
 func TestContrast(t *testing.T) {
+	onlyHeadless(t)
 	for _, dark := range []bool{false, true} {
 		paper := theme().Light.Background
 		if dark {
