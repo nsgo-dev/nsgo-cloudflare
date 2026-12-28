@@ -1,16 +1,22 @@
 package main
 
 import (
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/nsgo-dev/nsgo/core"
+	"github.com/nsgo-dev/nsgo/nsgotest"
 )
+
+// running matches what says which app this is and where it runs. Only an app that nsgo built, as for a run in a window, has a version, and only a test that names a system has one without a window.
+var running = regexp.MustCompile(`^Flaredeck (\(development\)|\d+\.\d+\.\d+), [^,\n]*, ` + runtime.GOARCH + `$`)
 
 // TestHelp leads to the guides and to where problems are reported, and copies what a report needs without a word of the account.
 func TestHelp(t *testing.T) {
+	onlyHeadless(t)
 	want := "Flaredeck (development), macOS, " + runtime.GOARCH
 	for _, width := range []core.Points{1120, 360} {
 		app := guarded(t, &doorman{}, &counted{people: twoPeople()}, oneSaved(), nil, width)
@@ -43,8 +49,8 @@ func TestHelpMenu(t *testing.T) {
 		t.Errorf("opened %s", got)
 	}
 	app.ChooseMenu("Help", "Copy version and system")
-	if want := "Flaredeck (development), Linux, " + runtime.GOARCH; app.Clipboard != want {
-		t.Errorf("copied %q, want %q", app.Clipboard, want)
+	if !running.MatchString(app.Clipboard) || nsgotest.Target() == "" && app.Clipboard != "Flaredeck (development), Linux, "+runtime.GOARCH {
+		t.Errorf("copied %q", app.Clipboard)
 	}
 }
 

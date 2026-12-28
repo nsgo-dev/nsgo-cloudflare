@@ -43,6 +43,7 @@ func TestAtLogin(t *testing.T) {
 
 // TestAtLoginQuiet opens no window at login while the icon is there to open one.
 func TestAtLoginQuiet(t *testing.T) {
+	onlyHeadless(t)
 	start := func(stored map[string]string, atLogin bool) *nsgotest.App {
 		t.Setenv(tokenVariable, "")
 		return nsgotest.StartApp(t, func(app *core.Scope) {

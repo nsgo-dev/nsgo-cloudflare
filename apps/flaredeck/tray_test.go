@@ -98,6 +98,7 @@ const troubles = "2 tunnels lost connections · 2 websites not active · 1 deplo
 
 // TestTray is there once the user wants it, and says how the account is as the home page counts it.
 func TestTray(t *testing.T) {
+	onlyHeadless(t)
 	for _, width := range []core.Points{1120, 360} {
 		app := guarded(t, &doorman{}, &counted{people: twoPeople()}, oneSaved(), nil, width, core.OSMacOS)
 		inUse(app, "Acme Labs")
@@ -124,6 +125,7 @@ func TestTray(t *testing.T) {
 
 // TestTrayAsks asks Cloudflare while the icon is there and the app is open, and no more often than every five minutes whatever the user does.
 func TestTrayAsks(t *testing.T) {
+	onlyHeadless(t)
 	d, r := &doorman{answer: core.BiometricSuccess}, &asked{people: twoPeople()}
 	app := placed(t, core.OSWindows, d, r, nil)
 	inUse(app, "Acme Labs")
@@ -175,6 +177,7 @@ func TestTrayAsks(t *testing.T) {
 
 // TestTrayRefused says what could not be read rather than that all is well.
 func TestTrayRefused(t *testing.T) {
+	onlyHeadless(t)
 	p := twoPeople()
 	refuse := func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
@@ -198,6 +201,7 @@ func TestTrayRefused(t *testing.T) {
 
 // TestTrayHidden leaves out what the user has not in the sidebar, as the home page does, and does not ask for it.
 func TestTrayHidden(t *testing.T) {
+	onlyHeadless(t)
 	r := &asked{people: twoPeople()}
 	app := placed(t, core.OSMacOS, &doorman{}, r, map[string]string{"tray": stores("true"), "sidebar": stores(`{"hidden":["tunnels"]}`)})
 	is := func(text string) {
@@ -225,6 +229,7 @@ func TestTrayHidden(t *testing.T) {
 
 // TestTrayLink opens a window for a link that has to wait or leads nowhere, where the icon has kept the app without one.
 func TestTrayLink(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricSuccess}
 	app := placed(t, core.OSWindows, d, twoPeople(), map[string]string{"tray": stores("true"), "lock": stores("5")})
 	says(t, app, troubles)
@@ -252,6 +257,7 @@ func TestTrayLink(t *testing.T) {
 
 // TestTrayPressed opens a window for a notification that is pressed after the last one was closed, at the lock while the app is locked.
 func TestTrayPressed(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricSuccess}
 	app := placed(t, core.OSWindows, d, twoPeople(), map[string]string{"tray": stores("true"), "lock": stores("5")})
 	says(t, app, troubles)
@@ -279,6 +285,7 @@ func TestTrayPressed(t *testing.T) {
 
 // TestTrayPurgeLocked does not ask over the lock, where anybody could answer.
 func TestTrayPurgeLocked(t *testing.T) {
+	onlyHeadless(t)
 	t.Setenv(tokenVariable, "")
 	d := &doorman{answer: core.BiometricSuccess}
 	var s *state
@@ -307,6 +314,7 @@ func TestTrayPurgeLocked(t *testing.T) {
 
 // TestTrayMenu opens what is pinned, and empties the cache of a pinned website once the user agrees.
 func TestTrayMenu(t *testing.T) {
+	onlyHeadless(t)
 	p := twoPeople()
 	app := placed(t, core.OSWindows, &doorman{}, p, map[string]string{"tray": stores("true")})
 	says(t, app, troubles)
@@ -344,6 +352,7 @@ func TestTrayMenu(t *testing.T) {
 
 // TestTrayKeeps has the app go on without a window, and open one again where the last one was.
 func TestTrayKeeps(t *testing.T) {
+	onlyHeadless(t)
 	for _, os := range []core.OS{core.OSWindows, core.OSMacOS} {
 		app := placed(t, os, &doorman{}, twoPeople(), map[string]string{"tray": stores("true")})
 		says(t, app, troubles)
@@ -386,6 +395,7 @@ func TestTrayKeeps(t *testing.T) {
 
 // TestTrayMissing does not leave the app running where nobody would find it.
 func TestTrayMissing(t *testing.T) {
+	onlyHeadless(t)
 	app := placed(t, core.OSLinux, &doorman{}, twoPeople(), map[string]string{"tray": stores("true")})
 	says(t, app, troubles)
 	app.SetTrayVisible("index:0", false)
@@ -408,6 +418,7 @@ func TestTrayMissing(t *testing.T) {
 
 // TestTrayPhone offers no icon where there is no place for one.
 func TestTrayPhone(t *testing.T) {
+	onlyHeadless(t)
 	t.Setenv(tokenVariable, "")
 	app := nsgotest.StartApp(t, alone, nsgotest.Size(360, 720), nsgotest.Storage(map[string]string{"tray": stores("true")}), nsgotest.Environment(core.Environment{OS: core.OSIOS, Idiom: core.IdiomPhone, Locale: "en-US"}))
 	app.WaitFor("id:connect", 5*time.Second)

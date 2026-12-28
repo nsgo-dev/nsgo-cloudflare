@@ -56,6 +56,7 @@ func oneSaved() *memory {
 
 // TestLockSetting turns the lock on and off for who the system knows, and is not there where the system can ask nobody.
 func TestLockSetting(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricCancelled}
 	app := guarded(t, d, &counted{people: twoPeople()}, oneSaved(), nil, 1120)
 	inUse(app, "Acme Labs")
@@ -87,6 +88,7 @@ func TestLockSetting(t *testing.T) {
 
 // TestLockLaunch signs in only once the user has unlocked, and says why it does not open.
 func TestLockLaunch(t *testing.T) {
+	onlyHeadless(t)
 	for _, width := range []core.Points{1120, 360} {
 		d, c := &doorman{answer: core.BiometricCancelled}, &counted{people: twoPeople()}
 		app := guarded(t, d, c, oneSaved(), map[string]string{"lock": stores("5")}, width)
@@ -117,6 +119,7 @@ func TestLockLaunch(t *testing.T) {
 
 // TestLockAway locks over whatever shows once the user has been away for long enough, and leaves it as it was.
 func TestLockAway(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricSuccess}
 	app := guarded(t, d, &counted{people: twoPeople()}, oneSaved(), map[string]string{"lock": stores("5")}, 1120)
 	inUse(app, "Acme Labs")
@@ -202,6 +205,7 @@ func (k slow) Get(account string) (string, bool, error) {
 
 // TestLockLate keeps a question under the lock that comes up only after it closed.
 func TestLockLate(t *testing.T) {
+	onlyHeadless(t)
 	k := slow{memory: oneSaved(), key: "credentials-side", answer: make(chan struct{})}
 	k.kept[k.key] = `{"token":"side-secret"}`
 	d := &doorman{answer: core.BiometricSuccess}
@@ -271,6 +275,7 @@ func TestLockLeave(t *testing.T) {
 
 // TestLockQuit asks over the lock about what is not saved under it.
 func TestLockQuit(t *testing.T) {
+	onlyHeadless(t)
 	d := &doorman{answer: core.BiometricCancelled}
 	app := guarded(t, d, &counted{people: twoPeople()}, oneSaved(), nil, 1120)
 	inUse(app, "Acme Labs")

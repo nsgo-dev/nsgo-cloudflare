@@ -18,6 +18,14 @@ import (
 
 func TestMain(m *testing.M) { nsgotest.Main(m) }
 
+// onlyHeadless leaves t out of the runs in a window, where the system answers instead of the test: which system it is, who unlocks, whether the app is in front, and what its icon and widgets show.
+func onlyHeadless(t *testing.T) {
+	t.Helper()
+	if nsgotest.Target() != "" {
+		t.Skip("covered without a window")
+	}
+}
+
 // alone is App without the questions to Cloudflare's status page, which would go out to the network.
 func alone(app *core.Scope) { open(app, session.Config{}, app.Secrets()) }
 

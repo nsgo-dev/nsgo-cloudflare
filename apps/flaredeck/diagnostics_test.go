@@ -42,7 +42,7 @@ func TestDiagnosticLog(t *testing.T) {
 		app.Press("id:save-log")
 		app.WaitUntil(5*time.Second, func() bool { return len(app.Saves) == 1 })
 		save := app.Saves[0]
-		if !strings.HasPrefix(save.Name, "flaredeck-log-") || !strings.HasPrefix(string(save.Data), "Flaredeck (development), ") || strings.Count(string(save.Data), "\n") != 2 {
+		if head, none := strings.CutSuffix(string(save.Data), "\n\n"); !strings.HasPrefix(save.Name, "flaredeck-log-") || !none || !running.MatchString(head) {
 			t.Errorf("%s has %q", save.Name, save.Data)
 		}
 		// The next launch keeps the log from its first request on.
