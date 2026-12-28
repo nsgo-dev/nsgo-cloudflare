@@ -1,0 +1,35 @@
+diff --git a/ui/dialog_test.go b/ui/dialog_test.go
+index caf4771e3..194ad085c 100644
+--- a/ui/dialog_test.go
++++ b/ui/dialog_test.go
+@@ -88,6 +88,30 @@ func TestDialogPlacement(t *testing.T) {
+ 	}
+ }
+ 
++// TestDialogSettles lays an open dialog out no more once it has its place, whatever its height rounds to on a screen of one pixel to a point.
++func TestDialogSettles(t *testing.T) {
++	for height := core.Points(600); height < 760; height++ {
++		laid := 0
++		app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
++			return SettingsDialog{Open: func() bool { return true }, Label: "Settings", Content: func(func() bool) core.Node {
++				return core.View{Style: core.Style{FlexGrow: 1}, OnLayout: func(core.Bounds) { laid++ }}
++			}}
++		}, nsgotest.Size(1008, height), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, PixelRatio: 1, ReduceMotion: true}))
++		app.Settle()
++		before := laid
++		for range 3 {
++			app.Post(func() {})
++			app.Settle()
++		}
++		if laid != before {
++			t.Errorf("in a window %v high the dialog was laid out %d times more with nothing changed", height, laid-before)
++		}
++		if before > 4 {
++			t.Errorf("in a window %v high the dialog was laid out %d times to open", height, before)
++		}
++	}
++}
++
+ func TestDialogTitleActions(t *testing.T) {
+ 	for _, e := range []core.Environment{desktopEnv, phoneEnv} {
+ 		t.Run(string(e.OS), func(t *testing.T) {

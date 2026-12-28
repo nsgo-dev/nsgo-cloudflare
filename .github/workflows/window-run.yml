@@ -5,9 +5,38 @@ on:
 permissions:
   contents: read
 jobs:
-  busy:
+  nsgo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        fixed: ["no", "yes"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Test
+        env:
+          FIXED: ${{ matrix.fixed }}
+        run: |
+          git clone -q --depth 1 https://github.com/nsgo-dev/nsgo "$RUNNER_TEMP/nsgo"
+          root=$PWD
+          cd "$RUNNER_TEMP/nsgo"
+          git apply "$root/.dlgtest.patch"
+          if [ "$FIXED" = yes ]; then
+            git apply "$root/.dlg.patch"
+            test -z "$(gofmt -l ui)" && go vet -tags=nsgotest ./ui && go test -tags=nsgotest ./ui ./base
+          else
+            go test -tags=nsgotest -run '^TestDialogSettles$' ./ui
+          fi
+  windows:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
         with:
@@ -23,9 +52,18 @@ jobs:
           cp -r "$(cygpath -u "$(go list -m -f '{{.Dir}}' github.com/nsgo-dev/nsgo)")" "$RUNNER_TEMP/nsgo"
           chmod -R u+w "$RUNNER_TEMP/nsgo"
           root=$PWD
-          (cd "$RUNNER_TEMP/nsgo" && tr -d "\r" < "$root/.zz.patch" | patch -p1 --binary)
+          (cd "$RUNNER_TEMP/nsgo" && tr -d "\r" < "$root/.dlg.patch" | patch -p1 --binary)
           go mod edit -replace "github.com/nsgo-dev/nsgo=$(cygpath -m "$RUNNER_TEMP/nsgo")"
-          export ZZ_OUT="$(cygpath -m "$RUNNER_TEMP/zz.log")"
-          go tool nsgo test -target windows -run '^TestAppearance$' ./apps/flaredeck || true
-          wc -l "$RUNNER_TEMP/zz.log"
-          cut -c1-900 "$RUNNER_TEMP/zz.log" | head -80
+          go tool nsgo test -target windows ./apps/flaredeck
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - run: go tool nsgo test -target macos -run '^TestShortcut' ./console

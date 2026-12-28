@@ -74,7 +74,12 @@ func TestShortcutsUnsaved(t *testing.T) {
 	if !app.Exists("id:form-name") {
 		t.Fatal("the form went although the user stayed")
 	}
-	app.Key("alt+left")
+	back := "alt+left"
+	if nsgotest.Target() == "macos" {
+		// In a field of macOS that moves the caret by a word.
+		back = "mod+["
+	}
+	app.Key(back)
 	app.WaitFor("id:confirm", 5*time.Second)
 	app.Press("id:confirm-action")
 	app.WaitFor("id:add", 5*time.Second)

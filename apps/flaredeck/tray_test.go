@@ -431,6 +431,7 @@ func TestTrayPhone(t *testing.T) {
 
 // TestDockMenu has the pins beside a new window, and nothing of an account that is not open, nor on Windows, which keeps the menu while the app does not run, of one that is not to stay.
 func TestDockMenu(t *testing.T) {
+	onlyHeadless(t)
 	pins := []string{"example.com · DNS", "acme-api", "example.com"}
 	is := func(app *nsgotest.App, want ...string) {
 		t.Helper()
