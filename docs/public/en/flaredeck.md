@@ -38,7 +38,6 @@ The packages go to `dist/releases`. macOS and iOS packages need a Mac with Xcode
 | Phones and tablets | `ios`, `android` |
 
 - The repository names no signing files, so give yours before you hand a package out: see [Signing](https://nsgo.dev/docs/building/signing/).
-- The Android app does not run yet ([Limits](limits.md#android)).
 
 ## Keyboard shortcuts
 

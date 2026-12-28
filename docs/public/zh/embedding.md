@@ -41,7 +41,7 @@ func App(app *core.Scope) {
 go get github.com/nsgo-dev/nsgo-cloudflare
 ```
 
-在正式发布之前，这还会把 `go.mod` 里的 NSGo 换成本模块所依赖的每日构建版。`nsgo add` 会拒绝这样的改动，所以请用 `go get`。
+如果 `go.mod` 里的 NSGo 版本较旧，这还会把它升级到本模块所依赖的 v0.8.0。
 
 ## 显示一项服务
 

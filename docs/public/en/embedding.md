@@ -41,7 +41,7 @@ In an [NSGo app](https://nsgo.dev/docs/getting-started/) with Go 1.27.5 or later
 go get github.com/nsgo-dev/nsgo-cloudflare
 ```
 
-Until there is a release, this also moves NSGo in your `go.mod` to the nightly this module requires. `nsgo add` refuses that move, so use `go get`.
+This also moves NSGo in your `go.mod` to v0.8.0, which this module requires, when yours is older.
 
 ## Show one service
 

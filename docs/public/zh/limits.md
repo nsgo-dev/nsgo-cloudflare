@@ -8,11 +8,7 @@ order: 3
 ## 尚未发布
 
 - Flaredeck 没有安装包，也没有上架应用商店，需要[从源码构建](flaredeck.md)。
-- Go 模块没有版本标签。`go get` 会取最新提交，而它依赖 NSGo 的每日构建版（[添加模块](embedding.md#添加模块)）。
-
-## Android
-
-Flaredeck 可以构建 Android 包，但用本存储库锁定的 NSGo 版本构建的应用一打开就会崩溃（[nsgo-dev/nsgo#5671](https://github.com/nsgo-dev/nsgo/issues/5671)）。你自己的 Android 应用在这个版本上使用这些界面也是如此。
+- Go 模块没有版本标签。`go get` 会取最新提交，而它依赖 NSGo v0.8.0 或更高版本（[添加模块](embedding.md#添加模块)）。
 
 ## 没有网页版
 
