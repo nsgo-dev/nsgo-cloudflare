@@ -38,7 +38,6 @@ go tool nsgo build -target macos_arm64  # 只构建其中一个
 | 手机和平板 | `ios`、`android` |
 
 - 存储库没有指定签名文件，要把安装包分发给别人，先配置自己的签名，见[签名](https://nsgo.dev/zh/docs/building/signing/)。
-- Android 应用目前无法运行（[限制](limits.md#android)）。
 
 ## 键盘快捷键
 

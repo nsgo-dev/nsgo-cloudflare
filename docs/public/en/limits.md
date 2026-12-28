@@ -8,11 +8,7 @@ order: 3
 ## Not released yet
 
 - There are no installers and no store versions of Flaredeck. [Build it from source](flaredeck.md).
-- The Go module has no tagged version. `go get` takes the latest commit, which requires a nightly of NSGo ([Add the module](embedding.md#add-the-module)).
-
-## Android
-
-Flaredeck builds for Android, but an app built with the NSGo version this repository pins crashes as it opens ([nsgo-dev/nsgo#5671](https://github.com/nsgo-dev/nsgo/issues/5671)). The same goes for your own Android app with these views on that version.
+- The Go module has no tagged version. `go get` takes the latest commit, which requires NSGo v0.8.0 or later ([Add the module](embedding.md#add-the-module)).
 
 ## No web build
 

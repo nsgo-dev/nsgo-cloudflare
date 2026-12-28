@@ -1,4 +1,4 @@
-# NSGo is left out: this module follows its main, by hand, and its last release is older than that.
+# NSGo is left out: it is raised by hand, since a release of it may break its API.
 version: 2
 updates:
   - package-ecosystem: github-actions
