@@ -10,9 +10,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/order"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -184,12 +184,14 @@ func OfKind(list []Policy, kind string) []Policy {
 
 // Policies returns the account's policies of every kind, each kind in the order it runs in.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
-	found, err := keep.All(ctx, c.rules.ListAutoPaging(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}), "id", func(r zero_trust.GatewayRule) string { return r.JSON.RawJSON() })
-	if err != nil {
+	var page struct {
+		Result []fields `json:"result"`
+	}
+	if _, err := c.rules.List(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Policy, len(found))
-	for i, f := range found {
+	list := make([]Policy, len(page.Result))
+	for i, f := range page.Result {
 		list[i] = policyOf(f)
 	}
 	return inOrder(list), nil

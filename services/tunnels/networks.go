@@ -63,31 +63,164 @@ func matching(exact bool) option.RequestOption {
 	return option.WithJSONSet("match_type", kind)
 }
 
+type networkRouteJSON struct {
+	ID                 string    `json:"id"`
+	Network            string    `json:"network"`
+	VirtualNetworkID   string    `json:"virtual_network_id"`
+	VirtualNetworkName string    `json:"virtual_network_name"`
+	Comment            string    `json:"comment"`
+	CreatedAt          time.Time `json:"created_at"`
+}
+
+type hostnameRouteJSON struct {
+	ID        string    `json:"id"`
+	Hostname  string    `json:"hostname"`
+	MatchType string    `json:"match_type"`
+	Comment   string    `json:"comment"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type parsedNetRoute struct {
+	route  PrivateRoute
+	prefix netip.Prefix
+}
+
 // PrivateRoutes returns the private routes of the tunnel tunnelID: those to networks by address, then those to hostnames by name.
 func (c *Client) PrivateRoutes(ctx context.Context, accountID, tunnelID string) ([]PrivateRoute, error) {
-	found, err := session.All(ctx, c.networks.routes.ListAutoPaging(ctx, zero_trust.NetworkRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), PerPage: sdk.Float(1000.0)}))
-	if err != nil {
-		return nil, err
-	}
-	named, err := session.All(ctx, c.networks.hostnames.ListAutoPaging(ctx, zero_trust.NetworkHostnameRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), PerPage: sdk.Float(1000.0)}))
-	if err != nil {
-		return nil, err
-	}
-	list := make([]PrivateRoute, 0, len(found)+len(named))
-	for _, r := range found {
-		list = append(list, PrivateRoute{ID: r.ID, Network: r.Network, VirtualNetworkID: r.VirtualNetworkID, VirtualNetwork: r.VirtualNetworkName, Comment: r.Comment, Created: r.CreatedAt})
-	}
-	for _, r := range named {
-		list = append(list, hostnameRoute(&r))
-	}
-	address := func(r PrivateRoute) netip.Prefix { p, _ := netip.ParsePrefix(r.Network); return p }
-	slices.SortStableFunc(list, func(a, b PrivateRoute) int {
-		if a.Hostname != "" || b.Hostname != "" {
-			return strings.Compare(a.Hostname, b.Hostname)
+	var netRoutes []parsedNetRoute
+	var seenNet map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []networkRouteJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
 		}
-		x, y := address(a), address(b)
-		return cmp.Or(x.Addr().Compare(y.Addr()), cmp.Compare(x.Bits(), y.Bits()), strings.Compare(a.VirtualNetwork, b.VirtualNetwork))
+		params := zero_trust.NetworkRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(1000.0)}
+		if _, err := c.networks.routes.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			netRoutes = make([]parsedNetRoute, len(page.Result), capHint)
+			for i := range page.Result {
+				r := &page.Result[i]
+				p, _ := netip.ParsePrefix(r.Network)
+				netRoutes[i] = parsedNetRoute{
+					route:  PrivateRoute{ID: r.ID, Network: r.Network, VirtualNetworkID: r.VirtualNetworkID, VirtualNetwork: r.VirtualNetworkName, Comment: r.Comment, Created: r.CreatedAt},
+					prefix: p,
+				}
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seenNet == nil {
+			seenNet = make(map[string]struct{}, len(netRoutes)+len(page.Result))
+			for i := range netRoutes {
+				if netRoutes[i].route.ID != "" {
+					seenNet[netRoutes[i].route.ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			r := &page.Result[i]
+			if r.ID != "" {
+				if _, dup := seenNet[r.ID]; dup {
+					continue
+				}
+				seenNet[r.ID] = struct{}{}
+			}
+			p, _ := netip.ParsePrefix(r.Network)
+			netRoutes = append(netRoutes, parsedNetRoute{
+				route:  PrivateRoute{ID: r.ID, Network: r.Network, VirtualNetworkID: r.VirtualNetworkID, VirtualNetwork: r.VirtualNetworkName, Comment: r.Comment, Created: r.CreatedAt},
+				prefix: p,
+			})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
+	}
+
+	var hostRoutes []PrivateRoute
+	var seenHost map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []hostnameRouteJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := zero_trust.NetworkHostnameRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(1000.0)}
+		if _, err := c.networks.hostnames.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			hostRoutes = make([]PrivateRoute, len(page.Result), capHint)
+			for i := range page.Result {
+				r := &page.Result[i]
+				hostRoutes[i] = PrivateRoute{ID: r.ID, Hostname: r.Hostname, Exact: r.MatchType == "exact", Comment: r.Comment, Created: r.CreatedAt}
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seenHost == nil {
+			seenHost = make(map[string]struct{}, len(hostRoutes)+len(page.Result))
+			for i := range hostRoutes {
+				if hostRoutes[i].ID != "" {
+					seenHost[hostRoutes[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			r := &page.Result[i]
+			if r.ID != "" {
+				if _, dup := seenHost[r.ID]; dup {
+					continue
+				}
+				seenHost[r.ID] = struct{}{}
+			}
+			hostRoutes = append(hostRoutes, PrivateRoute{ID: r.ID, Hostname: r.Hostname, Exact: r.MatchType == "exact", Comment: r.Comment, Created: r.CreatedAt})
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
+	}
+
+	slices.SortStableFunc(netRoutes, func(a, b parsedNetRoute) int {
+		return cmp.Or(a.prefix.Addr().Compare(b.prefix.Addr()), cmp.Compare(a.prefix.Bits(), b.prefix.Bits()), strings.Compare(a.route.VirtualNetwork, b.route.VirtualNetwork))
 	})
+	slices.SortStableFunc(hostRoutes, func(a, b PrivateRoute) int {
+		return strings.Compare(a.Hostname, b.Hostname)
+	})
+
+	list := make([]PrivateRoute, len(netRoutes)+len(hostRoutes))
+	for i := range netRoutes {
+		list[i] = netRoutes[i].route
+	}
+	copy(list[len(netRoutes):], hostRoutes)
 	return list, nil
 }
 
@@ -161,20 +294,82 @@ func virtualNetworkOf(n *zero_trust.VirtualNetwork) VirtualNetwork {
 	return VirtualNetwork{ID: n.ID, Name: n.Name, Comment: n.Comment, Default: n.IsDefaultNetwork, Created: n.CreatedAt}
 }
 
+type virtualNetworkJSON struct {
+	ID               string    `json:"id"`
+	Name             string    `json:"name"`
+	Comment          string    `json:"comment"`
+	IsDefaultNetwork bool      `json:"is_default_network"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (n *virtualNetworkJSON) virtualNetwork() VirtualNetwork {
+	return VirtualNetwork{ID: n.ID, Name: n.Name, Comment: n.Comment, Default: n.IsDefaultNetwork, Created: n.CreatedAt}
+}
+
 // VirtualNetworks returns the account's virtual networks, the default one first and the others by name.
 func (c *Client) VirtualNetworks(ctx context.Context, accountID string) ([]VirtualNetwork, error) {
-	found, err := session.All(ctx, c.networks.virtual.ListAutoPaging(ctx, zero_trust.NetworkVirtualNetworkListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), PerPage: sdk.Int(int64(1000))}))
-	if err != nil {
-		return nil, err
+	var list []VirtualNetwork
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []virtualNetworkJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := zero_trust.NetworkVirtualNetworkListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(1000))}
+		if _, err := c.networks.virtual.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]VirtualNetwork, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].virtualNetwork()
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			n := page.Result[i].virtualNetwork()
+			if n.ID != "" {
+				if _, dup := seen[n.ID]; dup {
+					continue
+				}
+				seen[n.ID] = struct{}{}
+			}
+			list = append(list, n)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]VirtualNetwork, 0, len(found))
-	for _, n := range found {
-		list = append(list, virtualNetworkOf(&n))
+	if list == nil {
+		list = []VirtualNetwork{}
 	}
 	slices.SortStableFunc(list, func(a, b VirtualNetwork) int {
 		switch {
 		case a.Default == b.Default:
-			return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+			return input.CompareFold(a.Name, b.Name)
 		case a.Default:
 			return -1
 		}

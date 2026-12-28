@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfrules "github.com/cloudflare/cloudflare-go/v7/rules"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -147,45 +148,46 @@ func NewClient(s *session.Session) *Client {
 	return &Client{session: s, lists: cfrules.NewListService(s.Options()...)}
 }
 
+type listJSON struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Kind        Kind      `json:"kind"`
+	Description string    `json:"description"`
+	Items       int       `json:"num_items"`
+	Rules       int       `json:"num_referencing_filters"`
+	Created     time.Time `json:"created_on"`
+	Modified    time.Time `json:"modified_on"`
+}
+
 // listOf reads what Cloudflare sent, for which the SDK has a type for each request.
 func listOf(raw string) List {
-	var l struct {
-		ID          string    `json:"id"`
-		Name        string    `json:"name"`
-		Kind        Kind      `json:"kind"`
-		Description string    `json:"description"`
-		Items       int       `json:"num_items"`
-		Rules       int       `json:"num_referencing_filters"`
-		Created     time.Time `json:"created_on"`
-		Modified    time.Time `json:"modified_on"`
-	}
+	var l listJSON
 	_ = json.Unmarshal([]byte(raw), &l)
 	return List(l)
 }
 
-// itemOf reads what Cloudflare sent for an item. The two settings that are on by default are not always in it.
-func itemOf(raw string) Item {
-	var i struct {
-		ID       string    `json:"id"`
-		Comment  string    `json:"comment"`
-		Modified time.Time `json:"modified_on"`
-		IP       string    `json:"ip"`
-		ASN      *int64    `json:"asn"`
-		Hostname *struct {
-			Host    string `json:"url_hostname"`
-			SubOnly *bool  `json:"exclude_exact_hostname"`
-		} `json:"hostname"`
-		Redirect *struct {
-			Source     string `json:"source_url"`
-			Target     string `json:"target_url"`
-			Status     *int   `json:"status_code"`
-			KeepQuery  bool   `json:"preserve_query_string"`
-			Subdomains bool   `json:"include_subdomains"`
-			Subpaths   bool   `json:"subpath_matching"`
-			KeepPath   *bool  `json:"preserve_path_suffix"`
-		} `json:"redirect"`
-	}
-	_ = json.Unmarshal([]byte(raw), &i)
+type itemJSON struct {
+	ID       string    `json:"id"`
+	Comment  string    `json:"comment"`
+	Modified time.Time `json:"modified_on"`
+	IP       string    `json:"ip"`
+	ASN      *int64    `json:"asn"`
+	Hostname *struct {
+		Host    string `json:"url_hostname"`
+		SubOnly *bool  `json:"exclude_exact_hostname"`
+	} `json:"hostname"`
+	Redirect *struct {
+		Source     string `json:"source_url"`
+		Target     string `json:"target_url"`
+		Status     *int   `json:"status_code"`
+		KeepQuery  bool   `json:"preserve_query_string"`
+		Subdomains bool   `json:"include_subdomains"`
+		Subpaths   bool   `json:"subpath_matching"`
+		KeepPath   *bool  `json:"preserve_path_suffix"`
+	} `json:"redirect"`
+}
+
+func (i *itemJSON) item() Item {
 	item := Item{ID: i.ID, Value: i.IP, Comment: i.Comment, Modified: i.Modified}
 	switch h, r := i.Hostname, i.Redirect; {
 	case i.ASN != nil:
@@ -200,6 +202,13 @@ func itemOf(raw string) Item {
 		}
 	}
 	return item
+}
+
+// itemOf reads what Cloudflare sent for an item. The two settings that are on by default are not always in it.
+func itemOf(raw string) Item {
+	var i itemJSON
+	_ = json.Unmarshal([]byte(raw), &i)
+	return i.item()
 }
 
 // body is i as Cloudflare takes it into a list of kind.
@@ -229,13 +238,15 @@ func (i Item) body(kind Kind) cfrules.ListItemNewParamsBody {
 
 // Lists returns every list of the account, by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
-	found, err := session.All(ctx, c.lists.ListAutoPaging(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
+	var page struct {
+		Result []listJSON `json:"result"`
+	}
+	if _, err := c.lists.List(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]List, len(found))
-	for i := range found {
-		list[i] = listOf(found[i].JSON.RawJSON())
+	list := make([]List, len(page.Result))
+	for i := range page.Result {
+		list[i] = List(page.Result[i])
 	}
 	slices.SortFunc(list, func(a, b List) int { return strings.Compare(a.Name, b.Name) })
 	return list, nil
@@ -275,12 +286,22 @@ func (c *Client) Items(ctx context.Context, accountID, listID string, q Query) (
 		if page.Cursor != "" {
 			params.Cursor = sdk.String(page.Cursor)
 		}
-		r, err := c.lists.Items.List(ctx, listID, params)
-		if err != nil {
+		var r struct {
+			Result     []itemJSON `json:"result"`
+			ResultInfo struct {
+				Cursors struct {
+					After string `json:"after"`
+				} `json:"cursors"`
+			} `json:"result_info"`
+		}
+		if _, err := c.lists.Items.List(ctx, listID, params, option.WithResponseBodyInto(&r)); err != nil {
 			return Page{}, err
 		}
-		for i := range r.Result {
-			page.Items = append(page.Items, itemOf(r.Result[i].JSON.RawJSON()))
+		if len(r.Result) > 0 {
+			page.Items = slices.Grow(page.Items, len(r.Result))
+			for i := range r.Result {
+				page.Items = append(page.Items, r.Result[i].item())
+			}
 		}
 		last := page.Cursor
 		if page.Cursor = r.ResultInfo.Cursors.After; page.Cursor == last {

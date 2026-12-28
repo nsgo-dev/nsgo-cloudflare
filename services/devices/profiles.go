@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
@@ -116,16 +117,18 @@ func changes(old, next map[string]any) map[string]any {
 
 // Profiles returns the account's profiles in the order a device tries them, the default one last.
 func (c *Client) Profiles(ctx context.Context, accountID string) ([]Profile, error) {
-	found, err := keep.All(ctx, c.profiles.ListAutoPaging(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}), "policy_id", func(p zero_trust.SettingsPolicy) string { return p.JSON.RawJSON() })
-	if err != nil {
+	var page struct {
+		Result []keep.Object `json:"result"`
+	}
+	if _, err := c.profiles.List(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
 	usual, err := c.Profile(ctx, accountID, "")
 	if err != nil {
 		return nil, err
 	}
-	var list []Profile
-	for _, f := range found {
+	list := make([]Profile, 0, len(page.Result)+1)
+	for _, f := range page.Result {
 		if p := profileOf(f); !p.Default {
 			list = append(list, p)
 		}

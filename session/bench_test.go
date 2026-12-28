@@ -228,3 +228,98 @@ func BenchmarkSessionReadNilLarge(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkSessionGraphQLLarge(b *testing.B) {
+	groups := make([]map[string]any, 200)
+	ts := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	for i := range groups {
+		groups[i] = map[string]any{
+			"max": map[string]any{
+				"objectCount":  10000 + i,
+				"payloadSize":  1048576 * (i + 1),
+				"metadataSize": 4096 * (i + 1),
+			},
+			"dimensions": map[string]any{
+				"datetime":     ts.Add(-time.Duration(i) * time.Hour).Format(time.RFC3339),
+				"storageClass": "Standard",
+			},
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"data": map[string]any{
+			"viewer": map[string]any{
+				"accounts": []map[string]any{{
+					"r2StorageAdaptiveGroups": groups,
+				}},
+			},
+		},
+		"errors": nil,
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json; charset=utf-8"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	type gqlOut struct {
+		Viewer struct {
+			Accounts []struct {
+				Groups []struct {
+					Max struct {
+						Objects  int64 `json:"objectCount"`
+						Payload  int64 `json:"payloadSize"`
+						Metadata int64 `json:"metadataSize"`
+					} `json:"max"`
+					Dimensions struct {
+						Time  time.Time `json:"datetime"`
+						Class string    `json:"storageClass"`
+					} `json:"dimensions"`
+				} `json:"r2StorageAdaptiveGroups"`
+			} `json:"accounts"`
+		} `json:"viewer"`
+	}
+	ctx := context.Background()
+	vars := map[string]any{"account": "acc1", "bucket": "assets", "since": "2026-11-30T00:00:00Z", "until": "2026-12-01T00:00:00Z"}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		var out gqlOut
+		if err := s.GraphQL(ctx, "query($account: string!) { viewer { accounts { r2StorageAdaptiveGroups { max { objectCount } } } } }", vars, &out); err != nil {
+			b.Fatal(err)
+		}
+		if len(out.Viewer.Accounts) != 1 || len(out.Viewer.Accounts[0].Groups) != 200 {
+			b.Fatalf("unexpected groups: %+v", out)
+		}
+	}
+}
+
+func BenchmarkSessionCheckedWithOnRequest(b *testing.B) {
+	payload := []byte(`{"success":true,"errors":[],"messages":[],"result":[{"id":"a1","name":"Acme"}],"result_info":{"page":1,"per_page":50,"count":1,"total_count":1,"total_pages":1}}`)
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		OnRequest: func(session.Request) {},
+		HTTPClient: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json; charset=utf-8"}, "Cf-Ray": {"8f1234567890abcd-NRT"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := s.Accounts(ctx)
+		if err != nil || len(got) != 1 {
+			b.Fatalf("Accounts = %d, %v", len(got), err)
+		}
+	}
+}

@@ -124,8 +124,12 @@ func (c *Client) Objects(ctx context.Context, accountID string, bucket Ref, q Qu
 	if page.Info.Truncated == nil || *page.Info.Truncated {
 		l.Cursor = page.Info.Cursor
 	}
-	for _, o := range page.Result {
-		l.Objects = append(l.Objects, Object{Key: o.Key, Size: o.Size, ContentType: o.HTTP.ContentType, ETag: strings.Trim(o.ETag, `"`), StorageClass: cmp.Or(o.StorageClass, Standard), Modified: o.Modified})
+	if len(page.Result) > 0 {
+		l.Objects = make([]Object, len(page.Result))
+		for i := range page.Result {
+			o := &page.Result[i]
+			l.Objects[i] = Object{Key: o.Key, Size: o.Size, ContentType: o.HTTP.ContentType, ETag: strings.Trim(o.ETag, `"`), StorageClass: cmp.Or(o.StorageClass, Standard), Modified: o.Modified}
+		}
 	}
 	return l, nil
 }

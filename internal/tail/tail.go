@@ -140,15 +140,33 @@ func expiry(text string) time.Time {
 	return t
 }
 
+// EventData holds the decoded event payload fields so callers can decode them in a single pass.
+type EventData struct {
+	Request *struct {
+		Method string `json:"method"`
+		URL    string `json:"url"`
+	} `json:"request"`
+	Response struct {
+		Status int `json:"status"`
+	} `json:"response"`
+	Cron           *string         `json:"cron"`
+	ScheduledTime  json.RawMessage `json:"scheduledTime"`
+	Queue          *string         `json:"queue"`
+	RcptTo         *string         `json:"rcptTo"`
+	RPCMethod      *string         `json:"rpcMethod"`
+	ConsumedEvents json.RawMessage `json:"consumedEvents"`
+	Message        *string         `json:"message"`
+}
+
 // Parse reads a tail's message, and reports false for one that is none, such as an answer to a command.
 func Parse(data []byte) (Event, bool) {
 	var in struct {
-		Outcome        string          `json:"outcome"`
-		Entrypoint     string          `json:"entrypoint"`
-		EventTimestamp float64         `json:"eventTimestamp"`
-		CPUTime        float64         `json:"cpuTime"`
-		WallTime       float64         `json:"wallTime"`
-		Event          json.RawMessage `json:"event"`
+		Outcome        string     `json:"outcome"`
+		Entrypoint     string     `json:"entrypoint"`
+		EventTimestamp float64    `json:"eventTimestamp"`
+		CPUTime        float64    `json:"cpuTime"`
+		WallTime       float64    `json:"wallTime"`
+		Event          *EventData `json:"event"`
 		Logs           []struct {
 			Message   json.RawMessage `json:"message"`
 			Level     string          `json:"level"`
@@ -161,7 +179,7 @@ func Parse(data []byte) (Event, bool) {
 			Timestamp float64         `json:"timestamp"`
 		} `json:"exceptions"`
 	}
-	if json.Unmarshal(data, &in) != nil || in.Outcome == "" && len(in.Event) == 0 {
+	if json.Unmarshal(data, &in) != nil || in.Outcome == "" && in.Event == nil {
 		return Event{}, false
 	}
 	ms := func(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
@@ -175,43 +193,55 @@ func Parse(data []byte) (Event, bool) {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
 	}
-	e.Tell(in.Event, in.Entrypoint)
-	for _, l := range in.Logs {
-		var parts []json.RawMessage
-		if json.Unmarshal(l.Message, &parts) != nil {
-			parts = []json.RawMessage{l.Message}
+	e.TellData(in.Event, in.Entrypoint)
+	if len(in.Logs) > 0 {
+		e.Logs = make([]Log, len(in.Logs))
+		for i, l := range in.Logs {
+			var parts []json.RawMessage
+			var text string
+			if msg := bytes.TrimSpace(l.Message); len(msg) > 0 && msg[0] == '[' && json.Unmarshal(msg, &parts) == nil {
+				switch len(parts) {
+				case 0:
+				case 1:
+					text = Printed(parts[0])
+				default:
+					var b strings.Builder
+					for j, p := range parts {
+						if j > 0 {
+							b.WriteByte(' ')
+						}
+						b.WriteString(Printed(p))
+					}
+					text = b.String()
+				}
+			} else {
+				text = Printed(l.Message)
+			}
+			e.Logs[i] = Log{Time: at(l.Timestamp), Level: l.Level, Text: text}
 		}
-		words := make([]string, len(parts))
-		for i, p := range parts {
-			words[i] = Printed(p)
-		}
-		e.Logs = append(e.Logs, Log{Time: at(l.Timestamp), Level: l.Level, Text: strings.Join(words, " ")})
 	}
-	for _, x := range in.Exceptions {
-		e.Exceptions = append(e.Exceptions, Exception{Time: at(x.Timestamp), Name: x.Name, Message: Printed(x.Message), Stack: x.Stack})
+	if len(in.Exceptions) > 0 {
+		e.Exceptions = make([]Exception, len(in.Exceptions))
+		for i, x := range in.Exceptions {
+			e.Exceptions[i] = Exception{Time: at(x.Timestamp), Name: x.Name, Message: Printed(x.Message), Stack: x.Stack}
+		}
 	}
 	return e, true
 }
 
 // Tell sets what started the run by which fields its event has, as they carry no type.
 func (e *Event) Tell(event json.RawMessage, entrypoint string) {
-	var in struct {
-		Request *struct {
-			Method string `json:"method"`
-			URL    string `json:"url"`
-		} `json:"request"`
-		Response struct {
-			Status int `json:"status"`
-		} `json:"response"`
-		Cron           *string         `json:"cron"`
-		ScheduledTime  json.RawMessage `json:"scheduledTime"`
-		Queue          *string         `json:"queue"`
-		RcptTo         *string         `json:"rcptTo"`
-		RPCMethod      *string         `json:"rpcMethod"`
-		ConsumedEvents json.RawMessage `json:"consumedEvents"`
-		Message        *string         `json:"message"`
-	}
+	var in EventData
 	_ = json.Unmarshal(event, &in)
+	e.TellData(&in, entrypoint)
+}
+
+// TellData sets what started the run from already-decoded event fields.
+func (e *Event) TellData(in *EventData, entrypoint string) {
+	if in == nil {
+		e.Trigger = Other
+		return
+	}
 	switch {
 	case in.Request != nil:
 		e.Trigger, e.Method, e.URL, e.Status = Request, strings.ToUpper(in.Request.Method), in.Request.URL, in.Response.Status
@@ -237,13 +267,60 @@ func (e *Event) Tell(event json.RawMessage, entrypoint string) {
 	}
 }
 
+// hasJSONWhitespace reports whether raw has any JSON whitespace outside quoted strings.
+func hasJSONWhitespace(raw []byte) bool {
+	inString := false
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if inString {
+			if c == '\\' {
+				i++
+			} else if c == '"' {
+				inString = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inString = true
+		case ' ', '\t', '\n', '\r':
+			return true
+		}
+	}
+	return false
+}
+
 // Printed is a value as a console prints it: a string as it is, anything else as JSON.
 func Printed(value json.RawMessage) string {
-	var s string
-	if json.Unmarshal(value, &s) == nil && string(value) != "null" {
-		return s
+	trimmed := bytes.TrimSpace(value)
+	if len(trimmed) == 0 {
+		return string(value)
+	}
+	if trimmed[0] == '"' {
+		if len(trimmed) >= 2 && trimmed[len(trimmed)-1] == '"' {
+			inner := trimmed[1 : len(trimmed)-1]
+			simple := true
+			for i := 0; i < len(inner); i++ {
+				if c := inner[i]; c == '\\' || c == '"' || c < 0x20 {
+					simple = false
+					break
+				}
+			}
+			if simple {
+				return string(inner)
+			}
+		}
+		var s string
+		if json.Unmarshal(trimmed, &s) == nil {
+			return s
+		}
+	}
+	// If value has no insignificant whitespace outside strings, json.Compact either produces value verbatim or fails and falls back to string(value).
+	if !hasJSONWhitespace(value) {
+		return string(value)
 	}
 	var compact bytes.Buffer
+	compact.Grow(len(trimmed))
 	if json.Compact(&compact, value) != nil {
 		return string(value)
 	}

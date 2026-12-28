@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -273,8 +274,9 @@ func (c *Client) read(ctx context.Context, path string, q url.Values) ([]Entry, 
 		return nil, info{}, &session.APIError{Status: http.StatusOK, Problems: answer.Errors}
 	}
 	entries := make([]Entry, 0, len(answer.Result))
+	var indentBuf bytes.Buffer
 	for _, raw := range answer.Result {
-		e, err := entryOf(raw)
+		e, err := entryOf(raw, &indentBuf)
 		if err != nil {
 			return nil, info{}, err
 		}
@@ -289,13 +291,17 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 		return err
 	}
 	defer resp.Body.Close()
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("reading Cloudflare's answer: %w", err)
+	}
+	if err := json.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	return nil
 }
 
-func entryOf(raw json.RawMessage) (Entry, error) {
+func entryOf(raw json.RawMessage, buf *bytes.Buffer) (Entry, error) {
 	var v struct {
 		ID     string `json:"id"`
 		Action struct {
@@ -343,10 +349,10 @@ func entryOf(raw json.RawMessage) (Entry, error) {
 	}
 	return Entry{ID: v.ID, Time: v.Action.Time, Action: v.Action.Type, Description: v.Action.Description, Failed: v.Action.Result == "failure",
 		Actor:    Actor{ID: v.Actor.ID, Email: v.Actor.Email, IP: v.Actor.IP, Type: v.Actor.Type, Context: v.Actor.Context, TokenID: cmp.Or(v.Actor.Token.ID, v.Actor.TokenID), TokenName: cmp.Or(v.Actor.Token.Name, v.Actor.TokenName)},
-		Resource: Resource{ID: v.Resource.ID, Type: v.Resource.Type, Product: v.Resource.Product, Scope: text(v.Resource.Scope)},
+		Resource: Resource{ID: v.Resource.ID, Type: v.Resource.Type, Product: v.Resource.Product, Scope: textWithBuf(v.Resource.Scope, buf)},
 		ZoneID:   v.Zone.ID, ZoneName: v.Zone.Name,
-		Request: Request{Method: v.Raw.Method, URI: v.Raw.URI, Ray: v.Raw.Ray, Agent: v.Raw.Agent, Status: v.Raw.Status, Body: text(v.Resource.Request), Answer: text(v.Resource.Response)},
-		Raw:     indented(raw)}, nil
+		Request: Request{Method: v.Raw.Method, URI: v.Raw.URI, Ray: v.Raw.Ray, Agent: v.Raw.Agent, Status: v.Raw.Status, Body: textWithBuf(v.Resource.Request, buf), Answer: textWithBuf(v.Resource.Response, buf)},
+		Raw:     indentedWithBuf(raw, buf)}, nil
 }
 
 // older returns a page of version 1.
@@ -372,9 +378,10 @@ func (c *Client) older(ctx context.Context, accountID string, f Filter, at Curso
 	if err := c.s.JSON(ctx, http.MethodGet, "accounts/"+url.PathEscape(accountID)+"/audit_logs", q, nil, &list); err != nil {
 		return Page{Legacy: true}, err
 	}
-	page := Page{Legacy: true, Next: Cursor{legacy: true, page: at.page + 1}, More: len(list) >= size}
+	page := Page{Legacy: true, Entries: make([]Entry, 0, len(list)), Next: Cursor{legacy: true, page: at.page + 1}, More: len(list) >= size}
+	var indentBuf bytes.Buffer
 	for _, raw := range list {
-		e, err := olderEntryOf(raw)
+		e, err := olderEntryOf(raw, &indentBuf)
 		if err != nil {
 			return Page{Legacy: true}, err
 		}
@@ -383,7 +390,7 @@ func (c *Client) older(ctx context.Context, accountID string, f Filter, at Curso
 	return page, nil
 }
 
-func olderEntryOf(raw json.RawMessage) (Entry, error) {
+func olderEntryOf(raw json.RawMessage, buf *bytes.Buffer) (Entry, error) {
 	var v struct {
 		ID     string    `json:"id"`
 		When   time.Time `json:"when"`
@@ -415,34 +422,77 @@ func olderEntryOf(raw json.RawMessage) (Entry, error) {
 		Name string `json:"zone_name"`
 	}
 	// Metadata has whatever the action has to say, not always as an object.
-	_ = json.Unmarshal(v.Metadata, &zone)
+	if meta := bytes.TrimSpace(v.Metadata); len(meta) > 0 && meta[0] == '{' {
+		_ = json.Unmarshal(meta, &zone)
+	}
 	return Entry{ID: v.ID, Time: v.When, Legacy: true, Action: v.Action.Type, Failed: strings.Trim(string(v.Action.Result), `"`) == "false",
 		Actor: Actor{ID: v.Actor.ID, Email: v.Actor.Email, IP: v.Actor.IP, Type: v.Actor.Type, Context: v.Interface}, Resource: Resource{ID: v.Resource.ID, Type: v.Resource.Type},
-		ZoneID: zone.ID, ZoneName: zone.Name, Old: text(v.Old), New: text(v.New), Metadata: text(v.Metadata), Raw: indented(raw)}, nil
+		ZoneID: zone.ID, ZoneName: zone.Name, Old: textWithBuf(v.Old, buf), New: textWithBuf(v.New, buf), Metadata: textWithBuf(v.Metadata, buf), Raw: indentedWithBuf(raw, buf)}, nil
 }
 
-// text is a value as people read it: a string without its quotes, which may itself hold JSON, and JSON on lines of its own. Nothing, and an empty object or list, are "".
-func text(raw json.RawMessage) string {
-	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		if s = strings.TrimSpace(s); !strings.HasPrefix(s, "{") && !strings.HasPrefix(s, "[") {
-			return s
-		}
-		raw = json.RawMessage(s)
-	}
-	switch t := string(bytes.TrimSpace(raw)); t {
-	case "", "null", "{}", "[]":
+// textWithBuf is a value as people read it: a string without its quotes, which may itself hold JSON, and JSON on lines of its own. Nothing, and an empty object or list, are "".
+func textWithBuf(raw json.RawMessage, buf *bytes.Buffer) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
 		return ""
 	}
-	return indented(raw)
+	if trimmed[0] == '"' {
+		var s string
+		if len(trimmed) >= 2 && trimmed[len(trimmed)-1] == '"' && bytes.IndexByte(trimmed[1:len(trimmed)-1], '\\') < 0 {
+			inner := trimmed[1 : len(trimmed)-1]
+			simple := true
+			for i := 0; i < len(inner); i++ {
+				if inner[i] < 0x20 || inner[i] == '"' {
+					simple = false
+					break
+				}
+			}
+			if simple {
+				s = strings.TrimSpace(string(inner))
+				if !strings.HasPrefix(s, "{") && !strings.HasPrefix(s, "[") {
+					return s
+				}
+				trimmed = bytes.TrimSpace([]byte(s))
+				goto format
+			}
+		}
+		if json.Unmarshal(trimmed, &s) == nil {
+			if s = strings.TrimSpace(s); !strings.HasPrefix(s, "{") && !strings.HasPrefix(s, "[") {
+				return s
+			}
+			trimmed = bytes.TrimSpace([]byte(s))
+		}
+	}
+format:
+	if len(trimmed) == 0 {
+		return ""
+	}
+	switch trimmed[0] {
+	case 'n':
+		if len(trimmed) == 4 && string(trimmed) == "null" {
+			return ""
+		}
+	case '{':
+		if len(trimmed) == 2 && trimmed[1] == '}' {
+			return ""
+		}
+	case '[':
+		if len(trimmed) == 2 && trimmed[1] == ']' {
+			return ""
+		}
+	}
+	return indentedWithBuf(trimmed, buf)
 }
 
-func indented(raw json.RawMessage) string {
-	var b bytes.Buffer
-	if json.Indent(&b, raw, "", "  ") != nil {
+func indentedWithBuf(raw json.RawMessage, buf *bytes.Buffer) string {
+	buf.Reset()
+	if need := len(raw) + len(raw)/2; buf.Cap() < need {
+		buf.Grow(need)
+	}
+	if json.Indent(buf, raw, "", "  ") != nil {
 		return string(raw)
 	}
-	return b.String()
+	return buf.String()
 }
 
 // ErrNoBefore says that Cloudflare does not know what the resource was like before an entry.

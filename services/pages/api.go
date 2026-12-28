@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -319,20 +320,183 @@ func (c *Config) add(name, kind, value string) {
 // projectsPerPage is the most Cloudflare lists at once.
 const projectsPerPage = 10
 
+type stageJSON struct {
+	Name      string    `json:"name"`
+	Status    string    `json:"status"`
+	StartedOn time.Time `json:"started_on"`
+	EndedOn   time.Time `json:"ended_on"`
+}
+
+type deploymentJSON struct {
+	ID            string    `json:"id"`
+	ShortID       string    `json:"short_id"`
+	Environment   string    `json:"environment"`
+	SkipReason    string    `json:"skip_reason"`
+	URL           string    `json:"url"`
+	Aliases       []string  `json:"aliases"`
+	IsSkipped     bool      `json:"is_skipped"`
+	UsesFunctions *bool     `json:"uses_functions"`
+	CreatedOn     time.Time `json:"created_on"`
+	Trigger       struct {
+		Type     string `json:"type"`
+		Metadata struct {
+			Branch        string `json:"branch"`
+			CommitHash    string `json:"commit_hash"`
+			CommitMessage string `json:"commit_message"`
+		} `json:"metadata"`
+	} `json:"deployment_trigger"`
+	LatestStage stageJSON   `json:"latest_stage"`
+	Stages      []stageJSON `json:"stages"`
+}
+
+func (d *deploymentJSON) state() State {
+	if d.IsSkipped {
+		return Skipped
+	}
+	switch d.LatestStage.Status {
+	case string(cfpages.StageStatusFailure):
+		return Failed
+	case string(cfpages.StageStatusCanceled):
+		return Canceled
+	case string(cfpages.StageStatusSkipped):
+		return Skipped
+	case string(cfpages.StageStatusSuccess):
+		if d.LatestStage.Name == string(cfpages.StageNameDeploy) {
+			return Deployed
+		}
+	}
+	if d.LatestStage.Name == string(cfpages.StageNameQueued) || d.LatestStage.Name == "" {
+		return Queued
+	}
+	return Building
+}
+
+func (d *deploymentJSON) deployment() Deployment {
+	out := Deployment{
+		ID: d.ID, ShortID: d.ShortID, Environment: Environment(d.Environment), SkipReason: d.SkipReason, URL: d.URL, Aliases: d.Aliases,
+		Branch: d.Trigger.Metadata.Branch, Commit: d.Trigger.Metadata.CommitHash, Message: d.Trigger.Metadata.CommitMessage,
+		Trigger: d.Trigger.Type, Created: d.CreatedOn, State: d.state(),
+		NoFunctions: d.UsesFunctions != nil && !*d.UsesFunctions,
+	}
+	if len(d.Stages) > 0 {
+		out.Stages = make([]Stage, len(d.Stages))
+		for i := range d.Stages {
+			s := &d.Stages[i]
+			out.Stages[i] = Stage{Name: s.Name, Status: s.Status, Started: s.StartedOn, Ended: s.EndedOn}
+		}
+	}
+	return out
+}
+
+type projectJSON struct {
+	ID               string    `json:"id"`
+	Name             string    `json:"name"`
+	Subdomain        string    `json:"subdomain"`
+	Domains          []string  `json:"domains"`
+	CreatedOn        time.Time `json:"created_on"`
+	ProductionBranch string    `json:"production_branch"`
+	BuildConfig      struct {
+		BuildCommand   string `json:"build_command"`
+		DestinationDir string `json:"destination_dir"`
+		RootDir        string `json:"root_dir"`
+		BuildCaching   bool   `json:"build_caching"`
+	} `json:"build_config"`
+	Source struct {
+		Type   string `json:"type"`
+		Config struct {
+			Owner                        string   `json:"owner"`
+			RepoName                     string   `json:"repo_name"`
+			ProductionBranch             string   `json:"production_branch"`
+			ProductionDeploymentsEnabled bool     `json:"production_deployments_enabled"`
+			PreviewDeploymentSetting     string   `json:"preview_deployment_setting"`
+			PreviewBranchIncludes        []string `json:"preview_branch_includes"`
+			PreviewBranchExcludes        []string `json:"preview_branch_excludes"`
+			PathIncludes                 []string `json:"path_includes"`
+			PathExcludes                 []string `json:"path_excludes"`
+			PrCommentsEnabled            bool     `json:"pr_comments_enabled"`
+			DeploymentsEnabled           *bool    `json:"deployments_enabled"`
+		} `json:"config"`
+	} `json:"source"`
+	LatestDeployment    *deploymentJSON `json:"latest_deployment"`
+	CanonicalDeployment *deploymentJSON `json:"canonical_deployment"`
+	DeploymentConfigs   struct {
+		Production envConfig `json:"production"`
+		Preview    envConfig `json:"preview"`
+	} `json:"deployment_configs"`
+}
+
+func configOfEnv(raw envConfig) Config {
+	c := Config{FromFile: raw.text(hashKey) != ""}
+	if ev, ok := raw[variablesKey]; ok && len(ev) > 0 {
+		var vars map[string]struct {
+			Type  string `json:"type"`
+			Value string `json:"value"`
+		}
+		if json.Unmarshal(ev, &vars) == nil && len(vars) > 0 {
+			c.Variables = make([]Variable, 0, len(vars))
+			for name, v := range vars {
+				c.add(name, v.Type, v.Value)
+			}
+			slices.SortFunc(c.Variables, func(a, b Variable) int { return strings.Compare(a.Name, b.Name) })
+		}
+	}
+	c.Bindings, c.Runtime = raw.bindings(), raw.runtime()
+	return c
+}
+
+func (p *projectJSON) project() Project {
+	out := Project{
+		ID: p.ID, Name: p.Name, Subdomain: p.Subdomain, Domains: p.Domains, Created: p.CreatedOn, ProductionBranch: p.ProductionBranch,
+		Build: BuildSettings{Command: p.BuildConfig.BuildCommand, Output: p.BuildConfig.DestinationDir, Root: p.BuildConfig.RootDir, Cache: p.BuildConfig.BuildCaching},
+		Configs: map[Environment]Config{
+			Production: configOfEnv(p.DeploymentConfigs.Production),
+			Preview:    configOfEnv(p.DeploymentConfigs.Preview),
+		},
+	}
+	if p.Source.Type != "" {
+		sc := &p.Source.Config
+		g := GitSettings{
+			Production: sc.ProductionDeploymentsEnabled, Previews: cmp.Or(PreviewSetting(sc.PreviewDeploymentSetting), AllPreviews),
+			BranchIncludes: sc.PreviewBranchIncludes, BranchExcludes: sc.PreviewBranchExcludes,
+			PathIncludes: sc.PathIncludes, PathExcludes: sc.PathExcludes, Comments: sc.PrCommentsEnabled,
+		}
+		if sc.DeploymentsEnabled != nil && !*sc.DeploymentsEnabled {
+			g.Production, g.Previews = false, NoPreviews
+		}
+		out.Source = &Source{Provider: p.Source.Type, Owner: sc.Owner, Repo: sc.RepoName, Git: g}
+		out.ProductionBranch = cmp.Or(out.ProductionBranch, sc.ProductionBranch)
+	}
+	if p.LatestDeployment != nil && p.LatestDeployment.ID != "" {
+		d := p.LatestDeployment.deployment()
+		out.Latest = &d
+	}
+	if p.CanonicalDeployment != nil && p.CanonicalDeployment.ID != "" {
+		d := p.CanonicalDeployment.deployment()
+		out.Live = &d
+	}
+	return out
+}
+
 // Projects returns every project of the account, by name.
 func (c *Client) Projects(ctx context.Context, accountID string) ([]Project, error) {
-	list, listed := []Project{}, map[string]bool{}
+	list, listed := []Project{}, map[string]struct{}{}
 	// The SDK's own pager drops ctx after the first page.
 	for page := int64(1); ; page++ {
-		got, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))})
-		if err != nil {
+		var got struct {
+			Result []projectJSON `json:"result"`
+		}
+		if _, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))}, option.WithResponseBodyInto(&got)); err != nil {
 			return nil, err
 		}
 		before := len(list)
+		if len(got.Result) > 0 {
+			list = slices.Grow(list, len(got.Result))
+		}
 		for i := range got.Result {
-			if name := got.Result[i].Name; !listed[name] {
-				listed[name] = true
-				list = append(list, projectOf(&got.Result[i]))
+			name := got.Result[i].Name
+			if _, ok := listed[name]; !ok {
+				listed[name] = struct{}{}
+				list = append(list, got.Result[i].project())
 			}
 		}
 		// A page with nothing new is one that came before, and would come for ever.
@@ -501,13 +665,15 @@ func (c *Client) Deployments(ctx context.Context, accountID, project string, env
 	if env != "" {
 		params.Env.Value, params.Env.Present = cfpages.ProjectDeploymentListParamsEnv(env), true
 	}
-	got, err := c.projects.Deployments.List(ctx, project, params)
-	if err != nil {
+	var got struct {
+		Result []deploymentJSON `json:"result"`
+	}
+	if _, err := c.projects.Deployments.List(ctx, project, params, option.WithResponseBodyInto(&got)); err != nil {
 		return DeploymentPage{}, err
 	}
-	out := DeploymentPage{Deployments: []Deployment{}, More: len(got.Result) >= deploymentsPerPage}
+	out := DeploymentPage{Deployments: make([]Deployment, len(got.Result)), More: len(got.Result) >= deploymentsPerPage}
 	for i := range got.Result {
-		out.Deployments = append(out.Deployments, deploymentOf(&got.Result[i]))
+		out.Deployments[i] = got.Result[i].deployment()
 	}
 	return out, nil
 }
@@ -561,14 +727,25 @@ func (c *Client) DeleteDeployment(ctx context.Context, accountID, project, id st
 
 // Log returns what the build of the deployment id has printed so far.
 func (c *Client) Log(ctx context.Context, accountID, project, id string) (Log, error) {
-	got, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)})
-	if err != nil {
+	var got struct {
+		Result struct {
+			Total int64 `json:"total"`
+			Data  []struct {
+				Ts   string `json:"ts"`
+				Line string `json:"line"`
+			} `json:"data"`
+		} `json:"result"`
+	}
+	if _, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&got)); err != nil {
 		return Log{}, err
 	}
-	out := Log{Total: max(int(got.Total), len(got.Data))}
-	for _, l := range got.Data {
-		at, _ := time.Parse(time.RFC3339, l.Ts)
-		out.Lines = append(out.Lines, LogLine{Time: at, Text: l.Line})
+	out := Log{Total: max(int(got.Result.Total), len(got.Result.Data))}
+	if len(got.Result.Data) > 0 {
+		out.Lines = make([]LogLine, len(got.Result.Data))
+		for i, l := range got.Result.Data {
+			at, _ := time.Parse(time.RFC3339, l.Ts)
+			out.Lines[i] = LogLine{Time: at, Text: l.Line}
+		}
 	}
 	return out, nil
 }
@@ -603,6 +780,7 @@ func domainsPath(accountID, project string) string {
 func (c *Client) Domains(ctx context.Context, accountID, project string) ([]Domain, error) {
 	const perPage = 10
 	list := []Domain{}
+	seen := map[string]struct{}{}
 	for page := 1; ; page++ {
 		var got []domain
 		query := url.Values{"page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(perPage)}}
@@ -611,7 +789,8 @@ func (c *Client) Domains(ctx context.Context, accountID, project string) ([]Doma
 		}
 		before := len(list)
 		for _, d := range got {
-			if !slices.ContainsFunc(list, func(o Domain) bool { return o.ID == d.ID }) {
+			if _, ok := seen[d.ID]; !ok {
+				seen[d.ID] = struct{}{}
 				list = append(list, d.public())
 			}
 		}

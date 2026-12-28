@@ -3,15 +3,12 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"slices"
 	"strings"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
-	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
-	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // Category is a subject Cloudflare sorts domains into.
@@ -48,36 +45,54 @@ type Apps struct {
 	Types []AppType
 }
 
-func categoryOf(f fields) Category {
-	c := Category{Name: f.Text("name")}
-	f.Get("id", &c.ID)
-	var children []fields
-	f.Get("subcategories", &children)
-	for _, child := range children {
-		if !usable(child) {
-			continue
-		}
-		c.Children = append(c.Children, categoryOf(child))
+// flexInt64 decodes an integer and ignores non-integer values, matching keep.Object.Get semantics.
+type flexInt64 int64
+
+func (f *flexInt64) UnmarshalJSON(data []byte) error {
+	var n int64
+	if json.Unmarshal(data, &n) == nil {
+		*f = flexInt64(n)
 	}
-	byName(c.Children, func(c Category) string { return c.Name })
-	return c
+	return nil
 }
 
-// usable reports whether a policy of the account can name the category: some are always blocked, and others leave soon.
-func usable(f fields) bool {
-	return !slices.Contains([]string{"blocked", "removalPending"}, f.Text("class"))
+type categoryJSON struct {
+	ID            flexInt64      `json:"id"`
+	Name          string         `json:"name"`
+	Class         string         `json:"class"`
+	Subcategories []categoryJSON `json:"subcategories"`
+}
+
+func (c *categoryJSON) usable() bool {
+	return c.Class != "blocked" && c.Class != "removalPending"
+}
+
+func (c *categoryJSON) category() Category {
+	out := Category{ID: int64(c.ID), Name: c.Name}
+	if len(c.Subcategories) > 0 {
+		out.Children = make([]Category, 0, len(c.Subcategories))
+		for i := range c.Subcategories {
+			if c.Subcategories[i].usable() {
+				out.Children = append(out.Children, c.Subcategories[i].category())
+			}
+		}
+		byName(out.Children, func(c Category) string { return c.Name })
+	}
+	return out
 }
 
 // Categories returns the subjects a policy can match, by name.
 func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, error) {
-	found, err := keep.All(ctx, c.categories.ListAutoPaging(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}), "id", func(c zero_trust.Category) string { return c.JSON.RawJSON() })
-	if err != nil {
+	var page struct {
+		Result []categoryJSON `json:"result"`
+	}
+	if _, err := c.categories.List(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	var list []Category
-	for _, f := range found {
-		if usable(f) {
-			list = append(list, categoryOf(f))
+	list := make([]Category, 0, len(page.Result))
+	for i := range page.Result {
+		if page.Result[i].usable() {
+			list = append(list, page.Result[i].category())
 		}
 	}
 	return byName(list, func(c Category) string { return c.Name }), nil
@@ -85,23 +100,27 @@ func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, 
 
 // Apps returns the services a policy can match and their types, both by name.
 func (c *Client) Apps(ctx context.Context, accountID string) (Apps, error) {
+	var page struct {
+		Result []struct {
+			ID                flexInt64 `json:"id"`
+			Name              string    `json:"name"`
+			ApplicationTypeID flexInt64 `json:"application_type_id"`
+		} `json:"result"`
+	}
+	if _, err := c.apps.List(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+		return Apps{}, err
+	}
 	var out Apps
-	p := session.Until(ctx, session.Pager[zero_trust.AppType](c.apps.ListAutoPaging(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)})))
-	for p.Next() {
-		var f fields
-		if err := json.Unmarshal([]byte(p.Current().JSON.RawJSON()), &f); err != nil {
-			return Apps{}, fmt.Errorf("reading Cloudflare's answer: %w", err)
-		}
-		var id, kind int64
-		f.Get("id", &id)
+	for i := range page.Result {
+		r := &page.Result[i]
 		// Both come in one list, whose IDs overlap: only an application says its type.
-		if f.Get("application_type_id", &kind); kind != 0 {
-			out.Apps = append(out.Apps, App{ID: id, Name: strings.TrimSpace(f.Text("name")), Type: kind})
+		if r.ApplicationTypeID != 0 {
+			out.Apps = append(out.Apps, App{ID: int64(r.ID), Name: strings.TrimSpace(r.Name), Type: int64(r.ApplicationTypeID)})
 			continue
 		}
-		out.Types = append(out.Types, AppType{ID: id, Name: strings.TrimSpace(f.Text("name"))})
+		out.Types = append(out.Types, AppType{ID: int64(r.ID), Name: strings.TrimSpace(r.Name)})
 	}
 	byName(out.Apps, func(a App) string { return a.Name })
 	byName(out.Types, func(t AppType) string { return t.Name })
-	return out, p.Err()
+	return out, nil
 }

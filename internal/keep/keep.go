@@ -2,6 +2,7 @@
 package keep
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -29,27 +30,77 @@ func (f Object) Get(name string, v any) {
 	}
 }
 
+// unquoteSimple returns the contents of a plain JSON string with no escape sequences.
+func unquoteSimple(raw []byte) (string, bool) {
+	if len(raw) < 2 || raw[0] != '"' || raw[len(raw)-1] != '"' {
+		return "", false
+	}
+	inner := raw[1 : len(raw)-1]
+	for i := 0; i < len(inner); i++ {
+		if c := inner[i]; c == '\\' || c == '"' || c < 0x20 {
+			return "", false
+		}
+	}
+	return string(inner), true
+}
+
 // Text is the text called name, empty when there is none.
 func (f Object) Text(name string) (s string) {
-	f.Get(name, &s)
+	raw, ok := f[name]
+	if !ok {
+		return ""
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '"' {
+		return ""
+	}
+	if plain, ok := unquoteSimple(trimmed); ok {
+		return plain
+	}
+	_ = json.Unmarshal(trimmed, &s)
 	return s
 }
 
 // Flag reports whether name is true.
 func (f Object) Flag(name string) (on bool) {
-	f.Get(name, &on)
-	return on
+	raw, ok := f[name]
+	if !ok {
+		return false
+	}
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) == 4 && trimmed[0] == 't' && trimmed[1] == 'r' && trimmed[2] == 'u' && trimmed[3] == 'e'
 }
 
 // Time decodes a date, zero when there is none.
 func (f Object) Time(name string) (t time.Time) {
-	f.Get(name, &t)
+	raw, ok := f[name]
+	if !ok {
+		return time.Time{}
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) < 2 || trimmed[0] != '"' {
+		return time.Time{}
+	}
+	if plain, ok := unquoteSimple(trimmed); ok {
+		if parsed, err := time.Parse(time.RFC3339Nano, plain); err == nil {
+			return parsed
+		}
+	}
+	_ = json.Unmarshal(trimmed, &t)
 	return t
 }
 
 // Object is the object called name, nil when there is none.
 func (f Object) Object(name string) (o Object) {
-	f.Get(name, &o)
+	raw, ok := f[name]
+	if !ok {
+		return nil
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return nil
+	}
+	_ = json.Unmarshal(trimmed, &o)
 	return o
 }
 
@@ -81,13 +132,16 @@ func (f Object) Writable(but ...string) Object {
 
 // pruned is raw without the nulls in it, nil for one that is null itself.
 func pruned(raw json.RawMessage) json.RawMessage {
-	var o Object
-	switch text := strings.TrimSpace(string(raw)); {
-	case text == "null" || text == "":
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || (len(trimmed) == 4 && string(trimmed) == "null") {
 		return nil
-	case text[0] == '{' && json.Unmarshal(raw, &o) == nil:
-		out, _ := json.Marshal(o.Writable())
-		return out
+	}
+	if trimmed[0] == '{' {
+		var o Object
+		if json.Unmarshal(trimmed, &o) == nil {
+			out, _ := json.Marshal(o.Writable())
+			return out
+		}
 	}
 	return raw
 }
@@ -105,29 +159,59 @@ func (f Object) Settings(prefix string, but ...string) []Setting {
 
 // settingsOf adds what raw holds to list, one line for each value.
 func settingsOf(list []Setting, name string, raw json.RawMessage) []Setting {
-	var object Object
-	if json.Unmarshal(raw, &object) == nil && object != nil {
-		return append(list, object.Settings(name+".")...)
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return list
 	}
-	var items []json.RawMessage
-	if json.Unmarshal(raw, &items) == nil && items != nil {
-		var words []string
-		if json.Unmarshal(raw, &words) == nil {
-			if len(words) > 0 {
-				list = append(list, Setting{name, strings.Join(words, ", ")})
+	switch trimmed[0] {
+	case '{':
+		var object Object
+		if json.Unmarshal(trimmed, &object) == nil && object != nil {
+			return append(list, object.Settings(name+".")...)
+		}
+	case '[':
+		var items []json.RawMessage
+		if json.Unmarshal(trimmed, &items) == nil && items != nil {
+			allStrings := true
+			words := make([]string, len(items))
+			for i, item := range items {
+				it := bytes.TrimSpace(item)
+				if len(it) == 0 || it[0] != '"' {
+					allStrings = false
+					break
+				}
+				if plain, ok := unquoteSimple(it); ok {
+					words[i] = plain
+				} else if json.Unmarshal(it, &words[i]) != nil {
+					allStrings = false
+					break
+				}
+			}
+			if allStrings {
+				if len(words) > 0 {
+					list = append(list, Setting{name, strings.Join(words, ", ")})
+				}
+				return list
+			}
+			for i, item := range items {
+				list = settingsOf(list, name+"["+strconv.Itoa(i)+"]", item)
 			}
 			return list
 		}
-		for i, item := range items {
-			list = settingsOf(list, name+"["+strconv.Itoa(i)+"]", item)
+	case '"':
+		var text string
+		if plain, ok := unquoteSimple(trimmed); ok {
+			text = plain
+		} else if json.Unmarshal(trimmed, &text) != nil {
+			text = string(raw)
 		}
-		return list
+		switch text {
+		case "", "null", "false", "0":
+			return list
+		}
+		return append(list, Setting{name, text})
 	}
 	value := string(raw)
-	var text string
-	if json.Unmarshal(raw, &text) == nil {
-		value = text
-	}
 	switch value {
 	case "", "null", "false", "0":
 		return list

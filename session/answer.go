@@ -15,7 +15,22 @@ import (
 var (
 	errNotJSON = errors.New("Cloudflare's answer cannot be read: it is a web page")
 	errNothing = errors.New("Cloudflare's answer cannot be read: there is nothing in it")
+	nullBytes  = []byte("null")
 )
+
+// mediaType extracts the lowercase MIME type, avoiding mime.ParseMediaType map allocation for common API headers.
+func mediaType(v string) string {
+	switch v {
+	case "", "application/json", "text/html":
+		return v
+	case "application/json; charset=utf-8", "application/json;charset=utf-8", "application/json; charset=UTF-8", "application/json;charset=UTF-8":
+		return "application/json"
+	case "text/html; charset=utf-8", "text/html;charset=utf-8", "text/html; charset=UTF-8", "text/html;charset=UTF-8":
+		return "text/html"
+	}
+	kind, _, _ := mime.ParseMediaType(v)
+	return kind
+}
 
 // checked reads an answer before the SDK does, which takes a refusal that came with HTTP 200 for a success, and names Go types in its errors.
 func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
@@ -27,7 +42,7 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 		// A file may be JSON or a web page itself, and too long to hold.
 		return resp, nil
 	}
-	kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	kind := mediaType(resp.Header.Get("Content-Type"))
 	if kind != "application/json" && kind != "text/html" && kind != "" {
 		return resp, nil
 	}
@@ -48,7 +63,7 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 			resp.Header.Set("Content-Type", "application/json")
 		} else if kind == "text/html" {
 			return resp, errNotJSON
-		} else if string(bytes.TrimSpace(data)) == "null" {
+		} else if bytes.Equal(bytes.TrimSpace(data), nullBytes) {
 			// The SDK makes no page of it at all, which its callers read from.
 			return resp, errNothing
 		} else if err := refusal(resp, data); err != nil {

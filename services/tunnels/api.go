@@ -278,6 +278,39 @@ func NewClient(s *session.Session) *Client {
 	return &Client{Dial: socket.Dialer(s.HTTPClient()), upkeep: socket.Usual, session: s, tunnels: zero_trust.NewTunnelCloudflaredService(s.Options()...), zones: zones.NewZoneService(s.Options()...), records: cfdns.NewRecordService(s.Options()...), networks: newNetworks(s)}
 }
 
+type tunnelJSON struct {
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Status      Status    `json:"status"`
+	ConfigSrc   string    `json:"config_src"`
+	CreatedAt   time.Time `json:"created_at"`
+	Connections []struct {
+		ClientID string `json:"client_id"`
+	} `json:"connections"`
+}
+
+func (t *tunnelJSON) tunnel() Tunnel {
+	var connectors int
+	switch len(t.Connections) {
+	case 0:
+	case 1:
+		connectors = 1
+	case 2:
+		if t.Connections[0].ClientID == t.Connections[1].ClientID {
+			connectors = 1
+		} else {
+			connectors = 2
+		}
+	default:
+		seen := make(map[string]struct{}, len(t.Connections))
+		for i := range t.Connections {
+			seen[t.Connections[i].ClientID] = struct{}{}
+		}
+		connectors = len(seen)
+	}
+	return Tunnel{ID: t.ID, Name: t.Name, Status: t.Status, Remote: t.ConfigSrc == string(shared.CloudflareTunnelConfigSrcCloudflare), Created: t.CreatedAt, Connectors: connectors}
+}
+
 func tunnelOf(t *shared.CloudflareTunnel) Tunnel {
 	connectors := map[string]bool{}
 	for _, c := range t.Connections {
@@ -288,13 +321,63 @@ func tunnelOf(t *shared.CloudflareTunnel) Tunnel {
 
 // List returns the account's tunnels by name, without the deleted ones.
 func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
-	found, err := session.All(ctx, c.tunnels.ListAutoPaging(ctx, zero_trust.TunnelCloudflaredListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), PerPage: sdk.Float(100.0)}))
-	if err != nil {
-		return nil, err
+	var list []Tunnel
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			Result []tunnelJSON `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		params := zero_trust.TunnelCloudflaredListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
+		if _, err := c.tunnels.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 {
+			capHint := len(page.Result)
+			if page.Info.TotalCount > capHint {
+				capHint = min(page.Info.TotalCount, 100000)
+			}
+			list = make([]Tunnel, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].tunnel()
+			}
+			if page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages {
+				break
+			}
+			continue
+		}
+		if seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			t := page.Result[i].tunnel()
+			if t.ID != "" {
+				if _, dup := seen[t.ID]; dup {
+					continue
+				}
+				seen[t.ID] = struct{}{}
+			}
+			list = append(list, t)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Tunnel, 0, len(found))
-	for _, t := range found {
-		list = append(list, tunnelOf(&t))
+	if list == nil {
+		list = []Tunnel{}
 	}
 	slices.SortStableFunc(list, func(a, b Tunnel) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
@@ -360,18 +443,37 @@ func (c *Client) Delete(ctx context.Context, accountID, id string) error {
 
 // Connectors returns the connectors running the tunnel now, the oldest first.
 func (c *Client) Connectors(ctx context.Context, accountID, id string) ([]Connector, error) {
-	found, err := session.All(ctx, c.tunnels.Connections.GetAutoPaging(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
+	var page struct {
+		Result []struct {
+			ID      string    `json:"id"`
+			Version string    `json:"version"`
+			Arch    string    `json:"arch"`
+			RunAt   time.Time `json:"run_at"`
+			Conns   []struct {
+				ID       string    `json:"id"`
+				UUID     string    `json:"uuid"`
+				ColoName string    `json:"colo_name"`
+				OriginIP string    `json:"origin_ip"`
+				OpenedAt time.Time `json:"opened_at"`
+			} `json:"conns"`
+		} `json:"result"`
+	}
+	if _, err := c.tunnels.Connections.Get(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
 		return nil, err
 	}
-	list := make([]Connector, 0, len(found))
-	for _, r := range found {
+	list := make([]Connector, len(page.Result))
+	for i := range page.Result {
+		r := &page.Result[i]
 		one := Connector{ID: r.ID, Version: r.Version, Arch: r.Arch, Started: r.RunAt}
-		for _, n := range r.Conns {
-			one.Connections = append(one.Connections, Connection{ID: cmp.Or(n.ID, n.UUID), DataCenter: n.ColoName, OriginIP: n.OriginIP, Opened: n.OpenedAt})
+		if len(r.Conns) > 0 {
+			one.Connections = make([]Connection, len(r.Conns))
+			for j := range r.Conns {
+				n := &r.Conns[j]
+				one.Connections[j] = Connection{ID: cmp.Or(n.ID, n.UUID), DataCenter: n.ColoName, OriginIP: n.OriginIP, Opened: n.OpenedAt}
+			}
+			slices.SortStableFunc(one.Connections, func(a, b Connection) int { return a.Opened.Compare(b.Opened) })
 		}
-		slices.SortStableFunc(one.Connections, func(a, b Connection) int { return a.Opened.Compare(b.Opened) })
-		list = append(list, one)
+		list[i] = one
 	}
 	slices.SortStableFunc(list, func(a, b Connector) int { return a.Started.Compare(b.Started) })
 	return list, nil

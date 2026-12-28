@@ -3,13 +3,13 @@ package devices
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/keep"
@@ -94,6 +94,48 @@ func deviceOf(f keep.Object) Device {
 	return d
 }
 
+type deviceJSON struct {
+	ID                  string    `json:"id"`
+	Name                string    `json:"name"`
+	DeviceType          string    `json:"device_type"`
+	OSVersion           string    `json:"os_version"`
+	OSVersionExtra      string    `json:"os_version_extra"`
+	ClientVersion       string    `json:"client_version"`
+	Manufacturer        string    `json:"manufacturer"`
+	Model               string    `json:"model"`
+	SerialNumber        string    `json:"serial_number"`
+	ActiveRegistrations int       `json:"active_registrations"`
+	LastSeenAt          time.Time `json:"last_seen_at"`
+	CreatedAt           time.Time `json:"created_at"`
+	LastSeenUser        struct {
+		Email string `json:"email"`
+		Name  string `json:"name"`
+	} `json:"last_seen_user"`
+	LastSeenRegistration struct {
+		Policy struct {
+			Name string `json:"name"`
+		} `json:"policy"`
+	} `json:"last_seen_registration"`
+}
+
+func (d *deviceJSON) device() Device {
+	version := d.OSVersion
+	if d.OSVersionExtra != "" {
+		if version != "" {
+			version += " " + d.OSVersionExtra
+		} else {
+			version = d.OSVersionExtra
+		}
+	}
+	return Device{
+		ID: d.ID, Name: strings.TrimSpace(d.Name), Email: d.LastSeenUser.Email, User: d.LastSeenUser.Name,
+		System: d.DeviceType, Version: strings.TrimSpace(version), Client: d.ClientVersion,
+		Manufacturer: d.Manufacturer, Model: d.Model, Serial: d.SerialNumber,
+		Profile: d.LastSeenRegistration.Policy.Name, Active: d.ActiveRegistrations,
+		Seen: d.LastSeenAt, Created: d.CreatedAt,
+	}
+}
+
 // Devices returns the devices of q that follow cursor, a Page's, or the first ones when it is empty: those seen last are in front.
 func (c *Client) Devices(ctx context.Context, accountID string, q Query, cursor string) (Page, error) {
 	params := zero_trust.DeviceDeviceListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(PageSize)), Include: sdk.String(withProfile)}
@@ -109,13 +151,18 @@ func (c *Client) Devices(ctx context.Context, accountID string, q Query, cursor 
 	if cursor != "" {
 		params.Cursor = sdk.String(cursor)
 	}
-	got, err := c.devices.List(ctx, params)
-	if err != nil {
+	var got struct {
+		Result     []deviceJSON `json:"result"`
+		ResultInfo struct {
+			Cursor string `json:"cursor"`
+		} `json:"result_info"`
+	}
+	if _, err := c.devices.List(ctx, params, option.WithResponseBodyInto(&got)); err != nil {
 		return Page{}, err
 	}
-	page := Page{Devices: []Device{}}
-	for _, d := range got.Result {
-		page.Devices = append(page.Devices, deviceOf(objectOf(d.JSON.RawJSON())))
+	page := Page{Devices: make([]Device, len(got.Result))}
+	for i := range got.Result {
+		page.Devices[i] = got.Result[i].device()
 	}
 	// A cursor that repeats would never end.
 	if next := got.ResultInfo.Cursor; next != cursor && len(page.Devices) > 0 {
@@ -136,19 +183,96 @@ func (c *Client) Device(ctx context.Context, accountID, id string) (Device, erro
 	return deviceOf(f), nil
 }
 
+type registrationJSON struct {
+	ID          string    `json:"id"`
+	VirtualIPv4 string    `json:"virtual_ipv4"`
+	VirtualIPv6 string    `json:"virtual_ipv6"`
+	LastSeenAt  time.Time `json:"last_seen_at"`
+	CreatedAt   time.Time `json:"created_at"`
+	RevokedAt   time.Time `json:"revoked_at"`
+	User        struct {
+		Email string `json:"email"`
+		Name  string `json:"name"`
+	} `json:"user"`
+	Policy struct {
+		Name string `json:"name"`
+	} `json:"policy"`
+}
+
+func (r *registrationJSON) registration() Registration {
+	return Registration{
+		ID: r.ID, Email: r.User.Email, User: r.User.Name,
+		IPv4: r.VirtualIPv4, IPv6: r.VirtualIPv6, Profile: r.Policy.Name,
+		Seen: r.LastSeenAt, Created: r.CreatedAt, Revoked: r.RevokedAt,
+	}
+}
+
 // Registrations returns the registrations of a device, the revoked ones too, the newest first.
 func (c *Client) Registrations(ctx context.Context, accountID, deviceID string) ([]Registration, error) {
 	params := zero_trust.DeviceRegistrationListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(PageSize)), Include: sdk.String("policy")}
 	params.Status.Value, params.Status.Present = zero_trust.DeviceRegistrationListParamsStatusAll, true
 	params.Device.Value, params.Device.Present = zero_trust.DeviceRegistrationListParamsDevice{ID: sdk.String(deviceID)}, true
-	found, err := keep.All(ctx, c.registrations.ListAutoPaging(ctx, params), "id", func(r zero_trust.DeviceRegistrationListResponse) string { return r.JSON.RawJSON() })
-	if err != nil {
-		return nil, err
+	var list []Registration
+	var seen map[string]struct{}
+	for cursor := ""; ; {
+		if cursor != "" {
+			params.Cursor = sdk.String(cursor)
+		}
+		var page struct {
+			Result     []registrationJSON `json:"result"`
+			ResultInfo struct {
+				Cursor     string `json:"cursor"`
+				TotalCount int    `json:"total_count"`
+			} `json:"result_info"`
+		}
+		if _, err := c.registrations.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if cursor == "" {
+			capHint := len(page.Result)
+			if page.ResultInfo.TotalCount > capHint {
+				capHint = min(page.ResultInfo.TotalCount, 100000)
+			}
+			list = make([]Registration, len(page.Result), capHint)
+			for i := range page.Result {
+				list[i] = page.Result[i].registration()
+			}
+		} else {
+			if seen == nil {
+				seen = make(map[string]struct{}, len(list)+len(page.Result))
+				for i := range list {
+					if list[i].ID != "" {
+						seen[list[i].ID] = struct{}{}
+					}
+				}
+			}
+			added := 0
+			for i := range page.Result {
+				r := page.Result[i].registration()
+				if r.ID != "" {
+					if _, dup := seen[r.ID]; dup {
+						continue
+					}
+					seen[r.ID] = struct{}{}
+				}
+				list = append(list, r)
+				added++
+			}
+			if added == 0 {
+				break
+			}
+		}
+		next := page.ResultInfo.Cursor
+		if next == "" || next == cursor {
+			break
+		}
+		cursor = next
 	}
-	list := make([]Registration, len(found))
-	for i, f := range found {
-		user := f.Object("user")
-		list[i] = Registration{ID: f.Text("id"), Email: user.Text("email"), User: user.Text("name"), IPv4: f.Text("virtual_ipv4"), IPv6: f.Text("virtual_ipv6"), Profile: f.Object("policy").Text("name"), Seen: f.Time("last_seen_at"), Created: f.Time("created_at"), Revoked: f.Time("revoked_at")}
+	if list == nil {
+		list = []Registration{}
 	}
 	slices.SortStableFunc(list, func(a, b Registration) int { return b.Created.Compare(a.Created) })
 	return list, nil
@@ -179,10 +303,4 @@ func path(accountID string, parts ...string) string {
 		p += "/" + url.PathEscape(part)
 	}
 	return p
-}
-
-// objectOf reads what the SDK kept of an answer, whose types know only some fields.
-func objectOf(raw string) (f keep.Object) {
-	_ = json.Unmarshal([]byte(raw), &f)
-	return f
 }
