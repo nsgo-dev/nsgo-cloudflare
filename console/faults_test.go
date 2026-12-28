@@ -499,8 +499,10 @@ func TestUnreadPages(t *testing.T) {
 				rule.Stop()
 				app.WaitUntil(wait, func() bool {
 					for _, again := range []string{"id:retry", "id:try-again", "id:row-retry"} {
-						if app.Exists(again) {
+						if shown := app.Query(again); len(shown) > 0 {
 							app.Press(again + " >> nth=0")
+							// Beside a page that is there it stays until the answer comes, which could take it away from under a second press.
+							app.WaitUntil(wait, func() bool { return !slices.Contains(app.Query(again), shown[0]) })
 							return false
 						}
 					}
