@@ -1,0 +1,47 @@
+name: Window run
+on:
+  push:
+    branches: [tmp/window-run]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-latest, part: check}
+          - {os: macos-latest, part: headless}
+          - {os: macos-latest, part: targets}
+          - {os: macos-latest, part: console}
+          - {os: macos-latest, part: apps/flaredeck}
+          - {os: windows-2025, part: again}
+          - {os: windows-2025, part: console}
+          - {os: windows-2025, part: apps/flaredeck}
+          - {os: ubuntu-24.04, part: again}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+      - name: Test
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+          TARGET: ${{ matrix.os == 'macos-latest' && 'macos' || 'windows' }}
+        run: |
+          case "$PART" in
+          check)
+            test -z "$(gofmt -l apps cftest console examples internal services session)" && go tool nsgo check && go vet ./... && GOOS=linux go vet ./... && GOOS=windows go vet ./... ;;
+          headless) go tool nsgo test ;;
+          targets) go tool nsgo check -target macos,windows,linux,ios,android -jobs 4 ;;
+          again)
+            go test -count=100 -run '^TestTellEnd$' ./internal/kit
+            go test -count=4 -run '^TestUnreadPages$' ./console ;;
+          *) go tool nsgo test -target "$TARGET" "./$PART" ;;
+          esac
