@@ -106,7 +106,25 @@ func Root(cx *core.Scope, build func(cx *core.Scope) core.Node) core.Node {
 	toaster := ui.NewToaster(cx)
 	toasterKey.Provide(cx, toaster)
 	minutesKey.Provide(cx, minutes(cx))
-	return core.View{Style: ui.FillRest, Children: []core.Node{content, ui.Toasts{Toaster: toaster, CloseLabel: locales.Close(cx)}}}
+	narrow := core.NewMemo(cx, func() bool { return cx.Env().Window().Width < ui.CompactWidth })
+	return core.View{Style: ui.FillRest, Children: []core.Node{content, core.Dynamic(func(cx *core.Scope) core.Node {
+		toasts := ui.Toasts{Toaster: toaster, CloseLabel: locales.Close(cx)}
+		if narrow.Get() {
+			toasts.Inset = underHeader(cx)
+		}
+		return toasts
+	})}}
+}
+
+// underHeader is the room that toasts leave above them for a page's header. In a narrow window they are as wide as it is, and lay over its title and the way back.
+func underHeader(cx *core.Scope) core.Points {
+	const padding, gap = 16, 8
+	header := core.Points(44)
+	if core.Untracked(cx, cx.Env().OS) == core.OSAndroid {
+		// The system's own is higher there.
+		header = 64
+	}
+	return header + gap - padding
 }
 
 // Notify says that something is done.
