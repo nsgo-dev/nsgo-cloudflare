@@ -5,17 +5,9 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {os: ubuntu-24.04, target: linux, part: diag}
-          - {os: macos-latest, target: macos, part: diag}
-          - {os: windows-2025, target: windows, part: diag}
-          - {os: macos-latest, target: macos, part: apps/flaredeck}
+  busy:
+    runs-on: windows-2025
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,14 +16,16 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
       - name: Test
         shell: bash
-        env:
-          PART: ${{ matrix.part }}
-          TARGET: ${{ matrix.target }}
         run: |
-          run=(go tool nsgo test -target "$TARGET")
-          if [ "$TARGET" = linux ]; then run=(xvfb-run -a "${run[@]}"); fi
-          if [ "$PART" = diag ]; then "${run[@]}" -run '^(TestZZ|TestFind|TestShortcuts)' ./console; else "${run[@]}" "./$PART"; fi
+          go mod download github.com/nsgo-dev/nsgo
+          cp -r "$(cygpath -u "$(go list -m -f '{{.Dir}}' github.com/nsgo-dev/nsgo)")" "$RUNNER_TEMP/nsgo"
+          chmod -R u+w "$RUNNER_TEMP/nsgo"
+          root=$PWD
+          (cd "$RUNNER_TEMP/nsgo" && tr -d "\r" < "$root/.zz.patch" | patch -p1 --binary)
+          go mod edit -replace "github.com/nsgo-dev/nsgo=$(cygpath -m "$RUNNER_TEMP/nsgo")"
+          export ZZ_OUT="$(cygpath -m "$RUNNER_TEMP/zz.log")"
+          go tool nsgo test -target windows -run '^(TestAppearance|TestProxyGivenUp)$' ./apps/flaredeck || true
+          wc -l "$RUNNER_TEMP/zz.log"
+          cut -c1-900 "$RUNNER_TEMP/zz.log" | head -150

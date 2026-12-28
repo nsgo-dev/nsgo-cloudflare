@@ -1,0 +1,96 @@
+--- a/internal/platform/windows/testsurface.go	2026-12-28 23:27:41
++++ b/internal/platform/windows/testsurface.go	2026-12-28 23:27:41
+@@ -7,6 +7,7 @@
+ 	"errors"
+ 	"fmt"
+ 	"image"
++	"os"
+ 	"slices"
+ 	"strconv"
+ 	"strings"
+@@ -975,12 +976,47 @@
+ }
+ 
+ // Animating counts transitions, layout animations and animated values that end.
++var zzSince, zzSaid time.Time
++
++func zzPrint(format string, args ...any) {
++	f, err := os.OpenFile(os.Getenv("ZZ_OUT"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
++	if err == nil {
++		fmt.Fprintf(f, format, args...)
++		f.Close()
++	}
++}
++
+ func (t *testSurface) Animating() bool {
+ 	var busy bool
+ 	t.onMain(func() {
+ 		busy = t.w.batches.Len() > 0 || t.w.animator.Ending()
+ 		for _, v := range t.w.views {
+ 			busy = busy || v != nil && (v.transition != nil || v.moving != nil || v.fading != nil)
++		}
++		if !busy {
++			zzSince = time.Time{}
++			return
++		}
++		if zzSince.IsZero() {
++			zzSince = time.Now()
++		}
++		if time.Since(zzSince) < 2*time.Second || time.Since(zzSaid) < time.Second {
++			return
++		}
++		zzSaid = time.Now()
++		zzPrint("ZZ busy: batches %d ending %v listed %d ticking %v pace %v clock %v\n", t.w.batches.Len(), t.w.animator.Ending(), len(t.w.animating), t.w.ticking, t.w.clockPace(time.Now()), t.w.clock != nil)
++		for id, v := range t.w.views {
++			if v == nil || v.transition == nil && v.moving == nil && v.fading == nil {
++				continue
++			}
++			chain := ""
++			for p := v; p != nil; p = p.parent {
++				chain += fmt.Sprintf(" <%v del=%v ret=%v %v", p.kind, p.deleted, p.retired, p.frame)
++			}
++			zzPrint("ZZ view %v listed %v transition %v moving %v fading %v visible %v:%s\n", id, slices.Contains(t.w.animating, v), v.transition != nil, v.moving != nil, v.fading != nil, t.w.viewVisible(v.id), chain)
++			if v.transition != nil {
++				zzPrint("ZZ   transition %+v\n", *v.transition)
++			}
+ 		}
+ 	})
+ 	return busy
+--- a/nsgotest/target.go	2026-12-28 23:27:41
++++ b/nsgotest/target.go	2026-12-28 23:27:41
+@@ -791,6 +791,7 @@
+ }
+ 
+ func (t *target) settleUntil(deadline time.Time) {
++	var zzTurns, zzDrained, zzPosted, zzMoving int
+ 	defer t.placeHeaderViews()
+ 	defer t.coverColumns()
+ 	if t.owner != nil {
+@@ -835,10 +836,26 @@
+ 	for {
+ 		// Posts handed to the engine are work in flight, as a batch is.
+ 		posted := t.runPosts()
+-		if t.drain() || posted || t.animating() {
++		drained := t.drain()
++		moving := t.animating()
++		zzTurns++
++		if drained {
++			zzDrained++
++		}
++		if posted {
++			zzPosted++
++		}
++		if moving {
++			zzMoving++
++		}
++		if drained || posted || moving {
+ 			quiet = time.Now()
+ 		}
+ 		if time.Now().After(deadline) {
++			if f, err := os.OpenFile(os.Getenv("ZZ_OUT"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
++				fmt.Fprintln(f, "ZZ settle ran out at", t.a.stepName, "turns", zzTurns, "drained", zzDrained, "posted", zzPosted, "animating", zzMoving)
++				f.Close()
++			}
+ 			t.quiet = false
+ 			return
+ 		}
