@@ -43,6 +43,11 @@ func (b *books) Render(cx *core.Scope) core.Node {
 				b.asked.Add(1)
 				select {
 				case answer := <-b.answers:
+					if ctx.Err() != nil {
+						// The user left this list before the answer came, which is for the one that is open now.
+						b.answers <- answer
+						return nil, ctx.Err()
+					}
 					return answer()
 				case <-ctx.Done():
 					return nil, ctx.Err()
