@@ -1,5 +1,5 @@
---- a/internal/platform/windows/testsurface.go	2026-12-28 23:27:41
-+++ b/internal/platform/windows/testsurface.go	2026-12-28 23:27:41
+--- a/internal/platform/windows/testsurface.go	2026-12-28 23:37:01
++++ b/internal/platform/windows/testsurface.go	2026-12-28 23:37:01
 @@ -7,6 +7,7 @@
  	"errors"
  	"fmt"
@@ -56,9 +56,44 @@
  		}
  	})
  	return busy
---- a/nsgotest/target.go	2026-12-28 23:27:41
-+++ b/nsgotest/target.go	2026-12-28 23:27:41
-@@ -791,6 +791,7 @@
+--- a/nsgotest/target.go	2026-12-28 23:37:01
++++ b/nsgotest/target.go	2026-12-28 23:37:01
+@@ -597,6 +597,16 @@
+ 	}
+ }
+ 
++var zzTell bool
++
++func zzPrint(format string, args ...any) {
++	f, err := os.OpenFile(os.Getenv("ZZ_OUT"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
++	if err == nil {
++		fmt.Fprintf(f, format, args...)
++		f.Close()
++	}
++}
++
+ func (t *target) drain() bool {
+ 	t.mu.Lock()
+ 	updates := t.updates
+@@ -609,6 +619,17 @@
+ 	}()
+ 	changed := false
+ 	for _, u := range updates {
++		if zzTell {
++			if b := u.batch; b != nil {
++				zzPrint("ZZ batch progress %v aside %v items %d causes %+v seq %d:", u.progressOnly, u.aside, len(b.Items), b.Causes, b.Root)
++				for _, it := range b.Items[:min(len(b.Items), 6)] {
++					zzPrint(" [%v id %v frame %v view %v]", it.Kind, it.ID, it.Frame, t.a.views[it.ID] != nil)
++				}
++				zzPrint("\n")
++			} else {
++				zzPrint("ZZ event %+v\n", u.event)
++			}
++		}
+ 		if b := u.batch; b != nil {
+ 			if !u.progressOnly {
+ 				changed = true
+@@ -791,6 +812,7 @@
  }
  
  func (t *target) settleUntil(deadline time.Time) {
@@ -66,7 +101,7 @@
  	defer t.placeHeaderViews()
  	defer t.coverColumns()
  	if t.owner != nil {
-@@ -835,10 +836,26 @@
+@@ -835,10 +857,26 @@
  	for {
  		// Posts handed to the engine are work in flight, as a batch is.
  		posted := t.runPosts()
@@ -94,3 +129,18 @@
  			t.quiet = false
  			return
  		}
+@@ -850,7 +888,13 @@
+ 				return
+ 			}
+ 			// Check the platform before draining: it can report events as it applies the engine's last commit. Those events and any new posts need another turn.
+-			if t.animating() || t.drain() || t.pending() {
++			moving = t.animating()
++			zzTell = true
++			drained = t.drain()
++			zzTell = false
++			waiting := t.pending()
++			if moving || drained || waiting {
++				zzPrint("ZZ not quiet at %s: animating %v drained %v pending %v\n", t.a.stepName, moving, drained, waiting)
+ 				quiet = time.Now()
+ 				continue
+ 			}

@@ -26,6 +26,6 @@ jobs:
           (cd "$RUNNER_TEMP/nsgo" && tr -d "\r" < "$root/.zz.patch" | patch -p1 --binary)
           go mod edit -replace "github.com/nsgo-dev/nsgo=$(cygpath -m "$RUNNER_TEMP/nsgo")"
           export ZZ_OUT="$(cygpath -m "$RUNNER_TEMP/zz.log")"
-          go tool nsgo test -target windows -run '^(TestAppearance|TestProxyGivenUp)$' ./apps/flaredeck || true
+          go tool nsgo test -target windows -run '^TestAppearance$' ./apps/flaredeck || true
           wc -l "$RUNNER_TEMP/zz.log"
-          cut -c1-900 "$RUNNER_TEMP/zz.log" | head -150
+          cut -c1-900 "$RUNNER_TEMP/zz.log" | head -80
