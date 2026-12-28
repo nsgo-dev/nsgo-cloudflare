@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,7 +21,10 @@ func TestTellEnd(t *testing.T) {
 	var task *kit.Task
 	var open *core.Signal[bool]
 	answer := make(chan error)
+	var pends atomic.Int32
 	pending := func(ctx context.Context) error {
+		pends.Add(1)
+		defer pends.Add(-1)
 		select {
 		case err := <-answer:
 			return err
@@ -55,8 +59,10 @@ func TestTellEnd(t *testing.T) {
 	answer <- errors.New("the disk is full")
 	hears("export/acme.sql: Export of acme.sql failed the disk is full")
 	run()
+	// What was given up could still take the next answer until it has ended.
+	app.WaitUntil(wait, func() bool { return pends.Load() == 1 })
 	app.Post(func() { task.Stop() })
-	app.Settle()
+	app.WaitUntil(wait, func() bool { return pends.Load() == 0 })
 
 	app.Post(func() { open.Set(true) })
 	app.WaitFor("id:form-submit", wait)
