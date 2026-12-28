@@ -163,9 +163,9 @@ func TestFailed(t *testing.T) {
 	})
 	app := start(t, s, 1000, "en-US", nil)
 	app.WaitFor("id:part-pages >> text:/An unknown error occurred/", wait)
-	app.WaitFor("id:workers-acme-api", wait)
-	app.Settle()
-	before := len(s.Requests())
+	// The page takes six requests, as in TestView, and the last may come after what shows by then.
+	const before = 6
+	app.WaitUntil(wait, func() bool { return len(s.Requests()) == before })
 	app.Post(func() { fail = false })
 	app.Press("id:part-pages >> id:retry")
 	app.WaitFor("text:No latest deployment failed", wait)

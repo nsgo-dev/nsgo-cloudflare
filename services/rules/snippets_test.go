@@ -293,7 +293,7 @@ func TestTemplates(t *testing.T) {
 			app.Press("id:templates")
 			app.WaitFor("id:template-"+id, wait)
 			app.Press("id:template-" + id)
-			app.WaitUntil(wait, func() bool { return app.Exists("id:rule-page") && app.Enabled("id:form-save") })
+			app.WaitUntil(wait, func() bool { return alone(app, "id:form-save") && app.Enabled("id:form-save") })
 			saved(app)
 			if set := list(t, s, otherZone, phase); len(set.Rules) != i+1 || set.Rules[i].Description == "" || !set.Rules[i].Enabled || len(set.Rules[i].Settings()) > 0 {
 				t.Fatalf("%s made %+v", id, set.Rules)
@@ -328,7 +328,8 @@ func TestTemplates(t *testing.T) {
 	app.Press("id:template-https")
 	app.WaitFor("id:confirm-action", wait)
 	app.Press("id:confirm-action")
-	app.WaitUntil(wait, func() bool { return app.Exists("id:form-name") && app.Find("id:form-name").Text == "HTTP to HTTPS" })
+	app.WaitForGone("id:confirm-action", wait)
+	app.WaitUntil(wait, func() bool { return alone(app, "id:form-name") && app.Find("id:form-name").Text == "HTTP to HTTPS" })
 	app.Press("label:Back")
 	app.WaitForGone("id:rule-page", wait)
 }

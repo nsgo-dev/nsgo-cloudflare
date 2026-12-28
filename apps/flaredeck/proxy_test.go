@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -284,8 +283,10 @@ func TestProxyWays(t *testing.T) {
 			switch {
 			case err != nil:
 				return "nowhere"
-			case fmt.Sprint(u) == fmt.Sprint(environment):
+			case u == nil && environment == nil || u != nil && environment != nil && *u == *environment:
 				return "environment"
+			case u == nil:
+				return "straight"
 			}
 			return u.String()
 		}

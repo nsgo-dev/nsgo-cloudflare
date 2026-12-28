@@ -142,7 +142,9 @@ func TestAddLimit(t *testing.T) {
 	app.WaitFor("id:no-limits", wait)
 	app.Press("id:add")
 	app.WaitFor("id:rule-page", wait)
-	if app.Exists("id:limit-counts") || app.Exists("id:limit-keys") {
+	// The form offers everything until the plan is known.
+	app.WaitForGone("id:limit-counts", wait)
+	if app.Exists("id:limit-keys") {
 		t.Error("the form offers what the plan does not have")
 	}
 	for field, options := range map[string]int{"limit-period": 1, "limit-timeout": 1, "limit-by": 1, "form-action": 1} {
