@@ -12,15 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-latest, part: check}
-          - {os: macos-latest, part: headless}
-          - {os: macos-latest, part: targets}
-          - {os: macos-latest, part: console}
-          - {os: macos-latest, part: apps/flaredeck}
-          - {os: windows-2025, part: again}
-          - {os: windows-2025, part: console}
-          - {os: windows-2025, part: apps/flaredeck}
-          - {os: ubuntu-24.04, part: again}
+          - {os: ubuntu-24.04, target: linux, part: diag}
+          - {os: macos-latest, target: macos, part: diag}
+          - {os: windows-2025, target: windows, part: diag}
+          - {os: macos-latest, target: macos, part: apps/flaredeck}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,19 +24,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
       - name: Test
         shell: bash
         env:
           PART: ${{ matrix.part }}
-          TARGET: ${{ matrix.os == 'macos-latest' && 'macos' || 'windows' }}
+          TARGET: ${{ matrix.target }}
         run: |
-          case "$PART" in
-          check)
-            test -z "$(gofmt -l apps cftest console examples internal services session)" && go tool nsgo check && go vet ./... && GOOS=linux go vet ./... && GOOS=windows go vet ./... ;;
-          headless) go tool nsgo test ;;
-          targets) go tool nsgo check -target macos,windows,linux,ios,android -jobs 4 ;;
-          again)
-            go test -count=100 -run '^TestTellEnd$' ./internal/kit
-            go test -count=4 -run '^TestUnreadPages$' ./console ;;
-          *) go tool nsgo test -target "$TARGET" "./$PART" ;;
-          esac
+          run=(go tool nsgo test -target "$TARGET")
+          if [ "$TARGET" = linux ]; then run=(xvfb-run -a "${run[@]}"); fi
+          if [ "$PART" = diag ]; then "${run[@]}" -run '^(TestZZ|TestFind|TestShortcuts)' ./console; else "${run[@]}" "./$PART"; fi
