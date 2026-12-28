@@ -116,6 +116,8 @@ func TestFindFailed(t *testing.T) {
 	app.Post(func() { fail = false })
 	app.Press("id:finder-retry")
 	app.WaitForGone("id:finder-failed", wait)
+	// In a window going back is Escape, which takes what is typed before it closes the finder.
+	app.Clear("id:finder")
 	app.Back()
 	app.WaitForGone("id:finder", wait)
 	search(app, "late")
@@ -147,6 +149,7 @@ func TestFindElsewhere(t *testing.T) {
 	if !app.Exists("id:finder") {
 		t.Error("an account out of reach was opened")
 	}
+	app.Clear("id:finder")
 	app.Back()
 	app.WaitForGone("id:finder", wait)
 	search(app, "https://dash.cloudflare.com/f037e56e89293a057740de681ac9abbe/workers-and-pages")
