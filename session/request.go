@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+
+	segjson "github.com/segmentio/encoding/json"
 )
 
 // maxErrorBody bounds how much of a refused request's answer is read.
@@ -56,7 +58,7 @@ func (s *Session) send(ctx context.Context, method, path string, query url.Value
 		var envelope struct {
 			Errors []Problem `json:"errors"`
 		}
-		_ = json.Unmarshal(data, &envelope)
+		_ = segjson.Unmarshal(data, &envelope)
 		return nil, refusedBy(resp, envelope.Errors)
 	}
 	return resp, nil
@@ -78,7 +80,7 @@ func (s *Session) JSON(ctx context.Context, method, path string, query url.Value
 	var data []byte
 	if in != nil {
 		var err error
-		if data, err = json.Marshal(in); err != nil {
+		if data, err = segjson.Marshal(in); err != nil {
 			return err
 		}
 	}
@@ -117,11 +119,11 @@ type presentResult struct {
 }
 
 func (p *presentResult) UnmarshalJSON(data []byte) error {
-	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+	if bytes.Equal(bytes.TrimSpace(data), nullBytes) {
 		return nil
 	}
 	p.present = true
-	return json.Unmarshal(data, p.out)
+	return segjson.Unmarshal(data, p.out)
 }
 
 // ask sends data as JSON, nothing when nil, and reads the answer into out, unless nil; repeat says that the request may be sent again after a failure that passes.
@@ -169,7 +171,7 @@ func Read(resp *http.Response, out any) error {
 	if out == nil {
 		out = new(refusalEnvelope)
 	}
-	if err := json.Unmarshal(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+	if err := segjson.Unmarshal(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
 		return errNotJSON
 	} else if err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
@@ -190,7 +192,7 @@ type graphqlRequest struct {
 
 // GraphQL runs a query of Cloudflare's analytics, which the SDK does not cover, and decodes its data into out. It is sent again after a failure that passes, as a GET is.
 func (s *Session) GraphQL(ctx context.Context, query string, variables map[string]any, out any) error {
-	data, err := json.Marshal(graphqlRequest{Query: query, Variables: variables})
+	data, err := segjson.Marshal(graphqlRequest{Query: query, Variables: variables})
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,9 @@ require (
 	github.com/cloudflare/cloudflare-go/v7 v7.16.0
 	github.com/coder/websocket v1.8.17
 	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261227.0.20261228131432-d1e7a327d504
+	github.com/segmentio/encoding v0.5.4
+	github.com/tidwall/gjson v1.14.4
+	github.com/tidwall/pretty v1.2.1
 	golang.org/x/net v0.65.0
 )
 
@@ -26,11 +29,8 @@ require (
 	github.com/makiuchi-d/gozxing v0.1.1 // indirect
 	github.com/modelcontextprotocol/go-sdk v1.9.1 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
-	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
-	github.com/tidwall/gjson v1.14.4 // indirect
 	github.com/tidwall/match v1.1.1 // indirect
-	github.com/tidwall/pretty v1.2.1 // indirect
 	github.com/tidwall/sjson v1.2.5 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
