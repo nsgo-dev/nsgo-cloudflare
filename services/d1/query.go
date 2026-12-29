@@ -1,9 +1,7 @@
 package d1
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/csv"
 	"encoding/hex"
 	"encoding/json"
@@ -16,6 +14,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 )
 
 // Kind is what SQLite stores a value as.
@@ -82,76 +83,30 @@ type Result struct {
 // Decode reads the rows into out, a pointer to a slice of structs, whose fields take the columns their json tags name.
 func (r Result) Decode(out any) error {
 	if len(r.Rows) == 0 {
-		return json.Unmarshal([]byte("[]"), out)
+		return segjson.Unmarshal([]byte("[]"), out)
 	}
-	colKeys := make([][]byte, len(r.Columns))
-	for j, name := range r.Columns {
-		k, err := json.Marshal(name)
-		if err != nil {
-			return err
-		}
-		colKeys[j] = append(k, ':')
-	}
-	var buf bytes.Buffer
-	buf.Grow(len(r.Rows) * (len(r.Columns)*16 + 4))
-	buf.WriteByte('[')
-	var b64Scratch [256]byte
+	rows := make([]map[string]any, len(r.Rows))
 	for i, row := range r.Rows {
-		if i > 0 {
-			buf.WriteByte(',')
-		}
-		buf.WriteByte('{')
+		m := make(map[string]any, len(row))
 		for j, v := range row {
-			if j > 0 {
-				buf.WriteByte(',')
-			}
-			buf.Write(colKeys[j])
 			switch v.Kind {
 			case Null:
-				buf.WriteString("null")
+				m[r.Columns[j]] = nil
 			case Integer, Real:
-				buf.WriteString(v.Text)
+				m[r.Columns[j]] = json.Number(v.Text)
 			case Blob:
-				if v.Bytes == nil {
-					buf.WriteString("null")
-				} else {
-					buf.WriteByte('"')
-					if encLen := base64.StdEncoding.EncodedLen(len(v.Bytes)); encLen <= len(b64Scratch) {
-						base64.StdEncoding.Encode(b64Scratch[:encLen], v.Bytes)
-						buf.Write(b64Scratch[:encLen])
-					} else {
-						buf.WriteString(base64.StdEncoding.EncodeToString(v.Bytes))
-					}
-					buf.WriteByte('"')
-				}
+				m[r.Columns[j]] = v.Bytes
 			default:
-				if err := writeJSONString(&buf, v.Text); err != nil {
-					return err
-				}
+				m[r.Columns[j]] = v.Text
 			}
 		}
-		buf.WriteByte('}')
+		rows[i] = m
 	}
-	buf.WriteByte(']')
-	return json.Unmarshal(buf.Bytes(), out)
-}
-
-func writeJSONString(buf *bytes.Buffer, s string) error {
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if c < 0x20 || c >= 0x80 || c == '"' || c == '\\' || c == '<' || c == '>' || c == '&' {
-			data, err := json.Marshal(s)
-			if err != nil {
-				return err
-			}
-			buf.Write(data)
-			return nil
-		}
+	data, err := segjson.Append(make([]byte, 0, len(r.Rows)*(len(r.Columns)*16+4)), rows, 0)
+	if err != nil {
+		return err
 	}
-	buf.WriteByte('"')
-	buf.WriteString(s)
-	buf.WriteByte('"')
-	return nil
+	return segjson.Unmarshal(data, out)
 }
 
 // Query runs one statement with params for its question marks: nil, a string, a bool or a number. Of several statements it answers the last one's result; Script answers all.
@@ -208,58 +163,22 @@ func checkParam(p any) error {
 type rawValue Value
 
 func (rv *rawValue) UnmarshalJSON(data []byte) error {
-	if len(data) == 0 {
+	r := gjson.ParseBytes(data)
+	switch r.Type {
+	case gjson.Null:
 		*rv = rawValue{}
 		return nil
-	}
-	switch data[0] {
-	case 'n':
-		*rv = rawValue{}
+	case gjson.String:
+		*rv = rawValue{Kind: Text, Text: r.Str}
 		return nil
-	case '"':
-		if len(data) >= 2 && data[len(data)-1] == '"' {
-			inner := data[1 : len(data)-1]
-			simple := true
-			for i := 0; i < len(inner); i++ {
-				if c := inner[i]; c == '\\' || c == '"' || c < 0x20 {
-					simple = false
-					break
-				}
-			}
-			if simple {
-				*rv = rawValue{Kind: Text, Text: string(inner)}
-				return nil
-			}
-		}
-		var s string
-		if err := json.Unmarshal(data, &s); err != nil {
-			return err
-		}
-		*rv = rawValue{Kind: Text, Text: s}
-		return nil
-	case 't':
+	case gjson.True:
 		*rv = rawValue{Kind: Integer, Text: "1"}
 		return nil
-	case 'f':
+	case gjson.False:
 		*rv = rawValue{Kind: Integer, Text: "0"}
 		return nil
-	case '[':
-		b, ok := parseByteArray(data)
-		if !ok {
-			var nums []json.Number
-			if err := json.Unmarshal(data, &nums); err != nil {
-				return err
-			}
-			b = make([]byte, len(nums))
-			for i, n := range nums {
-				v, _ := n.Int64()
-				b[i] = byte(v)
-			}
-		}
-		*rv = rawValue{Kind: Blob, Bytes: b}
-		return nil
-	default:
-		s := string(data)
+	case gjson.Number:
+		s := r.Raw
 		if strings.ContainsAny(s, ".eE") {
 			*rv = rawValue{Kind: Real, Text: s}
 			return nil
@@ -267,48 +186,14 @@ func (rv *rawValue) UnmarshalJSON(data []byte) error {
 		n, err := strconv.ParseInt(s, 10, 64)
 		*rv = rawValue{Kind: Integer, Text: s, Rounded: err != nil || n > maxSafe || n < -maxSafe}
 		return nil
-	}
-}
-
-func parseByteArray(data []byte) ([]byte, bool) {
-	if len(data) < 2 || data[0] != '[' || data[len(data)-1] != ']' {
-		return nil, false
-	}
-	inner := data[1 : len(data)-1]
-	// Fast check for empty array.
-	i := 0
-	for i < len(inner) && (inner[i] == ' ' || inner[i] == '\t' || inner[i] == '\n' || inner[i] == '\r') {
-		i++
-	}
-	if i == len(inner) {
-		return []byte{}, true
-	}
-	count := bytes.Count(inner, []byte{','}) + 1
-	b := make([]byte, 0, count)
-	for i < len(inner) {
-		for i < len(inner) && (inner[i] == ' ' || inner[i] == '\t' || inner[i] == '\n' || inner[i] == '\r') {
-			i++
+	default:
+		var b []byte
+		if err := segjson.Unmarshal(data, &b); err != nil {
+			return err
 		}
-		if i >= len(inner) || inner[i] < '0' || inner[i] > '9' {
-			return nil, false
-		}
-		v := 0
-		for i < len(inner) && inner[i] >= '0' && inner[i] <= '9' {
-			v = v*10 + int(inner[i]-'0')
-			i++
-		}
-		b = append(b, byte(v))
-		for i < len(inner) && (inner[i] == ' ' || inner[i] == '\t' || inner[i] == '\n' || inner[i] == '\r') {
-			i++
-		}
-		if i < len(inner) {
-			if inner[i] != ',' {
-				return nil, false
-			}
-			i++
-		}
+		*rv = rawValue{Kind: Blob, Bytes: b}
+		return nil
 	}
-	return b, true
 }
 
 type rawStatement struct {

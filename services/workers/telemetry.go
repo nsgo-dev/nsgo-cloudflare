@@ -1,13 +1,15 @@
 package workers
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 	"time"
+
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/tail"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/telemetry"
@@ -180,7 +182,9 @@ func parseStored(raw json.RawMessage) StoredLog {
 		} `json:"$workers"`
 	}
 	// A field of another type than expected leaves the others read, and is still in Raw.
-	_ = json.Unmarshal(raw, &in)
+	if rest, err := segjson.Parse(raw, &in, segjson.DontCopyRawMessage); err != nil || len(rest) != 0 {
+		_ = json.Unmarshal(raw, &in)
+	}
 	m, w := in.Metadata, in.Workers
 	l := StoredLog{ID: m.ID, Time: time.UnixMilli(int64(in.Timestamp)), Script: cmp.Or(m.Service, w.ScriptName), Level: m.Level, Run: m.Type == invocationLine, Request: cmp.Or(m.RequestID, w.RequestID), Ray: m.RayID, Version: w.ScriptVersion.ID, Raw: raw}
 
@@ -191,43 +195,45 @@ func parseStored(raw json.RawMessage) StoredLog {
 		Message     json.RawMessage
 		Timestamp   float64
 	}
-	srcTrimmed := bytes.TrimSpace(in.Source)
-	if len(srcTrimmed) > 0 && srcTrimmed[0] == '{' && json.Unmarshal(srcTrimmed, &sourceFields) == nil {
-		if msg, ok := sourceFields["message"]; ok {
-			sourceMessage = msg
-		} else {
-			for k, v := range sourceFields {
-				if strings.EqualFold(k, "message") {
-					sourceMessage = v
-					break
-				}
-			}
-		}
-		if l.Level == "" {
-			if lv, ok := sourceFields["level"]; ok {
-				var level string
-				if json.Unmarshal(lv, &level) == nil {
-					l.Level = level
-				}
+	src := gjson.ParseBytes(in.Source)
+	if src.IsObject() {
+		if _, err := segjson.Parse(in.Source, &sourceFields, segjson.DontCopyRawMessage); err == nil {
+			if msg, ok := sourceFields["message"]; ok {
+				sourceMessage = msg
 			} else {
 				for k, v := range sourceFields {
-					if strings.EqualFold(k, "level") {
-						var level string
-						if json.Unmarshal(v, &level) == nil {
-							l.Level = level
-						}
+					if strings.EqualFold(k, "message") {
+						sourceMessage = v
 						break
 					}
 				}
 			}
-		}
-		if ex, ok := sourceFields["exception"]; ok {
-			_ = json.Unmarshal(ex, &sourceException)
-		} else {
-			for k, v := range sourceFields {
-				if strings.EqualFold(k, "exception") {
-					_ = json.Unmarshal(v, &sourceException)
-					break
+			if l.Level == "" {
+				if lv, ok := sourceFields["level"]; ok {
+					var level string
+					if segjson.Unmarshal(lv, &level) == nil {
+						l.Level = level
+					}
+				} else {
+					for k, v := range sourceFields {
+						if strings.EqualFold(k, "level") {
+							var level string
+							if segjson.Unmarshal(v, &level) == nil {
+								l.Level = level
+							}
+							break
+						}
+					}
+				}
+			}
+			if ex, ok := sourceFields["exception"]; ok {
+				_ = segjson.Unmarshal(ex, &sourceException)
+			} else {
+				for k, v := range sourceFields {
+					if strings.EqualFold(k, "exception") {
+						_ = segjson.Unmarshal(v, &sourceException)
+						break
+					}
 				}
 			}
 		}
@@ -236,8 +242,8 @@ func parseStored(raw json.RawMessage) StoredLog {
 	if l.Text == "" && len(sourceMessage) > 0 {
 		l.Text = tail.Printed(sourceMessage)
 	}
-	if l.Text == "" && len(srcTrimmed) > 0 && !bytes.Equal(srcTrimmed, []byte("null")) {
-		l.Text = tail.Printed(srcTrimmed)
+	if l.Text == "" && src.Type != gjson.Null {
+		l.Text = tail.Printed(in.Source)
 	}
 
 	ms := func(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
@@ -287,9 +293,6 @@ func wholeFields(text string, fields map[string]json.RawMessage) string {
 	if len(fields) == 0 {
 		return text
 	}
-	var rest bytes.Buffer
-	enc := json.NewEncoder(&rest)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(fields)
-	return strings.TrimSpace(text + " " + rest.String())
+	rest, _ := segjson.Append(nil, fields, segjson.SortMapKeys|segjson.TrustRawMessage)
+	return strings.TrimSpace(text + " " + string(rest))
 }

@@ -18,6 +18,9 @@ import (
 	"strings"
 	"time"
 
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -295,7 +298,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
-	if err := json.Unmarshal(data, out); err != nil {
+	if err := segjson.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	return nil
@@ -344,7 +347,10 @@ func entryOf(raw json.RawMessage, buf *bytes.Buffer) (Entry, error) {
 			Name string `json:"name"`
 		} `json:"zone"`
 	}
-	if err := json.Unmarshal(raw, &v); err != nil {
+	if rest, err := segjson.Parse(raw, &v, segjson.DontCopyRawMessage); err != nil || len(rest) != 0 {
+		if err == nil {
+			err = segjson.Unmarshal(raw, &v)
+		}
 		return Entry{}, fmt.Errorf("reading an audit log entry: %w", err)
 	}
 	return Entry{ID: v.ID, Time: v.Action.Time, Action: v.Action.Type, Description: v.Action.Description, Failed: v.Action.Result == "failure",
@@ -414,7 +420,10 @@ func olderEntryOf(raw json.RawMessage, buf *bytes.Buffer) (Entry, error) {
 			Type string `json:"type"`
 		} `json:"resource"`
 	}
-	if err := json.Unmarshal(raw, &v); err != nil {
+	if rest, err := segjson.Parse(raw, &v, segjson.DontCopyRawMessage); err != nil || len(rest) != 0 {
+		if err == nil {
+			err = segjson.Unmarshal(raw, &v)
+		}
 		return Entry{}, fmt.Errorf("reading an audit log entry: %w", err)
 	}
 	var zone struct {
@@ -422,66 +431,35 @@ func olderEntryOf(raw json.RawMessage, buf *bytes.Buffer) (Entry, error) {
 		Name string `json:"zone_name"`
 	}
 	// Metadata has whatever the action has to say, not always as an object.
-	if meta := bytes.TrimSpace(v.Metadata); len(meta) > 0 && meta[0] == '{' {
-		_ = json.Unmarshal(meta, &zone)
+	if gjson.ParseBytes(v.Metadata).IsObject() {
+		_ = segjson.Unmarshal(v.Metadata, &zone)
 	}
-	return Entry{ID: v.ID, Time: v.When, Legacy: true, Action: v.Action.Type, Failed: strings.Trim(string(v.Action.Result), `"`) == "false",
+	ar := gjson.ParseBytes(v.Action.Result)
+	failed := ar.Type == gjson.False || (ar.Type == gjson.String && ar.Str == "false")
+	return Entry{ID: v.ID, Time: v.When, Legacy: true, Action: v.Action.Type, Failed: failed,
 		Actor: Actor{ID: v.Actor.ID, Email: v.Actor.Email, IP: v.Actor.IP, Type: v.Actor.Type, Context: v.Interface}, Resource: Resource{ID: v.Resource.ID, Type: v.Resource.Type},
 		ZoneID: zone.ID, ZoneName: zone.Name, Old: textWithBuf(v.Old, buf), New: textWithBuf(v.New, buf), Metadata: textWithBuf(v.Metadata, buf), Raw: indentedWithBuf(raw, buf)}, nil
 }
 
 // textWithBuf is a value as people read it: a string without its quotes, which may itself hold JSON, and JSON on lines of its own. Nothing, and an empty object or list, are "".
 func textWithBuf(raw json.RawMessage, buf *bytes.Buffer) string {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
+	r := gjson.ParseBytes(raw)
+	if r.Type == gjson.String {
+		s := strings.TrimSpace(r.Str)
+		inner := gjson.Parse(s)
+		if !inner.IsObject() && !inner.IsArray() {
+			return s
+		}
+		raw = json.RawMessage(s)
+		r = inner
+	}
+	if r.Type == gjson.Null {
 		return ""
 	}
-	if trimmed[0] == '"' {
-		var s string
-		if len(trimmed) >= 2 && trimmed[len(trimmed)-1] == '"' && bytes.IndexByte(trimmed[1:len(trimmed)-1], '\\') < 0 {
-			inner := trimmed[1 : len(trimmed)-1]
-			simple := true
-			for i := 0; i < len(inner); i++ {
-				if inner[i] < 0x20 || inner[i] == '"' {
-					simple = false
-					break
-				}
-			}
-			if simple {
-				s = strings.TrimSpace(string(inner))
-				if !strings.HasPrefix(s, "{") && !strings.HasPrefix(s, "[") {
-					return s
-				}
-				trimmed = bytes.TrimSpace([]byte(s))
-				goto format
-			}
-		}
-		if json.Unmarshal(trimmed, &s) == nil {
-			if s = strings.TrimSpace(s); !strings.HasPrefix(s, "{") && !strings.HasPrefix(s, "[") {
-				return s
-			}
-			trimmed = bytes.TrimSpace([]byte(s))
-		}
-	}
-format:
-	if len(trimmed) == 0 {
+	if t := strings.TrimSpace(r.Raw); t == "{}" || t == "[]" {
 		return ""
 	}
-	switch trimmed[0] {
-	case 'n':
-		if len(trimmed) == 4 && string(trimmed) == "null" {
-			return ""
-		}
-	case '{':
-		if len(trimmed) == 2 && trimmed[1] == '}' {
-			return ""
-		}
-	case '[':
-		if len(trimmed) == 2 && trimmed[1] == ']' {
-			return ""
-		}
-	}
-	return indentedWithBuf(trimmed, buf)
+	return indentedWithBuf(raw, buf)
 }
 
 func indentedWithBuf(raw json.RawMessage, buf *bytes.Buffer) string {
@@ -489,7 +467,7 @@ func indentedWithBuf(raw json.RawMessage, buf *bytes.Buffer) string {
 	if need := len(raw) + len(raw)/2; buf.Cap() < need {
 		buf.Grow(need)
 	}
-	if json.Indent(buf, raw, "", "  ") != nil {
+	if segjson.Indent(buf, raw, "", "  ") != nil {
 		return string(raw)
 	}
 	return buf.String()

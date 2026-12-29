@@ -5,6 +5,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 )
 
 // Change is a value that an entry made another. Path is where it is in the resource, such as "settings.ttl", empty for the whole of it. Old is empty for what was not there, and New for what no longer is.
@@ -53,7 +56,7 @@ func state(e Entry) (v map[string]string, whole bool) {
 		Result json.RawMessage `json:"result"`
 	}
 	answer := e.Request.Answer
-	if json.Unmarshal([]byte(answer), &envelope) == nil && len(envelope.Result) > 0 {
+	if segjson.Unmarshal([]byte(answer), &envelope) == nil && len(envelope.Result) > 0 {
 		answer = string(envelope.Result)
 	}
 	// An answer that only names the resource says nothing of it.
@@ -88,44 +91,49 @@ func compare(old, new map[string]string, whole bool) []Change {
 
 // values are the plain values in a JSON object or list by path.
 func values(s string) (map[string]string, bool) {
-	trimmed := strings.TrimSpace(s)
-	if trimmed == "" {
+	if strings.TrimSpace(s) == "" {
 		return map[string]string{}, true
 	}
-	if first := trimmed[0]; first != '{' && first != '[' && trimmed != "null" {
+	if !gjson.Valid(s) {
 		return nil, false
 	}
-	d := json.NewDecoder(strings.NewReader(trimmed))
-	d.UseNumber()
-	var v any
-	if d.Decode(&v) != nil {
+	r := gjson.Parse(s)
+	if r.Type == gjson.Null {
+		return map[string]string{}, true
+	}
+	if !r.IsObject() && !r.IsArray() {
 		return nil, false
 	}
 	out := make(map[string]string, 16)
-	var walk func(path string, v any)
-	walk = func(path string, v any) {
-		switch v := v.(type) {
-		case map[string]any:
-			for key, value := range v {
-				next := key
+	var walk func(path string, v gjson.Result)
+	walk = func(path string, v gjson.Result) {
+		switch {
+		case v.IsObject():
+			v.ForEach(func(k, val gjson.Result) bool {
+				next := k.Str
 				if path != "" {
-					next = path + "." + key
+					next = path + "." + k.Str
 				}
-				walk(next, value)
-			}
-		case []any:
-			for i, value := range v {
-				walk(path+"["+strconv.Itoa(i)+"]", value)
-			}
-		case string:
-			out[path] = v
-		case json.Number:
-			out[path] = v.String()
-		case bool:
-			out[path] = strconv.FormatBool(v)
+				walk(next, val)
+				return true
+			})
+		case v.IsArray():
+			i := 0
+			v.ForEach(func(_, val gjson.Result) bool {
+				walk(path+"["+strconv.Itoa(i)+"]", val)
+				i++
+				return true
+			})
+		case v.Type == gjson.String:
+			out[path] = v.Str
+		case v.Type == gjson.Number:
+			out[path] = v.Raw
+		case v.Type == gjson.True:
+			out[path] = "true"
+		case v.Type == gjson.False:
+			out[path] = "false"
 		}
 	}
-	walk("", v)
-	_, plain := out[""]
-	return out, !plain
+	walk("", r)
+	return out, true
 }
