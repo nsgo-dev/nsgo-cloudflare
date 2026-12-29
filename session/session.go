@@ -122,7 +122,14 @@ type Session struct {
 // New returns a session signing requests with c. It sends nothing: Accounts is the usual first request, and fails when Cloudflare refuses c.
 func New(c Credentials, config Config) *Session {
 	c = c.Trimmed()
-	s := &Session{sign: c.apply, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest, writes: new(atomic.Int64)}
+	sign := c.apply
+	if c.Token != "" {
+		bearer := "Bearer " + c.Token
+		sign = func(req *http.Request) {
+			req.Header.Set("Authorization", bearer)
+		}
+	}
+	s := &Session{sign: sign, globalKey: c.Token == "" && c.Key != "", baseURL: cmp.Or(config.BaseURL, DefaultBaseURL), http: config.HTTPClient, readOnly: config.ReadOnly, pace: config.Pace, onRequest: config.OnRequest, writes: new(atomic.Int64)}
 	if !strings.HasSuffix(s.baseURL, "/") {
 		s.baseURL += "/"
 	}
@@ -135,9 +142,9 @@ func New(c Credentials, config Config) *Session {
 	s.guarded = guarded(s.http)
 	s.options = []option.RequestOption{option.WithBaseURL(s.baseURL), option.WithHTTPClient(s.guarded), option.WithMiddleware(impatient, checked, s.exchange)}
 	if c.Token != "" {
-		s.options = append(s.options, option.WithAPIToken(c.Token))
+		s.options = append(s.options, option.WithHeader("Authorization", "Bearer "+c.Token))
 	} else if c.Key != "" {
-		s.options = append(s.options, option.WithAPIKey(c.Key), option.WithAPIEmail(c.Email))
+		s.options = append(s.options, option.WithHeader("X-Auth-Key", c.Key), option.WithHeader("X-Auth-Email", c.Email))
 	}
 	s.options = append(s.options, config.Options...)
 	return s
@@ -234,6 +241,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []struct {
 				ID   string `json:"id"`
 				Name string `json:"name"`
@@ -243,7 +251,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := svc.List(ctx, accounts.AccountListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := svc.List(ctx, accounts.AccountListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := Read(resp, &page); err != nil {
@@ -280,6 +288,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 		var seenZones map[string]struct{}
 		for pageNum := 1; ; pageNum++ {
 			var page struct {
+				sdk.Status
 				Result []struct {
 					ID      string `json:"id"`
 					Account struct {
@@ -292,7 +301,7 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 				} `json:"result_info"`
 			}
 			var resp *http.Response
-			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&resp)); err != nil {
+			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 				if KindOf(err) == KindForbidden {
 					break
 				}

@@ -434,17 +434,54 @@ func (g Group) body() fields {
 
 // Policies returns the account's reusable policies by name.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
-	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+	var list []Policy
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		var resp *http.Response
-		_, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp))
-		return resp, err
-	})
-	if err != nil {
-		return nil, err
+		if _, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return nil, err
+		}
+		var page struct {
+			sdk.Status
+			Result []json.RawMessage `json:"result"`
+			Info   struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Policy, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for _, raw := range page.Result {
+			p := policyOfRaw(raw)
+			if seen != nil {
+				if _, dup := seen[p.ID]; dup {
+					continue
+				}
+				seen[p.ID] = struct{}{}
+			}
+			list = append(list, p)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]Policy, len(found))
-	for i, f := range found {
-		list[i] = policyOf(f)
+	if list == nil {
+		list = []Policy{}
 	}
 	return byName(list, func(p Policy) string { return p.Name }), nil
 }

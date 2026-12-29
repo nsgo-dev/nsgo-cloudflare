@@ -26,10 +26,11 @@ var (
 
 // onlyReads reports whether req is sure to change nothing.
 func (s *Session) onlyReads(req *http.Request) bool {
+	if reads(req.Method) {
+		return true
+	}
 	path := s.path(req)
 	switch {
-	case reads(req.Method):
-		return true
 	case req.Method == http.MethodDelete:
 		return tailEnd.MatchString(path)
 	case req.Method != http.MethodPost:

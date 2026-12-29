@@ -17,7 +17,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkflows "github.com/cloudflare/cloudflare-go/v7/workflows"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -283,15 +285,81 @@ func at(account string, parts ...string) string {
 
 // List returns the account's workflows.
 func (c *Client) List(ctx context.Context, account string) ([]Workflow, error) {
-	found, err := session.All(ctx, cfworkflows.NewWorkflowService(c.session.Options()...).ListAutoPaging(ctx, cfworkflows.WorkflowListParams{AccountID: sdk.String(account), PerPage: sdk.Float(100.0)}))
-	list := make([]Workflow, len(found))
-	for i, w := range found {
-		list[i] = Workflow{ID: w.ID, Name: w.Name, Script: w.ScriptName, Class: w.ClassName, ScriptDeleted: w.ScriptDeleted, Jurisdiction: string(w.Jurisdiction), Instances: counts(w.Instances), Created: w.CreatedOn, Modified: w.ModifiedOn, Triggered: w.TriggeredOn}
-		for _, s := range w.Schedules {
-			list[i].Schedules = append(list[i].Schedules, schedule(s.Cron, s.NextInstance))
+	svc := cfworkflows.NewWorkflowService(c.session.Options()...)
+	var list []Workflow
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		var page struct {
+			sdk.Status
+			Result []struct {
+				ID            string             `json:"id"`
+				Name          string             `json:"name"`
+				ScriptName    string             `json:"script_name"`
+				ClassName     string             `json:"class_name"`
+				ScriptDeleted bool               `json:"script_deleted"`
+				Jurisdiction  string             `json:"jurisdiction"`
+				Instances     map[string]float64 `json:"instances"`
+				CreatedOn     time.Time          `json:"created_on"`
+				ModifiedOn    time.Time          `json:"modified_on"`
+				TriggeredOn   time.Time          `json:"triggered_on"`
+				Schedules     []struct {
+					Cron         string `json:"cron"`
+					NextInstance string `json:"next_instance"`
+				} `json:"schedules"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		if _, err := svc.List(ctx, cfworkflows.WorkflowListParams{AccountID: sdk.String(account), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Workflow, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum > 1 && seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				if list[i].ID != "" {
+					seen[list[i].ID] = struct{}{}
+				}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			w := &page.Result[i]
+			if seen != nil && w.ID != "" {
+				if _, dup := seen[w.ID]; dup {
+					continue
+				}
+				seen[w.ID] = struct{}{}
+			}
+			item := Workflow{ID: w.ID, Name: w.Name, Script: w.ScriptName, Class: w.ClassName, ScriptDeleted: w.ScriptDeleted, Jurisdiction: w.Jurisdiction, Instances: counts(w.Instances), Created: w.CreatedOn, Modified: w.ModifiedOn, Triggered: w.TriggeredOn}
+			if len(w.Schedules) > 0 {
+				item.Schedules = make([]Schedule, len(w.Schedules))
+				for j, s := range w.Schedules {
+					item.Schedules[j] = schedule(s.Cron, s.NextInstance)
+				}
+			}
+			list = append(list, item)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
 		}
 	}
-	return list, err
+	if list == nil {
+		list = []Workflow{}
+	}
+	return list, nil
 }
 
 // Get returns the workflow called name.
@@ -334,7 +402,7 @@ type stamp struct{ time.Time }
 
 func (t *stamp) UnmarshalJSON(data []byte) error {
 	var s string
-	if json.Unmarshal(data, &s) == nil {
+	if segjson.Unmarshal(data, &s) == nil {
 		t.Time, _ = time.Parse(time.RFC3339, s)
 	}
 	return nil
@@ -389,6 +457,7 @@ func (c *Client) Find(ctx context.Context, account, workflow string, f Filter, n
 		return nil, "", err
 	}
 	var envelope struct {
+		sdk.Status
 		Result []struct {
 			ID            string  `json:"id"`
 			Status        Status  `json:"status"`
@@ -473,7 +542,7 @@ func words(raw json.RawMessage) string {
 	switch {
 	case len(raw) == 0 || string(raw) == "null":
 		return ""
-	case json.Unmarshal(raw, &s) == nil:
+	case segjson.Unmarshal(raw, &s) == nil:
 		return s
 	}
 	return string(raw)
@@ -605,6 +674,7 @@ func (c *Client) StepOutput(ctx context.Context, account, workflow, instance str
 		return StepOutput{Data: data, Stream: true}, nil
 	}
 	var envelope struct {
+		sdk.Status
 		Result struct {
 			Output json.RawMessage `json:"output"`
 		} `json:"result"`
@@ -729,8 +799,8 @@ func (c *Client) SetRetention(ctx context.Context, account, workflow string, was
 		return Retention{}, err
 	}
 	var kept struct{ Success, Error int64 }
-	_ = json.Unmarshal(version.Retention["success_retention"], &kept.Success)
-	_ = json.Unmarshal(version.Retention["error_retention"], &kept.Error)
+	_ = segjson.Unmarshal(version.Retention["success_retention"], &kept.Success)
+	_ = segjson.Unmarshal(version.Retention["error_retention"], &kept.Error)
 	found := retention(kept.Success, kept.Error)
 	next := found
 	if now.Success != was.Success {

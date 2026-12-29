@@ -69,7 +69,7 @@ func kindOf(name string) (scope, id string) {
 // GrantOf returns p as a Grant, and false for one that says what Grant cannot: a denial, resources of several kinds, or groups not among known, whose scopes decide what they are for.
 func GrantOf(p Policy, known []Group) (Grant, bool) {
 	g := Grant{}
-	if p.Deny || len(p.extra) > 0 || len(p.Resources) == 0 || len(p.Groups) == 0 {
+	if p.Deny || len(p.extraFields()) > 0 || len(p.Resources) == 0 || len(p.Groups) == 0 {
 		return g, false
 	}
 	for i, r := range p.Resources {

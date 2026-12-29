@@ -16,6 +16,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/user"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -88,8 +89,8 @@ type Policy struct {
 	Groups    []Group
 	Resources []Resource
 
-	// extra is what Cloudflare wrote besides, sent back as it is.
-	extra map[string]json.RawMessage
+	// raw is the original policy JSON, parsed lazily in MarshalJSON to preserve unknown fields.
+	raw json.RawMessage
 }
 
 // Resource is something a policy is about, by Cloudflare's name for it: "com.cloudflare.api.account.zone.ID", or with a "*" for all of a kind.
@@ -153,18 +154,21 @@ func (w wire) token() (Token, error) {
 	for _, key := range ipKeys {
 		var ip ranges
 		if raw, ok := w.Condition[key]; ok {
-			if err := json.Unmarshal(raw, &ip); err != nil {
+			if err := segjson.Unmarshal(raw, &ip); err != nil {
 				return Token{}, err
 			}
 			t.Allow, t.Deny = append(t.Allow, ip.In...), append(t.Deny, ip.NotIn...)
 		}
 	}
-	for _, raw := range w.Policies {
-		p, err := policyOf(raw)
-		if err != nil {
-			return Token{}, err
+	if len(w.Policies) > 0 {
+		t.Policies = make([]Policy, len(w.Policies))
+		for i, raw := range w.Policies {
+			p, err := policyOf(raw)
+			if err != nil {
+				return Token{}, err
+			}
+			t.Policies[i] = p
 		}
-		t.Policies = append(t.Policies, p)
 	}
 	return t, nil
 }
@@ -179,44 +183,65 @@ func policyOf(raw json.RawMessage) (Policy, error) {
 		} `json:"permission_groups"`
 		Resources map[string]json.RawMessage `json:"resources"`
 	}
-	p := Policy{}
-	if err := json.Unmarshal(raw, &known); err != nil {
+	p := Policy{raw: raw}
+	if _, err := segjson.Parse(raw, &known, segjson.DontCopyRawMessage); err != nil {
 		return p, err
-	}
-	if err := json.Unmarshal(raw, &p.extra); err != nil {
-		return p, err
-	}
-	for _, name := range []string{"id", "effect", "permission_groups", "resources"} {
-		delete(p.extra, name)
 	}
 	p.ID, p.Deny = known.ID, known.Effect == "deny"
-	for _, g := range known.Groups {
-		p.Groups = append(p.Groups, Group{ID: g.ID, Name: g.Name})
-	}
-	for name, raw := range known.Resources {
-		var access string
-		var within map[string]string
-		switch {
-		case json.Unmarshal(raw, &access) == nil:
-			p.Resources = append(p.Resources, Resource{Name: name, Access: access})
-		case json.Unmarshal(raw, &within) == nil && len(within) > 0:
-			for inner, access := range within {
-				p.Resources = append(p.Resources, Resource{Name: inner, In: name, Access: access})
-			}
-		default:
-			p.Resources = append(p.Resources, Resource{Name: name, Access: string(raw)})
+	if len(known.Groups) > 0 {
+		p.Groups = make([]Group, len(known.Groups))
+		for i, g := range known.Groups {
+			p.Groups[i] = Group{ID: g.ID, Name: g.Name}
 		}
 	}
-	slices.SortFunc(p.Resources, func(a, b Resource) int {
-		return cmp.Or(strings.Compare(a.In, b.In), strings.Compare(a.Name, b.Name))
-	})
+	if len(known.Resources) > 0 {
+		p.Resources = make([]Resource, 0, len(known.Resources))
+		for name, raw := range known.Resources {
+			var access string
+			var within map[string]string
+			switch {
+			case segjson.Unmarshal(raw, &access) == nil:
+				p.Resources = append(p.Resources, Resource{Name: name, Access: access})
+			case segjson.Unmarshal(raw, &within) == nil && len(within) > 0:
+				for inner, access := range within {
+					p.Resources = append(p.Resources, Resource{Name: inner, In: name, Access: access})
+				}
+			default:
+				p.Resources = append(p.Resources, Resource{Name: name, Access: string(raw)})
+			}
+		}
+		if len(p.Resources) > 1 {
+			slices.SortFunc(p.Resources, func(a, b Resource) int {
+				return cmp.Or(strings.Compare(a.In, b.In), strings.Compare(a.Name, b.Name))
+			})
+		}
+	}
 	return p, nil
+}
+
+// extraFields decodes unknown fields from raw lazily so MarshalJSON and GrantOf preserve them.
+func (p Policy) extraFields() map[string]json.RawMessage {
+	if len(p.raw) == 0 {
+		return nil
+	}
+	var all map[string]json.RawMessage
+	if _, err := segjson.Parse(p.raw, &all, segjson.DontCopyRawMessage); err != nil {
+		return nil
+	}
+	delete(all, "id")
+	delete(all, "effect")
+	delete(all, "permission_groups")
+	delete(all, "resources")
+	if len(all) == 0 {
+		return nil
+	}
+	return all
 }
 
 // MarshalJSON writes p as Cloudflare takes it, without the ID, which each update gives anew.
 func (p Policy) MarshalJSON() ([]byte, error) {
 	out := map[string]any{"effect": "allow"}
-	for k, v := range p.extra {
+	for k, v := range p.extraFields() {
 		out[k] = v
 	}
 	if p.Deny {
@@ -244,7 +269,7 @@ func (p Policy) MarshalJSON() ([]byte, error) {
 		within[r.Name] = access
 	}
 	out["permission_groups"], out["resources"] = groups, resources
-	return json.Marshal(out)
+	return segjson.Marshal(out)
 }
 
 // samePolicies reports whether a and b grant the same. Their order says nothing: Cloudflare gives a token's policies, and the groups of each, in another one from answer to answer.
@@ -253,7 +278,7 @@ func samePolicies(a, b []Policy) bool {
 		list := make([]string, len(policies))
 		for i, p := range policies {
 			p.Groups = slices.SortedFunc(slices.Values(p.Groups), func(a, b Group) int { return strings.Compare(a.ID, b.ID) })
-			data, err := json.Marshal(p)
+			data, err := segjson.Marshal(p)
 			if err != nil {
 				return nil, false
 			}
@@ -303,6 +328,7 @@ func (c *Client) List(ctx context.Context, owner Owner) ([]Token, error) {
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []wire `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -312,9 +338,9 @@ func (c *Client) List(ctx context.Context, owner Owner) ([]Token, error) {
 		var resp *http.Response
 		var err error
 		if owner == User {
-			_, err = c.users.List(ctx, user.TokenListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&resp))
+			_, err = c.users.List(ctx, user.TokenListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
 		} else {
-			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: sdk.String(owner.AccountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&resp))
+			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: sdk.String(owner.AccountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
 		}
 		if err != nil {
 			return nil, err
@@ -531,6 +557,7 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Place, error) {
 	for pageNum := 1; ; pageNum++ {
 		q.Page = sdk.Float(float64(pageNum))
 		var page struct {
+			sdk.Status
 			Result []struct {
 				ID      string `json:"id"`
 				Name    string `json:"name"`
@@ -544,7 +571,7 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Place, error) {
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := svc.List(ctx, q, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := svc.List(ctx, q, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

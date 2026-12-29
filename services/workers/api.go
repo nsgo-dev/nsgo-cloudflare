@@ -22,6 +22,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -118,6 +119,7 @@ func scriptPath(accountID, script string, rest ...string) string {
 func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 	// Decode directly to skip the SDK's reflection-heavy union fields that Script does not use.
 	var page struct {
+		sdk.Status
 		Result []struct {
 			ID                string    `json:"id"`
 			Tag               string    `json:"tag"`
@@ -130,7 +132,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 		} `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {
@@ -589,6 +591,7 @@ func (c *Client) page(ctx context.Context, path string, n int, result any) (coun
 		return nil, err
 	}
 	var envelope struct {
+		sdk.Status
 		Result json.RawMessage `json:"result"`
 		Info   struct {
 			TotalPages *int `json:"total_pages"`
@@ -597,7 +600,7 @@ func (c *Client) page(ctx context.Context, path string, n int, result any) (coun
 	if err := session.Read(resp, &envelope); err != nil {
 		return nil, err
 	}
-	if err := json.Unmarshal(envelope.Result, result); err != nil {
+	if err := segjson.Unmarshal(envelope.Result, result); err != nil {
 		return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	return func(got int) bool {

@@ -4,6 +4,7 @@ import (
 	"math/bits"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -40,14 +41,40 @@ func Bar(children ...core.Node) core.Node {
 
 // Matcher holds a normalized search query for repeated matching across many rows.
 type Matcher struct {
-	query string
-	ascii bool
+	query     string
+	ascii     bool
+	anchorPos int
 }
+
+type cachedMatcher struct {
+	raw string
+	m   Matcher
+}
+
+var lastMatcher atomic.Pointer[cachedMatcher]
 
 // NewMatcher prepares query once for matching against many rows.
 func NewMatcher(query string) Matcher {
+	if query == "" {
+		return Matcher{anchorPos: -1}
+	}
+	if c := lastMatcher.Load(); c != nil && c.raw == query {
+		return c.m
+	}
 	q := strings.ToLower(strings.TrimSpace(input.Narrow(query)))
-	return Matcher{query: q, ascii: isASCII(q)}
+	ascii := isASCII(q)
+	anchor := -1
+	if ascii {
+		for i := len(q) - 1; i >= 0; i-- {
+			if q[i] < 'a' || q[i] > 'z' {
+				anchor = i
+				break
+			}
+		}
+	}
+	m := Matcher{query: q, ascii: ascii, anchorPos: anchor}
+	lastMatcher.Store(&cachedMatcher{raw: query, m: m})
+	return m
 }
 
 // Empty reports whether m matches every row.
@@ -86,7 +113,7 @@ func (m Matcher) MatchOne(field string) bool {
 	}
 	if m.ascii {
 		// ASCII bytes never appear inside multi-byte UTF-8 sequences, so a direct ASCII match is valid without checking isASCII first.
-		if containsFoldASCII(field, m.query) {
+		if containsFoldASCII(field, m.query, m.anchorPos) {
 			return true
 		}
 		if isASCII(field) {
@@ -168,7 +195,7 @@ func isASCII(s string) bool {
 }
 
 // containsFoldASCII reports whether pure-ASCII s contains lowercase pure-ASCII sub, ignoring ASCII letter case.
-func containsFoldASCII(s, sub string) bool {
+func containsFoldASCII(s, sub string, anchorPos int) bool {
 	n := len(sub)
 	if n == 0 {
 		return true
@@ -176,22 +203,26 @@ func containsFoldASCII(s, sub string) bool {
 	if n > len(s) {
 		return false
 	}
-	c0 := sub[0]
 	limit := len(s) - n
-	if c0 < 'a' || c0 > 'z' {
+	if anchorPos >= 0 {
+		c := sub[anchorPos]
+		if n == 1 {
+			return strings.IndexByte(s, c) >= 0
+		}
 		for i := 0; i <= limit; {
-			off := strings.IndexByte(s[i:limit+1], c0)
+			off := strings.IndexByte(s[i+anchorPos:limit+anchorPos+1], c)
 			if off < 0 {
 				return false
 			}
 			i += off
-			if matchFoldTailASCII(s[i+1:i+n], sub[1:]) {
+			if matchFoldTailASCII(s[i:i+n], sub) {
 				return true
 			}
 			i++
 		}
 		return false
 	}
+	c0 := sub[0]
 	for i := 0; i <= limit; i++ {
 		if (s[i] | 0x20) != c0 {
 			continue

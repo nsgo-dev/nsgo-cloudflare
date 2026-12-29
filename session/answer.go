@@ -10,12 +10,15 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	segjson "github.com/segmentio/encoding/json"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 var (
 	errNotJSON = errors.New("Cloudflare's answer cannot be read: it is a web page")
 	errNothing = errors.New("Cloudflare's answer cannot be read: there is nothing in it")
 	nullBytes  = []byte("null")
+	ltBytes    = []byte("<")
 )
 
 // mediaType extracts the lowercase MIME type, avoiding mime.ParseMediaType map allocation for common API headers.
@@ -34,6 +37,11 @@ func mediaType(v string) string {
 
 // checked reads an answer before the SDK does, which takes a refusal that came with HTTP 200 for a success, and names Go types in its errors.
 func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	deferRefusal := false
+	if _, ok := req.Header[sdk.DeferRefusalHeader]; ok {
+		delete(req.Header, sdk.DeferRefusalHeader)
+		deferRefusal = true
+	}
 	resp, err := next(req)
 	if err != nil {
 		return resp, err
@@ -56,6 +64,7 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 		}
 		return resp, err
 	}
+	unchecked := false
 	if resp.StatusCode < http.StatusBadRequest {
 		if len(data) == 0 && req.Method == http.MethodDelete {
 			// Some deletions answer with nothing at all.
@@ -66,11 +75,13 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 		} else if bytes.Equal(bytes.TrimSpace(data), nullBytes) {
 			// The SDK makes no page of it at all, which its callers read from.
 			return resp, errNothing
+		} else if deferRefusal {
+			unchecked = true
 		} else if err := refusal(resp, data); err != nil {
 			return resp, err
 		}
 	}
-	resp.Body = &checkedBody{Reader: bytes.NewReader(data), data: data}
+	resp.Body = &checkedBody{Reader: bytes.NewReader(data), data: data, unchecked: unchecked}
 	resp.ContentLength = int64(len(data))
 	return resp, nil
 }
@@ -78,7 +89,8 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 // checkedBody holds a response body already read and checked by checked, so session.Read can decode it without copying or re-checking.
 type checkedBody struct {
 	*bytes.Reader
-	data []byte
+	data      []byte
+	unchecked bool
 }
 
 func (checkedBody) Close() error { return nil }

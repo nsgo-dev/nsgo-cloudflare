@@ -4,7 +4,6 @@ package pages
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
@@ -290,7 +290,7 @@ func projectOf(p *cfpages.Project) Project {
 			raw = p.DeploymentConfigs.Preview.JSON.RawJSON()
 		}
 		var now envConfig
-		_ = json.Unmarshal([]byte(raw), &now)
+		_ = segjson.Unmarshal([]byte(raw), &now)
 		c.Bindings, c.Runtime = now.bindings(), now.runtime()
 		slices.SortFunc(c.Variables, func(a, b Variable) int { return strings.Compare(a.Name, b.Name) })
 		out.Configs[env] = c
@@ -388,6 +388,109 @@ func (d *deploymentJSON) deployment() Deployment {
 	return out
 }
 
+type wireBinding struct {
+	NamespaceID   string `json:"namespace_id"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	Service       string `json:"service"`
+	IndexName     string `json:"index_name"`
+	Dataset       string `json:"dataset"`
+	ProjectID     string `json:"project_id"`
+	CertificateID string `json:"certificate_id"`
+	Jurisdiction  string `json:"jurisdiction"`
+	Entrypoint    string `json:"entrypoint"`
+	Environment   string `json:"environment"`
+}
+
+type envConfigJSON struct {
+	WranglerConfigHash string `json:"wrangler_config_hash"`
+	EnvVars            map[string]struct {
+		Type  string `json:"type"`
+		Value string `json:"value"`
+	} `json:"env_vars"`
+	CompatibilityDate  string   `json:"compatibility_date"`
+	AlwaysUseLatest    bool     `json:"always_use_latest_compatibility_date"`
+	CompatibilityFlags []string `json:"compatibility_flags"`
+	FailOpen           bool     `json:"fail_open"`
+	Limits             struct {
+		CPU float64 `json:"cpu_ms"`
+	} `json:"limits"`
+	Placement struct {
+		Mode string `json:"mode"`
+	} `json:"placement"`
+	KVNamespaces    map[string]wireBinding `json:"kv_namespaces"`
+	D1Databases     map[string]wireBinding `json:"d1_databases"`
+	R2Buckets       map[string]wireBinding `json:"r2_buckets"`
+	QueueProducers  map[string]wireBinding `json:"queue_producers"`
+	Services        map[string]wireBinding `json:"services"`
+	DurableObjects  map[string]wireBinding `json:"durable_object_namespaces"`
+	Vectorize       map[string]wireBinding `json:"vectorize_bindings"`
+	Hyperdrive      map[string]wireBinding `json:"hyperdrive_bindings"`
+	AnalyticsEngine map[string]wireBinding `json:"analytics_engine_datasets"`
+	AIBindings      map[string]wireBinding `json:"ai_bindings"`
+	Browsers        map[string]wireBinding `json:"browsers"`
+	Certificates    map[string]wireBinding `json:"mtls_certificates"`
+}
+
+func (e *envConfigJSON) config() Config {
+	c := Config{FromFile: e.WranglerConfigHash != ""}
+	if len(e.EnvVars) > 0 {
+		c.Variables = make([]Variable, 0, len(e.EnvVars))
+		for name, v := range e.EnvVars {
+			c.add(name, v.Type, v.Value)
+		}
+		if len(c.Variables) > 1 {
+			slices.SortFunc(c.Variables, func(a, b Variable) int { return strings.Compare(a.Name, b.Name) })
+		}
+	}
+	n := len(e.KVNamespaces) + len(e.D1Databases) + len(e.R2Buckets) + len(e.QueueProducers) +
+		len(e.Services) + len(e.DurableObjects) + len(e.Vectorize) + len(e.Hyperdrive) +
+		len(e.AnalyticsEngine) + len(e.AIBindings) + len(e.Browsers) + len(e.Certificates)
+	if n > 0 {
+		list := make([]Binding, 0, n)
+		addMap := func(kind BindingKind, m map[string]wireBinding, target func(wireBinding) string) {
+			for name, wb := range m {
+				b := Binding{Name: name, Kind: kind, Target: target(wb)}
+				switch kind {
+				case R2Bucket:
+					b.Jurisdiction = wb.Jurisdiction
+				case Service:
+					b.Entrypoint, b.Environment = wb.Entrypoint, wb.Environment
+				}
+				list = append(list, b)
+			}
+		}
+		addMap(KVNamespace, e.KVNamespaces, func(w wireBinding) string { return w.NamespaceID })
+		addMap(D1Database, e.D1Databases, func(w wireBinding) string { return w.ID })
+		addMap(R2Bucket, e.R2Buckets, func(w wireBinding) string { return w.Name })
+		addMap(Queue, e.QueueProducers, func(w wireBinding) string { return w.Name })
+		addMap(Service, e.Services, func(w wireBinding) string { return w.Service })
+		addMap(DurableObject, e.DurableObjects, func(w wireBinding) string { return w.NamespaceID })
+		addMap(VectorizeIndex, e.Vectorize, func(w wireBinding) string { return w.IndexName })
+		addMap(Hyperdrive, e.Hyperdrive, func(w wireBinding) string { return w.ID })
+		addMap(AnalyticsEngine, e.AnalyticsEngine, func(w wireBinding) string { return w.Dataset })
+		addMap(AI, e.AIBindings, func(w wireBinding) string { return w.ProjectID })
+		addMap(Browser, e.Browsers, func(wireBinding) string { return "" })
+		addMap(Certificate, e.Certificates, func(w wireBinding) string { return w.CertificateID })
+		if len(list) > 1 {
+			slices.SortFunc(list, func(a, b Binding) int {
+				return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(string(a.Kind), string(b.Kind)))
+			})
+		}
+		c.Bindings = list
+	}
+	compatDate, _, _ := strings.Cut(e.CompatibilityDate, "T")
+	c.Runtime = Runtime{
+		CompatibilityDate:  compatDate,
+		LatestDate:         e.AlwaysUseLatest,
+		CompatibilityFlags: e.CompatibilityFlags,
+		Placement:          e.Placement.Mode,
+		CPULimit:           time.Duration(e.Limits.CPU * float64(time.Millisecond)),
+		FailOpen:           e.FailOpen,
+	}
+	return c
+}
+
 type projectJSON struct {
 	ID               string    `json:"id"`
 	Name             string    `json:"name"`
@@ -417,31 +520,12 @@ type projectJSON struct {
 			DeploymentsEnabled           *bool    `json:"deployments_enabled"`
 		} `json:"config"`
 	} `json:"source"`
-	LatestDeployment    *deploymentJSON `json:"latest_deployment"`
-	CanonicalDeployment *deploymentJSON `json:"canonical_deployment"`
+	LatestDeployment    deploymentJSON `json:"latest_deployment"`
+	CanonicalDeployment deploymentJSON `json:"canonical_deployment"`
 	DeploymentConfigs   struct {
-		Production envConfig `json:"production"`
-		Preview    envConfig `json:"preview"`
+		Production envConfigJSON `json:"production"`
+		Preview    envConfigJSON `json:"preview"`
 	} `json:"deployment_configs"`
-}
-
-func configOfEnv(raw envConfig) Config {
-	c := Config{FromFile: raw.text(hashKey) != ""}
-	if ev, ok := raw[variablesKey]; ok && len(ev) > 0 {
-		var vars map[string]struct {
-			Type  string `json:"type"`
-			Value string `json:"value"`
-		}
-		if json.Unmarshal(ev, &vars) == nil && len(vars) > 0 {
-			c.Variables = make([]Variable, 0, len(vars))
-			for name, v := range vars {
-				c.add(name, v.Type, v.Value)
-			}
-			slices.SortFunc(c.Variables, func(a, b Variable) int { return strings.Compare(a.Name, b.Name) })
-		}
-	}
-	c.Bindings, c.Runtime = raw.bindings(), raw.runtime()
-	return c
 }
 
 func (p *projectJSON) project() Project {
@@ -449,8 +533,8 @@ func (p *projectJSON) project() Project {
 		ID: p.ID, Name: p.Name, Subdomain: p.Subdomain, Domains: p.Domains, Created: p.CreatedOn, ProductionBranch: p.ProductionBranch,
 		Build: BuildSettings{Command: p.BuildConfig.BuildCommand, Output: p.BuildConfig.DestinationDir, Root: p.BuildConfig.RootDir, Cache: p.BuildConfig.BuildCaching},
 		Configs: map[Environment]Config{
-			Production: configOfEnv(p.DeploymentConfigs.Production),
-			Preview:    configOfEnv(p.DeploymentConfigs.Preview),
+			Production: p.DeploymentConfigs.Production.config(),
+			Preview:    p.DeploymentConfigs.Preview.config(),
 		},
 	}
 	if p.Source.Type != "" {
@@ -466,11 +550,11 @@ func (p *projectJSON) project() Project {
 		out.Source = &Source{Provider: p.Source.Type, Owner: sc.Owner, Repo: sc.RepoName, Git: g}
 		out.ProductionBranch = cmp.Or(out.ProductionBranch, sc.ProductionBranch)
 	}
-	if p.LatestDeployment != nil && p.LatestDeployment.ID != "" {
+	if p.LatestDeployment.ID != "" {
 		d := p.LatestDeployment.deployment()
 		out.Latest = &d
 	}
-	if p.CanonicalDeployment != nil && p.CanonicalDeployment.ID != "" {
+	if p.CanonicalDeployment.ID != "" {
 		d := p.CanonicalDeployment.deployment()
 		out.Live = &d
 	}
@@ -483,10 +567,11 @@ func (c *Client) Projects(ctx context.Context, accountID string) ([]Project, err
 	// The SDK's own pager drops ctx after the first page.
 	for page := int64(1); ; page++ {
 		var got struct {
+			sdk.Status
 			Result []projectJSON `json:"result"`
 		}
 		var resp *http.Response
-		if _, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))}, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &got); err != nil {
@@ -670,10 +755,11 @@ func (c *Client) Deployments(ctx context.Context, accountID, project string, env
 		params.Env.Value, params.Env.Present = cfpages.ProjectDeploymentListParamsEnv(env), true
 	}
 	var got struct {
+		sdk.Status
 		Result []deploymentJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.projects.Deployments.List(ctx, project, params, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.projects.Deployments.List(ctx, project, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return DeploymentPage{}, err
 	}
 	if err := session.Read(resp, &got); err != nil {
@@ -736,6 +822,7 @@ func (c *Client) DeleteDeployment(ctx context.Context, accountID, project, id st
 // Log returns what the build of the deployment id has printed so far.
 func (c *Client) Log(ctx context.Context, accountID, project, id string) (Log, error) {
 	var got struct {
+		sdk.Status
 		Result struct {
 			Total int64 `json:"total"`
 			Data  []struct {
@@ -745,7 +832,7 @@ func (c *Client) Log(ctx context.Context, accountID, project, id string) (Log, e
 		} `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return Log{}, err
 	}
 	if err := session.Read(resp, &got); err != nil {

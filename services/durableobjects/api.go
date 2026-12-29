@@ -98,6 +98,7 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []namespaceJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -106,7 +107,7 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 		}
 		params := cfdo.NamespaceListParams{AccountID: sdk.String(accountID), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(1000))}
 		var resp *http.Response
-		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -175,6 +176,7 @@ func (c *Client) Objects(ctx context.Context, accountID, namespaceID, cursor str
 		}
 		// Decode directly: the API uses result_info.cursor while the SDK expects result_info.cursors.after.
 		var r struct {
+			sdk.Status
 			Result []struct {
 				ID            string `json:"id"`
 				HasStoredData bool   `json:"hasStoredData"`
@@ -187,16 +189,23 @@ func (c *Client) Objects(ctx context.Context, accountID, namespaceID, cursor str
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.namespaces.Objects.List(ctx, namespaceID, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.namespaces.Objects.List(ctx, namespaceID, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return Page{}, err
 		}
 		if err := session.Read(resp, &r); err != nil {
 			return Page{}, err
 		}
 		if len(r.Result) > 0 {
-			page.Objects = slices.Grow(page.Objects, len(r.Result))
-			for i := range r.Result {
-				page.Objects = append(page.Objects, Object{ID: r.Result[i].ID, Stored: r.Result[i].HasStoredData})
+			if len(page.Objects) == 0 {
+				page.Objects = make([]Object, len(r.Result))
+				for i := range r.Result {
+					page.Objects[i] = Object{ID: r.Result[i].ID, Stored: r.Result[i].HasStoredData}
+				}
+			} else {
+				page.Objects = slices.Grow(page.Objects, len(r.Result))
+				for i := range r.Result {
+					page.Objects = append(page.Objects, Object{ID: r.Result[i].ID, Stored: r.Result[i].HasStoredData})
+				}
 			}
 		}
 		last := page.Cursor

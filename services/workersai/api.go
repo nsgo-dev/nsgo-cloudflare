@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	segjson "github.com/segmentio/encoding/json"
 	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -103,7 +104,7 @@ func (r rawModel) model() Model {
 	}
 	for _, p := range r.Properties {
 		if p.ID == "price" {
-			_ = json.Unmarshal(p.Value, &m.Prices)
+			_ = segjson.Unmarshal(p.Value, &m.Prices)
 			continue
 		}
 		text := scalar(p.Value)
@@ -197,12 +198,12 @@ func (o Output) Decode(v any) error {
 	if o.Result == nil {
 		return fmt.Errorf("the model answered %s, not JSON", cmp.Or(o.ContentType, "nothing"))
 	}
-	return json.Unmarshal(o.Result, v)
+	return segjson.Unmarshal(o.Result, v)
 }
 
 // Run runs model on input, which becomes the JSON the model's page in Cloudflare's documentation describes, such as map[string]any{"prompt": "…"}. The other methods write that JSON for the usual tasks.
 func (c *Client) Run(ctx context.Context, model string, input any) (Output, error) {
-	data, err := json.Marshal(input)
+	data, err := segjson.Marshal(input)
 	if err != nil {
 		return Output{}, err
 	}
@@ -249,7 +250,7 @@ func readOutput(resp *http.Response) (Output, error) {
 	var envelope struct {
 		Result json.RawMessage `json:"result"`
 	}
-	if err := json.Unmarshal(data, &envelope); err != nil {
+	if _, err := segjson.Parse(data, &envelope, segjson.DontCopyRawMessage); err != nil {
 		return Output{}, fmt.Errorf("reading the model's answer: %w", err)
 	}
 	if envelope.Result == nil {

@@ -169,8 +169,10 @@ func (f *finder) found() []base.CommandItem {
 				unloadedMarks = slices.Concat(all.Pinned, all.others())
 				marksLoaded = true
 			}
-			for _, m := range known([]Service{s}, unloadedMarks) {
-				marks = append(marks, base.CommandItem{ID: m.id(), Label: title(f.cx, s, m.Mark), Icon: icon, Group: name, Keywords: []string{m.Item, name}})
+			if len(unloadedMarks) > 0 {
+				for _, m := range known([]Service{s}, unloadedMarks) {
+					marks = append(marks, base.CommandItem{ID: m.id(), Label: title(f.cx, s, m.Mark), Icon: icon, Group: name, Keywords: []string{m.Item, name}})
+				}
 			}
 			continue
 		}
@@ -244,7 +246,7 @@ func (f *finder) found() []base.CommandItem {
 			type pageMeta struct {
 				id           string
 				title        string
-				icon         *core.SVG
+				icon         func() *core.SVG
 				missingTerms []int
 			}
 			meta := make([]pageMeta, len(s.pages))
@@ -256,7 +258,7 @@ func (f *finder) found() []base.CommandItem {
 			}
 			for k, p := range s.pages {
 				pt := p.Title(f.cx)
-				meta[k] = pageMeta{id: p.ID, title: pt, icon: p.Icon()}
+				meta[k] = pageMeta{id: p.ID, title: pt, icon: p.Icon}
 				for ti, t := range terms {
 					if t == "·" || containsLower(pt, t, termASCII[ti]) {
 						inAnyPage[ti] = true
@@ -340,7 +342,11 @@ func (f *finder) found() []base.CommandItem {
 					}
 					item := listedItems[pm.itemIdx]
 					p := &meta[pm.pageIdx]
-					pages = append(pages, base.CommandItem{ID: s.ID + "\n" + item.ID + "\n" + p.id, Label: item.Name + " · " + p.title, Icon: p.icon, Group: websitePagesGroup})
+					var pIcon *core.SVG
+					if p.icon != nil {
+						pIcon = p.icon()
+					}
+					pages = append(pages, base.CommandItem{ID: s.ID + "\n" + item.ID + "\n" + p.id, Label: item.Name + " · " + p.title, Icon: pIcon, Group: websitePagesGroup})
 				}
 			}
 			if len(pages) > 0 {
@@ -437,22 +443,33 @@ func containsLower(s, lowerSub string, subASCII bool) bool {
 
 func containsFoldASCII(s, lowerSub string) bool {
 	n := len(lowerSub)
-	c0 := lowerSub[0]
 	limit := len(s) - n
-	if c0 < 'a' || c0 > 'z' {
+	anchorPos := -1
+	for i := n - 1; i >= 0; i-- {
+		if lowerSub[i] < 'a' || lowerSub[i] > 'z' {
+			anchorPos = i
+			break
+		}
+	}
+	if anchorPos >= 0 {
+		c := lowerSub[anchorPos]
+		if n == 1 {
+			return strings.IndexByte(s, c) >= 0
+		}
 		for i := 0; i <= limit; {
-			off := strings.IndexByte(s[i:limit+1], c0)
+			off := strings.IndexByte(s[i+anchorPos:limit+anchorPos+1], c)
 			if off < 0 {
 				return false
 			}
 			i += off
-			if matchFoldTailASCII(s[i+1:i+n], lowerSub[1:]) {
+			if matchFoldTailASCII(s[i:i+n], lowerSub) {
 				return true
 			}
 			i++
 		}
 		return false
 	}
+	c0 := lowerSub[0]
 	for i := 0; i <= limit; i++ {
 		if (s[i] | 0x20) != c0 {
 			continue

@@ -254,6 +254,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Queue, error) {
 	var seen map[string]struct{}
 	for pageNum := int64(1); ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []struct {
 				QueueID             string  `json:"queue_id"`
 				QueueName           string  `json:"queue_name"`
@@ -280,7 +281,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Queue, error) {
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(100))}, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(100))}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

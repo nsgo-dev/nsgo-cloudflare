@@ -1,12 +1,10 @@
 package audit
 
 import (
-	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
 
-	segjson "github.com/segmentio/encoding/json"
 	"github.com/tidwall/gjson"
 )
 
@@ -52,16 +50,17 @@ func isList(v map[string]string) bool {
 
 // state is what an entry says of its resource: the result in the answer, whole, or else what the request asked for.
 func state(e Entry) (v map[string]string, whole bool) {
-	var envelope struct {
-		Result json.RawMessage `json:"result"`
-	}
 	answer := e.Request.Answer
-	if segjson.Unmarshal([]byte(answer), &envelope) == nil && len(envelope.Result) > 0 {
-		answer = string(envelope.Result)
-	}
-	// An answer that only names the resource says nothing of it.
-	if v, ok := values(answer); ok && len(v) > 1 {
-		return v, true
+	if strings.TrimSpace(answer) != "" && gjson.Valid(answer) {
+		r := gjson.Parse(answer)
+		if r.IsObject() {
+			if res := r.Get("result"); res.Exists() {
+				r = res
+			}
+		}
+		if v, ok := valuesFromResult(r); ok && len(v) > 1 {
+			return v, true
+		}
 	}
 	v, _ = values(e.Request.Body)
 	return v, false
@@ -97,7 +96,10 @@ func values(s string) (map[string]string, bool) {
 	if !gjson.Valid(s) {
 		return nil, false
 	}
-	r := gjson.Parse(s)
+	return valuesFromResult(gjson.Parse(s))
+}
+
+func valuesFromResult(r gjson.Result) (map[string]string, bool) {
 	if r.Type == gjson.Null {
 		return map[string]string{}, true
 	}

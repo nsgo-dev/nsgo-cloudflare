@@ -247,10 +247,11 @@ func OfKind(list []Policy, kind string) []Policy {
 // Policies returns the account's policies of every kind, each kind in the order it runs in.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
 	var page struct {
+		sdk.Status
 		Result []json.RawMessage `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.rules.List(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.rules.List(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {

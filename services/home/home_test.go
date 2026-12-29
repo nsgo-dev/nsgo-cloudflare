@@ -99,7 +99,7 @@ func TestTrafficMany(t *testing.T) {
 	}
 }
 
-// TestView leads to what needs a look, wide and on a phone, with six requests in all: one for the numbers of each kind and for each list, and one more to find the end of the tunnels.
+// TestView leads to what needs a look, wide and on a phone, with five requests in all: one for the numbers of each kind and for each list.
 func TestView(t *testing.T) {
 	for _, width := range []core.Points{1000, 360} {
 		s := cftest.Demo()
@@ -109,7 +109,7 @@ func TestView(t *testing.T) {
 			app.WaitFor(id, wait)
 		}
 		app.Settle()
-		if total := len(s.Requests()); total != 6 {
+		if total := len(s.Requests()); total != 5 {
 			t.Errorf("it took %d requests: %v", total, s.Requests())
 		}
 		if app.Exists("text:ci-runner") {
@@ -163,8 +163,8 @@ func TestFailed(t *testing.T) {
 	})
 	app := start(t, s, 1000, "en-US", nil)
 	app.WaitFor("id:part-pages >> text:/An unknown error occurred/", wait)
-	// The page takes six requests, as in TestView, and the last may come after what shows by then.
-	const before = 6
+	// The page takes five requests, as in TestView, and the last may come after what shows by then.
+	const before = 5
 	app.WaitUntil(wait, func() bool { return len(s.Requests()) == before })
 	app.Post(func() { fail = false })
 	app.Press("id:part-pages >> id:retry")

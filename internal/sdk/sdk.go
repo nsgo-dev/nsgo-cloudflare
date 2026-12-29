@@ -9,8 +9,23 @@ import (
 	"sync"
 
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 )
+
+// Status embeds the top-level success field of Cloudflare's API envelope so session.Read can detect HTTP-200 refusals in the same JSON decode pass.
+type Status struct {
+	Success *bool `json:"success"`
+}
+
+// Failed reports whether the envelope explicitly reported success: false.
+func (s *Status) Failed() bool { return s.Success != nil && !*s.Success }
+
+// DeferRefusalHeader is an internal request header stripped by session's checked middleware before the request is sent.
+const DeferRefusalHeader = "X-Nsgo-Defer-Refusal"
+
+// DeferRefusal tells the session's checked middleware to skip its upfront refusal scan because the caller will decode the response via session.Read with a struct embedding Status.
+var DeferRefusal = option.WithHeader(DeferRefusalHeader, "1")
 
 var (
 	text   = shared.RatePlanParam{}.Currency

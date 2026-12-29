@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	segjson "github.com/segmentio/encoding/json"
 )
 
 // Binding is something of the account that an environment's Functions reach by Name.
@@ -103,7 +105,7 @@ func (e envConfig) named(key string) map[string]map[string]any {
 	}
 	var all map[string]map[string]any
 	// What is not such a map has nothing that could be shown or changed here.
-	_ = json.Unmarshal(raw, &all)
+	_ = segjson.Unmarshal(raw, &all)
 	return all
 }
 
@@ -113,28 +115,31 @@ func (e envConfig) text(key string) string {
 		return ""
 	}
 	var s string
-	_ = json.Unmarshal(raw, &s)
+	_ = segjson.Unmarshal(raw, &s)
 	return s
 }
 
-// kinds returns what name stands for in e, variablesKey among the kinds of bindings.
-func (e envConfig) kinds(name string) []string {
-	var list []string
-	for _, key := range append([]string{variablesKey}, bindingKeys()...) {
-		if _, ok := e.named(key)[name]; ok {
-			list = append(list, key)
-		}
-	}
-	return list
-}
-
-func bindingKeys() []string {
-	var keys []string
+var allBindingKeys = func() []string {
+	keys := make([]string, 0, len(targetFields))
 	for kind := range targetFields {
 		keys = append(keys, string(kind))
 	}
 	slices.Sort(keys)
 	return keys
+}()
+
+// kinds returns what name stands for in e, variablesKey among the kinds of bindings.
+func (e envConfig) kinds(name string) []string {
+	var list []string
+	if _, ok := e.named(variablesKey)[name]; ok {
+		list = append(list, variablesKey)
+	}
+	for _, key := range allBindingKeys {
+		if _, ok := e.named(key)[name]; ok {
+			list = append(list, key)
+		}
+	}
+	return list
 }
 
 func (e envConfig) bindings() []Binding {
@@ -165,19 +170,19 @@ func (e envConfig) runtime() Runtime {
 	}
 	var placement struct{ Mode string }
 	if raw, ok := e["always_use_latest_compatibility_date"]; ok && len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.LatestDate)
+		_ = segjson.Unmarshal(raw, &r.LatestDate)
 	}
 	if raw, ok := e["compatibility_flags"]; ok && len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.CompatibilityFlags)
+		_ = segjson.Unmarshal(raw, &r.CompatibilityFlags)
 	}
 	if raw, ok := e["fail_open"]; ok && len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.FailOpen)
+		_ = segjson.Unmarshal(raw, &r.FailOpen)
 	}
 	if raw, ok := e["limits"]; ok && len(raw) > 0 {
-		_ = json.Unmarshal(raw, &limits)
+		_ = segjson.Unmarshal(raw, &limits)
 	}
 	if raw, ok := e["placement"]; ok && len(raw) > 0 {
-		_ = json.Unmarshal(raw, &placement)
+		_ = segjson.Unmarshal(raw, &placement)
 	}
 	// Some projects have the date with a time.
 	r.CompatibilityDate, _, _ = strings.Cut(e.text("compatibility_date"), "T")
@@ -315,7 +320,7 @@ func (c *Client) SetRuntime(ctx context.Context, accountID, project string, env 
 	}
 	if to.CPULimit != nil {
 		var limits map[string]any
-		_ = json.Unmarshal(now["limits"], &limits)
+		_ = segjson.Unmarshal(now["limits"], &limits)
 		delete(limits, "cpu_ms")
 		if ms := to.CPULimit.Milliseconds(); ms > 0 {
 			if limits == nil {

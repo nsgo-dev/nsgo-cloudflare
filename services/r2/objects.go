@@ -110,6 +110,7 @@ func (c *Client) Objects(ctx context.Context, accountID string, bucket Ref, q Qu
 	}
 	// The SDK's own page leaves out the folders.
 	var page struct {
+		sdk.Status
 		Result []objectJSON `json:"result"`
 		Info   struct {
 			Cursor    string   `json:"cursor"`
@@ -118,7 +119,7 @@ func (c *Client) Objects(ctx context.Context, accountID string, bucket Ref, q Qu
 		} `json:"result_info"`
 	}
 	var resp *http.Response
-	if _, err := c.buckets.Objects.List(ctx, bucket.path(), params, in(bucket.Jurisdiction, option.WithResponseBodyInto(&resp))...); err != nil {
+	if _, err := c.buckets.Objects.List(ctx, bucket.path(), params, in(bucket.Jurisdiction, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)...); err != nil {
 		return Listing{}, err
 	}
 	if err := session.Read(resp, &page); err != nil {

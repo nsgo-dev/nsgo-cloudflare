@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,7 +51,9 @@ func (f Object) Time(name string) (t time.Time) {
 
 // Object is the object called name, nil when there is none.
 func (f Object) Object(name string) (o Object) {
-	f.Get(name, &o)
+	if raw, ok := f[name]; ok {
+		_, _ = segjson.Parse(raw, &o, segjson.DontCopyRawMessage)
+	}
 	return o
 }
 
@@ -70,7 +71,7 @@ func (f Object) SetOrDrop(name, v string) {
 
 // Writable is a copy of f to send back: without the names given, which are Cloudflare's own to set, and without nulls however deep, which it answers for what is not set.
 func (f Object) Writable(but ...string) Object {
-	c := Object{}
+	c := make(Object, len(f))
 	for k, v := range f {
 		if slices.Contains(but, k) {
 			continue
@@ -100,11 +101,25 @@ func pruned(raw json.RawMessage) json.RawMessage {
 
 // Settings lists what f holds but for the names given, and but for what says that something is not set.
 func (f Object) Settings(prefix string, but ...string) []Setting {
-	var list []Setting
-	for _, name := range slices.Sorted(maps.Keys(f)) {
+	if len(f) == 0 {
+		return nil
+	}
+	var stack [32]string
+	names := stack[:0]
+	for name := range f {
 		if !slices.Contains(but, name) {
-			list = settingsOf(list, prefix+name, gjson.ParseBytes(f[name]))
+			names = append(names, name)
 		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	if len(names) > 1 {
+		slices.Sort(names)
+	}
+	var list []Setting
+	for _, name := range names {
+		list = settingsOf(list, prefix+name, gjson.ParseBytes(f[name]))
 	}
 	return list
 }
@@ -117,36 +132,47 @@ func settingsOf(list []Setting, name string, r gjson.Result) []Setting {
 			key string
 			val gjson.Result
 		}
-		var entries []entry
+		var stack [8]entry
+		entries := stack[:0]
 		r.ForEach(func(k, v gjson.Result) bool {
 			entries = append(entries, entry{k.Str, v})
 			return true
 		})
-		slices.SortFunc(entries, func(a, b entry) int { return strings.Compare(a.key, b.key) })
+		if len(entries) > 1 {
+			slices.SortFunc(entries, func(a, b entry) int { return strings.Compare(a.key, b.key) })
+		}
 		for _, e := range entries {
 			list = settingsOf(list, name+"."+e.key, e.val)
 		}
 		return list
 	case r.IsArray():
-		items := r.Array()
 		allStrings := true
-		words := make([]string, len(items))
-		for i, item := range items {
+		count := 0
+		var joined strings.Builder
+		r.ForEach(func(_, item gjson.Result) bool {
 			if item.Type != gjson.String {
 				allStrings = false
-				break
+				return false
 			}
-			words[i] = item.Str
-		}
+			if count > 0 {
+				joined.WriteString(", ")
+			}
+			joined.WriteString(item.Str)
+			count++
+			return true
+		})
 		if allStrings {
-			if len(words) > 0 {
-				list = append(list, Setting{name, strings.Join(words, ", ")})
+			if count > 0 {
+				list = append(list, Setting{name, joined.String()})
 			}
 			return list
 		}
-		for i, item := range items {
+		i := 0
+		r.ForEach(func(_, item gjson.Result) bool {
 			list = settingsOf(list, name+"["+strconv.Itoa(i)+"]", item)
-		}
+			i++
+			return true
+		})
 		return list
 	case r.Type == gjson.String:
 		switch r.Str {

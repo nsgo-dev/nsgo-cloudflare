@@ -20,6 +20,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -122,7 +123,7 @@ func (o Origin) merged(was, next Origin) Origin {
 
 // originOf reads an originRequest over defaults, which hold for what it does not have.
 func originOf(settings json.RawMessage, defaults Origin) Origin {
-	_ = json.Unmarshal(settings, &defaults)
+	_ = segjson.Unmarshal(settings, &defaults)
 	return defaults
 }
 
@@ -134,7 +135,7 @@ type Setting struct {
 // Settings returns all of the host's own origin settings as they were read, such as connectTimeout, by name. Changing a Host's fields keeps those that Origin does not have.
 func (h Host) Settings() []Setting {
 	var origin map[string]json.RawMessage
-	if json.Unmarshal(h.fields["originRequest"], &origin) != nil {
+	if segjson.Unmarshal(h.fields["originRequest"], &origin) != nil {
 		return nil
 	}
 	var list []Setting
@@ -146,9 +147,9 @@ func (h Host) Settings() []Setting {
 
 func hostOf(fields map[string]json.RawMessage, defaults Origin) Host {
 	h := Host{Origin: originOf(fields["originRequest"], defaults), fields: fields}
-	_ = json.Unmarshal(fields["hostname"], &h.Hostname)
-	_ = json.Unmarshal(fields["path"], &h.Path)
-	_ = json.Unmarshal(fields["service"], &h.Service)
+	_ = segjson.Unmarshal(fields["hostname"], &h.Hostname)
+	_ = segjson.Unmarshal(fields["path"], &h.Path)
+	_ = segjson.Unmarshal(fields["service"], &h.Service)
 	return h
 }
 
@@ -166,7 +167,7 @@ func (h Host) rule(defaults Origin) map[string]json.RawMessage {
 			delete(fields, name)
 			return
 		}
-		fields[name], _ = json.Marshal(value)
+		fields[name], _ = segjson.Marshal(value)
 	}
 	set("hostname", h.Hostname)
 	set("path", h.Path)
@@ -176,20 +177,20 @@ func (h Host) rule(defaults Origin) map[string]json.RawMessage {
 	}
 	if was := originOf(h.fields["originRequest"], defaults); was != h.Origin {
 		var origin map[string]json.RawMessage
-		if _ = json.Unmarshal(fields["originRequest"], &origin); origin == nil {
+		if _ = segjson.Unmarshal(fields["originRequest"], &origin); origin == nil {
 			origin = map[string]json.RawMessage{}
 		}
 		// What is off or empty now is said too: left out, the configuration's own would hold.
 		if h.Origin.NoTLSVerify != was.NoTLSVerify {
-			origin["noTLSVerify"], _ = json.Marshal(h.Origin.NoTLSVerify)
+			origin["noTLSVerify"], _ = segjson.Marshal(h.Origin.NoTLSVerify)
 		}
 		if h.Origin.HostHeader != was.HostHeader {
-			origin["httpHostHeader"], _ = json.Marshal(h.Origin.HostHeader)
+			origin["httpHostHeader"], _ = segjson.Marshal(h.Origin.HostHeader)
 		}
 		if h.Origin.ServerName != was.ServerName {
-			origin["originServerName"], _ = json.Marshal(h.Origin.ServerName)
+			origin["originServerName"], _ = segjson.Marshal(h.Origin.ServerName)
 		}
-		fields["originRequest"], _ = json.Marshal(origin)
+		fields["originRequest"], _ = segjson.Marshal(origin)
 	}
 	return fields
 }
@@ -230,7 +231,7 @@ func configOf(version int, fields map[string]json.RawMessage) Config {
 	c := Config{Version: version, CatchAll: NotFound, fields: fields}
 	defaults := originOf(fields["originRequest"], Origin{})
 	var rules []map[string]json.RawMessage
-	_ = json.Unmarshal(fields["ingress"], &rules)
+	_ = segjson.Unmarshal(fields["ingress"], &rules)
 	for i, r := range rules {
 		h := hostOf(r, defaults)
 		if i == len(rules)-1 && h.catchesAll() {
@@ -255,7 +256,7 @@ func (c Config) body() map[string]any {
 	last := hostOf(c.last, Origin{})
 	last.Service = cmp.Or(c.CatchAll, NotFound)
 	rules = append(rules, last.rule(Origin{}))
-	fields["ingress"], _ = json.Marshal(rules)
+	fields["ingress"], _ = segjson.Marshal(rules)
 	return map[string]any{"config": fields}
 }
 
@@ -291,18 +292,23 @@ type tunnelJSON struct {
 
 func (t *tunnelJSON) tunnel() Tunnel {
 	var connectors int
-	switch len(t.Connections) {
-	case 0:
-	case 1:
-		connectors = 1
-	case 2:
-		if t.Connections[0].ClientID == t.Connections[1].ClientID {
-			connectors = 1
-		} else {
-			connectors = 2
+	n := len(t.Connections)
+	if n <= 16 {
+		for i := range n {
+			id := t.Connections[i].ClientID
+			dup := false
+			for j := range i {
+				if t.Connections[j].ClientID == id {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				connectors++
+			}
 		}
-	default:
-		seen := make(map[string]struct{}, len(t.Connections))
+	} else {
+		seen := make(map[string]struct{}, n)
 		for i := range t.Connections {
 			seen[t.Connections[i].ClientID] = struct{}{}
 		}
@@ -325,6 +331,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []tunnelJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -333,7 +340,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
 		}
 		params := zero_trust.TunnelCloudflaredListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
 		var resp *http.Response
-		if _, err := c.tunnels.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.tunnels.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -448,6 +455,7 @@ func (c *Client) Delete(ctx context.Context, accountID, id string) error {
 // Connectors returns the connectors running the tunnel now, the oldest first.
 func (c *Client) Connectors(ctx context.Context, accountID, id string) ([]Connector, error) {
 	var page struct {
+		sdk.Status
 		Result []struct {
 			ID      string    `json:"id"`
 			Version string    `json:"version"`
@@ -463,7 +471,7 @@ func (c *Client) Connectors(ctx context.Context, accountID, id string) ([]Connec
 		} `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.tunnels.Connections.Get(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.tunnels.Connections.Get(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {
@@ -528,6 +536,7 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []struct {
 				ID   string `json:"id"`
 				Name string `json:"name"`
@@ -540,7 +549,7 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
 		params := zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}
 		params.Account.Value, params.Account.Present = zones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
 		var resp *http.Response
-		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -608,6 +617,7 @@ func (c *Client) routes(ctx context.Context, zoneID, hostname, id string) ([]cna
 	seen := map[string]struct{}{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []cname `json:"result"`
 			Info   struct {
 				TotalPages int `json:"total_pages"`
@@ -617,7 +627,7 @@ func (c *Client) routes(ctx context.Context, zoneID, hostname, id string) ([]cna
 		params.Name.Value, params.Name.Present = cfdns.RecordListParamsName{Exact: sdk.String(hostname)}, true
 		params.Type.Value, params.Type.Present = cfdns.RecordListParamsTypeCNAME, true
 		var resp *http.Response
-		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
