@@ -5,11 +5,11 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/calls"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -42,7 +42,7 @@ func NewClient(s *session.Session) *Client {
 // byName sorts items, those that have the same name by their age.
 func byName(items []Item) {
 	slices.SortStableFunc(items, func(a, b Item) int {
-		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+		if c := input.CompareFold(a.Name, b.Name); c != 0 {
 			return c
 		}
 		return a.Created.Compare(b.Created)

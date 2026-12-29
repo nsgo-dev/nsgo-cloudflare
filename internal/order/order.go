@@ -20,8 +20,11 @@ func Moves(list, others []Item, id, before string, step int64) ([]Item, error) {
 	}
 	self := list[i]
 	// The item keeps its own number until it has moved.
-	taken := map[int64]bool{}
-	for _, o := range slices.Concat(list, others) {
+	taken := make(map[int64]bool, len(list)+len(others))
+	for _, o := range list {
+		taken[o.At] = true
+	}
+	for _, o := range others {
 		taken[o.At] = true
 	}
 	rest := slices.Delete(slices.Clone(list), i, i+1)
@@ -82,7 +85,7 @@ func Moves(list, others []Item, id, before string, step int64) ([]Item, error) {
 			break
 		}
 	}
-	var steps []Item
+	steps := make([]Item, 0, last-at+2)
 	for j := last; j >= at; j-- {
 		steps = append(steps, Item{rest[j].ID, room})
 		room = rest[j].At

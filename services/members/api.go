@@ -15,6 +15,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/user"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -190,7 +191,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Member, error) {
 	for i, m := range found {
 		list[i] = memberOf(&m)
 	}
-	slices.SortStableFunc(list, func(a, b Member) int { return strings.Compare(strings.ToLower(a.Name()), strings.ToLower(b.Name())) })
+	slices.SortStableFunc(list, func(a, b Member) int { return input.CompareFold(a.Name(), b.Name()) })
 	return list, nil
 }
 
@@ -227,7 +228,7 @@ func (c *Client) Roles(ctx context.Context, accountID string) ([]Role, error) {
 			list = append(list, Role{ID: g.ID, Name: g.Name, Description: g.Meta.Description, Label: g.Meta.Label, Deprecated: g.Meta.Deprecated == "true"})
 		}
 	}
-	slices.SortStableFunc(list, func(a, b Role) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Role) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 

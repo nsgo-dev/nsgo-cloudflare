@@ -2,7 +2,6 @@ package workflows
 
 import (
 	"bytes"
-	"encoding/json"
 	"math"
 	"slices"
 	"strconv"
@@ -13,6 +12,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/ui"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows/locales"
@@ -225,12 +226,15 @@ func isText(data []byte) bool {
 
 // pretty indents text when it is a JSON object or array, and says which language it is in.
 func pretty(text string) (shown, language string) {
-	head := strings.TrimLeft(text, " \t\r\n")
-	if head == "" || head[0] != '{' && head[0] != '[' || !json.Valid([]byte(text)) {
+	if !gjson.Valid(text) {
+		return text, ""
+	}
+	r := gjson.Parse(text)
+	if !r.IsObject() && !r.IsArray() {
 		return text, ""
 	}
 	var wide bytes.Buffer
-	if json.Indent(&wide, []byte(head), "", "  ") != nil || wide.Len() > maxShown {
+	if segjson.Indent(&wide, []byte(r.Raw), "", "  ") != nil || wide.Len() > maxShown {
 		return text, "json"
 	}
 	return wide.String(), "json"
@@ -255,7 +259,7 @@ func jsonProblem(cx *core.Scope, text string) string {
 	switch {
 	case len(text) > MaxPayload:
 		return locales.TooLong(cx)
-	case strings.TrimSpace(text) != "" && !json.Valid([]byte(text)):
+	case strings.TrimSpace(text) != "" && !gjson.Valid(text):
 		return locales.BadJson(cx)
 	}
 	return ""

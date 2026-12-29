@@ -12,6 +12,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/user"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -200,10 +201,10 @@ func (c *Client) Memberships(ctx context.Context) ([]Membership, []Invitation, e
 		asked[at].TwoFactor = asked[at].TwoFactor || i.OrganizationIsEnforcingTwofactor
 	}
 	slices.SortStableFunc(in, func(a, b Membership) int {
-		return strings.Compare(strings.ToLower(a.Account), strings.ToLower(b.Account))
+		return input.CompareFold(a.Account, b.Account)
 	})
 	slices.SortStableFunc(asked, func(a, b Invitation) int {
-		return strings.Compare(strings.ToLower(a.Account), strings.ToLower(b.Account))
+		return input.CompareFold(a.Account, b.Account)
 	})
 	return in, asked, nil
 }

@@ -1,7 +1,6 @@
 package access
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"maps"
@@ -13,6 +12,9 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -108,8 +110,29 @@ func isDomain(name string) bool {
 }
 
 func ruleOf(raw json.RawMessage) Rule {
+	if parsed := gjson.ParseBytes(raw); parsed.IsObject() {
+		var kind string
+		var val gjson.Result
+		count := 0
+		parsed.ForEach(func(k, v gjson.Result) bool {
+			count++
+			if count == 1 {
+				kind, val = k.Str, v
+				return true
+			}
+			return false
+		})
+		if count == 1 {
+			if _, known := valueName[kind]; known && val.IsObject() {
+				if value, method, ok := partsOfResult(kind, val); ok {
+					return Rule{Kind: kind, Value: value, Method: method, raw: raw}
+				}
+			}
+			return Rule{Kind: kind, Value: compact([]byte(val.Raw)), raw: raw}
+		}
+	}
 	var kinds fields
-	_ = json.Unmarshal(raw, &kinds)
+	_ = segjson.Unmarshal(raw, &kinds)
 	names := slices.Sorted(maps.Keys(kinds))
 	if len(names) != 1 {
 		// No rule Cloudflare documents has two kinds, but losing half of one would open a door.
@@ -120,11 +143,66 @@ func ruleOf(raw json.RawMessage) Rule {
 		return r
 	}
 	var inner map[string]any
-	_ = json.Unmarshal(kinds[r.Kind], &inner)
+	_ = segjson.Unmarshal(kinds[r.Kind], &inner)
 	if value, method, ok := partsOf(r.Kind, inner); ok {
 		r.Value, r.Method = value, method
 	}
 	return r
+}
+
+func partsOfResult(kind string, inner gjson.Result) (value, method string, ok bool) {
+	name := valueName[kind]
+	needMethod := methodOf[kind] != ""
+	var gotVal, gotMethod, hasTeam bool
+	var team string
+	valid := true
+	inner.ForEach(func(k, v gjson.Result) bool {
+		key := k.Str
+		switch {
+		case name != "" && key == name:
+			if v.Type != gjson.String {
+				valid = false
+				return false
+			}
+			value, gotVal = v.Str, true
+		case needMethod && key == "identity_provider_id":
+			if v.Type != gjson.String || v.Str == "" {
+				valid = false
+				return false
+			}
+			method, gotMethod = v.Str, true
+		case kind == InGitHub && key == "team":
+			if v.Type != gjson.String && v.Type != gjson.Null {
+				valid = false
+				return false
+			}
+			team, hasTeam = v.Str, true
+		case kind == WithPosture && key == "account_id":
+			// The account goes without saying.
+		default:
+			valid = false
+			return false
+		}
+		return true
+	})
+	if !valid {
+		return "", "", false
+	}
+	if name == "" {
+		return "", "", true
+	}
+	if !gotVal || (needMethod && !gotMethod) {
+		return "", "", false
+	}
+	if kind == InGitHub && hasTeam {
+		if strings.Contains(value, "/") || strings.Contains(team, "/") {
+			return "", "", false
+		}
+		if team != "" {
+			value += "/" + team
+		}
+	}
+	return value, method, true
 }
 
 // partsOf reads the inside of a rule of a kind NewRule makes, and reports false when it says more than Rule holds.
@@ -160,11 +238,10 @@ func partsOf(kind string, inner map[string]any) (value, method string, ok bool) 
 }
 
 func compact(raw json.RawMessage) string {
-	var b bytes.Buffer
-	if json.Compact(&b, raw) != nil {
+	if !gjson.ValidBytes(raw) {
 		return string(raw)
 	}
-	return b.String()
+	return string(pretty.Ugly(raw))
 }
 
 // MarshalJSON writes r as Cloudflare takes it, unchanged when it came from there.
@@ -182,15 +259,18 @@ func (r Rule) MarshalJSON() ([]byte, error) {
 	if org, team, ok := strings.Cut(r.Value, "/"); r.Kind == InGitHub && ok {
 		inner["name"], inner["team"] = org, team
 	}
-	return json.Marshal(map[string]any{r.Kind: inner})
+	return segjson.Marshal(map[string]any{r.Kind: inner})
 }
 
 func (f fields) rules(name string) []Rule {
 	var raws []json.RawMessage
 	f.get(name, &raws)
-	var list []Rule
-	for _, raw := range raws {
-		list = append(list, ruleOf(raw))
+	if len(raws) == 0 {
+		return nil
+	}
+	list := make([]Rule, len(raws))
+	for i, raw := range raws {
+		list[i] = ruleOf(raw)
 	}
 	return list
 }
@@ -235,26 +315,85 @@ type Policy struct {
 	Precedence       int
 	Created, Updated time.Time
 	fields           fields
+	raw              json.RawMessage
+}
+
+func (p Policy) rawFields() fields {
+	if p.fields != nil {
+		return p.fields
+	}
+	if len(p.raw) == 0 {
+		return nil
+	}
+	var f fields
+	_ = segjson.Unmarshal(p.raw, &f)
+	return f
 }
 
 var shownPolicy = []string{"id", "uid", "account_id", "name", "decision", "include", "require", "exclude", "session_duration", "app_count", "precedence", "reusable", "created_at", "updated_at"}
 
 // Settings returns what Policy has no field for, such as who approves a request, by name. UpdatePolicy keeps them.
-func (p Policy) Settings() []Setting { return p.fields.settings(shownPolicy...) }
+func (p Policy) Settings() []Setting { return p.rawFields().settings(shownPolicy...) }
+
+type wirePolicy struct {
+	ID              string            `json:"id"`
+	Name            string            `json:"name"`
+	Decision        string            `json:"decision"`
+	SessionDuration string            `json:"session_duration"`
+	AppCount        int               `json:"app_count"`
+	Precedence      int               `json:"precedence"`
+	Include         []json.RawMessage `json:"include"`
+	Require         []json.RawMessage `json:"require"`
+	Exclude         []json.RawMessage `json:"exclude"`
+	CreatedAt       time.Time         `json:"created_at"`
+	UpdatedAt       time.Time         `json:"updated_at"`
+}
+
+func decodeRuleSlice(raws []json.RawMessage) []Rule {
+	if len(raws) == 0 {
+		return nil
+	}
+	list := make([]Rule, len(raws))
+	for i, raw := range raws {
+		list[i] = ruleOf(raw)
+	}
+	return list
+}
+
+func policyOfRaw(raw json.RawMessage) Policy {
+	var w wirePolicy
+	_, _ = segjson.Parse(raw, &w, segjson.DontCopyRawMessage)
+	return Policy{
+		ID:         w.ID,
+		Name:       w.Name,
+		Action:     w.Decision,
+		Rules:      Rules{Include: decodeRuleSlice(w.Include), Require: decodeRuleSlice(w.Require), Exclude: decodeRuleSlice(w.Exclude)},
+		Session:    w.SessionDuration,
+		Apps:       w.AppCount,
+		Precedence: w.Precedence,
+		Created:    w.CreatedAt,
+		Updated:    w.UpdatedAt,
+		raw:        raw,
+	}
+}
 
 func policyOf(f fields) Policy {
-	p := Policy{Rules: rulesOf(f), Created: f.time("created_at"), Updated: f.time("updated_at"), fields: f}
-	f.get("id", &p.ID)
-	f.get("name", &p.Name)
-	f.get("decision", &p.Action)
-	f.get("session_duration", &p.Session)
-	f.get("app_count", &p.Apps)
-	f.get("precedence", &p.Precedence)
-	return p
+	return Policy{
+		ID:         f.text("id"),
+		Name:       f.text("name"),
+		Action:     f.text("decision"),
+		Rules:      rulesOf(f),
+		Session:    f.text("session_duration"),
+		Apps:       f.integer("app_count"),
+		Precedence: f.integer("precedence"),
+		Created:    f.time("created_at"),
+		Updated:    f.time("updated_at"),
+		fields:     f,
+	}
 }
 
 func (p Policy) body() fields {
-	f := p.fields.writable("id", "uid", "account_id", "app_count", "precedence", "reusable", "created_at", "updated_at")
+	f := p.rawFields().writable("id", "uid", "account_id", "app_count", "precedence", "reusable", "created_at", "updated_at")
 	f.set("name", p.Name)
 	f.set("decision", p.Action)
 	f.setOrDrop("session_duration", p.Session)
@@ -271,17 +410,21 @@ type Group struct {
 }
 
 func groupOf(f fields) Group {
-	g := Group{Rules: rulesOf(f), Created: f.time("created_at"), Updated: f.time("updated_at"), fields: f}
-	f.get("id", &g.ID)
-	f.get("name", &g.Name)
-	return g
+	return Group{
+		ID:      f.text("id"),
+		Name:    f.text("name"),
+		Rules:   rulesOf(f),
+		Created: f.time("created_at"),
+		Updated: f.time("updated_at"),
+		fields:  f,
+	}
 }
 
 func (g Group) body() fields {
 	f := g.fields.writable("id", "uid", "created_at", "updated_at")
 	// It is a flag in a request, but documented as rules in an answer.
 	var flag bool
-	if json.Unmarshal(f["is_default"], &flag) != nil {
+	if segjson.Unmarshal(f["is_default"], &flag) != nil {
 		delete(f, "is_default")
 	}
 	f.set("name", g.Name)
@@ -291,9 +434,10 @@ func (g Group) body() fields {
 
 // Policies returns the account's reusable policies by name.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
-	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(dst))
-		return err
+	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+		var resp *http.Response
+		_, err := c.policies.List(ctx, zero_trust.AccessPolicyListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp))
+		return resp, err
 	})
 	if err != nil {
 		return nil, err
@@ -316,7 +460,7 @@ func (c *Client) Policy(ctx context.Context, accountID, id string) (Policy, erro
 
 // CreatePolicy adds a reusable policy.
 func (c *Client) CreatePolicy(ctx context.Context, accountID string, p Policy) (Policy, error) {
-	p.fields = nil
+	p.fields, p.raw = nil, nil
 	var f fields
 	if err := c.session.JSON(ctx, http.MethodPost, path(accountID, "policies"), nil, p.body(), &f); err != nil {
 		return Policy{}, err
@@ -348,9 +492,10 @@ func (c *Client) DeletePolicy(ctx context.Context, accountID, id string) error {
 
 // Groups returns the account's Access groups by name.
 func (c *Client) Groups(ctx context.Context, accountID string) ([]Group, error) {
-	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(dst))
-		return err
+	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+		var resp *http.Response
+		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp))
+		return resp, err
 	})
 	if err != nil {
 		return nil, err

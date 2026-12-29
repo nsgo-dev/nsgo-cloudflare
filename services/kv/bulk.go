@@ -17,6 +17,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	segjson "github.com/segmentio/encoding/json"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -67,13 +69,11 @@ func (p pair) write(w io.Writer, first bool) error {
 	if _, err := io.WriteString(w, sep); err != nil {
 		return err
 	}
-	var line bytes.Buffer
-	encoder := json.NewEncoder(&line)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(p); err != nil {
+	line, err := segjson.Append(nil, p, segjson.SortMapKeys)
+	if err != nil {
 		return err
 	}
-	_, err := w.Write(bytes.TrimSuffix(line.Bytes(), []byte("\n")))
+	_, err = w.Write(line)
 	return err
 }
 

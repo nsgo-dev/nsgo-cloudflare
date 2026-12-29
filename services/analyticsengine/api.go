@@ -19,6 +19,7 @@ import (
 	cfengine "github.com/cloudflare/cloudflare-go/v7/analytics_engine"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -66,7 +67,7 @@ func (c *Client) Datasets(ctx context.Context, accountID string) ([]string, erro
 		}
 	}
 	slices.SortFunc(names, func(a, b string) int {
-		return cmp.Or(strings.Compare(strings.ToLower(a), strings.ToLower(b)), strings.Compare(a, b))
+		return cmp.Or(input.CompareFold(a, b), strings.Compare(a, b))
 	})
 	return names, nil
 }

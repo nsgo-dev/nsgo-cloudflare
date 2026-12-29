@@ -1,6 +1,6 @@
 package dns
 
-import "encoding/json"
+import segjson "github.com/segmentio/encoding/json"
 
 // CAA is the Data of a CAA record: which authorities may issue certificates for the name.
 type CAA struct {
@@ -116,7 +116,7 @@ func structured(t string) bool { return structures[t] != nil }
 // dataOf is the T in raw, nil when there is none.
 func dataOf[T any](raw []byte) any {
 	var v *T
-	if json.Unmarshal(raw, &v) != nil || v == nil {
+	if segjson.Unmarshal(raw, &v) != nil || v == nil {
 		return nil
 	}
 	return *v

@@ -60,9 +60,10 @@ func (c *Client) TestPolicy(ctx context.Context, accountID string, p Policy, pro
 			progress(t)
 		}
 		if t.Status != "processing" {
-			found, err := allFields(ctx, func(page int64, dst any) error {
-				_, err := c.tested.List(ctx, id, zero_trust.AccessApplicationPolicyTestUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(testedPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(dst))
-				return err
+			found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+				var resp *http.Response
+				_, err := c.tested.List(ctx, id, zero_trust.AccessApplicationPolicyTestUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(testedPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(&resp))
+				return resp, err
 			})
 			if err != nil {
 				return PolicyTest{}, err

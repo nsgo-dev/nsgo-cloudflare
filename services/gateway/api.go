@@ -4,6 +4,7 @@ package gateway
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/order"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -62,6 +64,19 @@ type Policy struct {
 	Expired          bool
 	Created, Updated time.Time
 	fields           fields
+	raw              json.RawMessage
+}
+
+func (p Policy) rawFields() fields {
+	if p.fields != nil {
+		return p.fields
+	}
+	if len(p.raw) == 0 {
+		return nil
+	}
+	var f fields
+	_ = segjson.Unmarshal(p.raw, &f)
+	return f
 }
 
 // answered are the fields of a policy that are Cloudflare's own to set.
@@ -78,7 +93,53 @@ var anyAction = []string{"allow_child_bypass", "bypass_parent_rule", "ignore_cna
 
 // Settings returns what Policy has no field for, such as its schedule, by name. UpdatePolicy keeps them.
 func (p Policy) Settings() []Setting {
-	return append(p.fields.Settings("", slices.Concat(answered, shownPolicy)...), p.fields.Object("rule_settings").Settings("", shownRule...)...)
+	f := p.rawFields()
+	return append(f.Settings("", slices.Concat(answered, shownPolicy)...), f.Object("rule_settings").Settings("", shownRule...)...)
+}
+
+type wirePolicy struct {
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	Description   string    `json:"description"`
+	Filters       []string  `json:"filters"`
+	Action        string    `json:"action"`
+	Enabled       bool      `json:"enabled"`
+	Precedence    int64     `json:"precedence"`
+	Traffic       string    `json:"traffic"`
+	Identity      string    `json:"identity"`
+	DevicePosture string    `json:"device_posture"`
+	ReadOnly      bool      `json:"read_only"`
+	WarningStatus string    `json:"warning_status"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+	Expiration    struct {
+		ExpiresAt time.Time `json:"expires_at"`
+		Expired   bool      `json:"expired"`
+	} `json:"expiration"`
+	RuleSettings struct {
+		BlockPageEnabled bool     `json:"block_page_enabled"`
+		BlockReason      string   `json:"block_reason"`
+		OverrideHost     string   `json:"override_host"`
+		OverrideIPs      []string `json:"override_ips"`
+	} `json:"rule_settings"`
+}
+
+func policyOfRaw(raw json.RawMessage) Policy {
+	var w wirePolicy
+	_ = segjson.Unmarshal(raw, &w)
+	p := Policy{
+		ID: w.ID, Name: w.Name, Description: w.Description, Action: w.Action, Enabled: w.Enabled,
+		Precedence: w.Precedence, Traffic: w.Traffic, Identity: w.Identity, Posture: w.DevicePosture,
+		BlockPage: w.RuleSettings.BlockPageEnabled, BlockReason: w.RuleSettings.BlockReason,
+		OverrideHost: w.RuleSettings.OverrideHost, OverrideIPs: w.RuleSettings.OverrideIPs,
+		ReadOnly: w.ReadOnly, Warning: w.WarningStatus,
+		Expires: w.Expiration.ExpiresAt, Expired: w.Expiration.Expired,
+		Created: w.CreatedAt, Updated: w.UpdatedAt, raw: raw,
+	}
+	if len(w.Filters) > 0 {
+		p.Kind = w.Filters[0]
+	}
+	return p
 }
 
 func policyOf(f fields) Policy {
@@ -99,7 +160,8 @@ func policyOf(f fields) Policy {
 
 // body is p as Cloudflare takes it.
 func (p Policy) body() fields {
-	f := p.fields.Writable(answered...)
+	orig := p.rawFields()
+	f := orig.Writable(answered...)
 	f.Set("name", p.Name)
 	f.Set("action", p.Action)
 	f.Set("enabled", p.Enabled)
@@ -118,7 +180,7 @@ func (p Policy) body() fields {
 	if rule == nil {
 		rule = fields{}
 	}
-	if p.Action != p.fields.Text("action") {
+	if p.Action != orig.Text("action") {
 		for name := range rule {
 			if !slices.Contains(anyAction, name) {
 				delete(rule, name)
@@ -185,14 +247,18 @@ func OfKind(list []Policy, kind string) []Policy {
 // Policies returns the account's policies of every kind, each kind in the order it runs in.
 func (c *Client) Policies(ctx context.Context, accountID string) ([]Policy, error) {
 	var page struct {
-		Result []fields `json:"result"`
+		Result []json.RawMessage `json:"result"`
 	}
-	if _, err := c.rules.List(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.rules.List(ctx, zero_trust.GatewayRuleListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Policy, len(page.Result))
-	for i, f := range page.Result {
-		list[i] = policyOf(f)
+	for i, raw := range page.Result {
+		list[i] = policyOfRaw(raw)
 	}
 	return inOrder(list), nil
 }
@@ -208,7 +274,7 @@ func (c *Client) Policy(ctx context.Context, accountID, id string) (Policy, erro
 
 // AddPolicy adds a DNS policy after the ones there are.
 func (c *Client) AddPolicy(ctx context.Context, accountID string, p Policy) (Policy, error) {
-	p.Kind, p.fields = DNS, nil
+	p.Kind, p.fields, p.raw = DNS, nil, nil
 	var f fields
 	if err := c.session.JSON(ctx, http.MethodPost, path(accountID, "rules"), nil, p.body(), &f); err != nil {
 		return Policy{}, err

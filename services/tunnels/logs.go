@@ -1,7 +1,6 @@
 package tunnels
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -14,6 +13,9 @@ import (
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/socket"
@@ -142,7 +144,7 @@ func (c *Client) follow(ctx context.Context, accountID, id string, o LogOptions,
 	if o.Level != "" {
 		start["filters"] = map[string]any{"level": o.Level}
 	}
-	message, _ := json.Marshal(start)
+	message, _ := segjson.Marshal(start)
 	if err := conn.Write(ctx, message); err != nil {
 		return err
 	}
@@ -173,7 +175,7 @@ func parseLines(message []byte) []LogLine {
 			Fields  map[string]json.RawMessage `json:"fields"`
 		} `json:"logs"`
 	}
-	if json.Unmarshal(message, &in) != nil || in.Type != "logs" {
+	if segjson.Unmarshal(message, &in) != nil || in.Type != "logs" {
 		return nil
 	}
 	lines := make([]LogLine, 0, len(in.Logs))
@@ -185,8 +187,11 @@ func parseLines(message []byte) []LogLine {
 		} else {
 			line.Time = time.Now()
 		}
-		for _, name := range slices.Sorted(maps.Keys(l.Fields)) {
-			line.Fields = append(line.Fields, LogField{name, fieldText(l.Fields[name])})
+		if len(l.Fields) > 0 {
+			line.Fields = make([]LogField, 0, len(l.Fields))
+			for _, name := range slices.Sorted(maps.Keys(l.Fields)) {
+				line.Fields = append(line.Fields, LogField{name, fieldText(l.Fields[name])})
+			}
 		}
 		lines = append(lines, line)
 	}
@@ -195,13 +200,11 @@ func parseLines(message []byte) []LogLine {
 
 // fieldText is a string as it is, and anything else as JSON.
 func fieldText(value json.RawMessage) string {
-	var s *string
-	if json.Unmarshal(value, &s) == nil && s != nil {
-		return *s
+	if r := gjson.ParseBytes(value); r.Type == gjson.String {
+		return r.Str
 	}
-	var compact bytes.Buffer
-	if json.Compact(&compact, value) != nil {
+	if !gjson.ValidBytes(value) {
 		return string(value)
 	}
-	return compact.String()
+	return string(pretty.Ugly(value))
 }

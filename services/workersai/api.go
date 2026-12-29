@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tidwall/gjson"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -141,19 +143,15 @@ func (r rawModel) model() Model {
 
 // scalar is a JSON string, number or boolean as text, and "" for anything else.
 func scalar(raw json.RawMessage) string {
-	var v any
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.UseNumber()
-	if d.Decode(&v) != nil {
-		return ""
-	}
-	switch v := v.(type) {
-	case string:
-		return v
-	case json.Number:
-		return v.String()
-	case bool:
-		return strconv.FormatBool(v)
+	switch r := gjson.ParseBytes(raw); r.Type {
+	case gjson.String:
+		return r.Str
+	case gjson.Number:
+		return r.Raw
+	case gjson.True:
+		return "true"
+	case gjson.False:
+		return "false"
 	}
 	return ""
 }

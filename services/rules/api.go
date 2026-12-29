@@ -19,6 +19,8 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/page_rules"
 	"github.com/cloudflare/cloudflare-go/v7/snippets"
 	"github.com/cloudflare/cloudflare-go/v7/url_normalization"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -276,6 +278,17 @@ type Rule struct {
 	Modified time.Time
 	// fields are the rule as Cloudflare keeps it, with what Rule does not show.
 	fields map[string]json.RawMessage
+	raw    json.RawMessage
+}
+
+func (r Rule) rawFields() map[string]json.RawMessage {
+	if r.fields != nil {
+		return r.fields
+	}
+	if len(r.raw) == 0 {
+		return nil
+	}
+	return object(r.raw)
 }
 
 // Same reports whether r and o match and do the same, as far as Rule shows it.
@@ -349,13 +362,14 @@ func (r Rule) Settings() []Setting {
 		}
 		list = append(list, Setting{Name: path, Value: string(raw)})
 	}
-	params := object(r.fields["action_parameters"])
+	fields := r.rawFields()
+	params := object(fields["action_parameters"])
 	for _, name := range slices.Sorted(maps.Keys(params)) {
 		add(name, params[name])
 	}
-	for _, name := range slices.Sorted(maps.Keys(r.fields)) {
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
 		if !slices.Contains(shown, name) {
-			list = append(list, Setting{Name: name, Value: string(r.fields[name])})
+			list = append(list, Setting{Name: name, Value: string(fields[name])})
 		}
 	}
 	return list
@@ -370,7 +384,7 @@ type Ruleset struct {
 
 func object(raw json.RawMessage) map[string]json.RawMessage {
 	m := map[string]json.RawMessage{}
-	_ = json.Unmarshal(raw, &m)
+	_ = segjson.Unmarshal(raw, &m)
 	if m == nil {
 		return map[string]json.RawMessage{}
 	}
@@ -378,7 +392,7 @@ func object(raw json.RawMessage) map[string]json.RawMessage {
 }
 
 func encode(v any) json.RawMessage {
-	raw, _ := json.Marshal(v)
+	raw, _ := segjson.Marshal(v)
 	return raw
 }
 
@@ -430,14 +444,17 @@ func store(params map[string]json.RawMessage, path string, raw json.RawMessage) 
 func valuesOf(params map[string]json.RawMessage, list []Configurable) map[string]string {
 	values := map[string]string{}
 	for _, c := range list {
-		var on *bool
-		var word *string
-		switch raw := lookup(params, c.Name); {
-		case raw == nil:
-		case json.Unmarshal(raw, &on) == nil && on != nil:
-			values[c.Name] = strconv.FormatBool(*on)
-		case json.Unmarshal(raw, &word) == nil && word != nil:
-			values[c.Name] = *word
+		raw := lookup(params, c.Name)
+		if len(raw) == 0 {
+			continue
+		}
+		switch r := gjson.ParseBytes(raw); r.Type {
+		case gjson.True:
+			values[c.Name] = "true"
+		case gjson.False:
+			values[c.Name] = "false"
+		case gjson.String:
+			values[c.Name] = r.Str
 		}
 	}
 	return values
@@ -482,9 +499,8 @@ type codeRange struct {
 
 // strictly reads raw into to, and reports false when it holds something else too, which writing it back would lose.
 func strictly(raw json.RawMessage, to any) bool {
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.DisallowUnknownFields()
-	return d.Decode(to) == nil
+	rem, err := segjson.Parse(raw, to, segjson.DisallowUnknownFields)
+	return err == nil && len(bytes.TrimSpace(rem)) == 0
 }
 
 // codesOf reads the times for status codes, none of them when it does not know the shape of one.
@@ -541,9 +557,9 @@ func queryOf(raw json.RawMessage) (QueryKey, []string) {
 			List []string `json:"list"`
 		}
 		var word string
-		if json.Unmarshal(raw, &word) == nil && word != "" {
+		if segjson.Unmarshal(raw, &word) == nil && word != "" {
 			in.List = []string{word}
-		} else if json.Unmarshal(raw, &in.List) != nil && !strictly(raw, &in) {
+		} else if segjson.Unmarshal(raw, &in.List) != nil && !strictly(raw, &in) {
 			return "", nil
 		}
 		switch {
@@ -582,7 +598,7 @@ func (k *CacheKey) lists() []keyList {
 
 func ttlOf(raw json.RawMessage) TTL {
 	var t rawTTL
-	_ = json.Unmarshal(raw, &t)
+	_ = segjson.Unmarshal(raw, &t)
 	return t.ttl()
 }
 
@@ -598,47 +614,33 @@ func (t rawTTL) ttl() TTL {
 	return TTL{Mode: t.Mode, Time: time.Duration(t.Default) * time.Second}
 }
 
-// jsonString decodes a JSON string, taking the fast path when there are no escapes.
-func jsonString(raw json.RawMessage, dst *string) {
-	if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' && bytes.IndexByte(raw[1:len(raw)-1], '\\') < 0 {
-		*dst = string(raw[1 : len(raw)-1])
-		return
-	}
-	_ = json.Unmarshal(raw, dst)
+type wireRule struct {
+	ID          string          `json:"id"`
+	Description string          `json:"description"`
+	Expression  string          `json:"expression"`
+	Action      string          `json:"action"`
+	Enabled     *bool           `json:"enabled"`
+	Modified    time.Time       `json:"last_updated"`
+	Params      json.RawMessage `json:"action_parameters"`
 }
 
-func jsonBool(raw json.RawMessage, dst *bool) {
-	switch string(raw) {
-	case "true":
-		*dst = true
-	case "false":
-		*dst = false
-	default:
-		_ = json.Unmarshal(raw, dst)
+func ruleOfRaw(raw json.RawMessage) Rule {
+	var w wireRule
+	_, _ = segjson.Parse(raw, &w, segjson.DontCopyRawMessage)
+	r := Rule{
+		ID:          w.ID,
+		Description: w.Description,
+		Expression:  w.Expression,
+		Action:      w.Action,
+		Enabled:     w.Enabled == nil || *w.Enabled,
+		Modified:    w.Modified,
+		raw:         raw,
 	}
+	decodeRuleAction(&r, w.Params)
+	return r
 }
 
-func ruleOf(fields map[string]json.RawMessage) Rule {
-	r := Rule{Enabled: true, fields: fields}
-	if raw := fields["id"]; len(raw) > 0 {
-		jsonString(raw, &r.ID)
-	}
-	if raw := fields["description"]; len(raw) > 0 {
-		jsonString(raw, &r.Description)
-	}
-	if raw := fields["expression"]; len(raw) > 0 {
-		jsonString(raw, &r.Expression)
-	}
-	if raw := fields["action"]; len(raw) > 0 {
-		jsonString(raw, &r.Action)
-	}
-	if raw := fields["enabled"]; len(raw) > 0 {
-		jsonBool(raw, &r.Enabled)
-	}
-	if raw := fields["last_updated"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Modified)
-	}
-	rawParams := fields["action_parameters"]
+func decodeRuleAction(r *Rule, rawParams json.RawMessage) {
 	if len(rawParams) == 0 {
 		if r.Action == actionRedirect {
 			r.Redirect.Status = http.StatusMovedPermanently
@@ -647,7 +649,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 		} else if r.Action == actionCache {
 			r.Cache.Options = map[string]string{}
 		}
-		return r
+		return
 	}
 	switch r.Action {
 	case actionRedirect:
@@ -660,7 +662,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 				Target    *rawValue `json:"target_url"`
 			} `json:"from_value"`
 		}
-		_ = json.Unmarshal(rawParams, &params)
+		_ = segjson.Unmarshal(rawParams, &params)
 		if params.FromValue.Status != nil {
 			r.Redirect.Status = *params.FromValue.Status
 		}
@@ -680,7 +682,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 				Expression *string `json:"expression"`
 			} `json:"headers"`
 		}
-		_ = json.Unmarshal(rawParams, &params)
+		_ = segjson.Unmarshal(rawParams, &params)
 		if params.URI.Path != nil {
 			v := params.URI.Path.value()
 			r.Path = &v
@@ -702,18 +704,21 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 		}
 	case actionCache:
 		params := object(rawParams)
-		var on *bool
-		if _ = json.Unmarshal(params["cache"], &on); on != nil {
-			r.Cache.Eligibility = Bypass
-			if *on {
-				r.Cache.Eligibility = Eligible
+		if raw := params["cache"]; len(raw) > 0 {
+			if res := gjson.ParseBytes(raw); res.Type == gjson.True || res.Type == gjson.False {
+				r.Cache.Eligibility = Bypass
+				if res.Bool() {
+					r.Cache.Eligibility = Eligible
+				}
 			}
 		}
 		r.Cache.Edge, r.Cache.Browser = ttlOf(params["edge_ttl"]), ttlOf(params["browser_ttl"])
 		r.Cache.Codes, r.Cache.Options = codesOf(lookup(params, codesPath)), valuesOf(params, CacheOptions)
 		r.Cache.Key.Query, r.Cache.Key.Params = queryOf(lookup(params, queryPath))
 		for _, l := range r.Cache.Key.lists() {
-			_ = json.Unmarshal(lookup(params, l.path), l.names)
+			if raw := lookup(params, l.path); len(raw) > 0 {
+				_ = segjson.Unmarshal(raw, l.names)
+			}
 		}
 	case actionRoute:
 		var params struct {
@@ -726,7 +731,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 				Port int    `json:"port"`
 			} `json:"origin"`
 		}
-		_ = json.Unmarshal(rawParams, &params)
+		_ = segjson.Unmarshal(rawParams, &params)
 		r.Origin = Origin{HostHeader: params.HostHeader, SNI: params.SNI.Value, Host: params.Origin.Host, Port: params.Origin.Port}
 	case actionConfigure:
 		r.Config = valuesOf(object(rawParams), Configurables)
@@ -736,7 +741,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 				Name string `json:"name"`
 			} `json:"algorithms"`
 		}
-		_ = json.Unmarshal(rawParams, &params)
+		_ = segjson.Unmarshal(rawParams, &params)
 		if len(params.Algorithms) > 0 {
 			r.Compression = make([]string, len(params.Algorithms))
 			for i, a := range params.Algorithms {
@@ -744,12 +749,15 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			}
 		}
 	case actionAnswer:
-		params := object(rawParams)
-		for name, to := range map[string]any{"content_type": &r.Answer.ContentType, "content": &r.Answer.Content, "asset_name": &r.Answer.Asset, "status_code": &r.Answer.Status} {
-			_ = json.Unmarshal(params[name], to)
+		var params struct {
+			ContentType string `json:"content_type"`
+			Content     string `json:"content"`
+			Asset       string `json:"asset_name"`
+			Status      int    `json:"status_code"`
 		}
+		_ = segjson.Unmarshal(rawParams, &params)
+		r.Answer = Answer{ContentType: params.ContentType, Content: params.Content, Asset: params.Asset, Status: params.Status}
 	}
-	return r
 }
 
 // put sets name of parent to child, or takes it away when nothing is left in child.
@@ -772,7 +780,7 @@ func text(params map[string]json.RawMessage, name, value string) {
 
 // body is r as Cloudflare takes it, from before, the rule as it was. Only what differs between the two is written anew: every other parameter goes back as it came, and those of an action that changed go, as they mean nothing to another.
 func (r Rule) body(before Rule) map[string]json.RawMessage {
-	fields := maps.Clone(before.fields)
+	fields := maps.Clone(before.rawFields())
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
 	}
@@ -945,15 +953,15 @@ func NewClient(s *session.Session) *Client {
 // rulesets sends a request about a zone's rulesets, path under them, and reads the ruleset it answers. The SDK's types know only some of a rule's parts and would drop the others from what is written back, so rules travel as they are.
 func (c *Client) rulesets(ctx context.Context, method, zoneID, path string, in any) (Ruleset, error) {
 	var out struct {
-		ID    string                       `json:"id"`
-		Rules []map[string]json.RawMessage `json:"rules"`
+		ID    string            `json:"id"`
+		Rules []json.RawMessage `json:"rules"`
 	}
 	if err := c.session.JSON(ctx, method, "zones/"+url.PathEscape(zoneID)+"/rulesets"+path, nil, in, &out); err != nil {
 		return Ruleset{}, err
 	}
 	set := Ruleset{ID: out.ID, Rules: make([]Rule, len(out.Rules))}
-	for i, r := range out.Rules {
-		set.Rules[i] = ruleOf(r)
+	for i, raw := range out.Rules {
+		set.Rules[i] = ruleOfRaw(raw)
 	}
 	return set, nil
 }
@@ -1003,7 +1011,7 @@ func (c *Client) EditRule(ctx context.Context, zoneID string, phase Phase, id st
 		return Ruleset{}, ErrGone
 	}
 	// Read anew, so that change cannot reach into the rule it is compared with.
-	next := ruleOf(set.Rules[i].fields)
+	next := ruleOfRaw(set.Rules[i].raw)
 	if err := change(&next); err != nil {
 		return Ruleset{}, err
 	}
@@ -1082,7 +1090,7 @@ func transformsOf(raw string) ([]ManagedTransform, error) {
 		Request  []transform `json:"managed_request_headers"`
 		Response []transform `json:"managed_response_headers"`
 	}
-	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+	if err := segjson.Unmarshal([]byte(raw), &out); err != nil {
 		return nil, err
 	}
 	list := make([]ManagedTransform, 0, len(out.Request)+len(out.Response))
@@ -1168,7 +1176,7 @@ func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, erro
 				Value json.RawMessage `json:"value"`
 			} `json:"actions"`
 		}
-		_ = json.Unmarshal([]byte(f.JSON.RawJSON()), &raw)
+		_ = segjson.Unmarshal([]byte(f.JSON.RawJSON()), &raw)
 		for _, a := range raw.Actions {
 			s := Setting{Name: a.ID, Value: string(a.Value)}
 			var word string
@@ -1176,9 +1184,9 @@ func (c *Client) PageRules(ctx context.Context, zoneID string) ([]PageRule, erro
 				URL    string `json:"url"`
 				Status int    `json:"status_code"`
 			}
-			if json.Unmarshal(a.Value, &word) == nil {
+			if segjson.Unmarshal(a.Value, &word) == nil {
 				s.Value = word
-			} else if json.Unmarshal(a.Value, &forward) == nil && forward.URL != "" {
+			} else if segjson.Unmarshal(a.Value, &forward) == nil && forward.URL != "" {
 				s.Value = strings.TrimSpace(strconv.Itoa(forward.Status) + " " + forward.URL)
 			}
 			r.Actions = append(r.Actions, s)

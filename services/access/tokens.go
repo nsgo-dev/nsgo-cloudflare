@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
@@ -85,7 +86,11 @@ func (c *Client) Tokens(ctx context.Context, accountID string) ([]ServiceToken, 
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

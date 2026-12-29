@@ -26,7 +26,11 @@ var dashboards = []struct {
 
 // ParseDashboardURL finds the place that an address of Cloudflare's dashboard, dash.cloudflare.com or one.dash.cloudflare.com, is about, and its account, empty when the address leaves that open. ok is false for any other address, and for a page the console has nothing like.
 func ParseDashboardURL(address string) (account string, place Place, ok bool) {
-	u, err := url.Parse(strings.TrimSpace(address))
+	trimmed := strings.TrimSpace(address)
+	if !strings.HasPrefix(trimmed, "https://") {
+		return "", Place{}, false
+	}
+	u, err := url.Parse(trimmed)
 	if err != nil || u.Scheme != "https" {
 		return "", Place{}, false
 	}

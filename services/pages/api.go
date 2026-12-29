@@ -485,7 +485,11 @@ func (c *Client) Projects(ctx context.Context, accountID string) ([]Project, err
 		var got struct {
 			Result []projectJSON `json:"result"`
 		}
-		if _, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))}, option.WithResponseBodyInto(&got)); err != nil {
+		var resp *http.Response
+		if _, err := c.projects.List(ctx, cfpages.ProjectListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(projectsPerPage))}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &got); err != nil {
 			return nil, err
 		}
 		before := len(list)
@@ -668,7 +672,11 @@ func (c *Client) Deployments(ctx context.Context, accountID, project string, env
 	var got struct {
 		Result []deploymentJSON `json:"result"`
 	}
-	if _, err := c.projects.Deployments.List(ctx, project, params, option.WithResponseBodyInto(&got)); err != nil {
+	var resp *http.Response
+	if _, err := c.projects.Deployments.List(ctx, project, params, option.WithResponseBodyInto(&resp)); err != nil {
+		return DeploymentPage{}, err
+	}
+	if err := session.Read(resp, &got); err != nil {
 		return DeploymentPage{}, err
 	}
 	out := DeploymentPage{Deployments: make([]Deployment, len(got.Result)), More: len(got.Result) >= deploymentsPerPage}
@@ -736,7 +744,11 @@ func (c *Client) Log(ctx context.Context, accountID, project, id string) (Log, e
 			} `json:"data"`
 		} `json:"result"`
 	}
-	if _, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&got)); err != nil {
+	var resp *http.Response
+	if _, err := c.projects.Deployments.History.Logs.Get(ctx, project, id, cfpages.ProjectDeploymentHistoryLogGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return Log{}, err
+	}
+	if err := session.Read(resp, &got); err != nil {
 		return Log{}, err
 	}
 	out := Log{Total: max(int(got.Result.Total), len(got.Result.Data))}

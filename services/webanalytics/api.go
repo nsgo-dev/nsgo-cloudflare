@@ -13,6 +13,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/rum"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -125,7 +126,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Site, error) {
 	for _, s := range found {
 		list = append(list, siteOf(&s))
 	}
-	slices.SortStableFunc(list, func(a, b Site) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Site) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 

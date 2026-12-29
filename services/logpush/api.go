@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -74,7 +75,7 @@ func (o Owner) Datasets() []Dataset {
 		}
 	}
 	slices.SortFunc(list, func(a, b Dataset) int {
-		return strings.Compare(strings.ToLower(a.String()), strings.ToLower(b.String()))
+		return input.CompareFold(a.String(), b.String())
 	})
 	return list
 }
@@ -231,7 +232,7 @@ func (c *Client) Jobs(ctx context.Context, o Owner) ([]Job, error) {
 	for i, j := range found {
 		list[i] = j.public()
 	}
-	slices.SortStableFunc(list, func(a, b Job) int { return strings.Compare(strings.ToLower(a.Title()), strings.ToLower(b.Title())) })
+	slices.SortStableFunc(list, func(a, b Job) int { return input.CompareFold(a.Title(), b.Title()) })
 	return list, nil
 }
 

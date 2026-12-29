@@ -17,7 +17,10 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -58,6 +61,19 @@ type Destination struct {
 	Protocol string
 	// fields are the destination as Cloudflare keeps it.
 	fields fields
+	raw    json.RawMessage
+}
+
+func (d Destination) rawFields() fields {
+	if d.fields != nil {
+		return d.fields
+	}
+	if len(d.raw) == 0 {
+		return nil
+	}
+	var f fields
+	_ = segjson.Unmarshal(d.raw, &f)
+	return f
 }
 
 // App is an application Access guards.
@@ -86,6 +102,19 @@ type App struct {
 	Audience         string
 	Created, Updated time.Time
 	fields           fields
+	raw              json.RawMessage
+}
+
+func (a App) rawFields() fields {
+	if a.fields != nil {
+		return a.fields
+	}
+	if len(a.raw) == 0 {
+		return nil
+	}
+	var f fields
+	_ = segjson.Unmarshal(a.raw, &f)
+	return f
 }
 
 // Label is the application's name, or without one its address or ID.
@@ -127,14 +156,14 @@ func (a App) Settings() []Setting {
 	if a.Type == SaaS && a.Editable() {
 		hidden = append([]string{"saas_app"}, hidden...)
 	}
-	list := a.fields.settings(hidden...)
+	list := a.rawFields().settings(hidden...)
 	if a.Type == SaaS && a.Editable() {
 		for _, s := range a.SignOn.fields.settings(shownSignOn...) {
 			list = append(list, Setting{"saas_app." + s.Name, s.Value})
 		}
 	}
 	for i, d := range a.Destinations {
-		for _, s := range d.fields.settings(shownDestination...) {
+		for _, s := range d.rawFields().settings(shownDestination...) {
 			list = append(list, Setting{"destinations[" + strconv.Itoa(i) + "]." + s.Name, s.Value})
 		}
 	}
@@ -152,11 +181,41 @@ type fields map[string]json.RawMessage
 // get decodes the field name into v, and leaves v alone when it is absent, null or of another type.
 func (f fields) get(name string, v any) {
 	if raw, ok := f[name]; ok {
-		_ = json.Unmarshal(raw, v)
+		_ = segjson.Unmarshal(raw, v)
 	}
 }
 
-func (f fields) set(name string, v any) { f[name], _ = json.Marshal(v) }
+func (f fields) text(name string) string {
+	if raw, ok := f[name]; ok {
+		var s string
+		if segjson.Unmarshal(raw, &s) == nil {
+			return s
+		}
+	}
+	return ""
+}
+
+func (f fields) flag(name string, def bool) bool {
+	if raw, ok := f[name]; ok {
+		b := def
+		if segjson.Unmarshal(raw, &b) == nil {
+			return b
+		}
+	}
+	return def
+}
+
+func (f fields) integer(name string) int {
+	if raw, ok := f[name]; ok {
+		var n int
+		if segjson.Unmarshal(raw, &n) == nil {
+			return n
+		}
+	}
+	return 0
+}
+
+func (f fields) set(name string, v any) { f[name], _ = segjson.Marshal(v) }
 
 // setOrDrop is set for text whose absence means the default.
 func (f fields) setOrDrop(name, v string) {
@@ -201,32 +260,39 @@ func settingsOf(list []Setting, name string, raw json.RawMessage) []Setting {
 	if last == "authentication" || last == "private_key" || slices.ContainsFunc([]string{"secret", "password", "token"}, func(s string) bool { return strings.HasSuffix(last, s) }) {
 		return list
 	}
-	var object fields
-	if json.Unmarshal(raw, &object) == nil && object != nil {
-		for _, k := range slices.Sorted(maps.Keys(object)) {
-			list = settingsOf(list, name+"."+k, object[k])
-		}
+	switch r := gjson.ParseBytes(raw); {
+	case r.Type == gjson.Null:
 		return list
-	}
-	var items []json.RawMessage
-	if json.Unmarshal(raw, &items) == nil && items != nil {
-		var words []string
-		if json.Unmarshal(raw, &words) == nil {
-			if len(words) > 0 {
-				list = append(list, Setting{name, strings.Join(words, ", ")})
+	case r.IsObject():
+		var object fields
+		if segjson.Unmarshal(raw, &object) == nil && object != nil {
+			for _, k := range slices.Sorted(maps.Keys(object)) {
+				list = settingsOf(list, name+"."+k, object[k])
 			}
 			return list
 		}
-		for i, item := range items {
-			list = settingsOf(list, name+"["+strconv.Itoa(i)+"]", item)
+	case r.IsArray():
+		var items []json.RawMessage
+		if segjson.Unmarshal(raw, &items) == nil && items != nil {
+			var words []string
+			if segjson.Unmarshal(raw, &words) == nil {
+				if len(words) > 0 {
+					list = append(list, Setting{name, strings.Join(words, ", ")})
+				}
+				return list
+			}
+			for i, item := range items {
+				list = settingsOf(list, name+"["+strconv.Itoa(i)+"]", item)
+			}
+			return list
 		}
-		return list
+	case r.Type == gjson.String:
+		if r.Str == "" || r.Str == "null" {
+			return list
+		}
+		return append(list, Setting{name, r.Str})
 	}
 	value := string(raw)
-	var text string
-	if json.Unmarshal(raw, &text) == nil {
-		value = text
-	}
 	if value == "" || value == "null" {
 		return list
 	}
@@ -234,15 +300,12 @@ func settingsOf(list []Setting, name string, raw json.RawMessage) []Setting {
 }
 
 func destinationOf(f fields) Destination {
-	d := Destination{Type: Public, fields: f}
-	f.get("type", &d.Type)
+	d := Destination{Type: cmp.Or(f.text("type"), Public), fields: f, Ports: f.text("port_range"), Protocol: f.text("l4_protocol")}
 	for _, name := range []string{"uri", "hostname", "cidr", "worker_id", "mcp_server_id"} {
-		if d.Address == "" {
-			f.get(name, &d.Address)
+		if d.Address = f.text(name); d.Address != "" {
+			break
 		}
 	}
-	f.get("port_range", &d.Ports)
-	f.get("l4_protocol", &d.Protocol)
 	return d
 }
 
@@ -257,7 +320,8 @@ func isRange(text string) bool {
 
 // body is d as Cloudflare takes it.
 func (d Destination) body() fields {
-	f := d.fields.writable()
+	orig := d.rawFields()
+	f := orig.writable()
 	switch d.Type {
 	case Public:
 		f.set("type", d.Type)
@@ -269,7 +333,7 @@ func (d Destination) body() fields {
 		f.set("type", d.Type)
 	case Private:
 		f.set("type", Private)
-		if d.Address != destinationOf(d.fields).Address {
+		if d.Address != destinationOf(orig).Address {
 			delete(f, "hostname")
 			delete(f, "cidr")
 			name := "hostname"
@@ -286,17 +350,21 @@ func (d Destination) body() fields {
 
 func appOf(f fields) App {
 	// Being in the App Launcher is the default.
-	a := App{Launcher: true, fields: f, Created: f.time("created_at"), Updated: f.time("updated_at")}
-	f.get("id", &a.ID)
-	f.get("name", &a.Name)
-	f.get("type", &a.Type)
-	f.get("domain", &a.Domain)
-	f.get("aud", &a.Audience)
-	f.get("session_duration", &a.Session)
+	a := App{
+		ID:           f.text("id"),
+		Name:         f.text("name"),
+		Type:         f.text("type"),
+		Domain:       f.text("domain"),
+		Audience:     f.text("aud"),
+		Session:      f.text("session_duration"),
+		AutoRedirect: f.flag("auto_redirect_to_identity", false),
+		Launcher:     f.flag("app_launcher_visible", true),
+		Logo:         f.text("logo_url"),
+		Created:      f.time("created_at"),
+		Updated:      f.time("updated_at"),
+		fields:       f,
+	}
 	f.get("allowed_idps", &a.LoginMethods)
-	f.get("auto_redirect_to_identity", &a.AutoRedirect)
-	f.get("app_launcher_visible", &a.Launcher)
-	f.get("logo_url", &a.Logo)
 	if a.Type == SaaS {
 		var on fields
 		f.get("saas_app", &on)
@@ -304,8 +372,11 @@ func appOf(f fields) App {
 	}
 	var destinations, policies []fields
 	f.get("destinations", &destinations)
-	for _, d := range destinations {
-		a.Destinations = append(a.Destinations, destinationOf(d))
+	if len(destinations) > 0 {
+		a.Destinations = make([]Destination, len(destinations))
+		for i, d := range destinations {
+			a.Destinations[i] = destinationOf(d)
+		}
 	}
 	if a.Type == SelfHosted && len(a.Destinations) == 0 {
 		// Applications from before destinations have only their domains.
@@ -313,15 +384,21 @@ func appOf(f fields) App {
 		if f.get("self_hosted_domains", &domains); len(domains) == 0 && a.Domain != "" {
 			domains = []string{a.Domain}
 		}
-		for _, d := range domains {
-			a.Destinations = append(a.Destinations, Destination{Type: Public, Address: d})
+		if len(domains) > 0 {
+			a.Destinations = make([]Destination, len(domains))
+			for i, d := range domains {
+				a.Destinations[i] = Destination{Type: Public, Address: d}
+			}
 		}
 	}
 	f.get("policies", &policies)
-	for _, p := range policies {
-		a.Policies = append(a.Policies, policyOf(p))
+	if len(policies) > 0 {
+		a.Policies = make([]Policy, len(policies))
+		for i, p := range policies {
+			a.Policies[i] = policyOf(p)
+		}
+		slices.SortStableFunc(a.Policies, func(a, b Policy) int { return cmp.Compare(a.Precedence, b.Precedence) })
 	}
-	slices.SortStableFunc(a.Policies, func(a, b Policy) int { return cmp.Compare(a.Precedence, b.Precedence) })
 	return a
 }
 
@@ -341,7 +418,7 @@ func policyIDs(list []Policy) []string {
 
 // body is a as Cloudflare takes it, without its policies.
 func (a App) body() fields {
-	f := a.fields.writable("id", "uid", "aud", "created_at", "updated_at", "policies", "self_hosted_domains")
+	f := a.rawFields().writable("id", "uid", "aud", "created_at", "updated_at", "policies", "self_hosted_domains")
 	f.set("name", a.Name)
 	f.set("type", cmp.Or(a.Type, SelfHosted))
 	f.set("app_launcher_visible", a.Launcher)
@@ -434,12 +511,19 @@ func refusedAs(err error, reason string) bool {
 const pageSize = 100
 
 // allFields reads every page as the API wrote it, since the SDK's union types know only some settings and rules and use heavy reflection. A page that starts over is the end too.
-func allFields(ctx context.Context, fetch func(page int64, dst any) error) ([]fields, error) {
+func allFields(ctx context.Context, fetch func(page int64) (*http.Response, error)) ([]fields, error) {
 	var list []fields
 	var seen map[string]struct{}
 	for pageNum := int64(1); ; pageNum++ {
 		if err := ctx.Err(); err != nil {
 			return nil, err
+		}
+		resp, err := fetch(pageNum)
+		if err != nil {
+			return nil, err
+		}
+		if resp == nil {
+			break
 		}
 		var page struct {
 			Result []fields `json:"result"`
@@ -448,7 +532,7 @@ func allFields(ctx context.Context, fetch func(page int64, dst any) error) ([]fi
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if err := fetch(pageNum, &page); err != nil {
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -480,7 +564,7 @@ func allFields(ctx context.Context, fetch func(page int64, dst any) error) ([]fi
 }
 
 func byName[T any](list []T, name func(T) string) []T {
-	slices.SortStableFunc(list, func(a, b T) int { return strings.Compare(strings.ToLower(name(a)), strings.ToLower(name(b))) })
+	slices.SortStableFunc(list, func(a, b T) int { return input.CompareFold(name(a), name(b)) })
 	return list
 }
 
@@ -492,18 +576,148 @@ func path(accountID, kind string, id ...string) string {
 	return p
 }
 
+type wireDestination struct {
+	Type        string `json:"type"`
+	URI         string `json:"uri"`
+	Hostname    string `json:"hostname"`
+	CIDR        string `json:"cidr"`
+	WorkerID    string `json:"worker_id"`
+	MCPServerID string `json:"mcp_server_id"`
+	PortRange   string `json:"port_range"`
+	L4Protocol  string `json:"l4_protocol"`
+}
+
+func destinationOfRaw(raw json.RawMessage) Destination {
+	var w wireDestination
+	_ = segjson.Unmarshal(raw, &w)
+	return Destination{
+		Type:     cmp.Or(w.Type, Public),
+		Address:  cmp.Or(w.URI, w.Hostname, w.CIDR, w.WorkerID, w.MCPServerID),
+		Ports:    w.PortRange,
+		Protocol: w.L4Protocol,
+		raw:      raw,
+	}
+}
+
+type wireApp struct {
+	ID                string            `json:"id"`
+	Name              string            `json:"name"`
+	Type              string            `json:"type"`
+	Domain            string            `json:"domain"`
+	Aud               string            `json:"aud"`
+	SessionDuration   string            `json:"session_duration"`
+	AllowedIdps       []string          `json:"allowed_idps"`
+	AutoRedirect      bool              `json:"auto_redirect_to_identity"`
+	LauncherVisible   *bool             `json:"app_launcher_visible"`
+	LogoURL           string            `json:"logo_url"`
+	SaaSApp           json.RawMessage   `json:"saas_app"`
+	Destinations      []json.RawMessage `json:"destinations"`
+	SelfHostedDomains []string          `json:"self_hosted_domains"`
+	Policies          []json.RawMessage `json:"policies"`
+	CreatedAt         time.Time         `json:"created_at"`
+	UpdatedAt         time.Time         `json:"updated_at"`
+}
+
+func appOfRaw(raw json.RawMessage) App {
+	var w wireApp
+	_, _ = segjson.Parse(raw, &w, segjson.DontCopyRawMessage)
+	a := App{
+		ID:           w.ID,
+		Name:         w.Name,
+		Type:         w.Type,
+		Domain:       w.Domain,
+		Audience:     w.Aud,
+		Session:      w.SessionDuration,
+		LoginMethods: w.AllowedIdps,
+		AutoRedirect: w.AutoRedirect,
+		Launcher:     w.LauncherVisible == nil || *w.LauncherVisible,
+		Logo:         w.LogoURL,
+		Created:      w.CreatedAt,
+		Updated:      w.UpdatedAt,
+		raw:          raw,
+	}
+	if a.Type == SaaS && len(w.SaaSApp) > 0 {
+		var on fields
+		_ = segjson.Unmarshal(w.SaaSApp, &on)
+		a.SignOn = signOnOf(on)
+	}
+	if len(w.Destinations) > 0 {
+		a.Destinations = make([]Destination, len(w.Destinations))
+		for i, d := range w.Destinations {
+			a.Destinations[i] = destinationOfRaw(d)
+		}
+	}
+	if a.Type == SelfHosted && len(a.Destinations) == 0 {
+		domains := w.SelfHostedDomains
+		if len(domains) == 0 && a.Domain != "" {
+			domains = []string{a.Domain}
+		}
+		if len(domains) > 0 {
+			a.Destinations = make([]Destination, len(domains))
+			for i, d := range domains {
+				a.Destinations[i] = Destination{Type: Public, Address: d}
+			}
+		}
+	}
+	if len(w.Policies) > 0 {
+		a.Policies = make([]Policy, len(w.Policies))
+		for i, p := range w.Policies {
+			a.Policies[i] = policyOfRaw(p)
+		}
+		slices.SortStableFunc(a.Policies, func(a, b Policy) int { return cmp.Compare(a.Precedence, b.Precedence) })
+	}
+	return a
+}
+
 // Apps returns the account's applications by name.
 func (c *Client) Apps(ctx context.Context, accountID string) ([]App, error) {
-	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(dst))
-		return err
-	})
-	if err != nil {
-		return nil, err
+	var list []App
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var resp *http.Response
+		if _, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		var page struct {
+			Result []json.RawMessage `json:"result"`
+			Info   struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]App, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for _, raw := range page.Result {
+			a := appOfRaw(raw)
+			if seen != nil {
+				if _, dup := seen[a.ID]; dup {
+					continue
+				}
+				seen[a.ID] = struct{}{}
+			}
+			list = append(list, a)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]App, len(found))
-	for i, f := range found {
-		list[i] = appOf(f)
+	if list == nil {
+		list = []App{}
 	}
 	return byName(list, App.Label), nil
 }
@@ -519,7 +733,7 @@ func (c *Client) App(ctx context.Context, accountID, id string) (App, error) {
 
 // CreateApp adds an application of a's type, SelfHosted when it names none, and its policies: reusable ones by their IDs, and those without an ID as the application's own. The first public destination of a self-hosted one is its primary address. The answer for a SaaS application with OIDC has the client secret, which Cloudflare never gives again.
 func (c *Client) CreateApp(ctx context.Context, accountID string, a App) (App, error) {
-	a.Type, a.fields, a.SignOn.fields = cmp.Or(a.Type, SelfHosted), nil, nil
+	a.Type, a.fields, a.raw, a.SignOn.fields = cmp.Or(a.Type, SelfHosted), nil, nil, nil
 	if !a.Editable() {
 		return App{}, notEditable(a)
 	}

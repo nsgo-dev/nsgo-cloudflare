@@ -149,7 +149,11 @@ func (c *Client) Locations(ctx context.Context, accountID string) ([]Location, e
 	var page struct {
 		Result []fields `json:"result"`
 	}
-	if _, err := c.locations.List(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.locations.List(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Location, len(page.Result))

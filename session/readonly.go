@@ -1,12 +1,13 @@
 package session
 
 import (
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"regexp"
 	"strings"
+
+	segjson "github.com/segmentio/encoding/json"
 )
 
 // ErrReadOnly is a request that a session with Config.ReadOnly did not send, since it is not known to change nothing.
@@ -75,7 +76,7 @@ func decodes(req *http.Request, v any) bool {
 	}
 	defer body.Close()
 	data, err := io.ReadAll(body)
-	return err == nil && json.Unmarshal(data, v) == nil
+	return err == nil && segjson.Unmarshal(data, v) == nil
 }
 
 var (

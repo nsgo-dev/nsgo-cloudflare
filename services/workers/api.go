@@ -129,7 +129,11 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Script, error) {
 			LastDeployedFrom  string    `json:"last_deployed_from"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list, tags := make([]Script, len(page.Result)), make(map[string]string, len(page.Result))

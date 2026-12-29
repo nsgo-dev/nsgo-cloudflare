@@ -157,7 +157,11 @@ func (c *Client) Devices(ctx context.Context, accountID string, q Query, cursor 
 			Cursor string `json:"cursor"`
 		} `json:"result_info"`
 	}
-	if _, err := c.devices.List(ctx, params, option.WithResponseBodyInto(&got)); err != nil {
+	var resp *http.Response
+	if _, err := c.devices.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		return Page{}, err
+	}
+	if err := session.Read(resp, &got); err != nil {
 		return Page{}, err
 	}
 	page := Page{Devices: make([]Device, len(got.Result))}
@@ -225,7 +229,11 @@ func (c *Client) Registrations(ctx context.Context, accountID, deviceID string) 
 				TotalCount int    `json:"total_count"`
 			} `json:"result_info"`
 		}
-		if _, err := c.registrations.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.registrations.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

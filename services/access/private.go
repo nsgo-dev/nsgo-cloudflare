@@ -27,7 +27,7 @@ func withPrivates(list, privates []Destination) []Destination {
 func keys(list []Destination) []string {
 	out := make([]string, len(list))
 	for i, d := range list {
-		out[i] = strings.Join([]string{d.Address, d.Ports, d.Protocol, string(d.fields["vnet_id"])}, " ")
+		out[i] = strings.Join([]string{d.Address, d.Ports, d.Protocol, string(d.rawFields()["vnet_id"])}, " ")
 	}
 	return out
 }

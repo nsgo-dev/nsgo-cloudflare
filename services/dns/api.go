@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -70,6 +71,36 @@ func NewClient(s *session.Session) *Client {
 	return &Client{session: s, records: cfdns.NewRecordService(s.Options()...), dnssec: cfdns.NewDNSSECService(s.Options()...), settings: cfdns.NewSettingZoneService(s.Options()...)}
 }
 
+// listRecordJSON decodes a DNS record for List without allocating a settings map per record.
+type listRecordJSON struct {
+	ID        string          `json:"id"`
+	Type      string          `json:"type"`
+	Name      string          `json:"name"`
+	Content   string          `json:"content"`
+	TTL       float64         `json:"ttl"`
+	Priority  float64         `json:"priority"`
+	Proxied   bool            `json:"proxied"`
+	Proxiable bool            `json:"proxiable"`
+	Comment   string          `json:"comment"`
+	Modified  time.Time       `json:"modified_on"`
+	Data      json.RawMessage `json:"data"`
+	Tags      []string        `json:"tags"`
+	Settings  struct {
+		FlattenCNAME bool `json:"flatten_cname"`
+		IPv4Only     bool `json:"ipv4_only"`
+		IPv6Only     bool `json:"ipv6_only"`
+	} `json:"settings"`
+}
+
+func (r *listRecordJSON) record() Record {
+	record := Record{ID: r.ID, Type: r.Type, Name: r.Name, Content: r.Content, TTL: int(r.TTL), Priority: int(r.Priority),
+		Proxied: r.Proxied, Proxiable: r.Proxiable, Comment: r.Comment, Tags: r.Tags, Flatten: r.Settings.FlattenCNAME, IPv4Only: r.Settings.IPv4Only, IPv6Only: r.Settings.IPv6Only, Modified: r.Modified}
+	if read := structures[record.Type]; read != nil {
+		record.Data = read(r.Data)
+	}
+	return record
+}
+
 // recordJSON decodes a DNS record directly without the SDK's 19-variant union reflection.
 type recordJSON struct {
 	ID        string          `json:"id"`
@@ -113,14 +144,18 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
-			Result []recordJSON `json:"result"`
+			Result []listRecordJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
 		params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(perPage)}
-		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -200,7 +235,11 @@ func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, e
 	var made struct {
 		Result recordJSON `json:"result"`
 	}
-	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&made), session.Once()); err != nil {
+	var resp *http.Response
+	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&resp), session.Once()); err != nil {
+		return Record{}, err
+	}
+	if err := session.Read(resp, &made); err != nil {
 		return Record{}, err
 	}
 	return made.Result.record(), nil
@@ -211,7 +250,11 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	var now struct {
 		Result recordJSON `json:"result"`
 	}
-	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&now)); err != nil {
+	var resp *http.Response
+	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return Record{}, err
+	}
+	if err := session.Read(resp, &now); err != nil {
 		return Record{}, err
 	}
 	was := now.Result.record()
@@ -244,7 +287,11 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 	var changed struct {
 		Result recordJSON `json:"result"`
 	}
-	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&changed)); err != nil {
+	var editResp *http.Response
+	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&editResp)); err != nil {
+		return Record{}, err
+	}
+	if err := session.Read(editResp, &changed); err != nil {
 		return Record{}, err
 	}
 	return changed.Result.record(), nil

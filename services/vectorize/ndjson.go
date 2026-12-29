@@ -11,6 +11,10 @@ import (
 	"net/http"
 	"net/url"
 
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -25,15 +29,15 @@ const (
 
 // Encode writes vectors as newline-delimited JSON, for Insert and Upsert.
 func Encode(vectors ...Vector) ([]byte, error) {
-	var b bytes.Buffer
-	lines := json.NewEncoder(&b)
-	lines.SetEscapeHTML(false)
+	var b []byte
 	for _, v := range vectors {
-		if err := lines.Encode(v); err != nil {
+		var err error
+		if b, err = segjson.Append(b, v, segjson.SortMapKeys); err != nil {
 			return nil, err
 		}
+		b = append(b, '\n')
 	}
-	return b.Bytes(), nil
+	return b, nil
 }
 
 // Problem is why a line of NDJSON is no vector an index takes.
@@ -102,7 +106,7 @@ func Check(ctx context.Context, r io.Reader, dimensions int) (vectors int, err e
 	err = lines(ctx, r, func(n int, line []byte) error {
 		var v Vector
 		bad := &LineError{Line: n}
-		if json.Unmarshal(line, &v) != nil {
+		if segjson.Unmarshal(line, &v) != nil {
 			bad.Problem = NotVector
 			return bad
 		}
@@ -117,7 +121,7 @@ func Check(ctx context.Context, r io.Reader, dimensions int) (vectors int, err e
 			bad.Problem = LongNamespace
 		case len(v.Values) != dimensions:
 			bad.Problem = WrongSize
-		case metadata != nil && metadata[0] != '{':
+		case metadata != nil && !gjson.ParseBytes(metadata).IsObject():
 			bad.Problem = NotVector
 		case size(metadata) > MaxMetadata:
 			bad.Problem = LongMetadata
@@ -132,11 +136,10 @@ func Check(ctx context.Context, r io.Reader, dimensions int) (vectors int, err e
 
 // size is how long raw is without spaces.
 func size(raw json.RawMessage) int {
-	var b bytes.Buffer
-	if json.Compact(&b, raw) != nil {
+	if !gjson.ValidBytes(raw) {
 		return len(raw)
 	}
-	return b.Len()
+	return len(pretty.Ugly(raw))
 }
 
 // Written is what is on its way into an index.
@@ -179,7 +182,7 @@ func (c *Client) write(ctx context.Context, path string, ndjson io.Reader, sent 
 				MutationID string `json:"mutationId"`
 			} `json:"result"`
 		}
-		if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil {
+		if err := segjson.NewDecoder(resp.Body).Decode(&answer); err != nil {
 			return fmt.Errorf("reading Cloudflare's answer: %w", err)
 		}
 		if !answer.Success {

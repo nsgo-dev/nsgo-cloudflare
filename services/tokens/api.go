@@ -309,13 +309,17 @@ func (c *Client) List(ctx context.Context, owner Owner) ([]Token, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
+		var resp *http.Response
 		var err error
 		if owner == User {
-			_, err = c.users.List(ctx, user.TokenListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&page))
+			_, err = c.users.List(ctx, user.TokenListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&resp))
 		} else {
-			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: sdk.String(owner.AccountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&page))
+			_, err = c.accounts.List(ctx, accounts.TokenListParams{AccountID: sdk.String(owner.AccountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(float64(pageSize)), IncludeExpired: sdk.Bool(true)}, option.WithResponseBodyInto(&resp))
 		}
 		if err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -539,7 +543,11 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Place, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := svc.List(ctx, q, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := svc.List(ctx, q, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

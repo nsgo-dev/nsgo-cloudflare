@@ -18,6 +18,8 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/leaked_credential_checks"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -146,34 +148,44 @@ type Ruleset struct {
 
 func object(raw json.RawMessage) map[string]json.RawMessage {
 	m := map[string]json.RawMessage{}
-	_ = json.Unmarshal(raw, &m)
+	_ = segjson.Unmarshal(raw, &m)
 	return m
 }
 
 func encode(v any) json.RawMessage {
-	raw, _ := json.Marshal(v)
+	raw, _ := segjson.Marshal(v)
 	return raw
 }
 
 func ruleOf(fields map[string]json.RawMessage) Rule {
 	r := Rule{Enabled: true, fields: fields}
 	if raw := fields["id"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.ID)
+		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
+			r.ID = res.Str
+		}
 	}
 	if raw := fields["description"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Description)
+		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
+			r.Description = res.Str
+		}
 	}
 	if raw := fields["expression"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Expression)
+		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
+			r.Expression = res.Str
+		}
 	}
 	if raw := fields["action"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Action)
+		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
+			r.Action = res.Str
+		}
 	}
 	if raw := fields["enabled"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Enabled)
+		if res := gjson.ParseBytes(raw); res.Type == gjson.True || res.Type == gjson.False {
+			r.Enabled = res.Bool()
+		}
 	}
 	if raw := fields["last_updated"]; len(raw) > 0 {
-		_ = json.Unmarshal(raw, &r.Modified)
+		_ = segjson.Unmarshal(raw, &r.Modified)
 	}
 	if r.Action == SkipRules {
 		var params struct {
@@ -181,8 +193,8 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			Phases, Products []string
 		}
 		logging := struct{ Enabled bool }{true}
-		_ = json.Unmarshal(fields["action_parameters"], &params)
-		_ = json.Unmarshal(fields["logging"], &logging)
+		_ = segjson.Unmarshal(fields["action_parameters"], &params)
+		_ = segjson.Unmarshal(fields["logging"], &logging)
 		r.Skip = Skip{Rest: params.Ruleset == "current", Phases: params.Phases, Products: params.Products, Quiet: !logging.Enabled}
 	}
 	if raw, ok := fields["ratelimit"]; ok {
@@ -196,7 +208,7 @@ func ruleOf(fields map[string]json.RawMessage) Rule {
 			Counting        string   `json:"counting_expression"`
 			OriginOnly      bool     `json:"requests_to_origin"`
 		}
-		_ = json.Unmarshal(raw, &l)
+		_ = segjson.Unmarshal(raw, &l)
 		r.Limit = &RateLimit{Requests: l.Requests, Score: l.Score, ScoreHeader: l.ScoreHeader, Period: time.Duration(l.Period) * time.Second, Timeout: time.Duration(l.Timeout) * time.Second, Characteristics: l.Characteristics, Counting: l.Counting, OriginOnly: l.OriginOnly}
 	}
 	return r
@@ -506,7 +518,11 @@ func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, 
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

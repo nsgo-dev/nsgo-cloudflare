@@ -1,12 +1,14 @@
 package flagship
 
 import (
-	"bytes"
 	"encoding/json"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 )
@@ -89,7 +91,7 @@ type condition struct {
 
 func ruleOf(fields map[string]json.RawMessage) (Rule, error) {
 	r := Rule{fields: fields}
-	_ = json.Unmarshal(fields["serve_variation"], &r.Serve)
+	_ = segjson.Unmarshal(fields["serve_variation"], &r.Serve)
 	var err error
 	if r.Conditions, err = conditionsOf(fields["conditions"]); err != nil {
 		return Rule{}, err
@@ -99,11 +101,11 @@ func ruleOf(fields map[string]json.RawMessage) (Rule, error) {
 }
 
 func rolloutOf(raw json.RawMessage) (*Rollout, error) {
-	if len(raw) == 0 || string(raw) == "null" {
+	if len(raw) == 0 || gjson.ParseBytes(raw).Type == gjson.Null {
 		return nil, nil
 	}
 	r := &Rollout{}
-	return r, json.Unmarshal(raw, r)
+	return r, segjson.Unmarshal(raw, r)
 }
 
 func conditionsOf(raw json.RawMessage) ([]Condition, error) {
@@ -111,7 +113,7 @@ func conditionsOf(raw json.RawMessage) ([]Condition, error) {
 		return nil, nil
 	}
 	var found []condition
-	if err := json.Unmarshal(raw, &found); err != nil {
+	if err := segjson.Unmarshal(raw, &found); err != nil {
 		return nil, err
 	}
 	return public(found)
@@ -127,9 +129,7 @@ func public(list []condition) ([]Condition, error) {
 		one := Condition{Attribute: c.Attribute, Operator: c.Operator, Logic: c.Logic, Clauses: clauses}
 		if len(c.Value) > 0 {
 			// A number keeps all of its digits, which an ID may need.
-			d := json.NewDecoder(bytes.NewReader(c.Value))
-			d.UseNumber()
-			if err := d.Decode(&one.Value); err != nil {
+			if _, err := segjson.Parse(c.Value, &one.Value, segjson.UseNumber); err != nil {
 				return nil, err
 			}
 		}
@@ -146,7 +146,7 @@ func private(list []Condition) []condition {
 			all[i].Clauses = private(c.Clauses)
 			continue
 		}
-		all[i].Value, _ = json.Marshal(c.Value)
+		all[i].Value, _ = segjson.Marshal(c.Value)
 	}
 	return all
 }
@@ -218,9 +218,10 @@ func scalar(o Operator, text string) (any, bool) {
 	if isText(o) {
 		return text, true
 	}
-	var quoted string
-	if text[0] == '"' && json.Unmarshal([]byte(text), &quoted) == nil {
-		return quoted, true
+	if gjson.Valid(text) {
+		if r := gjson.Parse(text); r.Type == gjson.String {
+			return r.Str, true
+		}
 	}
 	if v, ok := literal(text); ok {
 		return v, true
@@ -231,11 +232,16 @@ func scalar(o Operator, text string) (any, bool) {
 // literal reads the boolean or number text is.
 func literal(text string) (any, bool) {
 	text = input.Narrow(text)
-	if text == "true" || text == "false" {
-		return text == "true", true
+	if !gjson.Valid(text) {
+		return nil, false
 	}
-	if number := json.Number(text); json.Valid([]byte(text)) && strings.Trim(text, "+-.0123456789eE") == "" {
-		return number, true
+	switch r := gjson.Parse(text); r.Type {
+	case gjson.True:
+		return true, true
+	case gjson.False:
+		return false, true
+	case gjson.Number:
+		return json.Number(text), true
 	}
 	return nil, false
 }
@@ -254,7 +260,7 @@ func ValueText(o Operator, v any) string {
 	case string:
 		_, is := literal(v)
 		if !isText(o) && (is || v == "" || strings.HasPrefix(v, `"`) || strings.TrimSpace(v) != v || isList(o) && len(words(v)) > 1) {
-			data, _ := json.Marshal(v)
+			data, _ := segjson.Marshal(v)
 			return string(data)
 		}
 		return v
@@ -263,6 +269,6 @@ func ValueText(o Operator, v any) string {
 	case bool:
 		return strconv.FormatBool(v)
 	}
-	data, _ := json.Marshal(v)
+	data, _ := segjson.Marshal(v)
 	return string(data)
 }

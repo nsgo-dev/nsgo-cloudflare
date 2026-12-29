@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
@@ -28,12 +29,13 @@ type List struct {
 
 // Lists returns the account's Zero Trust lists by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
-	found, err := allFields(ctx, func(page int64, dst any) error {
+	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
 		if page > 1 {
-			return nil // Cloudflare gives all of them at once.
+			return nil, nil // Cloudflare gives all of them at once.
 		}
-		_, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(dst))
-		return err
+		var resp *http.Response
+		_, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp))
+		return resp, err
 	})
 	if err != nil {
 		return nil, err
@@ -57,12 +59,13 @@ type Posture struct {
 
 // Postures returns the account's device posture checks by name.
 func (c *Client) Postures(ctx context.Context, accountID string) ([]Posture, error) {
-	found, err := allFields(ctx, func(page int64, dst any) error {
+	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
 		if page > 1 {
-			return nil // Cloudflare gives all of them at once.
+			return nil, nil // Cloudflare gives all of them at once.
 		}
-		_, err := c.postures.List(ctx, zero_trust.DevicePostureListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(dst))
-		return err
+		var resp *http.Response
+		_, err := c.postures.List(ctx, zero_trust.DevicePostureListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp))
+		return resp, err
 	})
 	if err != nil {
 		return nil, err

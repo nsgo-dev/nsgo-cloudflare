@@ -159,7 +159,7 @@ func (q Query) needle() *needle {
 }
 
 func (q Query) filters() []filter {
-	out := []filter{}
+	out := make([]filter, 0, len(q.Filters))
 	for _, f := range q.Filters {
 		typ := "number"
 		switch f.Value.(type) {

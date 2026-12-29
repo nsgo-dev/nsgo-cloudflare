@@ -16,8 +16,13 @@ func Write(w io.Writer, columns []string, rows iter.Seq[[]string]) error {
 	if err := out.Write(columns); err != nil {
 		return err
 	}
+	cells := make([]string, 0, len(columns))
 	for row := range rows {
-		cells := make([]string, len(row))
+		if cap(cells) < len(row) {
+			cells = make([]string, len(row))
+		} else {
+			cells = cells[:len(row)]
+		}
 		for i, cell := range row {
 			cells[i] = Harmless(cell)
 		}
@@ -31,8 +36,20 @@ func Write(w io.Writer, columns []string, rows iter.Seq[[]string]) error {
 
 // Harmless keeps a spreadsheet from running a cell: what a list holds may be other people's choice, and a cell that begins like a formula would run as the file opens.
 func Harmless(cell string) string {
+	if cell == "" {
+		return ""
+	}
+	if b := cell[0]; b > ' ' && b < 0x80 {
+		if b == '=' || b == '+' || b == '-' || b == '@' {
+			return "'" + cell
+		}
+		return cell
+	}
+	if cell[0] == '\t' || cell[0] == '\r' || cell[0] == '\n' {
+		return "'" + cell
+	}
 	first, _ := utf8.DecodeRuneInString(strings.TrimSpace(cell))
-	if strings.HasPrefix(cell, "\t") || strings.HasPrefix(cell, "\r") || strings.HasPrefix(cell, "\n") || strings.ContainsRune("=+-@＝＋－＠", first) {
+	if strings.ContainsRune("=+-@＝＋－＠", first) {
 		return "'" + cell
 	}
 	return cell

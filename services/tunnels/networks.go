@@ -3,6 +3,7 @@ package tunnels
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
@@ -98,7 +99,11 @@ func (c *Client) PrivateRoutes(ctx context.Context, accountID, tunnelID string) 
 			} `json:"result_info"`
 		}
 		params := zero_trust.NetworkRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(1000.0)}
-		if _, err := c.networks.routes.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.networks.routes.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -163,7 +168,11 @@ func (c *Client) PrivateRoutes(ctx context.Context, accountID, tunnelID string) 
 			} `json:"result_info"`
 		}
 		params := zero_trust.NetworkHostnameRouteListParams{AccountID: sdk.String(accountID), TunnelID: sdk.String(tunnelID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(1000.0)}
-		if _, err := c.networks.hostnames.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.networks.hostnames.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -319,7 +328,11 @@ func (c *Client) VirtualNetworks(ctx context.Context, accountID string) ([]Virtu
 			} `json:"result_info"`
 		}
 		params := zero_trust.NetworkVirtualNetworkListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(1000))}
-		if _, err := c.networks.virtual.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.networks.virtual.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

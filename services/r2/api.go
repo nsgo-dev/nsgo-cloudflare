@@ -192,7 +192,11 @@ func (c *Client) Bucket(ctx context.Context, accountID string, bucket Ref) (Buck
 	var got struct {
 		Result bucketJSON `json:"result"`
 	}
-	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&got))...); err != nil {
+	var resp *http.Response
+	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&resp))...); err != nil {
+		return Bucket{}, err
+	}
+	if err := session.Read(resp, &got); err != nil {
 		return Bucket{}, err
 	}
 	return got.Result.bucket(bucket.Jurisdiction), nil
@@ -220,7 +224,11 @@ func (c *Client) bucketsIn(ctx context.Context, accountID, jurisdiction string) 
 				Cursor string `json:"cursor"`
 			} `json:"result_info"`
 		}
-		if _, err := c.buckets.List(ctx, params, in(jurisdiction, option.WithResponseBodyInto(&page))...); err != nil {
+		var resp *http.Response
+		if _, err := c.buckets.List(ctx, params, in(jurisdiction, option.WithResponseBodyInto(&resp))...); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		for _, b := range page.Result.Buckets {
@@ -247,7 +255,11 @@ func (c *Client) CreateBucket(ctx context.Context, accountID string, b NewBucket
 		Result bucketJSON `json:"result"`
 	}
 	// A name that is taken answers 409, which the SDK would send again.
-	if _, err := c.buckets.New(ctx, params, in(b.Jurisdiction, option.WithResponseBodyInto(&made), session.Once())...); err != nil {
+	var resp *http.Response
+	if _, err := c.buckets.New(ctx, params, in(b.Jurisdiction, option.WithResponseBodyInto(&resp), session.Once())...); err != nil {
+		return Bucket{}, err
+	}
+	if err := session.Read(resp, &made); err != nil {
 		return Bucket{}, err
 	}
 	return made.Result.bucket(b.Jurisdiction), nil

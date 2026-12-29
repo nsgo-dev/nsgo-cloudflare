@@ -3,8 +3,8 @@ package lists
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfrules "github.com/cloudflare/cloudflare-go/v7/rules"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -162,7 +163,7 @@ type listJSON struct {
 // listOf reads what Cloudflare sent, for which the SDK has a type for each request.
 func listOf(raw string) List {
 	var l listJSON
-	_ = json.Unmarshal([]byte(raw), &l)
+	_ = segjson.Unmarshal([]byte(raw), &l)
 	return List(l)
 }
 
@@ -207,7 +208,7 @@ func (i *itemJSON) item() Item {
 // itemOf reads what Cloudflare sent for an item. The two settings that are on by default are not always in it.
 func itemOf(raw string) Item {
 	var i itemJSON
-	_ = json.Unmarshal([]byte(raw), &i)
+	_ = segjson.Unmarshal([]byte(raw), &i)
 	return i.item()
 }
 
@@ -241,7 +242,11 @@ func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
 	var page struct {
 		Result []listJSON `json:"result"`
 	}
-	if _, err := c.lists.List(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.lists.List(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]List, len(page.Result))
@@ -294,7 +299,11 @@ func (c *Client) Items(ctx context.Context, accountID, listID string, q Query) (
 				} `json:"cursors"`
 			} `json:"result_info"`
 		}
-		if _, err := c.lists.Items.List(ctx, listID, params, option.WithResponseBodyInto(&r)); err != nil {
+		var resp *http.Response
+		if _, err := c.lists.Items.List(ctx, listID, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return Page{}, err
+		}
+		if err := session.Read(resp, &r); err != nil {
 			return Page{}, err
 		}
 		if len(r.Result) > 0 {

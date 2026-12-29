@@ -117,7 +117,11 @@ func (c *Client) Objects(ctx context.Context, accountID string, bucket Ref, q Qu
 			Truncated *bool    `json:"is_truncated"`
 		} `json:"result_info"`
 	}
-	if _, err := c.buckets.Objects.List(ctx, bucket.path(), params, in(bucket.Jurisdiction, option.WithResponseBodyInto(&page))...); err != nil {
+	var resp *http.Response
+	if _, err := c.buckets.Objects.List(ctx, bucket.path(), params, in(bucket.Jurisdiction, option.WithResponseBodyInto(&resp))...); err != nil {
+		return Listing{}, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return Listing{}, err
 	}
 	l := Listing{Folders: page.Info.Folders}

@@ -4,6 +4,7 @@ package zones
 import (
 	"cmp"
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -137,7 +138,11 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
