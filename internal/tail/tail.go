@@ -202,28 +202,36 @@ func Parse(data []byte) (Event, bool) {
 		e.Logs = make([]Log, len(in.Logs))
 		for i, l := range in.Logs {
 			var text string
-			if gjson.ValidBytes(l.Message) {
+			if len(l.Message) > 0 {
 				if r := gjson.ParseBytes(l.Message); r.IsArray() {
-					parts := r.Array()
-					switch len(parts) {
-					case 0:
-					case 1:
-						text = printedResult(parts[0])
-					default:
-						var b strings.Builder
-						for j, p := range parts {
-							if j > 0 {
-								b.WriteByte(' ')
-							}
-							b.WriteString(printedResult(p))
+					var first string
+					var b strings.Builder
+					n := 0
+					r.ForEach(func(_, p gjson.Result) bool {
+						part := PrintedResult(p)
+						switch n {
+						case 0:
+							first = part
+						case 1:
+							b.Grow(len(first) + 1 + len(part) + 16)
+							b.WriteString(first)
+							b.WriteByte(' ')
+							b.WriteString(part)
+						default:
+							b.WriteByte(' ')
+							b.WriteString(part)
 						}
+						n++
+						return true
+					})
+					if n == 1 {
+						text = first
+					} else if n > 1 {
 						text = b.String()
 					}
 				} else {
-					text = printedResult(r)
+					text = PrintedResult(r)
 				}
-			} else {
-				text = string(l.Message)
 			}
 			e.Logs[i] = Log{Time: at(l.Timestamp), Level: l.Level, Text: text}
 		}
@@ -231,7 +239,11 @@ func Parse(data []byte) (Event, bool) {
 	if len(in.Exceptions) > 0 {
 		e.Exceptions = make([]Exception, len(in.Exceptions))
 		for i, x := range in.Exceptions {
-			e.Exceptions[i] = Exception{Time: at(x.Timestamp), Name: x.Name, Message: Printed(x.Message), Stack: x.Stack}
+			var msg string
+			if len(x.Message) > 0 {
+				msg = PrintedResult(gjson.ParseBytes(x.Message))
+			}
+			e.Exceptions[i] = Exception{Time: at(x.Timestamp), Name: x.Name, Message: msg, Stack: x.Stack}
 		}
 	}
 	return e, true
@@ -275,12 +287,13 @@ func (e *Event) TellData(in *EventData, entrypoint string) {
 	}
 }
 
-func printedResult(r gjson.Result) string {
+// PrintedResult formats an already-parsed JSON value as a console prints it: a string as it is, anything else as compact JSON.
+func PrintedResult(r gjson.Result) string {
 	switch r.Type {
 	case gjson.String:
 		return r.Str
 	case gjson.JSON:
-		return string(pretty.Ugly([]byte(r.Raw)))
+		return string(pretty.UglyInPlace([]byte(r.Raw)))
 	default:
 		return r.Raw
 	}
@@ -291,5 +304,5 @@ func Printed(value json.RawMessage) string {
 	if !gjson.ValidBytes(value) {
 		return string(value)
 	}
-	return printedResult(gjson.ParseBytes(value))
+	return PrintedResult(gjson.ParseBytes(value))
 }

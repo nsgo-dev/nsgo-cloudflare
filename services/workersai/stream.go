@@ -137,18 +137,23 @@ func readEvents(ctx context.Context, r io.Reader, yield func(Chunk, error) bool)
 		}
 		// A blank line ends an event; so does the end, which not every model precedes with one.
 		if (line == "" || ended) && len(data) > 0 {
-			event := strings.Join(data, "\n")
-			data = nil
+			var event string
+			if len(data) == 1 {
+				event = data[0]
+			} else {
+				event = strings.Join(data, "\n")
+			}
+			data = data[:0]
 			if event == "[DONE]" {
 				return
 			}
-			if refused := refusal(event); refused != nil {
+			chunk, refused, ok := parseEvent(json.RawMessage(event))
+			if refused != nil {
 				yield(Chunk{}, refused)
 				return
 			}
-			chunk := chunkOf(json.RawMessage(event))
 			finished = finished || chunk.Finish != ""
-			if gjson.Valid(event) && !yield(chunk, nil) {
+			if ok && !yield(chunk, nil) {
 				return
 			}
 		}
@@ -167,28 +172,53 @@ func readEvents(ctx context.Context, r io.Reader, yield func(Chunk, error) bool)
 	}
 }
 
-// refusal is the error an event tells of, since the status was already sent when it happened.
-func refusal(event string) error {
-	var e struct {
+// parseEvent decodes an SSE event in a single pass, reporting any stream refusal and whether the event was valid JSON.
+func parseEvent(raw json.RawMessage) (Chunk, error, bool) {
+	type message struct {
+		Content          json.RawMessage `json:"content"`
+		ReasoningContent string          `json:"reasoning_content"`
+		Reasoning        string          `json:"reasoning"`
+	}
+	var a struct {
 		Error  json.RawMessage `json:"error"`
 		Errors []struct {
 			Message string `json:"message"`
 		} `json:"errors"`
+		Response json.RawMessage `json:"response"`
+		Choices  []struct {
+			Delta   message `json:"delta"`
+			Message message `json:"message"`
+			Text    string  `json:"text"`
+			Finish  string  `json:"finish_reason"`
+		} `json:"choices"`
+		Usage  *Usage `json:"usage"`
+		Finish string `json:"finish_reason"`
 	}
-	if segjson.Unmarshal([]byte(event), &e) != nil {
-		return nil
+	chunk := Chunk{Raw: raw}
+	rest, err := segjson.Parse(raw, &a, segjson.DontCopyRawMessage)
+	if err != nil || len(bytes.TrimSpace(rest)) != 0 {
+		return chunk, nil, gjson.ValidBytes(raw)
 	}
-	if len(e.Errors) > 0 && e.Errors[0].Message != "" {
-		return errors.New(e.Errors[0].Message)
+	if len(a.Errors) > 0 && a.Errors[0].Message != "" {
+		return Chunk{}, errors.New(a.Errors[0].Message), true
 	}
-	var object struct {
-		Message string `json:"message"`
+	if len(a.Error) > 0 {
+		var object struct {
+			Message string `json:"message"`
+		}
+		_ = segjson.Unmarshal(a.Error, &object)
+		if text := cmp.Or(object.Message, scalar(a.Error)); text != "" {
+			return Chunk{}, errors.New(text), true
+		}
 	}
-	_ = segjson.Unmarshal(e.Error, &object)
-	if text := cmp.Or(object.Message, scalar(e.Error)); text != "" {
-		return errors.New(text)
+	chunk.Usage, chunk.Finish, chunk.Text = a.Usage, a.Finish, textOf(a.Response)
+	if len(a.Choices) > 0 {
+		c := a.Choices[0]
+		chunk.Text += cmp.Or(textOf(c.Delta.Content), textOf(c.Message.Content), c.Text)
+		chunk.Reasoning = cmp.Or(c.Delta.ReasoningContent, c.Delta.Reasoning, c.Message.ReasoningContent, c.Message.Reasoning)
+		chunk.Finish = cmp.Or(c.Finish, chunk.Finish)
 	}
-	return nil
+	return chunk, nil, true
 }
 
 // chunkOf reads a chunk or a whole answer. Cloudflare's own form has the text in response; the other is OpenAI's, whose choices hold a delta while streaming and a message otherwise.
@@ -210,7 +240,7 @@ func chunkOf(raw json.RawMessage) Chunk {
 		Finish string `json:"finish_reason"`
 	}
 	chunk := Chunk{Raw: raw}
-	if segjson.Unmarshal(raw, &a) != nil {
+	if rest, err := segjson.Parse(raw, &a, segjson.DontCopyRawMessage); err != nil || len(bytes.TrimSpace(rest)) != 0 {
 		return chunk
 	}
 	chunk.Usage, chunk.Finish, chunk.Text = a.Usage, a.Finish, textOf(a.Response)

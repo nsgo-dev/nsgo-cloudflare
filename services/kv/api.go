@@ -118,6 +118,7 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []namespaceJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -126,7 +127,7 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 		}
 		params := cfkv.NamespaceListParams{AccountID: sdk.String(accountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
 		var resp *http.Response
-		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -216,6 +217,7 @@ func (c *Client) List(ctx context.Context, accountID, namespaceID string, q Quer
 			params.Cursor = sdk.String(page.Cursor)
 		}
 		var r struct {
+			sdk.Status
 			Result []struct {
 				Name       string          `json:"name"`
 				Expiration float64         `json:"expiration"`
@@ -226,7 +228,7 @@ func (c *Client) List(ctx context.Context, accountID, namespaceID string, q Quer
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.namespaces.Keys.List(ctx, namespaceID, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.namespaces.Keys.List(ctx, namespaceID, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return Page{}, err
 		}
 		if err := session.Read(resp, &r); err != nil {

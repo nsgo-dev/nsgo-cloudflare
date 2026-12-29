@@ -161,7 +161,7 @@ const highestParanoia = 4
 func paranoiaTag(level int) string { return "paranoia-level-" + strconv.Itoa(level) }
 
 func managedSet(r Rule) ManagedSet {
-	params := object(r.fields["action_parameters"])
+	params := object(r.rawFields()["action_parameters"])
 	s := ManagedSet{RuleID: r.ID, Enabled: r.Enabled, Expression: r.Expression, Name: r.Description, Paranoia: highestParanoia}
 	_ = json.Unmarshal(params["id"], &s.ID)
 	var o overrides
@@ -285,7 +285,7 @@ func exceptionOf(r Rule) Exception {
 		Rulesets []string
 		Rules    map[string][]string
 	}
-	_ = json.Unmarshal(r.fields["action_parameters"], &params)
+	_ = json.Unmarshal(r.rawFields()["action_parameters"], &params)
 	e.All, e.Sets, e.Rules = params.Ruleset == "current", params.Rulesets, params.Rules
 	return e
 }
@@ -351,8 +351,9 @@ func (c *Client) RulesOf(ctx context.Context, zoneID, id string) ([]ManagedRule,
 	list := make([]ManagedRule, len(set.Rules))
 	for i, r := range set.Rules {
 		list[i] = ManagedRule{ID: r.ID, Description: r.Description, Action: r.Action, Enabled: r.Enabled}
-		_ = json.Unmarshal(r.fields["categories"], &list[i].Tags)
-		_ = json.Unmarshal(r.fields["score_threshold"], &list[i].Threshold)
+		rf := r.rawFields()
+		_ = json.Unmarshal(rf["categories"], &list[i].Tags)
+		_ = json.Unmarshal(rf["score_threshold"], &list[i].Threshold)
 	}
 	return list, nil
 }
@@ -433,7 +434,7 @@ func (c *Client) editManaged(ctx context.Context, zoneID, phase, id string, chan
 	if i < 0 {
 		return ErrGone
 	}
-	fields := maps.Clone(set.Rules[i].fields)
+	fields := maps.Clone(set.Rules[i].rawFields())
 	for _, name := range readOnly {
 		delete(fields, name)
 	}

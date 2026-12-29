@@ -294,6 +294,7 @@ const logsPage = 50
 func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, error) {
 	page := max(q.Page, 1)
 	var answer struct {
+		sdk.Status
 		Result []struct {
 			ID                string    `json:"id"`
 			CreatedAt         time.Time `json:"created_at"`
@@ -312,7 +313,7 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 		} `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q), option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q), option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return LogPage{}, err
 	}
 	if err := session.Read(resp, &answer); err != nil {

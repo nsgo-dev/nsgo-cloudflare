@@ -19,7 +19,6 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
 	segjson "github.com/segmentio/encoding/json"
-	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -108,6 +107,17 @@ type Rule struct {
 	Modified time.Time
 	// fields are the rule as Cloudflare keeps it, with what Rule does not show.
 	fields map[string]json.RawMessage
+	raw    json.RawMessage
+}
+
+func (r Rule) rawFields() map[string]json.RawMessage {
+	if r.fields != nil {
+		return r.fields
+	}
+	if len(r.raw) == 0 {
+		return nil
+	}
+	return object(r.raw)
 }
 
 // Setting is a part of a Rule that Rule has no field for, by its path in Cloudflare's API, with its value in JSON.
@@ -121,11 +131,12 @@ var shown = []string{"id", "version", "last_updated", "ref", "description", "exp
 // Settings returns what else the rule sets, such as the response of a block, by name. Changing the rule keeps it while its action stays.
 func (r Rule) Settings() []Setting {
 	var list []Setting
-	for _, name := range slices.Sorted(maps.Keys(r.fields)) {
+	fields := r.rawFields()
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
 		switch {
 		case slices.Contains(shown, name) || name == "logging" && r.Action == SkipRules:
 		case name == "action_parameters":
-			params := object(r.fields[name])
+			params := object(fields[name])
 			for _, p := range slices.Sorted(maps.Keys(params)) {
 				if r.Action == SkipRules && (p == "phases" || p == "products" || p == "ruleset" && string(params[p]) == `"current"`) {
 					continue
@@ -133,7 +144,7 @@ func (r Rule) Settings() []Setting {
 				list = append(list, Setting{Name: name + "." + p, Value: string(params[p])})
 			}
 		default:
-			list = append(list, Setting{Name: name, Value: string(r.fields[name])})
+			list = append(list, Setting{Name: name, Value: string(fields[name])})
 		}
 	}
 	return list
@@ -157,58 +168,53 @@ func encode(v any) json.RawMessage {
 	return raw
 }
 
-func ruleOf(fields map[string]json.RawMessage) Rule {
-	r := Rule{Enabled: true, fields: fields}
-	if raw := fields["id"]; len(raw) > 0 {
-		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
-			r.ID = res.Str
-		}
-	}
-	if raw := fields["description"]; len(raw) > 0 {
-		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
-			r.Description = res.Str
-		}
-	}
-	if raw := fields["expression"]; len(raw) > 0 {
-		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
-			r.Expression = res.Str
-		}
-	}
-	if raw := fields["action"]; len(raw) > 0 {
-		if res := gjson.ParseBytes(raw); res.Type == gjson.String {
-			r.Action = res.Str
-		}
-	}
-	if raw := fields["enabled"]; len(raw) > 0 {
-		if res := gjson.ParseBytes(raw); res.Type == gjson.True || res.Type == gjson.False {
-			r.Enabled = res.Bool()
-		}
-	}
-	if raw := fields["last_updated"]; len(raw) > 0 {
-		_ = segjson.Unmarshal(raw, &r.Modified)
+type wireRule struct {
+	ID          string          `json:"id"`
+	Description string          `json:"description"`
+	Expression  string          `json:"expression"`
+	Action      string          `json:"action"`
+	Enabled     *bool           `json:"enabled"`
+	Modified    time.Time       `json:"last_updated"`
+	Params      json.RawMessage `json:"action_parameters"`
+	Logging     *struct {
+		Enabled *bool `json:"enabled"`
+	} `json:"logging"`
+	RateLimit *struct {
+		Characteristics []string `json:"characteristics"`
+		Period          int      `json:"period"`
+		Requests        int      `json:"requests_per_period"`
+		Score           int      `json:"score_per_period"`
+		ScoreHeader     string   `json:"score_response_header_name"`
+		Timeout         int      `json:"mitigation_timeout"`
+		Counting        string   `json:"counting_expression"`
+		OriginOnly      bool     `json:"requests_to_origin"`
+	} `json:"ratelimit"`
+}
+
+func ruleOfRaw(raw json.RawMessage) Rule {
+	var w wireRule
+	_, _ = segjson.Parse(raw, &w, segjson.DontCopyRawMessage)
+	r := Rule{
+		ID:          w.ID,
+		Description: w.Description,
+		Expression:  w.Expression,
+		Action:      w.Action,
+		Enabled:     w.Enabled == nil || *w.Enabled,
+		Modified:    w.Modified,
+		raw:         raw,
 	}
 	if r.Action == SkipRules {
 		var params struct {
-			Ruleset          string
+			Ruleset          string `json:"ruleset"`
 			Phases, Products []string
 		}
-		logging := struct{ Enabled bool }{true}
-		_ = segjson.Unmarshal(fields["action_parameters"], &params)
-		_ = segjson.Unmarshal(fields["logging"], &logging)
-		r.Skip = Skip{Rest: params.Ruleset == "current", Phases: params.Phases, Products: params.Products, Quiet: !logging.Enabled}
-	}
-	if raw, ok := fields["ratelimit"]; ok {
-		var l struct {
-			Characteristics []string `json:"characteristics"`
-			Period          int      `json:"period"`
-			Requests        int      `json:"requests_per_period"`
-			Score           int      `json:"score_per_period"`
-			ScoreHeader     string   `json:"score_response_header_name"`
-			Timeout         int      `json:"mitigation_timeout"`
-			Counting        string   `json:"counting_expression"`
-			OriginOnly      bool     `json:"requests_to_origin"`
+		if len(w.Params) > 0 {
+			_ = segjson.Unmarshal(w.Params, &params)
 		}
-		_ = segjson.Unmarshal(raw, &l)
+		loggingEnabled := w.Logging == nil || w.Logging.Enabled == nil || *w.Logging.Enabled
+		r.Skip = Skip{Rest: params.Ruleset == "current", Phases: params.Phases, Products: params.Products, Quiet: !loggingEnabled}
+	}
+	if l := w.RateLimit; l != nil {
 		r.Limit = &RateLimit{Requests: l.Requests, Score: l.Score, ScoreHeader: l.ScoreHeader, Period: time.Duration(l.Period) * time.Second, Timeout: time.Duration(l.Timeout) * time.Second, Characteristics: l.Characteristics, Counting: l.Counting, OriginOnly: l.OriginOnly}
 	}
 	return r
@@ -219,7 +225,7 @@ var readOnly = []string{"id", "version", "last_updated", "categories"}
 
 // body is r as Cloudflare takes it, from before, the rule as it was. What Rule does not show stays, but for the parameters of an action that changed, which mean nothing to another.
 func (r Rule) body(before Rule) map[string]json.RawMessage {
-	fields := maps.Clone(before.fields)
+	fields := maps.Clone(before.rawFields())
 	if fields == nil {
 		fields = map[string]json.RawMessage{}
 	}
@@ -295,15 +301,15 @@ const customPhase = "http_request_firewall_custom"
 // rulesets sends a request about a zone's rulesets, path under them, and reads the ruleset it answers. The SDK's types know only some of a rule's parts and would drop the others from what is written back, so rules travel as they are.
 func (c *Client) rulesets(ctx context.Context, method, zoneID, path string, in any) (Ruleset, error) {
 	var out struct {
-		ID    string                       `json:"id"`
-		Rules []map[string]json.RawMessage `json:"rules"`
+		ID    string            `json:"id"`
+		Rules []json.RawMessage `json:"rules"`
 	}
 	if err := c.session.JSON(ctx, method, "zones/"+url.PathEscape(zoneID)+"/rulesets"+path, nil, in, &out); err != nil {
 		return Ruleset{}, err
 	}
-	set := Ruleset{ID: out.ID, Rules: make([]Rule, 0, len(out.Rules))}
-	for _, r := range out.Rules {
-		set.Rules = append(set.Rules, ruleOf(r))
+	set := Ruleset{ID: out.ID, Rules: make([]Rule, len(out.Rules))}
+	for i, raw := range out.Rules {
+		set.Rules[i] = ruleOfRaw(raw)
 	}
 	return set, nil
 }
@@ -499,6 +505,7 @@ func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, 
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []struct {
 				ID            string `json:"id"`
 				Mode          string `json:"mode"`
@@ -519,7 +526,7 @@ func (c *Client) AccessRules(ctx context.Context, zoneID string) ([]AccessRule, 
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.access.List(ctx, cffirewall.AccessRuleListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

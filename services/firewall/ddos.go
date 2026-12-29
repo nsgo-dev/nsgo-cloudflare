@@ -49,7 +49,7 @@ func ddosOf(rules []Rule) (DDoS, int) {
 	if at < 0 {
 		return d, at
 	}
-	params := object(rules[at].fields["action_parameters"])
+	params := object(rules[at].rawFields()["action_parameters"])
 	changes := object(params["overrides"])
 	d.RuleID = rules[at].ID
 	_ = json.Unmarshal(params["id"], &d.Set)
@@ -107,7 +107,7 @@ func (c *Client) SetDDoS(ctx context.Context, zoneID string, was, next DDoS) err
 		_, err := c.addTo(ctx, zoneID, ddosPhase, map[string]json.RawMessage{"action": encode(execute), "action_parameters": encode(params), "expression": encode("true"), "enabled": encode(true)}, false)
 		return err
 	}
-	changes := object(object(entry.Rules[at].fields["action_parameters"])["overrides"])
+	changes := object(object(entry.Rules[at].rawFields()["action_parameters"])["overrides"])
 	if write(changes); len(changes) == 0 {
 		_, err := c.remove(ctx, zoneID, ddosPhase, entry.ID, now.RuleID)
 		return err

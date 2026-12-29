@@ -86,6 +86,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Database, error)
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []databaseJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -94,7 +95,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Database, error)
 		}
 		params := cfd1.DatabaseListParams{AccountID: sdk.String(accountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
 		var resp *http.Response
-		if _, err := c.databases.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.databases.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

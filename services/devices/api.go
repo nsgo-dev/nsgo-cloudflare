@@ -152,13 +152,14 @@ func (c *Client) Devices(ctx context.Context, accountID string, q Query, cursor 
 		params.Cursor = sdk.String(cursor)
 	}
 	var got struct {
+		sdk.Status
 		Result     []deviceJSON `json:"result"`
 		ResultInfo struct {
 			Cursor string `json:"cursor"`
 		} `json:"result_info"`
 	}
 	var resp *http.Response
-	if _, err := c.devices.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.devices.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return Page{}, err
 	}
 	if err := session.Read(resp, &got); err != nil {
@@ -223,6 +224,7 @@ func (c *Client) Registrations(ctx context.Context, accountID, deviceID string) 
 			params.Cursor = sdk.String(cursor)
 		}
 		var page struct {
+			sdk.Status
 			Result     []registrationJSON `json:"result"`
 			ResultInfo struct {
 				Cursor     string `json:"cursor"`
@@ -230,7 +232,7 @@ func (c *Client) Registrations(ctx context.Context, accountID, deviceID string) 
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.registrations.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.registrations.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

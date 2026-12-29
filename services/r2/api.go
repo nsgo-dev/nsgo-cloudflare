@@ -190,10 +190,11 @@ func (c *Client) Buckets(ctx context.Context, accountID string) ([]Bucket, error
 // Bucket returns a bucket with everything Cloudflare says about it.
 func (c *Client) Bucket(ctx context.Context, accountID string, bucket Ref) (Bucket, error) {
 	var got struct {
+		sdk.Status
 		Result bucketJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&resp))...); err != nil {
+	if _, err := c.buckets.Get(ctx, bucket.path(), cfr2.BucketGetParams{AccountID: sdk.String(accountID)}, in(bucket.Jurisdiction, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)...); err != nil {
 		return Bucket{}, err
 	}
 	if err := session.Read(resp, &got); err != nil {
@@ -217,6 +218,7 @@ func (c *Client) bucketsIn(ctx context.Context, accountID, jurisdiction string) 
 		}
 		// The SDK's own answer leaves out the cursor.
 		var page struct {
+			sdk.Status
 			Result struct {
 				Buckets []bucketJSON `json:"buckets"`
 			} `json:"result"`
@@ -225,7 +227,7 @@ func (c *Client) bucketsIn(ctx context.Context, accountID, jurisdiction string) 
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.buckets.List(ctx, params, in(jurisdiction, option.WithResponseBodyInto(&resp))...); err != nil {
+		if _, err := c.buckets.List(ctx, params, in(jurisdiction, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)...); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -252,11 +254,12 @@ func (c *Client) CreateBucket(ctx context.Context, accountID string, b NewBucket
 		params.LocationHint.Value, params.LocationHint.Present = cfr2.BucketNewParamsLocationHint(b.Location), true
 	}
 	var made struct {
+		sdk.Status
 		Result bucketJSON `json:"result"`
 	}
 	// A name that is taken answers 409, which the SDK would send again.
 	var resp *http.Response
-	if _, err := c.buckets.New(ctx, params, in(b.Jurisdiction, option.WithResponseBodyInto(&resp), session.Once())...); err != nil {
+	if _, err := c.buckets.New(ctx, params, in(b.Jurisdiction, option.WithResponseBodyInto(&resp), sdk.DeferRefusal, session.Once())...); err != nil {
 		return Bucket{}, err
 	}
 	if err := session.Read(resp, &made); err != nil {

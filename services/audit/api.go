@@ -298,8 +298,13 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
-	if err := segjson.Unmarshal(data, out); err != nil {
-		return fmt.Errorf("reading Cloudflare's answer: %w", err)
+	if rest, err := segjson.Parse(data, out, segjson.DontCopyRawMessage); err != nil || len(bytes.TrimSpace(rest)) != 0 {
+		if err == nil {
+			err = segjson.Unmarshal(data, out)
+		}
+		if err != nil {
+			return fmt.Errorf("reading Cloudflare's answer: %w", err)
+		}
 	}
 	return nil
 }
@@ -443,9 +448,15 @@ func olderEntryOf(raw json.RawMessage, buf *bytes.Buffer) (Entry, error) {
 
 // textWithBuf is a value as people read it: a string without its quotes, which may itself hold JSON, and JSON on lines of its own. Nothing, and an empty object or list, are "".
 func textWithBuf(raw json.RawMessage, buf *bytes.Buffer) string {
+	if len(raw) == 0 {
+		return ""
+	}
 	r := gjson.ParseBytes(raw)
 	if r.Type == gjson.String {
 		s := strings.TrimSpace(r.Str)
+		if s == "" {
+			return ""
+		}
 		inner := gjson.Parse(s)
 		if !inner.IsObject() && !inner.IsArray() {
 			return s

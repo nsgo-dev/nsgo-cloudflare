@@ -144,6 +144,7 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []listRecordJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -152,7 +153,7 @@ func (c *Client) List(ctx context.Context, zoneID string) ([]Record, error) {
 		}
 		params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(perPage)}
 		var resp *http.Response
-		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -233,10 +234,11 @@ func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, e
 		body.Settings.Value, body.Settings.Present = settings, true
 	}
 	var made struct {
+		sdk.Status
 		Result recordJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&resp), session.Once()); err != nil {
+	if _, err := c.records.New(ctx, cfdns.RecordNewParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal, session.Once()); err != nil {
 		return Record{}, err
 	}
 	if err := session.Read(resp, &made); err != nil {
@@ -248,10 +250,11 @@ func (c *Client) Create(ctx context.Context, zoneID string, r Record) (Record, e
 // Update reads the record id again, has change edit it and saves the result, so what was changed elsewhere in the meantime stays, as does what Record does not hold. An error of change saves nothing.
 func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Record) error) (Record, error) {
 	var now struct {
+		sdk.Status
 		Result recordJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.records.Get(ctx, id, cfdns.RecordGetParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return Record{}, err
 	}
 	if err := session.Read(resp, &now); err != nil {
@@ -285,10 +288,11 @@ func (c *Client) Update(ctx context.Context, zoneID, id string, change func(*Rec
 		body.Settings.Value, body.Settings.Present = settings, true
 	}
 	var changed struct {
+		sdk.Status
 		Result recordJSON `json:"result"`
 	}
 	var editResp *http.Response
-	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&editResp)); err != nil {
+	if _, err := c.records.Edit(ctx, id, cfdns.RecordEditParams{ZoneID: sdk.String(zoneID), Body: body}, option.WithResponseBodyInto(&editResp), sdk.DeferRefusal); err != nil {
 		return Record{}, err
 	}
 	if err := session.Read(editResp, &changed); err != nil {

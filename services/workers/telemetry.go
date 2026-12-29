@@ -85,9 +85,15 @@ func (c *Client) StoredLogs(ctx context.Context, accountID string, q LogQuery, l
 	if err != nil {
 		return LogPage{}, err
 	}
-	page := LogPage{Lines: make([]StoredLog, 0, len(events))}
-	for _, raw := range events {
-		page.Lines = append(page.Lines, parseStored(raw))
+	page := LogPage{Lines: make([]StoredLog, len(events))}
+	var logsSlab []Log
+	if len(events) > 0 {
+		logsSlab = make([]Log, len(events))
+	}
+	extraFields := make(map[string]json.RawMessage, 8)
+	var appendBuf []byte
+	for i, raw := range events {
+		page.Lines[i] = parseStored(raw, logsSlab[i:i+1:i+1], extraFields, &appendBuf)
 	}
 	if n := len(page.Lines); n >= limit {
 		page.Next = page.Lines[n-1].ID
@@ -165,7 +171,7 @@ func (c *Client) LogValues(ctx context.Context, accountID string, q LogQuery, ke
 // invocationLine is the type of the line Cloudflare adds for each run.
 const invocationLine = "cf-worker-event"
 
-func parseStored(raw json.RawMessage) StoredLog {
+func parseStored(raw json.RawMessage, logSlot []Log, extraFields map[string]json.RawMessage, appendBuf *[]byte) StoredLog {
 	var in struct {
 		Timestamp float64
 		// Source is what was logged: a text, or an object of the script's own fields beside message, level and exception.
@@ -188,62 +194,56 @@ func parseStored(raw json.RawMessage) StoredLog {
 	m, w := in.Metadata, in.Workers
 	l := StoredLog{ID: m.ID, Time: time.UnixMilli(int64(in.Timestamp)), Script: cmp.Or(m.Service, w.ScriptName), Level: m.Level, Run: m.Type == invocationLine, Request: cmp.Or(m.RequestID, w.RequestID), Ray: m.RayID, Version: w.ScriptVersion.ID, Raw: raw}
 
-	var sourceFields map[string]json.RawMessage
-	var sourceMessage json.RawMessage
+	var sourceMsg, sourceLevel, sourceExc gjson.Result
+	var hasMsg, exactMsg, hasLevel, exactLevel, hasExc, exactExc bool
+	var extraCount int
+	var src gjson.Result
+	if len(in.Source) > 0 {
+		src = gjson.ParseBytes(in.Source)
+		if src.IsObject() {
+			src.ForEach(func(k, v gjson.Result) bool {
+				key := k.Str
+				switch key {
+				case "message":
+					sourceMsg, hasMsg, exactMsg = v, true, true
+					return true
+				case "level":
+					sourceLevel, hasLevel, exactLevel = v, true, true
+					return true
+				case "exception":
+					sourceExc, hasExc, exactExc = v, true, true
+					extraCount++
+					return true
+				}
+				extraCount++
+				if !exactMsg && strings.EqualFold(key, "message") {
+					sourceMsg, hasMsg = v, true
+				} else if !exactLevel && l.Level == "" && strings.EqualFold(key, "level") {
+					sourceLevel, hasLevel = v, true
+				} else if !exactExc && strings.EqualFold(key, "exception") {
+					sourceExc, hasExc = v, true
+				}
+				return true
+			})
+		}
+	}
+	if l.Level == "" && hasLevel && sourceLevel.Type == gjson.String {
+		l.Level = sourceLevel.Str
+	}
 	var sourceException *struct {
 		Name, Stack string
 		Message     json.RawMessage
 		Timestamp   float64
 	}
-	src := gjson.ParseBytes(in.Source)
-	if src.IsObject() {
-		if _, err := segjson.Parse(in.Source, &sourceFields, segjson.DontCopyRawMessage); err == nil {
-			if msg, ok := sourceFields["message"]; ok {
-				sourceMessage = msg
-			} else {
-				for k, v := range sourceFields {
-					if strings.EqualFold(k, "message") {
-						sourceMessage = v
-						break
-					}
-				}
-			}
-			if l.Level == "" {
-				if lv, ok := sourceFields["level"]; ok {
-					var level string
-					if segjson.Unmarshal(lv, &level) == nil {
-						l.Level = level
-					}
-				} else {
-					for k, v := range sourceFields {
-						if strings.EqualFold(k, "level") {
-							var level string
-							if segjson.Unmarshal(v, &level) == nil {
-								l.Level = level
-							}
-							break
-						}
-					}
-				}
-			}
-			if ex, ok := sourceFields["exception"]; ok {
-				_ = segjson.Unmarshal(ex, &sourceException)
-			} else {
-				for k, v := range sourceFields {
-					if strings.EqualFold(k, "exception") {
-						_ = segjson.Unmarshal(v, &sourceException)
-						break
-					}
-				}
-			}
-		}
+	if hasExc {
+		_ = segjson.Unmarshal([]byte(sourceExc.Raw), &sourceException)
 	}
 	l.Text = cmp.Or(m.Message, m.Error)
-	if l.Text == "" && len(sourceMessage) > 0 {
-		l.Text = tail.Printed(sourceMessage)
+	if l.Text == "" && hasMsg {
+		l.Text = tail.PrintedResult(sourceMsg)
 	}
-	if l.Text == "" && src.Type != gjson.Null {
-		l.Text = tail.Printed(in.Source)
+	if l.Text == "" && len(in.Source) > 0 && src.Type != gjson.Null {
+		l.Text = tail.PrintedResult(src)
 	}
 
 	ms := func(n float64) time.Duration { return time.Duration(n * float64(time.Millisecond)) }
@@ -274,25 +274,35 @@ func parseStored(raw json.RawMessage) StoredLog {
 		l.Event.Exceptions = []Exception{one}
 		l.Text = one.text()
 	case !l.Run:
-		l.Event.Logs = []Log{{Time: l.Time, Level: l.Level, Text: wholeFields(l.Text, sourceFields)}}
+		logText := l.Text
+		if extraCount > 0 && !strings.HasPrefix(logText, "{") {
+			clear(extraFields)
+			src.ForEach(func(k, v gjson.Result) bool {
+				if k.Str != "level" && k.Str != "message" {
+					extraFields[k.Str] = json.RawMessage(v.Raw)
+				}
+				return true
+			})
+			if len(extraFields) > 0 {
+				rest, _ := segjson.Append((*appendBuf)[:0], extraFields, segjson.SortMapKeys|segjson.TrustRawMessage)
+				*appendBuf = rest
+				if logText == "" {
+					logText = strings.TrimSpace(string(rest))
+				} else {
+					var b strings.Builder
+					b.Grow(len(logText) + 1 + len(rest))
+					b.WriteString(logText)
+					b.WriteByte(' ')
+					b.Write(rest)
+					logText = strings.TrimSpace(b.String())
+				}
+			}
+		}
+		logSlot[0] = Log{Time: l.Time, Level: l.Level, Text: logText}
+		l.Event.Logs = logSlot
 	}
 	return l
 }
 
 // storedTriggers are Cloudflare's types of events that this package has a word for.
 var storedTriggers = map[string]Trigger{"fetch": TriggerRequest, "scheduled": TriggerCron, "cron": TriggerCron, "alarm": TriggerAlarm, "queue": TriggerQueue, "email": TriggerEmail, "rpc": TriggerRPC, "jsrpc": TriggerRPC, "tail": TriggerTail}
-
-// wholeFields is a line with the fields the script logged beside its message, which the text alone leaves out.
-func wholeFields(text string, fields map[string]json.RawMessage) string {
-	// Without a message the text is the object itself.
-	if len(fields) == 0 || strings.HasPrefix(text, "{") {
-		return text
-	}
-	delete(fields, "level")
-	delete(fields, "message")
-	if len(fields) == 0 {
-		return text
-	}
-	rest, _ := segjson.Append(nil, fields, segjson.SortMapKeys|segjson.TrustRawMessage)
-	return strings.TrimSpace(text + " " + string(rest))
-}

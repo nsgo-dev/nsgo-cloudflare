@@ -180,7 +180,7 @@ type itemJSON struct {
 	Redirect *struct {
 		Source     string `json:"source_url"`
 		Target     string `json:"target_url"`
-		Status     *int   `json:"status_code"`
+		Status     int    `json:"status_code"`
 		KeepQuery  bool   `json:"preserve_query_string"`
 		Subdomains bool   `json:"include_subdomains"`
 		Subpaths   bool   `json:"subpath_matching"`
@@ -197,10 +197,11 @@ func (i *itemJSON) item() Item {
 		item.Value, item.Apex = h.Host, h.SubOnly != nil && !*h.SubOnly
 	case r != nil:
 		item.Value = r.Source
-		item.Redirect = Redirect{Target: r.Target, Status: Statuses[0], KeepQuery: r.KeepQuery, Subdomains: r.Subdomains, Subpaths: r.Subpaths, KeepPath: r.KeepPath == nil || *r.KeepPath}
-		if r.Status != nil {
-			item.Redirect.Status = *r.Status
+		status := r.Status
+		if status == 0 {
+			status = Statuses[0]
 		}
+		item.Redirect = Redirect{Target: r.Target, Status: status, KeepQuery: r.KeepQuery, Subdomains: r.Subdomains, Subpaths: r.Subpaths, KeepPath: r.KeepPath == nil || *r.KeepPath}
 	}
 	return item
 }
@@ -240,10 +241,11 @@ func (i Item) body(kind Kind) cfrules.ListItemNewParamsBody {
 // Lists returns every list of the account, by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
 	var page struct {
+		sdk.Status
 		Result []listJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.lists.List(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.lists.List(ctx, cfrules.ListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {
@@ -292,6 +294,7 @@ func (c *Client) Items(ctx context.Context, accountID, listID string, q Query) (
 			params.Cursor = sdk.String(page.Cursor)
 		}
 		var r struct {
+			sdk.Status
 			Result     []itemJSON `json:"result"`
 			ResultInfo struct {
 				Cursors struct {
@@ -300,7 +303,7 @@ func (c *Client) Items(ctx context.Context, accountID, listID string, q Query) (
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.lists.Items.List(ctx, listID, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.lists.Items.List(ctx, listID, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return Page{}, err
 		}
 		if err := session.Read(resp, &r); err != nil {

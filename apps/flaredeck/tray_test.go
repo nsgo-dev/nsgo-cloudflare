@@ -24,11 +24,12 @@ type asked struct {
 }
 
 func (a *asked) RoundTrip(r *http.Request) (*http.Response, error) {
-	// The SDK asks for one page more than there are.
-	if strings.HasSuffix(r.URL.Path, "/cfd_tunnel") && r.URL.Query().Get("page") == "" {
-		a.mu.Lock()
-		a.lists++
-		a.mu.Unlock()
+	if strings.HasSuffix(r.URL.Path, "/cfd_tunnel") {
+		if p := r.URL.Query().Get("page"); p == "" || p == "1" {
+			a.mu.Lock()
+			a.lists++
+			a.mu.Unlock()
+		}
 	}
 	return a.people.RoundTrip(r)
 }

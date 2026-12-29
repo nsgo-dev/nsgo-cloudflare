@@ -11,8 +11,11 @@ import (
 	"net/http"
 	"net/url"
 	"reflect"
+	"sync"
 
 	segjson "github.com/segmentio/encoding/json"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 )
 
 // maxErrorBody bounds how much of a refused request's answer is read.
@@ -89,6 +92,7 @@ func (s *Session) JSON(ctx context.Context, method, path string, query url.Value
 	}
 	if method == http.MethodGet && single(out) {
 		var answer struct {
+			sdk.Status
 			Result presentResult `json:"result"`
 		}
 		answer.Result.out = out
@@ -101,12 +105,13 @@ func (s *Session) JSON(ctx context.Context, method, path string, query url.Value
 		return nil
 	}
 	answer := struct {
+		sdk.Status
 		Result any `json:"result"`
 	}{Result: out}
 	if err := s.ask(ctx, method, path, query, data, reads(method), &answer); err != nil {
 		return err
 	}
-	if raw, ok := out.(*json.RawMessage); ok && bytes.Equal(bytes.TrimSpace(*raw), []byte("null")) {
+	if raw, ok := out.(*json.RawMessage); ok && bytes.Equal(bytes.TrimSpace(*raw), nullBytes) {
 		*raw = nil
 	}
 	return nil
@@ -149,11 +154,49 @@ func (s *Session) ask(ctx context.Context, method, path string, query url.Values
 	return again(ctx, once)
 }
 
+// statusEnvelope is satisfied by envelopes embedding sdk.Status, enabling single-pass refusal detection in Read.
+type statusEnvelope interface {
+	Failed() bool
+}
+
+const maxPooledNilBody = 1 << 20
+
+var nilBodyPool = sync.Pool{
+	New: func() any { return new(bytes.Buffer) },
+}
+
 // Read decodes the whole answer of Do into out, unless nil, and closes it. It is for an answer whose envelope says more than JSON returns, and like JSON returns an *APIError for a refusal whatever its status.
 func Read(resp *http.Response, out any) error {
 	defer resp.Body.Close()
 	if cb, ok := resp.Body.(*checkedBody); ok {
-		return decodeChecked(cb.data, out)
+		if !cb.unchecked {
+			return decodeChecked(cb.data, out)
+		}
+		return decodeUnchecked(resp, cb.data, out)
+	}
+	if out == nil {
+		buf := nilBodyPool.Get().(*bytes.Buffer)
+		buf.Reset()
+		if n := resp.ContentLength; n > 0 && n <= maxPooledNilBody {
+			buf.Grow(int(n))
+		}
+		_, err := buf.ReadFrom(resp.Body)
+		if err != nil {
+			if buf.Cap() <= maxPooledNilBody {
+				nilBodyPool.Put(buf)
+			}
+			err = fmt.Errorf("reading Cloudflare's answer: %w", err)
+			if req := resp.Request; req != nil {
+				err = &url.Error{Op: req.Method, URL: req.URL.String(), Err: err}
+			}
+			return err
+		}
+		data := buf.Bytes()
+		err = decodeNil(resp, data)
+		if buf.Cap() <= maxPooledNilBody {
+			nilBodyPool.Put(buf)
+		}
+		return err
 	}
 	data, err := readBody(resp)
 	if err != nil {
@@ -164,29 +207,56 @@ func Read(resp *http.Response, out any) error {
 		}
 		return err
 	}
+	return decodeUnchecked(resp, data, out)
+}
+
+func decodeNil(resp *http.Response, data []byte) error {
 	// Some deletions answer with nothing at all.
-	if len(data) == 0 && out == nil {
+	if len(data) == 0 {
 		return nil
 	}
+	var e refusalEnvelope
+	if err := segjson.Unmarshal(data, &e); err != nil {
+		if bytes.HasPrefix(bytes.TrimSpace(data), ltBytes) {
+			return errNotJSON
+		}
+		return fmt.Errorf("reading Cloudflare's answer: %w", err)
+	}
+	if e.Success != nil && !*e.Success {
+		return refusedBy(resp, e.Errors)
+	}
+	return nil
+}
+
+func decodeUnchecked(resp *http.Response, data []byte, out any) error {
 	if out == nil {
-		var e refusalEnvelope
-		if err := segjson.Unmarshal(data, &e); err != nil {
-			if bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+		return decodeNil(resp, data)
+	}
+	if st, ok := out.(statusEnvelope); ok {
+		err := unmarshalJSON(data, out)
+		if err != nil {
+			if rerr := refusal(resp, data); rerr != nil {
+				return rerr
+			}
+			if bytes.HasPrefix(bytes.TrimSpace(data), ltBytes) {
 				return errNotJSON
 			}
 			return fmt.Errorf("reading Cloudflare's answer: %w", err)
 		}
-		if e.Success != nil && !*e.Success {
-			return refusedBy(resp, e.Errors)
+		if st.Failed() {
+			if rerr := refusal(resp, data); rerr != nil {
+				return rerr
+			}
 		}
 		return nil
 	}
 	if err := refusal(resp, data); err != nil {
 		return err
 	}
-	if err := unmarshalJSON(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
-		return errNotJSON
-	} else if err != nil {
+	if err := unmarshalJSON(data, out); err != nil {
+		if bytes.HasPrefix(bytes.TrimSpace(data), ltBytes) {
+			return errNotJSON
+		}
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	return nil
@@ -200,7 +270,7 @@ func decodeChecked(data []byte, out any) error {
 		out = new(refusalEnvelope)
 	}
 	if err := unmarshalJSON(data, out); err != nil {
-		if bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+		if bytes.HasPrefix(bytes.TrimSpace(data), ltBytes) {
 			return errNotJSON
 		}
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
@@ -211,7 +281,7 @@ func decodeChecked(data []byte, out any) error {
 // unmarshalJSON decodes an immutable response body without copying json.RawMessage slices.
 func unmarshalJSON(data []byte, out any) error {
 	r, err := segjson.Parse(data, out, segjson.DontCopyRawMessage)
-	if len(r) != 0 {
+	if len(r) != 0 && len(bytes.TrimSpace(r)) != 0 {
 		if _, ok := err.(*segjson.SyntaxError); !ok {
 			return segjson.Unmarshal(data, out)
 		}
@@ -237,6 +307,7 @@ func (s *Session) GraphQL(ctx context.Context, query string, variables map[strin
 		return err
 	}
 	answer := struct {
+		sdk.Status
 		Data   any `json:"data"`
 		Errors []struct {
 			Message string `json:"message"`

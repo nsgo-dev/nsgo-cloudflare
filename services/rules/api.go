@@ -440,22 +440,31 @@ func store(params map[string]json.RawMessage, path string, raw json.RawMessage) 
 	}
 }
 
-// valuesOf reads those of list that params have.
-func valuesOf(params map[string]json.RawMessage, list []Configurable) map[string]string {
+var configurableSet = func() map[string]struct{} {
+	m := make(map[string]struct{}, len(Configurables))
+	for _, c := range Configurables {
+		m[c.Name] = struct{}{}
+	}
+	return m
+}()
+
+func configValuesOf(raw json.RawMessage) map[string]string {
 	values := map[string]string{}
-	for _, c := range list {
-		raw := lookup(params, c.Name)
-		if len(raw) == 0 {
-			continue
-		}
-		switch r := gjson.ParseBytes(raw); r.Type {
-		case gjson.True:
-			values[c.Name] = "true"
-		case gjson.False:
-			values[c.Name] = "false"
-		case gjson.String:
-			values[c.Name] = r.Str
-		}
+	if res := gjson.ParseBytes(raw); res.IsObject() {
+		res.ForEach(func(k, v gjson.Result) bool {
+			if _, ok := configurableSet[k.Str]; !ok {
+				return true
+			}
+			switch v.Type {
+			case gjson.True:
+				values[k.Str] = On
+			case gjson.False:
+				values[k.Str] = Off
+			case gjson.String:
+				values[k.Str] = v.Str
+			}
+			return true
+		})
 	}
 	return values
 }
@@ -676,50 +685,160 @@ func decodeRuleAction(r *Rule, rawParams json.RawMessage) {
 				Path  *rawValue `json:"path"`
 				Query *rawValue `json:"query"`
 			} `json:"uri"`
-			Headers map[string]struct {
-				Operation  string  `json:"operation"`
-				Value      string  `json:"value"`
-				Expression *string `json:"expression"`
-			} `json:"headers"`
+			Headers json.RawMessage `json:"headers"`
 		}
-		_ = segjson.Unmarshal(rawParams, &params)
-		if params.URI.Path != nil {
-			v := params.URI.Path.value()
-			r.Path = &v
-		}
-		if params.URI.Query != nil {
-			v := params.URI.Query.value()
-			r.Query = &v
+		_, _ = segjson.Parse(rawParams, &params, segjson.DontCopyRawMessage)
+		if params.URI.Path != nil && params.URI.Query != nil {
+			pair := [2]Value{params.URI.Path.value(), params.URI.Query.value()}
+			r.Path, r.Query = &pair[0], &pair[1]
+		} else {
+			if params.URI.Path != nil {
+				v := params.URI.Path.value()
+				r.Path = &v
+			}
+			if params.URI.Query != nil {
+				v := params.URI.Query.value()
+				r.Query = &v
+			}
 		}
 		if len(params.Headers) > 0 {
-			r.Headers = make([]Header, 0, len(params.Headers))
-			for name, hv := range params.Headers {
-				v := Value{Text: hv.Value}
-				if hv.Expression != nil {
-					v = Value{Text: *hv.Expression, Dynamic: true}
+			if hr := gjson.ParseBytes(params.Headers); hr.IsObject() {
+				var hdrs []Header
+				hr.ForEach(func(name, hv gjson.Result) bool {
+					h := Header{Name: name.Str}
+					if hv.IsObject() {
+						var expr string
+						var hasExpr bool
+						hv.ForEach(func(k, v gjson.Result) bool {
+							switch k.Str {
+							case "operation":
+								if v.Type == gjson.String {
+									h.Operation = v.Str
+								}
+							case "value":
+								if v.Type == gjson.String {
+									h.Value.Text = v.Str
+								}
+							case "expression":
+								if v.Type == gjson.String {
+									expr, hasExpr = v.Str, true
+								}
+							}
+							return true
+						})
+						if hasExpr {
+							h.Value = Value{Text: expr, Dynamic: true}
+						}
+					}
+					hdrs = append(hdrs, h)
+					return true
+				})
+				if len(hdrs) > 1 {
+					slices.SortFunc(hdrs, func(a, b Header) int { return strings.Compare(a.Name, b.Name) })
 				}
-				r.Headers = append(r.Headers, Header{Name: name, Operation: hv.Operation, Value: v})
+				r.Headers = hdrs
 			}
-			slices.SortFunc(r.Headers, func(a, b Header) int { return strings.Compare(a.Name, b.Name) })
 		}
 	case actionCache:
-		params := object(rawParams)
-		if raw := params["cache"]; len(raw) > 0 {
-			if res := gjson.ParseBytes(raw); res.Type == gjson.True || res.Type == gjson.False {
-				r.Cache.Eligibility = Bypass
-				if res.Bool() {
-					r.Cache.Eligibility = Eligible
+		var params struct {
+			Cache   *bool `json:"cache"`
+			EdgeTTL *struct {
+				rawTTL
+				StatusCodeTTL json.RawMessage `json:"status_code_ttl"`
+			} `json:"edge_ttl"`
+			BrowserTTL *rawTTL `json:"browser_ttl"`
+			CacheKey   *struct {
+				IgnoreQueryStringsOrder *bool `json:"ignore_query_strings_order"`
+				CacheDeceptionArmor     *bool `json:"cache_deception_armor"`
+				CacheByDeviceType       *bool `json:"cache_by_device_type"`
+				CustomKey               *struct {
+					QueryString json.RawMessage `json:"query_string"`
+					User        *struct {
+						DeviceType *bool `json:"device_type"`
+						Geo        *bool `json:"geo"`
+						Lang       *bool `json:"lang"`
+					} `json:"user"`
+					Host *struct {
+						Resolved *bool `json:"resolved"`
+					} `json:"host"`
+					Header *struct {
+						ExcludeOrigin *bool    `json:"exclude_origin"`
+						Include       []string `json:"include"`
+						CheckPresence []string `json:"check_presence"`
+					} `json:"header"`
+					Cookie *struct {
+						Include       []string `json:"include"`
+						CheckPresence []string `json:"check_presence"`
+					} `json:"cookie"`
+				} `json:"custom_key"`
+			} `json:"cache_key"`
+			ServeStale *struct {
+				DisableStaleWhileUpdating *bool `json:"disable_stale_while_updating"`
+			} `json:"serve_stale"`
+			RespectStrongETags      *bool `json:"respect_strong_etags"`
+			OriginCacheControl      *bool `json:"origin_cache_control"`
+			OriginErrorPagePassthru *bool `json:"origin_error_page_passthru"`
+		}
+		_, _ = segjson.Parse(rawParams, &params, segjson.DontCopyRawMessage)
+		if params.Cache != nil {
+			r.Cache.Eligibility = Bypass
+			if *params.Cache {
+				r.Cache.Eligibility = Eligible
+			}
+		}
+		if params.EdgeTTL != nil {
+			r.Cache.Edge = params.EdgeTTL.ttl()
+			if len(params.EdgeTTL.StatusCodeTTL) > 0 {
+				r.Cache.Codes = codesOf(params.EdgeTTL.StatusCodeTTL)
+			}
+		}
+		if params.BrowserTTL != nil {
+			r.Cache.Browser = params.BrowserTTL.ttl()
+		}
+		opts := map[string]string{}
+		setBool := func(k string, b *bool) {
+			if b != nil {
+				if *b {
+					opts[k] = On
+				} else {
+					opts[k] = Off
 				}
 			}
 		}
-		r.Cache.Edge, r.Cache.Browser = ttlOf(params["edge_ttl"]), ttlOf(params["browser_ttl"])
-		r.Cache.Codes, r.Cache.Options = codesOf(lookup(params, codesPath)), valuesOf(params, CacheOptions)
-		r.Cache.Key.Query, r.Cache.Key.Params = queryOf(lookup(params, queryPath))
-		for _, l := range r.Cache.Key.lists() {
-			if raw := lookup(params, l.path); len(raw) > 0 {
-				_ = segjson.Unmarshal(raw, l.names)
+		if ck := params.CacheKey; ck != nil {
+			setBool("cache_key.ignore_query_strings_order", ck.IgnoreQueryStringsOrder)
+			setBool("cache_key.cache_deception_armor", ck.CacheDeceptionArmor)
+			setBool("cache_key.cache_by_device_type", ck.CacheByDeviceType)
+			if custom := ck.CustomKey; custom != nil {
+				if len(custom.QueryString) > 0 {
+					r.Cache.Key.Query, r.Cache.Key.Params = queryOf(custom.QueryString)
+				}
+				if u := custom.User; u != nil {
+					setBool("cache_key.custom_key.user.device_type", u.DeviceType)
+					setBool("cache_key.custom_key.user.geo", u.Geo)
+					setBool("cache_key.custom_key.user.lang", u.Lang)
+				}
+				if h := custom.Host; h != nil {
+					setBool("cache_key.custom_key.host.resolved", h.Resolved)
+				}
+				if h := custom.Header; h != nil {
+					setBool("cache_key.custom_key.header.exclude_origin", h.ExcludeOrigin)
+					r.Cache.Key.Headers = h.Include
+					r.Cache.Key.HeadersPresent = h.CheckPresence
+				}
+				if c := custom.Cookie; c != nil {
+					r.Cache.Key.Cookies = c.Include
+					r.Cache.Key.CookiesPresent = c.CheckPresence
+				}
 			}
 		}
+		if ss := params.ServeStale; ss != nil {
+			setBool("serve_stale.disable_stale_while_updating", ss.DisableStaleWhileUpdating)
+		}
+		setBool("respect_strong_etags", params.RespectStrongETags)
+		setBool("origin_cache_control", params.OriginCacheControl)
+		setBool("origin_error_page_passthru", params.OriginErrorPagePassthru)
+		r.Cache.Options = opts
 	case actionRoute:
 		var params struct {
 			HostHeader string `json:"host_header"`
@@ -734,7 +853,7 @@ func decodeRuleAction(r *Rule, rawParams json.RawMessage) {
 		_ = segjson.Unmarshal(rawParams, &params)
 		r.Origin = Origin{HostHeader: params.HostHeader, SNI: params.SNI.Value, Host: params.Origin.Host, Port: params.Origin.Port}
 	case actionConfigure:
-		r.Config = valuesOf(object(rawParams), Configurables)
+		r.Config = configValuesOf(rawParams)
 	case actionCompress:
 		var params struct {
 			Algorithms []struct {

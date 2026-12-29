@@ -82,10 +82,11 @@ type gatewayListJSON struct {
 // Lists returns the account's lists by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
 	var page struct {
+		sdk.Status
 		Result []gatewayListJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {
@@ -120,6 +121,7 @@ func (c *Client) Items(ctx context.Context, accountID, id string) ([]Item, error
 	var seen map[string]struct{}
 	for pageNum := 1; ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []gatewayItemJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -128,7 +130,7 @@ func (c *Client) Items(ctx context.Context, accountID, id string) ([]Item, error
 		}
 		params := zero_trust.GatewayListItemListParams{AccountID: sdk.String(accountID), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(100))}
 		var resp *http.Response
-		if _, err := c.items.List(ctx, id, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.items.List(ctx, id, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

@@ -132,6 +132,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
 	for pageNum := 1; ; pageNum++ {
 		params.Page = sdk.Float(float64(pageNum))
 		var page struct {
+			sdk.Status
 			Result []zoneJSON `json:"result"`
 			Info   struct {
 				TotalCount int `json:"total_count"`
@@ -139,7 +140,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Zone, error) {
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {

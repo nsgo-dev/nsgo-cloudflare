@@ -678,10 +678,11 @@ func (c *Client) Apps(ctx context.Context, accountID string) ([]App, error) {
 			return nil, err
 		}
 		var resp *http.Response
-		if _, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.apps.List(ctx, zero_trust.AccessApplicationListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		var page struct {
+			sdk.Status
 			Result []json.RawMessage `json:"result"`
 			Info   struct {
 				TotalCount int   `json:"total_count"`
