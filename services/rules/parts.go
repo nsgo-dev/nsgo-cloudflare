@@ -497,7 +497,7 @@ func (f *rulePage) cachePart() part {
 	optionsView, options := f.valuesField(CacheOptions, was.Options)
 	// What stands there in a shape this package does not know shows with the other settings instead of a field that would replace it.
 	there := func(path string) bool {
-		raw := lookup(object(f.old.fields["action_parameters"]), path)
+		raw := lookup(object(f.old.rawFields()["action_parameters"]), path)
 		return raw != nil && string(raw) != "null"
 	}
 	noCodes, noQuery := was.Codes == nil && there(codesPath), was.Key.Query == "" && there(queryPath)

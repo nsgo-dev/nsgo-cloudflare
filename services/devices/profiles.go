@@ -120,7 +120,11 @@ func (c *Client) Profiles(ctx context.Context, accountID string) ([]Profile, err
 	var page struct {
 		Result []keep.Object `json:"result"`
 	}
-	if _, err := c.profiles.List(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.profiles.List(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	usual, err := c.Profile(ctx, accountID, "")

@@ -93,7 +93,11 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Database, error)
 			} `json:"result_info"`
 		}
 		params := cfd1.DatabaseListParams{AccountID: sdk.String(accountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
-		if _, err := c.databases.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.databases.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

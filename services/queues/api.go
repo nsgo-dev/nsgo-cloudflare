@@ -18,6 +18,8 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfqueues "github.com/cloudflare/cloudflare-go/v7/queues"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -222,7 +224,7 @@ func consumerOf(raw []byte) Consumer {
 	// The Worker's name has gone by more than one key, and null is no limit or an unset time.
 	var w wireConsumer
 	// What does not parse is left out, as the SDK does.
-	_ = json.Unmarshal(raw, &w)
+	_ = segjson.Unmarshal(raw, &w)
 	return w.consumer()
 }
 
@@ -277,7 +279,11 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Queue, error) {
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(100))}, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.queues.List(ctx, cfqueues.QueueListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(100))}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -441,7 +447,7 @@ func (c *Client) Send(ctx context.Context, accountID, queueID string, m Message,
 	switch m.ContentType {
 	case "", ContentText:
 	case ContentJSON:
-		if !json.Valid(m.Body) {
+		if !gjson.ValidBytes(m.Body) {
 			return ErrJSON
 		}
 		in["content_type"], in["body"] = ContentJSON, json.RawMessage(m.Body)
@@ -469,21 +475,22 @@ func (w wireMessage) message() Message {
 	var metadata struct {
 		ContentType string `json:"CF-Content-Type"`
 	}
-	_ = json.Unmarshal(w.Metadata, &metadata)
+	_ = segjson.Unmarshal(w.Metadata, &metadata)
 	return Message{ID: w.ID, Body: bodyOf(w.Body, metadata.ContentType), ContentType: metadata.ContentType, Attempts: int(w.Attempts), Sent: millis(w.Timestamp), Lease: w.Lease, Ref: w.Ref}
 }
 
 // bodyOf undoes the base64 that every body but text comes in. One that is not in it stays as it is.
 func bodyOf(raw json.RawMessage, contentType string) []byte {
-	var text string
-	if json.Unmarshal(raw, &text) != nil {
+	r := gjson.ParseBytes(raw)
+	if r.Type != gjson.String {
 		return raw
 	}
+	text := r.Str
 	if contentType == "" || contentType == ContentText {
 		return []byte(text)
 	}
 	plain, err := base64.StdEncoding.DecodeString(text)
-	if err != nil || contentType == ContentJSON && !json.Valid(plain) {
+	if err != nil || contentType == ContentJSON && !gjson.ValidBytes(plain) {
 		return []byte(text)
 	}
 	return plain

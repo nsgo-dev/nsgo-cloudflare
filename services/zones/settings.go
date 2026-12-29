@@ -7,9 +7,10 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
+
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -194,8 +195,10 @@ func (c *Client) Set(ctx context.Context, zoneID, id, value string) (Setting, er
 			return Setting{}, err
 		}
 		body["value"] = n
-	} else if raw := json.RawMessage(value); (strings.HasPrefix(value, "{") || strings.HasPrefix(value, "[")) && json.Valid(raw) {
-		body["value"] = raw
+	} else if gjson.Valid(value) {
+		if r := gjson.Parse(value); r.IsObject() || r.IsArray() {
+			body["value"] = json.RawMessage(value)
+		}
 	}
 	var a answer
 	if err := c.session.JSON(ctx, http.MethodPatch, settingPath(zoneID, id), nil, body, &a); err != nil {

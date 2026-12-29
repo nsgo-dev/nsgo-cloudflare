@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"strings"
 	"unicode/utf8"
 
@@ -12,6 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway/locales"
@@ -175,7 +176,7 @@ func note(text, id string) core.Node {
 // pretty indents JSON, and leaves other text, such as a stream's, as it is.
 func pretty(data []byte) string {
 	var out bytes.Buffer
-	if json.Indent(&out, data, "", "  ") != nil {
+	if segjson.Indent(&out, data, "", "  ") != nil {
 		return string(data)
 	}
 	return out.String()
@@ -195,7 +196,7 @@ func cut(text string, size int) string {
 // extension names a saved body's kind.
 func extension(b Body) string {
 	switch {
-	case json.Valid(b.Data):
+	case gjson.ValidBytes(b.Data):
 		return ".json"
 	case strings.HasPrefix(b.ContentType, "image/"), strings.HasPrefix(b.ContentType, "audio/"):
 		_, kind, _ := strings.Cut(b.ContentType, "/")

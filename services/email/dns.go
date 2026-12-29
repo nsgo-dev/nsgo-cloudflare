@@ -2,6 +2,7 @@ package email
 
 import (
 	"context"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -118,11 +119,15 @@ func (c *Client) compared(ctx context.Context, zoneID, zoneName string, needed [
 			}
 			params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(500.0)}
 			params.Type.Value, params.Type.Present = cfdns.RecordListParamsType(t), true
-			_, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page))
+			var resp *http.Response
+			_, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp))
 			if kind := session.KindOf(err); kind == session.KindForbidden || kind == session.KindSignedOut {
 				return d, nil, nil
 			}
 			if err != nil {
+				return DNS{}, nil, err
+			}
+			if err := session.Read(resp, &page); err != nil {
 				return DNS{}, nil, err
 			}
 			if len(page.Result) == 0 {

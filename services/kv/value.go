@@ -6,6 +6,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 )
 
@@ -30,7 +34,7 @@ func valueOf(raw []byte) value {
 	}
 	v.text = kit.Lines(string(raw))
 	var wide bytes.Buffer
-	if bytes.Equal(compact(raw), raw) && json.Indent(&wide, raw, "", "  ") == nil && !bytes.Equal(wide.Bytes(), raw) {
+	if bytes.Equal(compact(raw), raw) && segjson.Indent(&wide, raw, "", "  ") == nil && !bytes.Equal(wide.Bytes(), raw) {
 		v.compact, v.text = true, wide.String()
 	}
 	return v
@@ -56,11 +60,10 @@ func (v value) bytes(text string) []byte {
 
 // compact is JSON without the spaces between its parts, nil for what is not JSON.
 func compact(text []byte) json.RawMessage {
-	var small bytes.Buffer
-	if json.Compact(&small, text) != nil {
+	if !gjson.ValidBytes(text) {
 		return nil
 	}
-	return small.Bytes()
+	return pretty.Ugly(text)
 }
 
 // looksJSON reports whether text is meant as an object or an array, valid or not yet.

@@ -19,6 +19,7 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/ai_gateway"
 	"github.com/cloudflare/cloudflare-go/v7/option"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -109,7 +110,7 @@ type stamp struct{ time.Time }
 
 func (t *stamp) UnmarshalJSON(data []byte) error {
 	var s string
-	if json.Unmarshal(data, &s) != nil {
+	if segjson.Unmarshal(data, &s) != nil {
 		return nil
 	}
 	for _, layout := range []string{time.DateTime, time.RFC3339, time.DateOnly} {
@@ -205,7 +206,7 @@ func (c *Client) change(ctx context.Context, id string, to func(now *Gateway) er
 		return Gateway{}, err
 	}
 	now, current := map[string]json.RawMessage{}, rawGateway{}
-	if err := cmp.Or(json.Unmarshal(answer, &now), json.Unmarshal(answer, &current)); err != nil {
+	if err := cmp.Or(segjson.Unmarshal(answer, &now), segjson.Unmarshal(answer, &current)); err != nil {
 		return Gateway{}, fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	was := current.gateway()
@@ -310,7 +311,11 @@ func (c *Client) Logs(ctx context.Context, id string, q LogQuery) (LogPage, erro
 			CollectLogPayload *bool     `json:"collect_log_payload"`
 		} `json:"result"`
 	}
-	if _, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q), option.WithResponseBodyInto(&answer)); err != nil {
+	var resp *http.Response
+	if _, err := c.logs.List(ctx, url.PathEscape(id), c.logParams(q), option.WithResponseBodyInto(&resp)); err != nil {
+		return LogPage{}, err
+	}
+	if err := session.Read(resp, &answer); err != nil {
 		return LogPage{}, err
 	}
 	out := LogPage{Logs: make([]Log, len(answer.Result))}

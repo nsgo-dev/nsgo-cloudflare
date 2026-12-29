@@ -1,7 +1,6 @@
 package vectorize
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +11,9 @@ import (
 	"github.com/nsgo-dev/nsgo/i18n"
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/vectorize/locales"
@@ -68,19 +70,19 @@ func parseVector(text string) ([]float32, error) {
 	if text == "" {
 		return nil, nil
 	}
-	if text[0] == '{' {
+	if gjson.Parse(text).IsObject() {
 		var v Vector
-		err := json.Unmarshal([]byte(text), &v)
+		err := segjson.Unmarshal([]byte(text), &v)
 		return v.Values, err
 	}
-	if text[0] != '[' {
+	if !strings.HasPrefix(text, "[") {
 		text = "[" + text + "]"
 	}
 	var values []float32
-	err := json.Unmarshal([]byte(text), &values)
+	err := segjson.Unmarshal([]byte(text), &values)
 	if err != nil {
 		var around [][]float32
-		if json.Unmarshal([]byte(text), &around) == nil && len(around) == 1 {
+		if segjson.Unmarshal([]byte(text), &around) == nil && len(around) == 1 {
 			return around[0], nil
 		}
 	}
@@ -104,7 +106,7 @@ func compactFilter(text string) (json.RawMessage, error) {
 		return nil, nil
 	}
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(text), &fields); err != nil {
+	if err := segjson.Unmarshal([]byte(text), &fields); err != nil {
 		return nil, err
 	}
 	if fields == nil {
@@ -113,9 +115,7 @@ func compactFilter(text string) (json.RawMessage, error) {
 	if len(fields) == 0 {
 		return nil, nil
 	}
-	var b bytes.Buffer
-	err := json.Compact(&b, []byte(text))
-	return b.Bytes(), err
+	return pretty.Ugly([]byte(text)), nil
 }
 
 func (q *queryForm) filterProblem() string {

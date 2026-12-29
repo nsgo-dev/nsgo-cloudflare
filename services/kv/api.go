@@ -125,7 +125,11 @@ func (c *Client) Namespaces(ctx context.Context, accountID string) ([]Namespace,
 			} `json:"result_info"`
 		}
 		params := cfkv.NamespaceListParams{AccountID: sdk.String(accountID), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
-		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.namespaces.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -221,7 +225,11 @@ func (c *Client) List(ctx context.Context, accountID, namespaceID string, q Quer
 				Cursor string `json:"cursor"`
 			} `json:"result_info"`
 		}
-		if _, err := c.namespaces.Keys.List(ctx, namespaceID, params, option.WithResponseBodyInto(&r)); err != nil {
+		var resp *http.Response
+		if _, err := c.namespaces.Keys.List(ctx, namespaceID, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return Page{}, err
+		}
+		if err := session.Read(resp, &r); err != nil {
 			return Page{}, err
 		}
 		if len(r.Result) > 0 && cap(page.Keys) < len(page.Keys)+len(r.Result) {

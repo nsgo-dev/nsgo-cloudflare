@@ -33,9 +33,10 @@ const userPage = 1000
 
 // Users returns everyone who signed in to the account, by address, with those who take no seat any more.
 func (c *Client) Users(ctx context.Context, accountID string) ([]User, error) {
-	found, err := allFields(ctx, func(page int64, dst any) error {
-		_, err := c.users.List(ctx, zero_trust.AccessUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(userPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(dst))
-		return err
+	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+		var resp *http.Response
+		_, err := c.users.List(ctx, zero_trust.AccessUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(userPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(&resp))
+		return resp, err
 	})
 	if err != nil {
 		return nil, err

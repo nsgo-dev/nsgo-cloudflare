@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/secretsstore"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -118,7 +119,7 @@ func (c *Client) Keys(ctx context.Context, id string) ([]Key, error) {
 		}
 	}
 	slices.SortFunc(list, func(a, b Key) int {
-		return cmp.Or(strings.Compare(strings.ToLower(ProviderName(a.Provider)), strings.ToLower(ProviderName(b.Provider))), strings.Compare(a.Alias, b.Alias))
+		return cmp.Or(input.CompareFold(ProviderName(a.Provider), ProviderName(b.Provider)), strings.Compare(a.Alias, b.Alias))
 	})
 	return list, nil
 }

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -61,7 +62,7 @@ func (c *Client) CustomProviders(ctx context.Context) ([]CustomProvider, error) 
 		}
 	}
 	slices.SortFunc(list, func(a, b CustomProvider) int {
-		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
+		return input.CompareFold(a.Name, b.Name)
 	})
 	return list, nil
 }

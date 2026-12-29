@@ -20,8 +20,11 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 )
 
 // The ways a notification is sent, as Record.Mechanism and the keys of Eligible say them.
@@ -132,7 +135,7 @@ func path(accountID, rest string) string {
 }
 
 func byName[T any](list []T, name func(T) string) []T {
-	slices.SortStableFunc(list, func(a, b T) int { return strings.Compare(strings.ToLower(name(a)), strings.ToLower(name(b))) })
+	slices.SortStableFunc(list, func(a, b T) int { return input.CompareFold(name(a), name(b)) })
 	return list
 }
 
@@ -421,12 +424,14 @@ func (c *Client) History(ctx context.Context, accountID string, since, before ti
 // bodyText is a message to read. The API's reference calls it a string and shows an example with an object.
 func bodyText(raw json.RawMessage) string {
 	var text string
-	if json.Unmarshal(raw, &text) != nil {
+	if segjson.Unmarshal(raw, &text) != nil {
 		text = string(raw)
 	}
-	var out bytes.Buffer
-	if t := strings.TrimSpace(text); strings.HasPrefix(t, "{") && json.Indent(&out, []byte(t), "", "  ") == nil {
-		return out.String()
+	if gjson.Valid(text) && gjson.Parse(text).IsObject() {
+		var out bytes.Buffer
+		if segjson.Indent(&out, []byte(strings.TrimSpace(text)), "", "  ") == nil {
+			return out.String()
+		}
 	}
 	return text
 }

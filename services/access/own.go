@@ -37,7 +37,7 @@ func (c *Client) UpdateAppPolicy(ctx context.Context, accountID, appID, id strin
 		return Policy{}, err
 	}
 	body := p.body()
-	if place, there := p.fields["precedence"]; there {
+	if place, there := p.rawFields()["precedence"]; there {
 		body["precedence"] = place
 	}
 	var f fields

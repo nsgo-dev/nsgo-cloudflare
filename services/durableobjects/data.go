@@ -2,7 +2,6 @@ package durableobjects
 
 import (
 	"archive/zip"
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/csv"
@@ -15,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	segjson "github.com/segmentio/encoding/json"
 )
 
 // Statement is one SQL statement, with the values of its question marks, which are strings and numbers.
@@ -66,10 +67,8 @@ func (c *Client) Query(ctx context.Context, accountID, namespaceID string, objec
 		} `json:"results"`
 		Error string `json:"error"`
 	}
-	d := json.NewDecoder(bytes.NewReader(answer))
 	// A float64 would lose the last digits of large integers.
-	d.UseNumber()
-	if err := d.Decode(&out); err != nil {
+	if _, err := segjson.Parse(answer, &out, segjson.UseNumber); err != nil {
 		return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	results := make([]Result, len(out.Results))
@@ -100,7 +99,7 @@ func Text(cell any) string {
 	case json.Number:
 		return cell.String()
 	}
-	text, err := json.Marshal(cell)
+	text, err := segjson.Marshal(cell)
 	if err != nil {
 		return fmt.Sprint(cell)
 	}
@@ -113,8 +112,13 @@ func (r Result) WriteCSV(w io.Writer) error {
 	if err := out.Write(r.Columns); err != nil {
 		return err
 	}
+	record := make([]string, 0, len(r.Columns))
 	for _, row := range r.Rows {
-		record := make([]string, len(row))
+		if cap(record) < len(row) {
+			record = make([]string, len(row))
+		} else {
+			record = record[:len(row)]
+		}
 		for i, cell := range row {
 			record[i] = Text(cell)
 		}

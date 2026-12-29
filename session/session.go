@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -19,6 +18,7 @@ import (
 	"github.com/cloudflare/cloudflare-go/v7/accounts"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zones"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -203,7 +203,7 @@ func refusalCode(resp *http.Response) int64 {
 	var answer struct {
 		Errors []Problem `json:"errors"`
 	}
-	if json.Unmarshal(start, &answer) != nil || len(answer.Errors) == 0 {
+	if segjson.Unmarshal(start, &answer) != nil || len(answer.Errors) == 0 {
 		return 0
 	}
 	return answer.Errors[0].Code
@@ -242,7 +242,11 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 				TotalPages int `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := svc.List(ctx, accounts.AccountListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := svc.List(ctx, accounts.AccountListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -287,10 +291,14 @@ func (s *Session) Accounts(ctx context.Context) ([]Account, error) {
 					TotalPages int `json:"total_pages"`
 				} `json:"result_info"`
 			}
-			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&page)); err != nil {
+			var resp *http.Response
+			if _, err := zsvc.List(ctx, zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}, option.WithResponseBodyInto(&resp)); err != nil {
 				if KindOf(err) == KindForbidden {
 					break
 				}
+				return nil, err
+			}
+			if err := Read(resp, &page); err != nil {
 				return nil, err
 			}
 			if len(page.Result) == 0 {

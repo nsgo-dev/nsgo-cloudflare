@@ -416,7 +416,11 @@ func (c *Client) Scripts(ctx context.Context, accountID string) ([]Script, error
 			Handlers []string `json:"handlers"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Script, len(page.Result))

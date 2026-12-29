@@ -332,7 +332,11 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Tunnel, error) {
 			} `json:"result_info"`
 		}
 		params := zero_trust.TunnelCloudflaredListParams{AccountID: sdk.String(accountID), IsDeleted: sdk.Bool(false), Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(100.0)}
-		if _, err := c.tunnels.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.tunnels.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -458,7 +462,11 @@ func (c *Client) Connectors(ctx context.Context, accountID, id string) ([]Connec
 			} `json:"conns"`
 		} `json:"result"`
 	}
-	if _, err := c.tunnels.Connections.Get(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.tunnels.Connections.Get(ctx, id, zero_trust.TunnelCloudflaredConnectionGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Connector, len(page.Result))
@@ -531,7 +539,11 @@ func (c *Client) Zones(ctx context.Context, accountID string) ([]Zone, error) {
 		}
 		params := zones.ZoneListParams{Page: sdk.Float(float64(pageNum)), PerPage: sdk.Float(50.0)}
 		params.Account.Value, params.Account.Present = zones.ZoneListParamsAccount{ID: sdk.String(accountID)}, true
-		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.zones.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -604,7 +616,11 @@ func (c *Client) routes(ctx context.Context, zoneID, hostname, id string) ([]cna
 		params := cfdns.RecordListParams{ZoneID: sdk.String(zoneID), Page: sdk.Float(float64(pageNum))}
 		params.Name.Value, params.Name.Present = cfdns.RecordListParamsName{Exact: sdk.String(hostname)}, true
 		params.Type.Value, params.Type.Present = cfdns.RecordListParamsTypeCNAME, true
-		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.records.List(ctx, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		added := 0

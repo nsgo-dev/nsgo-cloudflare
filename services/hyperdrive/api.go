@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
@@ -332,7 +333,11 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Config, error) {
 				TotalPages int64 `json:"total_pages"`
 			} `json:"result_info"`
 		}
-		if _, err := c.configs.List(ctx, cfhyperdrive.ConfigListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(100)}, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.configs.List(ctx, cfhyperdrive.ConfigListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(100)}, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {
@@ -372,7 +377,11 @@ func (c *Client) Get(ctx context.Context, accountID, id string) (Config, error) 
 	var got struct {
 		Result rawConfig `json:"result"`
 	}
-	if _, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&got)); err != nil {
+	var resp *http.Response
+	if _, err := c.configs.Get(ctx, id, cfhyperdrive.ConfigGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return Config{}, err
+	}
+	if err := session.Read(resp, &got); err != nil {
 		return Config{}, err
 	}
 	return got.Result.config(), nil

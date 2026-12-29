@@ -152,6 +152,9 @@ func (s *Session) ask(ctx context.Context, method, path string, query url.Values
 // Read decodes the whole answer of Do into out, unless nil, and closes it. It is for an answer whose envelope says more than JSON returns, and like JSON returns an *APIError for a refusal whatever its status.
 func Read(resp *http.Response, out any) error {
 	defer resp.Body.Close()
+	if cb, ok := resp.Body.(*checkedBody); ok {
+		return decodeChecked(cb.data, out)
+	}
 	data, err := readBody(resp)
 	if err != nil {
 		err = fmt.Errorf("reading Cloudflare's answer: %w", err)
@@ -165,18 +168,55 @@ func Read(resp *http.Response, out any) error {
 	if len(data) == 0 && out == nil {
 		return nil
 	}
+	if out == nil {
+		var e refusalEnvelope
+		if err := segjson.Unmarshal(data, &e); err != nil {
+			if bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+				return errNotJSON
+			}
+			return fmt.Errorf("reading Cloudflare's answer: %w", err)
+		}
+		if e.Success != nil && !*e.Success {
+			return refusedBy(resp, e.Errors)
+		}
+		return nil
+	}
 	if err := refusal(resp, data); err != nil {
 		return err
 	}
-	if out == nil {
-		out = new(refusalEnvelope)
-	}
-	if err := segjson.Unmarshal(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+	if err := unmarshalJSON(data, out); err != nil && bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
 		return errNotJSON
 	} else if err != nil {
 		return fmt.Errorf("reading Cloudflare's answer: %w", err)
 	}
 	return nil
+}
+
+func decodeChecked(data []byte, out any) error {
+	if len(data) == 0 && out == nil {
+		return nil
+	}
+	if out == nil {
+		out = new(refusalEnvelope)
+	}
+	if err := unmarshalJSON(data, out); err != nil {
+		if bytes.HasPrefix(bytes.TrimSpace(data), []byte("<")) {
+			return errNotJSON
+		}
+		return fmt.Errorf("reading Cloudflare's answer: %w", err)
+	}
+	return nil
+}
+
+// unmarshalJSON decodes an immutable response body without copying json.RawMessage slices.
+func unmarshalJSON(data []byte, out any) error {
+	r, err := segjson.Parse(data, out, segjson.DontCopyRawMessage)
+	if len(r) != 0 {
+		if _, ok := err.(*segjson.SyntaxError); !ok {
+			return segjson.Unmarshal(data, out)
+		}
+	}
+	return err
 }
 
 // single reports whether out is for one thing, which null is not, where it may be an empty list or no value.

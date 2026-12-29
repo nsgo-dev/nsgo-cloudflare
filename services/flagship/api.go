@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -155,7 +156,7 @@ type app struct {
 }
 
 func byName[T any](name func(T) string) func(a, b T) int {
-	return func(a, b T) int { return strings.Compare(strings.ToLower(name(a)), strings.ToLower(name(b))) }
+	return func(a, b T) int { return input.CompareFold(name(a), name(b)) }
 }
 
 // Apps returns every app of the account, by name.

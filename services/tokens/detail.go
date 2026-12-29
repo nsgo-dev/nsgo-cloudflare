@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/icons/lucide"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tokens/locales"
 )
@@ -279,6 +280,6 @@ func products(groups []Group) []product {
 	for _, p := range list {
 		slices.SortStableFunc(p.groups, func(a, b Group) int { return rank(a) - rank(b) })
 	}
-	slices.SortStableFunc(list, func(a, b product) int { return strings.Compare(strings.ToLower(a.name), strings.ToLower(b.name)) })
+	slices.SortStableFunc(list, func(a, b product) int { return input.CompareFold(a.name, b.name) })
 	return list
 }

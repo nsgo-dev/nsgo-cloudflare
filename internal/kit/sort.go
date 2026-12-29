@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/ui"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/kit/locales"
 )
 
@@ -16,7 +17,7 @@ import (
 func ByText[T any](text func(T) string) func(a, b T) int {
 	return func(a, b T) int {
 		x, y := text(a), text(b)
-		return cmp.Or(strings.Compare(strings.ToLower(x), strings.ToLower(y)), strings.Compare(x, y))
+		return cmp.Or(input.CompareFold(x, y), strings.Compare(x, y))
 	}
 }
 

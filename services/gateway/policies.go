@@ -228,7 +228,7 @@ func (p *page) infoDialog(cx *core.Scope) info {
 		o := shown.Get()
 		rows := []core.Node{ui.FormRow{Title: locales.Action(cx), Value: func() string { return actionText(cx, o.Action) }}, ui.FormRow{Title: locales.Enabled(cx), Value: func() string { return kit.OnOff(cx, o.Enabled) }}}
 		if o.ReadOnly {
-			rows = append(rows, ui.FormRow{Title: locales.SharedBy(cx), Value: func() string { return o.fields.Text("source_account") }})
+			rows = append(rows, ui.FormRow{Title: locales.SharedBy(cx), Value: func() string { return o.rawFields().Text("source_account") }})
 		}
 		if !o.Expires.IsZero() {
 			rows = append(rows, expiry(cx, o))

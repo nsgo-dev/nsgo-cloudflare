@@ -84,7 +84,11 @@ func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
 	var page struct {
 		Result []gatewayListJSON `json:"result"`
 	}
-	if _, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	lists := make([]List, len(page.Result))
@@ -123,7 +127,11 @@ func (c *Client) Items(ctx context.Context, accountID, id string) ([]Item, error
 			} `json:"result_info"`
 		}
 		params := zero_trust.GatewayListItemListParams{AccountID: sdk.String(accountID), Page: sdk.Int(int64(pageNum)), PerPage: sdk.Int(int64(100))}
-		if _, err := c.items.List(ctx, id, params, option.WithResponseBodyInto(&page)); err != nil {
+		var resp *http.Response
+		if _, err := c.items.List(ctx, id, params, option.WithResponseBodyInto(&resp)); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
 			return nil, err
 		}
 		if len(page.Result) == 0 {

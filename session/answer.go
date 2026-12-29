@@ -70,10 +70,18 @@ func checked(req *http.Request, next option.MiddlewareNext) (*http.Response, err
 			return resp, err
 		}
 	}
-	resp.Body = io.NopCloser(bytes.NewReader(data))
+	resp.Body = &checkedBody{Reader: bytes.NewReader(data), data: data}
 	resp.ContentLength = int64(len(data))
 	return resp, nil
 }
+
+// checkedBody holds a response body already read and checked by checked, so session.Read can decode it without copying or re-checking.
+type checkedBody struct {
+	*bytes.Reader
+	data []byte
+}
+
+func (checkedBody) Close() error { return nil }
 
 // maxPrealloc caps upfront buffer allocation from Content-Length against bogus headers.
 const maxPrealloc = 64 << 20

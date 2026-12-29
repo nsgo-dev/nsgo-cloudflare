@@ -12,6 +12,9 @@ import (
 	"iter"
 	"mime"
 	"strings"
+
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 )
 
 // Chunk is a piece of a text model's answer.
@@ -103,20 +106,20 @@ func (c *Client) Stream(ctx context.Context, model string, input any) iter.Seq2[
 
 // streamBodies is input as JSON that asks for a stream, and that does not.
 func streamBodies(input any) (stream, whole []byte, err error) {
-	data, err := json.Marshal(input)
+	data, err := segjson.Marshal(input)
 	if err != nil {
 		return nil, nil, err
 	}
 	fields := map[string]json.RawMessage{}
-	if err := json.Unmarshal(data, &fields); err != nil {
+	if err := segjson.Unmarshal(data, &fields); err != nil {
 		return nil, nil, fmt.Errorf("a model's input is an object: %w", err)
 	}
 	delete(fields, "stream")
-	if whole, err = json.Marshal(fields); err != nil {
+	if whole, err = segjson.Marshal(fields); err != nil {
 		return nil, nil, err
 	}
 	fields["stream"] = json.RawMessage("true")
-	stream, err = json.Marshal(fields)
+	stream, err = segjson.Marshal(fields)
 	return stream, whole, err
 }
 
@@ -145,7 +148,7 @@ func readEvents(ctx context.Context, r io.Reader, yield func(Chunk, error) bool)
 			}
 			chunk := chunkOf(json.RawMessage(event))
 			finished = finished || chunk.Finish != ""
-			if json.Valid([]byte(event)) && !yield(chunk, nil) {
+			if gjson.Valid(event) && !yield(chunk, nil) {
 				return
 			}
 		}
@@ -172,7 +175,7 @@ func refusal(event string) error {
 			Message string `json:"message"`
 		} `json:"errors"`
 	}
-	if json.Unmarshal([]byte(event), &e) != nil {
+	if segjson.Unmarshal([]byte(event), &e) != nil {
 		return nil
 	}
 	if len(e.Errors) > 0 && e.Errors[0].Message != "" {
@@ -181,7 +184,7 @@ func refusal(event string) error {
 	var object struct {
 		Message string `json:"message"`
 	}
-	_ = json.Unmarshal(e.Error, &object)
+	_ = segjson.Unmarshal(e.Error, &object)
 	if text := cmp.Or(object.Message, scalar(e.Error)); text != "" {
 		return errors.New(text)
 	}
@@ -207,7 +210,7 @@ func chunkOf(raw json.RawMessage) Chunk {
 		Finish string `json:"finish_reason"`
 	}
 	chunk := Chunk{Raw: raw}
-	if json.Unmarshal(raw, &a) != nil {
+	if segjson.Unmarshal(raw, &a) != nil {
 		return chunk
 	}
 	chunk.Usage, chunk.Finish, chunk.Text = a.Usage, a.Finish, textOf(a.Response)
@@ -222,12 +225,19 @@ func chunkOf(raw json.RawMessage) Chunk {
 
 // textOf is a response's text: a string, a token that looks like a number and so came as one, or what a model asked for JSON answers with.
 func textOf(raw json.RawMessage) string {
-	raw = bytes.TrimSpace(raw)
-	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+	switch r := gjson.ParseBytes(raw); r.Type {
+	case gjson.Null:
 		return ""
+	case gjson.String:
+		return r.Str
+	case gjson.JSON:
+		return r.Raw
+	case gjson.Number:
+		return r.Raw
+	case gjson.True:
+		return "true"
+	case gjson.False:
+		return "false"
 	}
-	if raw[0] == '{' || raw[0] == '[' {
-		return string(raw)
-	}
-	return scalar(raw)
+	return ""
 }

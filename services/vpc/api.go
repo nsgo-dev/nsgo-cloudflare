@@ -298,7 +298,7 @@ func (c *Client) List(ctx context.Context, accountID string) ([]Service, error) 
 			break
 		}
 	}
-	slices.SortStableFunc(list, func(a, b Service) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Service) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }
 
@@ -351,6 +351,6 @@ func (c *Client) Certificates(ctx context.Context, accountID string) ([]Certific
 	for i, one := range found {
 		list[i] = Certificate{ID: one.ID, Name: one.Name, CA: one.CA}
 	}
-	slices.SortStableFunc(list, func(a, b Certificate) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	slices.SortStableFunc(list, func(a, b Certificate) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
 }

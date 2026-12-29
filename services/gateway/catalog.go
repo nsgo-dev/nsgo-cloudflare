@@ -3,12 +3,14 @@ package gateway
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // Category is a subject Cloudflare sorts domains into.
@@ -86,7 +88,11 @@ func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, 
 	var page struct {
 		Result []categoryJSON `json:"result"`
 	}
-	if _, err := c.categories.List(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.categories.List(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Category, 0, len(page.Result))
@@ -107,7 +113,11 @@ func (c *Client) Apps(ctx context.Context, accountID string) (Apps, error) {
 			ApplicationTypeID flexInt64 `json:"application_type_id"`
 		} `json:"result"`
 	}
-	if _, err := c.apps.List(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.apps.List(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+		return Apps{}, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return Apps{}, err
 	}
 	var out Apps

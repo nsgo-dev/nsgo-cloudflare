@@ -1,7 +1,6 @@
 package aigateway
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"maps"
@@ -9,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/telemetry"
 )
@@ -52,8 +53,9 @@ func (c *Client) LogFields(ctx context.Context) (LogFields, error) {
 	for i, k := range keys {
 		names[i] = k.Name
 	}
+	idx := indexKeys(names)
 	find := func(as ...string) LogField {
-		if i := named(names, as...); i >= 0 {
+		if i := idx.named(as...); i >= 0 {
 			return LogField{keys[i].Name, keys[i].Type}
 		}
 		return LogField{}
@@ -64,11 +66,22 @@ func (c *Client) LogFields(ctx context.Context) (LogFields, error) {
 // gatewayNames are the names of the field with a log's gateway, without their capitals and underscores.
 var gatewayNames = []string{"gateway", "gatewayid"}
 
-// named is the index in keys of the field with one of the names, the outermost if there are several, or -1. What Cloudflare knows of every product's events, in $metadata, has only the status in common with a gateway's log, and what a request gave as its metadata may be called anything.
-func named(keys []string, as ...string) int {
-	best, depth := -1, 0
+type indexedKeys struct {
+	paths [][]string
+}
+
+func indexKeys(keys []string) indexedKeys {
+	paths := make([][]string, len(keys))
 	for i, key := range keys {
-		path := strings.Split(strings.ToLower(strings.ReplaceAll(key, "_", "")), ".")
+		paths[i] = strings.Split(strings.ToLower(strings.ReplaceAll(key, "_", "")), ".")
+	}
+	return indexedKeys{paths: paths}
+}
+
+// named is the index in keys of the field with one of the names, the outermost if there are several, or -1. What Cloudflare knows of every product's events, in $metadata, has only the status in common with a gateway's log, and what a request gave as its metadata may be called anything.
+func (k indexedKeys) named(as ...string) int {
+	best, depth := -1, 0
+	for i, path := range k.paths {
 		last := path[len(path)-1]
 		if !slices.Contains(as, last) || slices.Contains(path[:len(path)-1], "metadata") || path[0] == "$metadata" && last != "statuscode" {
 			continue
@@ -76,7 +89,7 @@ func named(keys []string, as ...string) int {
 		at := len(path)
 		if path[0] == "$metadata" {
 			// Only where the log itself has none.
-			at += len(keys)
+			at += len(k.paths)
 		}
 		if best < 0 || at < depth {
 			best, depth = i, at
@@ -148,19 +161,18 @@ func (c *Client) WorkersLogs(ctx context.Context, id string, fields LogFields, q
 func eventLog(raw json.RawMessage) Log {
 	var event map[string]any
 	// The numbers stay as they are written: a long one in the metadata, such as a user's ID, would lose digits.
-	read := json.NewDecoder(bytes.NewReader(raw))
-	read.UseNumber()
 	// An event of another form than expected is still in Event.
-	_ = read.Decode(&event)
-	fields := map[string]any{}
+	_, _ = segjson.Parse(raw, &event, segjson.UseNumber)
+	fields := make(map[string]any, len(event)*2)
 	flatten(fields, "", event)
 	// source holds what was logged, whose fields go by their own names.
 	if source, ok := event["source"].(map[string]any); ok {
 		flatten(fields, "", source)
 	}
 	keys := slices.Sorted(maps.Keys(fields))
+	idx := indexKeys(keys)
 	find := func(as ...string) any {
-		if i := named(keys, as...); i >= 0 {
+		if i := idx.named(as...); i >= 0 {
 			return fields[keys[i]]
 		}
 		return nil
@@ -191,11 +203,9 @@ func eventLog(raw json.RawMessage) Log {
 	case string:
 		l.Metadata = m
 	default:
-		var out bytes.Buffer
-		enc := json.NewEncoder(&out)
-		enc.SetEscapeHTML(false)
-		_ = enc.Encode(m)
-		l.Metadata = strings.TrimSpace(out.String())
+		if out, err := segjson.Append(nil, m, segjson.SortMapKeys); err == nil {
+			l.Metadata = string(out)
+		}
 	}
 	return l
 }
