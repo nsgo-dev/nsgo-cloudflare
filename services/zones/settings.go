@@ -131,12 +131,19 @@ type answer struct {
 
 func (a answer) setting(id string) Setting {
 	s := Setting{ID: id, Editable: a.Editable == nil || *a.Editable}
-	var left float64
-	if json.Unmarshal(a.Remaining, &left) == nil && left > 0 {
-		s.Until = time.Now().Add(time.Duration(left) * time.Second)
+	if len(a.Remaining) > 0 {
+		if r := gjson.ParseBytes(a.Remaining); r.Type == gjson.Number && r.Num > 0 {
+			s.Until = time.Now().Add(time.Duration(r.Num) * time.Second)
+		}
 	}
-	if json.Unmarshal(a.Value, &s.Value) != nil {
-		s.Value = string(a.Value)
+	if len(a.Value) > 0 {
+		switch r := gjson.ParseBytes(a.Value); r.Type {
+		case gjson.String:
+			s.Value = r.Str
+		case gjson.Null:
+		default:
+			s.Value = string(a.Value)
+		}
 	}
 	if a.Modified != nil {
 		s.Modified = *a.Modified

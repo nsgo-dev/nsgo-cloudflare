@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +74,53 @@ func BenchmarkRules200(b *testing.B) {
 		got, err := client.Rules(ctx, cftest.ZoneID, rules.Rewrites)
 		if err != nil || len(got.Rules) != 200 {
 			b.Fatalf("Rules = %d, %v", len(got.Rules), err)
+		}
+	}
+}
+
+func BenchmarkRulesSnippets100(b *testing.B) {
+	ts := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	snips := make([]map[string]any, 100)
+	srules := make([]map[string]any, 100)
+	for i := range snips {
+		name := fmt.Sprintf("snippet_%03d", i)
+		snips[i] = map[string]any{"snippet_name": name, "created_on": ts, "modified_on": ts}
+		srules[i] = map[string]any{"snippet_name": name, "description": fmt.Sprintf("Rule %d", i), "expression": "true", "enabled": true}
+	}
+	snipsPayload, err := json.Marshal(map[string]any{
+		"success":     true,
+		"result":      snips,
+		"result_info": map[string]any{"page": 1, "per_page": 100, "count": 100, "total_count": 100, "total_pages": 1},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	rulesPayload, err := json.Marshal(map[string]any{"success": true, "result": srules})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			data := snipsPayload
+			if strings.HasSuffix(r.URL.Path, "/snippet_rules") {
+				data = rulesPayload
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(data)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	client := rules.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := client.Snippets(ctx, cftest.ZoneID)
+		if err != nil || len(got) != 100 {
+			b.Fatalf("Snippets = %d, %v", len(got), err)
 		}
 	}
 }

@@ -18,7 +18,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/snippets"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -61,15 +63,15 @@ func (c SnippetCode) same(o SnippetCode) bool {
 type snippetRule map[string]json.RawMessage
 
 func (r snippetRule) snippet() (name string) {
-	_ = json.Unmarshal(r["snippet_name"], &name)
+	_ = segjson.Unmarshal(r["snippet_name"], &name)
 	return name
 }
 
 func (r snippetRule) read() SnippetRule {
 	rule := SnippetRule{Enabled: true}
-	_ = json.Unmarshal(r["description"], &rule.Description)
-	_ = json.Unmarshal(r["expression"], &rule.Expression)
-	_ = json.Unmarshal(r["enabled"], &rule.Enabled)
+	_ = segjson.Unmarshal(r["description"], &rule.Description)
+	_ = segjson.Unmarshal(r["expression"], &rule.Expression)
+	_ = segjson.Unmarshal(r["enabled"], &rule.Enabled)
 	return rule
 }
 
@@ -121,16 +123,47 @@ func (c *Client) changeSnippetRules(ctx context.Context, zoneID string, change f
 
 func (c *Client) snippetsByName(ctx context.Context, zoneID string) (map[string]*Snippet, error) {
 	byName := map[string]*Snippet{}
-	pager := session.Until(ctx, c.snippets.ListAutoPaging(ctx, snippets.SnippetListParams{ZoneID: sdk.String(zoneID)}))
-	for pager.Next() {
-		s := pager.Current()
-		if byName[s.SnippetName] != nil {
-			// The pager stops at an empty page only, and the documentation has this list without pages.
+	for pageNum := int64(1); ; pageNum++ {
+		params := snippets.SnippetListParams{ZoneID: sdk.String(zoneID)}
+		if pageNum > 1 {
+			params.Page = sdk.Int(pageNum)
+		}
+		var page struct {
+			sdk.Status
+			Result []struct {
+				SnippetName string    `json:"snippet_name"`
+				CreatedOn   time.Time `json:"created_on"`
+				ModifiedOn  time.Time `json:"modified_on"`
+			} `json:"result"`
+			Info struct {
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		if _, err := c.snippets.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
 			break
 		}
-		byName[s.SnippetName] = &Snippet{Name: s.SnippetName, Created: s.CreatedOn, Modified: cmp.Or(s.ModifiedOn, s.CreatedOn)}
+		repeated := false
+		for i := range page.Result {
+			s := &page.Result[i]
+			if byName[s.SnippetName] != nil {
+				// The pager stops at an empty page only, and the documentation has this list without pages.
+				repeated = true
+				break
+			}
+			byName[s.SnippetName] = &Snippet{Name: s.SnippetName, Created: s.CreatedOn, Modified: cmp.Or(s.ModifiedOn, s.CreatedOn)}
+		}
+		if repeated || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	return byName, pager.Err()
+	return byName, nil
 }
 
 // Snippets returns a zone's snippets in the order they run, then those without a rule by name.

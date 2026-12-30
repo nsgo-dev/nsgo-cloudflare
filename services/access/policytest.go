@@ -8,7 +8,9 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // PolicyTest is what a policy does with the people who signed in to the account's applications before.
@@ -60,21 +62,55 @@ func (c *Client) TestPolicy(ctx context.Context, accountID string, p Policy, pro
 			progress(t)
 		}
 		if t.Status != "processing" {
-			found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+			var seen map[string]struct{}
+			for pageNum := int64(1); ; pageNum++ {
+				if err := ctx.Err(); err != nil {
+					return PolicyTest{}, err
+				}
+				var page struct {
+					sdk.Status
+					Result []struct {
+						ID     string `json:"id"`
+						Email  string `json:"email"`
+						Name   string `json:"name"`
+						Status string `json:"status"`
+					} `json:"result"`
+					Info struct {
+						TotalCount int   `json:"total_count"`
+						TotalPages int64 `json:"total_pages"`
+					} `json:"result_info"`
+				}
 				var resp *http.Response
-				_, err := c.tested.List(ctx, id, zero_trust.AccessApplicationPolicyTestUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(testedPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(&resp))
-				return resp, err
-			})
-			if err != nil {
-				return PolicyTest{}, err
-			}
-			for _, f := range found {
-				var u Tested
-				f.get("id", &u.ID)
-				f.get("email", &u.Email)
-				f.get("name", &u.Name)
-				f.get("status", &u.Result)
-				t.People = append(t.People, u)
+				if _, err := c.tested.List(ctx, id, zero_trust.AccessApplicationPolicyTestUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(testedPage)), Page: sdk.Int(pageNum)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+					return PolicyTest{}, err
+				}
+				if err := session.Read(resp, &page); err != nil {
+					return PolicyTest{}, err
+				}
+				if len(page.Result) == 0 {
+					break
+				}
+				if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+					t.People = make([]Tested, 0, min(page.Info.TotalCount, 100000))
+				}
+				if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+					seen = make(map[string]struct{}, len(page.Result))
+				}
+				added := 0
+				for i := range page.Result {
+					r := &page.Result[i]
+					if seen != nil {
+						if _, dup := seen[r.ID]; dup {
+							continue
+						}
+						seen[r.ID] = struct{}{}
+					}
+					t.People = append(t.People, Tested{ID: r.ID, Email: r.Email, Name: r.Name, Result: r.Status})
+					added++
+				}
+				if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+					break
+				}
 			}
 			t.People = byName(t.People, func(u Tested) string { return cmp.Or(u.Email, u.Name) })
 			return t, nil

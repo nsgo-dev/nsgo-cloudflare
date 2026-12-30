@@ -23,6 +23,8 @@ import (
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
 	cfzones "github.com/cloudflare/cloudflare-go/v7/zones"
 	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/pretty"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -281,7 +283,7 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 		}
 		metadata["assets"] = map[string]any{"jwt": token, "config": config}
 	}
-	data, err := json.Marshal(metadata)
+	data, err := segjson.Marshal(metadata)
 	if err != nil {
 		return err
 	}
@@ -313,14 +315,33 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 		return session.Read(resp, nil)
 	}
 	return session.Read(resp, &struct {
+		sdk.Status
 		Result any `json:"result"`
-	}{result})
+	}{Result: result})
 }
 
 // hasAssets reports whether the script serves static assets, which only the list of scripts tells of one without a binding to them.
 func (c *Client) hasAssets(ctx context.Context, accountID, script string) (bool, error) {
-	found, err := session.All(ctx, c.scripts.ListAutoPaging(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}))
-	return slices.ContainsFunc(found, func(s cfworkers.ScriptListResponse) bool { return s.ID == script && s.HasAssets }), err
+	var page struct {
+		sdk.Status
+		Result []struct {
+			ID        string `json:"id"`
+			HasAssets bool   `json:"has_assets"`
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return false, err
+	}
+	if err := session.Read(resp, &page); err != nil {
+		return false, err
+	}
+	for i := range page.Result {
+		if page.Result[i].ID == script {
+			return page.Result[i].HasAssets, nil
+		}
+	}
+	return false, nil
 }
 
 // kept are the settings of a script's code that an upload has to repeat to keep, and keptByVersion those that a version has of its own.
@@ -348,7 +369,7 @@ func (u Upload) metadata(now map[string]json.RawMessage, repeat []string) (map[s
 
 	var had []struct{ Name, Type string }
 	if raw := now["bindings"]; len(raw) > 0 {
-		if err := json.Unmarshal(raw, &had); err != nil {
+		if err := segjson.Unmarshal(raw, &had); err != nil {
 			return nil, fmt.Errorf("reading the script's bindings: %w", err)
 		}
 	}
@@ -379,7 +400,7 @@ func (u Upload) metadata(now map[string]json.RawMessage, repeat []string) (map[s
 	}
 	if raw, ok := metadata["placement"].(json.RawMessage); ok {
 		placement := map[string]any{}
-		if err := json.Unmarshal(raw, &placement); err != nil {
+		if err := segjson.Unmarshal(raw, &placement); err != nil {
 			return nil, fmt.Errorf("reading the script's placement: %w", err)
 		}
 		// These tell how it went, and are not for setting.
@@ -478,57 +499,125 @@ type bindings []Binding
 var targetKeys = []string{"text", "json", "namespace_id", "database_id", "bucket_name", "queue_name", "service", "workflow_name", "class_name", "index_name", "instance_name", "dataset", "pipeline", "secret_name", "certificate_id",
 	"dispatch_namespace", "namespace", "destination_address", "tunnel_id", "network_id", "service_id", "app_id", "stream", "id"}
 
+// targetKeyRank maps each target key to its priority order in targetKeys.
+var targetKeyRank = func() map[string]int {
+	m := make(map[string]int, len(targetKeys))
+	for i, k := range targetKeys {
+		m[k] = i
+	}
+	return m
+}()
+
+func bindingText(r gjson.Result) string {
+	switch r.Type {
+	case gjson.String:
+		return r.Str
+	case gjson.Null:
+		return ""
+	case gjson.JSON:
+		return string(pretty.UglyInPlace([]byte(r.Raw)))
+	default:
+		return r.Raw
+	}
+}
+
 func (b *bindings) UnmarshalJSON(data []byte) error {
-	var all []map[string]json.RawMessage
-	if err := json.Unmarshal(data, &all); err != nil {
-		return err
+	if !gjson.ValidBytes(data) {
+		var all []map[string]json.RawMessage
+		return segjson.Unmarshal(data, &all)
 	}
-	compact := func(raw json.RawMessage) string {
-		var out bytes.Buffer
-		if json.Compact(&out, raw) != nil {
-			return ""
-		}
-		return out.String()
-	}
-	text := func(raw json.RawMessage) string {
-		var s string
-		if json.Unmarshal(raw, &s) == nil {
-			return s
-		}
-		return compact(raw)
-	}
-	if all == nil {
+	root := gjson.ParseBytes(data)
+	if root.Type == gjson.Null {
 		// No list at all says less than an empty one.
 		return nil
 	}
-	*b = make(bindings, len(all))
-	for i, fields := range all {
-		one := Binding{Name: text(fields["name"]), Type: text(fields["type"]), Class: text(fields["class_name"]), Script: text(fields["script_name"]), Entrypoint: text(fields["entrypoint"]), Environment: text(fields["environment"]), Jurisdiction: text(fields["jurisdiction"])}
-		if one.Type == "json" {
-			// A text keeps its quotes, or it would come back as something else.
-			one.Target = compact(fields["json"])
-		}
-		for _, key := range targetKeys {
-			if raw, ok := fields[key]; ok && one.Target == "" {
-				one.Target = text(raw)
-			}
-		}
-		one.more = one.unknown(fields)
-		(*b)[i] = one
+	if !root.IsArray() {
+		var all []map[string]json.RawMessage
+		return segjson.Unmarshal(data, &all)
 	}
-	slices.SortStableFunc(*b, func(a, b Binding) int { return strings.Compare(a.Name, b.Name) })
+	var list bindings
+	var badElem bool
+	root.ForEach(func(_, elem gjson.Result) bool {
+		if elem.Type == gjson.Null {
+			list = append(list, Binding{})
+			return true
+		}
+		if !elem.IsObject() {
+			badElem = true
+			return false
+		}
+		var one Binding
+		var jsonTarget string
+		bestRank := len(targetKeys)
+		bestTarget := ""
+		if rt := elem.Get("type"); rt.Exists() {
+			one.Type = bindingText(rt)
+		}
+		known := bindingFields[one.Type]
+		elem.ForEach(func(k, v gjson.Result) bool {
+			key := k.Str
+			switch key {
+			case "name":
+				one.Name = bindingText(v)
+			case "type":
+			case "class_name":
+				one.Class = bindingText(v)
+			case "script_name":
+				one.Script = bindingText(v)
+			case "entrypoint":
+				one.Entrypoint = bindingText(v)
+			case "environment":
+				one.Environment = bindingText(v)
+			case "jurisdiction":
+				one.Jurisdiction = bindingText(v)
+			}
+			if key == "json" && one.Type == "json" {
+				jsonTarget = string(pretty.UglyInPlace([]byte(v.Raw)))
+			}
+			if rank, ok := targetKeyRank[key]; ok && rank < bestRank {
+				if val := bindingText(v); val != "" {
+					bestRank, bestTarget = rank, val
+				}
+			}
+			if !one.more && key != "name" && key != "type" && v.Type != gjson.Null && !slices.Contains(known, key) {
+				one.more = true
+			}
+			return true
+		})
+		if one.Type == "json" && jsonTarget != "" {
+			one.Target = jsonTarget
+		} else {
+			one.Target = bestTarget
+		}
+		list = append(list, one)
+		return true
+	})
+	if badElem {
+		var all []map[string]json.RawMessage
+		return segjson.Unmarshal(data, &all)
+	}
+	if list == nil {
+		list = bindings{}
+	}
+	slices.SortStableFunc(list, func(a, b Binding) int { return strings.Compare(a.Name, b.Name) })
+	*b = list
 	return nil
 }
 
 // Secrets returns the names of the script's secrets.
 func (c *Client) Secrets(ctx context.Context, accountID, script string) ([]Secret, error) {
 	var page struct {
+		sdk.Status
 		Result []struct {
 			Name string `json:"name"`
 			Type string `json:"type"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.Secrets.List(ctx, script, cfworkers.ScriptSecretListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.scripts.Secrets.List(ctx, script, cfworkers.ScriptSecretListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Secret, len(page.Result))

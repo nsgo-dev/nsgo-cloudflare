@@ -3,13 +3,14 @@ package containers
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/containers"
+	"github.com/cloudflare/cloudflare-go/v7/option"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -122,52 +123,61 @@ type size struct {
 func (s size) memory() int64 { return s.Memory << 20 }
 func (s size) disk() int64   { return s.Disk.Size * 1e6 }
 
-// applicationOf reads an application as the API writes it. The SDK has a type of its own for each policy in each answer.
-func applicationOf(raw string) Application {
-	var in struct {
-		ID        string    `json:"id"`
-		Name      string    `json:"name"`
-		Policy    Policy    `json:"scheduling_policy"`
-		Created   time.Time `json:"created_at"`
-		Updated   time.Time `json:"updated_at"`
-		Rollout   string    `json:"active_rollout_id"`
-		Instances int       `json:"instances"`
-		Limit     int       `json:"max_instances"`
-		Version   int       `json:"version"`
-		Runs      struct {
-			size
-			Image string `json:"image"`
-			Type  string `json:"instance_type"`
-			watched
-		} `json:"configuration"`
+type wireApplication struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Policy    Policy    `json:"scheduling_policy"`
+	Created   time.Time `json:"created_at"`
+	Updated   time.Time `json:"updated_at"`
+	Rollout   string    `json:"active_rollout_id"`
+	Instances int       `json:"instances"`
+	Limit     int       `json:"max_instances"`
+	Version   int       `json:"version"`
+	Runs      struct {
+		size
+		Image string `json:"image"`
+		Type  string `json:"instance_type"`
 		watched
-		Objects struct {
-			Namespace string `json:"namespace_id"`
-		} `json:"durable_objects"`
-		Health struct {
-			Summary Condition `json:"summary"`
-			Errors  []struct {
-				Instance string `json:"instance_id"`
-				Event    struct {
-					Name    string    `json:"name"`
-					Message string    `json:"message"`
-					Time    time.Time `json:"time"`
-				} `json:"event"`
-			} `json:"errors"`
-			// An answer has active and assigned for scheduled instances, active and starting for those of Durable Objects.
-			Instances struct {
-				Active   int `json:"active"`
-				Assigned int `json:"assigned"`
-			} `json:"instances"`
-		} `json:"health"`
-	}
-	_ = json.Unmarshal([]byte(raw), &in)
+	} `json:"configuration"`
+	watched
+	Objects struct {
+		Namespace string `json:"namespace_id"`
+	} `json:"durable_objects"`
+	Health struct {
+		Summary Condition `json:"summary"`
+		Errors  []struct {
+			Instance string `json:"instance_id"`
+			Event    struct {
+				Name    string    `json:"name"`
+				Message string    `json:"message"`
+				Time    time.Time `json:"time"`
+			} `json:"event"`
+		} `json:"errors"`
+		// An answer has active and assigned for scheduled instances, active and starting for those of Durable Objects.
+		Instances struct {
+			Active   int `json:"active"`
+			Assigned int `json:"assigned"`
+		} `json:"instances"`
+	} `json:"health"`
+}
+
+func (in *wireApplication) application() Application {
 	a := Application{ID: in.ID, Name: in.Name, Policy: in.Policy, Image: in.Runs.Image, Type: in.Runs.Type, CPU: in.Runs.CPU, Memory: in.Runs.memory(), Disk: in.Runs.disk(), Running: in.Health.Instances.Active + in.Health.Instances.Assigned,
 		Limit: in.Limit, Version: in.Version, Rollout: in.Rollout, Logs: in.Observability.Logs.Enabled || in.Runs.Observability.Logs.Enabled, Namespace: in.Objects.Namespace, Condition: in.Health.Summary, Created: in.Created, Updated: in.Updated}
-	for _, e := range in.Health.Errors {
-		a.Problems = append(a.Problems, Problem{Instance: e.Instance, Name: e.Event.Name, Message: e.Event.Message, At: e.Event.Time})
+	if len(in.Health.Errors) > 0 {
+		a.Problems = make([]Problem, len(in.Health.Errors))
+		for i, e := range in.Health.Errors {
+			a.Problems[i] = Problem{Instance: e.Instance, Name: e.Event.Name, Message: e.Event.Message, At: e.Event.Time}
+		}
 	}
 	return a
+}
+
+// applicationOf reads an application as the API writes it. The SDK has a type of its own for each policy in each answer.
+func applicationOf(raw string) Application {
+	var in wireApplication
+	_ = segjson.Unmarshal([]byte(raw), &in)
+	return in.application()
 }
 
 type watched struct {
@@ -180,13 +190,56 @@ type watched struct {
 
 // Applications returns the account's applications by name.
 func (c *Client) Applications(ctx context.Context, accountID string) ([]Application, error) {
-	found, err := session.All(ctx, c.apps.ListAutoPaging(ctx, containers.ApplicationListParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
-		return nil, err
+	var list []Application
+	var seen map[string]struct{}
+	token := ""
+	for {
+		var page struct {
+			sdk.Status
+			Result []wireApplication `json:"result"`
+			Info   struct {
+				NextPageToken string `json:"next_page_token"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		opts := []option.RequestOption{option.WithResponseBodyInto(&resp), sdk.DeferRefusal}
+		if token != "" {
+			opts = append(opts, option.WithQuery("page_token", token))
+		}
+		if _, err := c.apps.List(ctx, containers.ApplicationListParams{AccountID: sdk.String(accountID)}, opts...); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if token != "" && seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				seen[list[i].ID] = struct{}{}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			a := page.Result[i].application()
+			if seen != nil {
+				if _, dup := seen[a.ID]; dup {
+					continue
+				}
+				seen[a.ID] = struct{}{}
+			}
+			list = append(list, a)
+			added++
+		}
+		if added == 0 || page.Info.NextPageToken == "" || page.Info.NextPageToken == token {
+			break
+		}
+		token = page.Info.NextPageToken
 	}
-	list := make([]Application, len(found))
-	for i, a := range found {
-		list[i] = applicationOf(a.JSON.RawJSON())
+	if list == nil {
+		list = []Application{}
 	}
 	slices.SortStableFunc(list, func(a, b Application) int { return input.CompareFold(a.Name, b.Name) })
 	return list, nil
@@ -212,34 +265,75 @@ func (c *Client) SetLimit(ctx context.Context, accountID, id string, limit int) 
 
 // Instances returns the application's instances, those started last first.
 func (c *Client) Instances(ctx context.Context, accountID, id string) ([]Instance, error) {
-	found, err := session.All(ctx, c.apps.Instances.ListAutoPaging(ctx, id, containers.ApplicationInstanceListParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
-		return nil, err
-	}
-	list := make([]Instance, len(found))
-	for i, one := range found {
-		var in struct {
-			ID     string `json:"id"`
-			Name   string `json:"name"`
-			Image  string `json:"image"`
-			Status struct {
-				State   string    `json:"state"`
-				Exit    *int      `json:"exit_code"`
-				Updated time.Time `json:"updated_at"`
-			} `json:"status"`
-			Runs struct {
-				CPU    float64 `json:"vcpu"`
-				Memory int64   `json:"memory"`
-				Disk   int64   `json:"disk"`
-			} `json:"configuration"`
-			Location struct {
+	var list []Instance
+	var seen map[string]struct{}
+	token := ""
+	for {
+		var page struct {
+			sdk.Status
+			Result []struct {
+				ID     string `json:"id"`
 				Name   string `json:"name"`
-				Region string `json:"region"`
-			} `json:"location"`
-			Started time.Time `json:"started_at"`
+				Image  string `json:"image"`
+				Status struct {
+					State   string    `json:"state"`
+					Exit    *int      `json:"exit_code"`
+					Updated time.Time `json:"updated_at"`
+				} `json:"status"`
+				Runs struct {
+					CPU    float64 `json:"vcpu"`
+					Memory int64   `json:"memory"`
+					Disk   int64   `json:"disk"`
+				} `json:"configuration"`
+				Location struct {
+					Name   string `json:"name"`
+					Region string `json:"region"`
+				} `json:"location"`
+				Started time.Time `json:"started_at"`
+			} `json:"result"`
+			Info struct {
+				NextPageToken string `json:"next_page_token"`
+			} `json:"result_info"`
 		}
-		_ = json.Unmarshal([]byte(one.JSON.RawJSON()), &in)
-		list[i] = Instance{ID: in.ID, Name: in.Name, Image: in.Image, State: in.Status.State, Exit: in.Status.Exit, Location: in.Location.Name, Region: in.Location.Region, CPU: in.Runs.CPU, Memory: in.Runs.Memory << 20, Disk: in.Runs.Disk * 1e6, Started: in.Started, Changed: in.Status.Updated}
+		var resp *http.Response
+		opts := []option.RequestOption{option.WithResponseBodyInto(&resp), sdk.DeferRefusal}
+		if token != "" {
+			opts = append(opts, option.WithQuery("page_token", token))
+		}
+		if _, err := c.apps.Instances.List(ctx, id, containers.ApplicationInstanceListParams{AccountID: sdk.String(accountID)}, opts...); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if token != "" && seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				seen[list[i].ID] = struct{}{}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			in := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[in.ID]; dup {
+					continue
+				}
+				seen[in.ID] = struct{}{}
+			}
+			list = append(list, Instance{ID: in.ID, Name: in.Name, Image: in.Image, State: in.Status.State, Exit: in.Status.Exit, Location: in.Location.Name, Region: in.Location.Region, CPU: in.Runs.CPU, Memory: in.Runs.Memory << 20, Disk: in.Runs.Disk * 1e6, Started: in.Started, Changed: in.Status.Updated})
+			added++
+		}
+		if added == 0 || page.Info.NextPageToken == "" || page.Info.NextPageToken == token {
+			break
+		}
+		token = page.Info.NextPageToken
+	}
+	if list == nil {
+		list = []Instance{}
 	}
 	slices.SortStableFunc(list, func(a, b Instance) int { return b.Started.Compare(a.Started) })
 	return list, nil
@@ -247,21 +341,27 @@ func (c *Client) Instances(ctx context.Context, accountID, id string) ([]Instanc
 
 // Versions returns the application's versions, the newest first.
 func (c *Client) Versions(ctx context.Context, accountID, id string) ([]Version, error) {
-	found, err := session.All(ctx, c.apps.Versions.ListAutoPaging(ctx, id, containers.ApplicationVersionListParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
-		return nil, err
-	}
-	list := make([]Version, len(found))
-	for i, one := range found {
-		var in struct {
+	var page struct {
+		sdk.Status
+		Result []struct {
 			Version    int     `json:"version"`
 			Percentage float64 `json:"percentage"`
 			Runs       struct {
 				Image string `json:"image"`
 				Type  string `json:"instance_type"`
 			} `json:"configuration"`
-		}
-		_ = json.Unmarshal([]byte(one.JSON.RawJSON()), &in)
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.apps.Versions.List(ctx, id, containers.ApplicationVersionListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	list := make([]Version, len(page.Result))
+	for i := range page.Result {
+		in := &page.Result[i]
 		list[i] = Version{Number: in.Version, Image: in.Runs.Image, Type: in.Runs.Type, Share: in.Percentage}
 	}
 	slices.SortStableFunc(list, func(a, b Version) int { return b.Number - a.Number })

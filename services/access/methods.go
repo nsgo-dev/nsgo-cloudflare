@@ -134,7 +134,7 @@ func (m LoginMethod) body(secret string) fields {
 func (c *Client) LoginMethods(ctx context.Context, accountID string) ([]LoginMethod, error) {
 	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
 		var resp *http.Response
-		_, err := c.providers.List(ctx, zero_trust.IdentityProviderListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(pageSize)), Page: sdk.Int(page)}, option.WithResponseBodyInto(&resp))
+		_, err := c.providers.List(ctx, zero_trust.IdentityProviderListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(pageSize)), Page: sdk.Int(page)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
 		return resp, err
 	})
 	if err != nil {

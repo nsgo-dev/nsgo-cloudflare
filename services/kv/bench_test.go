@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/kv"
@@ -78,6 +80,46 @@ func BenchmarkKVNamespaces200(b *testing.B) {
 		cancel()
 		if err != nil || len(got) != total {
 			b.Fatalf("Namespaces = %d, %v", len(got), err)
+		}
+	}
+}
+
+func BenchmarkKVPutAll1000(b *testing.B) {
+	entries := make([]kv.Entry, 1000)
+	for i := range entries {
+		entries[i] = kv.Entry{
+			Key:   kv.Key{Name: fmt.Sprintf("key:%04d", i), Metadata: json.RawMessage(`{"env":"prod"}`)},
+			Value: []byte(fmt.Sprintf("value-payload-%04d", i)),
+			TTL:   10 * time.Minute,
+		}
+	}
+	seq := iter.Seq2[kv.Entry, error](func(yield func(kv.Entry, error) bool) {
+		for _, e := range entries {
+			if !yield(e, nil) {
+				return
+			}
+		}
+	})
+	respBody := []byte(`{"success":true,"errors":[],"messages":[],"result":{"successful_key_count":1000,"unsuccessful_keys":[]}}`)
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			_, _ = io.Copy(io.Discard, r.Body)
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(respBody)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	c := kv.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := c.PutAll(ctx, cftest.AccountID, "ns1", seq, nil)
+		if err != nil || len(got.Keys) != 1000 {
+			b.Fatalf("PutAll = %d, %v", len(got.Keys), err)
 		}
 	}
 }

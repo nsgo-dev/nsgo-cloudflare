@@ -11,7 +11,10 @@ import (
 	"strconv"
 
 	"github.com/cloudflare/cloudflare-go/v7/leaked_credential_checks"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -163,9 +166,9 @@ func paranoiaTag(level int) string { return "paranoia-level-" + strconv.Itoa(lev
 func managedSet(r Rule) ManagedSet {
 	params := object(r.rawFields()["action_parameters"])
 	s := ManagedSet{RuleID: r.ID, Enabled: r.Enabled, Expression: r.Expression, Name: r.Description, Paranoia: highestParanoia}
-	_ = json.Unmarshal(params["id"], &s.ID)
+	_ = segjson.Unmarshal(params["id"], &s.ID)
 	var o overrides
-	_ = json.Unmarshal(params["overrides"], &o)
+	_ = segjson.Unmarshal(params["overrides"], &o)
 	s.Action, s.All = o.Action, o.Enabled
 	for _, c := range o.Categories {
 		s.Tags = append(s.Tags, TagChange{Tag: c.Category, Action: c.Action, Enabled: c.Enabled})
@@ -186,7 +189,7 @@ func managedSet(r Rule) ManagedSet {
 // objects are the members of a list in JSON, with what this package does not know of them.
 func objects(raw json.RawMessage) []map[string]json.RawMessage {
 	var list []map[string]json.RawMessage
-	_ = json.Unmarshal(raw, &list)
+	_ = segjson.Unmarshal(raw, &list)
 	return slices.DeleteFunc(list, func(m map[string]json.RawMessage) bool { return m == nil })
 }
 
@@ -285,7 +288,7 @@ func exceptionOf(r Rule) Exception {
 		Rulesets []string
 		Rules    map[string][]string
 	}
-	_ = json.Unmarshal(r.rawFields()["action_parameters"], &params)
+	_ = segjson.Unmarshal(r.rawFields()["action_parameters"], &params)
 	e.All, e.Sets, e.Rules = params.Ruleset == "current", params.Rulesets, params.Rules
 	return e
 }
@@ -306,25 +309,85 @@ func (e Exception) write(params map[string]json.RawMessage) {
 	}
 }
 
+type rulesetSummary struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Kind        string `json:"kind"`
+	Phase       string `json:"phase"`
+}
+
+func (c *Client) listRulesets(ctx context.Context, zoneID string) ([]rulesetSummary, error) {
+	var list []rulesetSummary
+	var seen map[string]struct{}
+	cursor := ""
+	for {
+		params := rulesets.RulesetListParams{ZoneID: sdk.String(zoneID)}
+		if cursor != "" {
+			params.Cursor = sdk.String(cursor)
+		}
+		var page struct {
+			sdk.Status
+			Result []rulesetSummary `json:"result"`
+			Info   struct {
+				Cursor string `json:"cursor"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		if _, err := c.sets.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if cursor != "" && seen == nil {
+			seen = make(map[string]struct{}, len(list)+len(page.Result))
+			for i := range list {
+				seen[list[i].ID] = struct{}{}
+			}
+		}
+		added := 0
+		for i := range page.Result {
+			r := page.Result[i]
+			if seen != nil {
+				if _, dup := seen[r.ID]; dup {
+					continue
+				}
+				seen[r.ID] = struct{}{}
+			}
+			list = append(list, r)
+			added++
+		}
+		if added == 0 || page.Info.Cursor == "" || page.Info.Cursor == cursor {
+			break
+		}
+		cursor = page.Info.Cursor
+	}
+	return list, nil
+}
+
 // Managed returns what the zone runs of Cloudflare's managed rules and can turn on. The rules the whole account runs are not among them.
 func (c *Client) Managed(ctx context.Context, zoneID string) (Managed, error) {
 	entry, err := c.entry(ctx, zoneID, ManagedRules)
 	if err != nil {
 		return Managed{}, err
 	}
-	catalogue, err := session.All(ctx, c.sets.ListAutoPaging(ctx, rulesets.RulesetListParams{ZoneID: sdk.String(zoneID)}))
+	catalogue, err := c.listRulesets(ctx, zoneID)
 	if err != nil {
 		return Managed{}, err
 	}
-	catalogue = slices.DeleteFunc(catalogue, func(r rulesets.RulesetListResponse) bool {
-		return r.Kind != rulesets.KindManaged || r.Phase != rulesets.PhaseHTTPRequestFirewallManaged
+	catalogue = slices.DeleteFunc(catalogue, func(r rulesetSummary) bool {
+		return r.Kind != string(rulesets.KindManaged) || r.Phase != string(rulesets.PhaseHTTPRequestFirewallManaged)
 	})
 	m := Managed{ID: entry.ID}
 	for _, r := range entry.Rules {
 		switch r.Action {
 		case execute:
 			s := managedSet(r)
-			if i := slices.IndexFunc(catalogue, func(o rulesets.RulesetListResponse) bool { return o.ID == s.ID }); i >= 0 {
+			if i := slices.IndexFunc(catalogue, func(o rulesetSummary) bool { return o.ID == s.ID }); i >= 0 {
 				s.Name, s.Description = catalogue[i].Name, catalogue[i].Description
 			}
 			s.Name = cmp.Or(s.Name, s.ID)
@@ -351,9 +414,24 @@ func (c *Client) RulesOf(ctx context.Context, zoneID, id string) ([]ManagedRule,
 	list := make([]ManagedRule, len(set.Rules))
 	for i, r := range set.Rules {
 		list[i] = ManagedRule{ID: r.ID, Description: r.Description, Action: r.Action, Enabled: r.Enabled}
-		rf := r.rawFields()
-		_ = json.Unmarshal(rf["categories"], &list[i].Tags)
-		_ = json.Unmarshal(rf["score_threshold"], &list[i].Threshold)
+		if len(r.raw) > 0 && r.fields == nil {
+			res := gjson.ParseBytes(r.raw)
+			if cats := res.Get("categories"); cats.IsArray() {
+				cats.ForEach(func(_, v gjson.Result) bool {
+					if v.Type == gjson.String {
+						list[i].Tags = append(list[i].Tags, v.Str)
+					}
+					return true
+				})
+			}
+			if th := res.Get("score_threshold"); th.Type == gjson.Number {
+				list[i].Threshold = int(th.Int())
+			}
+		} else {
+			rf := r.rawFields()
+			_ = segjson.Unmarshal(rf["categories"], &list[i].Tags)
+			_ = segjson.Unmarshal(rf["score_threshold"], &list[i].Threshold)
+		}
 	}
 	return list, nil
 }

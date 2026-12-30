@@ -17,6 +17,7 @@ import (
 	cfsending "github.com/cloudflare/cloudflare-go/v7/email_sending"
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfworkers "github.com/cloudflare/cloudflare-go/v7/workers"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -225,15 +226,78 @@ func (c *Client) Rules(ctx context.Context, zoneID string) (Rules, error) {
 	if err != nil {
 		return Rules{}, err
 	}
-	found, err := session.All(ctx, c.routing.Rules.ListAutoPaging(ctx, cfemail.RuleListParams{ZoneID: sdk.String(zoneID), PerPage: sdk.Float(perPage)}))
-	if err != nil {
-		return Rules{}, err
-	}
 	all := Rules{CatchAll: last}
-	for _, r := range found {
-		// The list has the catch-all rule among the others.
-		if r.ID != last.ID {
-			all.List = append(all.List, makeRule(r.ID, r.Name, bool(r.Enabled), r.Priority, string(r.Source), r.Matchers, r.Actions))
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		params := cfemail.RuleListParams{ZoneID: sdk.String(zoneID), PerPage: sdk.Float(perPage)}
+		if pageNum > 1 {
+			params.Page = sdk.Float(float64(pageNum))
+		}
+		var page struct {
+			sdk.Status
+			Result []struct {
+				ID       string            `json:"id"`
+				Name     string            `json:"name"`
+				Enabled  bool              `json:"enabled"`
+				Priority float64           `json:"priority"`
+				Source   string            `json:"source"`
+				Matchers []json.RawMessage `json:"matchers"`
+				Actions  []json.RawMessage `json:"actions"`
+			} `json:"result"`
+			Info struct {
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		if _, err := c.routing.Rules.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return Rules{}, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return Rules{}, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			w := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[w.ID]; dup {
+					continue
+				}
+				seen[w.ID] = struct{}{}
+			}
+			added++
+			// The list has the catch-all rule among the others.
+			if w.ID == last.ID {
+				continue
+			}
+			r := Rule{ID: w.ID, Name: w.Name, Enabled: w.Enabled, Priority: int(w.Priority), Source: w.Source}
+			if len(w.Matchers) > 0 {
+				r.Matchers = make([]Matcher, len(w.Matchers))
+				for j, raw := range w.Matchers {
+					var m Matcher
+					_, _ = segjson.Parse(raw, &m, segjson.DontCopyRawMessage)
+					m.JSON = string(raw)
+					r.Matchers[j] = m
+				}
+			}
+			if len(w.Actions) > 0 {
+				r.Actions = make([]Action, len(w.Actions))
+				for j, raw := range w.Actions {
+					var a Action
+					_, _ = segjson.Parse(raw, &a, segjson.DontCopyRawMessage)
+					a.JSON = string(raw)
+					r.Actions[j] = a
+				}
+			}
+			all.List = append(all.List, r)
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
 		}
 	}
 	return all, nil
@@ -289,15 +353,49 @@ func (c *Client) UpdateRule(ctx context.Context, zoneID, id string, change func(
 
 // catchAll returns the catch-all rule, and it as Cloudflare wrote it.
 func (c *Client) catchAll(ctx context.Context, zoneID string) (Rule, string, error) {
-	now, err := c.routing.Rules.CatchAlls.Get(ctx, cfemail.RuleCatchAllGetParams{ZoneID: sdk.String(zoneID)})
-	if err != nil {
+	var envelope struct {
+		sdk.Status
+		Result json.RawMessage `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.routing.Rules.CatchAlls.Get(ctx, cfemail.RuleCatchAllGetParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return Rule{}, "", err
 	}
-	var r cfemail.EmailRoutingRule
-	if err := json.Unmarshal([]byte(now.JSON.RawJSON()), &r); err != nil {
+	if err := session.Read(resp, &envelope); err != nil {
 		return Rule{}, "", err
 	}
-	return ruleOf(&r), now.JSON.RawJSON(), nil
+	var w struct {
+		ID       string            `json:"id"`
+		Name     string            `json:"name"`
+		Enabled  bool              `json:"enabled"`
+		Priority float64           `json:"priority"`
+		Source   string            `json:"source"`
+		Matchers []json.RawMessage `json:"matchers"`
+		Actions  []json.RawMessage `json:"actions"`
+	}
+	if _, err := segjson.Parse(envelope.Result, &w, segjson.DontCopyRawMessage); err != nil {
+		return Rule{}, "", err
+	}
+	r := Rule{ID: w.ID, Name: w.Name, Enabled: w.Enabled, Priority: int(w.Priority), Source: w.Source}
+	if len(w.Matchers) > 0 {
+		r.Matchers = make([]Matcher, len(w.Matchers))
+		for j, raw := range w.Matchers {
+			var m Matcher
+			_, _ = segjson.Parse(raw, &m, segjson.DontCopyRawMessage)
+			m.JSON = string(raw)
+			r.Matchers[j] = m
+		}
+	}
+	if len(w.Actions) > 0 {
+		r.Actions = make([]Action, len(w.Actions))
+		for j, raw := range w.Actions {
+			var a Action
+			_, _ = segjson.Parse(raw, &a, segjson.DontCopyRawMessage)
+			a.JSON = string(raw)
+			r.Actions[j] = a
+		}
+	}
+	return r, string(envelope.Result), nil
 }
 
 // UpdateCatchAll is UpdateRule for the catch-all rule, whose matcher cannot change.
@@ -367,19 +465,58 @@ func (c *Client) Addresses(ctx context.Context, accountID string) ([]Address, er
 	index := map[string]int{}
 	// Left out, the filter means the verified ones, says the documentation. The others come first: one confirmed between the two requests is then in both answers rather than in none.
 	for _, verified := range []bool{false, true} {
-		params := cfemail.AddressListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}
-		params.Verified.Value, params.Verified.Present = cfemail.AddressListParamsVerified(verified), true
-		found, err := session.All(ctx, c.addresses.ListAutoPaging(ctx, params))
-		if err != nil {
-			return nil, err
-		}
-		for i := range found {
-			a := addressOf(&found[i])
-			if at, ok := index[a.ID]; ok {
-				list[at] = a
-			} else {
-				index[a.ID] = len(list)
-				list = append(list, a)
+		var seen map[string]struct{}
+		for pageNum := 1; ; pageNum++ {
+			params := cfemail.AddressListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}
+			params.Verified.Value, params.Verified.Present = cfemail.AddressListParamsVerified(verified), true
+			if pageNum > 1 {
+				params.Page = sdk.Float(float64(pageNum))
+			}
+			var page struct {
+				sdk.Status
+				Result []struct {
+					ID       string    `json:"id"`
+					Email    string    `json:"email"`
+					Created  time.Time `json:"created"`
+					Verified time.Time `json:"verified"`
+				} `json:"result"`
+				Info struct {
+					TotalPages int `json:"total_pages"`
+				} `json:"result_info"`
+			}
+			var resp *http.Response
+			if _, err := c.addresses.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+				return nil, err
+			}
+			if err := session.Read(resp, &page); err != nil {
+				return nil, err
+			}
+			if len(page.Result) == 0 {
+				break
+			}
+			if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+				seen = make(map[string]struct{}, len(page.Result))
+			}
+			added := 0
+			for i := range page.Result {
+				w := &page.Result[i]
+				if seen != nil {
+					if _, dup := seen[w.ID]; dup {
+						continue
+					}
+					seen[w.ID] = struct{}{}
+				}
+				added++
+				a := Address{ID: w.ID, Email: w.Email, Created: w.Created, Verified: w.Verified}
+				if at, ok := index[a.ID]; ok {
+					list[at] = a
+				} else {
+					index[a.ID] = len(list)
+					list = append(list, a)
+				}
+			}
+			if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+				break
 			}
 		}
 	}
@@ -411,13 +548,14 @@ func (c *Client) DeleteAddress(ctx context.Context, accountID, id string) error 
 // Scripts returns the account's Workers, by name.
 func (c *Client) Scripts(ctx context.Context, accountID string) ([]Script, error) {
 	var page struct {
+		sdk.Status
 		Result []struct {
 			ID       string   `json:"id"`
 			Handlers []string `json:"handlers"`
 		} `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {

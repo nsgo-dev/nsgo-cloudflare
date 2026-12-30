@@ -18,6 +18,8 @@ import (
 
 	cfengine "github.com/cloudflare/cloudflare-go/v7/analytics_engine"
 	"github.com/cloudflare/cloudflare-go/v7/option"
+	segjson "github.com/segmentio/encoding/json"
+	"github.com/tidwall/gjson"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/input"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -80,30 +82,118 @@ func (c *Client) Query(ctx context.Context, accountID, sql string) (Result, erro
 	sql = strings.TrimRight(sql, "; \t\r\n")
 	// The new line ends a comment that the last one may be.
 	sql = format.ReplaceAllString(sql, "") + "\nFORMAT JSON"
-	var body []byte
+	var resp *http.Response
 	// The SDK would write the text as a JSON string, which the engine takes for a literal.
 	_, err := c.sql.Query(ctx, cfengine.SqlQueryParams{AccountID: sdk.String(accountID)},
-		option.WithRequestBody("text/plain", []byte(sql)), option.WithResponseBodyInto(&body), option.WithMiddleware(enveloped))
+		option.WithRequestBody("text/plain", []byte(sql)), option.WithResponseBodyInto(&resp), sdk.DeferRefusal, option.WithMiddleware(enveloped))
 	if err != nil {
 		return Result{}, err
 	}
 	var answer struct {
-		Meta []Column
-		Data []map[string]any
+		sdk.Status
+		Meta []Column        `json:"meta"`
+		Data json.RawMessage `json:"data"`
 	}
-	in := json.NewDecoder(bytes.NewReader(body))
-	in.UseNumber()
-	if err := in.Decode(&answer); err != nil {
-		return Result{}, fmt.Errorf("reading Cloudflare's answer: %w", err)
+	if err := session.Read(resp, &answer); err != nil {
+		return Result{}, err
 	}
-	r := Result{Columns: answer.Meta, Rows: make([][]any, len(answer.Data))}
-	for i, values := range answer.Data {
-		r.Rows[i] = make([]any, len(r.Columns))
+	r := Result{Columns: answer.Meta}
+	if len(answer.Data) == 0 {
+		r.Rows = [][]any{}
+		return r, nil
+	}
+	data := gjson.ParseBytes(answer.Data)
+	if data.Type == gjson.Null {
+		r.Rows = [][]any{}
+		return r, nil
+	}
+	if !data.IsArray() {
+		return Result{}, fmt.Errorf("reading Cloudflare's answer: unexpected data type")
+	}
+	numCols := len(r.Columns)
+	var colIdx map[string]int
+	if numCols > 8 {
+		colIdx = make(map[string]int, numCols)
 		for j, column := range r.Columns {
-			r.Rows[i][j] = values[column.Name]
+			colIdx[column.Name] = j
 		}
 	}
+	var flat []any
+	rowCount := 0
+	var decodeErr error
+	data.ForEach(func(_, row gjson.Result) bool {
+		if row.Type != gjson.Null && !row.IsObject() {
+			decodeErr = fmt.Errorf("reading Cloudflare's answer: unexpected row type")
+			return false
+		}
+		start := len(flat)
+		flat = slices.Grow(flat, numCols)[:start+numCols]
+		dst := flat[start : start+numCols]
+		clear(dst)
+		if row.IsObject() && numCols > 0 {
+			row.ForEach(func(k, v gjson.Result) bool {
+				idx := -1
+				if colIdx != nil {
+					if j, ok := colIdx[k.Str]; ok {
+						idx = j
+					}
+				} else {
+					for j := range r.Columns {
+						if r.Columns[j].Name == k.Str {
+							idx = j
+							break
+						}
+					}
+				}
+				if idx < 0 {
+					return true
+				}
+				val, err := decodeCell(v)
+				if err != nil {
+					decodeErr = fmt.Errorf("reading Cloudflare's answer: %w", err)
+					return false
+				}
+				dst[idx] = val
+				return true
+			})
+			if decodeErr != nil {
+				return false
+			}
+		}
+		rowCount++
+		return true
+	})
+	if decodeErr != nil {
+		return Result{}, decodeErr
+	}
+	r.Rows = make([][]any, rowCount)
+	for i := range rowCount {
+		r.Rows[i] = flat[i*numCols : (i+1)*numCols : (i+1)*numCols]
+	}
 	return r, nil
+}
+
+func decodeCell(v gjson.Result) (any, error) {
+	switch v.Type {
+	case gjson.Null:
+		return nil, nil
+	case gjson.String:
+		return v.Str, nil
+	case gjson.True:
+		return true, nil
+	case gjson.False:
+		return false, nil
+	case gjson.Number:
+		return json.Number(v.Raw), nil
+	default:
+		in := json.NewDecoder(strings.NewReader(v.Raw))
+		in.UseNumber()
+		var out any
+		if err := in.Decode(&out); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
 }
 
 // enveloped puts a refusal in the envelope of Cloudflare's other answers: the engine says in plain text what is wrong with a query.
@@ -120,7 +210,7 @@ func enveloped(r *http.Request, next option.MiddlewareNext) (*http.Response, err
 	if err != nil {
 		return resp, err
 	}
-	body, err := json.Marshal(map[string]any{"success": false, "errors": []session.Problem{{Message: strings.TrimSpace(string(said))}}})
+	body, err := segjson.Marshal(map[string]any{"success": false, "errors": []session.Problem{{Message: strings.TrimSpace(string(said))}}})
 	if err != nil {
 		return resp, err
 	}
@@ -138,8 +228,13 @@ func Text(value any) string {
 		return value
 	case json.Number:
 		return value.String()
+	case bool:
+		if value {
+			return "true"
+		}
+		return "false"
 	}
-	text, err := json.Marshal(value)
+	text, err := segjson.Marshal(value)
 	if err != nil {
 		return fmt.Sprint(value)
 	}
@@ -154,8 +249,13 @@ func (r Result) WriteCSV(w io.Writer) error {
 		names[i] = c.Name
 	}
 	err := out.Write(names)
+	record := make([]string, 0, len(r.Columns))
 	for _, row := range r.Rows {
-		record := make([]string, len(row))
+		if cap(record) < len(row) {
+			record = make([]string, len(row))
+		} else {
+			record = record[:len(row)]
+		}
 		for i, value := range row {
 			record[i] = Text(value)
 		}

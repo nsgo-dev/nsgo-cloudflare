@@ -91,3 +91,49 @@ func BenchmarkList2000Zones(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkZonesCertificates50(b *testing.B) {
+	ts := time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+	items := make([]map[string]any, 50)
+	for i := range items {
+		items[i] = map[string]any{
+			"id":                    fmt.Sprintf("pack-%03d", i),
+			"type":                  "advanced",
+			"status":                "active",
+			"hosts":                 []string{"example.com", fmt.Sprintf("*.s%d.example.com", i)},
+			"certificate_authority": "google",
+			"validation_method":     "txt",
+			"certificates": []map[string]any{
+				{"issuer": "Google Trust Services", "expires_on": ts},
+			},
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"success":     true,
+		"result":      items,
+		"result_info": map[string]any{"page": 1, "per_page": 50, "count": 50, "total_count": 50, "total_pages": 1},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	client := zones.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := client.Certificates(ctx, cftest.ZoneID)
+		if err != nil || len(got) != 50 {
+			b.Fatalf("Certificates = %d, %v", len(got), err)
+		}
+	}
+}

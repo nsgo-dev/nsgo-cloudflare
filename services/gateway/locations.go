@@ -147,10 +147,11 @@ func (l Location) body() fields {
 // Locations returns the account's DNS locations by name, the default one first.
 func (c *Client) Locations(ctx context.Context, accountID string) ([]Location, error) {
 	var page struct {
+		sdk.Status
 		Result []fields `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.locations.List(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.locations.List(ctx, zero_trust.GatewayLocationListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {

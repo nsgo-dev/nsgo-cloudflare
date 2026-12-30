@@ -6,7 +6,9 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // The types of lists rules can be about.
@@ -29,23 +31,25 @@ type List struct {
 
 // Lists returns the account's Zero Trust lists by name.
 func (c *Client) Lists(ctx context.Context, accountID string) ([]List, error) {
-	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
-		if page > 1 {
-			return nil, nil // Cloudflare gives all of them at once.
-		}
-		var resp *http.Response
-		_, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp))
-		return resp, err
-	})
-	if err != nil {
+	var page struct {
+		sdk.Status
+		Result []struct {
+			ID    string `json:"id"`
+			Name  string `json:"name"`
+			Type  string `json:"type"`
+			Count int    `json:"count"`
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.lists.List(ctx, zero_trust.GatewayListListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
-	list := make([]List, len(found))
-	for i, f := range found {
-		f.get("id", &list[i].ID)
-		f.get("name", &list[i].Name)
-		f.get("type", &list[i].Type)
-		f.get("count", &list[i].Count)
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	list := make([]List, len(page.Result))
+	for i, r := range page.Result {
+		list[i] = List{ID: r.ID, Name: r.Name, Type: r.Type, Count: r.Count}
 	}
 	return byName(list, func(l List) string { return l.Name }), nil
 }
@@ -59,22 +63,24 @@ type Posture struct {
 
 // Postures returns the account's device posture checks by name.
 func (c *Client) Postures(ctx context.Context, accountID string) ([]Posture, error) {
-	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
-		if page > 1 {
-			return nil, nil // Cloudflare gives all of them at once.
-		}
-		var resp *http.Response
-		_, err := c.postures.List(ctx, zero_trust.DevicePostureListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp))
-		return resp, err
-	})
-	if err != nil {
+	var page struct {
+		sdk.Status
+		Result []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+			Type string `json:"type"`
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.postures.List(ctx, zero_trust.DevicePostureListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
-	list := make([]Posture, len(found))
-	for i, f := range found {
-		f.get("id", &list[i].ID)
-		f.get("name", &list[i].Name)
-		f.get("type", &list[i].Type)
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	list := make([]Posture, len(page.Result))
+	for i, r := range page.Result {
+		list[i] = Posture{ID: r.ID, Name: r.Name, Type: r.Type}
 	}
 	return byName(list, func(o Posture) string { return o.Name }), nil
 }

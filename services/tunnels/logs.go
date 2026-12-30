@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"iter"
-	"maps"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
@@ -168,18 +168,20 @@ func parseLines(message []byte) []LogLine {
 	var in struct {
 		Type string `json:"type"`
 		Logs []struct {
-			Time    string                     `json:"time"`
-			Level   LogLevel                   `json:"level"`
-			Event   string                     `json:"event"`
-			Message string                     `json:"message"`
-			Fields  map[string]json.RawMessage `json:"fields"`
+			Time    string          `json:"time"`
+			Level   LogLevel        `json:"level"`
+			Event   string          `json:"event"`
+			Message string          `json:"message"`
+			Fields  json.RawMessage `json:"fields"`
 		} `json:"logs"`
 	}
-	if segjson.Unmarshal(message, &in) != nil || in.Type != "logs" {
+	rest, err := segjson.Parse(message, &in, segjson.DontCopyRawMessage)
+	if err != nil || len(rest) != 0 || in.Type != "logs" {
 		return nil
 	}
-	lines := make([]LogLine, 0, len(in.Logs))
-	for _, l := range in.Logs {
+	lines := make([]LogLine, len(in.Logs))
+	for i := range in.Logs {
+		l := &in.Logs[i]
 		// The lowest level and the connector's own events are the zero values that cloudflared leaves out.
 		line := LogLine{Level: cmp.Or(l.Level, LogDebug), Event: cmp.Or(l.Event, "cloudflared"), Message: l.Message}
 		if at, err := time.Parse(time.RFC3339, l.Time); err == nil {
@@ -188,23 +190,29 @@ func parseLines(message []byte) []LogLine {
 			line.Time = time.Now()
 		}
 		if len(l.Fields) > 0 {
-			line.Fields = make([]LogField, 0, len(l.Fields))
-			for _, name := range slices.Sorted(maps.Keys(l.Fields)) {
-				line.Fields = append(line.Fields, LogField{name, fieldText(l.Fields[name])})
+			if r := gjson.ParseBytes(l.Fields); r.IsObject() {
+				r.ForEach(func(k, v gjson.Result) bool {
+					line.Fields = append(line.Fields, LogField{Name: k.Str, Value: fieldResultText(v)})
+					return true
+				})
+				if len(line.Fields) > 1 {
+					slices.SortFunc(line.Fields, func(a, b LogField) int { return strings.Compare(a.Name, b.Name) })
+				}
 			}
 		}
-		lines = append(lines, line)
+		lines[i] = line
 	}
 	return lines
 }
 
-// fieldText is a string as it is, and anything else as JSON.
-func fieldText(value json.RawMessage) string {
-	if r := gjson.ParseBytes(value); r.Type == gjson.String {
+// fieldResultText formats an already-parsed JSON field value as a string as it is, and anything else as compact JSON.
+func fieldResultText(r gjson.Result) string {
+	switch r.Type {
+	case gjson.String:
 		return r.Str
+	case gjson.JSON:
+		return string(pretty.UglyInPlace([]byte(r.Raw)))
+	default:
+		return r.Raw
 	}
-	if !gjson.ValidBytes(value) {
-		return string(value)
-	}
-	return string(pretty.Ugly(value))
 }

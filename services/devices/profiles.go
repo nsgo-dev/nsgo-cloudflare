@@ -118,10 +118,11 @@ func changes(old, next map[string]any) map[string]any {
 // Profiles returns the account's profiles in the order a device tries them, the default one last.
 func (c *Client) Profiles(ctx context.Context, accountID string) ([]Profile, error) {
 	var page struct {
+		sdk.Status
 		Result []keep.Object `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.profiles.List(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.profiles.List(ctx, zero_trust.DevicePolicyCustomListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {

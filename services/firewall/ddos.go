@@ -7,9 +7,7 @@ import (
 	"slices"
 
 	"github.com/cloudflare/cloudflare-go/v7/rulesets"
-
-	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
-	"github.com/nsgo-dev/nsgo-cloudflare/session"
+	segjson "github.com/segmentio/encoding/json"
 )
 
 // ddosPhase is that of Cloudflare's rules against HTTP floods, which run in every zone whatever it says about them.
@@ -52,9 +50,9 @@ func ddosOf(rules []Rule) (DDoS, int) {
 	params := object(rules[at].rawFields()["action_parameters"])
 	changes := object(params["overrides"])
 	d.RuleID = rules[at].ID
-	_ = json.Unmarshal(params["id"], &d.Set)
-	_ = json.Unmarshal(changes["action"], &d.Action)
-	_ = json.Unmarshal(changes["sensitivity_level"], &d.Sensitivity)
+	_ = segjson.Unmarshal(params["id"], &d.Set)
+	_ = segjson.Unmarshal(changes["action"], &d.Action)
+	_ = segjson.Unmarshal(changes["sensitivity_level"], &d.Sensitivity)
 	d.Changes = len(objects(changes["rules"])) + len(objects(changes["categories"]))
 	return d, at
 }
@@ -69,12 +67,12 @@ func (c *Client) DDoS(ctx context.Context, zoneID string) (DDoS, error) {
 	if d.Set != "" {
 		return d, nil
 	}
-	catalogue, err := session.All(ctx, c.sets.ListAutoPaging(ctx, rulesets.RulesetListParams{ZoneID: sdk.String(zoneID)}))
+	catalogue, err := c.listRulesets(ctx, zoneID)
 	if err != nil {
 		return DDoS{}, err
 	}
-	if i := slices.IndexFunc(catalogue, func(r rulesets.RulesetListResponse) bool {
-		return r.Kind == rulesets.KindManaged && r.Phase == rulesets.PhaseDDoSL7
+	if i := slices.IndexFunc(catalogue, func(r rulesetSummary) bool {
+		return r.Kind == string(rulesets.KindManaged) && r.Phase == string(rulesets.PhaseDDoSL7)
 	}); i >= 0 {
 		d.Set = catalogue[i].ID
 	}

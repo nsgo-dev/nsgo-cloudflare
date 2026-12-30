@@ -1,9 +1,10 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
@@ -51,8 +52,7 @@ type Apps struct {
 type flexInt64 int64
 
 func (f *flexInt64) UnmarshalJSON(data []byte) error {
-	var n int64
-	if json.Unmarshal(data, &n) == nil {
+	if n, err := strconv.ParseInt(string(bytes.TrimSpace(data)), 10, 64); err == nil {
 		*f = flexInt64(n)
 	}
 	return nil
@@ -86,10 +86,11 @@ func (c *categoryJSON) category() Category {
 // Categories returns the subjects a policy can match, by name.
 func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, error) {
 	var page struct {
+		sdk.Status
 		Result []categoryJSON `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.categories.List(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.categories.List(ctx, zero_trust.GatewayCategoryListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
 	if err := session.Read(resp, &page); err != nil {
@@ -107,6 +108,7 @@ func (c *Client) Categories(ctx context.Context, accountID string) ([]Category, 
 // Apps returns the services a policy can match and their types, both by name.
 func (c *Client) Apps(ctx context.Context, accountID string) (Apps, error) {
 	var page struct {
+		sdk.Status
 		Result []struct {
 			ID                flexInt64 `json:"id"`
 			Name              string    `json:"name"`
@@ -114,7 +116,7 @@ func (c *Client) Apps(ctx context.Context, accountID string) (Apps, error) {
 		} `json:"result"`
 	}
 	var resp *http.Response
-	if _, err := c.apps.List(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp)); err != nil {
+	if _, err := c.apps.List(ctx, zero_trust.GatewayAppTypeListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return Apps{}, err
 	}
 	if err := session.Read(resp, &page); err != nil {

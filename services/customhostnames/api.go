@@ -3,7 +3,6 @@ package customhostnames
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -11,6 +10,8 @@ import (
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/custom_hostnames"
+	"github.com/cloudflare/cloudflare-go/v7/option"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -216,23 +217,23 @@ func (c *Client) List(ctx context.Context, zoneID, search string, number int) (P
 	if search != "" {
 		params.Hostname.Value, params.Hostname.Present = custom_hostnames.CustomHostnameListParamsHostname{Contain: sdk.String(search)}, true
 	}
-	found, err := c.hosts.List(ctx, params)
-	if err != nil {
+	var page struct {
+		sdk.Status
+		Result []wire `json:"result"`
+		Info   struct {
+			Total int `json:"total_count"`
+		} `json:"result_info"`
+	}
+	var resp *http.Response
+	if _, err := c.hosts.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return Page{}, err
 	}
-	var info struct {
-		Total int `json:"total_count"`
+	if err := session.Read(resp, &page); err != nil {
+		return Page{}, err
 	}
-	// The SDK has no name for the total. An answer without one leaves it zero.
-	_ = json.Unmarshal([]byte(found.ResultInfo.JSON.RawJSON()), &info)
-	p := Page{Hostnames: make([]Hostname, len(found.Result)), Number: number, Total: info.Total}
-	for i := range found.Result {
-		// The SDK has no names for some of what an answer holds, such as why validation failed in the list.
-		var w wire
-		if err := json.Unmarshal([]byte(found.Result[i].JSON.RawJSON()), &w); err != nil {
-			return Page{}, err
-		}
-		p.Hostnames[i] = w.hostname()
+	p := Page{Hostnames: make([]Hostname, len(page.Result)), Number: number, Total: page.Info.Total}
+	for i := range page.Result {
+		p.Hostnames[i] = page.Result[i].hostname()
 	}
 	p.More = len(p.Hostnames) > 0 && (number*PerPage < p.Total || p.Total == 0 && len(p.Hostnames) == PerPage)
 	return p, nil
@@ -303,12 +304,12 @@ func (c *Client) whole(ctx context.Context, zoneID, id string) (raw map[string]a
 	if err = c.session.JSON(ctx, http.MethodGet, path(zoneID, id), nil, nil, &raw); err != nil {
 		return nil, Hostname{}, err
 	}
-	text, err := json.Marshal(raw)
+	text, err := segjson.Marshal(raw)
 	if err != nil {
 		return nil, Hostname{}, err
 	}
 	var w wire
-	err = json.Unmarshal(text, &w)
+	err = segjson.Unmarshal(text, &w)
 	return raw, w.hostname(), err
 }
 

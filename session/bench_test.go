@@ -323,3 +323,29 @@ func BenchmarkSessionCheckedWithOnRequest(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkSessionReadOnlySQL(b *testing.B) {
+	okPayload := []byte(`{"success":true,"result":[{"results":[]}]}`)
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		ReadOnly: true,
+		HTTPClient: &http.Client{Transport: transport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(okPayload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	in := map[string]any{
+		"sql": "/* fetch recent orders */ SELECT id, status, total FROM orders WHERE region = 'ap-northeast-1' AND status != 'cancelled' -- ignore cancelled\nORDER BY created_at DESC LIMIT 100;",
+	}
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		if err := s.JSON(ctx, http.MethodPost, "accounts/a1/d1/database/db1/query", nil, in, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

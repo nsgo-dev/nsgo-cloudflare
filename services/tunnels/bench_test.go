@@ -168,3 +168,52 @@ func BenchmarkTunnelsPrivateRoutes1000(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkTunnelsParseLines50(b *testing.B) {
+	logs := make([]map[string]any, 50)
+	ts := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC).Format(time.RFC3339)
+	for i := range logs {
+		logs[i] = map[string]any{
+			"time":    ts,
+			"level":   "info",
+			"event":   "http",
+			"message": fmt.Sprintf("GET https://api.example.com/v1/items/%d", i),
+			"fields": map[string]any{
+				"connIndex":  i % 4,
+				"originURL":  "http://127.0.0.1:8080",
+				"statusCode": 200,
+				"tls":        true,
+				"meta":       map[string]any{"colo": "NRT", "attempt": 1},
+			},
+		}
+	}
+	msg, err := json.Marshal(map[string]any{"type": "logs", "logs": logs})
+	if err != nil {
+		b.Fatal(err)
+	}
+	payload := string(msg)
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got := tunnels.ParseLines(payload)
+		if len(got) != 50 {
+			b.Fatalf("ParseLines = %d", len(got))
+		}
+	}
+}
+
+func BenchmarkTunnelsZoneOf200(b *testing.B) {
+	list := make([]tunnels.Zone, 200)
+	for i := range list {
+		list[i] = tunnels.Zone{ID: fmt.Sprintf("z-%03d", i), Name: fmt.Sprintf("site-%03d.example.com", i)}
+	}
+	list[199] = tunnels.Zone{ID: "z-best", Name: "prod.site-150.example.com"}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		z, ok := tunnels.ZoneOf(list, "api.prod.site-150.example.com")
+		if !ok || z.ID != "z-best" {
+			b.Fatalf("ZoneOf = %+v, %v", z, ok)
+		}
+	}
+}

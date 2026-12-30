@@ -3,7 +3,6 @@ package queues
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfqueues "github.com/cloudflare/cloudflare-go/v7/queues"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -161,17 +161,55 @@ func subscriptionPath(accountID string, id ...string) string {
 
 // Subscriptions returns the subscriptions that send to a queue, by name.
 func (c *Client) Subscriptions(ctx context.Context, accountID, queueID string) ([]Subscription, error) {
-	found, err := session.All(ctx, c.queues.Subscriptions.ListAutoPaging(ctx, cfqueues.SubscriptionListParams{AccountID: sdk.String(accountID), QueueID: sdk.String(queueID), PerPage: sdk.Int(int64(100))}))
-	if err != nil {
-		return nil, err
-	}
-	list := make([]Subscription, len(found))
-	for i, s := range found {
-		var w wireSubscription
-		if err := json.Unmarshal([]byte(s.JSON.RawJSON()), &w); err != nil {
+	var list []Subscription
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		params := cfqueues.SubscriptionListParams{AccountID: sdk.String(accountID), QueueID: sdk.String(queueID), PerPage: sdk.Int(int64(100))}
+		if pageNum > 1 {
+			params.Page = sdk.Int(pageNum)
+		}
+		var page struct {
+			sdk.Status
+			Result []wireSubscription `json:"result"`
+			Info   struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		if _, err := c.queues.Subscriptions.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
-		list[i] = w.subscription()
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]Subscription, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			w := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[w.ID]; dup {
+					continue
+				}
+				seen[w.ID] = struct{}{}
+			}
+			list = append(list, w.subscription())
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
+	}
+	if list == nil {
+		list = []Subscription{}
 	}
 	slices.SortFunc(list, func(a, b Subscription) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID))

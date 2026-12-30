@@ -163,6 +163,7 @@ type Domain struct {
 // Domains returns the script's custom domains, by name.
 func (c *Client) Domains(ctx context.Context, accountID, script string) ([]Domain, error) {
 	var page struct {
+		sdk.Status
 		Result []struct {
 			ID              string `json:"id"`
 			Hostname        string `json:"hostname"`
@@ -171,7 +172,11 @@ func (c *Client) Domains(ctx context.Context, accountID, script string) ([]Domai
 			PreviewsEnabled bool   `json:"previews_enabled"`
 		} `json:"result"`
 	}
-	if _, err := c.domains.List(ctx, cfworkers.DomainListParams{AccountID: sdk.String(accountID), Service: sdk.String(script)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.domains.List(ctx, cfworkers.DomainListParams{AccountID: sdk.String(accountID), Service: sdk.String(script)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	list := make([]Domain, len(page.Result))
@@ -218,6 +223,7 @@ type Route struct {
 func (c *Client) Routes(ctx context.Context, accountID, script string) ([]Route, error) {
 	// Routes belong to zones; the list of scripts is the one answer that gathers them, without a request to every zone.
 	var page struct {
+		sdk.Status
 		Result []struct {
 			ID     string `json:"id"`
 			Routes []struct {
@@ -226,7 +232,11 @@ func (c *Client) Routes(ctx context.Context, accountID, script string) ([]Route,
 			} `json:"routes"`
 		} `json:"result"`
 	}
-	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&page)); err != nil {
+	var resp *http.Response
+	if _, err := c.scripts.List(ctx, cfworkers.ScriptListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
 		return nil, err
 	}
 	var list []Route

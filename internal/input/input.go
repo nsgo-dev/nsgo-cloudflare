@@ -75,10 +75,12 @@ func Host(s string) string {
 		s = s[:i]
 	}
 	// An IPv6 address has several colons, and a name one, before its port.
-	if strings.Count(s, ":") == 1 {
-		s, _, _ = strings.Cut(s, ":")
-	} else if host, _, err := net.SplitHostPort(s); err == nil {
-		s = host
+	if i := strings.IndexByte(s, ':'); i >= 0 {
+		if strings.IndexByte(s[i+1:], ':') < 0 {
+			s = s[:i]
+		} else if host, _, err := net.SplitHostPort(s); err == nil {
+			s = host
+		}
 	}
 	return strings.ToLower(strings.TrimSuffix(ASCII(s), "."))
 }
@@ -122,22 +124,24 @@ func Address(u *url.URL) string {
 
 // IsDomain reports whether s is a domain with a dot in it, in Punycode, in small letters and without a wildcard.
 func IsDomain(s string) bool {
-	labels := strings.Split(s, ".")
-	if len(labels) < 2 || len(s) > 253 {
+	if len(s) > 253 || strings.IndexByte(s, '.') < 0 {
 		return false
 	}
 	if _, err := netip.ParseAddr(s); err == nil {
 		return false
 	}
-	for _, l := range labels {
+	count := 0
+	for l := range strings.SplitSeq(s, ".") {
+		count++
 		if l == "" || len(l) > 63 || l[0] == '-' || l[len(l)-1] == '-' {
 			return false
 		}
-		for _, r := range l {
-			if r != '-' && r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+		for i := 0; i < len(l); i++ {
+			b := l[i]
+			if b != '-' && b != '_' && (b < 'a' || b > 'z') && (b < '0' || b > '9') {
 				return false
 			}
 		}
 	}
-	return true
+	return count >= 2
 }

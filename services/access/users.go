@@ -10,7 +10,9 @@ import (
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
+	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
 // User is someone who signed in to the account's applications or devices. Names and addresses are personal data: nothing here logs or keeps them.
@@ -33,25 +35,71 @@ const userPage = 1000
 
 // Users returns everyone who signed in to the account, by address, with those who take no seat any more.
 func (c *Client) Users(ctx context.Context, accountID string) ([]User, error) {
-	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
+	var list []User
+	var seen map[string]struct{}
+	for pageNum := int64(1); ; pageNum++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var page struct {
+			sdk.Status
+			Result []struct {
+				ID          string `json:"id"`
+				Email       string `json:"email"`
+				Name        string `json:"name"`
+				AccessSeat  bool   `json:"access_seat"`
+				GatewaySeat bool   `json:"gateway_seat"`
+				SeatID      string `json:"seat_uid"`
+				Devices     int    `json:"active_device_count"`
+				LastLogin   string `json:"last_successful_login"`
+				Created     string `json:"created_at"`
+			} `json:"result"`
+			Info struct {
+				TotalCount int   `json:"total_count"`
+				TotalPages int64 `json:"total_pages"`
+			} `json:"result_info"`
+		}
 		var resp *http.Response
-		_, err := c.users.List(ctx, zero_trust.AccessUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(userPage)), Page: sdk.Int(page)}, option.WithResponseBodyInto(&resp))
-		return resp, err
-	})
-	if err != nil {
-		return nil, err
+		if _, err := c.users.List(ctx, zero_trust.AccessUserListParams{AccountID: sdk.String(accountID), PerPage: sdk.Int(int64(userPage)), Page: sdk.Int(pageNum)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]User, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			r := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[r.ID]; dup {
+					continue
+				}
+				seen[r.ID] = struct{}{}
+			}
+			u := User{ID: r.ID, Email: r.Email, Name: r.Name, AccessSeat: r.AccessSeat, GatewaySeat: r.GatewaySeat, SeatID: r.SeatID, Devices: r.Devices}
+			if r.LastLogin != "" {
+				u.LastLogin, _ = time.Parse(time.RFC3339, r.LastLogin)
+			}
+			if r.Created != "" {
+				u.Created, _ = time.Parse(time.RFC3339, r.Created)
+			}
+			list = append(list, u)
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
-	list := make([]User, len(found))
-	for i, f := range found {
-		u := User{LastLogin: f.time("last_successful_login"), Created: f.time("created_at")}
-		f.get("id", &u.ID)
-		f.get("email", &u.Email)
-		f.get("name", &u.Name)
-		f.get("access_seat", &u.AccessSeat)
-		f.get("gateway_seat", &u.GatewaySeat)
-		f.get("seat_uid", &u.SeatID)
-		f.get("active_device_count", &u.Devices)
-		list[i] = u
+	if list == nil {
+		list = []User{}
 	}
 	return byName(list, User.Label), nil
 }

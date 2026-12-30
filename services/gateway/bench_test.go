@@ -138,3 +138,38 @@ func BenchmarkGatewayListItems1000(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkGatewayCatalogApps500(b *testing.B) {
+	items := make([]map[string]any, 500)
+	for i := range items {
+		if i < 20 {
+			items[i] = map[string]any{"id": i + 1, "name": fmt.Sprintf("Type %02d", 20-i)}
+		} else {
+			items[i] = map[string]any{"id": i + 100, "name": fmt.Sprintf("App %03d", 500-i), "application_type_id": (i % 20) + 1}
+		}
+	}
+	payload, err := json.Marshal(map[string]any{"success": true, "result": items})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	c := gateway.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := c.Apps(ctx, cftest.AccountID)
+		if err != nil || len(got.Apps) != 480 || len(got.Types) != 20 {
+			b.Fatalf("Apps = %d/%d, %v", len(got.Apps), len(got.Types), err)
+		}
+	}
+}

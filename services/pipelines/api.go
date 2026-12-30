@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfpipelines "github.com/cloudflare/cloudflare-go/v7/pipelines"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
@@ -243,19 +244,57 @@ func (w sinkJSON) sink() Sink {
 // noJurisdiction is what the API calls that of a bucket without one.
 const noJurisdiction = "default"
 
-// listed is what the pages of p hold, read as W and told apart by of, by name.
-func listed[E, W, T any](ctx context.Context, p session.Pager[E], raw func(E) string, of func(W) T, name func(T) string) ([]T, error) {
-	found, err := session.All(ctx, p)
-	if err != nil {
-		return nil, err
-	}
-	list := make([]T, len(found))
-	for i, one := range found {
-		var w W
-		if err := json.Unmarshal([]byte(raw(one)), &w); err != nil {
+// listed reads every page directly into W, bypassing SDK reflection and RawJSON re-parsing.
+func listed[W, T any](ctx context.Context, fetch func(page int) (*http.Response, error), id func(*W) string, of func(W) T, name func(T) string) ([]T, error) {
+	var list []T
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		list[i] = of(w)
+		resp, err := fetch(pageNum)
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			sdk.Status
+			Result []W `json:"result"`
+			Info   struct {
+				TotalCount int `json:"total_count"`
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
+			break
+		}
+		if pageNum == 1 && page.Info.TotalCount > len(page.Result) {
+			list = make([]T, 0, min(page.Info.TotalCount, 100000))
+		}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
+		}
+		added := 0
+		for i := range page.Result {
+			w := page.Result[i]
+			if seen != nil {
+				k := id(&w)
+				if _, dup := seen[k]; dup {
+					continue
+				}
+				seen[k] = struct{}{}
+			}
+			list = append(list, of(w))
+			added++
+		}
+		if added == 0 || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
+	}
+	if list == nil {
+		list = []T{}
 	}
 	slices.SortStableFunc(list, func(a, b T) int { return cmp.Compare(name(a), name(b)) })
 	return list, nil
@@ -263,8 +302,15 @@ func listed[E, W, T any](ctx context.Context, p session.Pager[E], raw func(E) st
 
 // Pipelines returns the account's pipelines by name, without their Tables, what of them is Outdated and why one failed, which only Pipeline has.
 func (c *Client) Pipelines(ctx context.Context, accountID string) ([]Pipeline, error) {
-	return listed(ctx, c.pipelines.ListV1AutoPaging(ctx, cfpipelines.PipelineListV1Params{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}),
-		func(p cfpipelines.PipelineListV1Response) string { return p.JSON.RawJSON() }, pipelineJSON.pipeline, func(p Pipeline) string { return p.Name })
+	return listed(ctx, func(page int) (*http.Response, error) {
+		params := cfpipelines.PipelineListV1Params{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}
+		if page > 1 {
+			params.Page = sdk.Float(float64(page))
+		}
+		var resp *http.Response
+		_, err := c.pipelines.ListV1(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
+		return resp, err
+	}, func(w *pipelineJSON) string { return w.ID }, pipelineJSON.pipeline, func(p Pipeline) string { return p.Name })
 }
 
 // Pipeline returns one of the account's pipelines.
@@ -297,8 +343,15 @@ func (c *Client) delete(ctx context.Context, accountID, kind, id string) error {
 
 // Streams returns the account's streams by name.
 func (c *Client) Streams(ctx context.Context, accountID string) ([]Stream, error) {
-	return listed(ctx, c.pipelines.Streams.ListAutoPaging(ctx, cfpipelines.StreamListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}),
-		func(s cfpipelines.StreamListResponse) string { return s.JSON.RawJSON() }, streamJSON.stream, func(s Stream) string { return s.Name })
+	return listed(ctx, func(page int) (*http.Response, error) {
+		params := cfpipelines.StreamListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}
+		if page > 1 {
+			params.Page = sdk.Float(float64(page))
+		}
+		var resp *http.Response
+		_, err := c.pipelines.Streams.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
+		return resp, err
+	}, func(w *streamJSON) string { return w.ID }, streamJSON.stream, func(s Stream) string { return s.Name })
 }
 
 // Stream returns one of the account's streams.
@@ -333,8 +386,15 @@ func (c *Client) DeleteStream(ctx context.Context, accountID, id string) error {
 
 // Sinks returns the account's sinks by name.
 func (c *Client) Sinks(ctx context.Context, accountID string) ([]Sink, error) {
-	return listed(ctx, c.pipelines.Sinks.ListAutoPaging(ctx, cfpipelines.SinkListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}),
-		func(s cfpipelines.SinkListResponse) string { return s.JSON.RawJSON() }, sinkJSON.sink, func(s Sink) string { return s.Name })
+	return listed(ctx, func(page int) (*http.Response, error) {
+		params := cfpipelines.SinkListParams{AccountID: sdk.String(accountID), PerPage: sdk.Float(perPage)}
+		if page > 1 {
+			params.Page = sdk.Float(float64(page))
+		}
+		var resp *http.Response
+		_, err := c.pipelines.Sinks.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
+		return resp, err
+	}, func(w *sinkJSON) string { return w.ID }, sinkJSON.sink, func(s Sink) string { return s.Name })
 }
 
 // Sink returns one of the account's sinks.
