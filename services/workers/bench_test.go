@@ -166,3 +166,85 @@ func BenchmarkStoredLogs2000(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkWorkersSettings50Bindings(b *testing.B) {
+	binds := make([]map[string]any, 50)
+	for i := range binds {
+		switch i % 5 {
+		case 0:
+			binds[i] = map[string]any{"name": fmt.Sprintf("KV_%02d", i), "type": "kv_namespace", "namespace_id": fmt.Sprintf("ns-%032x", i)}
+		case 1:
+			binds[i] = map[string]any{"name": fmt.Sprintf("DB_%02d", i), "type": "d1", "id": fmt.Sprintf("db-%032x", i)}
+		case 2:
+			binds[i] = map[string]any{"name": fmt.Sprintf("CFG_%02d", i), "type": "json", "json": map[string]any{"retries": 3, "region": "nrt"}}
+		case 3:
+			binds[i] = map[string]any{"name": fmt.Sprintf("SVC_%02d", i), "type": "service", "service": "auth-worker", "entrypoint": "AuthRPC"}
+		default:
+			binds[i] = map[string]any{"name": fmt.Sprintf("VAR_%02d", i), "type": "plain_text", "text": fmt.Sprintf("value-%d", i)}
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"success": true,
+		"result": map[string]any{
+			"compatibility_date":  "2026-11-02",
+			"compatibility_flags": []string{"nodejs_compat"},
+			"usage_model":         "standard",
+			"limits":              map[string]any{"cpu_ms": 50},
+			"bindings":            binds,
+		},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	client := workers.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := client.Settings(ctx, account, "acme-api")
+		if err != nil || len(got.Bindings) != 50 {
+			b.Fatalf("Settings = %d, %v", len(got.Bindings), err)
+		}
+	}
+}
+
+func BenchmarkWorkersSecrets100(b *testing.B) {
+	items := make([]map[string]any, 100)
+	for i := range items {
+		items[i] = map[string]any{"name": fmt.Sprintf("SECRET_%03d", 100-i), "type": "secret_text"}
+	}
+	payload, err := json.Marshal(map[string]any{"success": true, "result": items})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	client := workers.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := client.Secrets(ctx, account, "acme-api")
+		if err != nil || len(got) != 100 {
+			b.Fatalf("Secrets = %d, %v", len(got), err)
+		}
+	}
+}

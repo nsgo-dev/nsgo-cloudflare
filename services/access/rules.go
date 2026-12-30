@@ -531,7 +531,7 @@ func (c *Client) DeletePolicy(ctx context.Context, accountID, id string) error {
 func (c *Client) Groups(ctx context.Context, accountID string) ([]Group, error) {
 	found, err := allFields(ctx, func(page int64) (*http.Response, error) {
 		var resp *http.Response
-		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp))
+		_, err := c.groups.List(ctx, zero_trust.AccessGroupListParams{AccountID: sdk.String(accountID), Page: sdk.Int(page), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal)
 		return resp, err
 	})
 	if err != nil {

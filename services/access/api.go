@@ -526,6 +526,7 @@ func allFields(ctx context.Context, fetch func(page int64) (*http.Response, erro
 			break
 		}
 		var page struct {
+			sdk.Status
 			Result []fields `json:"result"`
 			Info   struct {
 				TotalCount int   `json:"total_count"`

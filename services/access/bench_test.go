@@ -98,3 +98,92 @@ func BenchmarkApps200(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkAccessUsers500(b *testing.B) {
+	const total = 500
+	ts := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	items := make([]map[string]any, total)
+	for i := range items {
+		items[i] = map[string]any{
+			"id":                    fmt.Sprintf("usr-%04d", i),
+			"email":                 fmt.Sprintf("user-%04d@example.com", total-i),
+			"name":                  fmt.Sprintf("User %04d", i),
+			"access_seat":           true,
+			"gateway_seat":          i%2 == 0,
+			"seat_uid":              fmt.Sprintf("seat-%04d", i),
+			"active_device_count":   i % 5,
+			"last_successful_login": ts,
+			"created_at":            ts,
+		}
+	}
+	payload, err := json.Marshal(map[string]any{
+		"success":     true,
+		"result":      items,
+		"result_info": map[string]any{"page": 1, "per_page": 1000, "count": total, "total_count": total, "total_pages": 1},
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	c := access.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := c.Users(ctx, cftest.AccountID)
+		if err != nil || len(got) != total {
+			b.Fatalf("Users = %d, %v", len(got), err)
+		}
+	}
+}
+
+func BenchmarkAccessLogins50(b *testing.B) {
+	ts := time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+	items := make([]map[string]any, 50)
+	for i := range items {
+		items[i] = map[string]any{
+			"created_at": ts,
+			"action":     "login",
+			"allowed":    true,
+			"user_email": fmt.Sprintf("user-%02d@example.com", i),
+			"app_domain": "app.example.com",
+			"app_uid":    "app-1",
+			"connection": "google",
+			"ip_address": "192.0.2.10",
+			"ray_id":     fmt.Sprintf("8f%014x-NRT", i),
+		}
+	}
+	payload, err := json.Marshal(map[string]any{"success": true, "result": items})
+	if err != nil {
+		b.Fatal(err)
+	}
+	s := session.New(session.Credentials{Token: "t"}, session.Config{
+		HTTPClient: &http.Client{Transport: benchTransport(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(payload)),
+				Request:    r,
+			}, nil
+		})},
+	})
+	c := access.NewClient(s)
+	ctx := context.Background()
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		got, err := c.Logins(ctx, cftest.AccountID, access.LoginQuery{Page: 1})
+		if err != nil || len(got) != 50 {
+			b.Fatalf("Logins = %d, %v", len(got), err)
+		}
+	}
+}

@@ -29,7 +29,10 @@ const (
 
 // Encode writes vectors as newline-delimited JSON, for Insert and Upsert.
 func Encode(vectors ...Vector) ([]byte, error) {
-	var b []byte
+	if len(vectors) == 0 {
+		return nil, nil
+	}
+	b := make([]byte, 0, len(vectors)*(64+len(vectors[0].Values)*10))
 	for _, v := range vectors {
 		var err error
 		if b, err = segjson.Append(b, v, segjson.SortMapKeys); err != nil {
@@ -103,10 +106,11 @@ func lines(ctx context.Context, r io.Reader, f func(n int, line []byte) error) e
 
 // Check reads newline-delimited JSON to its end and counts its vectors. The first line that an index of this many dimensions would refuse is a *LineError.
 func Check(ctx context.Context, r io.Reader, dimensions int) (vectors int, err error) {
+	var v Vector
 	err = lines(ctx, r, func(n int, line []byte) error {
-		var v Vector
+		v = Vector{Values: v.Values[:0]}
 		bad := &LineError{Line: n}
-		if segjson.Unmarshal(line, &v) != nil {
+		if rest, err := segjson.Parse(line, &v, segjson.DontCopyRawMessage); err != nil || len(rest) != 0 {
 			bad.Problem = NotVector
 			return bad
 		}
@@ -123,7 +127,7 @@ func Check(ctx context.Context, r io.Reader, dimensions int) (vectors int, err e
 			bad.Problem = WrongSize
 		case metadata != nil && !gjson.ParseBytes(metadata).IsObject():
 			bad.Problem = NotVector
-		case size(metadata) > MaxMetadata:
+		case len(metadata) > MaxMetadata && size(metadata) > MaxMetadata:
 			bad.Problem = LongMetadata
 		default:
 			vectors++

@@ -593,7 +593,11 @@ func ZoneOf(list []Zone, hostname string) (Zone, bool) {
 	hostname = input.Host(strings.TrimPrefix(hostname, "*."))
 	var best Zone
 	for _, z := range list {
-		if name := input.Host(z.Name); (hostname == name || strings.HasSuffix(hostname, "."+name)) && len(z.Name) > len(best.Name) {
+		if len(z.Name) <= len(best.Name) {
+			continue
+		}
+		name := input.Host(z.Name)
+		if hostname == name || len(hostname) > len(name) && hostname[len(hostname)-len(name)-1] == '.' && strings.HasSuffix(hostname, name) {
 			best = z
 		}
 	}

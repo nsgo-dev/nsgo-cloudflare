@@ -19,8 +19,10 @@ type Pace struct {
 	// Requests is how many may start within any five minutes, 1,000 when zero.
 	Requests int
 
-	mu   sync.Mutex
-	sent []time.Time
+	mu    sync.Mutex
+	sent  []time.Time
+	head  int
+	count int
 }
 
 // wait returns once another request may start, and counts it.
@@ -43,12 +45,30 @@ func (p *Pace) take() time.Duration {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	for len(p.sent) > 0 && now.Sub(p.sent[0]) >= limitPeriod {
-		p.sent = p.sent[1:]
+	for p.count > 0 && now.Sub(p.sent[p.head]) >= limitPeriod {
+		p.head++
+		if p.head == len(p.sent) {
+			p.head = 0
+		}
+		p.count--
 	}
-	if len(p.sent) >= max(1, cmp.Or(p.Requests, usualPace)) {
-		return limitPeriod - now.Sub(p.sent[0])
+	limit := max(1, cmp.Or(p.Requests, usualPace))
+	if p.count >= limit {
+		return limitPeriod - now.Sub(p.sent[p.head])
 	}
-	p.sent = append(p.sent, now)
+	if p.count == len(p.sent) {
+		size := min(limit, max(16, len(p.sent)*2))
+		next := make([]time.Time, size)
+		n := copy(next, p.sent[p.head:])
+		copy(next[n:], p.sent[:p.head])
+		p.sent = next
+		p.head = 0
+	}
+	tail := p.head + p.count
+	if tail >= len(p.sent) {
+		tail -= len(p.sent)
+	}
+	p.sent[tail] = now
+	p.count++
 	return 0
 }

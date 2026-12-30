@@ -64,14 +64,19 @@ func passes(err error) bool {
 // impatient has the SDK return a refusal that asks for a long wait. It would sleep for as long as Retry-After says, with nothing for the caller to see: Cloudflare blocks a user who sent too many requests for five minutes.
 func impatient(r *http.Request, next option.MiddlewareNext) (*http.Response, error) {
 	resp, err := next(r)
-	if err == nil && retryAfter(resp.Header.Get("Retry-After")) > patience {
-		resp.Header.Set("X-Should-Retry", "false")
+	if err == nil {
+		if h := resp.Header.Get("Retry-After"); h != "" && retryAfter(h) > patience {
+			resp.Header.Set("X-Should-Retry", "false")
+		}
 	}
 	return resp, err
 }
 
 // retryAfter is how long a Retry-After header asks to wait, in seconds or up to a date.
 func retryAfter(header string) time.Duration {
+	if header == "" {
+		return 0
+	}
 	if s, err := strconv.ParseFloat(header, 64); err == nil {
 		return time.Duration(s * float64(time.Second))
 	}

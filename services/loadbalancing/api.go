@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/load_balancers"
+	"github.com/cloudflare/cloudflare-go/v7/option"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -330,22 +332,158 @@ func (m Monitor) wire(raw object) object {
 	return body
 }
 
+type wireBalancer struct {
+	ID              string                     `json:"id"`
+	Name            string                     `json:"name"`
+	Description     string                     `json:"description"`
+	Enabled         *bool                      `json:"enabled"`
+	Proxied         bool                       `json:"proxied"`
+	DefaultPools    []string                   `json:"default_pools"`
+	FallbackPool    string                     `json:"fallback_pool"`
+	SteeringPolicy  string                     `json:"steering_policy"`
+	SessionAffinity string                     `json:"session_affinity"`
+	RegionPools     map[string]json.RawMessage `json:"region_pools"`
+	CountryPools    map[string]json.RawMessage `json:"country_pools"`
+	POPPools        map[string]json.RawMessage `json:"pop_pools"`
+	PoolSets        map[string]json.RawMessage `json:"pool_sets"`
+	Rules           []json.RawMessage          `json:"rules"`
+}
+
+func (b *wireBalancer) balancer() Balancer {
+	v := Balancer{ID: b.ID, Name: b.Name, Description: b.Description, Enabled: b.Enabled == nil || *b.Enabled, Proxied: b.Proxied, Pools: b.DefaultPools, Fallback: b.FallbackPool, Steering: b.SteeringPolicy, Affinity: cmp.Or(b.SessionAffinity, AffinityNone),
+		Mapped: len(b.RegionPools)+len(b.CountryPools)+len(b.POPPools)+len(b.PoolSets)+len(b.Rules) > 0}
+	if v.Steering == "" {
+		v.Steering = SteerOff
+		if len(b.RegionPools)+len(b.CountryPools)+len(b.POPPools) > 0 {
+			v.Steering = SteerRegion
+		}
+	}
+	return v
+}
+
+type wirePool struct {
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Description    string   `json:"description"`
+	Enabled        *bool    `json:"enabled"`
+	MinimumOrigins int64    `json:"minimum_origins"`
+	Monitor        string   `json:"monitor"`
+	MonitorGroup   string   `json:"monitor_group"`
+	CheckRegions   []string `json:"check_regions"`
+	OriginSteering struct {
+		Policy string `json:"policy"`
+	} `json:"origin_steering"`
+	Origins []struct {
+		Name    string   `json:"name"`
+		Address string   `json:"address"`
+		Port    int64    `json:"port"`
+		Enabled *bool    `json:"enabled"`
+		Weight  *float64 `json:"weight"`
+		Header  struct {
+			Host []string `json:"Host"`
+		} `json:"header"`
+	} `json:"origins"`
+}
+
+func (p *wirePool) pool() Pool {
+	v := Pool{ID: p.ID, Name: p.Name, Description: p.Description, Enabled: p.Enabled == nil || *p.Enabled, Least: int(p.MinimumOrigins), Monitor: p.Monitor, Group: p.MonitorGroup, Regions: p.CheckRegions, Steering: cmp.Or(p.OriginSteering.Policy, SteerRandom)}
+	if len(p.Origins) > 0 {
+		v.Origins = make([]Origin, len(p.Origins))
+		for i := range p.Origins {
+			o := &p.Origins[i]
+			weight := 1.0
+			if o.Weight != nil {
+				weight = *o.Weight
+			}
+			origin := Origin{Name: o.Name, Address: o.Address, Port: int(o.Port), Enabled: o.Enabled == nil || *o.Enabled, Weight: weight, was: o.Address}
+			if len(o.Header.Host) > 0 {
+				origin.Host = o.Header.Host[0]
+			}
+			v.Origins[i] = origin
+		}
+	}
+	return v
+}
+
+type wireMonitor struct {
+	ID              string              `json:"id"`
+	Description     string              `json:"description"`
+	Type            string              `json:"type"`
+	Port            int64               `json:"port"`
+	Interval        int64               `json:"interval"`
+	Timeout         int64               `json:"timeout"`
+	Retries         int64               `json:"retries"`
+	ConsecutiveDown int64               `json:"consecutive_down"`
+	ConsecutiveUp   int64               `json:"consecutive_up"`
+	Method          string              `json:"method"`
+	Path            string              `json:"path"`
+	ExpectedCodes   string              `json:"expected_codes"`
+	ExpectedBody    string              `json:"expected_body"`
+	FollowRedirects bool                `json:"follow_redirects"`
+	AllowInsecure   bool                `json:"allow_insecure"`
+	Header          map[string][]string `json:"header"`
+}
+
+func (m *wireMonitor) monitor() Monitor {
+	v := Monitor{ID: m.ID, Description: m.Description, Type: strings.ToLower(m.Type), Port: int(m.Port), Interval: int(m.Interval), Timeout: int(m.Timeout), Retries: int(m.Retries), Fails: int(m.ConsecutiveDown), Successes: int(m.ConsecutiveUp)}
+	if !v.overHTTP() {
+		return v
+	}
+	v.HTTP = HTTPCheck{Method: m.Method, Path: m.Path, Codes: m.ExpectedCodes, Body: m.ExpectedBody, Redirects: m.FollowRedirects, AnyCertificate: m.AllowInsecure}
+	for name, values := range m.Header {
+		if strings.EqualFold(name, "Host") && len(values) > 0 {
+			v.HTTP.Host = values[0]
+		}
+	}
+	return v
+}
+
 // Balancers returns the zone's load balancers by name.
 func (c *Client) Balancers(ctx context.Context, zoneID string) ([]Balancer, error) {
-	found, err := session.All(ctx, c.balancers.ListAutoPaging(ctx, load_balancers.LoadBalancerListParams{ZoneID: sdk.String(zoneID)}))
-	return listOf(found, balancerOf, func(b Balancer) string { return b.Name }, err)
+	var page struct {
+		sdk.Status
+		Result []wireBalancer `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.balancers.List(ctx, load_balancers.LoadBalancerListParams{ZoneID: sdk.String(zoneID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	return listOf(page.Result, (*wireBalancer).balancer, func(b Balancer) string { return b.Name }, nil)
 }
 
 // Pools returns the account's pools by name.
 func (c *Client) Pools(ctx context.Context, accountID string) ([]Pool, error) {
-	found, err := session.All(ctx, c.pools.ListAutoPaging(ctx, load_balancers.PoolListParams{AccountID: sdk.String(accountID)}))
-	return listOf(found, poolOf, func(p Pool) string { return p.Name }, err)
+	var page struct {
+		sdk.Status
+		Result []wirePool `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.pools.List(ctx, load_balancers.PoolListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	return listOf(page.Result, (*wirePool).pool, func(p Pool) string { return p.Name }, nil)
 }
 
 // Monitors returns the account's monitors by description.
 func (c *Client) Monitors(ctx context.Context, accountID string) ([]Monitor, error) {
-	found, err := session.All(ctx, c.monitors.ListAutoPaging(ctx, load_balancers.MonitorListParams{AccountID: sdk.String(accountID)}))
-	return listOf(found, monitorOf, func(m Monitor) string { return m.Description }, err)
+	var page struct {
+		sdk.Status
+		Result []wireMonitor `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.monitors.List(ctx, load_balancers.MonitorListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+		return nil, err
+	}
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	return listOf(page.Result, (*wireMonitor).monitor, func(m Monitor) string { return m.Description }, nil)
 }
 
 func listOf[W, T any](found []W, of func(*W) T, name func(T) string, err error) ([]T, error) {
@@ -377,12 +515,12 @@ func update[W, T any](ctx context.Context, c *Client, path string, of func(*W) T
 	if err := c.session.JSON(ctx, http.MethodGet, path, nil, nil, &raw); err != nil {
 		return none, err
 	}
-	text, err := json.Marshal(raw)
+	text, err := segjson.Marshal(raw)
 	if err != nil {
 		return none, err
 	}
 	var was W
-	if err := json.Unmarshal(text, &was); err != nil {
+	if err := segjson.Unmarshal(text, &was); err != nil {
 		return none, err
 	}
 	old := of(&was)
@@ -407,8 +545,8 @@ func update[W, T any](ctx context.Context, c *Client, path string, of func(*W) T
 }
 
 func alike(a, b any) bool {
-	x, errX := json.Marshal(a)
-	y, errY := json.Marshal(b)
+	x, errX := segjson.Marshal(a)
+	y, errY := segjson.Marshal(b)
 	return errX == nil && errY == nil && string(x) == string(y)
 }
 

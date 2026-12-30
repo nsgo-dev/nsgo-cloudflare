@@ -16,6 +16,9 @@ import (
 	"strings"
 	"time"
 
+	segjson "github.com/segmentio/encoding/json"
+
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -87,6 +90,7 @@ func listed[T any](ctx context.Context, c *Client, path, name string, id func(T)
 			return nil, err
 		}
 		var answer struct {
+			sdk.Status
 			Data map[string]json.RawMessage `json:"data"`
 		}
 		if err := session.Read(resp, &answer); err != nil {
@@ -94,7 +98,7 @@ func listed[T any](ctx context.Context, c *Client, path, name string, id func(T)
 		}
 		var some []T
 		if raw := answer.Data[name]; raw != nil {
-			if err := json.Unmarshal(raw, &some); err != nil {
+			if err := segjson.Unmarshal(raw, &some); err != nil {
 				return nil, fmt.Errorf("reading Cloudflare's answer: %w", err)
 			}
 		}

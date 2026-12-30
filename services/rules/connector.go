@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+
+	segjson "github.com/segmentio/encoding/json"
 )
 
 // The providers a Cloud Connector rule can send requests to.
@@ -33,12 +35,12 @@ type connectorRule map[string]json.RawMessage
 
 func (r connectorRule) read() ConnectorRule {
 	rule := ConnectorRule{Enabled: true}
-	_ = json.Unmarshal(r["id"], &rule.ID)
-	_ = json.Unmarshal(r["description"], &rule.Description)
-	_ = json.Unmarshal(r["expression"], &rule.Expression)
-	_ = json.Unmarshal(r["enabled"], &rule.Enabled)
-	_ = json.Unmarshal(r["provider"], &rule.Provider)
-	_ = json.Unmarshal(object(r["parameters"])["host"], &rule.Host)
+	_ = segjson.Unmarshal(r["id"], &rule.ID)
+	_ = segjson.Unmarshal(r["description"], &rule.Description)
+	_ = segjson.Unmarshal(r["expression"], &rule.Expression)
+	_ = segjson.Unmarshal(r["enabled"], &rule.Enabled)
+	_ = segjson.Unmarshal(r["provider"], &rule.Provider)
+	_ = segjson.Unmarshal(object(r["parameters"])["host"], &rule.Host)
 	return rule
 }
 

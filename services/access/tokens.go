@@ -2,13 +2,13 @@ package access
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/option"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
+	segjson "github.com/segmentio/encoding/json"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
@@ -40,7 +40,7 @@ type Secret struct {
 
 func tokenOf(raw string) ServiceToken {
 	var f fields
-	_ = json.Unmarshal([]byte(raw), &f)
+	_ = segjson.Unmarshal([]byte(raw), &f)
 	enabled := true
 	f.get("enabled", &enabled)
 	t := ServiceToken{Expires: f.time("expires_at"), Created: f.time("created_at"), Used: f.time("last_seen_at"), Leaked: f.time("leak_reported_at"), Disabled: !enabled}
@@ -80,6 +80,7 @@ func (c *Client) Tokens(ctx context.Context, accountID string) ([]ServiceToken, 
 	var seen map[string]struct{}
 	for pageNum := int64(1); ; pageNum++ {
 		var page struct {
+			sdk.Status
 			Result []tokenJSON `json:"result"`
 			Info   struct {
 				TotalCount int   `json:"total_count"`
@@ -87,7 +88,7 @@ func (c *Client) Tokens(ctx context.Context, accountID string) ([]ServiceToken, 
 			} `json:"result_info"`
 		}
 		var resp *http.Response
-		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp)); err != nil {
+		if _, err := c.tokens.List(ctx, zero_trust.AccessServiceTokenListParams{AccountID: sdk.String(accountID), Page: sdk.Int(pageNum), PerPage: sdk.Int(int64(pageSize))}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 			return nil, err
 		}
 		if err := session.Read(resp, &page); err != nil {
@@ -232,12 +233,30 @@ func (c *Client) Logins(ctx context.Context, accountID string, q LoginQuery) ([]
 	if !q.Until.IsZero() {
 		p.Until.Value, p.Until.Present = q.Until.UTC(), true
 	}
-	found, err := c.logs.List(ctx, p)
-	if err != nil || found == nil {
+	var page struct {
+		sdk.Status
+		Result []struct {
+			CreatedAt  time.Time `json:"created_at"`
+			Action     string    `json:"action"`
+			Allowed    bool      `json:"allowed"`
+			UserEmail  string    `json:"user_email"`
+			AppDomain  string    `json:"app_domain"`
+			AppUID     string    `json:"app_uid"`
+			Connection string    `json:"connection"`
+			IPAddress  string    `json:"ip_address"`
+			RayID      string    `json:"ray_id"`
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.logs.List(ctx, p, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
-	list := make([]Login, len(*found))
-	for i, l := range *found {
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	list := make([]Login, len(page.Result))
+	for i := range page.Result {
+		l := &page.Result[i]
 		list[i] = Login{Time: l.CreatedAt, Action: l.Action, Allowed: l.Allowed, Email: l.UserEmail, App: l.AppDomain, AppID: l.AppUID, Method: l.Connection, IP: l.IPAddress, Ray: l.RayID}
 	}
 	return list, nil

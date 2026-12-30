@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/cloudflare/cloudflare-go/v7/alerting"
+	"github.com/cloudflare/cloudflare-go/v7/option"
 	cfpages "github.com/cloudflare/cloudflare-go/v7/pages"
 	"github.com/cloudflare/cloudflare-go/v7/shared"
 	"github.com/cloudflare/cloudflare-go/v7/zero_trust"
@@ -171,10 +172,9 @@ func (w wirePolicy) policy() Policy {
 	p := Policy{ID: w.ID, Name: w.Name, Description: w.Description, Type: w.Type, Enabled: w.Enabled, Interval: w.Interval, Filters: filled(w.Filters)}
 	for _, key := range mechanisms {
 		for _, raw := range w.Mechanisms[key] {
-			var one struct{ ID string }
-			if json.Unmarshal(raw, &one) == nil && one.ID != "" {
+			if id := gjson.GetBytes(raw, "id"); id.Type == gjson.String && id.Str != "" {
 				to := p.To.field(key)
-				*to = append(*to, one.ID)
+				*to = append(*to, id.Str)
 			}
 		}
 	}
@@ -217,7 +217,9 @@ func (p Policy) wire(was wirePolicy) wirePolicy {
 	}
 	for _, key := range mechanisms {
 		for _, id := range *p.To.field(key) {
-			raw, _ := json.Marshal(map[string]string{"id": id})
+			raw, _ := segjson.Marshal(struct {
+				ID string `json:"id"`
+			}{ID: id})
 			w.Mechanisms[key] = append(w.Mechanisms[key], raw)
 		}
 	}
@@ -327,9 +329,9 @@ func (c *Client) Eligible(ctx context.Context, accountID string) (map[string]boo
 	for _, raw := range kinds {
 		// The API's reference has a list under each name and shows an example with one object.
 		var list []kind
-		if json.Unmarshal(raw, &list) != nil {
+		if segjson.Unmarshal(raw, &list) != nil {
 			var one kind
-			if err := json.Unmarshal(raw, &one); err != nil {
+			if err := segjson.Unmarshal(raw, &one); err != nil {
 				return nil, err
 			}
 			list = []kind{one}
@@ -345,13 +347,29 @@ func (c *Client) Eligible(ctx context.Context, accountID string) (map[string]boo
 
 // Webhooks returns the account's webhooks by name.
 func (c *Client) Webhooks(ctx context.Context, accountID string) ([]Webhook, error) {
-	found, err := session.All(ctx, c.webhooks.ListAutoPaging(ctx, alerting.DestinationWebhookListParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
+	var page struct {
+		sdk.Status
+		Result []struct {
+			ID          string    `json:"id"`
+			Name        string    `json:"name"`
+			Type        string    `json:"type"`
+			URL         string    `json:"url"`
+			CreatedAt   time.Time `json:"created_at"`
+			LastSuccess time.Time `json:"last_success"`
+			LastFailure time.Time `json:"last_failure"`
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.webhooks.List(ctx, alerting.DestinationWebhookListParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
-	list := make([]Webhook, len(found))
-	for i, w := range found {
-		list[i] = Webhook{ID: w.ID, Name: w.Name, Kind: string(w.Type), URL: w.URL, Created: w.CreatedAt, LastSuccess: w.LastSuccess, LastFailure: w.LastFailure}
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	list := make([]Webhook, len(page.Result))
+	for i := range page.Result {
+		w := &page.Result[i]
+		list[i] = Webhook{ID: w.ID, Name: w.Name, Kind: w.Type, URL: w.URL, Created: w.CreatedAt, LastSuccess: w.LastSuccess, LastFailure: w.LastFailure}
 	}
 	return byName(list, func(w Webhook) string { return w.Name }), nil
 }
@@ -383,12 +401,22 @@ func (c *Client) DeleteWebhook(ctx context.Context, accountID, id string) error 
 
 // PagerDuty returns the PagerDuty services connected to the account by name.
 func (c *Client) PagerDuty(ctx context.Context, accountID string) ([]Service, error) {
-	found, err := session.All(ctx, c.pagerDuty.GetAutoPaging(ctx, alerting.DestinationPagerdutyGetParams{AccountID: sdk.String(accountID)}))
-	if err != nil {
+	var page struct {
+		sdk.Status
+		Result []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"result"`
+	}
+	var resp *http.Response
+	if _, err := c.pagerDuty.Get(ctx, alerting.DestinationPagerdutyGetParams{AccountID: sdk.String(accountID)}, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
 		return nil, err
 	}
-	list := make([]Service, len(found))
-	for i, s := range found {
+	if err := session.Read(resp, &page); err != nil {
+		return nil, err
+	}
+	list := make([]Service, len(page.Result))
+	for i, s := range page.Result {
 		list[i] = Service{ID: s.ID, Name: s.Name}
 	}
 	return byName(list, func(s Service) string { return s.Name }), nil

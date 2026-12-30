@@ -19,6 +19,7 @@ import (
 
 	segjson "github.com/segmentio/encoding/json"
 
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/sdk"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
 
@@ -60,21 +61,22 @@ func pairOf(e Entry) pair {
 	return p
 }
 
-// write adds p to a list of which some is written already, unless first.
-func (p pair) write(w io.Writer, first bool) error {
+// write adds p to a list of which some is written already, unless first, reusing buf across writes.
+func (p pair) write(w io.Writer, first bool, buf []byte) ([]byte, error) {
 	sep := ",\n"
 	if first {
 		sep = "[\n"
 	}
 	if _, err := io.WriteString(w, sep); err != nil {
-		return err
+		return buf, err
 	}
-	line, err := segjson.Append(nil, p, segjson.SortMapKeys)
+	var err error
+	buf, err = segjson.Append(buf[:0], p, segjson.SortMapKeys)
 	if err != nil {
-		return err
+		return buf, err
 	}
-	_, err = w.Write(line)
-	return err
+	_, err = w.Write(buf)
+	return buf, err
 }
 
 // Problem is what is wrong with a key of a file.
@@ -205,6 +207,7 @@ type Written struct {
 func (c *Client) PutAll(ctx context.Context, accountID, namespaceID string, entries iter.Seq2[Entry, error], done func(Written)) (all Written, err error) {
 	at := bulkPath(accountID, namespaceID, "")
 	var body bytes.Buffer
+	var scratch []byte
 	var now Written
 	send := func() error {
 		if len(now.Keys) > 0 {
@@ -214,6 +217,7 @@ func (c *Client) PutAll(ctx context.Context, accountID, namespaceID string, entr
 				return err
 			}
 			var answer struct {
+				sdk.Status
 				Result struct {
 					Failed []string `json:"unsuccessful_keys"`
 				} `json:"result"`
@@ -244,7 +248,7 @@ func (c *Client) PutAll(ctx context.Context, accountID, namespaceID string, entr
 			now.Expired = append(now.Expired, e.Name)
 			continue
 		}
-		if err := pairOf(e).write(&body, len(now.Keys) == 0); err != nil {
+		if scratch, err = pairOf(e).write(&body, len(now.Keys) == 0, scratch); err != nil {
 			return all, err
 		}
 		if e.TTL > 0 {
@@ -344,13 +348,14 @@ func commonPrefix(a, b string) string {
 // Export writes the keys with their values to w as a JSON file that ReadJSON and "wrangler kv bulk put" read, a line for each, and returns how many there are. One deleted since it was listed is left out. A value that is no text is written as base64, and takes a request of its own, where the others come a hundred at a time. progress, unless nil, is told how many are written so far.
 func (c *Client) Export(ctx context.Context, accountID, namespaceID string, keys iter.Seq2[Key, error], w io.Writer, progress func(n int)) (n int, err error) {
 	some := make([]Key, 0, maxRead)
+	var scratch []byte
 	flush := func() error {
 		entries, err := c.values(ctx, accountID, namespaceID, some)
 		if err != nil {
 			return err
 		}
 		for _, e := range entries {
-			if err := pairOf(e).write(w, n == 0); err != nil {
+			if scratch, err = pairOf(e).write(w, n == 0, scratch); err != nil {
 				return err
 			}
 			n++

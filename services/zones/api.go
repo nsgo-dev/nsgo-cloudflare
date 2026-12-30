@@ -321,32 +321,74 @@ type Certificate struct {
 func (c *Client) Certificates(ctx context.Context, zoneID string) ([]Certificate, error) {
 	params := ssl.CertificatePackListParams{ZoneID: sdk.String(zoneID)}
 	params.Status.Value, params.Status.Present = ssl.CertificatePackListParamsStatusAll, true
-	pager := session.Until(ctx, c.packs.ListAutoPaging(ctx, params))
 	list := []Certificate{}
-	seen := map[string]bool{}
-	for pager.Next() {
-		p := pager.Current()
-		if seen[p.ID] {
-			// The pager stops at an empty page only, and this list came without pages before.
+	var seen map[string]struct{}
+	for pageNum := 1; ; pageNum++ {
+		if pageNum > 1 {
+			params.Page = sdk.Float(float64(pageNum))
+		}
+		var page struct {
+			sdk.Status
+			Result []struct {
+				ID                   string   `json:"id"`
+				Type                 string   `json:"type"`
+				Status               string   `json:"status"`
+				Hosts                []string `json:"hosts"`
+				CertificateAuthority string   `json:"certificate_authority"`
+				ValidationMethod     string   `json:"validation_method"`
+				Certificates         []struct {
+					Issuer    string    `json:"issuer"`
+					ExpiresOn time.Time `json:"expires_on"`
+				} `json:"certificates"`
+				ValidationErrors []struct {
+					Message string `json:"message"`
+				} `json:"validation_errors"`
+			} `json:"result"`
+			Info struct {
+				TotalPages int `json:"total_pages"`
+			} `json:"result_info"`
+		}
+		var resp *http.Response
+		if _, err := c.packs.List(ctx, params, option.WithResponseBodyInto(&resp), sdk.DeferRefusal); err != nil {
+			return nil, err
+		}
+		if err := session.Read(resp, &page); err != nil {
+			return nil, err
+		}
+		if len(page.Result) == 0 {
 			break
 		}
-		seen[p.ID] = true
-		one := Certificate{ID: p.ID, Type: string(p.Type), Status: string(p.Status), Hosts: p.Hosts, Authority: string(p.CertificateAuthority), Validation: string(p.ValidationMethod)}
-		for _, cert := range p.Certificates {
-			one.Authority = cmp.Or(one.Authority, cert.Issuer)
-			if !cert.ExpiresOn.IsZero() && (one.Expires.IsZero() || cert.ExpiresOn.Before(one.Expires)) {
-				one.Expires = cert.ExpiresOn
-			}
+		if pageNum == 1 && (page.Info.TotalPages == 0 || page.Info.TotalPages > 1) {
+			seen = make(map[string]struct{}, len(page.Result))
 		}
-		for _, e := range p.ValidationErrors {
-			if e.Message != "" {
-				one.Problems = append(one.Problems, e.Message)
+		repeated := false
+		for i := range page.Result {
+			p := &page.Result[i]
+			if seen != nil {
+				if _, dup := seen[p.ID]; dup {
+					// The pager stops at an empty page only, and this list came without pages before.
+					repeated = true
+					break
+				}
+				seen[p.ID] = struct{}{}
 			}
+			one := Certificate{ID: p.ID, Type: p.Type, Status: p.Status, Hosts: p.Hosts, Authority: p.CertificateAuthority, Validation: p.ValidationMethod}
+			for _, cert := range p.Certificates {
+				one.Authority = cmp.Or(one.Authority, cert.Issuer)
+				if !cert.ExpiresOn.IsZero() && (one.Expires.IsZero() || cert.ExpiresOn.Before(one.Expires)) {
+					one.Expires = cert.ExpiresOn
+				}
+			}
+			for _, e := range p.ValidationErrors {
+				if e.Message != "" {
+					one.Problems = append(one.Problems, e.Message)
+				}
+			}
+			list = append(list, one)
 		}
-		list = append(list, one)
-	}
-	if err := pager.Err(); err != nil {
-		return nil, err
+		if repeated || (page.Info.TotalPages > 0 && pageNum >= page.Info.TotalPages) {
+			break
+		}
 	}
 	rank := func(c Certificate) int {
 		if c.Status == "active" {

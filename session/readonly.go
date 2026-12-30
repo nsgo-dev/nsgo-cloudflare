@@ -112,6 +112,9 @@ func onlySelects(sql string) bool {
 // bare is sql in capitals and on one line, without its comments and with a space for what is quoted, so that a semicolon left in it ends a statement and a word is SQLite's own.
 func bare(sql string) string {
 	var b strings.Builder
+	b.Grow(len(sql))
+	needSpace := false
+	nonASCII := false
 	for sql != "" {
 		opens, closes := 1, ""
 		switch {
@@ -124,12 +127,40 @@ func bare(sql string) string {
 		case sql[0] == '[':
 			closes = "]"
 		default:
-			b.WriteByte(sql[0])
+			c := sql[0]
 			sql = sql[1:]
+			if c >= 0x80 {
+				nonASCII = true
+				if needSpace {
+					b.WriteByte(' ')
+					needSpace = false
+				}
+				b.WriteByte(c)
+				continue
+			}
+			if c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f' {
+				if b.Len() > 0 {
+					needSpace = true
+				}
+				continue
+			}
+			if needSpace {
+				b.WriteByte(' ')
+				needSpace = false
+			}
+			if c >= 'a' && c <= 'z' {
+				c -= 'a' - 'A'
+			}
+			b.WriteByte(c)
 			continue
 		}
-		b.WriteByte(' ')
+		if b.Len() > 0 {
+			needSpace = true
+		}
 		_, sql, _ = strings.Cut(sql[opens:], closes)
 	}
-	return strings.Join(strings.Fields(strings.ToUpper(b.String())), " ")
+	if nonASCII {
+		return strings.Join(strings.Fields(strings.ToUpper(b.String())), " ")
+	}
+	return b.String()
 }
