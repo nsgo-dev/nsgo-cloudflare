@@ -236,6 +236,7 @@ func TestLockLate(t *testing.T) {
 
 // TestLockLeave signs out of everything from the lock, and stays shut while the keychain does not let the credentials go.
 func TestLockLeave(t *testing.T) {
+	notOnMac(t, inactive)
 	d, k := &doorman{answer: core.BiometricFailure}, oneSaved()
 	first := launch(t, twoPeople(), k, nil, 1120)
 	inUse(first, "Acme Labs")
@@ -301,6 +302,7 @@ func TestLockQuit(t *testing.T) {
 
 // TestLookLock saves how the lock and its setting look, as TestLook does.
 func TestLookLock(t *testing.T) {
+	notOnMac(t, inactive)
 	for _, look := range []struct {
 		name  string
 		width core.Points

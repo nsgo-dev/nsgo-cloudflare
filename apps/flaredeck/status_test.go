@@ -98,6 +98,7 @@ func TestIncident(t *testing.T) {
 }
 
 func TestIncidents(t *testing.T) {
+	notOnMac(t, inactive)
 	p := &page{}
 	p.says(http.StatusOK, twoIncidents)
 	app := watching(t, p, &memory{kept: map[string]string{}}, nil, 1120)
@@ -221,6 +222,7 @@ func TestBarsSafeArea(t *testing.T) {
 
 // TestLookIncident saves how the line looks, as TestLook does.
 func TestLookIncident(t *testing.T) {
+	notOnMac(t, inactive)
 	for _, look := range []struct {
 		name  string
 		width core.Points

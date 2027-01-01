@@ -208,6 +208,8 @@ func TestEditStale(t *testing.T) {
 	if r := record(t, c, "A", "staging.example.com"); r.Content != "192.0.2.25" || r.Comment != "blue" {
 		t.Fatalf("the record is now %+v", r)
 	}
+	// The list is read again after the save, which must not see the next change.
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:refresh") })
 	deploy("192.0.2.26")
 	app.Press("text:192.0.2.25")
 	app.Clear("id:record-content")

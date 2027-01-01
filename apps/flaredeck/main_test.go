@@ -26,6 +26,17 @@ func onlyHeadless(t *testing.T) {
 	}
 }
 
+// notOnMac skips a test in a macOS window that needs why, which a window of Linux or Windows has, as a run without a window does.
+func notOnMac(t *testing.T, why string) {
+	t.Helper()
+	if nsgotest.Target() == "macos" {
+		t.Skip(why)
+	}
+}
+
+// inactive is why a test does not run in a macOS window: what waits for the app to be active never comes.
+const inactive = "a test's window on macOS leaves the user's app active"
+
 // alone is App without the questions to Cloudflare's status page, which would go out to the network.
 func alone(app *core.Scope) { open(app, session.Config{}, app.Secrets()) }
 

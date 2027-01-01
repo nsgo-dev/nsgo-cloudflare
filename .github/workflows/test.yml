@@ -162,11 +162,13 @@ jobs:
       - name: Test
         run: go tool nsgo test
       - name: Test on macOS
-        # A run in the native host takes one package.
+        # A run in the native host takes one package. Both run even when the first fails.
         run: |
+          failed=0
           for p in console apps/flaredeck; do
-            go tool nsgo test -target macos -screenshots "screenshots/$p" "./$p"
+            go tool nsgo test -target macos -screenshots "screenshots/$p" "./$p" || failed=1
           done
+          exit $failed
       - name: Vet every target
         run: go tool nsgo check -target macos,windows,linux,ios,android -jobs 4
       - name: Keep screenshots

@@ -616,9 +616,8 @@ func TestNewPolicyElsewhere(t *testing.T) {
 	ui.WaitUntil(wait, func() bool {
 		return ui.Exists("id:app-policy") && strings.HasPrefix(ui.Find("id:app-policy").Props.Label, "1 Fresh, Allow")
 	})
-	if ui.Exists("id:own-policy") {
-		t.Fatal("a reusable policy is said to be the application's own")
-	}
+	// The list that tells it from the application's own may answer after the application.
+	ui.WaitForGone("id:own-policy", wait)
 }
 
 // TestLeaveWhileSaving answers the question about leaving after the save it was asked during has closed the form.
