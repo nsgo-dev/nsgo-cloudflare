@@ -174,6 +174,7 @@ func TestClientHostsView(t *testing.T) {
 	app.WaitFor("text:/changed elsewhere/", 5*time.Second)
 	app.Press("id:client-hosts-form-cancel")
 	app.WaitForGone("id:client-hosts-form", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:client-hosts >> text:www.example.com", 5*time.Second)
 	app.Press("id:client-hosts")

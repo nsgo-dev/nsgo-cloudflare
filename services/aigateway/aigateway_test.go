@@ -612,6 +612,7 @@ func TestMoreLogsAfterRefresh(t *testing.T) {
 			} else {
 				second.Given()
 			}
+			app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 			app.Press("id:refresh")
 			app.WaitFor("text:model-50", 30*time.Second)
 		})

@@ -173,6 +173,7 @@ func TestFailure(t *testing.T) {
 	s.Handle("GET /accounts/{account}/calls/turn_keys", func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:/lacks the permission/", wait)
 }

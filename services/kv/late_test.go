@@ -51,6 +51,7 @@ func TestChangeDuringRefresh(t *testing.T) {
 			s := late.New(cftest.Demo())
 			app := startLate(t, s)
 			open(t, app, "feature-flags")
+			app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 			old := s.Hold(http.MethodGet, "/keys")
 			app.Press("id:refresh")
 			old.Given()

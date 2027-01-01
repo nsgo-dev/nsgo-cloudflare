@@ -484,6 +484,7 @@ func TestManagedStale(t *testing.T) {
 	if err := firewall.NewClient(s.Session()).EditManaged(t.Context(), cftest.ZoneID, setOf(t, s, cftest.ZoneID, managedSet).RuleID, func(m *firewall.ManagedSet) error { m.Expression = "ssl"; return nil }); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	hold.Store(true)
 	app.Press("id:refresh")
 	<-held

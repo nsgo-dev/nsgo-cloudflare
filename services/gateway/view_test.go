@@ -535,6 +535,7 @@ func TestChangeDuringRefresh(t *testing.T) {
 	s := late.New(cftest.Demo())
 	app := show(t, s.Session(), 1000, core.Environment{})
 	line := row(t, s.Server, "Vendors")
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	old := s.Hold(http.MethodGet, "/gateway/rules")
 	app.Press("id:refresh")
 	old.Given()

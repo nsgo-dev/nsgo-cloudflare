@@ -71,6 +71,7 @@ func TestRefreshWhileLoadingMore(t *testing.T) {
 	}
 	before := second()
 	fresh = true
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitUntil(wait, func() bool {
 		app.Scroll("id:entry", -20000)

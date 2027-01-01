@@ -226,6 +226,7 @@ func TestPolicyTestAgain(t *testing.T) {
 		<-answer
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
+	ui.WaitUntil(wait, func() bool { return ui.Enabled("id:test-page >> id:refresh") })
 	ui.Press("id:test-page >> id:refresh")
 	ui.WaitFor("text:Testing… 0%", wait)
 	close(answer)
@@ -262,6 +263,7 @@ func TestRefusedPolicyTest(t *testing.T) {
 
 	// It got to nobody, which is not a search that found nothing.
 	nobody = true
+	ui.WaitUntil(wait, func() bool { return ui.Enabled("id:test-page >> id:refresh") })
 	ui.Press("id:test-page >> id:refresh")
 	ui.WaitForGone("text:Not tested", wait)
 	ui.WaitForGone("id:testing", wait)

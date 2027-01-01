@@ -214,6 +214,7 @@ func TestCrawlAgain(t *testing.T) {
 	app.WaitFor("id:progress", wait)
 	app.WaitUntil(time.Minute, func() bool { return asked >= 2 })
 	app.Advance(time.Second)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:crawl-page >> id:refresh") })
 	app.Press("id:crawl-page >> id:refresh")
 	app.WaitUntil(time.Minute, func() bool { return !app.Exists("id:progress") })
 	app.Press("id:crawl-page >> id:more")
@@ -231,6 +232,7 @@ func TestCrawlAgain(t *testing.T) {
 	app.WaitForGone("id:crawl-page", wait)
 	state = nil
 	before := asked
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitUntil(wait, func() bool { return asked > before })
 	app.Advance(time.Second)
@@ -306,6 +308,7 @@ func TestSessionStays(t *testing.T) {
 	app.Press("id:confirm-action")
 	app.WaitFor("id:session >> text:Closing", wait)
 	app.WaitForGone(button, wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor(button, wait)
 }
@@ -343,6 +346,7 @@ func TestFailure(t *testing.T) {
 	s.Handle(list, func(*cftest.Request) cftest.Response {
 		return cftest.Raw("application/json", []byte(`[{"sessionId":"bare"},{"sessionId":"null","startTime":null,"endTime":null,"closeReasonText":null}]`))
 	})
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:session-bare", wait)
 	app.WaitFor("id:session-null", wait)

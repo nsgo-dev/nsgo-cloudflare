@@ -402,6 +402,7 @@ func TestRefresh(t *testing.T) {
 		}
 	}
 	before := settled()
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:/^10 of/", wait)
 	app.WaitUntil(wait, func() bool {

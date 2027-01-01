@@ -379,6 +379,7 @@ func TestSwitch(t *testing.T) {
 	if _, err := c.AddRule(t.Context(), cftest.AccountID, lists.Rule{Expression: `http.host eq "a.example.com" and http.request.full_uri in $fresh`, List: "fresh", Key: lists.FullURI}); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:1 of 2 rules are on", wait)
 	app.Press("id:show-rules")
@@ -493,6 +494,7 @@ func TestOldAnswer(t *testing.T) {
 	old := s.Hold(http.MethodGet, "/items")
 	app.Press("id:delete-items")
 	app.WaitFor("id:confirm", wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	old.Given()
 	app.Press("id:confirm-action")

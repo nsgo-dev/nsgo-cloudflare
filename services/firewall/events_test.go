@@ -273,6 +273,7 @@ func TestTopWithoutEvents(t *testing.T) {
 		t.Fatal("events that did not come pass for none")
 	}
 	refuse.Store(false)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:no-top", wait)
 }

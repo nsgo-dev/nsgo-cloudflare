@@ -396,6 +396,7 @@ func TestHistoryUnreachable(t *testing.T) {
 	down := s.Fail(faulty.Every, faulty.Unreachable)
 	app.Press("id:show-versions")
 	app.WaitFor("text:/^v30$/", wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:worker >> id:refresh") })
 	app.Press("id:worker >> id:refresh")
 	app.WaitFor("id:outdated", wait)
 	app.Settle()
@@ -425,6 +426,7 @@ func TestVersionsFailureRefresh(t *testing.T) {
 	app.ScrollTo("id:deployment", core.Point{Y: 5000})
 	app.WaitFor("id:trouble >> text:/no route to host/", wait)
 	fail.Store(false)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:worker >> id:refresh") })
 	app.Press("id:worker >> id:refresh")
 	app.WaitForGone("id:trouble", wait)
 	close(answer)
@@ -460,6 +462,7 @@ func TestVersionsDuringRefresh(t *testing.T) {
 	if err := workers.NewClient(s.Session()).PutSecret(t.Context(), account, "acme-api", "NEW", "x"); err != nil {
 		t.Fatal(err)
 	}
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:worker >> id:refresh") })
 	holds.Store(true)
 	app.Press("id:worker >> id:refresh")
 	app.Scroll("id:version", 5000)
