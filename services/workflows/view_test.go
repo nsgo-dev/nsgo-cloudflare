@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/workflows"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -134,7 +135,7 @@ func TestInstanceList(t *testing.T) {
 	for sent(s, "GET /accounts/"+account+"/workflows/image-pipeline/instances?cursor=") < 2 {
 		before := sent(s, "GET /accounts/"+account+"/workflows/image-pipeline/instances?cursor=")
 		app.WaitUntil(wait, func() bool {
-			app.Scroll("id:instance", 4000)
+			patient.ScrollOn(app, "id:instance", 4000)
 			app.Advance(100 * time.Millisecond)
 			return sent(s, "GET /accounts/"+account+"/workflows/image-pipeline/instances?cursor=") > before
 		})
@@ -572,7 +573,7 @@ func TestMoreFails(t *testing.T) {
 	}
 	s.Handle("GET /accounts/{account}/workflows/{workflow}/instances", list)
 	app.WaitUntil(wait, func() bool {
-		app.Scroll("id:instance", 4000)
+		patient.ScrollOn(app, "id:instance", 4000)
 		app.Advance(100 * time.Millisecond)
 		return app.Exists("id:trouble")
 	})

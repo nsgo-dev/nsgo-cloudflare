@@ -14,6 +14,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 )
 
@@ -250,7 +251,7 @@ func TestTurnManagedOn(t *testing.T) {
 	app.WaitFor("id:managed-info", wait)
 	app.Press("id:managed-info-close")
 	app.WaitForGone("id:managed-info", wait)
-	app.Press("id:set-enabled")
+	patient.Press(app, wait, "id:set-enabled")
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:configure") })
 	if got := setOf(t, s, otherZone, freeSet); !got.Enabled || got.RuleID == "" {
 		t.Fatalf("the set is %+v", got)

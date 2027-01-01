@@ -161,9 +161,6 @@ func (p *speedPages) screen(cx *core.Scope) base.NavPage {
 			p.address.Set("")
 			p.every.Set("")
 			p.region.Set("")
-			if q, _ := p.quota.Get(); len(q.Regions) > 0 {
-				p.region.Set(q.Regions[0].ID)
-			}
 			p.open.Set(true)
 		}})}}.Screen(cx)
 }
@@ -221,6 +218,12 @@ func (p *speedPages) form(cx *core.Scope) core.Node {
 		_, host := SpeedAddress(p.address.Get())
 		return host == "" || p.ZoneName != "" && host != p.ZoneName && !strings.HasSuffix(host, "."+p.ZoneName)
 	}
+	// The regions may come after the dialog opened.
+	cx.Effect(func() {
+		if q, _ := p.quota.Get(); p.open.Get() && p.region.Get() == "" && len(q.Regions) > 0 {
+			p.region.Set(q.Regions[0].ID)
+		}
+	})
 	var made TestedPage
 	return kit.Form{Open: p.open, Title: locales.TestPage(cx), Action: locales.StartTest(cx), TestID: "speed-form", Reload: func() { p.list.Refetch(); p.quota.Refetch() },
 		Fields: []core.Node{

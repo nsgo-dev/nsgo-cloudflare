@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/loadbalancing"
 )
 
@@ -278,7 +279,7 @@ func TestAddAll(t *testing.T) {
 		t.Error("a load balancer without a pool can be made")
 	}
 	for _, pool := range []string{"spare", "shop"} {
-		app.Press("id:attach")
+		patient.Press(app, 5*time.Second, "id:attach")
 		app.Press("role:option " + pool)
 	}
 	app.WaitUntil(5*time.Second, func() bool { return len(app.Query("id:attached")) == 2 })
@@ -433,6 +434,10 @@ func TestPhone(t *testing.T) {
 		t.Helper()
 		app.Press(open)
 		app.WaitFor("id:"+form, 5*time.Second)
+		if slices.Contains(ids, "attach") {
+			// It is there once the pools are.
+			app.WaitFor("id:attach", 5*time.Second)
+		}
 		fits("id:" + form)
 		for _, id := range ids {
 			if app.FindMounted("id:"+id).Props.Label == "" {
@@ -477,7 +482,7 @@ func TestLook(t *testing.T) {
 		look("balancers")
 		app.Press("id:add")
 		app.WaitFor("id:balancer-form", 5*time.Second)
-		app.Press("id:attach")
+		patient.Press(app, 5*time.Second, "id:attach")
 		app.Press("role:option us-east")
 		look("balancer-add")
 		app.Press("id:balancer-form-cancel")

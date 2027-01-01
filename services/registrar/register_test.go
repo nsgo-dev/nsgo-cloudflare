@@ -308,6 +308,26 @@ func TestBuy(t *testing.T) {
 	app.WaitFor("id:domain-page", wait)
 }
 
+// TestBuyBeforeList goes back to the search while the account's domains are still on their way after an order: the domain is the account's there, and not taken by somebody.
+func TestBuyBeforeList(t *testing.T) {
+	s := late.New(cftest.Demo())
+	app := nsgotest.Start(t, func(*core.Scope) core.Node { return registrar.View{Session: s.Session(), AccountID: cftest.AccountID} },
+		nsgotest.Size(900, 760), nsgotest.Environment(core.Environment{OS: core.OSMacOS, Idiom: core.IdiomDesktop, Locale: "en-US"}))
+	look(t, app, shop)
+	app.WaitFor("id:offer-"+shop, wait)
+	app.Press("id:offer-" + shop)
+	app.WaitFor("id:register", wait)
+	list := s.Hold(http.MethodGet, "/registrar/registrations")
+	pay(t, app, shop)
+	app.WaitFor("id:domain-page", wait)
+	list.Given()
+	app.Press("label:Back")
+	app.WaitFor("id:offer-"+shop, wait)
+	app.Press("id:offer-" + shop)
+	app.WaitFor("id:domain-page", wait)
+	list.Arrive()
+}
+
 // TestRefusedOrder says what Cloudflare said, and lets the user try again.
 func TestRefusedOrder(t *testing.T) {
 	s := cftest.Demo()

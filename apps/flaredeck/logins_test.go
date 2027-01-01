@@ -56,11 +56,13 @@ type memory struct {
 	mu     sync.Mutex
 	kept   map[string]string
 	refuse error
+	asked  int
 }
 
 func (k *memory) Get(account string) (string, bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	k.asked++
 	v, ok := k.kept[account]
 	return v, ok, k.refuse
 }
@@ -87,6 +89,13 @@ func (k *memory) refusing(err error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.refuse = err
+}
+
+// reads is how often it was asked for a secret.
+func (k *memory) reads() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.asked
 }
 
 // tokens are the secrets it has, sorted.
@@ -142,6 +151,22 @@ func choose(app *nsgotest.App, item string) {
 	app.Press(item)
 }
 
+// inMenu reports whether the application menu has an item at path.
+func inMenu(app *nsgotest.App, path ...string) bool {
+	items := app.Menu
+	for n, label := range path {
+		i := slices.IndexFunc(items, func(m nsgotest.MenuItem) bool { return m.Label == label })
+		if i < 0 {
+			return false
+		}
+		if n == len(path)-1 {
+			return !items[i].Disabled
+		}
+		items = items[i].Items
+	}
+	return false
+}
+
 // inUse waits until the console is that of account.
 func inUse(app *nsgotest.App, account string) {
 	app.WaitFor("id:services", 5*time.Second)
@@ -169,6 +194,7 @@ func TestLogins(t *testing.T) {
 
 		choose(app, "role:button Acme Labs · Laptop")
 		inUse(app, "Acme Labs")
+		app.WaitUntil(5*time.Second, func() bool { return inMenu(app, "File", "Side Projects · Deploys") })
 		app.ChooseMenu("File", "Side Projects · Deploys")
 		inUse(app, "Side Projects")
 
@@ -263,7 +289,10 @@ func TestLoginNotRead(t *testing.T) {
 	k.refusing(errors.New("User interaction is not allowed"))
 	app := launch(t, twoPeople(), k, storedBy(first), 1120)
 	app.WaitFor("id:notice >> text:/User interaction is not allowed/", 5*time.Second)
+	asked := k.reads()
 	app.Press("id:use-credentials")
+	// The notice from before stays until the answer comes.
+	app.WaitUntil(5*time.Second, func() bool { return k.reads() > asked })
 	app.WaitFor("id:notice >> text:/User interaction is not allowed/", 5*time.Second)
 	k.refusing(nil)
 	if err := k.Delete(secretAccount); err != nil {

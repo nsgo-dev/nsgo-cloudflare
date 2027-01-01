@@ -649,6 +649,7 @@ func TestSaveLosesAnswer(t *testing.T) {
 	app.Type("label:Value", "!")
 	lost := s.FailNext(faulty.Writes, faulty.Lost)
 	app.Press("id:save")
+	app.WaitFor("text:/It may have been done all the same/", 5*time.Second)
 	app.WaitUntil(5*time.Second, func() bool { return lost.Hits() == 1 && app.Enabled("id:save") })
 	app.Press("id:save")
 	app.WaitUntil(5*time.Second, func() bool { return !app.Enabled("id:save") || app.Exists("id:confirm") })

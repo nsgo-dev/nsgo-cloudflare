@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/nsgo/core"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/d1"
 )
 
@@ -216,8 +217,9 @@ func TestAlterTable(t *testing.T) {
 	fill(app, "id:table-name", "log")
 	app.Press("id:rename-form-submit")
 	app.WaitForGone("id:rename-form", wait)
-	app.WaitFor("id:grid", wait)
-
+	app.WaitFor("role:header log", wait)
+	app.WaitForGone("role:header events", wait)
+	app.WaitFor("id:grid >> text:signup >> nth=0", wait)
 	app.Press("id:grid >> text:signup >> nth=0")
 	app.WaitFor("id:row-form", wait)
 	app.Press("id:filter-by-kind")
@@ -353,7 +355,7 @@ func TestSchemaOnPhone(t *testing.T) {
 	app.Press("id:create-form-cancel")
 	app.Press("id:confirm-action")
 	app.WaitForGone("id:create-form", wait)
-	app.Press("id:table-users")
+	patient.Press(app, wait, "id:table-users")
 	app.WaitFor("id:grid", wait)
 	within("filter", "refresh", "add-row")
 	app.Press("id:add-row")

@@ -15,6 +15,7 @@ import (
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/tunnels"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -953,9 +954,10 @@ func TestScrollPast(t *testing.T) {
 	app.WaitFor("id:tunnel-"+all[0]["id"].(string)+" >> text:3", 5*time.Second)
 	first := asked()
 	last := "id:tunnel-" + all[499]["id"].(string)
-	for i := 0; i < 20 && !app.Exists(last); i++ {
-		app.Scroll("id:tunnel", 4000)
-	}
+	app.WaitUntil(5*time.Second, func() bool {
+		patient.ScrollOn(app, "id:tunnel", 4000)
+		return app.Exists(last)
+	})
 	app.WaitFor(last+" >> text:3", 5*time.Second)
 	if n := asked() - first; first > 60 || n > 150 {
 		t.Fatalf("%d requests to open the list and %d to scroll to its end", first, n)
