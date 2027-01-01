@@ -117,6 +117,7 @@ func TestDNSSECFails(t *testing.T) {
 		t.Error("the page changed")
 	}
 	s.Handle("GET /zones/{zone}/dnssec", refused)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:failure", 5*time.Second)
 }

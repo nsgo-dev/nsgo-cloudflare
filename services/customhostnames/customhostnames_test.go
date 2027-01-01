@@ -410,6 +410,7 @@ func TestPhone(t *testing.T) {
 		}
 		app.Press("id:hostname-form-cancel")
 		app.WaitForGone("id:hostname-form", wait)
+		app.WaitUntil(wait, func() bool { return app.Enabled("id:fallback") })
 		app.Press("id:fallback")
 		app.WaitFor("id:fallback-form", wait)
 		app.Advance(time.Second)

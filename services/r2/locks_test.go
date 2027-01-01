@@ -198,6 +198,7 @@ func TestLocksFail(t *testing.T) {
 	s.Handle("GET /accounts/{account}/r2/buckets/{bucket}/lock", func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusBadRequest, 10001, "Not now.")
 	})
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:locks >> id:row-failure", 5*time.Second)
 }

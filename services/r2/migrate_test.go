@@ -388,6 +388,7 @@ func TestMigrationsFail(t *testing.T) {
 	s.Handle("GET"+slurper+"jobs", func(*cftest.Request) cftest.Response {
 		return cftest.Response{Status: http.StatusOK, ContentType: "application/json", Body: json.RawMessage(`{"success": true, "result": null}`)}
 	})
+	app.WaitUntil(5*time.Second, func() bool { return app.Enabled("id:migrations >> id:refresh") })
 	app.Press("id:migrations >> id:refresh")
 	app.WaitFor("id:no-migrations", 5*time.Second)
 }

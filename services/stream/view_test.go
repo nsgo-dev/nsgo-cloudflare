@@ -219,6 +219,7 @@ func TestFollows(t *testing.T) {
 	app.Press("id:video >> label:/^Customer story/")
 	app.WaitUntil(time.Minute, func() bool { return asked >= 2 })
 	app.Advance(time.Second)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:video-page >> id:refresh") })
 	app.Press("id:video-page >> id:refresh")
 	app.WaitUntil(time.Minute, func() bool { return app.Exists("id:video-page >> text:Ready") })
 }
@@ -585,6 +586,7 @@ func TestFailure(t *testing.T) {
 	s.Handle(list, func(*cftest.Request) cftest.Response {
 		return cftest.Result([]any{map[string]any{"uid": "bare"}, map[string]any{"uid": "null", "meta": nil, "status": nil, "playback": nil, "input": nil, "allowedOrigins": nil}})
 	})
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("id:video-bare", wait)
 	app.WaitFor("id:video-null", wait)

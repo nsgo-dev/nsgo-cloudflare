@@ -111,6 +111,7 @@ func TestPull(t *testing.T) {
 			t.Errorf("the %s spins on", name)
 		}
 		// The button's own load is no pull.
+		app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 		app.Press("id:refresh")
 		app.WaitUntil(wait, func() bool { return r.asked[name] == 3 })
 		if app.Find(list).Scroll.Refreshing {

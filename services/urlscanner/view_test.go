@@ -126,6 +126,7 @@ func TestScanAgain(t *testing.T) {
 	scan()
 	app.WaitUntil(time.Minute, func() bool { return asked >= 2 })
 	app.Advance(time.Second)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:report-page >> id:refresh") })
 	app.Press("id:report-page >> id:refresh")
 	app.WaitUntil(time.Minute, func() bool { return app.Exists("id:submitted") })
 	app.Press("id:report-page >> " + back)
@@ -143,6 +144,7 @@ func TestScanAgain(t *testing.T) {
 	scan()
 	before := lists()
 	app.WaitUntil(wait, func() bool { return asked == 1 })
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:report-page >> id:refresh") })
 	app.Press("id:report-page >> id:refresh")
 	app.WaitFor("id:submitted", wait)
 	app.WaitUntil(wait, func() bool { return lists() > before })
@@ -237,6 +239,7 @@ func TestFilterAndFailure(t *testing.T) {
 	s.Handle("GET /accounts/{account}/urlscanner/v2/search", func(*cftest.Request) cftest.Response {
 		return cftest.Refuse(http.StatusForbidden, 10000, "Authentication error")
 	})
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:/lacks the permission/", wait)
 }

@@ -92,6 +92,7 @@ func TestListTraffic(t *testing.T) {
 		}
 	}
 	counted(s, 1_250_310, 0, `[]`)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor("text:1,250,310 · Free plan: 100,000", wait)
 	app.WaitForGone("text:48,210", wait)

@@ -260,6 +260,7 @@ func TestNamespaceGone(t *testing.T) {
 		}
 		return cftest.Page(r, []map[string]any{{"id": "acme-docs", "type": "web-crawler", "source": "https://docs.example.com"}})
 	})
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitFor(website, wait)
 	app.WaitForGone("id:namespace", wait)

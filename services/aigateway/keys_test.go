@@ -265,6 +265,7 @@ func TestKeyMenuStays(t *testing.T) {
 	s := late.New(cftest.Demo())
 	app := openKeys(t, s, 900, "production")
 	app.WaitFor("id:key-openai-batch", wait)
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	keys := s.Hold(http.MethodGet, "/provider_configs")
 	app.Press("id:refresh")
 	keys.Given()

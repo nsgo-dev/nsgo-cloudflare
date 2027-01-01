@@ -815,6 +815,7 @@ func TestFollowFails(t *testing.T) {
 	}
 	silent.Stop()
 	down.Stop()
+	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitForGone("id:trouble", 5*time.Second)
 }
