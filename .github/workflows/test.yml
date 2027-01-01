@@ -1,6 +1,6 @@
 name: Test
 
-# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets every target Flaredeck ships on.
+# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets every target Flaredeck ships on. The checks, the headless tests and the two packages that run in the native host take minutes each and share nothing, so they run side by side.
 on:
   push:
     branches:
@@ -17,13 +17,13 @@ concurrency:
 permissions:
   contents: read
 
-# The times leave room for a run without a build cache, which setup-go keeps only of a job that passed.
+# The times leave room for a run without a build cache. Linux runs on Blacksmith's machines, whose Go build cache keeps what a failed job compiled too; on the others setup-go keeps the cache of a job that passed, one for each suite, which the .suite file puts into its key.
 jobs:
-  linux:
-    name: Check and test (Linux)
+  check:
+    name: Check (Linux)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 30
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -34,10 +34,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: Install GTK
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
       - name: Check
         run: go tool nsgo check
       - name: Keep the SDK's root package out
@@ -53,28 +49,22 @@ jobs:
         run: |
           CGO_ENABLED=0 go build -trimpath -tags nsgo_release -ldflags='-s -w' -o "$RUNNER_TEMP/flaredeck" ./apps/flaredeck
           echo "Flaredeck for Linux: $(stat -c %s "$RUNNER_TEMP/flaredeck") bytes, $(gzip -c "$RUNNER_TEMP/flaredeck" | wc -c) compressed" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on Linux
-        # A run in the native host takes one package.
-        shell: bash
-        run: |
-          for p in console apps/flaredeck; do
-            xvfb-run -a go tool nsgo test -target linux -screenshots "screenshots/$p" "./$p"
-          done
-      - name: Keep screenshots
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screenshots-linux
-          path: screenshots
-          if-no-files-found: ignore
 
-  windows:
-    name: Test (Windows)
+  linux:
+    name: Test (Linux, ${{ matrix.suite }})
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: windows-2025
-    timeout-minutes: 60
+    runs-on: blacksmith-8vcpu-ubuntu-2404
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # A run in the native host takes one package.
+        include:
+          - suite: headless
+          - suite: console
+            package: console
+          - suite: flaredeck
+            package: apps/flaredeck
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -85,23 +75,73 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      - name: Test
-        run: go tool nsgo test
-      - name: Test on Windows
-        # A run in the native host takes one package.
-        shell: bash
+      - name: Install GTK
         run: |
-          for p in console apps/flaredeck; do
-            go tool nsgo test -target windows -screenshots "screenshots/$p" "./$p"
-          done
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-4-1 libwebkitgtk-6.0-4 fonts-noto-cjk
+      - name: Test
+        if: matrix.suite == 'headless'
+        run: go tool nsgo test
+      - name: Test on Linux
+        if: matrix.package
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: xvfb-run -a go tool nsgo test -target linux -screenshots "screenshots/$PACKAGE" "./$PACKAGE"
       - name: Keep screenshots
-        if: always()
+        if: always() && matrix.package
         uses: actions/upload-artifact@v7
         with:
-          name: screenshots-windows
+          name: screenshots-linux-${{ matrix.suite }}
           path: screenshots
           if-no-files-found: ignore
 
+  windows:
+    name: Test (Windows, ${{ matrix.suite }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: headless
+          - suite: console
+            package: console
+          - suite: flaredeck
+            package: apps/flaredeck
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Name the suite's build cache
+        shell: bash
+        run: echo '${{ matrix.suite }}' > .suite
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            .suite
+      - name: Test
+        if: matrix.suite == 'headless'
+        run: go tool nsgo test
+      - name: Test on Windows
+        if: matrix.package
+        shell: bash
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: go tool nsgo test -target windows -screenshots "screenshots/$PACKAGE" "./$PACKAGE"
+      - name: Keep screenshots
+        if: always() && matrix.package
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots-windows-${{ matrix.suite }}
+          path: screenshots
+          if-no-files-found: ignore
+
+  # One machine for everything, because jobs wait for the few macOS runners the organization has.
   macos:
     name: Check and test (macOS)
     if: github.event_name != 'pull_request'
