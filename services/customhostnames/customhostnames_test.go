@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/customhostnames"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -346,7 +347,7 @@ func TestPages(t *testing.T) {
 	app := show(t, s, 900)
 	app.WaitFor("text:shop-000.brand.example", wait)
 	app.WaitUntil(wait, func() bool {
-		app.Scroll("id:hostname", 5000)
+		patient.ScrollOn(app, "id:hostname", 5000)
 		return app.Exists("text:shop-119.brand.example")
 	})
 	app.Type("id:search", "SHOP-07")

@@ -102,7 +102,7 @@ func TestSwitchLost(t *testing.T) {
 	app.WaitFor("id:job-page", wait)
 	lost := s.Fail(faulty.Writes, faulty.Lost)
 	press(app, "id:job-page >> id:enabled", "id:confirm-action")
-	app.WaitUntil(wait, func() bool { return lost.Hits() == 1 && app.Enabled("id:confirm-cancel") })
+	app.WaitFor("text:/It may have been done all the same/", wait)
 	lost.Stop()
 	press(app, "id:confirm-cancel", "id:job-page >> label:Back")
 	app.WaitFor(working+" >> text:Off", wait)

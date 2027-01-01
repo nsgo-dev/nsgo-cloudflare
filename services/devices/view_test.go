@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/devices"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -126,11 +127,13 @@ func TestLoadMore(t *testing.T) {
 	s := cftest.Demo()
 	app := desktop(t, s)
 	app.WaitUntil(wait, func() bool {
-		app.Scroll("id:device", 5000)
+		patient.ScrollOn(app, "id:device", 5000)
 		return app.Exists("text:training-50")
 	})
-	app.Scroll("id:device", 5000)
-	app.WaitFor("text:Unnamed device", wait)
+	app.WaitUntil(wait, func() bool {
+		patient.ScrollOn(app, "id:device", 5000)
+		return app.Exists("text:Unnamed device")
+	})
 }
 
 func TestAddProfile(t *testing.T) {
@@ -358,11 +361,7 @@ func TestMoreOfAnotherQuestion(t *testing.T) {
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	old.Arrive()
 	app.WaitUntil(wait, func() bool {
-		// Scrolling on from the end is an error.
-		if app.Find("id:device").Children[0].Offset.Y > 0 {
-			app.Scroll("id:device", -5000)
-		}
-		app.Scroll("id:device", 5000)
+		patient.ScrollOn(app, "id:device", 5000)
 		return app.Exists("text:Unnamed device")
 	})
 	if app.Exists("text:training-50") {
@@ -441,7 +440,10 @@ func TestListsUnread(t *testing.T) {
 	app.WaitUntil(wait, func() bool {
 		for _, again := range []string{"id:retry", "id:try-again"} {
 			if app.Exists(again) {
-				app.Press(again + " >> nth=0")
+				// Pressing again while it loads would begin anew each time.
+				if app.Enabled("id:refresh") {
+					app.Press(again + " >> nth=0")
+				}
 				return false
 			}
 		}

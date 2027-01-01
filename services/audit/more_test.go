@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/audit"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -63,7 +64,7 @@ func TestRefreshWhileLoadingMore(t *testing.T) {
 	app.Press(today)
 	app.WaitUntil(wait, func() bool { return len(asked(s, "/logs/audit")) == 2 })
 	app.WaitUntil(wait, func() bool {
-		app.Scroll("id:entry", 1000)
+		patient.ScrollOn(app, "id:entry", 1000)
 		return len(n.arrived) > 0
 	})
 	second := func() int {
@@ -74,7 +75,7 @@ func TestRefreshWhileLoadingMore(t *testing.T) {
 	app.WaitUntil(wait, func() bool { return app.Enabled("id:refresh") })
 	app.Press("id:refresh")
 	app.WaitUntil(wait, func() bool {
-		app.Scroll("id:entry", -20000)
+		patient.ScrollOn(app, "id:entry", -20000)
 		return app.Exists("text:Brand new")
 	})
 	close(n.release)
@@ -106,14 +107,8 @@ func TestMoreFails(t *testing.T) {
 	busy = false
 	app.Press("id:try-again")
 	app.WaitForGone("id:try-again", wait)
-	// The rows may come after the scroll, which then ends at the last one there was.
-	for end := time.Now().Add(wait); !app.Exists("text:Change 149ns"); {
-		if time.Now().After(end) {
-			t.Fatal("the rest of the list did not come")
-		}
-		// At the end of the rows there is nowhere to scroll, which fails the test, so go back a little first.
-		app.Scroll("id:entry", -20)
-		app.Scroll("id:entry", 1900)
-		app.Advance(50 * time.Millisecond)
-	}
+	app.WaitUntil(wait, func() bool {
+		patient.ScrollOn(app, "id:entry", 1900)
+		return app.Exists("text:Change 149ns")
+	})
 }

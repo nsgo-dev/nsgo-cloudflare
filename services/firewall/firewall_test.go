@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/firewall"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -628,17 +629,10 @@ func TestCrowdedSecond(t *testing.T) {
 	app := start(t, s)
 	app.Press("text:Events")
 	app.WaitFor("text:GET /after", 5*time.Second)
-	for range 3 {
-		// The list has nowhere to scroll until the next page is in it.
-		app.WaitUntil(5*time.Second, func() bool {
-			list := app.Find("id:event").Children[0]
-			return app.Exists("text:GET /before") || list.Offset.Y < list.Content.Height-list.Frame.Size.Height
-		})
-		if !app.Exists("text:GET /before") {
-			app.Scroll("id:event", 8000)
-		}
-	}
-	app.WaitFor("text:GET /before", 5*time.Second)
+	app.WaitUntil(5*time.Second, func() bool {
+		patient.ScrollOn(app, "id:event", 8000)
+		return app.Exists("text:GET /before")
+	})
 	app.WaitFor("id:crowded", 5*time.Second)
 }
 

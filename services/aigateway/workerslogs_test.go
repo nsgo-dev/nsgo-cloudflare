@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/nsgo/nsgotest"
 
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 )
 
@@ -160,10 +161,10 @@ func TestWorkersLogsFlow(t *testing.T) {
 	if app.Exists("id:all-gateways") {
 		t.Fatal("logs that name their gateway pass for those of all gateways")
 	}
-	for i := 0; i < 5 && len(requested(s, telemetry+"query")) < 3; i++ {
-		app.Scroll("id:log", 5000)
-		app.Advance(time.Second)
-	}
+	app.WaitUntil(wait, func() bool {
+		patient.ScrollOn(app, "id:log", 5000)
+		return len(requested(s, telemetry+"query")) >= 3
+	})
 	if n := len(requested(s, telemetry+"query")); n != 3 {
 		t.Fatalf("the pages took %d queries", n)
 	}

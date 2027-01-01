@@ -3,6 +3,7 @@ package registrar
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo/base"
 	"github.com/nsgo-dev/nsgo/core"
@@ -122,6 +123,10 @@ func (s *sale) follow(work func(ctx context.Context) (Purchase, error)) {
 	}, func() {
 		s.ordering.Set(false)
 		s.unsure.Set(false)
+		if own, ok := s.domains.Get(); ok && domain.Name != "" && !slices.ContainsFunc(own, func(d Domain) bool { return d.Name == domain.Name }) {
+			// The list may take a while to come, and the domain would be offered as taken by somebody until then.
+			s.domains.Mutate(append(slices.Clone(own), domain))
+		}
 		s.domains.Refetch()
 		if bought.Stage == Done {
 			kit.Notify(s.cx, locales.IsRegistered(s.cx, s.name))

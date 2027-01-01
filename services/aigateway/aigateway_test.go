@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/nsgo-cloudflare/cftest"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/faulty"
 	"github.com/nsgo-dev/nsgo-cloudflare/internal/late"
+	"github.com/nsgo-dev/nsgo-cloudflare/internal/patient"
 	"github.com/nsgo-dev/nsgo-cloudflare/services/aigateway"
 	"github.com/nsgo-dev/nsgo-cloudflare/session"
 )
@@ -143,13 +144,10 @@ func TestBusyGateway(t *testing.T) {
 		newer = append(newer, entry(fmt.Sprintf("new-%03d", i), began.Add(time.Duration(200-i)*time.Second)))
 	}
 	now.Store(append(newer, logs...))
-	for i := 0; i < 5 && !app.Exists("id:log-old-119"); i++ {
-		app.Scroll("id:log", 5000)
-		app.Advance(time.Second)
-	}
-	if !app.Exists("id:log-old-119") {
-		t.Fatal("the oldest log is out of reach")
-	}
+	app.WaitUntil(wait, func() bool {
+		patient.ScrollOn(app, "id:log", 5000)
+		return app.Exists("id:log-old-119")
+	})
 }
 
 func TestLogs(t *testing.T) {
