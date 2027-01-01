@@ -7,8 +7,8 @@ require (
 	github.com/coder/websocket v1.8.17
 	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261227.0.20261228151906-7347c7940e37
 	github.com/segmentio/encoding v0.5.4
-	github.com/tidwall/gjson v1.14.4
-	github.com/tidwall/pretty v1.2.1
+	github.com/tidwall/gjson v1.22.2
+	github.com/tidwall/pretty v1.3.2
 	golang.org/x/net v0.65.0
 )
 
@@ -30,7 +30,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
-	github.com/tidwall/match v1.1.1 // indirect
+	github.com/tidwall/match v1.2.3 // indirect
 	github.com/tidwall/sjson v1.2.5 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
