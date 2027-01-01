@@ -181,29 +181,33 @@ func TestBack(t *testing.T) {
 	}
 }
 
-// TestServices opens every service, wide and narrow and in both languages: none may fail to load or lack an answer in the demo.
-func TestServices(t *testing.T) {
-	for _, locale := range []string{"en-US", "zh-Hans-CN"} {
-		for _, width := range []core.Points{1000, 390} {
-			t.Run(locale+"/"+strconv.Itoa(int(width)), func(t *testing.T) {
-				app := nsgotest.Start(t, func(*core.Scope) core.Node {
-					return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
-				},
-					nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
-				for _, s := range console.Services() {
-					app.WaitFor("id:service-"+s.ID, 5*time.Second)
-					app.Press("id:service-" + s.ID)
-					app.Advance(time.Second)
-					if app.Exists("id:failure") {
-						t.Errorf("%s fails to load", s.ID)
-					}
-					if width < 720 {
-						app.Press("id:leave")
-						app.Advance(time.Second)
-					}
+// TestServices opens every service, wide and narrow: none may fail to load or lack an answer in the demo.
+func TestServices(t *testing.T) { openServices(t, "en-US") }
+
+// TestServicesChinese is TestServices in the other language, apart from it because the two together take longer in a window on macOS than the three minutes a test has.
+func TestServicesChinese(t *testing.T) { openServices(t, "zh-Hans-CN") }
+
+func openServices(t *testing.T, locale string) {
+	t.Helper()
+	for _, width := range []core.Points{1000, 390} {
+		t.Run(strconv.Itoa(int(width)), func(t *testing.T) {
+			app := nsgotest.Start(t, func(*core.Scope) core.Node {
+				return console.View{Session: cftest.Demo().Session(), Services: console.Services()}
+			},
+				nsgotest.Size(width, 700), nsgotest.Environment(core.Environment{OS: core.OSLinux, Idiom: core.IdiomDesktop, Locale: locale}))
+			for _, s := range console.Services() {
+				app.WaitFor("id:service-"+s.ID, 5*time.Second)
+				app.Press("id:service-" + s.ID)
+				app.Advance(time.Second)
+				if app.Exists("id:failure") {
+					t.Errorf("%s fails to load", s.ID)
 				}
-			})
-		}
+				if width < 720 {
+					app.Press("id:leave")
+					app.Advance(time.Second)
+				}
+			}
+		})
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 // windowed is the app on the sample account, where it can have more than one window, and its state.
 func windowed(t *testing.T) (*nsgotest.App, *state) {
 	t.Helper()
+	notOnMac(t, "the app has one window on a Mac")
 	t.Setenv(tokenVariable, "")
 	var s *state
 	app := nsgotest.StartApp(t, func(app *core.Scope) { s = open(app, session.Config{}, app.Secrets()) }, nsgotest.Size(1120, 720), nsgotest.Environment(core.Environment{OS: core.OSWindows, Idiom: core.IdiomDesktop, Locale: "en-US"}))
