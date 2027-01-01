@@ -1,6 +1,6 @@
 name: Test
 
-# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets every target Flaredeck ships on. The checks, the headless tests and the two packages that run in the native host take minutes each and share nothing, so they run side by side.
+# Vets and tests every package headless and in the native host on Linux and Windows. macOS, whose few runners the whole organization shares, does the same for main and vets Apple's targets; main's check on Linux vets the others Flaredeck ships on. The checks, the headless tests and the two packages that run in the native host take minutes each and share nothing, so they run side by side.
 on:
   push:
     branches:
@@ -36,6 +36,9 @@ jobs:
           cache-dependency-path: go.sum
       - name: Check
         run: go tool nsgo check
+      - name: Vet the other targets
+        if: github.event_name != 'pull_request'
+        run: go tool nsgo check -target windows,linux,android -jobs 3
       - name: Keep the SDK's root package out
         # It links the types of every Cloudflare service into an app that embeds a view.
         run: |
@@ -169,8 +172,8 @@ jobs:
             go tool nsgo test -target macos -screenshots "screenshots/$p" "./$p" || failed=1
           done
           exit $failed
-      - name: Vet every target
-        run: go tool nsgo check -target macos,windows,linux,ios,android -jobs 4
+      - name: Vet Apple's targets
+        run: go tool nsgo check -target macos,ios -jobs 2
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v7
